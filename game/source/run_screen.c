@@ -1016,6 +1016,10 @@ static bool handle_event(int i) {
           bv_event* ev = ev_new();
           if (ev) *ev = (bv_event){.type = BEV_MOVE_ANIM, .battler = k == 0 ? 0 : 2, .target = k == 0 ? 2 : 0, .a = ids[k], .b = BA_MOVE};
         }
+      } else if (what == GC_JOBIN_HUD_FAINT) {
+        /* the beetle whose Grip ran out faints as in a battle (lorenzo 2026-11-23): extra = 0 yours, 1 his */
+        bv_event* ev = ev_new();
+        if (ev) *ev = (bv_event){.type = BEV_JOBIN_FAINT, .a = extra == 1 ? 1 : 0};
       } else if (what == GC_JOBIN_HUD_TELEGRAPH) {
         /* the Speed King has no sprite (lorenzo 2026-11-23): the telegraph line says it */
       } else if (what == GC_JOBIN_HUD_END) {

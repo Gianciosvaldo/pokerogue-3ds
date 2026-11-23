@@ -151,6 +151,8 @@ typedef enum {
                     * then "<trainer> has become the Ultimate Life Form!"; a = 2 a physical move did nothing to the Pokemon at battler:
                     * "<it>'s flesh flowed aside like water!", "The attack did nothing!"; a = 3 a special move's damage was halved:
                     * "<it>'s perfect body softened the blow!". When the defeated trainer comes back, it is with that sprite. */
+  BEV_JOBIN_FAINT, /* Jobin's duel (bv_jobin_*): the beetle whose Grip ran out faints as a Pokemon does (cry, then the faint sound while it sinks below
+                    * the drum over 500 ms), after its Grip bar has finished moving; a = 0 the player's beetle, 1 his. It stays gone until the duel ends */
 } bev_type;
 /* BEV_ABILITY's a for Made in Heaven (battle-core's PR_ABILITY_SHOW_MADE_IN_HEAVEN): a red box at the top left of the top screen in
  * place of the ability bar */

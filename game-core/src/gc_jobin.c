@@ -382,8 +382,8 @@ static void round_choose(gc_run *run, int player)
     say(run, JB "round.result", 3, delta_arg("youDelta", s->d_you), delta_arg("himDelta", s->d_him), delta_arg("suspDelta", s->d_susp));
     switch (gc_jobin_outcome(s)) {
     case 4: jobin_caught(run); return;
-    case 1: say(run, JB "end.youFlipped", 1, you); jobin_lose(run); return;
-    case 2: say(run, JB "end.jobinFlipped", 1, him); jobin_win(run); return;
+    case 1: hud(run, GC_JOBIN_HUD_FAINT, 0); say(run, JB "end.youFlipped", 1, you); jobin_lose(run); return;    /* the beetle at 0 Grip faints as in a battle */
+    case 2: hud(run, GC_JOBIN_HUD_FAINT, 1); say(run, JB "end.jobinFlipped", 1, him); jobin_win(run); return;
     case 3:
         say(run, JB "end.rematch", 0);
         s->grip_you = s->grip_jobin = REMATCH_GRIP;
@@ -424,7 +424,8 @@ static void jobin_win(gc_run *run)
     if (s->rental) {
         push_stage(run, GC_JOBIN_STAGE_GIVE, GC_JOBIN_GIVE_RELIC);
         push_stage(run, GC_JOBIN_STAGE_CHARCOAL, 0);
-        push_stage(run, GC_JOBIN_STAGE_KEEP, 0);
+        /* after a clean win only the shiny one is offered: the loan goes back with its Silver Powder (lorenzo 2026-11-23) */
+        if (s->used_stand) push_stage(run, GC_JOBIN_STAGE_KEEP, 0);
     } else {
         push_stage(run, GC_JOBIN_STAGE_GIVE, GC_JOBIN_GIVE_OWN);
     }
