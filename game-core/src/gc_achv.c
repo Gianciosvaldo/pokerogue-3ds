@@ -263,26 +263,6 @@ static int jojo_of_id(int id)
     return j >= 0 && id == pair_id(j) ? j : -1;
 }
 
-int gc_achv_order(int pos)
-{
-    static uint8_t order[GC_ACHV_COUNT];
-    static bool built;
-    if (!built) {
-        int n = 0;
-        for (int j = 0; j < GC_JOJO_COUNT; j++) order[n++] = (uint8_t)gc_achv_jojo_id(j);
-        for (int j = 0; j < GC_JOJO_COUNT; j++) order[n++] = (uint8_t)gc_achv_flawless_id(j);
-        for (int id = 0; id < GC_ACHV_COUNT; id++) {
-            if (gc_achv_defs[id].group != GC_ACHV_GROUP_JOJO || jojo_of_id(id) >= 0 || flawless_of_id(id) >= 0 || id == GC_ACHV_TWENTY_FACES) continue;
-            order[n++] = (uint8_t)id;
-            if (id == 25) order[n++] = GC_ACHV_TWENTY_FACES;   /* Twenty Faces sits between Ten Faces and Every Face */
-        }
-        for (int id = 0; id < GC_ACHV_COUNT; id++)
-            if (gc_achv_defs[id].group != GC_ACHV_GROUP_JOJO) order[n++] = (uint8_t)id;
-        built = n == GC_ACHV_COUNT;
-    }
-    return built && pos >= 0 && pos < GC_ACHV_COUNT ? order[pos] : -1;
-}
-
 static const uint64_t SET_PILLAR = JB(GC_JOJO_KARS) | JB(GC_JOJO_WAMUU) | JB(GC_JOJO_ESIDISI);
 /* The Part sets hold every challenger of the Part, the second batch included (lorenzo's file groups them by Part). */
 static const uint64_t SET_P2 = SET_PILLAR | JB(GC_JOJO_JOSEPH) | JB(GC_JOJO_STROHEIM) | JB(GC_JOJO_CAESAR);
@@ -295,6 +275,80 @@ static const uint64_t SET_P6 = JB(GC_JOJO_JOLYNE) | JB(GC_JOJO_PUCCI) | JB(GC_JO
 static const uint64_t SET_P7 = JB(GC_JOJO_VALENTINE) | JB(GC_JOJO_GYRO) | JB(GC_JOJO_JOHNNY) | JB(GC_JOJO_SANDMAN) | JB(GC_JOJO_DIEGO);
 /* JoJolion: Tooru is a challenger; Jobin and D'Arby are encounters, so they are one extra member each of their Part's set (see set_progress). */
 static const uint64_t SET_P8 = JB(GC_JOJO_TOORU);
+
+/* ---- the list: by Part, a title above each (lorenzo, 2026-11-23) ---- */
+
+/* The challenger an achievement ("Defeat X" or "Flawless X") is about, or -1. */
+int gc_achv_character(int id)
+{
+    if (id < 0 || id >= GC_ACHV_COUNT) return -1;
+    const int j = jojo_of_id(id);
+    return j >= 0 ? j : flawless_of_id(id);
+}
+
+typedef char gc_section_groups_follow_each_other[GC_SECTION_FOOTBALL - GC_SECTION_RUNS == GC_ACHV_GROUP_FOOTBALL - GC_ACHV_GROUP_RUNS ? 1 : -1];
+
+static const char *const SECTION_NAMES[GC_SECTION_COUNT] = {
+    "Part 1: Phantom Blood", "Part 2: Battle Tendency", "Part 3: Stardust Crusaders", "Part 4: Diamond Is Unbreakable", "Part 5: Golden Wind",
+    "Part 6: Stone Ocean", "Part 7: Steel Ball Run", "Part 8: JoJolion", "Part 9: The JOJOLands", "Every Part", "Runs", "Collection", "Eggs",
+    "Trainers", "Football",
+};
+
+static uint8_t g_order[GC_ACHV_COUNT], g_section[GC_ACHV_COUNT];
+static bool g_order_built;
+
+static void put(int *n, bool *placed, int id, int section)
+{
+    if (id < 0 || id >= GC_ACHV_COUNT || placed[id] || *n >= GC_ACHV_COUNT) return;
+    placed[id] = true;
+    g_order[*n] = (uint8_t)id;
+    g_section[*n] = (uint8_t)section;
+    (*n)++;
+}
+
+/* Each Part lists its challengers in table order, each with its "Flawless X" right after the "Defeat X", then the ones that are not challengers (D'Arby and
+ * Jobin are encounters of their Parts), then its sets. Then the counts and feats of every Part, then the other groups, each in id order. */
+static void build_order(void)
+{
+    const uint64_t members[GC_SECTION_PART9 + 1] = {JB(GC_JOJO_JONATHAN), SET_P2, SET_P3, SET_P4, SET_P5, SET_P6, SET_P7, SET_P8, JB(GC_JOJO_JODIO)};
+    static const int16_t extras[GC_SECTION_PART9 + 1][2] = {{-1, -1}, {-1, -1}, {GC_ACHV_DARBY, GC_ACHV_DARBY_REMATCH}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1},
+                                                            {GC_ACHV_JOBIN, GC_ACHV_JOBIN_PUNISH}, {-1, -1}};
+    static const int16_t sets[GC_SECTION_PART9 + 1][2] = {{-1, -1}, {17, 18}, {19, -1}, {20, -1}, {21, -1}, {22, -1}, {23, -1}, {GC_ACHV_JOJOLION, -1}, {-1, -1}};
+    bool placed[GC_ACHV_COUNT] = {false};
+    int n = 0;
+    for (int part = GC_SECTION_PART1; part <= GC_SECTION_PART9; part++) {
+        for (int j = 0; j < GC_JOJO_COUNT; j++) {
+            if (!(members[part] >> j & 1)) continue;
+            put(&n, placed, gc_achv_jojo_id(j), part);
+            put(&n, placed, gc_achv_flawless_id(j), part);
+        }
+        for (int k = 0; k < 2; k++) put(&n, placed, extras[part][k], part);
+        for (int k = 0; k < 2; k++) put(&n, placed, sets[part][k], part);
+    }
+    /* what is left of the JoJo group: the counts and feats (a challenger no Part names lands here too, and a test asserts there is none) */
+    for (int id = 0; id < GC_ACHV_COUNT; id++) {
+        if (gc_achv_defs[id].group != GC_ACHV_GROUP_JOJO) continue;
+        put(&n, placed, id, GC_SECTION_ALL);
+        if (id == 25) put(&n, placed, GC_ACHV_TWENTY_FACES, GC_SECTION_ALL);   /* Twenty Faces sits between Ten Faces and Every Face */
+    }
+    for (int id = 0; id < GC_ACHV_COUNT; id++)
+        put(&n, placed, id, GC_SECTION_RUNS + (gc_achv_defs[id].group - GC_ACHV_GROUP_RUNS));
+    g_order_built = n == GC_ACHV_COUNT;
+}
+
+int gc_achv_order(int pos)
+{
+    if (!g_order_built) build_order();
+    return g_order_built && pos >= 0 && pos < GC_ACHV_COUNT ? g_order[pos] : -1;
+}
+
+int gc_achv_section(int pos)
+{
+    if (!g_order_built) build_order();
+    return g_order_built && pos >= 0 && pos < GC_ACHV_COUNT ? g_section[pos] : -1;
+}
+
+const char *gc_achv_section_name(int section) { return section >= 0 && section < GC_SECTION_COUNT ? SECTION_NAMES[section] : NULL; }
 
 /* ---- the trainers: TrainerType values, the groups of pr_enums.h (Gym Leaders 200.., Elite Four 300.., Champions 350..) ---- */
 #define GYM_FIRST TRAINER_TYPE_BROCK

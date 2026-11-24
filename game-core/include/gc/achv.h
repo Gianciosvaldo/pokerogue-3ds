@@ -76,9 +76,22 @@ int gc_achv_jojo_id(int jojo);
 int gc_achv_flawless_id(int jojo);
 
 /* The order of the Achievements list: the id shown at list position `pos` (0..GC_ACHV_COUNT-1), -1 outside it. The ids are the saved identity of an
- * achievement and cannot move; the list can. It starts with every "Defeat X" in table order (the first 17 and the second batch together), then
- * every "Flawless X" in table order, then the other JoJo ones (the Part sets, the counts with Twenty Faces between Ten Faces and Every Face, the feats), then every other group in id order. */
+ * achievement and cannot move; the list can. Since 2026-11-23 (lorenzo) it goes by Part: for each Part of JoJo, in order, every challenger of it in table
+ * order with its "Defeat X" and then its "Flawless X", then the encounters of that Part (D'Arby in Part 3, Jobin in Part 8) and the Part's sets; then
+ * the counts and feats of every Part (Twenty Faces between Ten Faces and Every Face); then the runs, the collection, the eggs, the trainers and the
+ * football ones, each in id order. */
 int gc_achv_order(int pos);
+
+/* The titles of the list: a section is a run of positions that follow each other, shown under a title. */
+enum { GC_SECTION_PART1, GC_SECTION_PART2, GC_SECTION_PART3, GC_SECTION_PART4, GC_SECTION_PART5, GC_SECTION_PART6, GC_SECTION_PART7, GC_SECTION_PART8,
+       GC_SECTION_PART9, GC_SECTION_ALL, GC_SECTION_RUNS, GC_SECTION_COLLECTION, GC_SECTION_EGGS, GC_SECTION_TRAINERS, GC_SECTION_FOOTBALL, GC_SECTION_COUNT };
+/* The section of list position `pos`, -1 outside the list; positions of one section are consecutive and the sections come in the order above. */
+int gc_achv_section(int pos);
+/* The title of a section ("Part 3: Stardust Crusaders"), NULL outside GC_SECTION_*. */
+const char *gc_achv_section_name(int section);
+/* The challenger (GC_JOJO_*) an achievement of the list is about, as its "Defeat X" or its "Flawless X"; -1 for any other (the sets, the counts, D'Arby's
+ * and Jobin's, which are not challengers). */
+int gc_achv_character(int id);
 
 /* A JoJo challenger (index in the order above) was beaten in a Bizarre run. `run_tag` names the run (any value that is the same for the
  * whole run and differs between runs), `clean` is true when none of the party fainted in the battle. */
