@@ -295,12 +295,20 @@ radar_test: build/radar_test
 .PHONY: radar_test
 
 # the Achievements list (source/achv_screen.c) over game-core's real achievement table, with a fake drawing layer; make achv_screen_test && build/achv_screen_test
-ACHV_SRCS := achv_screen_test.c ../source/achv_screen.c $(CORE_SRCS)
+ACHV_SRCS := achv_screen_test.c ../source/achv_screen.c ../source/custom_core_build.c $(CORE_SRCS)
 build/achv_screen_test: $(ACHV_SRCS)
 	@mkdir -p build
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(ACHV_SRCS) -lm -o $@
 achv_screen_test: build/achv_screen_test
 .PHONY: achv_screen_test
+# the same test over another copy of the screen, linked against the prebuilt core library so a planted bug builds in seconds (achv_screen_plant.sh):
+# make ACS_SCREEN=<screen.c> ACS_OUT=<exe> <exe>
+ACS_SCREEN ?= ../source/achv_screen.c
+ACS_OUT ?= build/achv_screen_test
+ifneq ($(ACS_OUT),build/achv_screen_test)
+$(ACS_OUT): achv_screen_test.c $(ACS_SCREEN) ../source/custom_core_build.c build/ptx_core.a
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined achv_screen_test.c $(ACS_SCREEN) ../source/custom_core_build.c build/ptx_core.a -lm -o $@
+endif
 
 # a Mystery Encounter's question and picks (source/me_screen.c, source/me_flow.c) over game-core's real option checks and battle-core's formatter, with a fake drawing layer; make me_screen_test && build/me_screen_test
 ME_SRCS := ../gen/gm_trainer_art.c me_screen_test.c ../source/me_screen.c ../source/me_flow.c ../menus/item_ui.c ../gen/gm_item_ui.c $(CORE_SRCS)
