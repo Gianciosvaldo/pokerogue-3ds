@@ -81,6 +81,11 @@ bool pdf_fits(const pdx_state* s, const pdf_filter* f, uint16_t species);
  * entered the filter bar or the filter text: the state is then unchanged, the caller stays in the grid). */
 bool pdx_input(pdx_state* s, pdx_button b, pdx_mode* mode);
 
+/* UP from the first row of the list (cursor in row 0, scroll 0), the app's own instead of upstream's filter bar: the cursor goes to the last row of the list,
+ * in the same column (the last species when that row is shorter), scrolled so the last row is the bottom one. False (nothing changes) for an empty list or
+ * one of a single row. The grid is the same one pdx_input moves in, so a press of DOWN from there wraps to the top as upstream does. */
+bool pdx_wrap_up(pdx_state* s);
+
 /* A tap on a cell (the app's own, upstream has no touch): the cursor goes there when the cell shows a species. True when it did. */
 bool pdx_select_cell(pdx_state* s, int cell);
 

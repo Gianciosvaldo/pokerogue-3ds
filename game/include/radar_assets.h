@@ -30,6 +30,8 @@ bool ra_sprite_load(int species, int form, int gender, bool shiny);
 void ra_sprite_free(void);
 /* Draws the loaded sprite's frame `ms` into its animation, centred on (x, y), shrunk to fit a box `max_h` px tall when it is taller. */
 bool ra_sprite_draw(float x, float y, uint32_t ms, float max_h);
+/* The same with a colour multiplied in (the Pokedex's big sprite: black for a species not seen, grey for one only seen). */
+bool ra_sprite_draw_tinted(float x, float y, uint32_t ms, float max_h, rr_color tint);
 
 /* Names the menus layer owns the tables for. */
 const char* ra_move_name(int move);
