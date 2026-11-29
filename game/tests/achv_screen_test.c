@@ -6,7 +6,7 @@
  * included) and by taps; UP from the first goes to the last and DOWN from the last to the first, paging stops at the ends; a finished one says "Done", a
  * counting one how far it is, a plain one nothing; the top screen has the highlighted one in full (section, name, what it asks, reward, state) and fills
  * all 400 x 240; an achievement about a character shows his sprite (read only once the selection has rested, one at a time, freed on leaving, D'Arby's
- * and Jobin's battle sprite first); the screen changes nothing of the profile; B leaves once. Exit 1 on a failed check. */
+ * and Jobin's battle sprite first; the Pillar Men set shows its three members side by side); the screen changes nothing of the profile; B leaves once. Exit 1 on a failed check. */
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -56,7 +56,8 @@ static int n_exists;
 static bool g_all_exist;
 static int n_has, n_drops, n_pics;
 static char g_has_keys[16][64], g_drop_keys[16][64];
-static struct { char key[64]; float x, y, sx, sy, ox, oy; } g_pic;
+typedef struct { char key[64]; float x, y, sx, sy, ox, oy; } pic_t;
+static pic_t g_pic, g_pics[4]; /* the last picture drawn, and every one drawn since the last draw() */
 static int g_img_w = 60, g_img_h = 99;
 
 static void exists_only(const char* a, const char* b) {
@@ -83,6 +84,7 @@ void img_draw_opts(const char* key, const char* frame, float x, float y, const r
   (void)frame;
   snprintf(g_pic.key, sizeof g_pic.key, "%s", key);
   g_pic.x = x, g_pic.y = y, g_pic.sx = o->scale_x, g_pic.sy = o->scale_y, g_pic.ox = o->origin_x, g_pic.oy = o->origin_y;
+  if (n_pics < 4) g_pics[n_pics] = g_pic;
   n_pics++;
 }
 
@@ -335,7 +337,7 @@ int main(void) {
 
   /* ---- the top screen: all of its 400 x 240 ---- */
   reopen(&a);
-  step_to(pos_of_id(17)); /* a set: no character */
+  step_to(pos_of_id(18)); /* a Part's set: no character, and no members either (it is to show its logo) */
   draw(0);
   CHECK(n_rects > 0 && g_rects[0].screen == 0 && g_rects[0].x == 0 && g_rects[0].y == 0 && g_rects[0].w == 400 && g_rects[0].h == 240, "the top screen is filled, not just the 320 x 180 field");
   CHECK(n_windows == 1 && g_windows[0].x == 8 && g_windows[0].y == 8 && g_windows[0].w == 384 && g_windows[0].h == 224, "an achievement with no character has one window over the screen");
@@ -440,15 +442,117 @@ int main(void) {
       CHECK(n_has == 1 && !strcmp(g_has_keys[0], key_of(cc_jojo_chars[j].id)), "challenger %d (%s) %s: %s", j, cc_jojo_chars[j].id, k ? "Flawless" : "Defeat", n_has ? g_has_keys[0] : "no read");
     }
   }
-  for (int id = 17; id <= 29; id++) {
+  for (int id = 0; id < GC_ACHV_COUNT; id++) {   /* every other achievement is about nobody (17, the Pillar Men, has its members: see below) */
+    if (id == 17 || gc_achv_character(id) >= 0 || id == GC_ACHV_DARBY || id == GC_ACHV_DARBY_REMATCH || id == GC_ACHV_JOBIN || id == GC_ACHV_JOBIN_PUNISH) continue;
     reopen(&a);
     n_has = 0;
     step_to(pos_of_id(id));
     update(200);
     draw(0);
-    CHECK(n_has == 0 && n_pics == 0 && n_windows == 1, "achievement %d is about no character: no sprite", id);
+    CHECK(n_has == 0 && n_pics == 0 && n_windows == 1, "achievement %d is about no character and has no members: no sprite", id);
   }
   CHECK(!strcmp(key_of(cc_jojo_chars[GC_JOJO_KIRA].id), "images/trainer/custom/kira"), "Kira's file is kira");
+
+  /* ---- the Pillar Men: a small set shows its three members side by side (lorenzo, 2026-11-29; a Part's set is to show its logo) ---- */
+  CHECK(GC_JOJO_KARS < GC_JOJO_WAMUU && GC_JOJO_WAMUU < GC_JOJO_ESIDISI, "the members are read in the character table's order: Kars, Wamuu, Esidisi");
+  char mkey[3][64];
+  snprintf(mkey[0], sizeof mkey[0], "%s", key_of(cc_jojo_chars[GC_JOJO_KARS].id));
+  snprintf(mkey[1], sizeof mkey[1], "%s", key_of(cc_jojo_chars[GC_JOJO_WAMUU].id));
+  snprintf(mkey[2], sizeof mkey[2], "%s", key_of(cc_jojo_chars[GC_JOJO_ESIDISI].id));
+  g_all_exist = true;
+  reopen(&a);
+  n_has = n_drops = 0;
+  step_to(pos_of_id(17));
+  draw(0);
+  CHECK(n_windows == 2 && g_windows[0].x == 8 && g_windows[0].w == 176 && g_windows[1].x == 192, "the Pillar Men have a picture window and the words, like a character");
+  CHECK(n_pics == 0 && n_has == 0, "no picture is read before the selection rests");
+  update(100);
+  CHECK(n_has == 0, "100 ms is not resting");
+  update(50);
+  CHECK(n_has == 3 && !strcmp(g_has_keys[0], mkey[0]) && !strcmp(g_has_keys[1], mkey[1]) && !strcmp(g_has_keys[2], mkey[2]), "then Kars, Wamuu and Esidisi are looked up, in that order (%d reads)", n_has);
+  draw(0);
+  CHECK(n_pics == 3 && !strcmp(g_pics[0].key, mkey[0]) && !strcmp(g_pics[1].key, mkey[1]) && !strcmp(g_pics[2].key, mkey[2]), "and drawn, left to right");
+  for (int i = 0; i < 3 && n_pics == 3; i++) {
+    const float centre = 8 + 176.0f * ((float)i + 0.5f) / 3.0f;
+    CHECK(g_pics[i].x > centre - 0.01f && g_pics[i].x < centre + 0.01f && g_pics[i].y == 8 + 224 - 10 && g_pics[i].ox == 0.5f && g_pics[i].oy == 1.0f,
+          "member %d stands in the middle of his third of the window, feet on one line (%.1f, %.1f)", i, g_pics[i].x, g_pics[i].y);
+    CHECK(g_pics[i].sx == g_pics[0].sx && g_pics[i].sx == g_pics[i].sy, "all three at one scale");
+    CHECK(60 * g_pics[i].sx <= 176.0f / 3.0f - 4.0f + 0.01f && g_pics[i].sx > 0.9f, "a 60 px sprite is shrunk to its third and no more (%.3f)", g_pics[i].sx);
+  }
+  /* small sprites keep the whole-number doubling; a tall one is shrunk to the window's height */
+  g_img_w = 20, g_img_h = 30;
+  draw(0);
+  CHECK(n_pics == 3 && g_pics[0].sx == 2.0f && g_pics[2].sx == 2.0f, "a 20 x 30 sprite is doubled (%.2f)", g_pics[0].sx);
+  g_img_w = 30, g_img_h = 400;
+  draw(0);
+  CHECK(n_pics == 3 && g_pics[1].sx * 400 <= 208.01f && g_pics[1].sx < 1.0f, "a sprite taller than the window is shrunk to fit (%.2f)", g_pics[1].sx);
+  g_img_w = 60, g_img_h = 99;
+  update(200);
+  update(200);
+  CHECK(n_has == 3 && n_drops == 0, "looked up once, not every frame");
+
+  /* one of them not on the card: the others stay in their own thirds */
+  exists_only(mkey[0], mkey[2]);
+  reopen(&a);
+  step_to(pos_of_id(17));
+  update(200);
+  draw(0);
+  CHECK(n_pics == 2 && !strcmp(g_pics[0].key, mkey[0]) && !strcmp(g_pics[1].key, mkey[2]) && n_windows == 2, "Wamuu's file is missing: Kars and Esidisi are drawn, the window stays");
+  CHECK(n_pics == 2 && g_pics[0].x < 8 + 176.0f / 3.0f && g_pics[1].x > 8 + 2 * 176.0f / 3.0f, "each in his own third: Kars on the left, Esidisi on the right, nobody moved over");
+  g_all_exist = true;
+
+  /* another achievement frees all three, and the next is read after the rest */
+  reopen(&a);
+  n_has = n_drops = 0;
+  step_to(pos_of_id(17));
+  update(200);
+  CHECK(n_has == 3, "the Pillar Men are loaded");
+  step_to(pos_of_id(gc_achv_jojo_id(GC_JOJO_KIRA)));
+  draw(0);
+  CHECK(n_pics == 0, "Kira's sprite is not drawn before it is read, and nor are the Pillar Men's");
+  update(200);
+  CHECK(n_drops == 3 && !strcmp(g_drop_keys[0], mkey[0]) && !strcmp(g_drop_keys[1], mkey[1]) && !strcmp(g_drop_keys[2], mkey[2]), "all three are freed (%d drops)", n_drops);
+  CHECK(n_has == 4 && !strcmp(g_has_keys[3], key_of(cc_jojo_chars[GC_JOJO_KIRA].id)), "and Kira's read");
+  draw(0);
+  CHECK(n_pics == 1 && !strcmp(g_pics[0].key, key_of(cc_jojo_chars[GC_JOJO_KIRA].id)), "and drawn alone");
+  /* Kars's own achievement is a character's: his picture alone, centred, not a third */
+  step_to(pos_of_id(gc_achv_jojo_id(GC_JOJO_KARS)));
+  update(200);
+  draw(0);
+  CHECK(n_pics == 1 && !strcmp(g_pics[0].key, mkey[0]) && g_pics[0].x == 8 + 88, "Kars's own achievement shows him alone, in the middle of the window (%.1f)", g_pics[0].x);
+  /* the set's three straight to Kars alone: his name is the first of the three, but the three are freed and his read again */
+  reopen(&a);
+  n_has = n_drops = 0;
+  step_to(pos_of_id(17));
+  update(200);
+  step_to(pos_of_id(gc_achv_jojo_id(GC_JOJO_KARS)));
+  update(200);
+  draw(0);
+  CHECK(n_has == 4 && n_drops == 3, "from the three to Kars alone the pictures are read again (%d reads, %d drops)", n_has, n_drops);
+  CHECK(n_pics == 1 && g_pics[0].x == 8 + 88, "and he stands in the middle of the window (%.1f)", g_pics[0].x);
+  /* a held button across the set reads nothing */
+  reopen(&a);
+  n_has = n_drops = 0;
+  step_to(pos_of_id(17));
+  for (int i = 0; i < 20; i++) {
+    press(i % 2 ? BTN_UP : BTN_DOWN);
+    update(50);
+  }
+  CHECK(n_has == 0, "a held button reads nothing, the set included (%d reads)", n_has);
+
+  /* the set's pictures stay loaded when the next achievement has none (a Part's set), and leaving frees all three, once */
+  reopen(&a);
+  n_has = n_drops = 0;
+  step_to(pos_of_id(17));
+  update(200);
+  step_to(pos_of_id(18));
+  update(200);
+  draw(0);
+  CHECK(n_has == 3 && n_drops == 0 && n_pics == 0 && n_windows == 1, "a Part's set has no picture window and reads nothing");
+  g_top->leave(g_top);
+  CHECK(n_drops == 3 && !strcmp(g_drop_keys[0], mkey[0]) && !strcmp(g_drop_keys[2], mkey[2]), "leaving frees all three (%d drops)", n_drops);
+  g_top->leave(g_top);
+  CHECK(n_drops == 3, "and only once");
 
   /* leaving frees the sprite that is loaded; a screen left reads nothing more */
   reopen(&a);

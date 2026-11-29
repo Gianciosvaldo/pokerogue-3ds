@@ -5,7 +5,8 @@
  * name, its reward and, on the right, "Done" or how far a counting one has got ("3/5"); a finished one is dimmed. UP/DOWN move and go round at
  * either end, LEFT/RIGHT page, a tap on a row points at it, B (or the hint) leaves. The top screen (all of its 400 x 240) has the highlighted one
  * in full: its section, name, what it asks for, its reward and its state, and, for an achievement about a character (a "Defeat X", a "Flawless X",
- * D'Arby's or Jobin's), his sprite from the SD card (images/trainer/custom/<id>) beside the words. It only reads the profile.
+ * D'Arby's or Jobin's), his sprite from the SD card (images/trainer/custom/<id>) beside the words, and, for the Pillar Men set (gc_achv_members), its three
+ * members side by side. It only reads the profile.
  */
 #ifndef GM_ACHV_SCREEN_H
 #define GM_ACHV_SCREEN_H

@@ -92,6 +92,9 @@ const char *gc_achv_section_name(int section);
 /* The challenger (GC_JOJO_*) an achievement of the list is about, as its "Defeat X" or its "Flawless X"; -1 for any other (the sets, the counts, D'Arby's
  * and Jobin's, which are not challengers). */
 int gc_achv_character(int id);
+/* The challengers a set is made of, as a mask (bit j = GC_JOJO_* j), for the set that is not a Part's own: "The Pillar Men" (id 17: Kars, Wamuu, Esidisi).
+ * 0 for every other id, the Part sets included (lorenzo, 2026-11-29: a Part's set shows its logo, a smaller set its members). */
+uint64_t gc_achv_members(int id);
 
 /* A JoJo challenger (index in the order above) was beaten in a Bizarre run. `run_tag` names the run (any value that is the same for the
  * whole run and differs between runs), `clean` is true when none of the party fainted in the battle. */

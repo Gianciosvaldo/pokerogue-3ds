@@ -363,6 +363,14 @@ int main(void)
         assert(gc_achv_character(17) == -1 && gc_achv_character(GC_ACHV_DARBY) == -1 && gc_achv_character(GC_ACHV_JOBIN) == -1 && gc_achv_character(GC_ACHV_JOJOLION) == -1);
         assert(gc_achv_character(-1) == -1 && gc_achv_character(GC_ACHV_COUNT) == -1);
 
+        /* the members of a set that is not a Part's own: the Pillar Men are Kars, Wamuu and Esidisi, written out here; nothing else has any (the Part sets
+         * show a logo, the counts and feats are about nobody) */
+        assert(gc_achv_members(17) == ((1ull << GC_JOJO_KARS) | (1ull << GC_JOJO_WAMUU) | (1ull << GC_JOJO_ESIDISI)));
+        for (int id = -2; id < GC_ACHV_COUNT + 3; id++)
+            if (id != 17) assert(gc_achv_members(id) == 0);
+        for (int j = 0; j < GC_JOJO_COUNT; j++)   /* and each of them is a challenger of Part 2 */
+            if (gc_achv_members(17) >> j & 1) assert(gc_achv_section(pos_of[gc_achv_jojo_id(j)]) == GC_SECTION_PART2);
+
         /* the sets close their Part: the Pillar Men and Battle Tendency in Part 2, one each in 3..7, JoJolion in 8; D'Arby's two before Stardust Crusaders in
          * Part 3 and Jobin's two before JoJolion in Part 8, each pair after the Part's challengers */
         static const struct { int id, part; } closers[] = {{18, 2}, {19, 3}, {20, 4}, {21, 5}, {22, 6}, {23, 7}, {GC_ACHV_JOJOLION, 8}};
