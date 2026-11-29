@@ -70,6 +70,19 @@ static void update_scroll(pdx_state* s) {
 
 bool pdx_cell_visible(const pdx_state* s, int cell) { return cell >= 0 && cell < PDX_CELLS && s->scroll * PDX_COLS + cell < s->n; }
 
+bool pdx_wrap_up(pdx_state* s) {
+  const int rows = (s->n + PDX_COLS - 1) / PDX_COLS;
+  if (s->n == 0 || rows < 2) return false;
+  const int first_row = rows > PDX_ROWS ? rows - PDX_ROWS : 0; /* the rows scrolled off the top when the last row is the bottom one */
+  const int col = s->cursor % PDX_COLS;
+  int idx = (rows - 1) * PDX_COLS + col; /* the species index in the list */
+  if (idx >= s->n) idx = s->n - 1;
+  s->scroll = first_row;
+  update_scroll(s);
+  s->cursor = idx - first_row * PDX_COLS;
+  return true;
+}
+
 bool pdx_select_cell(pdx_state* s, int cell) {
   if (!pdx_cell_visible(s, cell)) return false;
   s->cursor = cell;

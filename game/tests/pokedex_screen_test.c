@@ -4,7 +4,8 @@
  *
  * Checks: the 81 icons (upstream's cells, half size, the tint of what is known of each species), the cursor and the bob of the icon under it only
  * for a caught line, the panel (number, name or "???", the type labels), D-pad moves with the sound only when the screen stayed in the grid,
- * scrolling a row at a time with the scroll bar, a tap on an icon, B leaves once, the hint, nothing drawn on the top screen, and the profile is
+ * scrolling a row at a time with the scroll bar, UP from the first row going round to the last, a tap on an icon, B leaves once, the three hints, the
+ * bottom screen filled to its edges, the big picture on the top screen (the sprite once the cursor rests, the icon until then), and the profile is
  * read and never written. Exit 1 on a failed check. */
 #include <stdarg.h>
 #include <stdio.h>
@@ -138,6 +139,46 @@ float text_draw(text_style st, float x, float y, const char* s, const text_opts*
 void pxa_icon(int species, float x, float y, float scale, rr_color tint) {
   if (n_icons < 200) g_icons[n_icons++] = (icon_t){species, x, y, scale, tint};
 }
+/* the menus layer's clock and failure line, and the sprite of the big picture on the top screen */
+static int n_ticks;
+static char g_failure[96];
+void pxa_tick(float dt_ms) { (void)dt_ms; n_ticks++; }
+bool pxa_image_failure(char* out, size_t n) {
+  snprintf(out, n, "%s", g_failure);
+  return g_failure[0] != 0;
+}
+text_opts text_defaults(void) {
+  text_opts o;
+  memset(&o, 0, sizeof o);
+  return o;
+}
+static int n_sprite_loads, n_sprite_frees, g_sprite_species_loaded;
+static bool g_sprite_exists = true; /* the pack has a sprite for the species */
+typedef struct {
+  float x, y, max_h;
+  uint32_t ms;
+  rr_color tint;
+} sprite_draw_t;
+static sprite_draw_t g_sprite_draw;
+static int n_sprite_draws, n_big_icons;
+static struct { int species; float x, y, scale; rr_color tint; } g_big_icon;
+bool ra_sprite_load(int species, int form, int gender, bool shiny) {
+  (void)form, (void)gender, (void)shiny;
+  n_sprite_loads++;
+  g_sprite_species_loaded = species;
+  return g_sprite_exists;
+}
+void ra_sprite_free(void) { n_sprite_frees++; }
+bool ra_sprite_draw_tinted(float x, float y, uint32_t ms, float max_h, rr_color tint) {
+  g_sprite_draw = (sprite_draw_t){x, y, max_h, ms, tint};
+  n_sprite_draws++;
+  return true;
+}
+void ra_icon(int species, int form, int gender, bool shiny, float x, float y, float scale, rr_color tint) {
+  (void)form, (void)gender, (void)shiny;
+  g_big_icon.species = species, g_big_icon.x = x, g_big_icon.y = y, g_big_icon.scale = scale, g_big_icon.tint = tint;
+  n_big_icons++;
+}
 void pxa_type(int type, float x, float y) {
   if (n_labels < 8) g_labels[n_labels++] = (label_t){type, x, y};
 }
@@ -187,7 +228,7 @@ static const char* name_fake(uint16_t id) { return i18n_species_name(id); }
 static void exited(void* arg) { n_exit += *(int*)arg; }
 
 static void draw(int which) {
-  n_drawn = n_images = n_rects = n_nine = n_icons = n_labels = n_recs = 0;
+  n_drawn = n_images = n_rects = n_nine = n_icons = n_labels = n_recs = n_sprite_draws = n_big_icons = 0;
   g_which = which;
   g_top->draw(g_top, which ? RR_BOTTOM : RR_TOP);
 }
@@ -207,6 +248,12 @@ static const image_t* image(const char* key) {
   return NULL;
 }
 static void press(ui_button b) { g_top->input(g_top, b); }
+/* the model driven like the screen: UP from the first row goes round to the last, everything else is upstream's move */
+static void mirror(pdx_state* m, pdx_button b) {
+  pdx_mode mode;
+  if (b == PDX_UP && m->scroll == 0 && m->cursor < PDX_COLS) pdx_wrap_up(m);
+  else pdx_input(m, b, &mode);
+}
 static rr_color tint_of(char t) { return t == 'c' ? RR_RGBA(255, 255, 255, 255) : t == 'g' ? RR_RGBA(0x80, 0x80, 0x80, 255) : RR_RGBA(0, 0, 0, 255); }
 
 /* the screen against a model driven by the same presses: every visible cell's icon where upstream puts it with its tint, the cursor, the panel */
@@ -299,13 +346,12 @@ int main(void) {
   /* D-pad: RIGHT to Ivysaur (seen through Bulbasaur), the panel follows; to Charmander (unseen name is shown for a seen entry), then to Squirtle's: "???" */
   int sel = n_select;
   press(BTN_RIGHT);
-  pdx_mode mode;
-  pdx_input(&m, PDX_RIGHT, &mode);
+  mirror(&m, PDX_RIGHT);
   CHECK(n_select == sel + 1, "a move plays the sound");
   check_all(&m, 0, "right");
   for (int k = 0; k < 5; k++) {
     press(BTN_RIGHT);
-    pdx_input(&m, PDX_RIGHT, &mode);
+    mirror(&m, PDX_RIGHT);
   }
   check_all(&m, 0, "on Squirtle");
   g_now = 200;
@@ -317,42 +363,52 @@ int main(void) {
     CHECK(n_labels == 0, "and shows no types");
   }
 
-  /* UP in the first row enters upstream's filter bar: the filter menu opens (the grid is as it was) */
+  /* UP in the first row goes round to the last row (the filter is on START); the grid is as the model's wrap leaves it */
   sel = n_select;
   const int menus0 = n_menus;
   press(BTN_UP);
-  CHECK(n_select == sel + 1 && n_menus == menus0 + 1, "UP in the first row opens the filter menu");
-  g_opt_done(-2, NULL); /* cancelled: closed */
+  mirror(&m, PDX_UP);
+  CHECK(n_select == sel + 1 && n_menus == menus0, "UP in the first row wraps with the sound and opens no menu");
+  CHECK(m.scroll > 0 && m.cursor >= (PDX_ROWS - 1) * PDX_COLS, "the model is in the last row (scroll %d, cursor %d)", m.scroll, m.cursor);
   check_all(&m, 0, "up in the first row");
+  /* START opens the filter menu */
+  sel = n_select;
+  press(BTN_MENU);
+  CHECK(n_select == sel + 1 && n_menus == menus0 + 1, "START opens the filter menu with the sound");
+  if (n_menus == menus0 + 1) g_opt_done(-2, NULL); /* cancelled: closed */
+  check_all(&m, 0, "after the menu");
+  /* back at the top: the screen and the model start again */
+  pdx_open(&m, &sys);
+  pokedex_screen_open(&a);
 
   /* DOWN scrolls a row at a time past nine rows; the model is driven by the same presses */
   for (int k = 0; k < 14; k++) {
     press(BTN_DOWN);
-    pdx_input(&m, PDX_DOWN, &mode);
+    mirror(&m, PDX_DOWN);
   }
   CHECK(m.scroll > 0, "the list scrolled");
   check_all(&m, 0, "scrolled");
   for (int k = 0; k < 400; k++) {
     press(BTN_DOWN);
-    pdx_input(&m, PDX_DOWN, &mode);
+    mirror(&m, PDX_DOWN);
   }
   check_all(&m, 0, "far down");
   for (int k = 0; k < 400; k++) {
     press(BTN_UP);
-    pdx_input(&m, PDX_UP, &mode);
+    mirror(&m, PDX_UP);
   }
-  check_all(&m, 0, "back up");
+  check_all(&m, 0, "400 presses up, round the list");
 
-  /* a tap on an icon moves the cursor there (physical px are the grid's: cell 20 is column 2, row 2) */
+  /* a tap on an icon moves the cursor there (the bottom screen's px, the canvas 30 px down: cell 20 is column 2, row 2) */
   pdx_open(&m, &sys);
   pokedex_screen_open(&a);
   sel = n_select;
-  CHECK(g_top->touch(g_top, 149 + 2 * 18 + 5, 22 + 2 * 17 + 5), "a tap on an icon is taken");
+  CHECK(g_top->touch(g_top, 149 + 2 * 18 + 5, 30 + 22 + 2 * 17 + 5), "a tap on an icon is taken");
   pdx_select_cell(&m, 2 * 9 + 2);
   CHECK(n_select == sel + 1, "and plays the sound");
   check_all(&m, 0, "tap");
   CHECK(!g_top->touch(g_top, 10, 100), "a tap left of the grid is not taken");
-  CHECK(!g_top->touch(g_top, 149 + 9 * 18 + 2, 40), "nor one right of the nine columns");
+  CHECK(!g_top->touch(g_top, 149 + 9 * 18 + 2, 70), "nor one right of the nine columns");
 
   /* a tap on the hint "B: back" leaves; one on the other hint does not */
   {
@@ -361,27 +417,33 @@ int main(void) {
     CHECK(g_top->touch(g_top, 12, 224) && n_exit == ex + 1, "a tap on the B hint leaves");
     n_exit = 0;
     pokedex_screen_open(&a);
+    {
+      const char* const hints[3] = {"B: back", "D-pad: move", "START: filter"};
+      const int menus = n_menus;
+      CHECK(g_top->touch(g_top, hint_x(TS_INSTRUCTIONS_TEXT, 10, hints, 2) + 3, 224) && n_menus == menus + 1, "a tap on the START hint opens the filter menu");
+      g_opt_done(-2, NULL);
+    }
   }
 
 
-  /* ---- the filter menu: UP in the first row and a tap on the button open it; its rows change the filter and the list is rebuilt */
+  /* ---- the filter menu: START and a tap on the button open it; its rows change the filter and the list is rebuilt */
   {
     pdx_open(&m, &sys);
     m.name = name_fake;
     m.pokerus = pokerus_fake;
     pokedex_screen_open(&a);
     draw(1);
-    CHECK(find_at(12, 3) && !strcmp(find_at(12, 3)->text, "Filter"), "the filter button says Filter");
+    CHECK(find_at(12, 9) && !strcmp(find_at(12, 9)->text, "Filter"), "the filter button says Filter");
     int menus = n_menus;
     press(BTN_LEFT); /* LEFT at the first cell enters the text filters upstream: not ported, nothing opens */
     CHECK(n_menus == menus, "LEFT at the edge opens nothing");
     for (int k = 0; k < 3; k++) {
       press(BTN_RIGHT);
-      pdx_input(&m, PDX_RIGHT, &mode);
+      mirror(&m, PDX_RIGHT);
     }
     sel = n_select;
-    press(BTN_UP);
-    CHECK(n_menus == menus + 1 && n_select == sel + 1, "UP in the first row opens the filter menu with the sound");
+    press(BTN_MENU);
+    CHECK(n_menus == menus + 1 && n_select == sel + 1, "START opens the filter menu with the sound");
     CHECK(g_opt_n == 16 && !strcmp(g_opt_labels[0], "Generation: all") && !strcmp(g_opt_labels[2], "Caught: all") && !strcmp(g_opt_labels[3], "Passive: Any") &&
               !strcmp(g_opt_labels[5], "Starter: Any") && !strcmp(g_opt_labels[8], "Seen: Any") && !strcmp(g_opt_labels[12], "Sort by: Number") &&
               !strcmp(g_opt_labels[14], "Reset") && !strcmp(g_opt_labels[15], "Done"),
@@ -397,7 +459,7 @@ int main(void) {
     CHECK(m.n < 1084 && m.n > 0, "the seen species are %d", m.n);
     check_all(&m, 0, "seen only");
     draw(1);
-    CHECK(find_at(12, 3) && !strcmp(find_at(12, 3)->text, "Filter (1)"), "the button counts the active column");
+    CHECK(find_at(12, 9) && !strcmp(find_at(12, 9)->text, "Filter (1)"), "the button counts the active column");
     /* the cursor goes to the first species of a list, even when it was elsewhere */
     g_opt_done(8, NULL); /* Seen: No */
     want.seen = PDF_EXCLUDE;
@@ -479,6 +541,13 @@ int main(void) {
     m.cursor = 0;
     check_all(&m, 0, "pokerus");
     CHECK(m.n == 2, "two species have Pokerus (%d)", m.n);
+    /* a list of one row cannot wrap: UP does nothing; DOWN goes to the filters, as upstream's does, and opens the menu */
+    sel = n_select;
+    menus = n_menus;
+    press(BTN_UP);
+    CHECK(n_menus == menus && n_select == sel, "UP on a one-row list does nothing");
+    press(BTN_DOWN);
+    CHECK(n_menus == menus + 1 && n_select == sel + 1, "DOWN on a one-row list opens the filter menu with the sound");
     /* an empty list: Pokerus on and the Starter filter off the list (No) leaves nothing, the screen says so and draws no icons, panel or cursor */
     g_opt_done(5, NULL); /* Starter: Yes */
     g_opt_done(5, NULL); /* Starter: No: the two are starters, so nothing fits */
@@ -523,18 +592,110 @@ int main(void) {
   /* the screen reads the profile and writes nothing */
   CHECK(!memcmp(&before, &sys, sizeof sys), "the profile is untouched");
 
-  /* the top screen: only the background */
-  draw(0);
-  CHECK(n_icons == 0 && n_images == 0 && n_drawn == 0, "nothing on the top screen");
-
-  /* the hint, B leaves once */
+  /* the bottom screen is filled to its edges: the first rectangle is the whole 320 x 240, so no black band shows round the canvas */
   draw(1);
+  CHECK(n_recs > 0 && g_rects[0].x == 0 && g_rects[0].y == 0 && g_rects[0].w == 320 && g_rects[0].h == 240, "the bottom screen's colour covers all of it");
+
+  /* the three hints, in the band below the canvas */
   {
     int hints = 0;
     for (int i = 0; i < n_drawn; i++)
       if (g_drawn[i].y == 224 && g_drawn[i].style == TS_INSTRUCTIONS_TEXT) hints++;
-    CHECK(hints == 2, "two hints (%d)", hints);
+    CHECK(hints == 3, "three hints (%d)", hints);
+    CHECK(find_at(hint_x(TS_INSTRUCTIONS_TEXT, 10, (const char* const[]){"B: back", "D-pad: move", "START: filter"}, 2), 224) != NULL, "START: filter is the third");
   }
+  /* what is known of the dex, above the canvas */
+  {
+    int counts = 0;
+    for (int i = 0; i < n_drawn; i++)
+      if (g_drawn[i].y == 11 && !strncmp(g_drawn[i].text, "Caught ", 7)) counts++;
+    CHECK(counts == 1, "the dex counts are said once (%d)", counts);
+  }
+
+  /* the image-failure line: shown in the band below the canvas, only when the menus layer has one */
+  g_failure[0] = 0;
+  draw(1);
+  CHECK(find_at(10, 212) == NULL, "no failure line when no image failed");
+  snprintf(g_failure, sizeof g_failure, "image load failed x3: pokemon/icons/1");
+  draw(1);
+  CHECK(find_at(10, 212) && !strcmp(find_at(10, 212)->text, g_failure), "a failed image load is said in the band below the canvas");
+  g_failure[0] = 0;
+
+  /* the menus layer's clock runs with the screen (a failed image is tried again as frames pass) */
+  {
+    const int t0 = n_ticks;
+    g_top->update(g_top, 16.0f);
+    CHECK(n_ticks == t0 + 1, "the screen ticks the image cache");
+  }
+
+  /* the top screen: the species under the cursor in big. The sprite is read only once the cursor has rested; until then, the icon at twice its size. */
+  {
+    pdx_open(&m, &sys);
+    pokedex_screen_open(&a);
+    n_sprite_loads = n_sprite_frees = 0;
+    g_sprite_exists = true;
+    draw(0);
+    CHECK(n_big_icons == 1 && g_big_icon.species == 1 && g_big_icon.scale == 2.0f && g_big_icon.tint == tint_of('c'), "the icon, doubled, in colour, while no sprite is loaded");
+    CHECK(n_sprite_draws == 0 && n_sprite_loads == 0, "no sprite is read before the cursor rests");
+    g_top->update(g_top, 50.0f);
+    g_top->update(g_top, 50.0f);
+    CHECK(n_sprite_loads == 0, "100 ms is not resting (%d loads)", n_sprite_loads);
+    g_top->update(g_top, 50.0f);
+    CHECK(n_sprite_loads == 1 && g_sprite_species_loaded == 1, "after 140 ms the sprite of species 1 is read (%d loads)", n_sprite_loads);
+    g_top->update(g_top, 50.0f);
+    CHECK(n_sprite_loads == 1, "and read once, not every frame");
+    g_now = 100;
+    draw(0);
+    CHECK(n_sprite_draws == 1 && n_big_icons == 0 && g_sprite_draw.max_h == 140 && g_sprite_draw.tint == tint_of('c'), "the sprite is drawn instead of the icon, in colour");
+    /* a held button: the cursor moving each frame loads no sprite */
+    for (int k = 0; k < 6; k++) {
+      press(BTN_RIGHT);
+      g_top->update(g_top, 50.0f);
+    }
+    CHECK(n_sprite_loads == 1, "a moving cursor reads nothing (%d loads)", n_sprite_loads);
+    /* rests on Squirtle (7), not seen: a black shape */
+    for (int k = 0; k < 3; k++) g_top->update(g_top, 50.0f);
+    CHECK(n_sprite_loads == 2 && g_sprite_species_loaded == 7, "resting on species 7 reads its sprite");
+    draw(0);
+    CHECK(n_sprite_draws == 1 && g_sprite_draw.tint == tint_of('b'), "an unseen species is a black shape");
+    /* a species without a sprite in the pack: the icon stays */
+    g_sprite_exists = false;
+    press(BTN_RIGHT); /* species 8 */
+    for (int k = 0; k < 3; k++) g_top->update(g_top, 50.0f);
+    draw(0);
+    CHECK(n_sprite_draws == 0 && n_big_icons == 1 && g_big_icon.species == 8, "a missing sprite leaves the doubled icon");
+    g_sprite_exists = true;
+    /* the screen frees the sprite on leaving */
+    const int fr = n_sprite_frees;
+    g_top->leave(g_top);
+    CHECK(n_sprite_frees == fr + 1, "the sprite is freed when the screen closes");
+    pokedex_screen_open(&a);
+  }
+  /* the top screen has the words: name or "???", the number, the types, how far the dex is */
+  {
+    pdx_open(&m, &sys);
+    pokedex_screen_open(&a);
+    draw(0);
+    int name = 0, num = 0, caught = 0;
+    for (int i = 0; i < n_drawn; i++) {
+      if (g_drawn[i].screen != 0) continue;
+      name += !strcmp(g_drawn[i].text, "Species1");
+      num += !strcmp(g_drawn[i].text, "No. 0001");
+      caught += !strncmp(g_drawn[i].text, "Caught ", 7);
+    }
+    CHECK(name == 1 && num == 1 && caught == 1, "name %d, number %d, caught line %d on the top screen", name, num, caught);
+    CHECK(n_labels == 2 || n_labels == 1, "Bulbasaur's types are on the top screen (%d)", n_labels);
+    /* an unseen species is ??? and shows no type */
+    for (int k = 0; k < 6; k++) press(BTN_RIGHT);
+    draw(0);
+    int q = 0;
+    for (int i = 0; i < n_drawn; i++)
+      if (g_drawn[i].screen == 0 && !strcmp(g_drawn[i].text, "???")) q++;
+    CHECK(q == 1 && n_labels == 0, "an unseen species is ??? with no types on the top screen (%d, %d labels)", q, n_labels);
+    /* an empty list: nothing to show */
+    pokedex_screen_open(&a);
+  }
+
   press(BTN_CANCEL);
   press(BTN_CANCEL);
   CHECK(n_exit == 1, "B leaves once (%d)", n_exit);

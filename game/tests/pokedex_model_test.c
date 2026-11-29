@@ -289,6 +289,42 @@ static void units(void) {
   CHECK(m == PDX_FILTER_BAR && P.cursor == 0 && P.scroll == 0, "and changes nothing else");
   pdx_input(&P, PDX_LEFT, &m);
   CHECK(m == PDX_FILTER_TEXT, "LEFT from the first column enters the filter text");
+
+  /* the app's own UP wrap: from the first row to the last, same column, the last row the bottom one (lorenzo, 2026-11-23) */
+  {
+    pdx_open(&P, &sys);
+    const int full_n = P.n, rows = (full_n + PDX_COLS - 1) / PDX_COLS;
+    P.cursor = 3;
+    CHECK(pdx_wrap_up(&P), "a wrap on the full list");
+    CHECK(P.scroll == rows - PDX_ROWS && P.cursor == (PDX_ROWS - 1) * PDX_COLS + 3, "full list: scroll %d cursor %d (rows %d)", P.scroll, P.cursor, rows);
+    CHECK(P.cell_species[P.cursor] == P.ids[(rows - 1) * PDX_COLS + 3] || (rows - 1) * PDX_COLS + 3 >= full_n, "and the cell holds the last row's species");
+    CHECK(pdx_cell_visible(&P, P.cursor), "and the cursor's cell shows a species");
+    pdx_input(&P, PDX_DOWN, &m);
+    CHECK(P.scroll == 0 && P.cursor % PDX_COLS == 3, "DOWN from there goes to the top again, same column (upstream's wrap)");
+
+    /* a short last row: the cursor's column is past its end, so it lands on the last species */
+    pdx_open(&P, &sys);
+    P.n = 100; /* 12 rows, the last holds one species */
+    P.cursor = 4;
+    CHECK(pdx_wrap_up(&P) && P.scroll == 12 - PDX_ROWS && P.cursor == 99 - (12 - PDX_ROWS) * PDX_COLS, "short last row: cursor %d scroll %d", P.cursor, P.scroll);
+    CHECK(P.cell_species[P.cursor] == P.ids[99], "the last species is under the cursor");
+    /* a list that fits on the screen: no scrolling */
+    pdx_open(&P, &sys);
+    P.n = 20;
+    P.cursor = 7;
+    CHECK(pdx_wrap_up(&P) && P.scroll == 0 && P.cursor == 19, "a list of 3 rows: cursor %d scroll %d", P.cursor, P.scroll);
+    /* nothing to wrap to: an empty list and a single row stay as they are */
+    P.n = 0;
+    P.cursor = 0;
+    CHECK(!pdx_wrap_up(&P) && P.cursor == 0 && P.scroll == 0, "an empty list is not wrapped");
+    P.n = PDX_COLS;
+    P.cursor = 2;
+    CHECK(!pdx_wrap_up(&P) && P.cursor == 2 && P.scroll == 0, "a single row is not wrapped");
+    /* an exact multiple of nine: the last row is full */
+    P.n = 4 * PDX_COLS;
+    P.cursor = 8;
+    CHECK(pdx_wrap_up(&P) && P.scroll == 0 && P.cursor == 3 * PDX_COLS + 8, "a full last row keeps the column (%d)", P.cursor);
+  }
 }
 
 int main(int argc, char** argv) {

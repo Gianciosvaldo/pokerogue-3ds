@@ -51,16 +51,19 @@ void ra_sprite_free(void) {
   g_loaded = false;
 }
 
-bool ra_sprite_draw(float x, float y, uint32_t ms, float max_h) {
+bool ra_sprite_draw_tinted(float x, float y, uint32_t ms, float max_h, rr_color tint) {
   if (!g_loaded) return false;
   const rr_frame* f = menu_sprite_frame(&g_sprite, ms);
   if (!f) return false;
   rr_draw_opts o = RR_DEFAULT_OPTS;
   o.origin_x = o.origin_y = 0.5f;
+  o.tint = tint;
   if (max_h > 0 && f->src_h > max_h) o.scale_x = o.scale_y = max_h / (float)f->src_h;
   rr_draw(f, x, y, &o);
   return true;
 }
+
+bool ra_sprite_draw(float x, float y, uint32_t ms, float max_h) { return ra_sprite_draw_tinted(x, y, ms, max_h, RR_RGBA(255, 255, 255, 255)); }
 
 const char* ra_move_name(int move) { return move > 0 && move < 0x10000 ? menu_move_name((uint16_t)move) : "???"; }
 

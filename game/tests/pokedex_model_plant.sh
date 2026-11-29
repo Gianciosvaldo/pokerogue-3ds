@@ -64,5 +64,12 @@ plant sort-caught-of-the-starter   '/case PDF_SORT_CAUGHT: d =/s/dex\[a\].caught
 plant sort-hatched-of-the-species  '/case PDF_SORT_HATCHED: d =/s/dex\[pdx_starter_of(a)\].hatched_count/dex[a].hatched_count/'
 plant name-sort-first-three-letters 's/d = strcmp(na, s->name(b));/d = strncmp(na, s->name(b), 3);/'
 plant filter-keeps-scroll          's/^  s->scroll = 0;$/  s->scroll = s->scroll;/'
+plant wrap-scroll-not-set          's/  s->scroll = first_row;/  s->scroll = 0;/'
+plant wrap-column-lost             's/  const int col = s->cursor % PDX_COLS;/  const int col = 0;/'
+plant wrap-short-row-unclamped     's/  if (idx >= s->n) idx = s->n - 1;/  if (0) idx = s->n - 1;/'
+plant wrap-single-row-wraps        's/  if (s->n == 0 || rows < 2) return false;/  if (s->n == 0) return false;/'
+plant wrap-cursor-not-relative     's/  s->cursor = idx - first_row \* PDX_COLS;/  s->cursor = idx;/'
+plant wrap-cells-not-refilled      '/^bool pdx_wrap_up/,/^}/s/^  update_scroll(s);/  ;/'
+plant wrap-first-row-off-by-one    's/const int first_row = rows > PDX_ROWS ? rows - PDX_ROWS : 0;/const int first_row = rows > PDX_ROWS ? rows - PDX_ROWS + 1 : 0;/'
 echo "plants: $total run, $fails not caught"
 [ "$fails" = 0 ]
