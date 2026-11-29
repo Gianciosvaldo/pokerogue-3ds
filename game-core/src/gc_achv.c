@@ -286,6 +286,11 @@ int gc_achv_character(int id)
     return j >= 0 ? j : flawless_of_id(id);
 }
 
+uint64_t gc_achv_members(int id)
+{
+    return id == 17 ? SET_PILLAR : 0;
+}
+
 typedef char gc_section_groups_follow_each_other[GC_SECTION_FOOTBALL - GC_SECTION_RUNS == GC_ACHV_GROUP_FOOTBALL - GC_ACHV_GROUP_RUNS ? 1 : -1];
 
 static const char *const SECTION_NAMES[GC_SECTION_COUNT] = {

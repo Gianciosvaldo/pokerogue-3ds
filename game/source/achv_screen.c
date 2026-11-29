@@ -28,6 +28,7 @@
 static const char* const HINTS[3] = {"B: back", "^/v: choose", "</>: page"};
 
 #define MAX_ROWS (GC_ACHV_COUNT + GC_SECTION_COUNT)
+#define MAX_PICS 3 /* the most members of a set shown side by side (The Pillar Men are three) */
 
 /* The list is in gc_achv_order, a title row above the first achievement of each section: `sel` is a position in the order, `scroll` the first row shown,
  * a row is a position (>= 0) or a section's title (-1 - section). */
@@ -38,13 +39,16 @@ static struct {
   int n_rows;
   int16_t row_pos[MAX_ROWS];
   int16_t pos_row[GC_ACHV_COUNT];
-  /* the picture of the selected achievement, when it has one: what is wanted, how long it has been wanted, what is loaded */
-  char want[24];   /* the character's file name ("kira"), "" for none */
-  bool want_battle; /* try "<name>_battle" first (D'Arby, Jobin) */
+  /* the pictures of the selected achievement, when it has any (a character's, or the members of a small set): what is wanted, how long it has been
+   * wanted, what is loaded */
+  int n_want;
+  char want[MAX_PICS][24];   /* each character's file name ("kira") */
+  bool want_battle[MAX_PICS]; /* try "<name>_battle" first (D'Arby, Jobin) */
   float wait;
-  char shown[24];   /* the name whose picture was last read (or tried), "" for none */
-  char shown_key[64];
-  bool shown_ok;
+  int n_shown;
+  char shown[MAX_PICS][24];  /* the names whose pictures were last read (or tried) */
+  char shown_key[MAX_PICS][64];
+  bool shown_ok[MAX_PICS];
 } A;
 
 /* the file name of the character an achievement is about, in images/trainer/custom/, or NULL: the "Defeat X" and "Flawless X" of a challenger, and D'Arby's
@@ -64,11 +68,43 @@ static const char* character_file(int id, bool* battle_first)
   return j >= 0 && (unsigned)j < cc_jojo_count ? cc_jojo_chars[j].id : NULL;
 }
 
+/* whether the top screen has a picture window for an achievement: a character's, or the members of a set */
+static bool has_pictures(int id)
+{
+  bool battle;
+  return gc_achv_members(id) != 0 || character_file(id, &battle) != NULL;
+}
+
+static void add_want(const char* name, bool battle)
+{
+  if (A.n_want >= MAX_PICS) return;
+  snprintf(A.want[A.n_want], sizeof A.want[0], "%s", name);
+  A.want_battle[A.n_want++] = battle;
+}
+
 static void want_picture(void)
 {
-  const char* f = character_file(gc_achv_order(A.sel), &A.want_battle);
-  snprintf(A.want, sizeof A.want, "%s", f ? f : "");
+  const int id = gc_achv_order(A.sel);
+  A.n_want = 0;
+  const uint64_t members = gc_achv_members(id);
+  if (members) {
+    for (int j = 0; j < GC_JOJO_COUNT && (unsigned)j < cc_jojo_count; j++)
+      if (members >> j & 1) add_want(cc_jojo_chars[j].id, false);
+  } else {
+    bool battle;
+    const char* f = character_file(id, &battle);
+    if (f) add_want(f, battle);
+  }
   A.wait = 0;
+}
+
+/* are the pictures that were read the ones wanted now? */
+static bool pictures_loaded(void)
+{
+  if (A.n_want != A.n_shown) return false;
+  for (int i = 0; i < A.n_want; i++)
+    if (strcmp(A.want[i], A.shown[i])) return false;
+  return true;
 }
 
 static void select_to(int i)
@@ -133,31 +169,40 @@ static bool as_touch(ui_screen* s, float x, float y)
 
 static void drop_picture(void)
 {
-  if (A.shown_key[0]) img_drop(A.shown_key);
-  A.shown_key[0] = 0;
-  A.shown[0] = 0;
-  A.shown_ok = false;
+  for (int i = 0; i < A.n_shown; i++) {
+    if (A.shown_key[i][0]) img_drop(A.shown_key[i]);
+    A.shown_key[i][0] = 0;
+    A.shown[i][0] = 0;
+    A.shown_ok[i] = false;
+  }
+  A.n_shown = 0;
 }
 
-/* The picture is read once the selection has rested (a held button does not read one per achievement), and only the one of the selected character stays loaded. */
+/* The pictures are read once the selection has rested (a held button does not read one per achievement), and only those of the selected achievement stay
+ * loaded. */
 static void as_update(ui_screen* s, float dt)
 {
   (void)s;
-  if (A.left || !A.want[0] || !strcmp(A.want, A.shown)) return;
+  if (A.left || !A.n_want || pictures_loaded()) return;
   A.wait += dt;
   if (A.wait < SPRITE_DELAY_MS) return;
   drop_picture();
-  snprintf(A.shown, sizeof A.shown, "%s", A.want);
-  char key[64];
-  if (A.want_battle) {
-    snprintf(key, sizeof key, "images/trainer/custom/%s_battle", A.want);
-    if (img_has(key)) A.shown_ok = true;
+  for (int i = 0; i < A.n_want && i < MAX_PICS; i++) {
+    char name[sizeof A.want[0]], key[64];
+    memcpy(name, A.want[i], sizeof name);
+    memcpy(A.shown[i], name, sizeof name);
+    A.shown_ok[i] = false;
+    if (A.want_battle[i]) {
+      snprintf(key, sizeof key, "images/trainer/custom/%s_battle", name);
+      if (img_has(key)) A.shown_ok[i] = true;
+    }
+    if (!A.shown_ok[i]) {
+      snprintf(key, sizeof key, "images/trainer/custom/%s", name);
+      A.shown_ok[i] = img_has(key);
+    }
+    snprintf(A.shown_key[i], sizeof A.shown_key[0], "%s", key);
   }
-  if (!A.shown_ok) {
-    snprintf(key, sizeof key, "images/trainer/custom/%s", A.want);
-    A.shown_ok = img_has(key);
-  }
-  snprintf(A.shown_key, sizeof A.shown_key, "%s", key);
+  A.n_shown = A.n_want;
 }
 
 static void as_leave(ui_screen* s)
@@ -197,19 +242,24 @@ static float paragraph(text_style st, const char* s, float x, float y, float w, 
   return y + text_height(st, wrapped, &o);
 }
 
-static void draw_picture(float cx)
+/* the pictures side by side in the picture window, each centred in its own column with its feet on one line: a lone character as large as fits (a whole
+ * number of times its size when it is 1 or more, the sprites are pixel art), the members of a set each in a column of the window's width over their number */
+static void draw_pictures(void)
 {
-  if (!A.shown_ok || strcmp(A.want, A.shown)) return;
-  const int w = img_w(A.shown_key, NULL), h = img_h(A.shown_key, NULL);
-  if (w <= 0 || h <= 0) return;
-  /* a whole number of times its size when it fits (the sprites are pixel art), else as large as fits */
-  float sc = fminf(2.0f, fminf((float)(PIC_W - 16) / (float)w, (float)(TOP_H - 16) / (float)h));
-  if (sc >= 1.0f) sc = floorf(sc);
-  rr_draw_opts o = RR_DEFAULT_OPTS;
-  o.origin_x = 0.5f;
-  o.origin_y = 1.0f;
-  o.scale_x = o.scale_y = sc;
-  img_draw_opts(A.shown_key, NULL, cx, (float)(TOP_PAD + TOP_H - 10), &o);
+  if (!A.n_want || !pictures_loaded()) return;
+  const float col = (float)PIC_W / (float)A.n_want, avail = col - (A.n_want == 1 ? 16.0f : 4.0f);
+  for (int i = 0; i < A.n_want; i++) {
+    if (!A.shown_ok[i]) continue;
+    const int w = img_w(A.shown_key[i], NULL), h = img_h(A.shown_key[i], NULL);
+    if (w <= 0 || h <= 0) continue;
+    float sc = fminf(2.0f, fminf(avail / (float)w, (float)(TOP_H - 16) / (float)h));
+    if (sc >= 1.0f) sc = floorf(sc);
+    rr_draw_opts o = RR_DEFAULT_OPTS;
+    o.origin_x = 0.5f;
+    o.origin_y = 1.0f;
+    o.scale_x = o.scale_y = sc;
+    img_draw_opts(A.shown_key[i], NULL, TOP_PAD + col * ((float)i + 0.5f), (float)(TOP_PAD + TOP_H - 10), &o);
+  }
 }
 
 /* The top screen is the whole 400 x 240: the selected achievement in full, with the picture of its character beside the words when it has one. */
@@ -220,10 +270,9 @@ static void draw_top(void)
   const int pos = A.sel, id = gc_achv_order(pos);
   const gc_achv_def* d = &gc_achv_defs[id];
   float tx = TOP_PAD, tw = 400 - 2 * TOP_PAD;
-  bool battle;
-  if (character_file(id, &battle)) {
+  if (has_pictures(id)) {
     ui_window(TOP_PAD, TOP_PAD, PIC_W, TOP_H, WIN_NORMAL);
-    draw_picture(TOP_PAD + PIC_W / 2.0f);
+    draw_pictures();
     tx = TOP_PAD + PIC_W + 8;
     tw = 400 - tx - TOP_PAD;
   }
