@@ -301,31 +301,97 @@ int main(void)
         assert(S.voucher_counts[GC_VOUCHER_PREMIUM] == 1);
     }
 
-    /* the list order: a permutation of the ids; the 34 "Defeat X" first in table order, then the other JoJo ones, then the rest by id */
+    /* the list order: a permutation of the ids, by Part with a section each (lorenzo, 2026-11-23). The Part of each challenger is written out here by hand
+     * (the canon), not read from the table under test. */
     {
-        int seen[GC_ACHV_COUNT] = {0};
+        int seen[GC_ACHV_COUNT] = {0}, pos_of[GC_ACHV_COUNT];
         for (int pos = 0; pos < GC_ACHV_COUNT; pos++) {
             const int id = gc_achv_order(pos);
             assert(id >= 0 && id < GC_ACHV_COUNT && !seen[id]);
             seen[id] = 1;
+            pos_of[id] = pos;
         }
         assert(gc_achv_order(-1) == -1 && gc_achv_order(GC_ACHV_COUNT) == -1);
-        for (int j = 0; j < GC_JOJO_COUNT; j++) assert(gc_achv_order(j) == gc_achv_jojo_id(j));
-        for (int j = 0; j < GC_JOJO_COUNT; j++) assert(gc_achv_order(GC_JOJO_COUNT + j) == gc_achv_flawless_id(j));   /* then the 34 "Flawless X" */
-        /* the other JoJo ones: 17..25, Twenty Faces, 26..29, then the JoJolion set (a JoJo id after those of the batches, in id order) */
-        int pos = 2 * GC_JOJO_COUNT;
-        for (int id = 17; id <= 29; id++) {
-            assert(gc_achv_order(pos++) == id);
-            if (id == 25) assert(gc_achv_order(pos++) == GC_ACHV_TWENTY_FACES);
+        assert(gc_achv_section(-1) == -1 && gc_achv_section(GC_ACHV_COUNT) == -1);
+        assert(gc_achv_section_name(-1) == NULL && gc_achv_section_name(GC_SECTION_COUNT) == NULL);
+
+        /* the sections come in order and none is empty, each with its own title */
+        int first_of[GC_SECTION_COUNT], count_of[GC_SECTION_COUNT] = {0};
+        for (int sct = 0; sct < GC_SECTION_COUNT; sct++) first_of[sct] = -1;
+        for (int pos = 0; pos < GC_ACHV_COUNT; pos++) {
+            const int sct = gc_achv_section(pos);
+            assert(sct >= 0 && sct < GC_SECTION_COUNT);
+            assert(pos == 0 || sct >= gc_achv_section(pos - 1));
+            if (first_of[sct] < 0) first_of[sct] = pos;
+            count_of[sct]++;
         }
-        assert(gc_achv_order(pos++) == GC_ACHV_JOJOLION);
-        /* everything else in id order, from the runs */
-        for (int id = 30; id < GC_ACHV_JOJO2_FIRST; id++) assert(gc_achv_order(pos++) == id);
-        assert(gc_achv_order(pos++) == GC_ACHV_DARBY);   /* D'Arby's two, the only non-JoJo ones after 99 */
-        assert(gc_achv_order(pos++) == GC_ACHV_DARBY_REMATCH);
-        assert(gc_achv_order(pos++) == GC_ACHV_JOBIN);   /* Jobin's two follow, in id order, after every id the third batch took */
-        assert(gc_achv_order(pos++) == GC_ACHV_JOBIN_PUNISH);
-        assert(pos == GC_ACHV_COUNT);   /* the third batch is in the two JoJo blocks above */
+        for (int sct = 0; sct < GC_SECTION_COUNT; sct++) {
+            assert(count_of[sct] > 0 && gc_achv_section_name(sct) && gc_achv_section_name(sct)[0]);
+            for (int o = 0; o < sct; o++) assert(strcmp(gc_achv_section_name(sct), gc_achv_section_name(o)) != 0);
+        }
+        assert(!strcmp(gc_achv_section_name(GC_SECTION_PART3), "Part 3: Stardust Crusaders"));
+        assert(!strcmp(gc_achv_section_name(GC_SECTION_PART8), "Part 8: JoJolion"));
+
+        /* every challenger is in the Part JoJo's canon puts him in, his "Flawless X" right after his "Defeat X", the table order kept inside a Part */
+        static const struct { int jojo, part; } canon[] = {
+            {GC_JOJO_JONATHAN, 1},
+            {GC_JOJO_KARS, 2}, {GC_JOJO_WAMUU, 2}, {GC_JOJO_ESIDISI, 2}, {GC_JOJO_JOSEPH, 2}, {GC_JOJO_STROHEIM, 2}, {GC_JOJO_CAESAR, 2},
+            {GC_JOJO_JOTARO, 3}, {GC_JOJO_DIO, 3}, {GC_JOJO_POLNAREFF, 3}, {GC_JOJO_KAKYOIN, 3}, {GC_JOJO_AVDOL, 3}, {GC_JOJO_VANILLAICE, 3}, {GC_JOJO_HOLHORSE, 3}, {GC_JOJO_IGGY, 3},
+            {GC_JOJO_KOICHI, 4}, {GC_JOJO_KIRA, 4}, {GC_JOJO_JOSUKE, 4}, {GC_JOJO_ROHAN, 4}, {GC_JOJO_SHIGECHI, 4}, {GC_JOJO_OKUYASU, 4},
+            {GC_JOJO_DIAVOLO, 5}, {GC_JOJO_MISTA, 5}, {GC_JOJO_RISOTTO, 5}, {GC_JOJO_GIORNO, 5}, {GC_JOJO_BRUNO, 5}, {GC_JOJO_ABBACCHIO, 5}, {GC_JOJO_NARANCIA, 5},
+            {GC_JOJO_GHIACCIO, 5}, {GC_JOJO_PROSCIUTTO, 5},
+            {GC_JOJO_JOLYNE, 6}, {GC_JOJO_PUCCI, 6}, {GC_JOJO_WEATHER, 6},
+            {GC_JOJO_VALENTINE, 7}, {GC_JOJO_GYRO, 7}, {GC_JOJO_JOHNNY, 7}, {GC_JOJO_SANDMAN, 7}, {GC_JOJO_DIEGO, 7},
+            {GC_JOJO_TOORU, 8},
+            {GC_JOJO_JODIO, 9},
+        };
+        assert(sizeof canon / sizeof canon[0] == GC_JOJO_COUNT);   /* all of them, once each: a new challenger fails here until he is given his Part */
+        int named[GC_JOJO_COUNT] = {0};
+        for (size_t k = 0; k < sizeof canon / sizeof canon[0]; k++) {
+            const int j = canon[k].jojo, sct = canon[k].part - 1;
+            assert(j >= 0 && j < GC_JOJO_COUNT && !named[j]);
+            named[j] = 1;
+            const int d = gc_achv_jojo_id(j), f = gc_achv_flawless_id(j);
+            assert(gc_achv_section(pos_of[d]) == sct && gc_achv_section(pos_of[f]) == sct);
+            assert(pos_of[f] == pos_of[d] + 1);
+            assert(gc_achv_character(d) == j && gc_achv_character(f) == j);
+        }
+        for (int j = 1; j < GC_JOJO_COUNT; j++) {   /* inside a Part, table order */
+            for (int o = 0; o < j; o++)
+                if (gc_achv_section(pos_of[gc_achv_jojo_id(o)]) == gc_achv_section(pos_of[gc_achv_jojo_id(j)])) assert(pos_of[gc_achv_jojo_id(o)] < pos_of[gc_achv_jojo_id(j)]);
+        }
+        assert(gc_achv_character(17) == -1 && gc_achv_character(GC_ACHV_DARBY) == -1 && gc_achv_character(GC_ACHV_JOBIN) == -1 && gc_achv_character(GC_ACHV_JOJOLION) == -1);
+        assert(gc_achv_character(-1) == -1 && gc_achv_character(GC_ACHV_COUNT) == -1);
+
+        /* the sets close their Part: the Pillar Men and Battle Tendency in Part 2, one each in 3..7, JoJolion in 8; D'Arby's two before Stardust Crusaders in
+         * Part 3 and Jobin's two before JoJolion in Part 8, each pair after the Part's challengers */
+        static const struct { int id, part; } closers[] = {{18, 2}, {19, 3}, {20, 4}, {21, 5}, {22, 6}, {23, 7}, {GC_ACHV_JOJOLION, 8}};
+        for (size_t k = 0; k < sizeof closers / sizeof closers[0]; k++) {
+            const int sct = closers[k].part - 1;
+            assert(gc_achv_section(pos_of[closers[k].id]) == sct);
+            assert(first_of[sct] + count_of[sct] - 1 == pos_of[closers[k].id]);   /* the last of its Part */
+        }
+        assert(pos_of[17] + 1 == pos_of[18]);   /* the Pillar Men right before Battle Tendency */
+        assert(gc_achv_section(pos_of[GC_ACHV_DARBY]) == GC_SECTION_PART3 && pos_of[GC_ACHV_DARBY_REMATCH] == pos_of[GC_ACHV_DARBY] + 1);
+        assert(pos_of[GC_ACHV_DARBY_REMATCH] + 1 == pos_of[19] && pos_of[GC_ACHV_DARBY] > pos_of[gc_achv_flawless_id(GC_JOJO_IGGY)]);
+        assert(gc_achv_section(pos_of[GC_ACHV_JOBIN]) == GC_SECTION_PART8 && pos_of[GC_ACHV_JOBIN_PUNISH] == pos_of[GC_ACHV_JOBIN] + 1);
+        assert(pos_of[GC_ACHV_JOBIN_PUNISH] + 1 == pos_of[GC_ACHV_JOJOLION] && pos_of[GC_ACHV_JOBIN] > pos_of[gc_achv_flawless_id(GC_JOJO_TOORU)]);
+        /* Part 1 and Part 9 have a challenger each and no set */
+        assert(count_of[GC_SECTION_PART1] == 2 && count_of[GC_SECTION_PART9] == 2);
+
+        /* the counts and feats of every Part: Five, Ten, Twenty, Every Face, Hat Trick, Hundred Duels, Untouched */
+        assert(count_of[GC_SECTION_ALL] == 7);
+        static const int all_ids[7] = {24, 25, GC_ACHV_TWENTY_FACES, 26, 27, 28, 29};
+        for (int k = 0; k < 7; k++) assert(gc_achv_order(first_of[GC_SECTION_ALL] + k) == all_ids[k]);
+
+        /* the other groups, each in id order and nothing of D'Arby's or Jobin's left in the runs */
+        static const struct { int sct, first, last; } rest[] = {{GC_SECTION_RUNS, 30, 43}, {GC_SECTION_COLLECTION, 44, 59}, {GC_SECTION_EGGS, 60, 67},
+                                                                {GC_SECTION_TRAINERS, 68, 90}, {GC_SECTION_FOOTBALL, 91, 99}};
+        for (size_t k = 0; k < sizeof rest / sizeof rest[0]; k++) {
+            assert(count_of[rest[k].sct] == rest[k].last - rest[k].first + 1);
+            for (int id = rest[k].first; id <= rest[k].last; id++) assert(gc_achv_order(first_of[rest[k].sct] + id - rest[k].first) == id);
+        }
+        assert(gc_achv_section(pos_of[GC_ACHV_JOBIN]) != GC_SECTION_RUNS && gc_achv_section(pos_of[GC_ACHV_DARBY]) != GC_SECTION_RUNS);
     }
 
     /* three in one run; the count belongs to a run */
