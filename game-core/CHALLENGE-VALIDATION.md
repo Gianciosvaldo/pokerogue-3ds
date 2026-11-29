@@ -433,3 +433,98 @@ nine challenges, and the scroll over an 11-row list.
   replayed: the producer's `S` line covers newBattle only.
 * The scroll is a model test only: with nine challenges played today no list is long enough to scroll on screen, and the 15 px rows were not looked at on a 3DS.
 * Nothing here was run on a 3DS or in Azahar.
+
+---
+
+# Challenge Mode, part 4c-1: Moveset Randomizer, the learnsets and the starters
+
+Part 4c is two changes. This one ports what the randomizer does to level-up learnsets, the starters, the wave 200 Eternatus and the Memory Mushroom's egg
+moves. **The challenge is still not admitted** (`gc_run_set_challenges` refuses it, no challenge-screen row, saves with it are refused): its TM shuffles,
+move-generation pool, move evolutions and Mystery Encounter movesets are 4c-2, which turns it on. The tests set the value on the run directly.
+
+## What upstream does (8555c08, read and replayed)
+
+`MovesetRandomizerChallenge` (`src/data/challenge.ts`), value 1 or 2 (they differ only in the evolutions, 4c-2):
+
+* `applyLevelUpMoveset` (LEVEL_UP_MOVESET, called by `PokemonSpecies.getLevelMoves` before its sort by level): every `[level, move]` row, evolution (level 0)
+  and relearn (-1) rows included, becomes `[level, randSeedItem(validMoveIds)]` rolled on the **run seed** at offset `2000 * getRootSpeciesId(true) + move`
+  (plus the row's level for Smeargle). `validMoveIds` = `getEnumValues(MoveId)` minus NONE, SPLASH, HOLD_HANDS, STRUGGLE and every `isUnimplemented` move.
+  Hidden (empty list) in the starter select and unchanged in the Pokedex: neither reads a learnset in this port (`getStarterMoves` reads the registry
+  directly, upstream too).
+* `applyStarterModify` (STARTER_MODIFY): the first three level 1-5 moves of the Pokemon's own randomized `getLevelMoves({startingLevel: 1, LEVEL_UP})`,
+  and when none attacks a STAB move of `species.type1` (a table of 18 moves, Tackle for the rest) appended. `applyChallenges` ends at the first challenge
+  that answers true and Fresh Start (listed first) always does: **with Fresh Start on, only Fresh Start's rules run.**
+* `Pokemon.tryPopulateMoveset` validates the handed starter moveset with `validateStarterMoveset` against `species.getLevelMoves()`, so with the
+  randomizer the real level 1-5 moves are invalid (the starter keeps no moves) unless they happen to be in the randomized list or are unlocked egg moves.
+  This only shows with Fresh Start on (its moveset starts from what the starter has); found by the differential.
+* `applyMovesetModify` (MOVESET_MODIFY): the wave 200 enemy Eternatus knows four Metronomes.
+* `applyEggMoveRelearnAvailability`: false, as Fresh Start's. (game-core had `true` there for both: that gap is closed for Fresh Start too.)
+* `applyStarterSelectModify`: `eggMoves = 0` in the view (Fresh Start's does it first; Fresh Start-less runs: unchanged here, the view is the
+  starter select's and the randomizer has no row in it yet).
+
+## Where it is ported
+
+| upstream | game-core |
+|---|---|
+| `PokemonSpecies.getLevelMoves` + LEVEL_UP_MOVESET | `gc_species_level_moves` (gc_learnset.c), which every reader of a learnset calls: `gc_level_moves` (level-ups, evolutions, relearn, prevolutions), reward-core's rows (`fill_learnsets`), `gc_movegen`'s level pool, Fresh Start's valid moves, the stand-in enemy moveset |
+| the run seed | `gc_moveset_randomizer_set(value, seed)`, called by `gc_challenge_sync`, cleared by `gc_run_new` and a save's load (a `gc_mon` carries no run, so the learnset readers use this one file-level context: one run at a time) |
+| validMoveIds | `gc_moveset_randomizer_moves` (from `pr_moves`, the `unimplemented` flag) |
+| STARTER_MODIFY | `randomizer_modify_starter` and `validate_starter_moveset` (gc_challenge.c) |
+| EGG_MOVE_RELEARN_AVAILABILITY | `fill_learnsets` (gc_reward.c) |
+| MOVESET_MODIFY for Eternatus | run-core `pokemongen.c` (the enemy's moveset is built there): `pr_run.challenge_moveset_randomizer` |
+
+**Disclosed edits outside game-core (lorenzo's lanes):** run-core `include/pr/run.h` (one field, `challenge_moveset_randomizer`) and `src/pokemongen.c`
+(three lines: four Metronomes for a wave 200 Eternatus when the randomizer is on).
+
+## Differential
+
+`tools/msrdiff.sh <upstream> 400 <seed>` runs the real `Species.getLevelMoves`, `Pokemon.getLevelMoves` (four situations per member at a random level) and
+`SelectStarterPhase.initBattle` in a Challenge Mode game mode on random 24-character run seeds (values 0, 1, 2, Fresh Start 0..2, handed movesets that are
+real, randomized-valid or egg moves), and `tests/moveset_randomizer_diff_test.c` replays it. It compares validMoveIds, 12 species and forms' whole learnsets per
+case (Smeargle and form species included), every party member (id, species, form, level, hp, stats, IVs, the four moves), the Phaser RNG before/after, and
+each member's four lists (level, move and source of every row).
+
+| seed | cases | lists | rows | members | STAB fallbacks | TOTAL |
+|---|---|---|---|---|---|---|
+| 777 | 400 | ~10.3k | ~131k | ~1.4k | 25 | 0 |
+| 11 | 400 | 10620 | 134370 | 1455 | 30 | 0 |
+| 2024 | 400 | 10560 | 132777 | 1440 | 19 | 0 |
+| 90210 | 400 | 10096 | 128639 | 1324 | 21 | 0 |
+
+## Plants
+
+`tools/msrplant.sh <trace>`: 28 plants, 0 not caught: 21 through the trace (seed root, species factor, no move in the offset, Smeargle's level, evolution/relearn
+rows skipped, roll from 1, unimplemented / Hold Hands / Splash in the list, no re-sort, form rows not rolled, four starter moves, no fallback, fallback replaces,
+the Grass and Fire fallback, fallback from the second type, randomizer beating Fresh Start, no moveset validation, level-5 bound, egg moves in the validation) and 7
+through the host test (value dropped by the sync, a new run keeping it, the run-core field, egg relearn ignoring each challenge, Eternatus on any wave / without the
+randomizer). The first producer had no valid handed movesets: the validation plants were found uncaught by thinking about it, then the producer was extended
+(and the differential had already caught the missing validation itself, 3 mismatches in 3 of 4 seeds).
+
+## Host test
+
+`tests/challenge_host_test.c` `moveset_randomizer()`: validMoveIds (ascending, none of the four, none unimplemented); off = the species' own learnset; on =
+levels kept, valid moves, mostly changed, value 2 = value 1, another seed differs, Smeargle's Sketches differ, a new Classic run clears the value; the
+starter's first three moves and STAB fallbacks (Grass, Fire, Water, Electric, Normal, Ghost, Fighting) over 400 seeds; Fresh Start alone when both are on;
+the egg relearn flag (randomizer, Fresh Start, neither); the wave 199 / 200 Eternatus with and without the randomizer.
+
+## CI replica
+
+63 of 63 steps pass locally (`ci-local.sh`); `tools/challengehostplant.sh`: 47 plants, 0 not caught; `challenge-starters` differential seeds 777 and 31337: 0.
+
+## Other changes in this PR
+
+* `tests/challenge_starters_diff_test.c` still expected Single Generation to be refused (part 4b admitted it): it failed on main with 93 mismatches on seed 777.
+  It now expects the admission like every other challenge; seeds 777 and 31337 (400 cases): 0 mismatches.
+* `tools/challengestartersplant.sh`: Fresh Start's learnset reading moved into `gc_species_level_moves`, so its three plants on it (`mon-move-level`,
+  `mon-form-moves`, `mon-no-level-sort`) were re-anchored (the last two now plant `gc_learnset.c`); 3 of 3 caught.
+
+## Gaps
+
+* **Not playable yet:** see the top. The challenge row, the admission and the save of a run with it come with 4c-2.
+* **Wild and boss enemies' movesets** in a Challenge run are still stand-ins (part 4b's gap: no wild Challenge validation). With the randomizer the stand-in
+  takes the last four moves of the randomized learnset, which is not what upstream's `generateMoveset` makes (its pool also loses the egg moves: 4c-2).
+  The wave 200 Eternatus is made in run-core and does get the Metronomes.
+* The four Metronomes of upstream are one `PokemonMove` object four times (`new Array(4).fill(...)`), so their PP is shared; here each slot has its own PP.
+* `PokemonSpecies.getLevelMoves` is also read by trainer species filters (Baker, Nurse...) and the Mystery Encounter requirement
+  `CanLearnMoveRequirement`; neither is ported with a level-move test here, so the randomizer does not reach them.
+* Nothing here was run on a 3DS or in Azahar.

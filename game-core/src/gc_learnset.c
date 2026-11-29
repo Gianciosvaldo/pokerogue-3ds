@@ -2,7 +2,7 @@
  * src/data/species-data-registry.ts at 8555c08) and PlayerPokemon.getUnlockedEggMoves, as the reward screen
  * reads them (reward-core takes the rows from its caller). Function names follow upstream's. A species'
  * own level moves are battle-core's pr_species.level_moves; the form-specific ones are gen/out/gc_learnsets.c.
- * Not modelled: the LEVEL_UP_MOVESET challenge hook (Species.getLevelMoves applies it). */
+ * The LEVEL_UP_MOVESET challenge hook (Species.getLevelMoves applies it) is the Moveset Randomizer's: see gc_moveset_randomizer_set. */
 #include "internal.h"
 
 /* Rows before the filter: a three-stage line with form moves, twice over for a fusion. A list that doesn't
@@ -19,9 +19,59 @@ static const char *form_key(const pr_species *sp, int form)
     return pr_forms[sp->form0 + (form >= 0 && form < sp->nforms ? form : 0)].form_key;
 }
 
+/* ---- ChallengeType.LEVEL_UP_MOVESET: MovesetRandomizerChallenge.applyLevelUpMoveset (src/data/challenge.ts at 8555c08).
+ * The Pokemon structs carry no run, so the run's value and seed are kept here, set by gc_challenge_sync (and cleared by gc_run_new and a
+ * save's load): one run at a time, which is how the app and the host tests play. */
+static struct { int value; pr_seedstr seed; } rnd_ctx;
+
+void gc_moveset_randomizer_set(int value, const pr_seedstr *seed)
+{
+    rnd_ctx.value = value;
+    if (seed) rnd_ctx.seed = *seed; else memset(&rnd_ctx.seed, 0, sizeof rnd_ctx.seed);
+}
+
+int gc_moveset_randomizer_value(void) { return rnd_ctx.value; }
+
+/* validMoveIds: getEnumValues(MoveId) (ascending) without NONE, SPLASH, HOLD_HANDS and STRUGGLE and without the moves upstream marks
+ * isUnimplemented, built once */
+const uint16_t *gc_moveset_randomizer_moves(int *count)
+{
+    static uint16_t ids[PR_MOVE_COUNT];
+    static int n = -1;
+    if (n < 0) {
+        n = 0;
+        for (int i = 0; i < PR_MOVE_COUNT; i++) {
+            const int id = pr_moves[i].id;
+            if (i && !id) continue;   /* a hole in the enum */
+            if (id == MOVE_ID_NONE || id == MOVE_ID_SPLASH || id == MOVE_ID_HOLD_HANDS || id == MOVE_ID_STRUGGLE || pr_moves[i].unimplemented) continue;
+            ids[n++] = (uint16_t)id;
+        }
+    }
+    if (count) *count = n;
+    return ids;
+}
+
+static int root_species_for_starter(int species);
+
+/* applyLevelUpMoveset: each level move [level, move] becomes [level, randSeedItem(validMoveIds)] rolled on the run seed at
+ * 2000 * rootSpeciesId(forStarter) + move (+ the level for Smeargle, whose Sketches would all be the same otherwise) */
+static void randomize_level_moves(int species, row *out, int n)
+{
+    int count;
+    const uint16_t *ids = gc_moveset_randomizer_moves(&count);
+    const int base = 2000 * root_species_for_starter(species);
+    for (int i = 0; i < n; i++) {
+        pr_seedstr s;
+        pr_rng r;
+        pr_seed_shift(&s, &rnd_ctx.seed, base + out[i].move + (species == SPECIES_ID_SMEARGLE ? out[i].level : 0));
+        pr_rng_sow(&r, &s);
+        out[i].move = ids[count == 1 ? 0 : pr_rng_integer_in_range(&r, 0, count - 1)];
+    }
+}
+
 /* PokemonSpecies.getLevelMoves(form): levelMoves then formLevelMoves[formKey] (no duplicate removal: the
- * Set holds distinct arrays), applyChallenges aside, sorted by level (a stable sort) */
-static int species_level_moves(int species, int form, row *out, int cap)
+ * Set holds distinct arrays), applyChallenges (the Moveset Randomizer) aside, sorted by level (a stable sort) */
+int gc_species_level_moves(int species, int form, row *out, int cap)
 {
     const pr_species *sp = gc_species(species);
     if (!sp) return 0;
@@ -36,6 +86,7 @@ static int species_level_moves(int species, int form, row *out, int cap)
         if (n + f->n > cap) return -1;
         for (int k = 0; k < f->n; k++) out[n++] = (row){f->v[k].level, f->v[k].move, 0};
     }
+    if (rnd_ctx.value) randomize_level_moves(species, out, n);
     for (int i = 1; i < n; i++) {
         const row v = out[i];
         int j = i;
@@ -44,7 +95,6 @@ static int species_level_moves(int species, int form, row *out, int cap)
     }
     return n;
 }
-
 int gc_starter_moves(const gc_system *sys, int species, int form, uint16_t *out, int cap)
 {
     const pr_species *sp=gc_species(species);
@@ -85,8 +135,8 @@ static int regular_level_moves(const gc_mon *m, bool evo, bool relearn, bool fro
 {
     static row moves[ROWS_MAX];
     const pr_pokemon *p = &m->b;
-    const int n = from_fusion ? species_level_moves(p->fusion_species, p->fusion_form, moves, ROWS_MAX)
-                              : species_level_moves(p->species, p->form, moves, ROWS_MAX);
+    const int n = from_fusion ? gc_species_level_moves(p->fusion_species, p->fusion_form, moves, ROWS_MAX)
+                              : gc_species_level_moves(p->species, p->form, moves, ROWS_MAX);
     if (n < 0) return -1;
     int w = 0;
     for (int i = 0; i < n; i++) {
@@ -124,7 +174,7 @@ static int prevolution_moves(const gc_mon *m, bool evo, bool relearn, bool from_
     for (int k = 0; k < n_line; k++) {
         const int index = k;
         const bool is_prevo = k < n_line - 1;
-        const int n = species_level_moves(line[k], p->form, moves, ROWS_MAX);
+        const int n = gc_species_level_moves(line[k], p->form, moves, ROWS_MAX);
         if (n < 0) return -1;
         for (int i = 0; i < n; i++) {
             const int level = moves[i].level;

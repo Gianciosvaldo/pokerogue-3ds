@@ -111,14 +111,8 @@ static void replay_party(int idx, int fresh, int n, pr_rng before, pr_rng after,
     set.value[CHALLENGES_SINGLE_GENERATION] = (uint8_t)gen_v;
     set.value[CHALLENGES_SINGLE_TYPE] = (uint8_t)type_v;
     const char *why = NULL;
-    if (gen_v) {
-        /* Single Generation is not played yet (its fixed battles): a run refuses it, so its rules are read from the values set directly */
-        CHECK(!gc_run_set_challenges(&run, &set, &why), "case %d: gc_run_set_challenges took Single Generation %d", idx, gen_v);
-        run.challenges = set;
-        gc_challenge_sync(&run);
-    } else
-        CHECK(gc_run_set_challenges(&run, &set, &why), "case %d: gc_run_set_challenges refused Fresh Start %d, Inverse %d, Flip %d, Passives %d, Single Type %d: %s", idx, fresh, inverse_v,
-              flip_v, passives_v, type_v, why ? why : "");
+    CHECK(gc_run_set_challenges(&run, &set, &why), "case %d: gc_run_set_challenges refused Fresh Start %d, Inverse %d, Flip %d, Passives %d, Single Type %d, Single Generation %d: %s", idx, fresh, inverse_v,
+          flip_v, passives_v, type_v, gen_v, why ? why : "");
     run.run.rng = before;
     gc_starters_build_party(&run, team, n);
     CHECK(run.n_party == n, "case %d: %d members, expected %d", idx, run.n_party, n);

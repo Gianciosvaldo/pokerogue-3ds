@@ -306,6 +306,11 @@ int gc_evolution_moves(const gc_mon *m, uint16_t *out, int max);
 int gc_unlocked_egg_moves(const gc_run *run, const gc_mon *m, uint16_t out[4]);
 int gc_egg_moves(const gc_mon *m, uint16_t out[4]);
 int gc_mystery_primary_pokemon(const gc_run *run, int type, int option);   /* the option's primaryPokemon (storage index) or -1 */
+int gc_species_level_moves(int species, int form, gc_learn_row *out, int cap);   /* Species.getLevelMoves(form): both halves, the Moveset Randomizer applied, sorted by level */
+/* ChallengeType.LEVEL_UP_MOVESET: the Moveset Randomizer's value (0 off) and the run seed its rolls use, kept for the learnset readers (gc_challenge_sync) */
+void gc_moveset_randomizer_set(int value, const pr_seedstr *seed);
+int gc_moveset_randomizer_value(void);
+const uint16_t *gc_moveset_randomizer_moves(int *count);   /* validMoveIds */
 int gc_root_species(int species);   /* PokemonSpeciesForm.getRootSpeciesId(): the first stage of the species' evolution line */
 void gc_party_remove(gc_run *run, int idx);   /* removePokemonFromPlayerParty: storage index; the storage behind it moves down */
 int gc_offer_terms(const gc_run *run, double *price);   /* An Offer You Can't Refuse: the strongest Pokemon (storage index) and what it is worth */

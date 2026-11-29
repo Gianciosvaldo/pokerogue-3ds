@@ -327,6 +327,9 @@ int pr_run_enemy_pokemon_base_rng(pr_rng *rng, pr_run *run, const pr_enemy_gen_c
     if (ctx->species == SPECIES_ID_ETERNATUS) {
         bool inverse = run->has_challenges && (run->challenge_flags & (1u << CHALLENGES_INVERSE_BATTLE));
         pr_run_get_eternatus_moveset(out->form, inverse, out->moveset);
+        /* MovesetRandomizerChallenge.applyMovesetModify (MOVESET_MODIFY, after the moveset): the wave 200 enemy Eternatus has four Metronomes */
+        if (run->mode == GAME_MODES_CHALLENGE && run->challenge_moveset_randomizer && ctx->wave == 200)
+            for (int i = 0; i < 4; i++) out->moveset[i] = MOVE_ID_METRONOME;
     }
 
     if (ctx->level > 1) {
