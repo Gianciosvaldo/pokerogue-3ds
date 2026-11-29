@@ -44,6 +44,7 @@ static struct {
   int n_want;
   char want[MAX_PICS][24];   /* each character's file name ("kira") */
   bool want_battle[MAX_PICS]; /* try "<name>_battle" first (D'Arby, Jobin) */
+  bool want_logo;             /* the one picture is a Part's logo, images/achv/<name> ("part3"), not a trainer */
   float wait;
   int n_shown;
   char shown[MAX_PICS][24];  /* the names whose pictures were last read (or tried) */
@@ -68,11 +69,28 @@ static const char* character_file(int id, bool* battle_first)
   return j >= 0 && (unsigned)j < cc_jojo_count ? cc_jojo_chars[j].id : NULL;
 }
 
-/* whether the top screen has a picture window for an achievement: a character's, or the members of a set */
+/* the Part (1..8) whose logo a Part set shows (lorenzo 2026-11-29), or 0: Phantom Blood, Battle Tendency, Stardust Crusaders, Diamond Is Unbreakable,
+ * Golden Wind, Stone Ocean, Steel Ball Run, JoJolion; the Pillar Men show their members instead */
+int achv_set_part(int id)
+{
+  switch (id) {
+  case GC_ACHV_PHANTOM_BLOOD: return 1;
+  case 18: return 2;
+  case 19: return 3;
+  case 20: return 4;
+  case 21: return 5;
+  case 22: return 6;
+  case 23: return 7;
+  case GC_ACHV_JOJOLION: return 8;
+  default: return 0;
+  }
+}
+
+/* whether the top screen has a picture window for an achievement: a character's, the members of a set, or a Part set's logo */
 static bool has_pictures(int id)
 {
   bool battle;
-  return gc_achv_members(id) != 0 || character_file(id, &battle) != NULL;
+  return gc_achv_members(id) != 0 || character_file(id, &battle) != NULL || achv_set_part(id) != 0;
 }
 
 static void add_want(const char* name, bool battle)
@@ -86,8 +104,15 @@ static void want_picture(void)
 {
   const int id = gc_achv_order(A.sel);
   A.n_want = 0;
+  A.want_logo = false;
   const uint64_t members = gc_achv_members(id);
-  if (members) {
+  const int logo = achv_set_part(id);
+  if (logo) {
+    char name[8];
+    snprintf(name, sizeof name, "part%d", logo);
+    add_want(name, false);
+    A.want_logo = true;
+  } else if (members) {
     for (int j = 0; j < GC_JOJO_COUNT && (unsigned)j < cc_jojo_count; j++)
       if (members >> j & 1) add_want(cc_jojo_chars[j].id, false);
   } else {
@@ -192,11 +217,14 @@ static void as_update(ui_screen* s, float dt)
     memcpy(name, A.want[i], sizeof name);
     memcpy(A.shown[i], name, sizeof name);
     A.shown_ok[i] = false;
-    if (A.want_battle[i]) {
+    if (A.want_logo) {
+      snprintf(key, sizeof key, "images/achv/%s", name);
+      A.shown_ok[i] = img_has(key);
+    } else if (A.want_battle[i]) {
       snprintf(key, sizeof key, "images/trainer/custom/%s_battle", name);
       if (img_has(key)) A.shown_ok[i] = true;
     }
-    if (!A.shown_ok[i]) {
+    if (!A.shown_ok[i] && !A.want_logo) {
       snprintf(key, sizeof key, "images/trainer/custom/%s", name);
       A.shown_ok[i] = img_has(key);
     }
@@ -256,9 +284,9 @@ static void draw_pictures(void)
     if (sc >= 1.0f) sc = floorf(sc);
     rr_draw_opts o = RR_DEFAULT_OPTS;
     o.origin_x = 0.5f;
-    o.origin_y = 1.0f;
+    o.origin_y = A.want_logo ? 0.5f : 1.0f;   /* a logo in the middle of the window, a trainer standing on its foot line */
     o.scale_x = o.scale_y = sc;
-    img_draw_opts(A.shown_key[i], NULL, TOP_PAD + col * ((float)i + 0.5f), (float)(TOP_PAD + TOP_H - 10), &o);
+    img_draw_opts(A.shown_key[i], NULL, TOP_PAD + col * ((float)i + 0.5f), A.want_logo ? (float)TOP_PAD + (float)TOP_H * 0.5f : (float)(TOP_PAD + TOP_H - 10), &o);
   }
 }
 
