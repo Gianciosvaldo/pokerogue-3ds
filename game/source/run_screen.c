@@ -1008,14 +1008,20 @@ static bool handle_event(int i) {
       } else if (what == GC_JOBIN_HUD_UPDATE) {
         bv_jobin_set(e->a, e->b, e->c);
       } else if (what == GC_JOBIN_HUD_MOVES) {
-        /* the round's two moves, one after the other, yours first (lorenzo 2026-11-23), before the bars move: a = your move's id, b = his (0: none) */
+        /* the round's two moves, one after the other in the order game-core gives (by the move, lorenzo 2026-11-23), before the bars move: a = your
+         * move's id, b = his (0: none), c = 1 when his plays first */
         const int ids[2] = {e->a, e->b};
-        for (int k = 0; k < 2; k++) {
+        for (int j = 0; j < 2; j++) {
+          const int k = e->c ? 1 - j : j;
           if (ids[k] <= 0) continue;
           ba_preload_move(ids[k]);   /* reads the SD card: the first time only (the animation is kept until the wave ends) */
           bv_event* ev = ev_new();
           if (ev) *ev = (bv_event){.type = BEV_MOVE_ANIM, .battler = k == 0 ? 0 : 2, .target = k == 0 ? 2 : 0, .a = ids[k], .b = BA_MOVE};
         }
+      } else if (what == GC_JOBIN_HUD_FAINT) {
+        /* the beetle whose Grip ran out faints as in a battle (lorenzo 2026-11-23): extra = 0 yours, 1 his */
+        bv_event* ev = ev_new();
+        if (ev) *ev = (bv_event){.type = BEV_JOBIN_FAINT, .a = extra == 1 ? 1 : 0};
       } else if (what == GC_JOBIN_HUD_TELEGRAPH) {
         /* the Speed King has no sprite (lorenzo 2026-11-23): the telegraph line says it */
       } else if (what == GC_JOBIN_HUD_END) {

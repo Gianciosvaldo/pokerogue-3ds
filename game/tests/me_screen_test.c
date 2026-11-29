@@ -19,6 +19,7 @@
 #include "gm_item_ui.h"
 #include "me_flow.h"
 #include "me_screen.h"
+#include "battle_view.h"
 #include "ui.h"
 #include "ui_text.h"
 #include "ui_widgets.h"
@@ -50,6 +51,21 @@ static drawn_t g_drawn[DRAWN_MAX];
 static int n_drawn, g_which;
 static ui_screen* g_stack[8];
 static int g_depth, n_error;
+/* the battle screen's fight menu for Jobin's rounds (battle_view.c, not linked here): what me_flow asked it */
+static int n_duel_asks;
+static struct { char name[4][64], desc[4][640]; bool ok[4]; } g_duel;
+static void (*g_duel_pick)(int, void*);
+static void* g_duel_arg;
+void bv_ask_duel_move(const bv_duel_moves* m, void (*on_pick)(int, void*), void* arg) {
+  n_duel_asks++;
+  for (int i = 0; i < 4; i++) {
+    snprintf(g_duel.name[i], sizeof g_duel.name[i], "%s", m->name[i] ? m->name[i] : "");
+    snprintf(g_duel.desc[i], sizeof g_duel.desc[i], "%s", m->desc[i] ? m->desc[i] : "");
+    g_duel.ok[i] = m->ok[i];
+  }
+  g_duel_pick = on_pick;
+  g_duel_arg = arg;
+}
 
 void ui_push(ui_screen* s) { g_stack[g_depth++] = s; }
 void ui_pop(void) { if (g_depth > 0) g_depth--; }
@@ -611,6 +627,16 @@ int main(void) {
     R.mystery_type = type_was;
   }
   g_depth = n_got = 0;
+  /* lorenzo 2026-11-23: the encounter screen, whenever it shows up, has him seated at the table: the own-beetle party pick too */
+  g_depth = n_got = 0;
+  run_at(GC_ME_JOBIN, 3);
+  R.screen.option_pick[0] = GC_PICK_MEMBER;
+  CHECK(me_flow_open(&R, chosen, NULL), "jobin opens again");
+  press(BTN_ACTION);
+  n_sil = 0;
+  draw(0);
+  CHECK(g_depth >= 1 && n_got == 0 && n_sil >= 1 && !strcmp(g_sil_key[0], "images/trainer/custom/jobin_screen"), "jobin: the beetle pick draws him seated: depth %d, %d %s", g_depth, n_sil, g_sil_key[0]);
+  g_depth = n_got = 0;
   run_at(GC_ME_JOBIN, 1);
   R.screen.me_stage = GC_ME_STAGE_JOBIN_ROUND;
   for (int i = 0; i < 4; i++) R.screen.option_ok[i] = true;
@@ -620,15 +646,15 @@ int main(void) {
   R.screen.n_me_args = 3;
   me_flow_intro(&R, intro, sizeof intro);
   CHECK(!intro[0], "jobin stages have no intro");
+  /* the round is the battle screen's fight menu (lorenzo 2026-11-23): no encounter screen is pushed; the four moves and their texts go to it */
+  R.screen.option_ok[1] = false;
+  n_duel_asks = 0;
   CHECK(me_flow_open(&R, chosen, NULL), "jobin round opens");
-  draw(0);
-  CHECK(has_text(0, "Choose your move.") && has_text(0, "Grip: you 65%, Jobin 40%. Suspicion: 35%."), "jobin: the round's query and meters");
-  draw(1);
-  CHECK(has_text(1, "Horn Lock") && has_text(1, "Dig In") && has_text(1, "Flank") && has_text(1, "Stand Trick") && !find_text(1, "{{"), "jobin: the four moves");
-  press(BTN_DOWN);
-  press(BTN_DOWN);
-  press(BTN_DOWN);
-  press(BTN_ACTION);
+  CHECK(g_depth == 0 && n_duel_asks == 1 && g_duel_pick, "jobin: the round asks the fight menu, not an encounter screen (depth %d, asks %d)", g_depth, n_duel_asks);
+  CHECK(!strcmp(g_duel.name[0], "Horn Lock") && !strcmp(g_duel.name[1], "Dig In") && !strcmp(g_duel.name[2], "Flank") && !strcmp(g_duel.name[3], "Stand Trick"), "jobin: the four moves %s/%s/%s/%s", g_duel.name[0], g_duel.name[1], g_duel.name[2], g_duel.name[3]);
+  CHECK(!strcmp(g_duel.desc[0], "Beats Flank, loses to Dig In") && strstr(g_duel.desc[3], "Suspicion") && !strstr(g_duel.desc[3], "{{"), "jobin: the moves' texts: %s / %s", g_duel.desc[0], g_duel.desc[3]);
+  CHECK(g_duel.ok[0] && !g_duel.ok[1] && g_duel.ok[2] && g_duel.ok[3], "jobin: what the round allows");
+  g_duel_pick(3, g_duel_arg);
   CHECK(n_got == 1 && got.option == 3 && !got.selected[0], "jobin: Stand Trick %d '%s'", got.option, got.selected);
   g_depth = n_got = 0;
   run_at(GC_ME_JOBIN, 1);
@@ -636,7 +662,12 @@ int main(void) {
   for (int i = 0; i < 2; i++) R.screen.option_ok[i] = true;
   R.screen.me_args[0] = pr_arg_int("bonus", 0);
   R.screen.n_me_args = 1;
+  me_flow_set_jobin_pose(2);   /* the field shows him defeated: the encounter screen still has him seated */
   CHECK(me_flow_open(&R, chosen, NULL), "jobin keep opens");
+  n_sil = 0;
+  draw(0);
+  CHECK(n_sil >= 1 && !strcmp(g_sil_key[0], "images/trainer/custom/jobin_screen"), "jobin: the beetle he offers draws him seated: %d %s", n_sil, g_sil_key[0]);
+  me_flow_set_jobin_pose(0);
   draw(1);
   CHECK(has_text(1, "Keep it") && has_text(1, "Give it back"), "jobin: the loan's two answers");
   press(BTN_DOWN);
@@ -649,6 +680,9 @@ int main(void) {
   R.screen.option_ok[0] = true;
   R.screen.option_pick[0] = GC_PICK_MEMBER;
   CHECK(me_flow_open(&R, chosen, NULL), "jobin charcoal opens");
+  n_sil = 0;
+  draw(0);
+  CHECK(n_sil >= 1 && !strcmp(g_sil_key[0], "images/trainer/custom/jobin_screen"), "jobin: the Charcoal's party screen draws him seated: %d %s", n_sil, g_sil_key[0]);
   press(BTN_CANCEL);
   CHECK(n_got == 0, "jobin: the Charcoal's party screen cannot be backed out of");
   g_depth = n_got = 0;

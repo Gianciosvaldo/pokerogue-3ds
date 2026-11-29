@@ -84,12 +84,17 @@ void gc_jobin_king_delta(int king, int player, int *you, int *him, int *susp)
 int gc_jobin_bluff_move(int king) { return BLUFF_MOVE[king]; }
 
 /* The move animations (lorenzo 2026-11-23): the MoveId whose upstream animation plays for each action, 0 = none. Horn Lock, Dig In and Flank are
- * Horn Attack, Harden and Lunge; the Speed King's powered attacks are Flare Blitz (Superheated Horn), Flame Charge (Thermal Dash) and Burning
- * Bulwark (Bubbling Sap). The Stand Trick has no animation until lorenzo names one (Trick has no animation file in the port). */
-static const int ANIM_MOVE[4] = {MOVE_ID_HORN_ATTACK, MOVE_ID_HARDEN, MOVE_ID_LUNGE, 0};
+ * Horn Attack, Harden and Lunge, the Stand Trick is Nasty Plot (the question marks around the user); the Speed King's powered attacks are Flare
+ * Blitz (Superheated Horn), Flame Charge (Thermal Dash) and Burning Bulwark (Bubbling Sap). */
+static const int ANIM_MOVE[4] = {MOVE_ID_HORN_ATTACK, MOVE_ID_HARDEN, MOVE_ID_LUNGE, MOVE_ID_NASTY_PLOT};
 static const int ANIM_KING[3] = {MOVE_ID_FLARE_BLITZ, MOVE_ID_FLAME_CHARGE, MOVE_ID_BURNING_BULWARK};
 int gc_jobin_anim_move(int move) { return move >= 0 && move < 4 ? ANIM_MOVE[move] : 0; }
 int gc_jobin_anim_king(int king) { return king >= 0 && king < 3 ? ANIM_KING[king] : 0; }
+
+/* Which animation plays first (lorenzo 2026-11-23), whoever's it is: Dig In (Bubbling Sap, its powered form, too) braces for the impact, then Flank
+ * (Thermal Dash), the fast one, then Horn Lock (Superheated Horn). The Stand Trick last: my default, he has not placed it. The same place: yours first. */
+static const int8_t ANIM_ORDER[4] = {[M_DIG] = 0, [M_FLANK] = 1, [M_HORN] = 2, [M_STAND] = 3};
+static const int8_t KING_ACTION[3] = {M_HORN, M_FLANK, M_DIG};   /* the move each powered attack is the powered form of */
 
 static int clamp100(int v) { return v < 0 ? 0 : v > 100 ? 100 : v; }
 
@@ -207,13 +212,14 @@ static void hud(gc_run *run, int what, int king)
     ev->hp = what | (king << 8);
 }
 
-/* the moves of this round, played one after the other (yours, then his) before the meters move: a = your move's MoveId, b = his (0: none) */
-static void hud_moves(gc_run *run, int you, int him)
+/* the moves of this round, played one after the other before the meters move: a = your move's MoveId, b = his (0: none), c = 1 when his plays first */
+static void hud_moves(gc_run *run, int you, int him, bool his_first)
 {
     gc_event *ev = gc_ev_new(run, GC_EV_JOBIN);
     if (!ev) return;
     ev->a = you;
     ev->b = him;
+    ev->c = his_first;
     ev->hp = GC_JOBIN_HUD_MOVES;
 }
 
@@ -372,7 +378,8 @@ static void round_choose(gc_run *run, int player)
     s->round++;
     gc_jobin_round(s, player, jobin, king_round ? tele : -1);
     /* a Speed King round: his powered attack; a bluff or a plain round: the normal move he picked (a Stand Trick round too: he still moves) */
-    hud_moves(run, gc_jobin_anim_move(player), king_round ? gc_jobin_anim_king(tele) : gc_jobin_anim_move(jobin));
+    const int his_action = king_round ? KING_ACTION[tele] : jobin;
+    hud_moves(run, gc_jobin_anim_move(player), king_round ? gc_jobin_anim_king(tele) : gc_jobin_anim_move(jobin), ANIM_ORDER[his_action] < ANIM_ORDER[player]);
     const pr_msg_arg you = species_arg("yourBeetle", s->you_species, s->you_form), him = species_arg("jobinBeetle", s->jobin_species, 0);
     if (bluff) say(run, JB "bluff.reveal", 1, him);
     if (king_round) say(run, KING_LINE[tele][player], 2, you, him);
@@ -382,8 +389,8 @@ static void round_choose(gc_run *run, int player)
     say(run, JB "round.result", 3, delta_arg("youDelta", s->d_you), delta_arg("himDelta", s->d_him), delta_arg("suspDelta", s->d_susp));
     switch (gc_jobin_outcome(s)) {
     case 4: jobin_caught(run); return;
-    case 1: say(run, JB "end.youFlipped", 1, you); jobin_lose(run); return;
-    case 2: say(run, JB "end.jobinFlipped", 1, him); jobin_win(run); return;
+    case 1: hud(run, GC_JOBIN_HUD_FAINT, 0); say(run, JB "end.youFlipped", 1, you); jobin_lose(run); return;    /* the beetle at 0 Grip faints as in a battle */
+    case 2: hud(run, GC_JOBIN_HUD_FAINT, 1); say(run, JB "end.jobinFlipped", 1, him); jobin_win(run); return;
     case 3:
         say(run, JB "end.rematch", 0);
         s->grip_you = s->grip_jobin = REMATCH_GRIP;
@@ -424,7 +431,8 @@ static void jobin_win(gc_run *run)
     if (s->rental) {
         push_stage(run, GC_JOBIN_STAGE_GIVE, GC_JOBIN_GIVE_RELIC);
         push_stage(run, GC_JOBIN_STAGE_CHARCOAL, 0);
-        push_stage(run, GC_JOBIN_STAGE_KEEP, 0);
+        /* after a clean win only the shiny one is offered: the loan goes back with its Silver Powder (lorenzo 2026-11-23) */
+        if (s->used_stand) push_stage(run, GC_JOBIN_STAGE_KEEP, 0);
     } else {
         push_stage(run, GC_JOBIN_STAGE_GIVE, GC_JOBIN_GIVE_OWN);
     }

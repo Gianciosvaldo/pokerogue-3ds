@@ -110,6 +110,13 @@ static struct {
   mode mode;
   int cmd_cursor, move_cursor;   /* cmd_cursor 4 = the Tera button (upstream Command.TERA) */
   bool tera_fight;               /* the fight menu was opened from the Tera button: a move picked is a Terastallize */
+  struct {                       /* bv_ask_duel_move: the fight menu with Jobin's duel's four moves in place of a Pokemon's */
+    bool on;
+    char name[4][32], desc[4][200];
+    bool ok[4];
+    void (*on_pick)(int move, void* arg);
+    void* arg;
+  } duel;
   struct {                       /* bv_ask_target (TargetSelectUiHandler) */
     bool ok[4];                  /* the targets, by field index */
     int slot;                    /* the attacker's field index */
@@ -196,7 +203,7 @@ static struct {
   /* D'Arby's table (bv_darby_*): the two face-down cards on the platforms, the Pokemon each one hides, D'Arby sliding off and back */
   struct { bool on; char key[2][96]; float scale[2]; double t_deal, t_back, t_reveal[2]; } darby;
   /* Jobin's beetle duel (bv_jobin_*): the drum instead of the platforms, a beetle on each side, both Grip bars and the Suspicion bar */
-  struct { bool on; char key[2][96]; float scale[2]; char name[2][BV_NAME_BYTES]; float from[3], to[3]; double t_move; } jobin;
+  struct { bool on; char key[2][96]; float scale[2]; char name[2][BV_NAME_BYTES]; float from[3], to[3]; double t_move; int species[2]; float drop[2]; } jobin;
   float trainer_show_ms; /* BEV_TRAINER_SHOW: ms into the defeated trainer's slide back in, 0 = not sliding */
   bool player_trainer_visible, opening_summon;
   /* BEV_DIALOGUE: the talk's copies of its strings (one per event of a chunk), the darkening of the field behind the portrait
@@ -947,7 +954,16 @@ static void draw_jobin_spot(int k) {
   rr_draw_opts o = RR_DEFAULT_OPTS;
   o.origin_x = 0.5f;
   o.origin_y = 1;
-  o.scale_x = o.scale_y = B.jobin.scale[k] > 0 ? B.jobin.scale[k] : 1;
+  const float sc = B.jobin.scale[k] > 0 ? B.jobin.scale[k] : 1;
+  o.scale_x = o.scale_y = sc;
+  if (B.jobin.drop[k] > 0) {
+    /* fainting (BEV_JOBIN_FAINT): it sinks below its spot as a fainting Pokemon sinks below its base line, cut at the spot */
+    const int vis = (int)(f->src_h - B.jobin.drop[k] / sc);
+    if (vis <= 0) return;
+    o.origin_y = 0;
+    rr_draw_cropped(f, JOBIN_SPOT_X(k), JOBIN_SPOT_Y(k) - f->src_h * sc + B.jobin.drop[k], f->src_w, vis, &o);
+    return;
+  }
   rr_draw(f, JOBIN_SPOT_X(k), JOBIN_SPOT_Y(k), &o);
 }
 
@@ -965,7 +981,7 @@ static void jobin_anim_field(ba_mon out[4]) {
     m->frame = img_anim_frame(B.jobin.key[k], (int)(ui_now() * 10 / 1000));
     const float sc = B.jobin.scale[k] > 0 ? B.jobin.scale[k] : 1;
     m->half_h = (m->frame ? m->frame->src_h : 40) * sc / 2;
-    m->visible = true;
+    m->visible = B.jobin.drop[k] <= 0;
   }
 }
 
@@ -976,6 +992,7 @@ void bv_jobin_start(const bv_mon* mine, const bv_mon* his, int grip_you, int gri
   for (int k = 0; k < 2; k++) {
     if (!m[k] || m[k]->species <= 0) continue;
     sprite_key(m[k], k == 0, B.jobin.key[k], sizeof B.jobin.key[k]);
+    B.jobin.species[k] = m[k]->species;
     B.jobin.scale[k] = get_mon_scale(m[k]);
     snprintf(B.jobin.name[k], sizeof B.jobin.name[k], "%s", m[k]->name);
   }
@@ -1472,18 +1489,32 @@ static void draw_jobin_hud(void) {
     const float lw = text_width(TS_INSTRUCTIONS_TEXT, grip, NULL);
     name_text(bar_x - 1 - lw, (player ? by - 4.0f : by + 1.5f) + 1, grip, 0, 0);
     if (player) {
-      char s[24];
-      snprintf(s, sizeof s, "%d/100", (int)ceilf(v - 0.001f));
-      draw_numbers("images/ui/numbers", s, bx - 15, by + 10, -1);
-      /* the Suspicion bar where the EXP bar is, 85 px wide */
+      /* the row where the HP numbers are: "Suspicion" at the left, its percentage right-aligned where the numbers end (no Grip numbers: they
+       * shared the row and ran into the label, lorenzo 2026-11-23); the Suspicion bar under it, where the EXP bar is, 85 px wide */
       const float sv = jobin_meter(2), sr = fminf(fmaxf(sv / 100.0f, 0), 1);
+      char s[24];
+      snprintf(s, sizeof s, "%d%%", (int)ceilf(sv - 0.001f));
       rr_color c = sv < 36 ? RR_RGBA(0x30, 0xc8, 0x50, 255) : sv < 61 ? RR_RGBA(0xf8, 0xd8, 0x28, 255)
                  : sv < 76 ? RR_RGBA(0xf0, 0x88, 0x20, 255) : RR_RGBA(0x98, 0x10, 0x20, 255);
       const int sw = (int)floorf(85 * sr + 0.5f);
       name_text(bx - 98, by + 5.5f, susp, 0, 0);
+      name_text(bx - 11 - text_width(TS_INSTRUCTIONS_TEXT, s, NULL), by + 5.5f, s, 0, 0);
       if (sw > 0) rr_rect(bx - 98, by + 18, (float)sw, 2, c);
     }
   }
+}
+
+/* The info boxes over the field. Jobin's duel has its own two boxes where the lead's and the foe's stand: the lead, still out after a wild wave,
+ * shows none while the duel lasts, or its HP numbers, level and EXP bar sit on the Grip and Suspicion (lorenzo 2026-11-23). */
+static void draw_info_boxes(void) {
+  if (B.jobin.on) {
+    draw_jobin_hud();
+    return;
+  }
+  draw_enemy_info(&B.s[1]);
+  draw_player_info(&B.s[0]);
+  draw_enemy_info(&B.s[3]);
+  draw_player_info(&B.s[2]);
 }
 
 /* ------------------------------------------------------------------ drawing: bottom strip */
@@ -1556,7 +1587,7 @@ static void draw_fight_menu(bool top) {
   ui_window(top ? -TOP_EXTRA : 0, -48, top ? 243 + TOP_EXTRA : 243, 48, WIN_NORMAL);
   ui_window(240, -48, top ? 80 + TOP_EXTRA : 80, 48, WIN_NORMAL);
   for (int i = 0; i < 4; i++) {
-    const char* nm = i < m->n_moves ? i18n_move_name(m->moves[i]) : "-";
+    const char* nm = B.duel.on ? B.duel.name[i] : i < m->n_moves ? i18n_move_name(m->moves[i]) : "-";
     text_draw(TS_WINDOW, 18 + lx + (i % 2 ? 114 : 0), -38.7f + (i < 2 ? 0 : 16), nm, NULL);
   }
   if (B.tera_fight) {
@@ -1573,6 +1604,7 @@ static void draw_fight_menu(bool top) {
   } else {
     ui_cursor(13 + lx + (B.move_cursor % 2 ? 114 : 0), -31 + (B.move_cursor >= 2 ? 15 : 0));
   }
+  if (B.duel.on) return;   /* the duel's moves have no type, category, PP, power or accuracy: the window stays empty */
   if (B.move_cursor >= m->n_moves) return;
   int mv = m->moves[B.move_cursor];
   const pr_move* pm = mv >= 0 && mv < PR_MOVE_COUNT ? &pr_moves[mv] : NULL;
@@ -1621,9 +1653,11 @@ static void draw_fight_menu(bool top) {
  * the fight menu (upstream shows it on the info button, MoveInfoOverlay). */
 static void draw_move_details(void) {
   const bv_mon* m = &command_side()->mon;
-  if (B.move_cursor >= m->n_moves) return;
+  if (!B.duel.on && B.move_cursor >= m->n_moves) return;
   char k[96], c[64], s[400];
-  if (B.reason_ms > 0 && B.reason[0]) {
+  if (B.duel.on) {
+    snprintf(s, sizeof s, "%s", B.duel.desc[B.move_cursor & 3]);
+  } else if (B.reason_ms > 0 && B.reason[0]) {
     /* the move can't be used: say why where the description is */
     snprintf(s, sizeof s, "%s", B.reason);
   } else {
@@ -3007,6 +3041,37 @@ static void run_event(float dt) {
       if(B.t>=1000)finish_event();
       break;
 
+    case BEV_JOBIN_FAINT: {
+      /* BEV_FAINT's timing on a drum beetle: its Grip bar first finishes moving, then the cry, 250 ms later the faint sound and the 150 px sink (500 ms,
+       * Sine.easeIn) */
+      const int k = e->a == 1 ? 1 : 0;
+      if (!B.jobin.on) { finish_event(); break; }
+      if (B.step == 0) {
+        const double left = B.jobin.t_move > 0 ? B.jobin.t_move + JOBIN_TWEEN_MS - ui_now() : 0;
+        B.ko_wait = left > 0 ? (float)left : 0;
+        B.step = 1;
+        B.t = 0;
+      }
+      if (B.step == 1 && B.t >= B.ko_wait) {
+        char cry_key[32];
+        snprintf(cry_key, sizeof cry_key, "cry/%d", B.jobin.species[k]);
+        ui_play_sound(cry_key);
+        B.step = 2;
+        B.t = 0;
+      }
+      if (B.step == 2 && B.t >= 250) {
+        ui_play_sound("se/faint");
+        tween_start(&B.tw, 0, 150, 500, EASE_SINE_IN);
+        B.step = 3;
+      }
+      if (B.step == 3) {
+        tween_update(&B.tw, dt);
+        B.jobin.drop[k] = B.tw.value;
+        if (tween_done(&B.tw)) finish_event();
+      }
+      break;
+    }
+
     case BEV_MOVE_ANIM: {
       ba_mon field[4];
       anim_field(field);
@@ -3372,7 +3437,7 @@ static bool bv_input(ui_screen* s, ui_button b) {
     return true;
   }
   if (B.mode == M_EVENTS) return msgbox_input(&B.msg, b);
-  if ((B.mode == M_COMMAND || B.mode == M_FIGHT) && (b == BTN_CYCLE_FORM || b == BTN_CYCLE_SHINY)) {
+  if ((B.mode == M_COMMAND || B.mode == M_FIGHT) && !B.duel.on && (b == BTN_CYCLE_FORM || b == BTN_CYCLE_SHINY)) {
     /* L and R switch the item bar; a cursor on the bar goes to the first item of the other one (or off, when that is empty) */
     const bool focused = B.bar_sel >= 0;
     B.bar ^= 1;
@@ -3500,11 +3565,26 @@ static bool bv_input(ui_screen* s, ui_button b) {
         if (!(c % 2)) B.move_cursor++;
         break;
       case BTN_CANCEL:
+        if (B.duel.on) return false;   /* the duel has no command menu to go back to */
         ui_play_select();
         B.mode = M_COMMAND;
         B.reason_ms = 0;
         return true;
       case BTN_ACTION: {
+        if (B.duel.on) {
+          if (!B.duel.ok[c]) {
+            ui_play_error();
+            return false;
+          }
+          ui_play_select();
+          B.mode = M_IDLE;
+          msgbox_clear(&B.msg);
+          void (*cb)(int, void*) = B.duel.on_pick;
+          void* arg = B.duel.arg;
+          B.duel.on = false;
+          if (cb) cb(c, arg);
+          return true;
+        }
         const bv_mon* m = &command_side()->mon;
         if (c >= m->n_moves || m->pp_left[c] <= 0 || !B.opts.move_ok[c]) {
           ui_play_error();
@@ -3634,13 +3714,7 @@ static void bv_draw(ui_screen* s, rr_screen which) {
     }
     draw_field_overlay();
     if (ui_space(UI_FIELD)) chs_draw();
-    if (ui_space(UI_FIELD_UI)) {
-      draw_enemy_info(&B.s[1]);
-      draw_player_info(&B.s[0]);
-      draw_enemy_info(&B.s[3]);
-      draw_player_info(&B.s[2]);
-      draw_jobin_hud();
-    }
+    if (ui_space(UI_FIELD_UI)) draw_info_boxes();
     /* the field is 320x180 on a 400x240 screen: keep sprites that slide past it off the border */
     /* the strip and the item bar run across the border (the whole screen's width), so they come after it */
     if (ui_space(UI_TOP_CANVAS)) dream_draw();   /* Weird Dream: over the field and its boxes, under the message strip */
@@ -3685,7 +3759,7 @@ static bool bv_touch(ui_screen* s, float px, float py) {
       B.move_cursor = (x < 125 ? 0 : 1) + (y < -24 ? 0 : 2);
       return bv_input(NULL, BTN_ACTION);
     }
-    if (y < -48) return bv_input(NULL, BTN_CANCEL);
+    if (y < -48 && !B.duel.on) return bv_input(NULL, BTN_CANCEL);
   }
   return false;
 }
@@ -3788,7 +3862,26 @@ void bv_set_item_bars(const bv_item *foe,int n_foe,const bv_item *keys,int n_key
   if(B.bar_sel>=bar_n()){B.bar_sel=-1;B.bar_open=false;}
 }
 
+void bv_ask_duel_move(const bv_duel_moves* moves, void (*on_pick)(int move, void* arg), void* arg) {
+  memset(&B.duel, 0, sizeof B.duel);
+  memset(&B.opts, 0, sizeof B.opts);   /* no item bars, no Tera, no menu: nothing of the last battle's command */
+  for (int i = 0; i < 4; i++) {
+    snprintf(B.duel.name[i], sizeof B.duel.name[i], "%s", moves && moves->name[i] ? moves->name[i] : "-");
+    snprintf(B.duel.desc[i], sizeof B.duel.desc[i], "%s", moves && moves->desc[i] ? moves->desc[i] : "");
+    B.duel.ok[i] = moves && moves->ok[i];
+  }
+  B.duel.on_pick = on_pick;
+  B.duel.arg = arg;
+  B.duel.on = true;
+  B.tera_fight = false;
+  B.reason_ms = 0;
+  B.bar_sel = -1;
+  B.bar_open = false;
+  B.mode = M_FIGHT;   /* straight to the moves: the duel has no command menu */
+}
+
 void bv_ask_command(const bv_command_opts* opts, void (*on_command)(bv_command, void*), void* arg) {
+  B.duel.on = false;   /* a Pokemon's own moves */
   B.on_command = on_command;
   B.command_arg = arg;
   if (opts) {

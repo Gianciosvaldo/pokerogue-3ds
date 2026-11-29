@@ -159,15 +159,20 @@ static bool choose(int a, int b)
 }
 
 /* the messages since the last drain, as one string of keys; every one of Jobin's waits for A */
-static int moves_n, moves_you, moves_him, update_seen;   /* the round's animation event: how many came, what they name; whether the meters already moved */
+static int moves_n, moves_you, moves_him, moves_his_first, update_seen;
+static int order_seen[2];   /* rounds whose animations played yours first, his first */   /* the round's animation event: how many came, what they name; whether the meters already moved */
 static void drain(char *out, size_t n)
 {
     out[0] = 0;
     moves_n = moves_you = moves_him = update_seen = 0;
     gc_event e;
     while (gc_run_next_event(&run, &e)) {
-        if (e.kind == GC_EV_JOBIN && (e.hp & 255) == GC_JOBIN_HUD_MOVES) { assert(!update_seen); moves_n++; moves_you = e.a; moves_him = e.b; }   /* the animations come before the meters move */
+        if (e.kind == GC_EV_JOBIN && (e.hp & 255) == GC_JOBIN_HUD_MOVES) { assert(!update_seen); moves_n++; moves_you = e.a; moves_him = e.b; moves_his_first = e.c; }   /* the animations come before the meters move */
         if (e.kind == GC_EV_JOBIN && (e.hp & 255) == GC_JOBIN_HUD_UPDATE) update_seen = true;
+        if (e.kind == GC_EV_JOBIN && (e.hp & 255) == GC_JOBIN_HUD_FAINT) {   /* a marker among the keys, so its place among the lines can be checked */
+            assert(update_seen && (e.hp >> 8) >= 0 && (e.hp >> 8) <= 1 && ((e.hp >> 8) ? e.b : e.a) == 0);
+            if (strlen(out) + 8 < n) strcat(out, (e.hp >> 8) ? "#ko1|" : "#ko0|");
+        }
         if (e.kind == GC_EV_MESSAGE && e.msg.key) {
             if (strstr(e.msg.key, "jobin:")) assert(e.prompt);
             if (strlen(out) + strlen(e.msg.key) + 2 < n) { strcat(out, e.msg.key); strcat(out, "|"); }
@@ -299,7 +304,7 @@ static void test_first_screen(void)
 static uint32_t rnd_state = 12345;
 static int rnd(int n) { rnd_state = rnd_state * 1664525u + 1013904223u; return (int)((rnd_state >> 8) % (uint32_t)n); }
 
-typedef struct { int rounds, telegraphs, eligible, bluffs, kings, ended; } duel_stats;
+typedef struct { int rounds, telegraphs, eligible, bluffs, kings, ended, kos; } duel_stats;
 
 /* plays the screens of the encounter until the duel ends; `pick` chooses the move (-1: random, without the Stand Trick unless stand is true) */
 static void play_duel(duel_stats *st, bool stand, int fixed_move)
@@ -321,16 +326,28 @@ static void play_duel(duel_stats *st, bool stand, int fixed_move)
         assert(choose(move, 0));
         drain(keys, sizeof keys);
         st->rounds++;
-        /* the animations (lorenzo 2026-11-23), written out again here: exactly one event a round; yours is Horn Attack / Harden / Lunge (the Stand Trick: none),
+        /* the animations (lorenzo 2026-11-23), written out again here: exactly one event a round; yours is Horn Attack / Harden / Lunge / Nasty Plot,
          * his is the powered attack's move in a Speed King round and a plain move's otherwise (never none) */
         {
-            static const int PLAIN[3] = {MOVE_ID_HORN_ATTACK, MOVE_ID_HARDEN, MOVE_ID_LUNGE};
+            static const int PLAIN[4] = {MOVE_ID_HORN_ATTACK, MOVE_ID_HARDEN, MOVE_ID_LUNGE, MOVE_ID_NASTY_PLOT};
             static const int POWERED[3] = {MOVE_ID_FLARE_BLITZ, MOVE_ID_FLAME_CHARGE, MOVE_ID_BURNING_BULWARK};
             assert(moves_n == 1);
-            assert(moves_you == (move == 3 ? 0 : PLAIN[move]));
+            assert(moves_you == PLAIN[move]);
             if (tele >= 0 && !bluff) assert(moves_him == POWERED[tele]);
             else assert(moves_him == PLAIN[0] || moves_him == PLAIN[1] || moves_him == PLAIN[2]);
             if (tele >= 0 && bluff) assert(moves_him == PLAIN[tele == 2 ? 0 : tele == 0 ? 2 : 1]);   /* a bluff plays the plain move that beats your counter */
+            /* the order, by the animation each one plays (lorenzo 2026-11-23): Harden / Burning Bulwark (Dig In), then Lunge / Flame Charge (Flank),
+             * then Horn Attack / Flare Blitz (Horn Lock), then Nasty Plot (the Stand Trick, my default); the same place: yours first */
+            int place[2];
+            const int ids[2] = {moves_you, moves_him};
+            for (int k = 0; k < 2; k++)
+                place[k] = ids[k] == MOVE_ID_HARDEN || ids[k] == MOVE_ID_BURNING_BULWARK ? 0
+                         : ids[k] == MOVE_ID_LUNGE || ids[k] == MOVE_ID_FLAME_CHARGE      ? 1
+                         : ids[k] == MOVE_ID_HORN_ATTACK || ids[k] == MOVE_ID_FLARE_BLITZ ? 2
+                         : ids[k] == MOVE_ID_NASTY_PLOT                                   ? 3 : -1;
+            assert(place[0] >= 0 && place[1] >= 0);
+            assert(moves_his_first == (place[1] < place[0]));
+            order_seen[moves_his_first ? 1 : 0]++;
         }
         /* the flavour line names Jobin's action; the oracle's table gives the changes */
         int you = 0, him = 0, susp = 0;
@@ -363,6 +380,13 @@ static void play_duel(duel_stats *st, bool stand, int fixed_move)
         else { assert(in->jobin.grip_you == ey && in->jobin.grip_jobin == eh); }
         assert(in->jobin.grip_you >= 0 && in->jobin.grip_you <= 100 && in->jobin.grip_jobin >= 0 && in->jobin.grip_jobin <= 100 && in->jobin.susp >= 0 && in->jobin.susp <= 100);
         assert(strstr(keys, "jobin:round.result"));
+        /* the beetle whose Grip ran out faints (lorenzo 2026-11-23), after the result and right before the line that says so; none in a rematch or when caught */
+        const bool ko_you = ey == 0 && !both && es < 100, ko_him = eh == 0 && !both && es < 100;
+        assert(!(ko_you && ko_him));
+        assert(!!strstr(keys, "#ko0|") == ko_you && !!strstr(keys, "#ko1|") == ko_him);
+        if (ko_you) assert(strstr(keys, "#ko0|mysteryEncounters/jobin:end.youFlipped") && strstr(keys, "jobin:round.result") < strstr(keys, "#ko0|"));
+        if (ko_him) assert(strstr(keys, "#ko1|mysteryEncounters/jobin:end.jobinFlipped") && strstr(keys, "jobin:round.result") < strstr(keys, "#ko1|"));
+        st->kos += ko_you || ko_him;
         const bool ended = es >= 100 || ((ey == 0 || eh == 0) && !both);
         if (!ended) {
             if (tele < 0) st->eligible++;   /* the round just played was not special: a telegraph could come */
@@ -424,8 +448,10 @@ static void test_duels(void)
     const double rate = (double)st.telegraphs / st.eligible, bluff_rate = (double)st.bluffs / st.telegraphs;
     assert(rate > 0.28 && rate < 0.38 && bluff_rate > 0.19 && bluff_rate < 0.31);
     assert(won > 50 && lost > 50 && caught > 5);
-    printf("ok duels (500 duels, %d rounds, every round matches the spec's tables; telegraphs %.1f%% of eligible rounds, %.1f%% bluffs, never two in a row; %d won, %d lost, %d caught)\n",
-           st.rounds, rate * 100, bluff_rate * 100, won, lost, caught);
+    assert(st.kos + caught == 500);   /* every duel not ended by a catch ends with exactly one beetle fainting */
+    assert(order_seen[0] > 300 && order_seen[1] > 300);   /* both orders of the animations come */
+    printf("ok duels (500 duels, %d rounds, every round matches the spec's tables; telegraphs %.1f%% of eligible rounds, %.1f%% bluffs, never two in a row; %d won, %d lost, %d caught, %d KOs; animations yours first %d, his first %d)\n",
+           st.rounds, rate * 100, bluff_rate * 100, won, lost, caught, st.kos, order_seen[0], order_seen[1]);
 }
 
 static int held(uint32_t id, const char *key, int arg, bool *locked)
@@ -501,13 +527,15 @@ static void test_win_own(void)
 
 static void test_win_rental(void)
 {
+    /* a clean win (not one Stand Trick) with the loan: the Relic Gold, the Charcoal, then only the shiny one is offered, without Silver Powder; the loan goes
+     * back (lorenzo 2026-11-23: "you should only have the ability to accept the shiny beetle", "silver powder does not come with the shiny") */
     begin_duel("jwr", false, 0);
-    const int lvl_wave = run.wave;
-    (void)lvl_wave;
     const gc_internal *in = gc_int(&run);
-    const int species = in->jobin.you_species;
     force(100, 15, 0, 0, false);
+    assert(!in->jobin.used_stand);
     const int relic_before = gc_item_stack(&run, "RELIC_GOLD");
+    char keys[8192];
+    drain(keys, sizeof keys);
     assert(choose(1, 0));
     assert(gc_item_stack(&run, "RELIC_GOLD") == relic_before + 1);   /* the Relic Gold */
     assert(run.screen.kind == GC_SCREEN_MYSTERY && run.screen.me_stage == GC_ME_STAGE_JOBIN_CHARCOAL && run.screen.n_options == 1 && run.screen.option_pick[0] == GC_PICK_MEMBER);
@@ -516,24 +544,34 @@ static void test_win_rental(void)
     assert(choose(0, 2));   /* the Charcoal to anyone */
     bool lock = true;
     assert(held(id2, "ATTACK_TYPE_BOOSTER", POKEMON_TYPE_FIRE, &lock) == 1 && !lock);
-    /* the loan: keep it, holding one Silver Powder that is not locked */
     assert(run.screen.me_stage == GC_ME_STAGE_JOBIN_KEEP);
+    for (int a = 0; a < run.screen.n_me_args; a++) if (!strcmp(run.screen.me_args[a].name, "bonus")) assert(run.screen.me_args[a].v == 1);   /* the shiny one, not the loan */
+    drain(keys, sizeof keys);
+    assert(strstr(keys, "jobin:bonus.line"));
+    assert(choose(0, 0));
+    assert(run.n_party == 5 && run.party[4].b.shiny);
+    assert(held(run.party[4].b.id, "ATTACK_TYPE_BOOSTER", POKEMON_TYPE_BUG, NULL) == 0);   /* no Silver Powder on the shiny */
+    assert(run.screen.kind != GC_SCREEN_MYSTERY && run.money == 5000);   /* no second offer: the loan is gone */
+    /* a win with a Stand Trick: the loan is offered (one unlocked Silver Powder), no shiny follows */
+    begin_duel("jws", false, 0);
+    const int species = in->jobin.you_species;
+    force(100, 15, 0, 0, false);
+    gc_int(&run)->jobin.used_stand = true;
+    assert(choose(1, 0));
+    assert(choose(0, 2));   /* the charcoal */
+    assert(run.screen.me_stage == GC_ME_STAGE_JOBIN_KEEP);
+    for (int a = 0; a < run.screen.n_me_args; a++) if (!strcmp(run.screen.me_args[a].name, "bonus")) assert(run.screen.me_args[a].v == 0);
     assert(choose(0, 0));
     assert(run.n_party == 5 && run.party[4].b.species == species && !run.party[4].b.shiny);
     lock = true;
     assert(held(run.party[4].b.id, "ATTACK_TYPE_BOOSTER", POKEMON_TYPE_BUG, &lock) == 1 && !lock);
-    /* the clean win's shiny beetle follows; with six in the party it asks for the member it replaces */
-    assert(run.screen.me_stage == GC_ME_STAGE_JOBIN_KEEP);
-    assert(choose(0, 0));   /* take the shiny one too: two beetles made from his stream must not share an id (held items and the screens find a Pokemon by it) */
-    assert(run.n_party == 6 && run.party[5].b.shiny);
-    for (int i = 0; i < run.n_party; i++)
-        for (int k = 0; k < i; k++) assert(run.party[i].b.id != run.party[k].b.id);
-    assert(run.screen.kind != GC_SCREEN_MYSTERY && run.money == 5000);
-    /* a full party: the loan replaces a member picked (its items dropped); leaving it is free */
+    assert(run.screen.kind != GC_SCREEN_MYSTERY);
+    /* a full party: the loan replaces a member picked (its items dropped); the clean win's shiny one too; leaving it is free */
     static const int SIX[6] = {SPECIES_ID_VENUSAUR, SPECIES_ID_HERACROSS, SPECIES_ID_LAPRAS, SPECIES_ID_PIKACHU, SPECIES_ID_SNORLAX, SPECIES_ID_ALAKAZAM};
     start("jwr6", SIX, 6, -1);
     assert(choose(GC_JOBIN_RENTAL, 0));
     force(100, 15, 0, 0, false);
+    gc_int(&run)->jobin.used_stand = true;
     gc_item_add(&run, "LEFTOVERS", -1, run.party[3].b.id, 1);
     const uint32_t gone = run.party[3].b.id;
     assert(choose(1, 0));
@@ -542,10 +580,16 @@ static void test_win_rental(void)
     assert(!choose(0, 9));
     assert(choose(0, 3));
     assert(run.n_party == 6 && run.party[3].b.id != gone && held(gone, "LEFTOVERS", -1, NULL) == 0);
-    assert(run.screen.me_stage == GC_ME_STAGE_JOBIN_KEEP);   /* the shiny one */
+    assert(run.screen.kind != GC_SCREEN_MYSTERY);
+    start("jwr7", SIX, 6, -1);
+    assert(choose(GC_JOBIN_RENTAL, 0));
+    force(100, 15, 0, 0, false);
+    assert(choose(1, 0));
+    assert(choose(0, 0));   /* the charcoal */
+    assert(run.screen.me_stage == GC_ME_STAGE_JOBIN_KEEP && run.screen.option_pick[0] == GC_PICK_MEMBER);   /* the shiny one, with six */
     assert(choose(1, 0));
     assert(run.n_party == 6 && run.screen.kind != GC_SCREEN_MYSTERY);
-    puts("ok win with a loaned beetle (a Relic Gold, a Charcoal for anyone, the beetle kept with one unlocked Silver Powder, replace with six, leave)");
+    puts("ok win with a loaned beetle (a Relic Gold, a Charcoal for anyone; clean: only the shiny one, no Silver Powder; with a Stand Trick: the loan with one unlocked Silver Powder; replace with six, leave)");
 }
 
 static void test_loss(void)
@@ -595,6 +639,15 @@ static void test_rematch(void)
 
 static void test_caught(void)
 {
+    /* caught in the round that also empties his Grip: the bet is void, nobody faints */
+    begin_duel("jc0", true, 0);
+    force(100, 30, 70, -1, false);
+    assert(choose(3, 0));
+    {
+        char k0[8192];
+        drain(k0, sizeof k0);
+        assert(strstr(k0, "jobin:caught.void") && !strstr(k0, "#ko") && gc_int(&run)->jobin.grip_jobin == 0);
+    }
     begin_duel("jc", true, 0);
     force(100, 100, 70, -1, false);
     assert(choose(3, 0));   /* 70 + 35 */

@@ -21,6 +21,8 @@ const rr_frame* img_frame(const char* key,const char* name) {
 void rr_draw(const rr_frame* f,float x,float y,const rr_draw_opts* o) {
   assert(f==&frame);draws++;px=x;py=y;opts=*o;
 }
+/* the duel's fainted beetle sinking, cut at its spot (jobin_view_test has it): never here */
+void rr_draw_cropped(const rr_frame* f,float x,float y,int w,int h,const rr_draw_opts* o) {(void)f;(void)x;(void)y;(void)w;(void)h;(void)o;assert(!"a cropped draw");}
 void img_draw(const char* key,const char* name,float x,float y,float ox,float oy) {(void)name;(void)ox;(void)oy;snprintf(atlas,sizeof atlas,"%s",key);draws++;px=x;py=y;}
 /* anim_field (the duel's animations) asks for a sprite's frame and its foot gap: no atlas here, one frame without a gap */
 rr_atlas* img_get(const char* key) {(void)key;return NULL;}

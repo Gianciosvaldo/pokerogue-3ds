@@ -706,6 +706,17 @@ static void on_member_back(void* arg)
 
 static void species_sprite(int species, int form_index, bool shiny, me_intro_sprite* o);
 
+/* Jobin's encounter screen, whichever of its screens is up (the first question, the beetle pick, a beetle he offers, the Charcoal): him seated at
+ * the table, jobin_screen.png (jobin.png where it is missing), as D'Arby's (lorenzo 2026-11-23: "whenever it shows up, the sprite for jobin sat at the
+ * table should be there"). Not his victorious or defeated pose, which is the field's. */
+static void jobin_seated(me_args* a)
+{
+  a->n_intro = me_flow_intro_sprites(GC_ME_JOBIN, 160, 164, a->intro, ME_MAX_INTRO);
+  if (a->n_intro < 1) return;
+  snprintf(a->intro[0].key, sizeof a->intro[0].key, "images/trainer/custom/jobin_screen");
+  snprintf(a->intro[0].alt, sizeof a->intro[0].alt, "images/trainer/custom/jobin");
+}
+
 static void open_members(void)
 {
   static me_args a; /* static: 25 rows are too much for the 3DS stack; me_screen_open copies it */
@@ -716,6 +727,7 @@ static void open_members(void)
   if (stage == GC_ME_STAGE_DARBY_SOUL) fmt("soul.query", NULL, 0, false, a.query, sizeof a.query);
   if (stage == GC_ME_STAGE_JOBIN_CHARCOAL) fmt("charcoal.query", NULL, 0, false, a.query, sizeof a.query);
   if (stage == GC_ME_STAGE_JOBIN_KEEP) fmt("keep.replace", NULL, 0, false, a.query, sizeof a.query);
+  if (F.type == GC_ME_JOBIN) jobin_seated(&a);
   if (stage == GC_ME_STAGE_DARBY_CARD) {
     /* his six cards, named here: one message holds at most five tokens */
     static char cards[6 * 40];
@@ -940,22 +952,31 @@ static void open_jobin(int cursor)
     open_members();
     return;
   }
+  if (s->me_stage == GC_ME_STAGE_JOBIN_ROUND) {
+    /* the round is the battle screen's own fight menu with the duel's four moves in the move cells (lorenzo 2026-11-23); the meters are the boxes
+     * over the field, so the round's description is not shown */
+    static char names[4][ME_TEXT_LEN], descs[4][ME_TEXT_LEN];
+    bv_duel_moves m;
+    memset(&m, 0, sizeof m);
+    for (int i = 0; i < 4; i++) {
+      char sub[48];
+      snprintf(sub, sizeof sub, "round.option.%d.label", i + 1);
+      fmt(sub, NULL, 0, false, names[i], sizeof names[i]);
+      snprintf(sub, sizeof sub, "round.option.%d.tooltip", i + 1);
+      fmt(sub, NULL, 0, false, descs[i], sizeof descs[i]);
+      m.name[i] = names[i];
+      m.desc[i] = descs[i];
+      m.ok[i] = s->option_ok[i];
+    }
+    (void)cursor;
+    bv_ask_duel_move(&m, on_option, NULL);
+    return;
+  }
   static me_args a; /* static, as the others: me_screen_open copies it */
   memset(&a, 0, sizeof a);
   fill_title(&a);
-  if (s->me_stage == GC_ME_STAGE_JOBIN_ROUND) {
-    fmt("round.description", NULL, 0, false, a.description, sizeof a.description);
-    fmt("round.query", NULL, 0, false, a.query, sizeof a.query);
-    for (int i = 0; i < 4; i++) {
-      char sub[48];
-      me_option* o = &a.options[a.n++];
-      o->ok = s->option_ok[i];
-      snprintf(sub, sizeof sub, "round.option.%d.label", i + 1);
-      fmt(sub, NULL, 0, false, o->label, sizeof o->label);
-      snprintf(sub, sizeof sub, "round.option.%d.tooltip", i + 1);
-      fmt(sub, NULL, 0, false, o->tooltip, sizeof o->tooltip);
-    }
-  } else {   /* GC_ME_STAGE_JOBIN_KEEP: the loaned beetle or the shiny one of a clean win */
+  jobin_seated(&a);
+  {   /* GC_ME_STAGE_JOBIN_KEEP: the loaned beetle or the shiny one of a clean win */
     const char* kind = jobin_arg(s, "bonus", 0) ? "keep.bonus" : "keep.loan";
     char sub[64];
     snprintf(sub, sizeof sub, "%s.query", kind);
@@ -1025,10 +1046,7 @@ static void open_question(int cursor)
     }
   if (F.type == GC_ME_A_TRAINERS_TEST) a.n_intro = me_flow_trtest_sprites(F.run, 160, 164, a.intro, ME_MAX_INTRO);
   else if (F.type != GC_ME_PILLAR_MEN) a.n_intro = me_flow_intro_sprites(F.type, 160, 164, a.intro, ME_MAX_INTRO);
-  if (F.type == GC_ME_JOBIN && a.n_intro > 0) {   /* the encounter screen shows jobin_screen.png (jobin.png where it is missing), as D'Arby's */
-    snprintf(a.intro[0].alt, sizeof a.intro[0].alt, "%s", a.intro[0].key);
-    snprintf(a.intro[0].key, sizeof a.intro[0].key, "images/trainer/custom/jobin_screen");
-  }
+  if (F.type == GC_ME_JOBIN) jobin_seated(&a);
   if (F.type == GC_ME_DARBY && a.n_intro > 0) {   /* lorenzo 2026-11-17: the platform shows darby.png, the encounter screen his more expressive darby_screen.png (the platform one if it is missing) */
     snprintf(a.intro[0].alt, sizeof a.intro[0].alt, "%s", a.intro[0].key);
     snprintf(a.intro[0].key, sizeof a.intro[0].key, "images/trainer/custom/darby_screen");

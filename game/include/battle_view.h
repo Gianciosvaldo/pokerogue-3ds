@@ -151,6 +151,8 @@ typedef enum {
                     * then "<trainer> has become the Ultimate Life Form!"; a = 2 a physical move did nothing to the Pokemon at battler:
                     * "<it>'s flesh flowed aside like water!", "The attack did nothing!"; a = 3 a special move's damage was halved:
                     * "<it>'s perfect body softened the blow!". When the defeated trainer comes back, it is with that sprite. */
+  BEV_JOBIN_FAINT, /* Jobin's duel (bv_jobin_*): the beetle whose Grip ran out faints as a Pokemon does (cry, then the faint sound while it sinks below
+                    * the drum over 500 ms), after its Grip bar has finished moving; a = 0 the player's beetle, 1 his. It stays gone until the duel ends */
 } bev_type;
 /* BEV_ABILITY's a for Made in Heaven (battle-core's PR_ABILITY_SHOW_MADE_IN_HEAVEN): a red box at the top left of the top screen in
  * place of the ability bar */
@@ -276,6 +278,17 @@ bool bv_playing(void);
 /* opts NULL = everything allowed. */
 void bv_set_item_bars(const bv_item *foe,int n_foe,const bv_item *keys,int n_keys,int luck);
 void bv_ask_command(const bv_command_opts* opts, void (*on_command)(bv_command c, void* arg), void* arg);
+
+/* Jobin's duel (lorenzo 2026-11-23: "the standard battle screen, where horn lock dig in flank and stand trick substitute the 4 moves of the pokemon"):
+ * the fight menu, opened at once (there is no command menu), with these four names in the move cells and each one's text where a move's description
+ * is. No type, category, PP, power or accuracy (the duel's moves have none). A takes the move under the cursor (one that is not ok plays the error
+ * sound), B does nothing. Strings are copied. */
+typedef struct {
+  const char* name[4];
+  const char* desc[4];
+  bool ok[4];
+} bv_duel_moves;
+void bv_ask_duel_move(const bv_duel_moves* moves, void (*on_pick)(int move, void* arg), void* arg);
 
 /* The target of a single-target move in a double (upstream's TargetSelectUiHandler). The pointed Pokemon flashes on the field (alpha 1 to
  * 0.25 and back, 450 ms each way, 150 ms rest) and its info box bobs 1 px; the D-pad moves between the targets by where they stand (UP to the
