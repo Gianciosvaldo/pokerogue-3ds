@@ -556,6 +556,16 @@ bool bv_darby_table(void) { return darby_dealt; }
 static bool jobin_on_now;
 static int n_jobin_punish_scenes;   /* scenes of the fight after Jobin catches the player cheating */
 static int n_jobin_starts, n_jobin_sets, n_jobin_ends, n_jobin_anims, n_jobin_faints, n_jobin_flips;
+static int jobin_anim_first_battler, jobin_anim_first_id, n_jobin_his_first;   /* the first animation of a round's pair; rounds whose pair began with his */
+/* where a duel animation plays in a round (lorenzo 2026-11-23), by its MoveId: Harden / Burning Bulwark (Dig In and its powered form), Lunge / Flame
+ * Charge (Flank), Horn Attack / Flare Blitz (Horn Lock), Nasty Plot (the Stand Trick); -1 not a duel animation */
+static int jobin_anim_place(int id) {
+  if (id == MOVE_ID_HARDEN || id == MOVE_ID_BURNING_BULWARK) return 0;
+  if (id == MOVE_ID_LUNGE || id == MOVE_ID_FLAME_CHARGE) return 1;
+  if (id == MOVE_ID_HORN_ATTACK || id == MOVE_ID_FLARE_BLITZ) return 2;
+  if (id == MOVE_ID_NASTY_PLOT) return 3;
+  return -1;
+}
 static int jobin_grip_now[2], jobin_susp_now;   /* the meters the screen was last given: a beetle faints only at 0 Grip */
 static bool jobin_fainted_now;     /* a beetle fainted in this duel */
 void bv_jobin_start(const bv_mon* mine, const bv_mon* his, int grip_you, int grip_him, int susp) {
@@ -568,7 +578,9 @@ void bv_jobin_start(const bv_mon* mine, const bv_mon* his, int grip_you, int gri
 void bv_jobin_set(int grip_you, int grip_him, int susp) {
   if (!jobin_on_now) BAD("Jobin's meters moved with no duel");
   if (grip_you < 0 || grip_you > 100 || grip_him < 0 || grip_him > 100 || susp < 0 || susp > 100) BAD("Jobin's meters out of range");
-  if (jobin_fainted_now) BAD("Jobin's meters moved after a beetle fainted");
+  /* the end gives the meters again, as they stand: only a change after the faint is wrong */
+  if (jobin_fainted_now && (grip_you != jobin_grip_now[0] || grip_him != jobin_grip_now[1] || susp != jobin_susp_now))
+    BAD("Jobin's meters moved after a beetle fainted: %d/%d/%d to %d/%d/%d", jobin_grip_now[0], jobin_grip_now[1], jobin_susp_now, grip_you, grip_him, susp);
   jobin_grip_now[0] = grip_you; jobin_grip_now[1] = grip_him; jobin_susp_now = susp;
   n_jobin_sets++;
 }
@@ -861,6 +873,18 @@ void bv_play(const bv_event* ev, int n, void (*on_done)(void*), void* arg) {
         if (jobin_on_now) {   /* Jobin's duel: the two beetles are on the drum, the player's as battler 0, his as 2, and each move is aimed at the other */
           if (!((e->battler == 0 && e->target == 2) || (e->battler == 2 && e->target == 0))) BAD("a duel animation from battler %d to %d", e->battler, e->target);
           if (e->b != 0 /* BA_MOVE */ || e->a <= 0) BAD("a duel animation of kind %d, id %d", e->b, e->a);
+          if (jobin_anim_place(e->a) < 0) BAD("a duel animation of move %d, none of the duel's", e->a);
+          /* every round plays both (yours and his), the earlier place first, yours first on the same place */
+          if (n_jobin_anims % 2 == 0) {
+            jobin_anim_first_battler = e->battler;
+            jobin_anim_first_id = e->a;
+          } else {
+            if (e->battler == jobin_anim_first_battler) BAD("a round's two duel animations both from battler %d", e->battler);
+            const int first = jobin_anim_place(jobin_anim_first_id), second = jobin_anim_place(e->a);
+            if (jobin_anim_first_battler == 2 ? !(first < second) : !(first <= second))
+              BAD("duel animations out of order: battler %d's move %d, then move %d", jobin_anim_first_battler, jobin_anim_first_id, e->a);
+            if (jobin_anim_first_battler == 2) n_jobin_his_first++;
+          }
           n_jobin_anims++;
           break;
         }
@@ -2671,7 +2695,8 @@ int main(int argc, char** argv) {
   printf("D'Arby's table: %d deals, %d cards turned, %d cleared\n", n_darby_deals, n_darby_reveals, n_darby_clears);
   if (getenv("RUNTEST_DARBY") && custom_on && runs >= 10 && (!n_darby_deals || n_darby_reveals < 2 * n_darby_deals || !n_darby_clears)) BAD("D'Arby's table was not played through");
   printf("Jobin's team: %d fights after a catch, each drawn as him\n", n_jobin_punish_scenes);
-  printf("Jobin's duel: %d started, %d meter moves, %d move animations, %d ended, %d by a Grip at 0 with %d faints\n", n_jobin_starts, n_jobin_sets, n_jobin_anims, n_jobin_ends, n_jobin_flips, n_jobin_faints);
+  printf("Jobin's duel: %d started, %d meter moves, %d move animations (%d rounds his first), %d ended, %d by a Grip at 0 with %d faints\n", n_jobin_starts, n_jobin_sets, n_jobin_anims, n_jobin_his_first, n_jobin_ends, n_jobin_flips, n_jobin_faints);
+  if (n_jobin_anims % 2) BAD("%d duel animations: a round without its pair", n_jobin_anims);
   if (n_jobin_faints != n_jobin_flips) BAD("%d duels decided by a Grip at 0, %d faints", n_jobin_flips, n_jobin_faints);
   if (getenv("RUNTEST_JOBIN") && custom_on && runs >= 10 && (!n_jobin_starts || !n_jobin_sets || !n_jobin_anims)) BAD("Jobin's duel was not played (no move animations)");
   if (getenv("RUNTEST_JOBIN") && custom_on && runs >= 30 && !n_jobin_punish_scenes) BAD("nobody was caught cheating in %d runs: his team was not fought", runs);

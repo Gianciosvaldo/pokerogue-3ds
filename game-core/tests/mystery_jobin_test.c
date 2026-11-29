@@ -159,14 +159,15 @@ static bool choose(int a, int b)
 }
 
 /* the messages since the last drain, as one string of keys; every one of Jobin's waits for A */
-static int moves_n, moves_you, moves_him, update_seen;   /* the round's animation event: how many came, what they name; whether the meters already moved */
+static int moves_n, moves_you, moves_him, moves_his_first, update_seen;
+static int order_seen[2];   /* rounds whose animations played yours first, his first */   /* the round's animation event: how many came, what they name; whether the meters already moved */
 static void drain(char *out, size_t n)
 {
     out[0] = 0;
     moves_n = moves_you = moves_him = update_seen = 0;
     gc_event e;
     while (gc_run_next_event(&run, &e)) {
-        if (e.kind == GC_EV_JOBIN && (e.hp & 255) == GC_JOBIN_HUD_MOVES) { assert(!update_seen); moves_n++; moves_you = e.a; moves_him = e.b; }   /* the animations come before the meters move */
+        if (e.kind == GC_EV_JOBIN && (e.hp & 255) == GC_JOBIN_HUD_MOVES) { assert(!update_seen); moves_n++; moves_you = e.a; moves_him = e.b; moves_his_first = e.c; }   /* the animations come before the meters move */
         if (e.kind == GC_EV_JOBIN && (e.hp & 255) == GC_JOBIN_HUD_UPDATE) update_seen = true;
         if (e.kind == GC_EV_JOBIN && (e.hp & 255) == GC_JOBIN_HUD_FAINT) {   /* a marker among the keys, so its place among the lines can be checked */
             assert(update_seen && (e.hp >> 8) >= 0 && (e.hp >> 8) <= 1 && ((e.hp >> 8) ? e.b : e.a) == 0);
@@ -325,16 +326,28 @@ static void play_duel(duel_stats *st, bool stand, int fixed_move)
         assert(choose(move, 0));
         drain(keys, sizeof keys);
         st->rounds++;
-        /* the animations (lorenzo 2026-11-23), written out again here: exactly one event a round; yours is Horn Attack / Harden / Lunge (the Stand Trick: none),
+        /* the animations (lorenzo 2026-11-23), written out again here: exactly one event a round; yours is Horn Attack / Harden / Lunge / Nasty Plot,
          * his is the powered attack's move in a Speed King round and a plain move's otherwise (never none) */
         {
-            static const int PLAIN[3] = {MOVE_ID_HORN_ATTACK, MOVE_ID_HARDEN, MOVE_ID_LUNGE};
+            static const int PLAIN[4] = {MOVE_ID_HORN_ATTACK, MOVE_ID_HARDEN, MOVE_ID_LUNGE, MOVE_ID_NASTY_PLOT};
             static const int POWERED[3] = {MOVE_ID_FLARE_BLITZ, MOVE_ID_FLAME_CHARGE, MOVE_ID_BURNING_BULWARK};
             assert(moves_n == 1);
-            assert(moves_you == (move == 3 ? 0 : PLAIN[move]));
+            assert(moves_you == PLAIN[move]);
             if (tele >= 0 && !bluff) assert(moves_him == POWERED[tele]);
             else assert(moves_him == PLAIN[0] || moves_him == PLAIN[1] || moves_him == PLAIN[2]);
             if (tele >= 0 && bluff) assert(moves_him == PLAIN[tele == 2 ? 0 : tele == 0 ? 2 : 1]);   /* a bluff plays the plain move that beats your counter */
+            /* the order, by the animation each one plays (lorenzo 2026-11-23): Harden / Burning Bulwark (Dig In), then Lunge / Flame Charge (Flank),
+             * then Horn Attack / Flare Blitz (Horn Lock), then Nasty Plot (the Stand Trick, my default); the same place: yours first */
+            int place[2];
+            const int ids[2] = {moves_you, moves_him};
+            for (int k = 0; k < 2; k++)
+                place[k] = ids[k] == MOVE_ID_HARDEN || ids[k] == MOVE_ID_BURNING_BULWARK ? 0
+                         : ids[k] == MOVE_ID_LUNGE || ids[k] == MOVE_ID_FLAME_CHARGE      ? 1
+                         : ids[k] == MOVE_ID_HORN_ATTACK || ids[k] == MOVE_ID_FLARE_BLITZ ? 2
+                         : ids[k] == MOVE_ID_NASTY_PLOT                                   ? 3 : -1;
+            assert(place[0] >= 0 && place[1] >= 0);
+            assert(moves_his_first == (place[1] < place[0]));
+            order_seen[moves_his_first ? 1 : 0]++;
         }
         /* the flavour line names Jobin's action; the oracle's table gives the changes */
         int you = 0, him = 0, susp = 0;
@@ -436,8 +449,9 @@ static void test_duels(void)
     assert(rate > 0.28 && rate < 0.38 && bluff_rate > 0.19 && bluff_rate < 0.31);
     assert(won > 50 && lost > 50 && caught > 5);
     assert(st.kos + caught == 500);   /* every duel not ended by a catch ends with exactly one beetle fainting */
-    printf("ok duels (500 duels, %d rounds, every round matches the spec's tables; telegraphs %.1f%% of eligible rounds, %.1f%% bluffs, never two in a row; %d won, %d lost, %d caught, %d KOs)\n",
-           st.rounds, rate * 100, bluff_rate * 100, won, lost, caught, st.kos);
+    assert(order_seen[0] > 300 && order_seen[1] > 300);   /* both orders of the animations come */
+    printf("ok duels (500 duels, %d rounds, every round matches the spec's tables; telegraphs %.1f%% of eligible rounds, %.1f%% bluffs, never two in a row; %d won, %d lost, %d caught, %d KOs; animations yours first %d, his first %d)\n",
+           st.rounds, rate * 100, bluff_rate * 100, won, lost, caught, st.kos, order_seen[0], order_seen[1]);
 }
 
 static int held(uint32_t id, const char *key, int arg, bool *locked)

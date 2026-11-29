@@ -110,6 +110,13 @@ static struct {
   mode mode;
   int cmd_cursor, move_cursor;   /* cmd_cursor 4 = the Tera button (upstream Command.TERA) */
   bool tera_fight;               /* the fight menu was opened from the Tera button: a move picked is a Terastallize */
+  struct {                       /* bv_ask_duel_move: the fight menu with Jobin's duel's four moves in place of a Pokemon's */
+    bool on;
+    char name[4][32], desc[4][200];
+    bool ok[4];
+    void (*on_pick)(int move, void* arg);
+    void* arg;
+  } duel;
   struct {                       /* bv_ask_target (TargetSelectUiHandler) */
     bool ok[4];                  /* the targets, by field index */
     int slot;                    /* the attacker's field index */
@@ -1580,7 +1587,7 @@ static void draw_fight_menu(bool top) {
   ui_window(top ? -TOP_EXTRA : 0, -48, top ? 243 + TOP_EXTRA : 243, 48, WIN_NORMAL);
   ui_window(240, -48, top ? 80 + TOP_EXTRA : 80, 48, WIN_NORMAL);
   for (int i = 0; i < 4; i++) {
-    const char* nm = i < m->n_moves ? i18n_move_name(m->moves[i]) : "-";
+    const char* nm = B.duel.on ? B.duel.name[i] : i < m->n_moves ? i18n_move_name(m->moves[i]) : "-";
     text_draw(TS_WINDOW, 18 + lx + (i % 2 ? 114 : 0), -38.7f + (i < 2 ? 0 : 16), nm, NULL);
   }
   if (B.tera_fight) {
@@ -1597,6 +1604,7 @@ static void draw_fight_menu(bool top) {
   } else {
     ui_cursor(13 + lx + (B.move_cursor % 2 ? 114 : 0), -31 + (B.move_cursor >= 2 ? 15 : 0));
   }
+  if (B.duel.on) return;   /* the duel's moves have no type, category, PP, power or accuracy: the window stays empty */
   if (B.move_cursor >= m->n_moves) return;
   int mv = m->moves[B.move_cursor];
   const pr_move* pm = mv >= 0 && mv < PR_MOVE_COUNT ? &pr_moves[mv] : NULL;
@@ -1645,9 +1653,11 @@ static void draw_fight_menu(bool top) {
  * the fight menu (upstream shows it on the info button, MoveInfoOverlay). */
 static void draw_move_details(void) {
   const bv_mon* m = &command_side()->mon;
-  if (B.move_cursor >= m->n_moves) return;
+  if (!B.duel.on && B.move_cursor >= m->n_moves) return;
   char k[96], c[64], s[400];
-  if (B.reason_ms > 0 && B.reason[0]) {
+  if (B.duel.on) {
+    snprintf(s, sizeof s, "%s", B.duel.desc[B.move_cursor & 3]);
+  } else if (B.reason_ms > 0 && B.reason[0]) {
     /* the move can't be used: say why where the description is */
     snprintf(s, sizeof s, "%s", B.reason);
   } else {
@@ -3427,7 +3437,7 @@ static bool bv_input(ui_screen* s, ui_button b) {
     return true;
   }
   if (B.mode == M_EVENTS) return msgbox_input(&B.msg, b);
-  if ((B.mode == M_COMMAND || B.mode == M_FIGHT) && (b == BTN_CYCLE_FORM || b == BTN_CYCLE_SHINY)) {
+  if ((B.mode == M_COMMAND || B.mode == M_FIGHT) && !B.duel.on && (b == BTN_CYCLE_FORM || b == BTN_CYCLE_SHINY)) {
     /* L and R switch the item bar; a cursor on the bar goes to the first item of the other one (or off, when that is empty) */
     const bool focused = B.bar_sel >= 0;
     B.bar ^= 1;
@@ -3555,11 +3565,26 @@ static bool bv_input(ui_screen* s, ui_button b) {
         if (!(c % 2)) B.move_cursor++;
         break;
       case BTN_CANCEL:
+        if (B.duel.on) return false;   /* the duel has no command menu to go back to */
         ui_play_select();
         B.mode = M_COMMAND;
         B.reason_ms = 0;
         return true;
       case BTN_ACTION: {
+        if (B.duel.on) {
+          if (!B.duel.ok[c]) {
+            ui_play_error();
+            return false;
+          }
+          ui_play_select();
+          B.mode = M_IDLE;
+          msgbox_clear(&B.msg);
+          void (*cb)(int, void*) = B.duel.on_pick;
+          void* arg = B.duel.arg;
+          B.duel.on = false;
+          if (cb) cb(c, arg);
+          return true;
+        }
         const bv_mon* m = &command_side()->mon;
         if (c >= m->n_moves || m->pp_left[c] <= 0 || !B.opts.move_ok[c]) {
           ui_play_error();
@@ -3734,7 +3759,7 @@ static bool bv_touch(ui_screen* s, float px, float py) {
       B.move_cursor = (x < 125 ? 0 : 1) + (y < -24 ? 0 : 2);
       return bv_input(NULL, BTN_ACTION);
     }
-    if (y < -48) return bv_input(NULL, BTN_CANCEL);
+    if (y < -48 && !B.duel.on) return bv_input(NULL, BTN_CANCEL);
   }
   return false;
 }
@@ -3837,7 +3862,26 @@ void bv_set_item_bars(const bv_item *foe,int n_foe,const bv_item *keys,int n_key
   if(B.bar_sel>=bar_n()){B.bar_sel=-1;B.bar_open=false;}
 }
 
+void bv_ask_duel_move(const bv_duel_moves* moves, void (*on_pick)(int move, void* arg), void* arg) {
+  memset(&B.duel, 0, sizeof B.duel);
+  memset(&B.opts, 0, sizeof B.opts);   /* no item bars, no Tera, no menu: nothing of the last battle's command */
+  for (int i = 0; i < 4; i++) {
+    snprintf(B.duel.name[i], sizeof B.duel.name[i], "%s", moves && moves->name[i] ? moves->name[i] : "-");
+    snprintf(B.duel.desc[i], sizeof B.duel.desc[i], "%s", moves && moves->desc[i] ? moves->desc[i] : "");
+    B.duel.ok[i] = moves && moves->ok[i];
+  }
+  B.duel.on_pick = on_pick;
+  B.duel.arg = arg;
+  B.duel.on = true;
+  B.tera_fight = false;
+  B.reason_ms = 0;
+  B.bar_sel = -1;
+  B.bar_open = false;
+  B.mode = M_FIGHT;   /* straight to the moves: the duel has no command menu */
+}
+
 void bv_ask_command(const bv_command_opts* opts, void (*on_command)(bv_command, void*), void* arg) {
+  B.duel.on = false;   /* a Pokemon's own moves */
   B.on_command = on_command;
   B.command_arg = arg;
   if (opts) {

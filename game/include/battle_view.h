@@ -279,6 +279,17 @@ bool bv_playing(void);
 void bv_set_item_bars(const bv_item *foe,int n_foe,const bv_item *keys,int n_keys,int luck);
 void bv_ask_command(const bv_command_opts* opts, void (*on_command)(bv_command c, void* arg), void* arg);
 
+/* Jobin's duel (lorenzo 2026-11-23: "the standard battle screen, where horn lock dig in flank and stand trick substitute the 4 moves of the pokemon"):
+ * the fight menu, opened at once (there is no command menu), with these four names in the move cells and each one's text where a move's description
+ * is. No type, category, PP, power or accuracy (the duel's moves have none). A takes the move under the cursor (one that is not ok plays the error
+ * sound), B does nothing. Strings are copied. */
+typedef struct {
+  const char* name[4];
+  const char* desc[4];
+  bool ok[4];
+} bv_duel_moves;
+void bv_ask_duel_move(const bv_duel_moves* moves, void (*on_pick)(int move, void* arg), void* arg);
+
 /* The target of a single-target move in a double (upstream's TargetSelectUiHandler). The pointed Pokemon flashes on the field (alpha 1 to
  * 0.25 and back, 450 ms each way, 150 ms rest) and its info box bobs 1 px; the D-pad moves between the targets by where they stand (UP to the
  * foes, DOWN to the player's side, LEFT / RIGHT inside a side), A picks, B goes back (field -1). The cursor starts on the foe the same slot

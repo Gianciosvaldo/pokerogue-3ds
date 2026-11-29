@@ -6,6 +6,7 @@
  *   3  BEV_JOBIN_FAINT ("there is no standard ko animation like in battle when either of the beetles reaches 0 grip"): after the Grip bar has finished
  *      moving, the beetle's cry, 250 ms later the faint sound and a 150 px sink over 500 ms (BEV_FAINT's timing), cut at its spot; then it is not drawn
  *      and stays gone (and out of the move animations' field); the other beetle is untouched; the duel's end clears it
+ *   4  the round's choice is the fight menu with the duel's four moves (bv_ask_duel_move)
  * No upstream counterpart (custom content). */
 #include <assert.h>
 #include <math.h>
@@ -75,7 +76,15 @@ rr_color text_color(text_style s,bool shadow){(void)s;(void)shadow;return 0;}
 int mui_reclaim_images(void) { return 0; }
 void ba_debug_text(char* out, size_t n) { if (n) out[0] = 0; }
 float ui_sound_seconds(const char *key){(void)key;return 0;}
+void ui_play_select(void){ui_play_sound("ui/select");}
+void ui_play_error(void){ui_play_sound("ui/error");}
+void ui_window(float x,float y,float w,float h,win_variant v){(void)x;(void)y;(void)w;(void)h;(void)v;}
+void ui_cursor(float x,float y){(void)x;(void)y;}
+bool msgbox_input(msgbox *m,ui_button b){(void)m;(void)b;return false;}
+const char *i18n_move_name(int id){(void)id;return "LeadMove";}
 
+static int n_duel_picks,duel_picked=-1,duel_arg;static void *duel_got_arg;
+static void on_duel_pick(int move,void *arg){n_duel_picks++;duel_picked=move;duel_got_arg=arg;}
 static int checks;
 #define CHECK(x) do{if(!(x)){fprintf(stderr,"jobin view FAIL line %d: %s\n",__LINE__,#x);return 1;}checks++;}while(0)
 static const text_call *text_of(const char *s){for(int i=0;i<n_texts;i++)if(!strcmp(texts[i].s,s))return &texts[i];return NULL;}
@@ -132,6 +141,27 @@ int main(void){
  g_now=10000;bv_jobin_start(&mine,&his,0,30,10);
  start((bv_event){.type=BEV_JOBIN_FAINT,.a=0});g_now+=16;run_event(16);CHECK(n_sounds==1&&!strcmp(sounds[0],"cry/557"));
  play();CHECK(fabsf(B.jobin.drop[0]-150)<0.01f&&B.jobin.drop[1]==0);
+ /* ---- 4 the round is the battle's own fight menu (lorenzo 2026-11-23: "the standard battle screen, where horn lock dig in flank and stand trick
+  *      substitute the 4 moves of the pokemon"): straight to the moves, the four names in the move cells, the move's text where a description is, no
+  *      type/PP window, B does not leave it, a move that is not allowed plays the error sound, A takes the one under the cursor once */
+ bv_jobin_end();bv_jobin_start(&mine,&his,100,100,0);
+ lead->mon.n_moves=2;lead->mon.moves[0]=33;lead->mon.moves[1]=45;
+ {bv_duel_moves dm={{"Horn Lock","Dig In","Flank","Stand Trick"},{"Beats Flank","Beats Horn Lock","Beats Dig In","Raises Suspicion"},{true,false,true,true}};
+  B.mode=M_COMMAND;B.move_cursor=0;
+  bv_ask_duel_move(&dm,on_duel_pick,&duel_arg);
+  dm.name[0]="changed";   /* the strings are copied */
+  CHECK(B.mode==M_FIGHT&&B.duel.on);
+  n_texts=0;draw_fight_menu(false);
+  CHECK(text_of("Horn Lock")&&text_of("Dig In")&&text_of("Flank")&&text_of("Stand Trick")&&!text_of("changed")&&!text_of("-"));
+  CHECK(!text_of("PP")&&n_texts==4);   /* only the four names: no type, PP, power or accuracy of the lead's moves */
+  CHECK(!bv_input(NULL,BTN_CANCEL)&&B.mode==M_FIGHT);
+  B.move_cursor=1;n_sounds=0;
+  bv_input(NULL,BTN_ACTION);CHECK(n_duel_picks==0&&B.mode==M_FIGHT&&n_sounds==1&&!strcmp(sounds[0],"ui/error"));
+  B.move_cursor=3;n_texts=0;draw_move_details();CHECK(n_texts==1&&text_of("Raises Suspicion"));
+  CHECK(bv_input(NULL,BTN_ACTION)&&n_duel_picks==1&&duel_picked==3&&duel_got_arg==&duel_arg&&B.mode==M_IDLE&&!B.duel.on);
+  bv_input(NULL,BTN_ACTION);CHECK(n_duel_picks==1);   /* once */
+  /* a pokemon's fight menu after it has its own moves back */
+  B.mode=M_FIGHT;n_texts=0;draw_fight_menu(false);CHECK(!text_of("Horn Lock"));}
  printf("jobin view: %d checks passed\n",checks);
  return 0;
 }
