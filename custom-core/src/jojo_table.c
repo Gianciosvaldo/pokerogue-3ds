@@ -106,7 +106,7 @@ const cc_jojo_char cc_jojo_chars[] = {
         {865, 0, 0, 1, 0, {794, 660, 282, 413}, 2, {{"LEEK", -1, 1}, {"ATTACK_TYPE_BOOSTER", 1, 1}}}, /* Sirfetch'd; Meteor Assault, First Impression, Knock Off, Brave Bird */
         {142, 0, 0, 0, 0, {444, 814, 89, 355}, 3, {{"ATTACK_TYPE_BOOSTER", 5, 1}, {"ATTACK_TYPE_BOOSTER", 2, 1}, {"KINGS_ROCK", -1, 1}}}, /* Aerodactyl; Stone Edge, Dual Wingbeat, Earthquake, Roost */
     }, 0, {0}, 0},
-    {"esidisi", "Esidisi", "HEEEEYYYY! THEY KILLED LOGGINS!", -1, -1, 6, {
+    {"esidisi", "Esidisi", "I'll light you on fire like candles on a birthday cake!", -1, -1, 6, {
         {721, 0, 0, 0, 0, {592, 53, 188, 414}, 2, {{"ATTACK_TYPE_BOOSTER", 10, 1}, {"ATTACK_TYPE_BOOSTER", 9, 1}}}, /* Volcanion; Steam Eruption, Flamethrower, Sludge Bomb, Earth Power */
         {555, 0, 2, 0, 0, {394, 89, 369, 157}, 2, {{"ATTACK_TYPE_BOOSTER", 9, 1}, {"SHELL_BELL", -1, 1}}}, /* Darmanitan; Flare Blitz, Earthquake, U-turn, Rock Slide */
         {851, 0, 0, 0, 0, {680, 141, 489, 282}, 3, {{"ATTACK_TYPE_BOOSTER", 9, 1}, {"ATTACK_TYPE_BOOSTER", 6, 1}, {"SHELL_BELL", -1, 1}}}, /* Centiskorch; Fire Lash, Leech Life, Coil, Knock Off */
@@ -228,7 +228,7 @@ const cc_jojo_char cc_jojo_chars[] = {
     }, 0, {0}, 0},
     {"josuke", "Josuke Higashikata", "What did you just say about my hair?!", 1 /* Plains */, -1, 5, {
         {719, 0, 0, 1, 0, {591, 585, 215, 776}, 1, {{"LEFTOVERS", -1, 1}}}, /* Diancie; Diamond Storm, Moonblast, Heal Bell, Body Press */
-        {626, 0, 0, 0, 0, {543, 89, 370, 14}, 0, {{0}}}, /* Bouffalant; Head Charge, Earthquake, Close Combat, Swords Dance */
+        {931, 1, 0, 0, 0, {413, 263, 575, 98}, 0, {{0}}}, /* Squawkabilly (blue plumage, Intimidate), lorenzo 2026-11-29 in place of Bouffalant; moves are Claude's pick: Brave Bird, Facade, Parting Shot, Quick Attack */
         {675, 0, 0, 0, 0, {370, 282, 418, 575}, 2, {{"ATTACK_TYPE_BOOSTER", 1, 1}, {"ATTACK_TYPE_BOOSTER", 16, 1}}}, /* Pangoro; Close Combat, Knock Off, Bullet Punch, Parting Shot */
         {764, 0, 1, 0, 0, {666, 577, 347, 235}, 0, {{0}}}, /* Comfey; Floral Healing, Draining Kiss, Calm Mind, Synthesis */
         {936, 0, 0, 1, 0, {890, 797, 396, 347}, 1, {{"ATTACK_TYPE_BOOSTER", 9, 1}}}, /* Armarouge; Armor Cannon, Expanding Force, Aura Sphere, Calm Mind */
