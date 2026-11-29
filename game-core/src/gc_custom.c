@@ -233,6 +233,7 @@ bool gc_custom_team_check(const gc_custom_team *team, const char **why)
         if (pr_forms[sp->form0 + t->form].unobtainable) { *why = "form not available"; return false; }
         if (t->ability_slot > 2) { *why = "ability slot"; return false; }
         if (t->variant > 2 || (!t->shiny && t->variant)) { *why = "shiny tier"; return false; }
+        if (t->nature > 25) { *why = "unknown nature"; return false; }
         int n = 0;
         for (int i = 0; i < GC_CUSTOM_MAX_MOVES; i++) {
             const int m = t->moves[i];
@@ -293,7 +294,7 @@ bool gc_custom_build_trainer(gc_run *run, const gc_custom_team *team)
         else if (sp->male_permille == 1000) g.gender = 0;
         else g.gender = (int)(((g.id * 2654435761u) >> 8) % 1000u) < sp->male_permille ? 0 : 1;
         g.form = t->form;
-        g.nature = nature[src];
+        g.nature = t->nature ? t->nature - 1 : nature[src];   /* a member's own nature, else the ordinary member's (nothing drawn either way) */
         g.tera_type = f->type1;
         g.shiny = t->shiny;
         g.variant = t->variant;

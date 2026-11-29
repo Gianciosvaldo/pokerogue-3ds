@@ -2082,7 +2082,10 @@ static void jojo_seen(void) {
   for (int i = 0; i < R->n_enemy && i < foe->n_members; i++) {
     const cc_jojo_member* m = &foe->member[i];
     const gc_mon* e = &R->enemy[i];
-    if (e->b.species != m->species || e->b.form != m->form || e->ability_index != m->ability_slot || e->b.shiny != (m->shiny != 0)) J.bad++;
+    /* the form is the table's, except the one an ability changes on the field before the first command: F.F.'s Wishiwashi (Solo, form 0, in
+     * the table) is in its School form (1) once Schooling has acted at level 20 or more */
+    const bool schooled = m->species == 746 && m->form == 0 && e->b.form == 1 && e->b.level >= 20;
+    if (e->b.species != m->species || (e->b.form != m->form && !schooled) || e->ability_index != m->ability_slot || e->b.shiny != (m->shiny != 0)) J.bad++;
     int nm = 0;
     for (int k = 0; k < 4; k++)
       if (m->moves[k]) {
@@ -2250,7 +2253,7 @@ static void test_classic_plain(void) {
 /* a character's team as game-core takes it, and the live roll over a real run */
 static void test_jojo(void) {
   /* 1. every character of the table is a team game-core can build, and the items exist */
-  CHECK(cc_jojo_count == 40, "40 characters");
+  CHECK(cc_jojo_count == 47, "47 characters");
   for (unsigned i = 0; i < cc_jojo_count; i++) {
     gc_custom_team t;
     const char* why = "";
@@ -2348,7 +2351,7 @@ static void jojo_edit_slot(int mode) {
     if (mode == 2) ov[at + JB_USED + 2] = 0x20;   /* a character the table does not have is marked dealt: used bit 21 */
     if (mode == 3) ov[at + JB_LIVE] = 6;          /* a battle against character 5 that was never dealt (live is the index + 1) */
     if (mode == 4) ov[at + JB_LIVE] = 200;        /* a battle against a character the table does not have */
-    if (mode == 6) { ov[at + JB_USED + 5] = 0x01; ov[at + JB_FIGHTS] = 1; }   /* a mask bit in the high half (character 40) the table does not have */
+    if (mode == 6) { ov[at + JB_USED + 5] = 0x80; ov[at + JB_FIGHTS] = 1; }   /* a mask bit in the high half (character 47) the table does not have */
     CHECK(save_write(name, raw, len) == SAVE_OK, "the damaged file is written");
   }
   free(raw);

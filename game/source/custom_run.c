@@ -420,6 +420,7 @@ bool cr_jojo_team(int idx, gc_custom_team* team) {
     t->ability_slot = m->ability_slot;
     t->shiny = m->shiny != 0;
     t->variant = m->variant;
+    t->nature = m->nature;
     for (int k = 0; k < GC_CUSTOM_MAX_MOVES && k < 4; k++) t->moves[k] = m->moves[k];
     t->n_items = m->n_items;
     for (int k = 0; k < m->n_items && k < GC_CUSTOM_MAX_TEAM_ITEMS; k++) {

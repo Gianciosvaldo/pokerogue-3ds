@@ -695,6 +695,23 @@ static void test_levels(void)
             for (int f = 0; f < e; f++) CHECK(snap.enemy[e].b.id != snap.enemy[f].b.id);
         }
     }
+    /* a member's own nature (lorenzo 2026-11-29: Speedwagon's Obstagoon is Adamant): it replaces the ordinary member's, the stats follow it
+     * (Adamant raises Attack and lowers Sp. Atk against neutral Hardy), the other members keep theirs */
+    static gc_run hardy, adamant;
+    memcpy(&hardy, &snap, sizeof hardy);
+    memcpy(&adamant, &snap, sizeof adamant);
+    make_team();
+    the_team.n = 3;
+    the_team.member[1].nature = 1;   /* Hardy (0) */
+    CHECK(gc_custom_build_trainer(&hardy, &the_team));
+    the_team.member[1].nature = 4;   /* Adamant (3) */
+    CHECK(gc_custom_build_trainer(&adamant, &the_team));
+    CHECK(hardy.enemy[1].b.nature == 0 && adamant.enemy[1].b.nature == 3);
+    pr_calculate_stats(&hardy.bt, &hardy.enemy[1].b);   /* the stats are made when the battle starts; here, by hand, from the built member */
+    pr_calculate_stats(&adamant.bt, &adamant.enemy[1].b);
+    CHECK(adamant.enemy[1].b.stats[1] > hardy.enemy[1].b.stats[1] && adamant.enemy[1].b.stats[3] < hardy.enemy[1].b.stats[3]);
+    CHECK(adamant.enemy[1].b.stats[2] == hardy.enemy[1].b.stats[2] && adamant.enemy[1].b.stats[0] == hardy.enemy[1].b.stats[0]);
+    CHECK(adamant.enemy[0].b.nature == hardy.enemy[0].b.nature && adamant.enemy[2].b.nature == hardy.enemy[2].b.nature);
 }
 
 static void test_save_load(void)
@@ -774,6 +791,8 @@ static void test_check(void)
     t = the_team; t.member[0].ability_slot = 3; CHECK(!gc_custom_team_check(&t, &why));
     t = the_team; t.member[0].variant = 3; CHECK(!gc_custom_team_check(&t, &why));
     t = the_team; t.member[1].variant = 1; CHECK(!gc_custom_team_check(&t, &why));   /* a tier without shiny */
+    t = the_team; t.member[0].nature = 26; CHECK(!gc_custom_team_check(&t, &why));   /* Nature 25 does not exist */
+    t = the_team; t.member[0].nature = 25; CHECK(gc_custom_team_check(&t, &why));    /* Quirky (24) */
     t = the_team; t.member[0].moves[0] = t.member[0].moves[1]; CHECK(!gc_custom_team_check(&t, &why));   /* repeated */
     t = the_team; t.member[0].moves[3] = PR_MOVE_COUNT; CHECK(!gc_custom_team_check(&t, &why));
     t = the_team; t.member[0].n_items = 6; CHECK(!gc_custom_team_check(&t, &why));

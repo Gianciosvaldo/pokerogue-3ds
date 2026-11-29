@@ -35,15 +35,17 @@ typedef struct {
     uint8_t arg, n;
 } gc_achv_def;
 
-#define GC_ACHV_COUNT 169   /* 0..99 as first made, the 17 "Defeat X" of the second batch, Twenty Faces, the 34 "Flawless X", D'Arby's two, then the third
-                              * batch's "Defeat X" and "Flawless X" in pairs, Jobin's two, the fourth batch's pairs, the JoJolion set (ids stay under 192,
+#define GC_ACHV_COUNT 184   /* 0..99 as first made, the 17 "Defeat X" of the second batch, Twenty Faces, the 34 "Flawless X", D'Arby's two, then the third
+                              * batch's "Defeat X" and "Flawless X" in pairs, Jobin's two, the fourth batch's pairs, the JoJolion set, the fifth batch's
+                              * pairs (169..182), the Phantom Blood set (ids stay under 192,
                               * where upstream's own start) */
 #define GC_ACHV_TWENTY_FACES 117
 #define GC_ACHV_DARBY 152   /* beating D'Arby the Gambler (Standard or All-In: a won hand or a caught cheat) */
 #define GC_ACHV_DARBY_REMATCH 153   /* beating D'Arby's rematch, the battle for the sealed souls (lorenzo 2026-11-18) */
 #define GC_ACHV_JOBIN 164          /* beating Jobin's beetle duel (lorenzo 2026-11-23) */
 #define GC_ACHV_JOBIN_PUNISH 165   /* beating his team after he caught you cheating */
-#define GC_ACHV_JOJOLION 168       /* the JoJolion Part set: Tooru and Jobin (lorenzo 2026-11-23; Josuke "Gappy" Higashikata joins it when he is ported) */
+#define GC_ACHV_JOJOLION 168       /* the JoJolion Part set: Tooru, Josuke "Gappy" Higashikata and Jobin (lorenzo 2026-11-23) */
+#define GC_ACHV_PHANTOM_BLOOD 183  /* the Phantom Blood Part set: Jonathan and Speedwagon (lorenzo 2026-11-29) */
 extern const gc_achv_def gc_achv_defs[GC_ACHV_COUNT];
 
 /* The JoJo challengers' bit order: custom-core's cc_jojo_chars. */
@@ -55,7 +57,9 @@ enum { GC_JOJO_KARS, GC_JOJO_GYRO, GC_JOJO_DIAVOLO, GC_JOJO_KIRA, GC_JOJO_PUCCI,
        GC_JOJO_ABBACCHIO, GC_JOJO_WEATHER, GC_JOJO_JOHNNY, GC_JOJO_SANDMAN, GC_JOJO_DIEGO, GC_JOJO_SHIGECHI, GC_JOJO_JOSUKE, GC_JOJO_ROHAN,
        GC_JOJO_GIORNO,
        /* the third batch (lorenzo 2026-11-22) */
-       GC_JOJO_GHIACCIO, GC_JOJO_PROSCIUTTO, GC_JOJO_JODIO, GC_JOJO_JONATHAN, GC_JOJO_TOORU, GC_JOJO_OKUYASU, GC_JOJO_COUNT };
+       GC_JOJO_GHIACCIO, GC_JOJO_PROSCIUTTO, GC_JOJO_JODIO, GC_JOJO_JONATHAN, GC_JOJO_TOORU, GC_JOJO_OKUYASU,
+       /* the fifth batch (lorenzo 2026-11-29) */
+       GC_JOJO_HERMES, GC_JOJO_SPEEDWAGON, GC_JOJO_FF, GC_JOJO_NARCISO, GC_JOJO_MOUNTAINTIM, GC_JOJO_TRISH, GC_JOJO_GAPPY, GC_JOJO_COUNT };
 
 /* The achievement of beating one challenger ("Defeat X"): ids 0..16 for the first 17 (the table index), then GC_ACHV_JOJO2_FIRST + (index - 17)
  * for the second batch, because the ids of the others (the sets, the runs, ...) were taken before it existed and a profile keeps them by id;
