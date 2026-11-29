@@ -51,10 +51,17 @@ float chm_desc_scroll(float overflow, float t_ms) {
   return 0;                                        /* repeatDelay */
 }
 
+/* ChallengesSelectUiHandler's Up and Down: inside the window the cursor moves; at its bottom Down scrolls one row (at the end it goes back
+ * to the first row, scrolled to the top), at its top Up scrolls one row back (at the start it goes to the last row, scrolled to the end) */
 void chm_move(chm_model* m, int dir) {
   if (m->n <= 0) return;
   m->cursor = ((m->cursor + dir) % m->n + m->n) % m->n;
+  const int vis = chm_visible(m);
+  if (m->cursor < m->scroll) m->scroll = m->cursor;
+  if (m->cursor >= m->scroll + vis) m->scroll = m->cursor - vis + 1;
 }
+
+int chm_visible(const chm_model* m) { return m->n < CHM_VISIBLE ? m->n : CHM_VISIBLE; }
 
 int chm_current(const chm_model* m) { return m->cursor >= 0 && m->cursor < m->n ? m->rows[m->cursor] : -1; }
 

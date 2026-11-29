@@ -49,6 +49,29 @@ int main(void) {
   chm_move(&m, -1);
   CHECK(chm_current(&m) == m.rows[m.n - 1], "Up from the first row is the last");
 
+  /* the scroll (upstream's scrollCursor, MAX_ROWS_TO_DISPLAY 9): the played list fits one window today, so a longer list is made here (11 rows:
+   * the order repeated), as Moveset Randomizer's row will make it */
+  chm_model big;
+  memset(&big, 0, sizeof big);
+  big.n = 11;
+  for (int i = 0; i < big.n; i++) big.rows[i] = m.rows[i % m.n];
+  CHECK(chm_visible(&m) == (m.n < CHM_VISIBLE ? m.n : CHM_VISIBLE) && chm_visible(&big) == CHM_VISIBLE, "at most nine rows are shown");
+  for (int i = 0; i < 8; i++) chm_move(&big, 1);
+  CHECK(big.cursor == 8 && big.scroll == 0, "Down inside the window moves the cursor only");
+  chm_move(&big, 1);
+  CHECK(big.cursor == 9 && big.scroll == 1, "Down at the window's bottom scrolls one row");
+  chm_move(&big, 1);
+  CHECK(big.cursor == 10 && big.scroll == 2, "and again, to the end");
+  chm_move(&big, 1);
+  CHECK(big.cursor == 0 && big.scroll == 0, "Down at the end goes back to the first row, scrolled to the top");
+  chm_move(&big, -1);
+  CHECK(big.cursor == 10 && big.scroll == 2, "Up at the start goes to the last row, scrolled to the end");
+  for (int i = 0; i < 8; i++) chm_move(&big, -1);
+  CHECK(big.cursor == 2 && big.scroll == 2, "Up inside the window moves the cursor only");
+  chm_move(&big, -1);
+  CHECK(big.cursor == 1 && big.scroll == 1, "Up at the window's top scrolls one row back");
+  CHECK(m.scroll == 0, "the played list does not scroll");
+
   /* prefilled values: those game-core plays are kept, what it would refuse (above the max, a challenge not played) is reset */
   gc_challenge_set in = {{0}};
   in.value[fs] = 1;

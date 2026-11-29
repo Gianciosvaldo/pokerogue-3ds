@@ -65,7 +65,7 @@ plant names-wrong-gender    's/(out->variant == TRAINER_VARIANT_FEMALE ? t->name
 plant grunts-not-fixed      's/const int fixed_evil = ctx->enable_evil_grunts ? evil_grunt_kind(run->mode, wave) : 0;/const int fixed_evil = 0;/' $N
 plant evil-off              's/    ctx.enable_evil_grunts = true;/    ctx.enable_evil_grunts = false;/'
 plant pin-ignored           's/in->evil_roll_pinned ? in->evil_roll\[0\] : //'
-plant last-admin-no-roll    's/wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_ADMIN_3) {/wave == 0) {/'
+plant last-admin-no-roll    's/|| wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_ADMIN_3$/|| wave == 0/'
 plant admin-pool-short      's/const evil_entry \*c = \&pool\[seed_item(r, 10)\];/const evil_entry *c = \&pool[seed_item(r, 9)];/' $N
 plant admin-offset-ignored  's/if (seed_offset == 0 || c->n <= seed_offset) return/if (1) return/' $N
 plant admin-unshuffled      's/return a\[seed_offset\];/return a[0];/' $N
@@ -133,5 +133,23 @@ plant tera-blast-untyped    's/if (move == MOVE_ID_TERA_BLAST) return c->p.tera_
 plant tera-existing-types   's/const uint32_t existing = existing_damage_types(c, true);/const uint32_t existing = existing_damage_types(c, false);/' $M
 plant keldeo-declined        's/if (!sp || (trainer \&\& !(run->trainer_type >= TRAINER_TYPE_LORELEI \&\& run->trainer_type <= TRAINER_TYPE_KIERAN) \&\& (sp->form_change_triggers/if (!sp || (trainer \&\& (sp->form_change_triggers/' $M
 plant regen-boss-declined   's/ || (m->b.is_boss \&\& !stats_of) || m->b.passive_flag/ || m->b.is_boss || m->b.passive_flag/' $M
+# Single Generation (SingleGenerationChallenge.applyFixedBattle): these need a DIFF_SINGLE_GEN=1 trace, evil and DIFF_MODE=gym cat together
+# (EVIL_PLANT_FROM=sg-off runs these alone). Not planted (equivalent): single_gen()'s mode check (a Classic run's value is 0), the value range
+# check (game-core refuses a value above 9), the grunt-only test of the double roll (no admin or boss config has a double variant: measured on pr_trainers).
+plant sg-off                's/    const int gen = single_gen(run);/    const int gen = 0;/' $N
+plant sg-gen-shifted        's/out->trainer_type = sg_choice(\&r, \&sg_evil\[kind\]\[gen - 1\]);/out->trainer_type = sg_choice(\&r, \&sg_evil[kind][gen % 9]);/' $N
+plant sg-kind-shifted       's/const int kind = fixed_evil == 2 ? 0 : fixed_leader - 2;/const int kind = fixed_evil == 2 ? 0 : fixed_leader - 3;/' $N
+plant sg-group-first        's/return c->n == 1 ? c->t\[0\] : c->t\[seed_item(r, c->n)\];/return c->t[0];/' $N
+plant sg-entry-first        's/const evil_entry \*c = \&p->e\[seed_item(r, p->n)\];/const evil_entry *c = \&p->e[0];/' $N
+plant sg-no-gender          's/out->variant = !ctx->evil_gender_roll ? TRAINER_VARIANT_FEMALE : TRAINER_VARIANT_DEFAULT;/out->variant = TRAINER_VARIANT_DEFAULT;/' $N
+plant sg-seed-per-wave      '/Single Generation.s evil team/,/const int kind/s/CLASSIC_FIXED_BOSS_WAVES_EVIL_GRUNT_1 << 8/wave << 8/' $N
+plant sg-no-ctor            '/const int kind = fixed_evil == 2/,/} else if (fixed_leader) {/s/            trainer_ctor(run, \&r, t, out);/            (void)0;/' $N
+plant sg-e4-ignored         's/sg_e4_type >= 0 ? sg_e4_type : pr_run_fixed_e4_trainer(run, wave)/0 ? sg_e4_type : pr_run_fixed_e4_trainer(run, wave)/' $N
+plant sg-e4-chosen-shifted  's/if (i == gen - 1) chosen = t;/if (i == gen % 9) chosen = t;/' $N
+plant sg-e4-pick-inverted   's/const int t = c.b ? (seed_item(rng, 2) ? c.b : c.a) : c.a;/const int t = c.b ? (seed_item(rng, 2) ? c.a : c.b) : c.a;/' $N
+plant sg-e4-draws-chosen-only 's/const int t = c.b ? (seed_item(rng, 2) ? c.b : c.a) : c.a;/const int t = c.b \&\& i == gen - 1 ? (seed_item(rng, 2) ? c.b : c.a) : c.a;/' $N
+plant sg-e4-draws-on-a-copy 's/pr_run_single_gen_e4_trainer(run, \&run->rng, wave)/pr_run_single_gen_e4_trainer(run, (pr_rng[]){run->rng}, wave)/' $N
+plant sg-boss-no-roll       's/|| wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_BOSS_1 || wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_BOSS_2) {/) {/'
+plant sg-movegen-no-challenges 's/^    gc_challenge_to_battle(run, \&c->bt);/    (void)0;/' gc_movegen.c
 [ "$fails" = 0 ] || { echo "$fails of $total planted bug(s) not caught"; exit 1; }
 echo "all $total planted bugs caught"

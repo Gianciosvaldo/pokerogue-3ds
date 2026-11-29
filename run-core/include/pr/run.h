@@ -564,6 +564,8 @@ int pr_run_gen_gym_e4_closure_member(pr_run *run, const pr_trainer_party_ctx *ct
                                      int index, int func_key, pr_enemy_gen *out, int *out_species);
 /* Classic/Challenge fixed E4/Champion trainer selection at 182/184/186/188/190; -1 otherwise. */
 int pr_run_fixed_e4_trainer(const pr_run *run, int wave);
+/* SingleGenerationChallenge.applyFixedBattle's Elite Four / Champion for `wave` (-1: none), drawing its list's randSeedItem calls on rng */
+int pr_run_single_gen_e4_trainer(const pr_run *run, pr_rng *rng, int wave);
 
 /* A wild battle's first enemy (src/wildenemy.c) */
 typedef struct {

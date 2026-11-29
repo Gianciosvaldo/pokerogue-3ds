@@ -260,6 +260,22 @@ static void victory(gc_run *run, int enemy_idx)
             }
         gc_exp_party_queue(run, &pp, exp_value, false);
     }
+    /* VictoryPhase.start, at the trainer's last Pokemon (not a mystery encounter's battle, and once: the second VictoryPhase of a double KO finds
+     * the TrainerVictoryPhase queued): pushing the SelectModifierPhase (a wave not ending in 0, before the final one) calls getFixedBattle(wave).
+     * Its Single Generation hook builds the Elite Four list, with its randSeedItem calls on the scene's RNG: two draws at 182, one at 186.
+     * reward-core's pr_reward_fixed_battle_settings is that call. The settings it returns are not used yet: the reward screen after a fixed battle is
+ * a plain one, so the rivals' and the evil bosses' guaranteed tiers are missing in every mode (a known gap, not this hook's) */
+    if (run->me_battle || run->battle_type != BATTLE_TYPE_TRAINER || gc_int(run)->victory_queued) return;
+    for (int i = 0; i < run->n_enemy; i++) if (run->enemy[i].b.hp > 0) return;
+    gc_int(run)->victory_queued = true;
+    const int mode = run->run.mode, wave = run->wave;
+    const bool endless = mode == GAME_MODES_ENDLESS || mode == GAME_MODES_SPLICED_ENDLESS;
+    if ((endless || !pr_run_is_wave_final(mode, wave)) && wave % 10) {
+        pr_reward_custom unused;
+        run->run.rng = bt->rng;
+        pr_reward_fixed_battle_settings(&run->run, wave, false, &unused);
+        bt->rng = run->run.rng;
+    }
 }
 
 /* ---- ExpPhase / ShowPartyExpBarPhase ---- */
@@ -664,7 +680,13 @@ static void set_next_biome(gc_run *run, int biome)
         /* applyChallenges(PARTY_HEAL): without the heal (Limited Support), a SelectModifierPhase with the current wave's fixed battle's
          * customModifierRewardSettings; no Classic fixed battle at a wave X0 (only the Champion's, 190) sets any, so it is a plain one */
         if (pr_run_get_party_heal_status(&run->run)) gc_rq_unshift(run, gc_rp(RP_PARTY_HEAL, 0, 0, 0));
-        else gc_rq_unshift(run, gc_rp(RP_SELECT_MODIFIER, 0, 0, 0));
+        else {
+            /* isFixedBattle(wave) ? getFixedBattle(wave) : undefined: under Single Generation the Champion's wave (190) builds its list,
+             * six randSeedItem draws on the scene's RNG (pr_reward_fixed_battle_settings, the biome path) */
+            pr_reward_custom unused;
+            pr_reward_fixed_battle_settings(&run->run, run->wave, true, &unused);
+            gc_rq_unshift(run, gc_rp(RP_SELECT_MODIFIER, 0, 0, 0));
+        }
     }
     gc_rq_unshift(run, gc_rp(RP_SWITCH_BIOME, biome, 0, 0));
 }

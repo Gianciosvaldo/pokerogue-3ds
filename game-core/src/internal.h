@@ -121,6 +121,7 @@ typedef struct {
     double last_max_exp_level;  /* getMaxExpLevel() when it ended, for LevelCapPhase */
     bool pending_trainer_victory;
     bool battle_won;            /* a VictoryPhase has run in this battle: its BattleEndPhase is the victory's */
+    bool victory_queued;        /* a VictoryPhase found the last enemy down and queued the wave's rewards (upstream's TrainerVictoryPhase check) */
     uint8_t thrown_ball;        /* the PokeballType of the last ball command: the one a catch is made with */
     bool pending_me_miss;       /* EncounterPhase increments spawn chance after the save point */
     pr_msg refusal_message;     /* structured reason for the last refused choice; never saved */
