@@ -2,15 +2,18 @@
  *
  *   make achv_screen_test && build/achv_screen_test
  *
- * Checks: every achievement is listed once and can be reached with the buttons (paging included) and by taps; a finished one says "Done", a
- * counting one how far it is, a plain one nothing; the top screen has the highlighted one in full (name, what it asks, reward, state); the
- * reward text is the table's; the screen changes nothing of the profile; B leaves once. Exit 1 on a failed check. */
+ * Checks: the list goes by Part with a title row above each section; every achievement is listed once and can be reached with the buttons (paging
+ * included) and by taps; UP from the first goes to the last and DOWN from the last to the first, paging stops at the ends; a finished one says "Done", a
+ * counting one how far it is, a plain one nothing; the top screen has the highlighted one in full (section, name, what it asks, reward, state) and fills
+ * all 400 x 240; an achievement about a character shows his sprite (read only once the selection has rested, one at a time, freed on leaving, D'Arby's
+ * and Jobin's battle sprite first); the screen changes nothing of the profile; B leaves once. Exit 1 on a failed check. */
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "achv_screen.h"
+#include "cc/jojo.h"
 #include "ui.h"
 #include "ui_text.h"
 #include "ui_widgets.h"
@@ -34,13 +37,54 @@ static int checks, failed;
 typedef struct {
   float x, y;
   int screen;
-  char text[200];
+  char text[400];
 } drawn_t;
 #define DRAWN_MAX 512
 static drawn_t g_drawn[DRAWN_MAX];
 static int n_drawn, g_which;
+typedef struct { float x, y, w, h; int screen; } rect_t;
+static rect_t g_rects[32], g_windows[8];
+static int n_rects, n_windows;
 static ui_screen* g_top;
 static int n_select, n_exit;
+
+const rr_draw_opts RR_DEFAULT_OPTS = {0, 0, 1, 1, 0, 0xFFFFFFFFu};
+
+/* the sprites: which keys the SD card has, what was asked of the image layer */
+static char g_exists[8][64];
+static int n_exists;
+static bool g_all_exist;
+static int n_has, n_drops, n_pics;
+static char g_has_keys[16][64], g_drop_keys[16][64];
+static struct { char key[64]; float x, y, sx, sy, ox, oy; } g_pic;
+static int g_img_w = 60, g_img_h = 99;
+
+static void exists_only(const char* a, const char* b) {
+  g_all_exist = false;
+  n_exists = 0;
+  if (a) snprintf(g_exists[n_exists++], sizeof g_exists[0], "%s", a);
+  if (b) snprintf(g_exists[n_exists++], sizeof g_exists[0], "%s", b);
+}
+bool img_has(const char* key) {
+  if (n_has < 16) snprintf(g_has_keys[n_has], sizeof g_has_keys[0], "%s", key);
+  n_has++;
+  if (g_all_exist) return true;
+  for (int i = 0; i < n_exists; i++)
+    if (!strcmp(g_exists[i], key)) return true;
+  return false;
+}
+void img_drop(const char* key) {
+  if (n_drops < 16) snprintf(g_drop_keys[n_drops], sizeof g_drop_keys[0], "%s", key);
+  n_drops++;
+}
+int img_w(const char* key, const char* frame) { (void)key, (void)frame; return g_img_w; }
+int img_h(const char* key, const char* frame) { (void)key, (void)frame; return g_img_h; }
+void img_draw_opts(const char* key, const char* frame, float x, float y, const rr_draw_opts* o) {
+  (void)frame;
+  snprintf(g_pic.key, sizeof g_pic.key, "%s", key);
+  g_pic.x = x, g_pic.y = y, g_pic.sx = o->scale_x, g_pic.sy = o->scale_y, g_pic.ox = o->origin_x, g_pic.oy = o->origin_y;
+  n_pics++;
+}
 
 void ui_set(ui_screen* s) { g_top = s; }
 void ui_play_select(void) { n_select++; }
@@ -49,8 +93,14 @@ bool ui_space(ui_space_id sp) {
   const bool top = sp == UI_FIELD || sp == UI_FIELD_UI || sp == UI_TOP_CANVAS || sp == UI_TOP_CANVAS_UI || sp == UI_PHYS_TOP;
   return top == (g_which == 0);
 }
-void rr_rect(float x, float y, float w, float h, rr_color c) { (void)x, (void)y, (void)w, (void)h, (void)c; }
-void ui_window(float x, float y, float w, float h, win_variant v) { (void)x, (void)y, (void)w, (void)h, (void)v; }
+void rr_rect(float x, float y, float w, float h, rr_color c) {
+  (void)c;
+  if (n_rects < 32) g_rects[n_rects++] = (rect_t){x, y, w, h, g_which};
+}
+void ui_window(float x, float y, float w, float h, win_variant v) {
+  (void)v;
+  if (n_windows < 8) g_windows[n_windows++] = (rect_t){x, y, w, h, g_which};
+}
 void ui_cursor(float x, float y) { (void)x, (void)y; }
 text_opts text_defaults(void) {
   text_opts o;
@@ -61,6 +111,12 @@ text_opts text_defaults(void) {
 float text_width(text_style st, const char* s, const text_opts* o) {
   (void)st, (void)o;
   return 6.0f * (float)strlen(s);
+}
+float text_height(text_style st, const char* s, const text_opts* o) {
+  (void)st, (void)o;
+  int lines = 1;
+  for (const char* p = s; *p; p++) lines += *p == '\n';
+  return 14.0f * (float)lines;
 }
 float hint_x(text_style st, float x0, const char* const* texts, int i) {
   float x = x0;
@@ -94,7 +150,7 @@ static gc_system S;
 static void exited(void* arg) { n_exit += *(int*)arg; }
 
 static void draw(int which) {
-  n_drawn = 0;
+  n_drawn = n_rects = n_windows = n_pics = 0;
   g_which = which;
   g_top->draw(g_top, which ? RR_BOTTOM : RR_TOP);
 }
@@ -104,96 +160,325 @@ static bool has_text(int screen, const char* needle) {
   return false;
 }
 static void press(ui_button b) { g_top->input(g_top, b); }
+static void update(float ms) { g_top->update(g_top, ms); }
 /* the achievement the list shows at a position (gc_achv_order) */
 static const gc_achv_def* D(int pos) { return &gc_achv_defs[gc_achv_order(pos)]; }
-/* the position of an achievement in the list, and the cursor walked there from the first one with single steps */
-static int pos_of(int id) {
+static int pos_of_id(int id) {
   for (int p = 0; p < GC_ACHV_COUNT; p++)
     if (gc_achv_order(p) == id) return p;
   return -1;
 }
-static void goto_id(int id) {
-  for (int i = 0; i < GC_ACHV_COUNT + 3; i++) press(BTN_UP);
-  for (int i = 0; i < pos_of(id); i++) press(BTN_DOWN);
+/* the row of a position: a title row comes before the first position of every section, and the sections are all there */
+static int row_of(int pos) { return pos + gc_achv_section(pos) + 1; }
+static int cur; /* the selected position, followed by the helpers below */
+static void step_to(int pos) {
+  while (cur < pos) press(BTN_DOWN), cur++;
+  while (cur > pos) press(BTN_UP), cur--;
+}
+static void reopen(const achv_args* a) {
+  achv_screen_open(a);
+  cur = 0;
+}
+static const char* key_of(const char* name) {
+  static char buf[64];
+  snprintf(buf, sizeof buf, "images/trainer/custom/%s", name);
+  return buf;
 }
 
 int main(void) {
   gc_system_init_defaults(&S);
   int one = 1;
   const achv_args a = {&S, exited, &one};
-  achv_screen_open(&a);
+  reopen(&a);
   CHECK(g_top != NULL, "the screen is up");
+  CHECK(cc_jojo_count >= (unsigned)GC_JOJO_COUNT, "the character table covers every challenger");
 
-  /* the first page: the first seven names and the count */
+  /* the first page: a title, Jonathan's two, the next Part's title and its first achievements */
   draw(1);
-  char zero_of[16], four_of[16];   /* the total is the table's own: the list grows with each batch of characters */
+  char zero_of[16], four_of[16]; /* the total is the table's own: the list grows with each batch of characters */
   snprintf(zero_of, sizeof zero_of, "0/%d", GC_ACHV_COUNT);
   snprintf(four_of, sizeof four_of, "4/%d", GC_ACHV_COUNT);
   CHECK(has_text(1, "Achievements") && has_text(1, zero_of), "title and count");
-  CHECK(has_text(1, D(0)->name) && has_text(1, D(6)->name), "first seven rows");
-  CHECK(!has_text(1, D(7)->name), "the eighth is on the next page");
+  CHECK(has_text(1, "Part 1: Phantom Blood") && has_text(1, "Part 2: Battle Tendency"), "the first two Part titles are on the first page");
+  CHECK(has_text(1, D(0)->name) && has_text(1, D(4)->name), "the first five achievements fill the other five rows");
+  CHECK(!has_text(1, D(5)->name), "the sixth is on the next page");
   CHECK(has_text(1, "1 Egg Voucher"), "the reward of a row");
+  CHECK(n_rects > 0 && g_rects[0].screen == 1 && g_rects[0].x == 0 && g_rects[0].y == 0 && g_rects[0].w == 320 && g_rects[0].h == 240, "the bottom screen is filled");
 
-  /* every achievement can be reached one step at a time, and the top screen shows it in full */
+  /* every achievement can be reached one step at a time; the top screen shows it in full, its section, and it is on the page with its title above when it
+   * is the first of its section */
   for (int i = 0; i < GC_ACHV_COUNT; i++) {
     draw(0);
     CHECK(has_text(0, D(i)->name), "top shows %s", D(i)->name);
     CHECK(has_text(0, D(i)->desc), "top shows what %d asks", i);
     CHECK(has_text(0, gc_achv_reward_name(D(i))), "top shows the reward of %d", i);
+    CHECK(has_text(0, gc_achv_section_name(gc_achv_section(i))), "top shows the section of %d", i);
     draw(1);
     CHECK(has_text(1, D(i)->name), "row %d is on the page", i);
+    if (i == 0 || gc_achv_section(i) != gc_achv_section(i - 1))
+      CHECK(has_text(1, gc_achv_section_name(gc_achv_section(i))), "the title of section %d is on the page with its first achievement (%d)", gc_achv_section(i), i);
     if (i < GC_ACHV_COUNT - 1) press(BTN_DOWN);
   }
-  press(BTN_DOWN); /* the last one stays */
-  draw(0);
-  CHECK(has_text(0, D(GC_ACHV_COUNT - 1)->name), "the cursor stops at the last");
-  for (int i = 0; i < GC_ACHV_COUNT + 3; i++) press(BTN_UP);
-  draw(0);
-  CHECK(has_text(0, D(0)->name), "and at the first");
+  cur = GC_ACHV_COUNT - 1;
 
-  /* paging */
-  press(BTN_RIGHT);
+  /* DOWN from the last goes to the first, UP from the first to the last (lorenzo, 2026-11-23) */
+  int sel = n_select;
+  press(BTN_DOWN);
+  cur = 0;
+  CHECK(n_select == sel + 1, "going round plays the sound");
   draw(0);
-  CHECK(has_text(0, D(7)->name), "right pages by seven");
+  CHECK(has_text(0, D(0)->name), "DOWN from the last is the first");
+  draw(1);
+  CHECK(has_text(1, "Part 1: Phantom Blood") && has_text(1, D(0)->name), "and the list is at its top, with the first title");
+  press(BTN_UP);
+  cur = GC_ACHV_COUNT - 1;
+  draw(0);
+  CHECK(has_text(0, D(GC_ACHV_COUNT - 1)->name), "UP from the first is the last");
+  draw(1);
+  CHECK(has_text(1, D(GC_ACHV_COUNT - 1)->name) && has_text(1, D(GC_ACHV_COUNT - 7)->name), "and the list shows its end (the last rows)");
+  for (int i = 0; i < 3; i++) press(BTN_UP), cur--;
+  draw(0);
+  CHECK(has_text(0, D(GC_ACHV_COUNT - 4)->name), "and walks back up from there");
+  for (int i = 0; i < GC_ACHV_COUNT + 40; i++) press(BTN_UP), cur = (cur + GC_ACHV_COUNT - 1) % GC_ACHV_COUNT;
+  draw(0);
+  CHECK(has_text(0, D(cur)->name), "many presses of UP go round and round (at %d)", cur);
+
+  /* paging: seven rows, a title row counts as one and is stepped over; no wrapping at the ends. From every position, against the rule written out here. */
+  for (int p = 0; p < GC_ACHV_COUNT; p++) {
+    for (int dir = -1; dir <= 1; dir += 2) {
+      reopen(&a);
+      step_to(p);
+      press(dir > 0 ? BTN_RIGHT : BTN_LEFT);
+      int row = row_of(p) + dir * 7;
+      const int last_row = row_of(GC_ACHV_COUNT - 1);
+      if (row < 0) row = 0;
+      if (row > last_row) row = last_row;
+      int want = -1;
+      for (int q = 0; q < GC_ACHV_COUNT; q++)
+        if (row_of(q) == row) want = q;
+      if (want < 0) { /* a title: going on, the first achievement after it; going back, the last one before it, or the first of the list at the very top */
+        for (int q = 0; q < GC_ACHV_COUNT && want < 0; q++)
+          if (dir > 0 ? row_of(q) > row : row_of(q) > row) want = q;
+        if (dir < 0) {
+          want = -1;
+          for (int q = 0; q < GC_ACHV_COUNT; q++)
+            if (row_of(q) < row) want = q;
+          if (want < 0) want = 0;
+        }
+      }
+      int found = -1, n_found = 0;
+      draw(0);
+      for (int q = 0; q < GC_ACHV_COUNT; q++)
+        if (has_text(0, D(q)->name) && has_text(0, D(q)->desc)) found = q, n_found++;
+      CHECK(n_found == 1 && found == want, "%s from position %d (row %d): at %d, expected %d", dir > 0 ? "RIGHT" : "LEFT", p, row_of(p), found, want);
+    }
+  }
+  reopen(&a);
   press(BTN_LEFT);
   draw(0);
-  CHECK(has_text(0, D(0)->name), "left pages back");
+  CHECK(has_text(0, D(0)->name), "LEFT at the start stays at the first");
+  step_to(GC_ACHV_COUNT - 1);
+  press(BTN_RIGHT);
+  draw(0);
+  CHECK(has_text(0, D(GC_ACHV_COUNT - 1)->name), "RIGHT at the end stays at the last");
+  press(BTN_RIGHT);
+  press(BTN_RIGHT);
+  draw(0);
+  CHECK(has_text(0, D(GC_ACHV_COUNT - 1)->name), "and keeps staying");
 
   /* states: a plain one says nothing on its row, a counting one how far it is, a finished one "Done" */
+  reopen(&a);
   gc_achv_jojo_won(&S, GC_JOJO_KARS, 1, true);
   gc_achv_jojo_won(&S, GC_JOJO_WAMUU, 1, false);
   gc_achv_evaluate(&S, "x", 1, NULL);
+  step_to(pos_of_id(gc_achv_jojo_id(GC_JOJO_KARS)));
   draw(1);
   CHECK(has_text(1, "Done"), "a finished one");
-  CHECK(has_text(1, "2/3") == false, "the Pillar Men set is not on the first page");
-  goto_id(17);   /* the Pillar Men set: where it sits in the list is gc_achv_order's business, the screen has to show it wherever that is */
   draw(0);
-  CHECK(has_text(0, gc_achv_defs[17].name), "the Pillar Men set is reachable");
+  CHECK(has_text(0, "Done"), "and the top screen says so");
+  step_to(pos_of_id(17)); /* the Pillar Men set */
+  draw(0);
+  CHECK(has_text(0, gc_achv_defs[17].name) && has_text(0, "Progress: 2/3"), "the top screen says the progress of a counting one");
   draw(1);
   CHECK(has_text(1, "2/3"), "the Pillar Men set has 2 of 3");
   CHECK(has_text(1, four_of), "four finished (Kars, Wamuu, Untouched and Flawless Kars: Kars fell with nobody fainted)");
-  draw(0);
-  CHECK(has_text(0, "Progress: 2/3"), "the top screen says the progress of a counting one");
-  goto_id(24);
+  step_to(pos_of_id(24)); /* Five Faces, in the section of the counts */
   draw(1);
   CHECK(has_text(1, "2/5"), "Five Faces has 2 of 5");
-
-  /* a tap on a row points at it; a tap on the hint leaves */
-  /* we came down one step at a time to position P, so the page shows P-6..P and the third row is P-4 */
-  const int tapped_pos = pos_of(24) - 4;
-  const int before = n_select;
-  CHECK(g_top->touch(g_top, 100, 30 + 4 + 2 * 26 + 5), "a tap on a row");
-  CHECK(n_select > before, "a tap points at it");
   draw(0);
-  CHECK(has_text(0, D(tapped_pos)->name), "the tapped row (the third of the page that ends at the position we came down to) is the highlighted one");
-  const unsigned snap = S.voucher_counts[0];
-  CHECK(S.voucher_counts[0] == snap, "the screen changes nothing of the profile");
+  CHECK(has_text(0, "Every Part"), "and says it belongs to every Part");
+
+  static gc_system before; /* the profile as it is from here on: the screen must leave it as it is */
+  memcpy(&before, &S, sizeof S);
+
+  /* a tap on a row points at it; a tap on a title does nothing; a tap on the hint leaves */
+  reopen(&a);
+  draw(1);
+  sel = n_select;
+  CHECK(!g_top->touch(g_top, 100, 30 + 4 + 0 * 26 + 5) && n_select == sel, "a tap on the first title does nothing");
+  CHECK(!g_top->touch(g_top, 100, 30 + 4 + 3 * 26 + 5) && n_select == sel, "nor one on the second");
+  CHECK(g_top->touch(g_top, 100, 30 + 4 + 2 * 26 + 5) && n_select == sel + 1, "a tap on a row points at it (the second achievement)");
+  draw(0);
+  CHECK(has_text(0, D(1)->name), "the tapped row is the highlighted one");
+  CHECK(g_top->touch(g_top, 100, 30 + 4 + 5 * 26 + 5), "a tap on a row further down");
+  draw(0);
+  CHECK(has_text(0, D(3)->name), "the sixth row (after two titles) is the fourth achievement");
+  CHECK(g_top->touch(g_top, 100, 30 + 4 + 6 * 26) , "a tap on the first pixel row of the seventh row");
+  draw(0);
+  CHECK(has_text(0, D(4)->name), "is the fifth achievement (rows: title, 2, title, 2 more...)");
+  CHECK(g_top->touch(g_top, 100, 30 + 4 + 6 * 26 - 1), "and on the last pixel row of the one above");
+  draw(0);
+  CHECK(has_text(0, D(3)->name), "is the fourth");
+  CHECK(!g_top->touch(g_top, 330, 100) && !g_top->touch(g_top, 2, 100), "a tap beside the list is not taken");
+  CHECK(!g_top->touch(g_top, 100, 224), "a tap on a hint that is not B does nothing");
   CHECK(n_exit == 0, "not left yet");
+
+  /* ---- the top screen: all of its 400 x 240 ---- */
+  reopen(&a);
+  step_to(pos_of_id(17)); /* a set: no character */
+  draw(0);
+  CHECK(n_rects > 0 && g_rects[0].screen == 0 && g_rects[0].x == 0 && g_rects[0].y == 0 && g_rects[0].w == 400 && g_rects[0].h == 240, "the top screen is filled, not just the 320 x 180 field");
+  CHECK(n_windows == 1 && g_windows[0].x == 8 && g_windows[0].y == 8 && g_windows[0].w == 384 && g_windows[0].h == 224, "an achievement with no character has one window over the screen");
+  CHECK(n_pics == 0, "and no picture");
+  step_to(pos_of_id(gc_achv_jojo_id(GC_JOJO_KIRA)));
+  draw(0);
+  CHECK(n_windows == 2 && g_windows[0].x == 8 && g_windows[0].w == 176 && g_windows[1].x == 192 && g_windows[1].x + g_windows[1].w == 392 && g_windows[1].h == 224,
+        "a character's achievement has a window for the sprite and one for the words, edge to edge");
+
+  /* ---- the sprites ---- */
+  g_all_exist = true;
+  reopen(&a);
+  n_has = n_drops = 0;
+  step_to(pos_of_id(gc_achv_jojo_id(GC_JOJO_KIRA)));
+  draw(0);
+  CHECK(n_has == 0 && n_pics == 0, "nothing is read from the SD card before the selection rests");
+  update(100);
+  CHECK(n_has == 0, "100 ms is not resting");
+  update(50);
+  CHECK(n_has == 1 && !strcmp(g_has_keys[0], "images/trainer/custom/kira"), "after 140 ms Kira's sprite is looked up (%s)", g_has_keys[0]);
+  draw(0);
+  CHECK(n_pics == 1 && !strcmp(g_pic.key, "images/trainer/custom/kira"), "and drawn");
+  CHECK(g_pic.x == 8 + 88 && g_pic.y == 8 + 224 - 10 && g_pic.ox == 0.5f && g_pic.oy == 1.0f, "centred in its window, feet near its bottom (%.0f, %.0f)", g_pic.x, g_pic.y);
+  CHECK(g_pic.sx == 2.0f && g_pic.sy == 2.0f, "a 60 x 99 sprite is doubled (%.2f)", g_pic.sx);
+  update(50);
+  update(50);
+  CHECK(n_has == 1, "and looked up once, not every frame");
+  /* the Flawless one is the same character: nothing new is read */
+  press(BTN_DOWN);
+  cur = pos_of_id(gc_achv_jojo_id(GC_JOJO_KIRA)) + 1;
+  CHECK(gc_achv_character(gc_achv_order(cur)) == GC_JOJO_KIRA, "the next one is Kira's Flawless");
+  update(200);
+  CHECK(n_has == 1 && n_drops == 0, "the same character keeps his sprite (no read, no drop)");
+  /* another character: the first is freed and the new one read after the rest */
+  step_to(pos_of_id(gc_achv_jojo_id(GC_JOJO_JOTARO)));
+  draw(0);
+  CHECK(n_pics == 0, "a new character shows no sprite until it is read");
+  update(200);
+  CHECK(n_drops == 1 && !strcmp(g_drop_keys[0], "images/trainer/custom/kira"), "the old sprite is freed (%s)", n_drops ? g_drop_keys[0] : "none");
+  CHECK(n_has == 2 && !strcmp(g_has_keys[1], key_of(cc_jojo_chars[GC_JOJO_JOTARO].id)), "and the new one read");
+  draw(0);
+  CHECK(n_pics == 1 && !strcmp(g_pic.key, key_of(cc_jojo_chars[GC_JOJO_JOTARO].id)), "and drawn");
+  /* a held button: the selection never rests, nothing is read */
+  const int has0 = n_has;
+  for (int i = 0; i < 40; i++) {
+    press(BTN_DOWN);
+    update(50);
+  }
+  cur = (cur + 40) % GC_ACHV_COUNT;
+  CHECK(n_has == has0, "a held button reads nothing (%d reads)", n_has - has0);
+  /* a wide sprite is not doubled when two of it would not fit; one taller than the window is shrunk */
+  step_to(pos_of_id(gc_achv_jojo_id(GC_JOJO_KIRA)));
+  g_img_w = 106, g_img_h = 92;
+  update(200);
+  draw(0);
+  CHECK(n_pics == 1 && g_pic.sx == 1.0f, "a 106 px wide sprite is shown once its size (%.2f)", g_pic.sx);
+  g_img_w = 300, g_img_h = 100;
+  step_to(pos_of_id(gc_achv_jojo_id(GC_JOJO_JOTARO)));
+  update(200);
+  draw(0);
+  CHECK(n_pics == 1 && g_pic.sx < 1.0f && g_pic.sx * 300 <= 160 + 0.01f, "one wider than its window is shrunk to fit (%.2f)", g_pic.sx);
+  g_img_w = 60, g_img_h = 99;
+
+  /* a sprite the SD card does not have: the words stay, nothing is drawn, nothing breaks */
+  exists_only(NULL, NULL);
+  step_to(pos_of_id(gc_achv_jojo_id(GC_JOJO_GYRO)));
+  update(200);
+  draw(0);
+  CHECK(n_pics == 0 && n_windows == 2 && has_text(0, D(cur)->name), "a missing sprite leaves the words and no picture");
+  g_all_exist = true;
+
+  /* D'Arby and Jobin: their battle sprite when the card has one, else the encounter sprite */
+  exists_only("images/trainer/custom/darby_battle", "images/trainer/custom/darby");
+  step_to(pos_of_id(GC_ACHV_DARBY));
+  update(200);
+  draw(0);
+  CHECK(n_pics == 1 && !strcmp(g_pic.key, "images/trainer/custom/darby_battle"), "D'Arby's battle sprite first (%s)", g_pic.key);
+  exists_only("images/trainer/custom/darby", NULL);
+  step_to(pos_of_id(gc_achv_jojo_id(GC_JOJO_KARS)));
+  update(200); /* another character's sprite is the loaded one, so D'Arby's is read again */
+  step_to(pos_of_id(GC_ACHV_DARBY_REMATCH));
+  update(200);
+  draw(0);
+  CHECK(n_pics == 1 && !strcmp(g_pic.key, "images/trainer/custom/darby"), "else his encounter sprite (%s)", g_pic.key);
+  exists_only("images/trainer/custom/jobin_battle", NULL);
+  step_to(pos_of_id(GC_ACHV_JOBIN));
+  update(200);
+  draw(0);
+  CHECK(n_pics == 1 && !strcmp(g_pic.key, "images/trainer/custom/jobin_battle") && has_text(0, "Part 8: JoJolion"), "Jobin's (%s), in Part 8", g_pic.key);
+  step_to(pos_of_id(GC_ACHV_JOBIN_PUNISH));
+  draw(0);
+  CHECK(n_windows == 2, "his second achievement has a picture window too");
+  g_all_exist = true;
+
+  /* every challenger's two achievements ask for his own file (the character table's id), and the sets and counts ask for none */
+  for (int j = 0; j < GC_JOJO_COUNT; j++) {
+    for (int k = 0; k < 2; k++) {
+      reopen(&a);
+      n_has = 0;
+      step_to(pos_of_id(k ? gc_achv_flawless_id(j) : gc_achv_jojo_id(j)));
+      update(200);
+      CHECK(n_has == 1 && !strcmp(g_has_keys[0], key_of(cc_jojo_chars[j].id)), "challenger %d (%s) %s: %s", j, cc_jojo_chars[j].id, k ? "Flawless" : "Defeat", n_has ? g_has_keys[0] : "no read");
+    }
+  }
+  for (int id = 17; id <= 29; id++) {
+    reopen(&a);
+    n_has = 0;
+    step_to(pos_of_id(id));
+    update(200);
+    draw(0);
+    CHECK(n_has == 0 && n_pics == 0 && n_windows == 1, "achievement %d is about no character: no sprite", id);
+  }
+  CHECK(!strcmp(key_of(cc_jojo_chars[GC_JOJO_KIRA].id), "images/trainer/custom/kira"), "Kira's file is kira");
+
+  /* leaving frees the sprite that is loaded; a screen left reads nothing more */
+  reopen(&a);
+  n_has = n_drops = 0;
+  step_to(pos_of_id(gc_achv_jojo_id(GC_JOJO_JOTARO)));
+  update(200);
+  g_top->leave(g_top);
+  CHECK(n_drops == 1 && !strcmp(g_drop_keys[0], key_of(cc_jojo_chars[GC_JOJO_JOTARO].id)), "leaving frees the sprite");
+  g_top->leave(g_top);
+  CHECK(n_drops == 1, "and only once");
+  reopen(&a);
+  n_has = 0;
+  step_to(pos_of_id(gc_achv_jojo_id(GC_JOJO_KARS)));
+  press(BTN_CANCEL);
+  update(500);
+  CHECK(n_has == 0, "a screen that was left reads no sprite");
+  press(BTN_DOWN);
+  CHECK(n_exit == 1, "B leaves once and the screen is closed to presses after that");
+
+  /* the profile is only read */
+  CHECK(!memcmp(&before, &S, sizeof S), "the screen changes nothing of the profile");
+  reopen(&a);
+  n_exit = 0;
   press(BTN_CANCEL);
   CHECK(n_exit == 1, "B leaves");
   press(BTN_CANCEL);
   g_top->touch(g_top, 12, 224);
   CHECK(n_exit == 1, "and only once");
+  reopen(&a);
+  CHECK(g_top->touch(g_top, 12, 224) && n_exit == 2, "the B hint leaves");
 
   printf("achv_screen_test: %d checks, %d failed\n", checks, failed);
   return failed ? 1 : 0;
