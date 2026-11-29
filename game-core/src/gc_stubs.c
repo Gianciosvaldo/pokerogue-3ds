@@ -10,7 +10,17 @@ void gc_port_enemy_moveset(gc_run *run, gc_mon *m)
     const pr_species *sp = gc_species(m->b.species);
     uint16_t mv[4];
     int n = 0;
-    if (sp)
+    if (sp && gc_moveset_randomizer_value()) {
+        /* the Moveset Randomizer: the last four of the randomized learnset (the form's rows too), not the species' own moves */
+        static gc_learn_row rows[768];
+        const int total = gc_species_level_moves(m->b.species, m->b.form, rows, 768);
+        for (int i = total - 1; i >= 0 && n < 4; i--) {
+            if (rows[i].level > m->b.level || pr_moves[rows[i].move].unimplemented) continue;
+            bool dup = false;
+            for (int k = 0; k < n; k++) dup |= mv[k] == rows[i].move;
+            if (!dup) mv[n++] = rows[i].move;
+        }
+    } else if (sp)
         for (int i = sp->level_moves.n - 1; i >= 0 && n < 4; i--) {
             const pr_level_move *lm = &sp->level_moves.v[i];
             if (lm->level > m->b.level || pr_moves[lm->move].unimplemented) continue;

@@ -121,6 +121,9 @@ $(BUILD)/starters_diff_test: tests/starters_diff_test.c $(BUILD)/libgc.a $(REWAR
 all: $(BUILD)/challenge_starters_diff_test
 $(BUILD)/challenge_starters_diff_test: tests/challenge_starters_diff_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -lm -o $@
+all: $(BUILD)/moveset_randomizer_diff_test
+$(BUILD)/moveset_randomizer_diff_test: tests/moveset_randomizer_diff_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -lm -o $@
 all: $(BUILD)/flee_diff_test
 $(BUILD)/flee_diff_test: tests/flee_diff_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -lm -o $@

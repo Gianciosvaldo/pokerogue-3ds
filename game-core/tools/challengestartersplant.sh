@@ -43,9 +43,9 @@ plant choice-ignores-fresh-start 's/tmp.challenge_fresh_start = set->value\[CHAL
 # the starter Pokemon
 plant mon-ability-wrap 's/m->ability_index %= 2;/m->ability_index %= 3;/'
 plant mon-passive 's/^    p->passive_flag = false;/    p->passive_flag = true;/'
-plant mon-move-level 's/lm->level <= 5/lm->level <= 6/'
-plant mon-form-moves 's/f->species != p->species ||/1 ||/'
-plant mon-no-level-sort 's/while (j > 0 \&\& vlev\[j - 1\] > lv)/while (j > 0 \&\& 0)/'
+plant mon-move-level 's/if (rows\[i\].level >= 1 \&\& rows\[i\].level <= 5) { vlev/if (rows[i].level >= 1 \&\& rows[i].level <= 6) { vlev/'
+plant mon-form-moves 's/if (f->species != species || strcmp(f->form_key, key)) continue;/if (1) continue;/' gc_learnset.c
+plant mon-no-level-sort 's/while (j > 0 \&\& out\[j - 1\].level > v.level) { out\[j\] = out\[j - 1\]; j--; }/while (0) { out[j] = out[j - 1]; j--; }/' gc_learnset.c
 plant mon-fill-duplicates 's/if (!have) list\[nl++\] = valid\[k\];/list[nl++] = valid[k];/'
 plant mon-luck 's/m->luck = 0; /m->luck = m->luck; /'
 plant mon-form-reset 's/if (p->form > 0 \&\& fresh_start_form_reset(p->species)) p->form = 0;/if (p->form > 0 \&\& 0) p->form = 0;/'

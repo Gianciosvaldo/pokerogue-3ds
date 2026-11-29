@@ -30,7 +30,9 @@
  *                    on bt->challenge_generation) and FIXED_BATTLES: the generation's evil team, Elite Four and Champion (run-core's
  *                    pr_run_new_battle), with the randSeedItem draws getFixedBattle makes on the scene's RNG at newBattle, at the
  *                    VictoryPhase of 182 and 186 and at the SelectBiomePhase of 190 without the party heal (gc_phases.c)
- * Not ported yet (a run that sets one is refused by gc_run_set_challenges): MOVESET_RANDOMIZER.
+ * Not ported yet (a run that sets one is refused by gc_run_set_challenges): MOVESET_RANDOMIZER. Its rules are in (the learnsets: gc_species_level_moves,
+ * the starters' moves, Eternatus, the egg moves); the TM shuffles, the AI move generation, the move evolutions and the Mystery Encounters' movesets
+ * come with part 4c-2, which turns it on (gc_challenge_played_mask).
  *
  * Checked against the pinned upstream by tests/challenge-starters.producer.test.ts (tools/challengestartersdiff.sh). */
 #include "internal.h"
@@ -89,6 +91,8 @@ void gc_challenge_sync(gc_run *run)
     r->challenge_type = set->value[CHALLENGES_SINGLE_TYPE];
     r->challenge_fresh_start = set->value[CHALLENGES_FRESH_START];
     r->challenge_passives = set->value[CHALLENGES_PASSIVES];
+    r->challenge_moveset_randomizer = set->value[CHALLENGES_MOVESET_RANDOMIZER];
+    gc_moveset_randomizer_set(r->mode == GAME_MODES_CHALLENGE ? set->value[CHALLENGES_MOVESET_RANDOMIZER] : 0, &r->seed);
     r->challenge_limited_support = set->value[CHALLENGES_LIMITED_SUPPORT];
     /* the battle rules (Inverse Battle, Flip Stat, Passives) are read from the battle: run->bt computes the stats of Pokemon made outside a
      * battle too (the starters, a Mystery Encounter's), so it carries them from here; a battle's setup sets them again */
@@ -298,9 +302,71 @@ void gc_challenge_starter_view(const gc_system *sys, const gc_challenge_set *set
 /* ChallengeType.STARTER_MODIFY on a starter Pokemon (SelectStarterPhase.initBattle, after its nickname and fusion): Fresh Start takes it back
  * to what a new save's starter is. The stats are recalculated here: upstream does at the first battle's updateModifiers, nothing in between
  * reads them. */
+/* MovesetRandomizerChallenge.applyStarterModify: the starter's first three level 1-5 moves of the randomized learnset, and a STAB move of the
+ * species' first type when none of them attacks (a fourth slot is taken by it, else the first is replaced). applyChallenges stops at the
+ * first challenge that answers true, and Fresh Start (listed first) always does: with both on, only Fresh Start's rules apply. */
+static void randomizer_modify_starter(gc_run *run, gc_mon *m)
+{
+    static const uint16_t stab[18] = {   /* getFallbackStabMove, by PokemonType 0..17 */
+        MOVE_ID_POUND, MOVE_ID_ROCK_SMASH, MOVE_ID_PECK, MOVE_ID_ACID, MOVE_ID_MUD_SLAP, MOVE_ID_ROCK_THROW, MOVE_ID_POUNCE, MOVE_ID_LICK,
+        MOVE_ID_METAL_CLAW, MOVE_ID_EMBER, MOVE_ID_WATER_GUN, MOVE_ID_LEAFAGE, MOVE_ID_THUNDER_SHOCK, MOVE_ID_CONFUSION, MOVE_ID_POWDER_SNOW,
+        MOVE_ID_TWISTER, MOVE_ID_PURSUIT, MOVE_ID_FAIRY_WIND};
+    pr_pokemon *p = &m->b;
+    gc_learn_row rows[128];
+    const int total = gc_level_moves(m, 1, false, false, false, rows, 128);
+    uint16_t list[4];
+    int nl = 0;
+    for (int i = 0; i < total && nl < 3; i++) list[nl++] = rows[i].move;
+    bool attacks = false;
+    for (int i = 0; i < nl; i++) attacks |= pr_move_is_attack(list[i]);
+    if (!attacks) {
+        const pr_species *sp = gc_species(p->species);
+        const pr_form *f0 = gc_form(p->species, 0);
+        const int type = f0 ? f0->type1 : (sp ? 0 : -1);
+        const uint16_t fallback = type >= 0 && type < 18 ? stab[type] : MOVE_ID_TACKLE;
+        if (nl < 4) list[nl++] = fallback; else list[0] = fallback;
+    }
+    p->n_moves = 0;
+    for (int i = 0; i < 4; i++) { p->moves[i] = 0; p->pp_used[i] = 0; p->pp_up[i] = 0; p->max_pp_override[i] = -1; }
+    for (int i = 0; i < nl; i++) pr_set_original_move(p, i, list[i]);
+}
+
+static void clear_moves(pr_pokemon *p)
+{
+    p->n_moves = 0;
+    for (int i = 0; i < 4; i++) { p->moves[i] = 0; p->pp_used[i] = 0; p->pp_up[i] = 0; p->max_pp_override[i] = -1; }
+}
+
+/* Pokemon.tryPopulateMoveset(starter.moveset) validates the handed moves (PokemonSpeciesForm.validateStarterMoveset): each must be one of the root's
+ * egg moves the profile has unlocked, or a move the species form's level moves (the randomized ones, with the Moveset Randomizer) hold at level
+ * 5 or lower (upstream's test is `l <= 5`, evolution and relearn rows included). One that fails leaves the starter without moves. */
+static void validate_starter_moveset(gc_run *run, gc_mon *m)
+{
+    const pr_pokemon *p = &m->b;
+    static gc_learn_row rows[768];
+    const int total = gc_species_level_moves(p->species, p->form, rows, 768);
+    const int root = gc_root_species(p->species);
+    for (int i = 0; i < p->n_moves; i++) {
+        bool ok = false;
+        for (int e = 0; e < gc_starter_egg_moves_count && !ok; e++) {
+            const gc_starter_egg_moves *eg = &gc_starter_egg_moves_data[e];
+            if (eg->species != root) continue;
+            for (int k = 0; k < 4; k++)
+                if (eg->egg_moves[k] == p->moves[i] && run->sys && root <= GC_MAX_SPECIES_ID && (run->sys->starters[root].egg_moves & (1u << k))) ok = true;
+        }
+        for (int k = 0; k < total && !ok; k++) ok = rows[k].move == p->moves[i] && rows[k].level <= 5;
+        if (!ok) { clear_moves(&m->b); return; }
+    }
+}
+
 void gc_challenge_modify_starter(gc_run *run, gc_mon *m)
 {
-    if (run->run.mode != GAME_MODES_CHALLENGE || !run->challenges.value[CHALLENGES_FRESH_START]) return;
+    if (run->run.mode != GAME_MODES_CHALLENGE) return;
+    if (run->challenges.value[CHALLENGES_MOVESET_RANDOMIZER]) validate_starter_moveset(run, m);
+    if (!run->challenges.value[CHALLENGES_FRESH_START]) {
+        if (run->challenges.value[CHALLENGES_MOVESET_RANDOMIZER]) randomizer_modify_starter(run, m);
+        return;
+    }
     pr_pokemon *p = &m->b;
     const pr_species *sp = gc_species(p->species);
     if (!sp) return;
@@ -313,27 +379,13 @@ void gc_challenge_modify_starter(gc_run *run, gc_mon *m)
     uint16_t valid[64], list[4];
     uint8_t vlev[64];
     int nv = 0, nl = 0;
-    /* species.getLevelMoves() = levelMoves + formLevelMoves[forms[0].formKey] (no duplicate removal), stable-sorted by level */
+    /* species.getLevelMoves() = levelMoves + formLevelMoves[forms[0].formKey] (no duplicate removal), the Moveset Randomizer's rows when it is on,
+     * stable-sorted by level */
+    static gc_learn_row rows[256];
     const int cap = (int)(sizeof valid / sizeof valid[0]);
-    for (int i = 0; i < sp->level_moves.n && nv < cap; i++) {
-        const pr_level_move *lm = &sp->level_moves.v[i];
-        if (lm->level >= 1 && lm->level <= 5) { vlev[nv] = (uint8_t)lm->level; valid[nv++] = lm->move; }
-    }
-    {
-        const char *key = gc_form(p->species, 0)->form_key;
-        for (int i = 0; i < gc_form_level_moves_count; i++) {
-            const gc_form_level_moves *f = &gc_form_level_moves_data[i];
-            if (f->species != p->species || strcmp(f->form_key, key)) continue;
-            for (int k = 0; k < f->n && nv < cap; k++)
-                if (f->v[k].level >= 1 && f->v[k].level <= 5) { vlev[nv] = (uint8_t)f->v[k].level; valid[nv++] = f->v[k].move; }
-        }
-    }
-    for (int i = 1; i < nv; i++) {
-        const uint16_t mv = valid[i]; const uint8_t lv = vlev[i];
-        int j = i;
-        while (j > 0 && vlev[j - 1] > lv) { valid[j] = valid[j - 1]; vlev[j] = vlev[j - 1]; j--; }
-        valid[j] = mv; vlev[j] = lv;
-    }
+    const int total = gc_species_level_moves(p->species, 0, rows, (int)(sizeof rows / sizeof rows[0]));
+    for (int i = 0; i < total && nv < cap; i++)
+        if (rows[i].level >= 1 && rows[i].level <= 5) { vlev[nv] = (uint8_t)rows[i].level; valid[nv++] = rows[i].move; }
     for (int i = 0; i < p->n_moves && nl < 4; i++)
         for (int k = 0; k < nv; k++) if (valid[k] == p->moves[i]) { list[nl++] = p->moves[i]; break; }
     if (nl < 4) {

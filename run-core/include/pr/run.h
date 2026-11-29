@@ -45,6 +45,7 @@ typedef struct pr_run {
     uint8_t challenge_fresh_start;/* FRESH_START value: 0 off, 1..2 */
     uint8_t challenge_passives;   /* PASSIVES value: 0 off, 1..2 */
     uint8_t challenge_limited_support; /* LIMITED_SUPPORT value: 0 off, 1 no heal, 2 no shop, 3 both */
+    uint8_t challenge_moveset_randomizer; /* MOVESET_RANDOMIZER value: 0 off, 1, 2 */
     pr_seedstr seed;           /* globalScene.seed: the run seed */
     pr_seedstr wave_seed;      /* globalScene.waveSeed */
     pr_rng rng;                /* Phaser.Math.RND */

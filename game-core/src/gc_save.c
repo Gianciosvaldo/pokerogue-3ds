@@ -1254,13 +1254,14 @@ bool gc_run_load(gc_run *run, const void *buf, size_t len, const char **why)
     gc_rq_reset(&in->rq);
     run->run.mode = v.mode;
     run->run.has_challenges = v.has_challenges;
-    if (v.mode == GAME_MODES_CHALLENGE) { run->challenges = chal; gc_challenge_sync(run); }
     run->run.offset_gym = v.offset_gym;
     run->run.daily_custom = v.daily_custom;
     memcpy(run->run.seed.u, v.seed, sizeof v.seed);
     run->run.seed.len = v.seed_len;
     memcpy(run->run.wave_seed.u, v.wave_seed, sizeof v.wave_seed);
     run->run.wave_seed.len = v.wave_seed_len;
+    gc_moveset_randomizer_set(0, NULL);
+    if (v.mode == GAME_MODES_CHALLENGE) { run->challenges = chal; gc_challenge_sync(run); }   /* after the seed: the Moveset Randomizer rolls on it */
     run->run.rng = v.rng;
     run->wave = v.wave;
     run->biome = v.biome;

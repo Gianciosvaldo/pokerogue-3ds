@@ -657,6 +657,145 @@ static void single_gen(void)
     }
 }
 
+/* ---- the Moveset Randomizer's rules (tests/moveset_randomizer_diff_test.c replays upstream's; this is the part it does not see) ---- */
+static void randomizer_run(const char *seed, int value, int fresh_start)
+{
+    gc_system_init_defaults(&sys);
+    gc_run_new(&run, GAME_MODES_CHALLENGE, seed, 777);
+    run.sys = &sys;
+    /* the randomizer is not played until part 4c-2 (gc_run_set_challenges refuses it): the values are set directly */
+    memset(&run.challenges, 0, sizeof run.challenges);
+    run.challenges.value[CHALLENGES_MOVESET_RANDOMIZER] = (uint8_t)value;
+    run.challenges.value[CHALLENGES_FRESH_START] = (uint8_t)fresh_start;
+    gc_challenge_sync(&run);
+}
+/* a one-starter party made as SelectStarterPhase.initBattle makes it, with the handed moves left empty */
+static const gc_mon *one_starter(int species)
+{
+    gc_starter st = {.species = (uint16_t)species, .tera_type = -1};
+    memset(st.ivs, 31, 6);
+    gc_starters_build_party(&run, &st, 1);
+    return &run.party[run.party_order[0]];
+}
+static bool has_attack(const pr_pokemon *p) { for (int i = 0; i < p->n_moves; i++) if (pr_move_is_attack(p->moves[i])) return true; return false; }
+
+static void moveset_randomizer(void)
+{
+    static gc_learn_row a[768], b[768];
+    /* validMoveIds: ascending, without NONE, SPLASH, HOLD_HANDS, STRUGGLE and the unimplemented */
+    int count;
+    const uint16_t *ids = gc_moveset_randomizer_moves(&count);
+    CHECK(count > 800 && count < PR_MOVE_COUNT);
+    for (int i = 0; i < count; i++) {
+        CHECK(i == 0 || ids[i] > ids[i - 1]);
+        CHECK(ids[i] != MOVE_ID_NONE && ids[i] != MOVE_ID_SPLASH && ids[i] != MOVE_ID_HOLD_HANDS && ids[i] != MOVE_ID_STRUGGLE && !pr_moves[ids[i]].unimplemented);
+    }
+
+    /* off: the species' own learnset, and a new run clears what the last one set */
+    randomizer_run("randomizer-a", 0, 0);
+    const int plain = gc_species_level_moves(SPECIES_ID_BULBASAUR, 0, a, 768);
+    const pr_species *bulb = gc_species(SPECIES_ID_BULBASAUR);
+    CHECK(plain == bulb->level_moves.n && gc_moveset_randomizer_value() == 0);
+    for (int i = 0; i < plain; i++) CHECK(a[i].move == bulb->level_moves.v[i].move && a[i].level == bulb->level_moves.v[i].level);
+
+    /* on: the levels stay, every move is a valid one and most are different; a value of 2 changes nothing here (it is the evolutions'), and the same
+     * seed gives the same learnset */
+    randomizer_run("randomizer-a", 1, 0);
+    CHECK(gc_moveset_randomizer_value() == 1 && run.run.challenge_moveset_randomizer == 1);
+    CHECK(gc_species_level_moves(SPECIES_ID_BULBASAUR, 0, a, 768) == plain);
+    int same = 0;
+    for (int i = 0; i < plain; i++) {
+        CHECK(a[i].level == bulb->level_moves.v[i].level);
+        bool valid = false;
+        for (int k = 0; k < count; k++) valid |= ids[k] == a[i].move;
+        CHECK(valid);
+        same += a[i].move == bulb->level_moves.v[i].move;
+    }
+    CHECK(same < plain / 2);
+    randomizer_run("randomizer-a", 2, 0);
+    CHECK(gc_species_level_moves(SPECIES_ID_BULBASAUR, 0, b, 768) == plain && !memcmp(a, b, sizeof(gc_learn_row) * (size_t)plain));
+    randomizer_run("randomizer-b", 1, 0);
+    CHECK(gc_species_level_moves(SPECIES_ID_BULBASAUR, 0, b, 768) == plain && memcmp(a, b, sizeof(gc_learn_row) * (size_t)plain));
+    /* a line shares its first stage's offset only through the root: Ivysaur's moves are not Bulbasaur's, and a move learned twice at the
+     * same species is rolled once per (level, move) pair */
+    CHECK(gc_species_level_moves(SPECIES_ID_IVYSAUR, 0, a, 768) > 0);
+    /* Smeargle: its Sketches at different levels do not all become the same move */
+    CHECK(gc_species_level_moves(SPECIES_ID_SMEARGLE, 0, a, 768) > 4);
+    bool different = false;
+    for (int i = 1; i < 6; i++) different |= a[i].move != a[0].move;
+    CHECK(different);
+    gc_run_new(&run, GAME_MODES_CLASSIC, "randomizer-c", 777);
+    CHECK(gc_moveset_randomizer_value() == 0);
+
+    /* the starter: the first three level 1-5 moves of the randomized learnset, and a STAB move of the species' first type when none of them
+     * attacks (the table is upstream's getFallbackStabMove); with Fresh Start on the starter is Fresh Start's alone */
+    static const struct { int species, stab; } stab[] = {{SPECIES_ID_BULBASAUR, MOVE_ID_LEAFAGE}, {SPECIES_ID_CHARMANDER, MOVE_ID_EMBER},
+        {SPECIES_ID_SQUIRTLE, MOVE_ID_WATER_GUN}, {SPECIES_ID_PIKACHU, MOVE_ID_THUNDER_SHOCK}, {SPECIES_ID_RATTATA, MOVE_ID_POUND},
+        {SPECIES_ID_GASTLY, MOVE_ID_LICK}, {SPECIES_ID_MACHOP, MOVE_ID_ROCK_SMASH}};
+    int fallbacks = 0;
+    for (int seed = 0; seed < 400; seed++) {
+        char name[32];
+        snprintf(name, sizeof name, "randomizer-s%d", seed);
+        for (size_t t = 0; t < sizeof stab / sizeof stab[0]; t++) {
+            randomizer_run(name, 1 + seed % 2, 0);
+            const gc_mon *m = one_starter(stab[t].species);
+            static gc_learn_row rows[128];
+            const int n = gc_level_moves(m, 1, false, false, false, rows, 128);
+            int first = n < 3 ? n : 3;
+            bool attack = false;
+            for (int i = 0; i < first; i++) attack |= pr_move_is_attack(rows[i].move);
+            CHECK(m->b.n_moves == first + (attack ? 0 : 1));
+            for (int i = 0; i < first; i++) CHECK(m->b.moves[i] == rows[i].move);
+            if (!attack) { CHECK(m->b.moves[first] == stab[t].stab); fallbacks++; }
+            CHECK(has_attack(&m->b));
+        }
+    }
+    CHECK(fallbacks > 10);
+    /* Fresh Start first: with both on, applyChallenges stops at Fresh Start, so the moves are Fresh Start's (the randomized level 1-5 moves, in
+     * learnset order, no STAB fallback) */
+    randomizer_run("randomizer-f", 1, 1);
+    const gc_mon *fm = one_starter(SPECIES_ID_BULBASAUR);
+    static gc_learn_row frows[128];
+    const int fn = gc_species_level_moves(SPECIES_ID_BULBASAUR, 0, frows, 128);
+    int k = 0;
+    for (int i = 0; i < fn && k < 4; i++) if (frows[i].level >= 1 && frows[i].level <= 5) CHECK(fm->b.moves[k++] == frows[i].move);
+    CHECK(fm->b.n_moves == k);
+
+    /* the Memory Mushroom's egg moves: gone with the randomizer (and with Fresh Start), kept otherwise */
+    randomizer_run("randomizer-e", 1, 0);
+    one_starter(SPECIES_ID_BULBASAUR);
+    CHECK(!gc_reward_ctx(&run)->party[0].egg_relearn_allowed);
+    randomizer_run("randomizer-e", 0, 1);
+    one_starter(SPECIES_ID_BULBASAUR);
+    CHECK(!gc_reward_ctx(&run)->party[0].egg_relearn_allowed);
+    randomizer_run("randomizer-e", 0, 0);
+    one_starter(SPECIES_ID_BULBASAUR);
+    CHECK(gc_reward_ctx(&run)->party[0].egg_relearn_allowed);
+
+    /* the wave 200 Eternatus: four Metronomes with the randomizer, the fixed set on any other wave or without it */
+    for (int value = 0; value <= 1; value++)
+        for (int wave = 199; wave <= 200; wave++) {
+            randomizer_run("randomizer-t", value, 0);
+            pr_enemy_gen_ctx ctx;
+            pr_enemy_gen out;
+            memset(&ctx, 0, sizeof ctx);
+            memset(&out, 0, sizeof out);
+            ctx.species = SPECIES_ID_ETERNATUS;
+            ctx.level = 200;
+            ctx.wave = wave;
+            ctx.biome = BIOME_ID_END;
+            ctx.battle_type = BATTLE_TYPE_WILD;
+            ctx.trainer_type = -1;
+            ctx.boss = true;
+            run.run.wave_seed = run.run.seed;
+            CHECK(pr_run_enemy_pokemon_base(&run.run, &ctx, &out) == 0);
+            for (int i = 0; i < 4; i++) {
+                if (value && wave == 200) CHECK(out.moveset[i] == MOVE_ID_METRONOME);
+                else CHECK(out.moveset[i] != MOVE_ID_METRONOME && out.moveset[i] != 0);
+            }
+        }
+}
+
 int main(void)
 {
     admission();
@@ -668,6 +807,7 @@ int main(void)
     run_rules();
     single_type();
     single_gen();
+    moveset_randomizer();
     printf("Challenge host: %d checks passed\n", checks);
     return 0;
 }

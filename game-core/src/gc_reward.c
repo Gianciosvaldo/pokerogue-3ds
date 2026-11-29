@@ -150,7 +150,9 @@ static void fill_learnsets(gc_run *run, const gc_mon *m, pr_reward_mon *r)
     }
     r->n_egg_moves = (uint8_t)gc_unlocked_egg_moves(run, m, r->egg_moves);
     r->met_as_starter = m->met_wave == -1;
-    r->egg_relearn_allowed = true;   /* no challenge hook yet: ChallengeType.EGG_MOVE_RELEARN_AVAILABILITY keeps its default */
+    /* ChallengeType.EGG_MOVE_RELEARN_AVAILABILITY: Fresh Start and the Moveset Randomizer take the egg moves from the Memory Mushroom's list */
+    r->egg_relearn_allowed = !(run->run.mode == GAME_MODES_CHALLENGE
+                               && (run->challenges.value[CHALLENGES_FRESH_START] || run->challenges.value[CHALLENGES_MOVESET_RANDOMIZER]));
     if (m->n_used_tms > PR_REWARD_MAX_USED_TMS) {
         gc_stub(run, GC_STUB_REWARD_INPUT);
         r->n_used_tms = 0;
