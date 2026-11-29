@@ -6,7 +6,7 @@
  * included) and by taps; UP from the first goes to the last and DOWN from the last to the first, paging stops at the ends; a finished one says "Done", a
  * counting one how far it is, a plain one nothing; the top screen has the highlighted one in full (section, name, what it asks, reward, state) and fills
  * all 400 x 240; an achievement about a character shows his sprite (read only once the selection has rested, one at a time, freed on leaving, D'Arby's
- * and Jobin's battle sprite first; the Pillar Men set shows its three members side by side); the screen changes nothing of the profile; B leaves once. Exit 1 on a failed check. */
+ * and Jobin's battle sprite first; the Pillar Men set shows its three members side by side; a Part's set shows its logo); the screen changes nothing of the profile; B leaves once. Exit 1 on a failed check. */
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -337,7 +337,7 @@ int main(void) {
 
   /* ---- the top screen: all of its 400 x 240 ---- */
   reopen(&a);
-  step_to(pos_of_id(18)); /* a Part's set: no character, and no members either (it is to show its logo) */
+  step_to(pos_of_id(24)); /* Five Faces: no character, no members, no logo */
   draw(0);
   CHECK(n_rects > 0 && g_rects[0].screen == 0 && g_rects[0].x == 0 && g_rects[0].y == 0 && g_rects[0].w == 400 && g_rects[0].h == 240, "the top screen is filled, not just the 320 x 180 field");
   CHECK(n_windows == 1 && g_windows[0].x == 8 && g_windows[0].y == 8 && g_windows[0].w == 384 && g_windows[0].h == 224, "an achievement with no character has one window over the screen");
@@ -443,15 +443,99 @@ int main(void) {
     }
   }
   for (int id = 0; id < GC_ACHV_COUNT; id++) {   /* every other achievement is about nobody (17, the Pillar Men, has its members: see below) */
-    if (id == 17 || gc_achv_character(id) >= 0 || id == GC_ACHV_DARBY || id == GC_ACHV_DARBY_REMATCH || id == GC_ACHV_JOBIN || id == GC_ACHV_JOBIN_PUNISH) continue;
+    if (id == 17 || achv_set_part(id) || gc_achv_character(id) >= 0 || id == GC_ACHV_DARBY || id == GC_ACHV_DARBY_REMATCH || id == GC_ACHV_JOBIN || id == GC_ACHV_JOBIN_PUNISH) continue;
     reopen(&a);
     n_has = 0;
     step_to(pos_of_id(id));
     update(200);
     draw(0);
-    CHECK(n_has == 0 && n_pics == 0 && n_windows == 1, "achievement %d is about no character and has no members: no sprite", id);
+    CHECK(n_has == 0 && n_pics == 0 && n_windows == 1, "achievement %d is about no character, has no members and no logo: no picture", id);
   }
   CHECK(!strcmp(key_of(cc_jojo_chars[GC_JOJO_KIRA].id), "images/trainer/custom/kira"), "Kira's file is kira");
+
+  /* ---- the Part sets show their Part's logo (lorenzo, 2026-11-29): images/achv/part<n>, one picture in the middle of the window ---- */
+  {
+    int seen[9] = {0}, n_sets = 0;
+    for (int id = -2; id < GC_ACHV_COUNT + 2; id++) {
+      const int p = achv_set_part(id);
+      if (!p) continue;
+      n_sets++;
+      CHECK(p >= 1 && p <= 8 && !seen[p], "achievement %d shows the logo of Part %d, which no other one shows", id, p);
+      if (p >= 1 && p <= 8) seen[p] = 1;
+      CHECK(id >= 0 && id < GC_ACHV_COUNT && gc_achv_section(pos_of_id(id)) == GC_SECTION_PART1 + p - 1, "achievement %d is in the section of Part %d", id, p);
+      CHECK(gc_achv_character(id) < 0 && gc_achv_members(id) == 0, "achievement %d is a set about no one character", id);
+    }
+    CHECK(n_sets == 8 && achv_set_part(17) == 0 && achv_set_part(GC_ACHV_PHANTOM_BLOOD) == 1 && achv_set_part(18) == 2 && achv_set_part(GC_ACHV_JOJOLION) == 8,
+          "eight Part sets: Phantom Blood is Part 1, Battle Tendency 2, JoJolion 8; the Pillar Men show their members, not a logo");
+    g_all_exist = true;
+    for (int id = 0; id < GC_ACHV_COUNT; id++) {
+      const int p = achv_set_part(id);
+      if (!p) continue;
+      char want[64];
+      snprintf(want, sizeof want, "images/achv/part%d", p);
+      reopen(&a);
+      n_has = n_drops = 0;
+      step_to(pos_of_id(id));
+      draw(0);
+      CHECK(n_windows == 2 && g_windows[0].x == 8 && g_windows[0].w == 176 && g_windows[1].x == 192, "set %d has a picture window and the words", id);
+      CHECK(n_pics == 0 && n_has == 0, "set %d: nothing read before the selection rests", id);
+      update(100);
+      CHECK(n_has == 0, "set %d: 100 ms is not resting", id);
+      update(50);
+      CHECK(n_has == 1 && !strcmp(g_has_keys[0], want), "set %d: its logo %s is looked up, and only it (%s, %d reads)", id, want, n_has ? g_has_keys[0] : "none", n_has);
+      draw(0);
+      CHECK(n_pics == 1 && !strcmp(g_pic.key, want), "set %d: and drawn", id);
+      CHECK(g_pic.x == 8 + 88 && g_pic.y == 8 + 112 && g_pic.ox == 0.5f && g_pic.oy == 0.5f, "set %d: in the middle of the window (%.1f, %.1f, origin %.1f %.1f)", id, g_pic.x, g_pic.y, g_pic.ox, g_pic.oy);
+      update(200);
+      CHECK(n_has == 1 && n_drops == 0, "set %d: read once, not every frame", id);
+    }
+    /* the sizes: Phantom Blood's 128 x 62 and a 97 x 38 one are shown once their size; a small one is doubled */
+    reopen(&a);
+    step_to(pos_of_id(GC_ACHV_PHANTOM_BLOOD));
+    update(200);
+    g_img_w = 128, g_img_h = 62;
+    draw(0);
+    CHECK(n_pics == 1 && g_pic.sx == 1.0f && g_pic.sy == 1.0f, "a 128 x 62 logo is shown at its size (%.2f)", g_pic.sx);
+    g_img_w = 97, g_img_h = 38;
+    draw(0);
+    CHECK(n_pics == 1 && g_pic.sx == 1.0f, "a 97 x 38 one too (%.2f)", g_pic.sx);
+    g_img_w = 50, g_img_h = 20;
+    draw(0);
+    CHECK(n_pics == 1 && g_pic.sx == 2.0f, "a 50 x 20 one is doubled (%.2f)", g_pic.sx);
+    g_img_w = 60, g_img_h = 99;
+    /* a logo not on the card: the window stays, empty, and no trainer sprite of that name is tried */
+    exists_only(NULL, NULL);
+    reopen(&a);
+    n_has = 0;
+    step_to(pos_of_id(19));
+    update(200);
+    draw(0);
+    CHECK(n_pics == 0 && n_windows == 2 && n_has == 1 && !strcmp(g_has_keys[0], "images/achv/part3"), "Stardust Crusaders' logo missing: no picture, the window stays, nothing else tried");
+    g_all_exist = true;
+    /* from a logo to a character and back: each frees the other */
+    reopen(&a);
+    n_has = n_drops = 0;
+    step_to(pos_of_id(20));
+    update(200);
+    step_to(pos_of_id(gc_achv_jojo_id(GC_JOJO_KIRA)));
+    draw(0);
+    CHECK(n_pics == 0, "Kira's sprite is not drawn before it is read, nor the logo");
+    update(200);
+    CHECK(n_drops == 1 && !strcmp(g_drop_keys[0], "images/achv/part4"), "Diamond Is Unbreakable's logo is freed (%s)", n_drops ? g_drop_keys[0] : "none");
+    CHECK(n_has == 2 && !strcmp(g_has_keys[1], key_of(cc_jojo_chars[GC_JOJO_KIRA].id)), "and Kira's sprite read");
+    step_to(pos_of_id(20));
+    update(200);
+    CHECK(n_drops == 2 && !strcmp(g_drop_keys[1], key_of(cc_jojo_chars[GC_JOJO_KIRA].id)) && n_has == 3 && !strcmp(g_has_keys[2], "images/achv/part4"), "back: Kira freed, the logo read again");
+    draw(0);
+    CHECK(n_pics == 1 && !strcmp(g_pic.key, "images/achv/part4") && g_pic.oy == 0.5f, "and drawn as a logo");
+    /* one set to the next: the old logo freed, the new one read */
+    step_to(pos_of_id(21));
+    update(200);
+    CHECK(n_drops == 3 && !strcmp(g_drop_keys[2], "images/achv/part4") && n_has == 4 && !strcmp(g_has_keys[3], "images/achv/part5"), "Golden Wind next: part4 freed, part5 read");
+    /* leaving frees it */
+    g_top->leave(g_top);
+    CHECK(n_drops == 4 && !strcmp(g_drop_keys[3], "images/achv/part5"), "leaving frees the logo");
+  }
 
   /* ---- the Pillar Men: a small set shows its three members side by side (lorenzo, 2026-11-29; a Part's set is to show its logo) ---- */
   CHECK(GC_JOJO_KARS < GC_JOJO_WAMUU && GC_JOJO_WAMUU < GC_JOJO_ESIDISI, "the members are read in the character table's order: Kars, Wamuu, Esidisi");
@@ -540,15 +624,15 @@ int main(void) {
   }
   CHECK(n_has == 0, "a held button reads nothing, the set included (%d reads)", n_has);
 
-  /* the set's pictures stay loaded when the next achievement has none (a Part's set), and leaving frees all three, once */
+  /* the set's pictures stay loaded when the next achievement has none (Five Faces), and leaving frees all three, once */
   reopen(&a);
   n_has = n_drops = 0;
   step_to(pos_of_id(17));
   update(200);
-  step_to(pos_of_id(18));
+  step_to(pos_of_id(24));
   update(200);
   draw(0);
-  CHECK(n_has == 3 && n_drops == 0 && n_pics == 0 && n_windows == 1, "a Part's set has no picture window and reads nothing");
+  CHECK(n_has == 3 && n_drops == 0 && n_pics == 0 && n_windows == 1, "an achievement with no picture has no picture window and reads nothing");
   g_top->leave(g_top);
   CHECK(n_drops == 3 && !strcmp(g_drop_keys[0], mkey[0]) && !strcmp(g_drop_keys[2], mkey[2]), "leaving frees all three (%d drops)", n_drops);
   g_top->leave(g_top);
