@@ -41,6 +41,8 @@ typedef struct {
     uint16_t moves[4];          /* MoveId, 0 = empty slot (a Ditto has only Transform) */
     uint8_t n_items;
     cc_jojo_item items[CC_JOJO_MAX_ITEMS];
+    uint8_t nature;             /* after the items so a row that leaves it out has 0: 0 = the ordinary party member's nature, n + 1 = Nature n
+                                   (lorenzo 2026-11-29: Speedwagon's Obstagoon is Adamant) */
 } cc_jojo_member;
 
 /* cc_jojo_char.passive: Pucci's Made in Heaven (not an AbilityId; lorenzo, 2026-11-16). No passive at first; his first faint is the

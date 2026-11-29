@@ -6,39 +6,44 @@
 #include "cc/scheduler.h"
 #include "check.h"
 
-static const int SEQ[6][12] = {
+static const int SEQ[7][12] = {
     {14, 4, 14, 9, 1, 30, 14, 4, 13, 41, 20, 24},
     {5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5},
     {14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14},
     {0, 12, 25, 99, 0, 12, 25, 99, 0, 12, 25, 99},
     {18, 23, 26, 2, 21, 8, 23, 14, 14, 14, 14, 14},   /* the biomes only the second batch of characters has (Wasteland twice: Hol Horse and Diego), then the crowded Desert */
     {31, 15, 31, 8, 30, 8, 30, 15, 31, 22, 30, 22},   /* the third batch: Ghiaccio's two biomes (Snowy Forest is one of his more_biomes), the Beach, the Slum, the Ruins */
+    {17, 22, 6, 11, 12, 28, 16, 22, 22, 6, 17, 16},   /* the fifth batch's biomes (the Ruins twice: Jonathan and Speedwagon) */
 };
 static const struct { uint64_t seed; int seq; int want[12]; uint64_t state; } GOLDEN[] = {
     {0x0ULL, 0, {22, -1, 1, 3, -1, -1, -1, 2, -1, -1, -1, -1}, 0X2DC6E5E736F71B91ULL},
     {0x0ULL, 1, {38, -1, 6, -1, -1, -1, -1, -1, -1, -1, -1, -1}, 0X6164AAEEBEC3C6AAULL},
     {0x0ULL, 2, {22, -1, 1, 27, -1, -1, -1, 28, -1, -1, -1, -1}, 0XB4E8FF0139CD2B3DULL},
-    {0x0ULL, 3, {-1, -1, 39, -1, -1, -1, -1, -1, -1, -1, -1, -1}, 0X86BE3DC240E4526BULL},
+    {0x0ULL, 3, {-1, 44, -1, -1, -1, -1, 39, -1, -1, -1, -1, -1}, 0X6164AAEEBEC3C6AAULL},
     {0x0ULL, 4, {19, -1, 30, 33, -1, -1, -1, 28, -1, -1, -1, -1}, 0X2DC6E5E736F71B91ULL},
-    {0x0ULL, 5, {34, -1, -1, -1, 10, 24, -1, -1, -1, -1, -1, 37}, 0XB4E8FF0139CD2B3DULL},
+    {0x0ULL, 5, {34, -1, -1, -1, 10, 24, -1, -1, -1, -1, -1, 41}, 0XB4E8FF0139CD2B3DULL},
+    {0x0ULL, 6, {40, -1, 42, 43, -1, -1, -1, 41, -1, -1, -1, -1}, 0XF157F27438622367ULL},
     {0x1ULL, 0, {-1, -1, -1, 3, 9, -1, 27, -1, -1, -1, -1, -1}, 0X8F8F6C2DB7AC9F7BULL},
     {0x1ULL, 1, {-1, -1, -1, 6, 38, -1, -1, -1, -1, -1, -1, -1}, 0X9DD39E61BD58BED3ULL},
     {0x1ULL, 2, {-1, -1, -1, 27, 1, -1, 22, -1, -1, -1, -1, -1}, 0X8F8F6C2DB7AC9F7BULL},
-    {0x1ULL, 3, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}, 0X24F5B77BC02ECE7FULL},
+    {0x1ULL, 3, {-1, -1, -1, -1, -1, -1, 39, -1, -1, 44, -1, -1}, 0X9DD39E61BD58BED3ULL},
     {0x1ULL, 4, {-1, -1, -1, 33, 23, -1, 21, -1, -1, -1, -1, -1}, 0X8F8F6C2DB7AC9F7BULL},
     {0x1ULL, 5, {-1, -1, -1, 24, 10, -1, 26, -1, -1, -1, -1, -1}, 0X8F8F6C2DB7AC9F7BULL},
+    {0x1ULL, 6, {-1, -1, -1, 43, 44, -1, 46, -1, -1, -1, -1, -1}, 0XF157F27438622366ULL},
     {0x12d687ULL, 0, {-1, 2, 22, -1, 9, -1, -1, -1, -1, -1, 17, 20}, 0X2DC6E5E737054E16ULL},
     {0x12d687ULL, 1, {-1, 38, 6, -1, -1, -1, -1, -1, -1, -1, -1, -1}, 0X6164AAEEBED1F92FULL},
     {0x12d687ULL, 2, {-1, 28, 1, -1, 22, -1, -1, -1, -1, 27, -1, -1}, 0XF157F274387055ECULL},
-    {0x12d687ULL, 3, {-1, -1, -1, -1, -1, -1, 39, -1, -1, -1, -1, -1}, 0X24F5B77BC03D0105ULL},
+    {0x12d687ULL, 3, {-1, -1, 39, -1, -1, 44, -1, -1, -1, -1, -1, -1}, 0X6164AAEEBED1F92FULL},
     {0x12d687ULL, 4, {-1, 29, 30, -1, 23, -1, -1, -1, -1, 22, 27, 28}, 0X6A35D95A359A4640ULL},
     {0x12d687ULL, 5, {-1, 34, -1, 36, -1, 24, -1, -1, -1, -1, -1, -1}, 0XB4E8FF0139DB5DC2ULL},
+    {0x12d687ULL, 6, {-1, 41, 42, -1, 44, -1, -1, -1, -1, -1, 40, 46}, 0X2DC6E5E737054E16ULL},
     {0xdeadbeefcafef00dULL, 0, {28, 2, -1, -1, -1, 35, -1, -1, -1, -1, 17, 13}, 0X785A90387D596B9CULL},
     {0xdeadbeefcafef00dULL, 1, {38, 6, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}, 0XDC0DB8685DB9AA0ULL},
     {0xdeadbeefcafef00dULL, 2, {28, 27, -1, -1, -1, 1, -1, -1, -1, 22, -1, -1}, 0X3BEB9CC57EC47372ULL},
-    {0xdeadbeefcafef00dULL, 3, {-1, -1, 39, -1, -1, -1, -1, -1, -1, -1, -1, -1}, 0XD151E8138746A276ULL},
+    {0xdeadbeefcafef00dULL, 3, {-1, 44, 39, -1, -1, -1, -1, -1, -1, -1, -1, -1}, 0XDC0DB8685DB9AA0ULL},
     {0xdeadbeefcafef00dULL, 4, {19, 29, -1, -1, -1, 24, -1, -1, -1, 22, 28, -1}, 0X169209F1FCA3E7B1ULL},
-    {0xdeadbeefcafef00dULL, 5, {34, -1, -1, 36, -1, -1, -1, -1, -1, 37, -1, -1}, 0XC30DB5DF819A831EULL},
+    {0xdeadbeefcafef00dULL, 5, {34, -1, -1, 36, -1, -1, -1, -1, -1, 37, -1, -1}, 0X61452F9900E4FF33ULL},
+    {0xdeadbeefcafef00dULL, 6, {40, 41, -1, -1, -1, 45, -1, -1, -1, 42, -1, 46}, 0X785A90387D596B9CULL},
 };
 static const struct { uint64_t seed; int want[12]; uint64_t state; } GOLDEN_SMALL[] = {
     {0, {1, -1, 0, 2, -1, -1, -1, -1, -1, -1, -1, -1}, 0XDA4291D4BBEDB6FEULL},
@@ -51,12 +56,13 @@ static const struct { uint64_t seed; int want[12]; uint64_t state; } GOLDEN_SMAL
     {7, {2, 1, -1, -1, -1, -1, 0, -1, -1, -1, -1, -1}, 0XB4E8FF0139CD2B42ULL},
 };
 
-#define POOL_N 23
-static const int POOL[POOL_N] = {14, 4, 9, 29, 7, 5, 10, 19, 1, 30, 24, 20, 13, 41, 18, 23, 26, 2, 21, 8, 15, 31, 22};   /* the biomes some character is in */
-#define N_CHARS 40
+#define POOL_N 29
+static const int POOL[POOL_N] = {14, 4, 9, 29, 7, 5, 10, 19, 1, 30, 24, 20, 13, 41, 18, 23, 26, 2, 21, 8, 15, 31, 22, 17, 6, 11, 12, 28, 16};   /* the biomes some character is in */
+#define N_CHARS 47
 static const int BIOME_OF[N_CHARS] = {-1, 14, 4, 9, 29, 7, 5, 10, 19, 1, 30, -1, -1, 24, 20, 13, 41,
                                       20, 29, 18, 24, 23, 14, 21, 8, 19, 30, 14, 14, 23, 26, 1, 41, 2,
-                                      15, 30, 8, 22, 5, 25};
+                                      15, 30, 8, 22, 5, 25,
+                                      17, 22, 6, 11, 12, 28, 16};
 
 static int same(const cc_jojo_state *a, const cc_jojo_state *b) { return a->rng_state == b->rng_state && a->used == b->used && a->fights == b->fights; }
 
@@ -102,9 +108,9 @@ static void test_table(void)
             }
         }
     }
-    CHECK_EQ(pool, 37u);       /* the Pillar Men are not in a biome pool */
+    CHECK_EQ(pool, 44u);       /* the Pillar Men are not in a biome pool */
     CHECK_EQ(passive, 3u);     /* Pucci, DIO and Kars */
-    CHECK_EQ(members, 197u);   /* Koichi lost Arcanine (lorenzo 2026-11-22); Tooru's six; Okuyasu's six */
+    CHECK_EQ(members, 228u);   /* Koichi lost Arcanine (lorenzo 2026-11-22); Tooru's six; Okuyasu's six; the fifth batch's 31 (4+4+4+5+4+5+5) */
     CHECK_EQ(more, 1u);        /* Ghiaccio's Snowy Forest */
     CHECK_EQ(doubles, 1u);     /* Prosciutto & Pesci */
     const int gh = cc_jojo_find("ghiaccio"), pp = cc_jojo_find("prosciutto");
@@ -115,6 +121,19 @@ static void test_table(void)
     CHECK_EQ(cc_jojo_find("okuyasu"), 39);
     CHECK(cc_jojo_in_biome(&cc_jojo_chars[39], 25) && cc_jojo_chars[39].n_members == 6);   /* Okuyasu: Space, six members */
     CHECK_EQ(cc_jojo_find("jodio"), 36);
+    CHECK_EQ(cc_jojo_find("hermes"), 40);
+    CHECK_EQ(cc_jojo_find("gappy"), 46);
+    {   /* natures (lorenzo 2026-11-29): only Speedwagon's Obstagoon names one, Adamant (Nature 3, stored + 1); every other member keeps the ordinary one */
+        unsigned named = 0;
+        for (unsigned i = 0; i < cc_jojo_count; i++)
+            for (unsigned m = 0; m < cc_jojo_chars[i].n_members; m++) {
+                CHECK(cc_jojo_chars[i].member[m].nature <= 25);
+                named += cc_jojo_chars[i].member[m].nature != 0;
+            }
+        CHECK_EQ(named, 1u);
+        const int sw = cc_jojo_find("speedwagon");
+        CHECK(sw >= 0 && cc_jojo_chars[sw].member[2].species == 862 && cc_jojo_chars[sw].member[2].nature == 4);
+    }
     CHECK_EQ(cc_jojo_find("jonathan"), 37);
     if (gh >= 0) {
         CHECK(cc_jojo_in_biome(&cc_jojo_chars[gh], 15) && cc_jojo_in_biome(&cc_jojo_chars[gh], 31));   /* Ice Cave and Snowy Forest */
@@ -204,9 +223,9 @@ static void test_rules(void)
         total += dealt;
         if (dealt > 2) runs_over_two++;
     }
-    /* with 60 eligible waves over the 20 pool biomes a run deals about 15 characters (an independent Python copy of this loop on tools/golden_jojo.py's roll: 15.18 with the 23 pool biomes of the third batch); the old cap of 2 is gone */
+    /* with 60 eligible waves over the 20 pool biomes a run deals about 15 characters (an independent Python copy of this loop on tools/golden_jojo.py's roll: 15.18 with the 23 pool biomes of the third batch, 16.02 (64094 in all) with the 29 of the fifth); the old cap of 2 is gone */
     CHECK(runs_over_two > 3950);
-    CHECK(total > 4000ul * 14 && total < 4000ul * 16);
+    CHECK(total > 4000ul * 15 && total < 4000ul * 17);
 
     /* the chance: a fresh state and one eligible wave in a biome with a character deals one about 30% of the time */
     unsigned deal = 0;
@@ -222,8 +241,9 @@ static void test_rules(void)
     cc_jojo_start(&s, 99);
     before = s;
     CHECK_EQ(cc_jojo_roll(&s, 0), CC_JOJO_NONE);        /* Town: no character */
-    CHECK_EQ(cc_jojo_roll(&s, 11), CC_JOJO_NONE);       /* Mountain: nobody (Space was empty until Okuyasu; the Pillar Men are in no pool) */
-    CHECK_EQ(cc_jojo_roll(&s, 12), CC_JOJO_NONE);       /* Badlands: nobody */
+    CHECK_EQ(cc_jojo_roll(&s, 40), CC_JOJO_NONE);       /* Island: nobody (Space was empty until Okuyasu, Mountain and Badlands until Narciso and
+                                                           Mountain Tim; the Pillar Men are in no pool) */
+    CHECK_EQ(cc_jojo_roll(&s, 0), CC_JOJO_NONE);        /* Town: nobody */
     CHECK_EQ(cc_jojo_roll(&s, 3), CC_JOJO_NONE);        /* Tall Grass: nobody */
     CHECK_EQ(cc_jojo_roll(&s, -1), CC_JOJO_NONE);
     CHECK(same(&s, &before));

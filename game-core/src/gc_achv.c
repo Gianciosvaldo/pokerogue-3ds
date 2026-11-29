@@ -37,12 +37,12 @@ const gc_achv_def gc_achv_defs[GC_ACHV_COUNT] = {
     {"Battle Tendency", "Defeat Joseph, Caesar, Kars, Wamuu, Esidisi and Stroheim.", J, V(GC_VOUCHER_PLUS, 1)},
     {"Stardust Crusaders", "Defeat Jotaro, DIO, Polnareff, Kakyoin, Avdol, Vanilla Ice, Hol Horse, Iggy and D'Arby (at his game or in a fight).", J, V(GC_VOUCHER_PLUS, 1)},
     {"Diamond Is Unbreakable", "Defeat Koichi, Kira, Josuke, Rohan, Shigechi and Okuyasu.", J, V(GC_VOUCHER_REGULAR, 2)},
-    {"Golden Wind", "Defeat Diavolo, Mista, Risotto, Giorno, Bruno, Abbacchio, Narancia, Ghiaccio and Prosciutto & Pesci.", J, V(GC_VOUCHER_PLUS, 1)},
-    {"Stone Ocean", "Defeat Jolyne, Pucci and Weather Report.", J, V(GC_VOUCHER_REGULAR, 2)},
-    {"Steel Ball Run", "Defeat Valentine, Gyro, Johnny, Sandman and Diego.", J, V(GC_VOUCHER_REGULAR, 2)},
+    {"Golden Wind", "Defeat Diavolo, Mista, Risotto, Giorno, Bruno, Abbacchio, Narancia, Ghiaccio, Prosciutto & Pesci and Trish.", J, V(GC_VOUCHER_PLUS, 1)},
+    {"Stone Ocean", "Defeat Jolyne, Pucci, Weather Report, Hermes, F.F. and Anasui.", J, V(GC_VOUCHER_REGULAR, 2)},
+    {"Steel Ball Run", "Defeat Valentine, Gyro, Johnny, Sandman, Diego and Mountain Tim.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Five Faces", "Defeat 5 different challengers.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Ten Faces", "Defeat 10 different challengers.", J, V(GC_VOUCHER_PLUS, 1)},
-    {"Every Face", "Defeat all 40 different challengers.", J, SHINY(2)},
+    {"Every Face", "Defeat all 47 different challengers.", J, SHINY(2)},
     {"Hat Trick", "Defeat 3 challengers in one run.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Hundred Duels", "Win 100 challenger battles.", J, EGG(3)},
     {"Untouched", "Defeat a challenger without any of your Pokemon fainting.", J, V(GC_VOUCHER_PLUS, 1)},
@@ -196,9 +196,26 @@ const gc_achv_def gc_achv_defs[GC_ACHV_COUNT] = {
     /* 166..: the fourth batch (lorenzo 2026-11-23), after Jobin's two: "Defeat X" then "Flawless X" in table order (GC_ACHV_JOJO4_FIRST) */
     {"Not as Dumb as He Looks", "Defeat Okuyasu Nijimura.", J, V(GC_VOUCHER_REGULAR, 1)},
     {"He Couldn't Erase a Single Thing", "Defeat Okuyasu Nijimura without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
-    /* 168: the JoJolion Part set (lorenzo 2026-11-23: Tooru, Jobin and Josuke "Gappy" Higashikata; Gappy is not ported yet, so the set holds the two that
-     * are). Jobin counts when he is beaten at either of his two, like D'Arby. Name and reward follow the other Part sets; they are the author's. */
-    {"JoJolion", "Defeat Tooru, and beat Jobin in the beetle duel or in a fight.", J, V(GC_VOUCHER_PLUS, 1)},
+    /* 168: the JoJolion Part set (lorenzo 2026-11-23: Tooru, Jobin and Josuke "Gappy" Higashikata; Gappy joined with the fifth batch, 2026-11-29).
+     * Jobin counts when he is beaten at either of his two, like D'Arby. Name and reward follow the other Part sets; they are the author's. */
+    {"JoJolion", "Defeat Tooru and Gappy, and beat Jobin in the beetle duel or in a fight.", J, V(GC_VOUCHER_PLUS, 1)},
+    /* 169..182: the fifth batch (lorenzo 2026-11-29, his titles), "Defeat X" then "Flawless X" in table order (GC_ACHV_JOJO5_FIRST) */
+    {"Double or Nothing", "Defeat Hermes Costello.", J, V(GC_VOUCHER_REGULAR, 1)},
+    {"Undivided Victory", "Defeat Hermes Costello without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
+    {"Speedwagon Withdraws Coolly", "Defeat Robert E. O. Speedwagon.", J, V(GC_VOUCHER_REGULAR, 1)},
+    {"Even Speedwagon Is Afraid!", "Defeat Robert E. O. Speedwagon without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
+    {"Colony Collapse", "Defeat F.F.", J, V(GC_VOUCHER_REGULAR, 1)},
+    {"Not a Drop Spilled", "Defeat F.F. without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
+    {"Diving Too Deep", "Defeat Narciso Anasui.", J, V(GC_VOUCHER_REGULAR, 1)},
+    {"Unbreakable Surface", "Defeat Narciso Anasui without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
+    {"End of the Rope", "Defeat Mountain Tim.", J, V(GC_VOUCHER_REGULAR, 1)},
+    {"Oh! Lonesome Victor", "Defeat Mountain Tim without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
+    {"Wannabe No More", "Defeat Trish Una.", J, V(GC_VOUCHER_REGULAR, 1)},
+    {"Too Tough to Soften", "Defeat Trish Una without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
+    {"Equivalent Exchange", "Defeat Josuke \"Gappy\" Higashikata.", J, V(GC_VOUCHER_REGULAR, 1)},
+    {"Go Beyond Perfection", "Defeat Josuke \"Gappy\" Higashikata without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
+    /* 183: the Phantom Blood Part set (lorenzo 2026-11-29: Jonathan and Speedwagon); the reward is the one of the other two-to-three-member sets */
+    {"Phantom Blood", "Defeat Jonathan and Speedwagon.", J, V(GC_VOUCHER_REGULAR, 2)},
 };
 #undef J
 #undef RUN
@@ -270,11 +287,13 @@ static const uint64_t SET_P3 = JB(GC_JOJO_JOTARO) | JB(GC_JOJO_DIO) | JB(GC_JOJO
                                JB(GC_JOJO_VANILLAICE) | JB(GC_JOJO_HOLHORSE) | JB(GC_JOJO_IGGY);
 static const uint64_t SET_P4 = JB(GC_JOJO_KOICHI) | JB(GC_JOJO_KIRA) | JB(GC_JOJO_JOSUKE) | JB(GC_JOJO_ROHAN) | JB(GC_JOJO_SHIGECHI) | JB(GC_JOJO_OKUYASU);
 static const uint64_t SET_P5 = JB(GC_JOJO_DIAVOLO) | JB(GC_JOJO_MISTA) | JB(GC_JOJO_RISOTTO) | JB(GC_JOJO_GIORNO) | JB(GC_JOJO_BRUNO) |
-                               JB(GC_JOJO_ABBACCHIO) | JB(GC_JOJO_NARANCIA) | JB(GC_JOJO_GHIACCIO) | JB(GC_JOJO_PROSCIUTTO);
-static const uint64_t SET_P6 = JB(GC_JOJO_JOLYNE) | JB(GC_JOJO_PUCCI) | JB(GC_JOJO_WEATHER);
-static const uint64_t SET_P7 = JB(GC_JOJO_VALENTINE) | JB(GC_JOJO_GYRO) | JB(GC_JOJO_JOHNNY) | JB(GC_JOJO_SANDMAN) | JB(GC_JOJO_DIEGO);
+                               JB(GC_JOJO_ABBACCHIO) | JB(GC_JOJO_NARANCIA) | JB(GC_JOJO_GHIACCIO) | JB(GC_JOJO_PROSCIUTTO) | JB(GC_JOJO_TRISH);
+static const uint64_t SET_P6 = JB(GC_JOJO_JOLYNE) | JB(GC_JOJO_PUCCI) | JB(GC_JOJO_WEATHER) | JB(GC_JOJO_HERMES) | JB(GC_JOJO_FF) | JB(GC_JOJO_NARCISO);
+static const uint64_t SET_P7 = JB(GC_JOJO_VALENTINE) | JB(GC_JOJO_GYRO) | JB(GC_JOJO_JOHNNY) | JB(GC_JOJO_SANDMAN) | JB(GC_JOJO_DIEGO) | JB(GC_JOJO_MOUNTAINTIM);
 /* JoJolion: Tooru is a challenger; Jobin and D'Arby are encounters, so they are one extra member each of their Part's set (see set_progress). */
-static const uint64_t SET_P8 = JB(GC_JOJO_TOORU);
+static const uint64_t SET_P8 = JB(GC_JOJO_TOORU) | JB(GC_JOJO_GAPPY);
+/* Phantom Blood (lorenzo 2026-11-29) */
+static const uint64_t SET_P1 = JB(GC_JOJO_JONATHAN) | JB(GC_JOJO_SPEEDWAGON);
 
 /* ---- the list: by Part, a title above each (lorenzo, 2026-11-23) ---- */
 
@@ -315,10 +334,10 @@ static void put(int *n, bool *placed, int id, int section)
  * Jobin are encounters of their Parts), then its sets. Then the counts and feats of every Part, then the other groups, each in id order. */
 static void build_order(void)
 {
-    const uint64_t members[GC_SECTION_PART9 + 1] = {JB(GC_JOJO_JONATHAN), SET_P2, SET_P3, SET_P4, SET_P5, SET_P6, SET_P7, SET_P8, JB(GC_JOJO_JODIO)};
+    const uint64_t members[GC_SECTION_PART9 + 1] = {SET_P1, SET_P2, SET_P3, SET_P4, SET_P5, SET_P6, SET_P7, SET_P8, JB(GC_JOJO_JODIO)};
     static const int16_t extras[GC_SECTION_PART9 + 1][2] = {{-1, -1}, {-1, -1}, {GC_ACHV_DARBY, GC_ACHV_DARBY_REMATCH}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1},
                                                             {GC_ACHV_JOBIN, GC_ACHV_JOBIN_PUNISH}, {-1, -1}};
-    static const int16_t sets[GC_SECTION_PART9 + 1][2] = {{-1, -1}, {17, 18}, {19, -1}, {20, -1}, {21, -1}, {22, -1}, {23, -1}, {GC_ACHV_JOJOLION, -1}, {-1, -1}};
+    static const int16_t sets[GC_SECTION_PART9 + 1][2] = {{GC_ACHV_PHANTOM_BLOOD, -1}, {17, 18}, {19, -1}, {20, -1}, {21, -1}, {22, -1}, {23, -1}, {GC_ACHV_JOJOLION, -1}, {-1, -1}};
     bool placed[GC_ACHV_COUNT] = {false};
     int n = 0;
     for (int part = GC_SECTION_PART1; part <= GC_SECTION_PART9; part++) {
@@ -572,6 +591,7 @@ bool gc_achv_progress_of(const gc_system *sys, int id, uint32_t *have, uint32_t 
     case 21: h = (uint32_t)popcount64(jb & SET_P5); n = (uint32_t)popcount64(SET_P5); break;
     case 22: h = (uint32_t)popcount64(jb & SET_P6); n = (uint32_t)popcount64(SET_P6); break;
     case 23: h = (uint32_t)popcount64(jb & SET_P7); n = (uint32_t)popcount64(SET_P7); break;
+    case GC_ACHV_PHANTOM_BLOOD: h = (uint32_t)popcount64(jb & SET_P1); n = (uint32_t)popcount64(SET_P1); break;
     case GC_ACHV_JOJOLION: h = (uint32_t)popcount64(jb & SET_P8) + jobin_beaten(a); n = (uint32_t)popcount64(SET_P8) + 1; break;   /* Jobin is the second */
     case 24: h = (uint32_t)popcount64(jb); n = 5; break;
     case 25: h = (uint32_t)popcount64(jb); n = 10; break;
