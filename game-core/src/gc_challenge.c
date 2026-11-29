@@ -26,8 +26,11 @@
  *                    POKEMON_IN_BATTLE (isAllowedInChallenge): battle-core's pr_challenge_allowed / pr_allowed_in_battle, read from
  *                    bt->challenge_type (gc_challenge_to_battle) by every isActive/isAllowedInBattle site, TurnInitPhase's switch
  *                    (pr_run_turn_init_challenge), the party screens, the rewards' allowed_in_challenge and the win's ribbons
- * Not ported yet (a run that sets one is refused by gc_run_set_challenges): SINGLE_GENERATION (its in-battle rule is already in
- * pr_challenge_allowed; its fixed battles are not), MOVESET_RANDOMIZER.
+ *   SINGLE_GENERATION STARTER_CHOICE (run-core), STARTER_SELECT_MODIFY's genders (Ralts, Snorunt), POKEMON_IN_BATTLE (pr_challenge_allowed
+ *                    on bt->challenge_generation) and FIXED_BATTLES: the generation's evil team, Elite Four and Champion (run-core's
+ *                    pr_run_new_battle), with the randSeedItem draws getFixedBattle makes on the scene's RNG at newBattle, at the
+ *                    VictoryPhase of 182 and 186 and at the SelectBiomePhase of 190 without the party heal (gc_phases.c)
+ * Not ported yet (a run that sets one is refused by gc_run_set_challenges): MOVESET_RANDOMIZER.
  *
  * Checked against the pinned upstream by tests/challenge-starters.producer.test.ts (tools/challengestartersdiff.sh). */
 #include "internal.h"
@@ -56,7 +59,8 @@ int gc_challenge_max(int challenge)
 uint32_t gc_challenge_played_mask(void)
 {
     return (1u << CHALLENGES_FRESH_START) | (1u << CHALLENGES_INVERSE_BATTLE) | (1u << CHALLENGES_FLIP_STAT) | (1u << CHALLENGES_PASSIVES)
-           | (1u << CHALLENGES_LIMITED_CATCH) | (1u << CHALLENGES_LIMITED_SUPPORT) | (1u << CHALLENGES_HARDCORE) | (1u << CHALLENGES_SINGLE_TYPE);
+           | (1u << CHALLENGES_LIMITED_CATCH) | (1u << CHALLENGES_LIMITED_SUPPORT) | (1u << CHALLENGES_HARDCORE) | (1u << CHALLENGES_SINGLE_TYPE)
+           | (1u << CHALLENGES_SINGLE_GENERATION);
 }
 
 bool gc_challenge_set_valid(const gc_challenge_set *set, const char **why)

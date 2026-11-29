@@ -437,12 +437,11 @@ static int party_index(const pr_pokemon *p) { for (int i = 0; i < run.n_party; i
 static void single_type(void)
 {
     const char *why = NULL;
-    /* the admission: Single Type is played, Single Generation not yet (PR 4b); the values reach the battle */
+    /* the admission: Single Type is played; the values reach the battle */
     new_run(GAME_MODES_CHALLENGE);
-    gc_challenge_set fire = only(CHALLENGES_SINGLE_TYPE, POKEMON_TYPE_FIRE + 1), gen = only(CHALLENGES_SINGLE_GENERATION, 1);
+    gc_challenge_set fire = only(CHALLENGES_SINGLE_TYPE, POKEMON_TYPE_FIRE + 1);
     CHECK(gc_run_set_challenges(&run, &fire, &why) && !gc_challenges_unplayed(&run));
     CHECK(run.bt.challenge_type == POKEMON_TYPE_FIRE + 1 && (run.bt.challenge_flags & (1u << CHALLENGES_SINGLE_TYPE)) && run.bt.challenge_generation == 0);
-    CHECK(!gc_run_set_challenges(&run, &gen, &why) && !strcmp(why, "a challenge that is not ported yet"));
 
     /* the party rule (checkStarterValidForChallenge): Flying. Pidgey is valid, Charmander only through Charizard (soft), Bulbasaur not at all.
      * A party of soft-valid members alone is invalidParty */
@@ -522,6 +521,142 @@ static void single_type(void)
     CHECK(sys.dex[SPECIES_ID_TORCHIC].ribbon_flags == (GC_RIBBON_CLASSIC | (GC_RIBBON_MONO_NORMAL << POKEMON_TYPE_FIRE)));
 }
 
+/* ---------------------------------------------------------------- Single Generation (PR 4b) */
+/* a run of `set` (Classic when NULL) that gc_new_battle takes to `wave`, the evil team's rolls pinned (gender roll 1: not female, no double) */
+static void sg_wave(const gc_challenge_set *set, int wave, int gender_roll)
+{
+    const char *why = NULL;
+    new_run(set ? GAME_MODES_CHALLENGE : GAME_MODES_CLASSIC);
+    if (set) CHECK(gc_run_set_challenges(&run, set, &why));
+    gc_starter st = bulbasaur();
+    st.moves[0] = MOVE_ID_TACKLE;
+    gc_mon_new_player(&run, &run.party[0], &st, 100);
+    run.party_order[0] = 0;
+    run.n_party = 1;
+    run.n_items = 0;
+    run.biome = BIOME_ID_TOWN;
+    run.battle_type = BATTLE_TYPE_WILD;
+    gc_items_to_battle(&run);
+    gc_rq_reset(&gc_int(&run)->rq);
+    run.wave = wave - 1;
+    run.in_battle = true;
+    gc_int(&run)->evil_roll_pinned = true;
+    gc_int(&run)->evil_roll[0] = (uint8_t)gender_roll;
+    gc_int(&run)->evil_roll[1] = 1;
+    gc_new_battle(&run);
+    CHECK(run.wave == wave && run.battle_type == BATTLE_TYPE_TRAINER);
+}
+static gc_challenge_set gen_set(int g) { return only(CHALLENGES_SINGLE_GENERATION, g); }
+static bool sg_is(int g, int wave, int a, int b) { gc_challenge_set s = gen_set(g); sg_wave(&s, wave, 1); return run.trainer_type == a || run.trainer_type == b; }
+
+/* `n` draws of randSeedItem over two (Phaser RND.pick) on a copy of r */
+static pr_rng picks(pr_rng r, int n) { for (int i = 0; i < n; i++) pr_rng_integer_in_range(&r, 0, 1); return r; }
+static bool same_rng(const pr_rng *a, const pr_rng *b) { return !memcmp(a, b, sizeof *a); }
+
+static void single_gen(void)
+{
+    const char *why = NULL;
+    /* admitted: the value reaches run-core and the battle, and the run counts as played */
+    new_run(GAME_MODES_CHALLENGE);
+    gc_challenge_set g1 = gen_set(1), randomizer = only(CHALLENGES_MOVESET_RANDOMIZER, 1);
+    CHECK(gc_run_set_challenges(&run, &g1, &why) && !gc_challenges_unplayed(&run));
+    CHECK(run.run.challenge_generation == 1 && run.bt.challenge_generation == 1 && (run.bt.challenge_flags & (1u << CHALLENGES_SINGLE_GENERATION)));
+    CHECK(!gc_run_set_challenges(&run, &randomizer, &why) && !strcmp(why, "a challenge that is not ported yet"));
+
+    /* applyFixedBattle: the generation's evil team (every fight of a run is the same team) */
+    CHECK(sg_is(1, 35, TRAINER_TYPE_ROCKET_GRUNT, -1) && sg_is(1, 62, TRAINER_TYPE_ROCKET_GRUNT, -1) && sg_is(1, 112, TRAINER_TYPE_ROCKET_GRUNT, -1));
+    CHECK(sg_is(1, 66, TRAINER_TYPE_PETREL, -1) && sg_is(1, 114, TRAINER_TYPE_PROTON, -1));
+    CHECK(sg_is(1, 164, TRAINER_TYPE_ARCHER, TRAINER_TYPE_ARIANA));
+    CHECK(sg_is(1, 115, TRAINER_TYPE_ROCKET_BOSS_GIOVANNI_1, -1) && sg_is(2, 165, TRAINER_TYPE_ROCKET_BOSS_GIOVANNI_2, -1));
+    CHECK(sg_is(3, 35, TRAINER_TYPE_MAGMA_GRUNT, TRAINER_TYPE_AQUA_GRUNT) && sg_is(3, 115, TRAINER_TYPE_MAXIE, TRAINER_TYPE_ARCHIE));
+    CHECK(sg_is(4, 66, TRAINER_TYPE_JUPITER, TRAINER_TYPE_MARS) || sg_is(4, 66, TRAINER_TYPE_SATURN, -1));
+    CHECK(sg_is(5, 114, TRAINER_TYPE_ZINZOLIN, -1) && sg_is(6, 164, TRAINER_TYPE_XEROSIC, -1) && sg_is(7, 165, TRAINER_TYPE_LUSAMINE_2, TRAINER_TYPE_GUZMA_2));
+    CHECK(sg_is(8, 115, TRAINER_TYPE_ROSE, -1) && sg_is(9, 35, TRAINER_TYPE_STAR_GRUNT, -1) && sg_is(9, 165, TRAINER_TYPE_PENNY_2, -1));
+    /* the Elite Four and the Champion of the generation */
+    CHECK(sg_is(4, 182, TRAINER_TYPE_AARON, -1) && sg_is(4, 184, TRAINER_TYPE_BERTHA, -1) && sg_is(4, 186, TRAINER_TYPE_FLINT, -1));
+    CHECK(sg_is(4, 188, TRAINER_TYPE_LUCIAN, -1) && sg_is(4, 190, TRAINER_TYPE_CYNTHIA, -1) && sg_is(1, 184, TRAINER_TYPE_BRUNO, -1));
+    CHECK(sg_is(7, 182, TRAINER_TYPE_HALA, TRAINER_TYPE_MOLAYNE) && sg_is(8, 186, TRAINER_TYPE_BEA_ELITE, TRAINER_TYPE_ALLISTER_ELITE));
+    CHECK(sg_is(9, 190, TRAINER_TYPE_GEETA, TRAINER_TYPE_NEMONA) && sg_is(9, 188, TRAINER_TYPE_HASSEL, -1));
+    /* a boss rolls a gender under Single Generation (getRandomTrainerFunc(list, true)), never in Classic */
+    gc_challenge_set g8 = gen_set(8);
+    sg_wave(&g8, 115, 0);
+    CHECK(run.trainer_type == TRAINER_TYPE_ROSE && run.trainer_variant == TRAINER_VARIANT_FEMALE);
+    sg_wave(&g8, 115, 1);
+    CHECK(run.trainer_type == TRAINER_TYPE_ROSE && run.trainer_variant == TRAINER_VARIANT_DEFAULT);   /* the roll is the caller's, 1 = not female */
+    sg_wave(NULL, 115, 0);
+    CHECK(run.trainer_variant == TRAINER_VARIANT_DEFAULT);
+    /* value 0 (Challenge Mode without it) and Classic keep the Classic trainers: the same run seed gives the same one */
+    gc_challenge_set g0 = gen_set(0);
+    sg_wave(NULL, 182, 1);
+    const int classic_e4 = run.trainer_type;
+    sg_wave(&g0, 182, 1);
+    CHECK(run.trainer_type == classic_e4);
+
+    /* newBattle's getFixedBattle: the Champion list's six randSeedItem draws on the scene's RNG, before anything else of the battle (a fixed
+     * trainer battle draws nothing more on it in run-core), at 182 two, at 184 none; Classic none */
+    const int waves[3] = {190, 182, 184}, draws[3] = {6, 2, 0};
+    for (int k = 0; k < 3; k++) {
+        for (int g = 0; g <= 9; g += 9) {
+            gc_challenge_set s = gen_set(g ? g : 1);
+            sg_wave(g ? &s : NULL, waves[k], 1);
+            pr_run copy = run.run;
+            pr_run_reset_seed(&copy, waves[k]);
+            const pr_rng expect = picks(copy.rng, g ? draws[k] : 0);
+            pr_new_battle_ctx ctx;
+            memset(&ctx, 0, sizeof ctx);
+            ctx.enable_fixed_rivals = ctx.enable_gym_e4 = ctx.enable_evil_grunts = ctx.enable_evil_bosses = true;
+            pr_new_battle nb;
+            CHECK(pr_run_new_battle(&copy, waves[k], &ctx, &nb) == 0 && same_rng(&copy.rng, &expect));
+        }
+    }
+
+    /* VictoryPhase at the last Pokemon of the Elite Four: getFixedBattle again (182 two draws, 186 one, 184 none), once per battle, on the battle's RNG */
+    const int vwaves[4] = {182, 186, 184, 190}, vdraws[4] = {2, 1, 0, 0};   /* 190: its wave ends in 0, no SelectModifierPhase there */
+    for (int k = 0; k < 4; k++) {
+        gc_challenge_set s = gen_set(3);
+        sg_wave(&s, vwaves[k], 1);
+        for (int i = 0; i < run.n_enemy; i++) run.enemy[i].b.hp = 0;
+        pr_rng_integer_in_range(&run.bt.rng, 0, 1);   /* the battle's RNG has moved on from the run's copy */
+        const pr_rng before = run.bt.rng;
+        gc_rphase v = gc_rp(RP_VICTORY, -1, 0, 0);
+        CHECK(gc_phase_start(&run, &v));
+        pr_rng expect = picks(before, vdraws[k]);
+        CHECK(same_rng(&run.bt.rng, &expect));
+        CHECK(gc_phase_start(&run, &v) && same_rng(&run.bt.rng, &expect));   /* the double KO's second VictoryPhase */
+    }
+    /* not before the last one is down, and not in Classic */
+    sg_wave(NULL, 182, 1);
+    for (int i = 0; i < run.n_enemy; i++) run.enemy[i].b.hp = 0;
+    pr_rng before = run.bt.rng;
+    gc_rphase v = gc_rp(RP_VICTORY, -1, 0, 0);
+    CHECK(gc_phase_start(&run, &v) && same_rng(&run.bt.rng, &before));
+    gc_challenge_set s7 = gen_set(7);
+    sg_wave(&s7, 182, 1);
+    before = run.bt.rng;
+    CHECK(gc_phase_start(&run, &v) && same_rng(&run.bt.rng, &before));
+
+    /* SelectBiomePhase after the Champion without the party heal (Limited Support 1): getFixedBattle(190), six draws; with the heal none */
+    for (int ls = 1; ls <= 2; ls++) {
+        gc_challenge_set s = gen_set(2);
+        s.value[CHALLENGES_LIMITED_SUPPORT] = (uint8_t)ls;
+        sg_wave(&s, 190, 1);
+        run.in_battle = false;
+        gc_rq_reset(&gc_int(&run)->rq);
+        run.screen.kind = GC_SCREEN_BIOME;
+        run.screen.n_biomes = 1;
+        run.screen.biomes[0] = BIOME_ID_PLAINS;
+        before = run.run.rng;
+        gc_rphase b = gc_rp(RP_SELECT_BIOME, 0, 0, 0);
+        gc_choice c;
+        memset(&c, 0, sizeof c);
+        c.kind = GC_CH_BIOME;
+        bool ok = false;
+        CHECK(gc_phase_choose(&run, &b, &c, &why, &ok) && ok);
+        pr_rng expect = picks(before, ls == 1 ? 6 : 0);
+        CHECK(same_rng(&run.run.rng, &expect));
+    }
+}
+
 int main(void)
 {
     admission();
@@ -532,6 +667,7 @@ int main(void)
     save();
     run_rules();
     single_type();
+    single_gen();
     printf("Challenge host: %d checks passed\n", checks);
     return 0;
 }

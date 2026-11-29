@@ -93,8 +93,30 @@ int main(void) {
   CHECK(seen("[challenges:title]") && seen("[challenges:freshStart.name]") && seen("[challenges:freshStart.value.0]"), "title, row and its value are drawn");
   CHECK(seen("[challenges:noneSelected]") && !seen("[common:start]"), "None Selected until a challenge has a value");
 
-  /* Mono Type (PR 4a): the first row (Single Generation, before it upstream, is not played yet); its value is a type icon, UNKNOWN at 0,
-   * and its description is descDefault at 0, desc with the type's name after */
+  /* Single Generation (PR 4b): the first row, upstream's order; getValue is settings:off at 0, starterSelectUiHandler:gen<v> after, and
+   * getDescription descDefault at 0, desc with gen = singleGeneration.gen.<v> after */
+  CHECK(strstr(drawn, "singleGeneration.name") && strstr(drawn, "singleGeneration.name") < strstr(drawn, "singleType.name"), "Single Generation first");
+  CHECK(seen("[settings:off]") && seen("[challenges:singleGeneration.descDefault]") && !seen("singleGeneration.value"), "value 0: Off");
+  g_screen->input(g_screen, BTN_RIGHT);
+  draw();
+  CHECK(seen("[starterSelectUiHandler:gen1]") && seen("[challenges:singleGeneration.desc gen=[challenges:singleGeneration.gen.1]]") && seen("[common:start]"),
+        "value 1: Generation I");
+  for (int v = 1; v < 9; v++) g_screen->input(g_screen, BTN_RIGHT);
+  draw();
+  CHECK(seen("[starterSelectUiHandler:gen9]") && seen("[challenges:singleGeneration.desc gen=[challenges:singleGeneration.gen.9]]"), "value 9, the last");
+  CHECK(!g_screen->input(g_screen, BTN_RIGHT) || seen("[starterSelectUiHandler:gen9]"), "Right stops at 9");
+  for (int v = 0; v < 9; v++) g_screen->input(g_screen, BTN_LEFT);
+  draw();
+  CHECK(seen("[settings:off]") && seen("[challenges:noneSelected]"), "back to Off");
+  /* the nine challenges played so far fit one window: all rows drawn, the cursor on the row it is on */
+  CHECK(seen("[challenges:hardcore.name]") && seen("[challenges:passives.name]") && !seen("movesetRandomizer"), "every played row, no Moveset Randomizer");
+  const float first_row = cursor_y;
+  g_screen->input(g_screen, BTN_DOWN);   /* Mono Type */
+  draw();
+  CHECK(cursor_y == first_row + 15, "15 px rows with nine challenges (%g)", cursor_y - first_row);
+
+  /* Mono Type (PR 4a): after Single Generation; its value is a type icon, UNKNOWN at 0, and its description is descDefault at 0, desc with
+   * the type's name after */
   CHECK(strstr(drawn, "singleType.name") && strstr(drawn, "singleType.name") < strstr(drawn, "freshStart.name"), "Mono Type before Fresh Start");
   CHECK(seen("<images/types:unknown>") && !seen("singleType.value"), "value 0: the unknown type icon, no text");
   CHECK(seen("[challenges:singleType.descDefault]"), "value 0: the default description");
@@ -137,7 +159,8 @@ int main(void) {
   CHECK(seen("[challenges:passives.value.2]") && seen("[challenges:passives.desc.2]"), "Passives goes to All");
   g_screen->input(g_screen, BTN_LEFT);
   g_screen->input(g_screen, BTN_LEFT);
-  g_screen->input(g_screen, BTN_DOWN);   /* wraps to Mono Type */
+  g_screen->input(g_screen, BTN_DOWN);   /* wraps to Single Generation */
+  g_screen->input(g_screen, BTN_DOWN);   /* Mono Type */
   g_screen->input(g_screen, BTN_DOWN);   /* back to Fresh Start */
   draw();
   CHECK(seen("[challenges:freshStart.desc.0]") && seen("[challenges:noneSelected]"), "back on Fresh Start, nothing chosen");
@@ -177,10 +200,10 @@ int main(void) {
   CHECK(seen("[challenges:freshStart.value.2]") && seen("[common:start]"), "the last choice is shown again");
 
   /* touch: a tap on the row steps the value (wraps to 0 after the last), a tap on Start starts, a tap outside does nothing */
-  CHECK(g_screen->touch(g_screen, 160, 56), "a tap on the row");
+  CHECK(g_screen->touch(g_screen, 160, 60), "a tap on Fresh Start's row");
   draw();
   CHECK(seen("[challenges:freshStart.value.0]") && seen("[challenges:noneSelected]"), "after the last value a tap turns it off");
-  CHECK(g_screen->touch(g_screen, 160, 56), "tap again");
+  CHECK(g_screen->touch(g_screen, 160, 60), "tap again");
   draw();
   CHECK(seen("[challenges:freshStart.value.1]"), "and on");
   const int starts = n_start;
@@ -197,7 +220,7 @@ int main(void) {
   CHECK(strstr(drawn, "flipStat.name") < strstr(drawn, "limitedCatch.name") && strstr(drawn, "limitedCatch.name") < strstr(drawn, "limitedSupport.name") &&
         strstr(drawn, "limitedSupport.name") < strstr(drawn, "hardcore.name") && strstr(drawn, "hardcore.name") < strstr(drawn, "passives.name"),
         "in upstream's order");
-  for (int i = 0; i < 5; i++) g_screen->input(g_screen, BTN_DOWN);   /* Mono Type, Fresh Start, Inverse, Flip, Limited Catch, Limited Support */
+  for (int i = 0; i < 6; i++) g_screen->input(g_screen, BTN_DOWN);   /* Single Generation, Mono Type, Fresh Start, Inverse, Flip, Limited Catch, Limited Support */
   for (int v = 0; v <= 3; v++) {
     char want[64];
     draw();

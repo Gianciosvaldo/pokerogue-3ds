@@ -32,7 +32,7 @@ plant() {
   echo "$NAME ($TEST): exit $st"
   total=$((total + 1)); [ "$st" = "$WANT" ] || fails=$((fails + 1))
 }
-plant played-mask-moveset-randomizer gc_challenge.c 's/| (1u << CHALLENGES_SINGLE_TYPE);/| (1u << CHALLENGES_SINGLE_TYPE) | (1u << CHALLENGES_MOVESET_RANDOMIZER);/'
+plant played-mask-moveset-randomizer gc_challenge.c 's/| (1u << CHALLENGES_SINGLE_GENERATION);/| (1u << CHALLENGES_SINGLE_GENERATION) | (1u << CHALLENGES_MOVESET_RANDOMIZER);/'
 plant battle-rules-not-on-the-run-battle gc_challenge.c 's/    gc_challenge_to_battle(run, \&run->bt);/    (void)0;/'
 plant nuzlocke-without-hardcore gc_challenge.c 's/v\[CHALLENGES_LIMITED_CATCH\] \&\& v\[CHALLENGES_HARDCORE\]) f |= GC_RIBBON_NUZLOCKE/v[CHALLENGES_LIMITED_CATCH]) f |= GC_RIBBON_NUZLOCKE/'
 plant nuzlocke-without-fresh gc_challenge.c 's/v\[CHALLENGES_FRESH_START\] \&\& v\[CHALLENGES_LIMITED_CATCH\] \&\& v\[CHALLENGES_HARDCORE\]) f |= GC_RIBBON_NUZLOCKE/v[CHALLENGES_LIMITED_CATCH] \&\& v[CHALLENGES_HARDCORE]) f |= GC_RIBBON_NUZLOCKE/'
@@ -46,7 +46,7 @@ plant party-never-valid gc_challenge.c 's/        any_valid |= valid;/        an
 # Limited Support and Hardcore in the run's phases (PR 3)
 plant support-value-not-synced gc_challenge.c 's/r->challenge_limited_support = set->value\[CHALLENGES_LIMITED_SUPPORT\];/r->challenge_limited_support = 0;/'
 plant no-heal-still-heals gc_phases.c 's/if (pr_run_get_party_heal_status(\&run->run)) gc_rq_unshift/if (1) gc_rq_unshift/'
-plant no-heal-no-screen gc_phases.c 's/else gc_rq_unshift(run, gc_rp(RP_SELECT_MODIFIER, 0, 0, 0));/else (void)0;/'
+plant no-heal-no-screen gc_phases.c 's/            gc_rq_unshift(run, gc_rp(RP_SELECT_MODIFIER, 0, 0, 0));/            (void)0;/'
 plant hardcore-heal-revives gc_phases.c 's/if (prevent_revive \&\& b->hp <= 0) continue;/if (0) continue;/'
 plant hardcore-heal-skips-the-living gc_phases.c 's/if (prevent_revive \&\& b->hp <= 0) continue;/if (prevent_revive) continue;/'
 # Limited Catch: the catch that does not join, the obtain that does, AttemptCapturePhase's text, Teleporting Hijinks' exception
@@ -58,7 +58,7 @@ plant catch-first-wave-off gc_challenge.c 's/return gc_int((gc_run \*)run)->me_t
 plant teleport-no-catch-flag gc_teleport.c 's/    gc_int(run)->me_teleport_catch = true;.*$/    (void)0;/' mystery_teleport_test 134
 plant teleport-flag-not-cleared gc_encounter.c 's/    in->me_teleport_catch = false;/    (void)0;/' mystery_teleport_test 134
 # Single Type (PR 4a): the admission, the party rule's soft step, isAllowedInChallenge, TurnInitPhase's switch, the party screens' refusal, ribbons
-plant single-type-unplayed gc_challenge.c 's/ | (1u << CHALLENGES_HARDCORE) | (1u << CHALLENGES_SINGLE_TYPE);/ | (1u << CHALLENGES_HARDCORE);/'
+plant single-type-unplayed gc_challenge.c 's/ | (1u << CHALLENGES_HARDCORE) | (1u << CHALLENGES_SINGLE_TYPE)$/ | (1u << CHALLENGES_HARDCORE)/'
 plant type-not-on-the-battle gc_challenge.c 's/bt->challenge_type = challenge ? run->run.challenge_type : 0;/bt->challenge_type = 0;/'
 plant party-soft-alone-ok gc_challenge.c 's/    if (!any_valid) { \*why = "starterSelectUiHandler:invalidParty"; return false; }/    (void)any_valid;/'
 plant soft-no-item-forms gc_challenge.c 's/if (r->species == species \&\& choice_valid(set, species, r->to)) return true;/(void)r;/'
@@ -73,5 +73,16 @@ plant switch-refusal-no-energy gc_phases.c 's/: barred ? "partyUiHandler:cantBeU
 plant switch-takes-the-barred gc_battle.c 's/if (k < 0 || k >= run->n_party || run->party\[k\].b.on_field || !gc_mon_allowed(run, \&run->party\[k\])) {/if (k < 0 || k >= run->n_party || run->party[k].b.on_field || run->party[k].b.hp <= 0) {/'
 plant ribbons-for-the-barred gc_classic.c 's/if(!pr_challenge_allowed(\&run->bt,/if(0\&\&!pr_challenge_allowed(\&run->bt,/'
 plant switch-screen-offers-the-barred gc_battle.c 's/s->pick_ok\[i\] = gc_mon_allowed(run, \&run->party\[i\]) \&\& !run->party\[i\].b.on_field \&\& \&run->party\[i\].b != leaving;/s->pick_ok[i] = run->party[i].b.hp > 0 \&\& !run->party[i].b.on_field \&\& \&run->party[i].b != leaving;/'
+# Single Generation (PR 4b): the admission and getFixedBattle's draws at VictoryPhase and SelectBiomePhase; the trainers themselves are
+# tools/evilplant.sh's (run-core:newbattle.c), which the host test checks too
+plant sg-not-played gc_challenge.c 's/           | (1u << CHALLENGES_SINGLE_GENERATION);/           ;/'
+plant sg-victory-no-draws gc_phases.c 's/        pr_reward_fixed_battle_settings(\&run->run, wave, false, \&unused);/        (void)unused;/'
+plant sg-victory-each-time gc_phases.c 's/    gc_int(run)->victory_queued = true;/    (void)0;/'
+plant sg-victory-before-the-last gc_phases.c 's/    for (int i = 0; i < run->n_enemy; i++) if (run->enemy\[i\].b.hp > 0) return;/    (void)0;/'
+plant sg-victory-stale-rng gc_phases.c 's/        run->run.rng = bt->rng;$/        (void)0;/'
+plant sg-victory-rng-not-back gc_phases.c 's/        bt->rng = run->run.rng;$/        (void)0;/'
+plant sg-victory-on-x0 gc_phases.c 's/if ((endless || !pr_run_is_wave_final(mode, wave)) \&\& wave % 10) {/if (endless || !pr_run_is_wave_final(mode, wave)) {/'
+plant sg-biome-no-draws gc_phases.c 's/            pr_reward_fixed_battle_settings(\&run->run, run->wave, true, \&unused);/            (void)unused;/'
+plant sg-boss-no-roll gc_encounter.c 's/|| wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_BOSS_1 || wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_BOSS_2) {/) {/'
 echo "challenge host plants: $total run, $fails not caught"
 [ "$fails" = 0 ]

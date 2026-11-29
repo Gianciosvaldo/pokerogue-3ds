@@ -336,5 +336,100 @@ before this change (`berries win-callback-dropped`, five in `fofplant.sh`) were 
   (upstream's `isActive(true)`) was converted everywhere; sites upstream writes as `isFainted()` / `hp > 0` (Counter, Revival Blessing, ability
   `canApply` with bypassFaint, the enemy-only and custom JoJo sites) were left alone on purpose.
 * run-core still holds an unused `pr_run_challenge_capture_allowed` that has no upstream counterpart (from before part 3).
-* With Single Generation (part 4b) the window is 11 rows and no longer fits: the scrolling list comes with it.
+* With Single Generation (part 4b) the window is 11 rows and no longer fits: part 4b makes the rows 15 px and adds the scrolling.
 * Nothing here was run on a 3DS or in Azahar. No run-core edit in this part; one reward-core edit (above).
+
+# Challenge Mode, part 4b: Single Generation
+
+Single Generation (`SINGLE_GENERATION`) is now in `gc_challenge_played_mask`: the challenge screen lists it first, a run takes it, and a save
+that holds it loads. Its starter rules, its genders and its in-battle rule came before (parts 1 to 4a); this part ports its fixed battles.
+
+## What upstream does (8555c08, read and replayed)
+
+* **FIXED_BATTLES** (`SingleGenerationChallenge.applyFixedBattle`): the evil team's waves (35, 62, 64, 66, 112, 114, 115, 164, 165) take the
+  generation's grunts, admins and bosses, every one through `getRandomTrainerFunc(list, true)`: seedOffset 0 (so a group's member is a plain
+  `randSeedItem`, and an admin can repeat across the three fights), a random gender for all of them (bosses too, unlike Classic), and a grunt
+  with a double variant rolls it. All under `setSeedOffsetWave(EVIL_GRUNT_1)` (wave 35 sets none: the same value). The Elite Four (182..188) and
+  the Champion (190) are `new Trainer(list[value - 1], DEFAULT)`; their lists hold `randSeedItem([a, b])` calls that the array literal evaluates
+  on the scene's RNG every time the hook runs, whatever the generation (182: two, 186: one, 190: six). Bosses keep Classic's reward tiers.
+* The hook only takes over waves `classicFixedBattles` already has, so it never makes a wave fixed. `isFixedBattle(wave)` checks
+  `Object.hasOwn(battleConfig, wave)` first and so never runs the hook at those waves; `getFixedBattle(wave)` always does. It is called by
+  newBattle (after `resetSeed`, before the trainer), by `VictoryPhase` when it pushes the `SelectModifierPhase` (a wave not ending in 0), and by
+  `SelectBiomePhase` when the party heal is off (Limited Support). So a Single Generation run draws at the newBattle and the victory of 182 and
+  186, at the newBattle of 190, and at 190's biome select without the heal.
+
+## Where it is ported
+
+| rule | file |
+|---|---|
+| the evil team's lists and choice, the boss gender | `run-core/src/newbattle.c` (`sg_evil`, `sg_choice`, in `pr_run_new_battle`) |
+| the Elite Four / Champion lists and their draws at newBattle | `run-core/src/newbattle.c` (`sg_e4`, `pr_run_single_gen_e4_trainer`) |
+| no longer flagged as unported | `run-core/src/wave.c` (`pr_run_is_fixed_battle`) |
+| the boss's gender roll (115, 165) | `game-core/src/gc_encounter.c` (the hash that stands in for `Math.random` now covers the bosses) |
+| VictoryPhase's and SelectBiomePhase's `getFixedBattle` draws | `game-core/src/gc_phases.c` (`victory`, `set_next_biome`), through reward-core's `pr_reward_fixed_battle_settings` |
+| the challenge screen's row | `game/source/challenge_screen.c`: `settings:off` / `starterSelectUiHandler:gen<v>`, `singleGeneration.desc` with `gen` |
+| the scrolling list | `game/source/challenge_model.c` (`chm_move`, `scroll`, `CHM_VISIBLE` 9 = `MAX_ROWS_TO_DISPLAY`) |
+
+run-core edits (disclosed): `newbattle.c`, `wave.c`, `include/pr/run.h`.
+
+**Bug found and fixed on the way (every challenge, not only this one):** the scratch battle that computes a constructor's stats
+(`gc_movegen.c` `ctx_init`) had the game mode but not the challenge flags. In Challenge Mode battle-core then noted the flags as unknown, the
+moveset generator refused, and every trainer's Pokemon in a Challenge run got the stand-in moveset instead of upstream's. It now takes
+`gc_challenge_to_battle`. The challenge differentials before this one never compared a Challenge run's trainer movesets, which is how it got
+through. **Not fixed (a gap):** a Challenge run's wild Pokemon stay on the stand-in moveset: no differential validates them and
+`wild_movesets_host_test` case 13 pins that refusal, so `generate_moveset` now refuses them explicitly. `gc_moveset.c` and `gc_fungames.c` have
+the same missing flags and were left alone for the same reason.
+
+## Differential
+
+`tools/evildiff.sh` (the evil teams, waves 5, 35, 62, 64, 66, 112, 114, 115, 164, 165) and the same with `DIFF_MODE=gym` (gym leaders and the
+Elite Four / Champion at 182..190) now take `DIFF_SINGLE_GEN=1`: two cases in three are a Challenge Mode game, with a random Single Generation
+value 1..9 (one in ten with 0); half of the Generation-3 candidates at the admin waves are forced to 3 so that both members of the Hoenn pairs
+appear. A `G` line says the mode and value, an `S` line is one draw of the scene's RNG after `isFixedBattle`, `getFixedBattle` and the trainer, which
+`pr_run_new_battle` must leave in the same state (this is what compares the Elite Four / Champion lists' `randSeedItem` draws). The comparator
+`tests/gym_e4_diff_test.c` compares the trainer, its variant, double or single, the levels and every member's constructor state, ability,
+gender, form, boss segments, friendship, Tera type and moves.
+
+`BUILD=/tmp/gcb tools/evildiff.sh <upstream> 600 <seed>` (plain, then `DIFF_SINGLE_GEN=1`, then `DIFF_MODE=gym DIFF_SINGLE_GEN=1`):
+
+| seed | evil Classic | evil Single Gen (Challenge cases / draws) | gym Single Gen (Challenge cases / draws) |
+|---|---|---|---|
+| 777 | 0 | 0 (394 / 600) | 0 (408 / 302) |
+| 9001 | 0 | 0 (393 / 600) | 0 (402 / 318) |
+| 4242 | 0 | 0 (394 / 600) | 0 (385 / 320) |
+| 31337 | 0 | 0 (407 / 600) | 0 (418 / 321) |
+
+Numbers are TOTAL mismatches; all 12 runs: 0 mismatches, 600 cases each. The gen/wave pairs reached in one seed: 78 of 90 (evil) and 42 of 45 (E4).
+
+## Plants
+
+`tools/evilplant.sh <evil + gym Single Gen trace>` (`EVIL_PLANT_FROM=sg-off`): 15 plants caught (wrong generation, wrong list, group and entry choice, no
+gender roll, per-wave seed, no constructor, E4 ignored / wrong member / wrong pick / draws only for the chosen / draws on a copy of the RNG, boss
+without the roll, moveset flags not passed). `tools/challengehostplant.sh`: 47 plants, 0 not caught, 9 of them new (the played mask, the
+victory draws: none, every time, before the last, stale RNG, not written back, on a wave ending in 0; the biome draws; the boss roll). Two plants
+were found uncaught on the first run and fixed: the Hoenn pair choice (the producer rarely reached it) and the boss roll (the host test pinned the
+roll to the value the plant left). One more, the grunt-only test of the double roll, is equivalent (no admin or boss config has a double variant,
+measured on `pr_trainers`) and is documented in `evilplant.sh`.
+
+## Host test
+
+`tests/challenge_host_test.c` `single_gen()`: the admission; every generation's evil team and Elite Four / Champion trainers through
+`gc_new_battle`; the boss gender roll (Classic: never female); Classic and value 0 unchanged; newBattle's draws (190: 6, 182: 2, 184: 0); the
+VictoryPhase draws (182: 2, 186: 1, 184: 0, none at 190 or before the last Pokemon is down, once for a double KO); the SelectBiomePhase draws
+(190 without the heal: 6, with it: 0). `game/tests/challenge_screen_test.c` and `challenge_model_test.c`: the Single Generation row and texts, 15 px rows with
+nine challenges, and the scroll over an 11-row list.
+
+## CI replica
+
+63 of 63 steps pass locally (`ci-local.sh`, the workflow's test job), including `game-core` tests and `wild_movesets_host_test`.
+
+## Gaps
+
+* **Rewards of fixed battles.** game-core never applies a fixed battle's `customModifierRewardSettings` (the rivals' and the evil bosses' guaranteed
+  tiers), in any mode. The Single Generation hook's draws are made (through reward-core's `pr_reward_fixed_battle_settings`) but the settings it returns are
+  not used. reward-core has the rows; wiring them into the reward screen is its own change.
+* Wild Pokemon of a Challenge run keep the stand-in moveset (above).
+* The draws at VictoryPhase and SelectBiomePhase are checked against my reading of upstream (`victory-phase.ts`, `select-biome-phase.ts`), not
+  replayed: the producer's `S` line covers newBattle only.
+* The scroll is a model test only: with nine challenges played today no list is long enough to scroll on screen, and the 15 px rows were not looked at on a 3DS.
+* Nothing here was run on a 3DS or in Azahar.

@@ -10,9 +10,17 @@
  * getRandomTrainerFunc rolls an evil team's gender and a grunt's double variant with randInt, which is
  * Math.random upstream: not seeded. The producer feeds it two known values and writes them in an "R" line before
  * the case ("R <gender roll 0..1> <double roll 0..2>"), so that the C side can be given the same rolls.
+ *
+ * DIFF_SINGLE_GEN=1: Challenge Mode with Single Generation (SingleGenerationChallenge.applyFixedBattle). Two cases in three are a Challenge
+ * game with a random Single Generation value (1..9, or 0 in one of ten of them: Challenge Mode without the hook), the third stays Classic; a
+ * "G <mode> <value>" line before the case says which. A fixed case also writes "S <draw>" after its trainer: one integerInRange(0, 999999999)
+ * of the scene's RNG at that point (state saved and restored), so that the draws getFixedBattle made on it (the Elite Four and Champion
+ * lists' randSeedItem calls) are compared, and isFixedBattle(wave) runs first as newBattle runs it.
  */
 import { activeOverrides } from "#app/overrides";
 import { allBiomes } from "#data/data-lists";
+import { getGameMode } from "#app/game-mode";
+import { Challenges } from "#enums/challenges";
 import { GameModes } from "#enums/game-modes";
 import { MoveId } from "#enums/move-id";
 import { SpeciesId } from "#enums/species-id";
@@ -29,6 +37,7 @@ it("evil team producer", async () => {
   // DIFF_MODE=gym: run-core's selection instead (the Elite Four / Champion fixed fights and the gym leaders from the biome's boss pool, at the
   // gym waves of either offset)
   const GYM = process.env.DIFF_MODE === "gym";
+  const SINGLE_GEN = process.env.DIFF_SINGLE_GEN === "1";
   const gymNormal = [20, 50, 80, 110, 140, 170];
   const gymOffset = [30, 60, 90, 120, 150, 180];
   const e4Waves = [182, 184, 186, 188, 190];
@@ -37,6 +46,8 @@ it("evil team producer", async () => {
   await game.classicMode.startBattle(SpeciesId.BULBASAUR);
   const scene = game.scene as any;
   const battle = scene.currentBattle as any;
+  const classicMode = scene.gameMode;
+  const challengeMode: any = getGameMode(GameModes.CHALLENGE);
 
   for (const [k, v] of [
     ["ENEMY_LEVEL_OVERRIDE", 0], ["ENEMY_SPECIES_OVERRIDE", null], ["ENEMY_FUSION_OVERRIDE", false],
@@ -115,6 +126,16 @@ it("evil team producer", async () => {
     battle.waveIndex = wave - 1;
     battle.enemyParty = [];
 
+    if (SINGLE_GEN) {
+      const challenge = rnd(3) !== 0;
+      let gen = challenge && rnd(10) !== 0 ? 1 + rnd(9) : 0;
+      // the admin fights of Generation 3 pick a member of a Hoenn pair: half of the cases at those waves are made that
+      if (challenge && gen && [66, 114, 164].includes(wave) && rnd(2) === 0) gen = 3;
+      challengeMode.setChallengeValue(Challenges.SINGLE_GENERATION, gen);
+      scene.gameMode = challenge ? challengeMode : classicMode;
+      lines.push(`G ${challenge ? GameModes.CHALLENGE : GameModes.CLASSIC} ${gen}`);
+    }
+
     scene.resetSeed(wave);
     let trainer: any;
     // randInt is Math.random: hand getRandomTrainerFunc two known values (gender, then the grunts' double roll)
@@ -124,6 +145,7 @@ it("evil team producer", async () => {
     Math.random = () => (calls++ === 0 ? u1 : calls === 2 ? u2 : real());
     try {
       if (fixed) {
+        if (!scene.gameMode.isFixedBattle(wave)) throw new Error("not a fixed wave: " + wave);
         const cfg: any = scene.gameMode.getFixedBattle(wave);
         if (!cfg) throw new Error("missing fixed config for " + wave);
         scene.executeWithSeedOffset(() => { trainer = cfg.getTrainer(); }, (cfg.seedOffsetWaveIndex || wave) << 8);
@@ -134,6 +156,11 @@ it("evil team producer", async () => {
       Math.random = real;
     }
     lines.push(`R ${Math.floor(u1 * 2)} ${Math.floor(u2 * 3)}`);
+    if (SINGLE_GEN && fixed) {
+      const state = Phaser.Math.RND.state();
+      lines.push(`S ${Phaser.Math.RND.integerInRange(0, 999999999)}`);
+      Phaser.Math.RND.state(state);
+    }
 
     const template = trainer.getPartyTemplate();
     trainer.getPartyTemplate = () => template;

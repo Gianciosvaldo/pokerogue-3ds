@@ -659,6 +659,9 @@ static bool ctx_init(mg_ctx *c, const gc_run *run, const gc_mon *m, const gc_mon
 {
     memset(c, 0, sizeof *c);
     c->bt.game_mode = run->run.mode;
+    /* the challenges the constructor's calculateStats and hasPassive read (Flip Stat, Passives): without them a Challenge Mode battle's
+     * flags are unknown, battle-core notes that, and every trainer's moveset fell back to the stand-in */
+    gc_challenge_to_battle(run, &c->bt);
     c->bt.wave_index = run->wave;
     c->bt.weather = run->bt.weather;
     c->bt.terrain = run->bt.terrain;
@@ -744,6 +747,10 @@ static bool generate_moveset(gc_run *run, pr_rng *rng, gc_mon *m, const gc_mon *
     if (gc_challenges_unplayed(run)) return false;
     /* a player's Pokemon is not a battle trainer's: these guards do not apply to it (its pools are made a trainer's below, in c.trainer) */
     const bool trainer = !player && (m->b.has_trainer || m->trainer_slot || m->b.trainer_slot);
+    /* a Challenge run's wild Pokemon are not validated (no differential; wild_movesets_host_test case 13 pins the refusal). Before the challenge
+     * flags reached this file's scratch battle, battle-core's unknown-flags note made every Challenge generation refuse; trainers are validated
+     * now (tools/evildiff.sh with DIFF_SINGLE_GEN=1), so the wild refusal is kept here explicitly */
+    if (!trainer && !player && run->run.mode == GAME_MODES_CHALLENGE) return false;
     if (trainer && plain_grunt(run->trainer_type)
         && (run->trainer_variant < TRAINER_VARIANT_DEFAULT || run->trainer_variant > TRAINER_VARIANT_DOUBLE
             || run->double_battle != (run->trainer_variant == TRAINER_VARIANT_DOUBLE))) return false;

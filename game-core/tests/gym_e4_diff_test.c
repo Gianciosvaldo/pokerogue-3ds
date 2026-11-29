@@ -11,6 +11,11 @@
  * (and, once ported, the admins and bosses). Upstream rolls a grunt's gender and double variant with Math.random, so the producer writes them in an
  * "R <gender roll> <double roll>" line before the case and they are pinned in the run (evil_roll_pinned) instead of drawn.
  *
+ * A trace made with DIFF_SINGLE_GEN=1 has a "G <game mode> <Single Generation value>" line before each case: the run is that mode with that value
+ * (SingleGenerationChallenge.applyFixedBattle: the generation's evil team, Elite Four and Champion), and a fixed case's "S <draw>" line is the
+ * scene's RNG after newBattle's isFixedBattle and getFixedBattle and the trainer: run-core's pr_run_new_battle on a copy of the run must leave
+ * its RNG where the same draw gives the same number (the Elite Four and Champion lists' randSeedItem calls).
+ *
  * usage: gym_e4_diff_test <cases file> */
 #define _POSIX_C_SOURCE 200809L
 #include "../src/internal.h"
@@ -21,6 +26,7 @@
 static gc_run run;
 static gc_system sys;
 static int roll_gender, roll_double;
+static int case_mode = GAME_MODES_CLASSIC, case_gen, probe_expected = -1, challenge_cases, probes_checked;
 static bool case_ok = true, case_admin_or_boss;
 static int mismatches, members, school_forms, post_checked, declined;
 
@@ -35,9 +41,14 @@ static long num(char **save) { return strtol(tok(save), NULL, 10); }
 /* a run at the end of wave - 1 with a party of three, so that gc_new_battle starts `wave` */
 static void start(const char *seed, int wave, int biome, bool offset_gym, int wave_cycle_offset, int trainer_id, int secret_id)
 {
-    gc_run_new(&run, GAME_MODES_CLASSIC, seed, 7);
+    gc_run_new(&run, case_mode, seed, 7);
     gc_system_init_defaults(&sys);
     run.sys = &sys;
+    memset(&run.challenges, 0, sizeof run.challenges);
+    if (case_mode == GAME_MODES_CHALLENGE) {
+        run.challenges.value[CHALLENGES_SINGLE_GENERATION] = (uint8_t)case_gen;
+        gc_challenge_sync(&run);
+    }
     pr_seed_from_ascii(&run.run.seed, seed);
     run.run.offset_gym = offset_gym;
     run.wave_cycle_offset = wave_cycle_offset;
@@ -107,7 +118,12 @@ int main(int argc, char **argv)
         if (!t || t[0] == '#') continue;
 
         if (strcmp(t, "P")) flush_pending();
-        if (!strcmp(t, "R")) {
+        if (!strcmp(t, "G")) {
+            case_mode = (int)num(&save);
+            case_gen = (int)num(&save);
+        } else if (!strcmp(t, "S")) {
+            probe_expected = (int)num(&save);
+        } else if (!strcmp(t, "R")) {
             roll_gender = (int)num(&save);
             roll_double = (int)num(&save);
         } else if (!strcmp(t, "T")) {
@@ -141,6 +157,27 @@ int main(int argc, char **argv)
             for (int i = 0; i < nlevels && i < PR_MAX_PARTY_TEMPLATE; i++) exp_levels[i] = (int)num(&save);
 
             start(seed, wave, biome, offset_gym, wave_cycle_offset, trainer_id, secret_id);
+            if (case_mode == GAME_MODES_CHALLENGE) challenge_cases++;
+            bool probe_ok = true;
+            if (probe_expected >= 0) {
+                /* newBattle up to the trainer, on a copy: the scene's RNG then gives the producer's draw */
+                pr_run copy = run.run;
+                pr_new_battle_ctx pc;
+                memset(&pc, 0, sizeof pc);
+                pc.biome = biome;
+                pc.enable_fixed_rivals = pc.enable_gym_e4 = pc.enable_evil_grunts = pc.enable_evil_bosses = true;
+                pc.evil_gender_roll = roll_gender;
+                pc.evil_double_roll = roll_double;
+                pr_new_battle nb;
+                const int rc = pr_run_new_battle(&copy, wave, &pc, &nb);
+                const int got = rc < 0 ? -1 : pr_rng_integer_in_range(&copy.rng, 0, 999999999);
+                probe_ok = got == probe_expected;
+                probes_checked++;
+                if (!probe_ok && mismatches < 20)
+                    printf("MISMATCH line %d: wave %d mode %d gen %d: the RNG after newBattle draws %d, upstream %d\n", line_no, wave, case_mode, case_gen, got,
+                           probe_expected);
+                probe_expected = -1;
+            }
             gc_int(&run)->evil_roll_pinned = true;
             gc_int(&run)->evil_roll[0] = (uint8_t)roll_gender;
             gc_int(&run)->evil_roll[1] = (uint8_t)roll_double;
@@ -149,7 +186,7 @@ int main(int argc, char **argv)
             case_admin_or_boss = true;
             if (fixed) fixed_fights++; else gyms++;
 
-            case_ok = run.battle_type == BATTLE_TYPE_TRAINER && run.trainer_type == exp_type && run.trainer_variant == exp_variant
+            case_ok = probe_ok && run.battle_type == BATTLE_TYPE_TRAINER && run.trainer_type == exp_type && run.trainer_variant == exp_variant
                 && run.double_battle == exp_double && run.n_enemy == nlevels && run.wave == wave;
             /* none of the stand-ins game-core falls back to: a fixed battle or a trainer config run-core could not make. The one stand-in left is the
              * held items of the trainers whose config has a genModifiersFunc (Red, Steven, Wallace and Kieran among the Champions): run-core's item
@@ -252,6 +289,7 @@ int main(int argc, char **argv)
            cases, gyms, fixed_fights, matched, members, stand_ins, no_items, school_forms, mismatches);
     printf("%d members whose constructor moveset the generator declines kept the stand-in moveset (none expected: Keldeo of the Elite Four and Champions is generated too)\n", declined);
     printf("%d members compared after their postProcess (ability slot, gender, form, boss segments, friendship, moves)\n", post_checked);
+    printf("%d cases in Challenge Mode (Single Generation), %d RNG draws after newBattle compared\n", challenge_cases, probes_checked);
     printf("TOTAL %d cases, %d mismatches\n", cases, mismatches);
     return mismatches || !cases ? 1 : 0;
 }

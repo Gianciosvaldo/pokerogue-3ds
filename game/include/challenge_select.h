@@ -1,8 +1,9 @@
 /*
  * challenge_select: Challenge Mode's challenge screen (upstream's ChallengesSelectUiHandler, SelectChallengePhase), shown after the slot list and
- * before the starter select. The rows are the challenges game-core plays so far (gc_challenge_played_mask: only Fresh Start for now; each
- * later challenge's PR adds its row), each with its values; Left and Right change the value of the row under the cursor (no wrap, as upstream's
- * increaseValue / decreaseValue stop at the ends), Up and Down move over the rows (wrapping). A starts, as upstream's does, once one challenge
+ * before the starter select. The rows are the challenges game-core plays so far (gc_challenge_played_mask; each later challenge's PR adds
+ * its row), each with its values; Left and Right change the value of the row under the cursor (no wrap, as upstream's increaseValue /
+ * decreaseValue stop at the ends), Up and Down move over the rows (wrapping). At most CHM_VISIBLE rows are shown (upstream's
+ * MAX_ROWS_TO_DISPLAY): the list scrolls one row at a time to keep the cursor's row in view, and a wrap shows the other end. A starts, as upstream's does, once one challenge
  * has a value above 0 (until then the Start label reads "None Selected" and A is an error); B goes back. A tap on a row steps its value
  * (back to 0 after the last), a tap on Start starts.
  *
@@ -24,12 +25,17 @@ typedef struct {
   int rows[GC_CHALLENGE_COUNT];  /* the challenge ids shown, in upstream's order */
   int n;                         /* how many */
   int cursor;                    /* 0..n-1: the challenge under the cursor */
+  int scroll;                    /* the first row shown (upstream's scrollCursor) */
 } chm_model;
+
+#define CHM_VISIBLE 9   /* MAX_ROWS_TO_DISPLAY */
 
 /* The rows for the challenges game-core plays, starting from `initial` (NULL: all off). Values game-core would refuse are reset to 0. */
 void chm_init(chm_model* m, const gc_challenge_set* initial);
-/* Up / Down: one row, wrapping */
+/* Up / Down: one row, wrapping; the list scrolls to keep it in view (upstream's setCursor / setScrollCursor pairs) */
 void chm_move(chm_model* m, int dir);
+/* how many rows are shown: min(n, CHM_VISIBLE) */
+int chm_visible(const chm_model* m);
 /* Left / Right on a challenge's row: its value one step (no wrap). True when it changed. */
 bool chm_change(chm_model* m, int dir);
 /* A tap on a row: its value one step up, back to 0 after the last */

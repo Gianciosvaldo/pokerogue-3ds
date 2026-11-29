@@ -777,6 +777,7 @@ void gc_new_battle(gc_run *run)
     gc_ai_reset(run);
     in->reroll_count = 0;
     in->battle_won = false;
+    in->victory_queued = false;
     run->me_battle = run->me_catch_allowed = false;
     in->custom_trainer_name[0] = 0;
     in->custom_team_on = false;
@@ -812,7 +813,10 @@ void gc_new_battle(gc_run *run)
     if (wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_GRUNT_1 || wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_GRUNT_2
         || wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_GRUNT_3 || wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_GRUNT_4
         || wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_ADMIN_1 || wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_ADMIN_2
-        || wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_ADMIN_3) {   /* an admin's gender is the first roll too; only a grunt reads the second */
+        || wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_ADMIN_3
+        || wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_BOSS_1 || wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_BOSS_2) {
+        /* an admin's gender is the first roll too (and, under Single Generation, a boss's: getRandomTrainerFunc(list, true)); only a grunt
+         * reads the second */
         uint32_t h = 2166136261u ^ (uint32_t)wave;   /* FNV-1a over the seed's code units */
         for (size_t i = 0; i < run->run.seed.len; i++) h = (h ^ run->run.seed.u[i]) * 16777619u;
         h ^= h >> 15; h *= 0x2c1b3c6du; h ^= h >> 12;
