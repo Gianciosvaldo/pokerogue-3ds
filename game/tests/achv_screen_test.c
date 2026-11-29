@@ -106,6 +106,16 @@ static bool has_text(int screen, const char* needle) {
 static void press(ui_button b) { g_top->input(g_top, b); }
 /* the achievement the list shows at a position (gc_achv_order) */
 static const gc_achv_def* D(int pos) { return &gc_achv_defs[gc_achv_order(pos)]; }
+/* the position of an achievement in the list, and the cursor walked there from the first one with single steps */
+static int pos_of(int id) {
+  for (int p = 0; p < GC_ACHV_COUNT; p++)
+    if (gc_achv_order(p) == id) return p;
+  return -1;
+}
+static void goto_id(int id) {
+  for (int i = 0; i < GC_ACHV_COUNT + 3; i++) press(BTN_UP);
+  for (int i = 0; i < pos_of(id); i++) press(BTN_DOWN);
+}
 
 int main(void) {
   gc_system_init_defaults(&S);
@@ -156,24 +166,26 @@ int main(void) {
   draw(1);
   CHECK(has_text(1, "Done"), "a finished one");
   CHECK(has_text(1, "2/3") == false, "the Pillar Men set is not on the first page");
-  for (int i = 0; i < 2 * GC_JOJO_COUNT; i++) press(BTN_DOWN);   /* past the 34 "Defeat X" and the 34 "Flawless X": the Pillar Men set is the first of the other JoJo ones */
+  goto_id(17);   /* the Pillar Men set: where it sits in the list is gc_achv_order's business, the screen has to show it wherever that is */
   draw(0);
-  CHECK(has_text(0, gc_achv_defs[17].name), "the Pillar Men set follows the 68 character ones");
+  CHECK(has_text(0, gc_achv_defs[17].name), "the Pillar Men set is reachable");
   draw(1);
   CHECK(has_text(1, "2/3"), "the Pillar Men set has 2 of 3");
   CHECK(has_text(1, four_of), "four finished (Kars, Wamuu, Untouched and Flawless Kars: Kars fell with nobody fainted)");
   draw(0);
   CHECK(has_text(0, "Progress: 2/3"), "the top screen says the progress of a counting one");
-  for (int i = 0; i < 7; i++) press(BTN_DOWN);
+  goto_id(24);
   draw(1);
   CHECK(has_text(1, "2/5"), "Five Faces has 2 of 5");
 
   /* a tap on a row points at it; a tap on the hint leaves */
+  /* we came down one step at a time to position P, so the page shows P-6..P and the third row is P-4 */
+  const int tapped_pos = pos_of(24) - 4;
   const int before = n_select;
   CHECK(g_top->touch(g_top, 100, 30 + 4 + 2 * 26 + 5), "a tap on a row");
   CHECK(n_select > before, "a tap points at it");
   draw(0);
-  CHECK(has_text(0, gc_achv_defs[20].name), "the tapped row (the third of the page 18..24) is the highlighted one");
+  CHECK(has_text(0, D(tapped_pos)->name), "the tapped row (the third of the page that ends at the position we came down to) is the highlighted one");
   const unsigned snap = S.voucher_counts[0];
   CHECK(S.voucher_counts[0] == snap, "the screen changes nothing of the profile");
   CHECK(n_exit == 0, "not left yet");
