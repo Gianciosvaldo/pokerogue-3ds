@@ -191,9 +191,16 @@ static int gen_tm(pr_reward_ctx *ctx, int tier)
     int n = 0;
     for (int p = 0; p < ctx->n_party; p++) {
         const pr_reward_mon *m = &ctx->party[p];
-        static uint16_t set[512];
+        static uint16_t set[PR_REWARD_MAX_TM_SET];
         int ns = 0;
-        for (int part = 0; part < 2; part++) {
+        /* applyChallenges(PLAYER_TM_COMPATIBILITY): the Moveset Randomizer's shuffled list is the caller's. Without it the challenge is unported */
+        if (ctx->tm_compat) {
+            ns = ctx->tm_compat(ctx->tm_compat_user, p, set, PR_REWARD_MAX_TM_SET);
+            if (ns < 0) { ctx->run->unported |= PR_REWARD_UNPORTED_OPTIONS; ns = 0; }
+        } else if (ctx->challenges & (1u << CHALLENGES_MOVESET_RANDOMIZER)) {
+            ctx->run->unported |= PR_REWARD_UNPORTED_CHALLENGE;
+        }
+        for (int part = 0; part < 2 && !ctx->tm_compat; part++) {
             if (part && m->fusion_species < 0) break;
             const int li = part ? tm_list(m->fusion_species, m->fusion_form) : tm_list(m->species, m->form);
             if (li < 0) { ctx->run->unported |= PR_RUN_UNDEFINED_UPSTREAM; continue; }
@@ -201,12 +208,10 @@ static int gen_tm(pr_reward_ctx *ctx, int tier)
             for (unsigned i = 0; i < l->n; i++) {
                 const int tm = pr_tm_pool[l->start + i];
                 if (list_has(set, ns, tm)) continue;
-                if (ns == 512) { ctx->run->unported |= PR_REWARD_UNPORTED_OPTIONS; break; }
+                if (ns == PR_REWARD_MAX_TM_SET) { ctx->run->unported |= PR_REWARD_UNPORTED_OPTIONS; break; }
                 set[ns++] = (uint16_t)tm;
             }
         }
-        /* applyChallenges(PLAYER_TM_COMPATIBILITY): the Moveset Randomizer shuffles the list (not ported) */
-        if (ctx->challenges & (1u << CHALLENGES_MOVESET_RANDOMIZER)) ctx->run->unported |= PR_REWARD_UNPORTED_CHALLENGE;
         for (int i = 0; i < ns; i++) {
             const int tm = set[i];
             if (list_has(m->base_moves, m->n_base_moves, tm) || list_has(m->level_moves, m->n_level_moves, tm)

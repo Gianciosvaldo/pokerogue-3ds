@@ -237,6 +237,13 @@ static void fill_mon(gc_run *run, gc_mon *m, pr_reward_mon *r)
     r->luck = m->luck;
 }
 
+/* applyChallenges(PLAYER_TM_COMPATIBILITY) for party member p (the party in its display order, as fill_mon walks it) */
+static int tm_compat(void *user, int p, uint16_t *out, int cap)
+{
+    const gc_run *run = user;
+    return gc_mon_compatible_tms(&run->party[run->party_order[p]], out, cap);
+}
+
 static bool caught(void *user, int species)
 {
     const gc_run *run = user;
@@ -284,6 +291,7 @@ static pr_reward_ctx *ctx_base(gc_run *run, bool count)
                                      | (pr_fusion_ability_enabled(&run->bt, ABILITY_ID_RKS_SYSTEM) ? 2 : 0));
     c->caught = caught;
     c->caught_user = run;
+    if (gc_moveset_randomizer_value()) { c->tm_compat = tm_compat; c->tm_compat_user = run; }
     /* globalScene.gameMode.challenges: what reward-core reads of them (Fresh Start's pool conditions, Flip Stat's stats, Hardcore's
      * revives). Only a Challenge Mode game has them */
     c->challenges = run->run.mode == GAME_MODES_CHALLENGE ? run->run.challenge_flags : 0;

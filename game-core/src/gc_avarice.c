@@ -128,6 +128,7 @@ static void fight(gc_run *run, const gc_item *items, int n_items)
     gc_mon_set_move(boss, 1, MOVE_ID_CRUNCH);
     gc_mon_set_move(boss, 2, MOVE_ID_BODY_PRESS);
     gc_mon_set_move(boss, 3, MOVE_ID_SLACK_OFF);
+    gc_me_randomize_moveset(boss);   /* ME_MOVESET_MODIFY: initBattleWithEnemyConfig applies the Moveset Randomizer to a config's moveSet */
     boss->b.me_post_summon = run->wave < 50 ? PR_ME_POST_AVARICE_LOW : PR_ME_POST_AVARICE_HIGH;
     gc_enemy_finish_party_items(run, items, n_items);
 

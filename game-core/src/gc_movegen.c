@@ -510,6 +510,8 @@ static bool sorted_has(const uint16_t *list, int n, int move)
 /* filterSupercededMoves(pool): a move goes when any move that supercedes it is in the pool as it stood before the filter */
 static void filter_superceded_extra(mg_pool *p, const mg_pool *a, const mg_pool *b)
 {
+    /* applyChallenges(AI_MOVE_GENERATION_SUPERCEDED_MAP): the Moveset Randomizer empties every move's list, so nothing is superceded */
+    if (gc_moveset_randomizer_value()) return;
     static bool del[MG_POOL_MAX];
     memset(del, 0, sizeof del);
     for (int i = 0; i < p->n; i++) {
@@ -547,6 +549,8 @@ static bool egg_pool(const mg_ctx *c, const mg_pool *level, mg_pool *egg)
 {
     egg->n = 0;
     if (!c->eggs_allowed || c->p.level < gc_mg_trainer_const.egg_level) return true;
+    /* applyChallenges(AI_MOVE_GENERATION_EGG_POOL): the Moveset Randomizer clears the pool getEggPoolForSpecies just filled (no draw comes from it) */
+    if (gc_moveset_randomizer_value()) return true;
     const bool exclude_rare = c->boss || c->p.level < gc_mg_trainer_const.rare_egg_level;
     double best = -INFINITY;   /* Math.max(...levelPool.values()) */
     for (int i = 0; i < level->n; i++) best = fmax(best, level->e[i].w);
@@ -589,8 +593,16 @@ static bool trainer_pools(mg_ctx *c, mg_pool *level)
         if (!species) return false;
         const int form = species->n_forms && c->p.form < species->n_forms ? c->p.form : 0;
         const pr_tm_list *list = &pr_tm_lists[pr_reward_forms[species->form_start + form].tms];
-        for (int k = 0; k < list->n; k++) {
-            const int move = pr_tm_pool[list->start + k];
+        /* applyChallenges(ENEMY_TM_COMPATIBILITY): the Moveset Randomizer replaces species.getTms(formKey) with as many of its shuffled global TM list */
+        static uint16_t shuffled[PR_REWARD_MAX_TM_SET];
+        const bool randomized = gc_moveset_randomizer_value() != 0;
+        int n_tms = (int)list->n;
+        if (randomized) {
+            if (n_tms > PR_REWARD_MAX_TM_SET) return false;
+            n_tms = gc_moveset_randomizer_tms(c->p.species, n_tms, shuffled);
+        }
+        for (int k = 0; k < n_tms; k++) {
+            const int move = randomized ? shuffled[k] : pr_tm_pool[list->start + k];
             if (move >= pr_tm_tier_count || move >= PR_MOVE_COUNT) return false;
             if (sorted_has(gc_mg_tm_forbidden, gc_mg_tm_forbidden_count, move)
                 || pool_find(level, move) >= 0 || pool_find(&egg, move) >= 0 || pool_find(&tm, move) >= 0) continue;
@@ -747,10 +759,16 @@ static bool generate_moveset(gc_run *run, pr_rng *rng, gc_mon *m, const gc_mon *
     if (gc_challenges_unplayed(run)) return false;
     /* a player's Pokemon is not a battle trainer's: these guards do not apply to it (its pools are made a trainer's below, in c.trainer) */
     const bool trainer = !player && (m->b.has_trainer || m->trainer_slot || m->b.trainer_slot);
-    /* a Challenge run's wild Pokemon are not validated (no differential; wild_movesets_host_test case 13 pins the refusal). Before the challenge
-     * flags reached this file's scratch battle, battle-core's unknown-flags note made every Challenge generation refuse; trainers are validated
-     * now (tools/evildiff.sh with DIFF_SINGLE_GEN=1), so the wild refusal is kept here explicitly */
-    if (!trainer && !player && run->run.mode == GAME_MODES_CHALLENGE) return false;
+    /* a Challenge run's wild and boss Pokemon: validated (tools/movegendiff.sh with GC_MG_RND=1) with the Moveset Randomizer at any value and with the
+     * challenges that do not change a moveset (Fresh Start, Limited Catch, Limited Support, Hardcore, Single Type, Single Generation). Flip Stat (the
+     * stats the generator reads), Inverse Battle and Passives (a passive on every wild Pokemon) are not: those runs keep the stand-in (wild_movesets_host_test
+     * case 13). Before the challenge flags reached this file's scratch battle, battle-core's unknown-flags note made every Challenge generation refuse;
+     * trainers are validated separately (tools/evildiff.sh with DIFF_SINGLE_GEN=1 and DIFF_RANDOMIZER=1) */
+    if (!trainer && !player && run->run.mode == GAME_MODES_CHALLENGE) {
+        const uint32_t validated = (1u << CHALLENGES_FRESH_START) | (1u << CHALLENGES_LIMITED_CATCH) | (1u << CHALLENGES_LIMITED_SUPPORT) | (1u << CHALLENGES_HARDCORE)
+                                   | (1u << CHALLENGES_SINGLE_TYPE) | (1u << CHALLENGES_SINGLE_GENERATION) | (1u << CHALLENGES_MOVESET_RANDOMIZER);
+        if (run->run.has_challenges && (!run->run.challenge_flags || (run->run.challenge_flags & ~validated))) return false;
+    }
     if (trainer && plain_grunt(run->trainer_type)
         && (run->trainer_variant < TRAINER_VARIANT_DEFAULT || run->trainer_variant > TRAINER_VARIANT_DOUBLE
             || run->double_battle != (run->trainer_variant == TRAINER_VARIANT_DOUBLE))) return false;

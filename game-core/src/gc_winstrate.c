@@ -102,6 +102,7 @@ static bool make_member(gc_run *run, int e, const w_mon *w, int level, gc_mon *o
     memset(out->b.pp_up, 0, sizeof out->b.pp_up);
     out->b.n_moves = 0;
     for (int k = 0; k < 4; k++) { out->b.max_pp_override[k] = -1; gc_mon_set_move(out, k, w->moves[k]); }
+    gc_me_randomize_moveset(out);   /* ME_MOVESET_MODIFY: initBattleWithEnemyConfig applies the Moveset Randomizer to a config's moveSet */
     return true;
 }
 

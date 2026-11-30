@@ -99,6 +99,7 @@ static void trap_fight(gc_run *run)
     gc_mon_set_move(boss, 1, MOVE_ID_SHADOW_BALL);
     gc_mon_set_move(boss, 2, MOVE_ID_POWER_GEM);
     gc_mon_set_move(boss, 3, MOVE_ID_THIEF);
+    gc_me_randomize_moveset(boss);   /* ME_MOVESET_MODIFY: initBattleWithEnemyConfig applies the Moveset Randomizer to a config's moveSet */
 
     /* after the first await of initBattleWithEnemyConfig: the wild pool's thresholds and the item rolls */
     gc_enemy_finish_party_me(run);

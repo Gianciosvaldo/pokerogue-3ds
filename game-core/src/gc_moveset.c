@@ -11,7 +11,8 @@ static bool clean_enemy_moveset(gc_run *run, gc_mon *m, const pr_enemy_gen *g)
      * Daily/custom and challenge constructors need their own validated boundary. */
     if (m->b.has_trainer || m->trainer_slot || run->me_battle || run->battle_type != BATTLE_TYPE_WILD
         || (!gc_is_classic_mode(run->run.mode) && run->run.mode != GAME_MODES_ENDLESS)
-        || gc_challenges_unplayed(run) || g->fusion_species >= 0 || m->b.fusion_species)
+        || gc_challenges_unplayed(run) || g->fusion_species >= 0 || m->b.fusion_species
+        || gc_moveset_randomizer_value())   /* the clean factory reads the species' own level moves */
         return false;
 
     /* Before enemy items/summon effects, calculate constructor stats on a copy.

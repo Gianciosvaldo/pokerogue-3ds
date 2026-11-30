@@ -472,6 +472,33 @@ static bool conditions_fulfilled(gc_run *run, const gc_mon *m, const gc_evo *e, 
     return true;
 }
 
+/* applyChallenges(MODIFY_EVOLUTIONS) on one entry of the list getEvolution builds (MovesetRandomizerChallenge.applyModifyEvolutions, value 2 only):
+ * the level it needs and the condition keys that count as removed (conditions_fulfilled's `waive`).
+ *  - a Tyrogue (the primary species, for a fusion's list too) that knows none of Low Sweep, Mach Punch, Rapid Spin: randSeedItem of Hitmonchan,
+ *    Hitmonlee, Hitmontop, rolled at its id on the run seed, is the one evolution that loses its condition (null);
+ *  - any other species: an evolution with a MOVE condition loses it, and a level 1 one needs evoLevelThreshold[0] ?? 50. getEvolution copies each
+ *    evolution through `new SpeciesFormEvolution({...evo})`, whose constructor reads `evoDelay` and not the copied `evoLevelThreshold`: the
+ *    threshold is always gone from the copy, so the level is 50 (Dipplin -> Hydrapple is the only one at level 1 with a move). */
+static void randomizer_evolution(gc_run *run, const gc_mon *m, const gc_evo *e, int *level, unsigned *waive)
+{
+    *level = e->level;
+    *waive = 0;
+    if (gc_moveset_randomizer_value() < 2) return;
+    if (m->b.species == SPECIES_ID_TYROGUE) {
+        for (int k = 0; k < 4; k++)   /* pokemon.moveset: its own moves, not a Transform's */
+            if (m->b.moves[k] == MOVE_ID_LOW_SWEEP || m->b.moves[k] == MOVE_ID_MACH_PUNCH || m->b.moves[k] == MOVE_ID_RAPID_SPIN) return;
+        static const int hitmons[3] = {SPECIES_ID_HITMONCHAN, SPECIES_ID_HITMONLEE, SPECIES_ID_HITMONTOP};
+        pr_rng r = pr_run_seed_offset_rng(&run->run, (int)m->b.id, NULL);
+        if (e->species == hitmons[pr_rng_seed_int(&r, 3, 0)]) *waive = ~0u;
+        return;
+    }
+    bool has_move = false;
+    for (int i = 0; i < e->n_cond; i++) has_move |= gc_evo_conds[e->cond_start + i].key == GC_EVO_MOVE;
+    if (!has_move) return;
+    if (e->level == 1) *level = 50;
+    *waive = 1u << GC_EVO_MOVE;
+}
+
 /* getEvolution(): the first evolution whose validate(pokemon) holds (no item) */
 int gc_mon_get_evolution(gc_run *run, const gc_mon *m)
 {
@@ -479,10 +506,13 @@ int gc_mon_get_evolution(gc_run *run, const gc_mon *m)
     if (!se) return -1;
     for (int i = 0; i < se->n; i++) {
         const gc_evo *e = &gc_evo_data[se->start + i];
+        int level;
+        unsigned waive;
+        randomizer_evolution(run, m, e, &level, &waive);
         if (e->item) continue;                                   /* item === this.item: NONE only */
-        if (m->b.level < e->level) continue;
+        if (m->b.level < level) continue;
         if (!pre_form_ok(m, e)) continue;                         /* getFormKey() === preFormKey */
-        if (!conditions_fulfilled(run, m, e, false, false, 0, -1)) continue;
+        if (!conditions_fulfilled(run, m, e, false, false, waive, -1)) continue;
         return se->start + i;
     }
     return -1;
@@ -499,14 +529,17 @@ int gc_mon_get_evolution_target(gc_run *run, const gc_mon *m, bool *fusion)
     if (!se) return -1;
     for (int i = 0; i < se->n; i++) {
         const gc_evo *e = &gc_evo_data[se->start + i];
-        if (e->item || m->b.level < e->level || !pre_form_identity(m, e, true)) continue;
+        int level;
+        unsigned waive;
+        randomizer_evolution(run, m, e, &level, &waive);
+        if (e->item || m->b.level < level || !pre_form_identity(m, e, true)) continue;
         if (!m->b.fusion_gender_known) {
             for (int j = 0; j < e->n_cond; j++) if (gc_evo_conds[e->cond_start + j].key == GC_EVO_GENDER) {
                 pr_note_unported(&run->bt, PR_FEAT_FORM_CHANGE);
                 return -1; /* an earlier gender-gated candidate cannot be guessed */
             }
         }
-        if (!conditions_fulfilled(run, m, e, false, true, 0, -1)) continue;
+        if (!conditions_fulfilled(run, m, e, false, true, waive, -1)) continue;
         *fusion = true;
         return se->start + i;
     }

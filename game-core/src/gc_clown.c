@@ -283,6 +283,7 @@ static bool build_fight(gc_run *run, int ability, int first, int second)
             m->b.custom_types[1] = (uint8_t)(second + 1);
         }
         set_moves(m, e ? blacephalon : mime);
+        gc_me_randomize_moveset(m);   /* ME_MOVESET_MODIFY: initBattleWithEnemyConfig applies the Moveset Randomizer to a config's moveSet */
     }
     run->n_enemy = 2;
     run->enemy[0] = made[0];

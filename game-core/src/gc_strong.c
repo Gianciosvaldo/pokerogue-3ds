@@ -108,6 +108,7 @@ static void fight(gc_run *run)
     gc_mon_set_move(boss, 1, MOVE_ID_SALT_CURE);
     gc_mon_set_move(boss, 2, MOVE_ID_GASTRO_ACID);
     gc_mon_set_move(boss, 3, MOVE_ID_HEAL_ORDER);
+    gc_me_randomize_moveset(boss);   /* ME_MOVESET_MODIFY: initBattleWithEnemyConfig applies the Moveset Randomizer to a config's moveSet */
     boss->b.me_post_summon = PR_ME_POST_DEF_SPDEF;
     gc_enemy_finish_party_items(run, items, 5);
 

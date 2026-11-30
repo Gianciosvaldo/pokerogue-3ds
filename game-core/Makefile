@@ -812,6 +812,13 @@ $(BUILD)/challenge_host_test: tests/challenge_host_test.c $(BUILD)/libgc.a $(REW
 	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -lm -o $@
 .PHONY: challenge-host
 all: $(BUILD)/challenge_host_test
+test: challenge-me-moveset-host
+challenge-me-moveset-host: $(BUILD)/challenge_me_moveset_test
+	$(BUILD)/challenge_me_moveset_test
+$(BUILD)/challenge_me_moveset_test: tests/challenge_me_moveset_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -lm -o $@
+.PHONY: challenge-me-moveset-host
+all: $(BUILD)/challenge_me_moveset_test
 
 all: $(BUILD)/classic_win_host_test
 test: classic-win-host
