@@ -10,7 +10,7 @@ static int checks, failures;
 #define CHECK(c, ...) do { checks++; if (!(c)) { failures++; printf("FAIL: "); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
 int main(void) {
-  /* the rows are the played challenges that have a maximum above 0: Fresh Start only, for now */
+  /* the rows are the played challenges that have a maximum above 0: all ten of upstream's allChallenges */
   chm_model m;
   chm_init(&m, NULL);
   const uint32_t played = gc_challenge_played_mask();
@@ -49,8 +49,8 @@ int main(void) {
   chm_move(&m, -1);
   CHECK(chm_current(&m) == m.rows[m.n - 1], "Up from the first row is the last");
 
-  /* the scroll (upstream's scrollCursor, MAX_ROWS_TO_DISPLAY 9): the played list fits one window today, so a longer list is made here (11 rows:
-   * the order repeated), as Moveset Randomizer's row will make it */
+  /* the scroll (upstream's scrollCursor, MAX_ROWS_TO_DISPLAY 9): the played list has ten rows, one more than the window (below); a longer one is made
+   * here too (11 rows: the order repeated) to walk the scroll to a deeper end */
   chm_model big;
   memset(&big, 0, sizeof big);
   big.n = 11;
@@ -70,7 +70,22 @@ int main(void) {
   CHECK(big.cursor == 2 && big.scroll == 2, "Up inside the window moves the cursor only");
   chm_move(&big, -1);
   CHECK(big.cursor == 1 && big.scroll == 1, "Up at the window's top scrolls one row back");
-  CHECK(m.scroll == 0, "the played list does not scroll");
+
+  /* the real list: ten rows (the Moveset Randomizer's is the last), nine shown, so the window scrolls by one */
+  chm_model real;
+  chm_init(&real, NULL);
+  CHECK(real.n == 10 && chm_visible(&real) == CHM_VISIBLE && real.rows[9] == CHALLENGES_MOVESET_RANDOMIZER, "ten played rows, the Moveset Randomizer's last");
+  for (int i = 0; i < 8; i++) chm_move(&real, 1);
+  CHECK(real.cursor == 8 && real.scroll == 0, "the ninth row is the window's last");
+  chm_move(&real, 1);
+  CHECK(real.cursor == 9 && real.scroll == 1 && chm_current(&real) == CHALLENGES_MOVESET_RANDOMIZER, "Down scrolls to the Moveset Randomizer's row");
+  chm_move(&real, 1);
+  CHECK(real.cursor == 0 && real.scroll == 0, "Down at the end goes back to the first row");
+  chm_move(&real, -1);
+  CHECK(real.cursor == 9 && real.scroll == 1, "Up at the start goes to the Moveset Randomizer's row");
+  CHECK(chm_change(&real, 1) && real.v.value[CHALLENGES_MOVESET_RANDOMIZER] == 1 && chm_change(&real, 1) && real.v.value[CHALLENGES_MOVESET_RANDOMIZER] == 2
+        && !chm_change(&real, 1) && chm_can_start(&real), "its value steps 0, 1, 2 and stops (the maximum is 2)");
+  CHECK(gc_challenge_set_valid(&real.v, NULL), "and the set is valid");
 
   /* prefilled values: those game-core plays are kept, what it would refuse (above the max, a challenge not played) is reset */
   gc_challenge_set in = {{0}};

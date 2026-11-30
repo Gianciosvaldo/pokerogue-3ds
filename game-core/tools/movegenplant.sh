@@ -4,6 +4,8 @@
 # The bosses (the trace's B and F records) have their own: the pool filters, the weight, the passive.
 # Not planted, because no trace reaches them: DefAtkAttr (Body Press is in no wild level pool), Weather Ball's sandstorm type (no Rock/Ground learner).
 # A plant counts as caught when any of the traces fails (a few of them need a particular roll, which one seed may not reach).
+# The rnd-* plants are for a trace made with GC_MG_RND=1 (Challenge Mode runs with the Moveset Randomizer): pass it as well as the Classic one. MG_PLANT_FROM=<name>
+# starts at that plant.
 # Usage: tools/movegenplant.sh <trace> [<trace>...]
 set -e
 : "${1:?trace}"
@@ -12,9 +14,11 @@ for t in "$@"; do TRACES="$TRACES $(CDPATH= cd -- "$(dirname "$t")" && pwd)/$(ba
 HERE=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 ROOT=$(CDPATH= cd -- "$HERE/.." && pwd)
 WORK=${WORK:-/tmp/game-core-movegen-plant}
-fails=0; total=0
+fails=0; total=0; started=0
 plant() {
   NAME=$1; EXPR=$2; FILE=${3:-gc_movegen.c}
+  [ "$NAME" != "${MG_PLANT_FROM:-}" ] || started=1
+  [ -z "${MG_PLANT_FROM:-}" ] || [ "$started" = 1 ] || return 0
   W="$WORK/$NAME"
   rm -rf "$W"; mkdir -p "$W/game-core"
   (cd "$HERE" && tar cf - --exclude=./build .) | tar xf - -C "$W/game-core"
@@ -32,6 +36,7 @@ plant() {
   echo "$NAME: exit $st,$tot"
   total=$((total + 1))
   [ "$st" = 1 ] || fails=$((fails + 1))
+  [ -n "${KEEP_WORK:-}" ] || rm -rf "$W"   # each copy holds a build: the disk would fill
 }
 plant level-weight-offset 's/double weight = learn_level + gc_mg_const.base_level_weight_offset;/double weight = learn_level + gc_mg_const.base_level_weight_offset + 1;/'
 plant evolution-weight 's/if (learn_level == 0) weight = gc_mg_const.evolution_move_weight;/if (learn_level == 0) weight = gc_mg_const.relearn_move_weight;/'
@@ -56,11 +61,11 @@ plant neuroforce-threshold 's/>= 2) \*power_mult = 1.25;/> 2) *power_mult = 1.25
 plant sketch-count 's/for (int i = 0; i < 4; i++) c.moves\[i\] = MOVE_ID_SKETCH;/for (int i = 0; i < 3; i++) c.moves[i] = MOVE_ID_SKETCH;/'
 plant weather-ball-rain 's/case WEATHER_TYPE_RAIN: case WEATHER_TYPE_HEAVY_RAIN: type = POKEMON_TYPE_WATER; break;/case WEATHER_TYPE_RAIN: case WEATHER_TYPE_HEAVY_RAIN: type = POKEMON_TYPE_GRASS; break;/'
 plant boss-weight-extra 's/if (c.boss) weight_multiplier += gc_mg_const.boss_extra_weight_multiplier;/if (0) weight_multiplier += gc_mg_const.boss_extra_weight_multiplier;/'
-plant boss-superceded 's/if (c.boss) filter_superceded(&pool);/if (0) filter_superceded(\&pool);/'
+plant boss-superceded 's/if (c.boss || c.trainer) filter_superceded(&pool);/if (c.trainer) filter_superceded(\&pool);/'
 plant boss-singles-only 's/((c->single \&\& sorted_has(/((!c->single \&\& sorted_has(/'
 plant boss-level-denylist 's/c->p.level >= gc_mg_const.level_based_denylist_threshold/c->p.level > gc_mg_const.level_based_denylist_threshold/'
 plant boss-worse-stat 's/denied >= 0 \&\& matches_offensive_category(move, denied)/denied > 0 \&\& matches_offensive_category(move, denied)/'
-plant boss-pain-split 's/drop = mg_flag(move, GC_MGF_SACRIFICIAL | GC_MGF_HP_SPLIT)/drop = mg_flag(move, GC_MGF_SACRIFICIAL)/'
+plant boss-pain-split 's/drop = (c->boss \&\& mg_flag(move, GC_MGF_SACRIFICIAL | GC_MGF_HP_SPLIT))/drop = (c->boss \&\& mg_flag(move, GC_MGF_SACRIFICIAL))/'
 plant boss-terrain-setter 's/(mg_flag(move, GC_MGF_TERRAIN_CHANGE) \&\& block_terrain)/(mg_flag(move, GC_MGF_TERRAIN_CHANGE) \&\& 0)/'
 plant boss-gorilla-tactics 's/|| (gorilla \&\& pr_moves\[move\].category == MOVE_CATEGORY_STATUS);/|| (0 \&\& gorilla \&\& pr_moves[move].category == MOVE_CATEGORY_STATUS);/'
 plant boss-soft-fallback 's/if (pool.n == 0 \&\& unfiltered.n > 0) {/if (0 \&\& pool.n == 0 \&\& unfiltered.n > 0) {/'
@@ -68,5 +73,11 @@ plant boss-passive-ignored 's/c->passive = pr_has_passive(&c->bt, &c->p) ? c->p.
 plant boss-passive-same-ability 's/if (c->passive \&\& c->passive != c->ability) {/if (c->passive) {/'
 plant boss-passive-weather-ball 's/w = gc_mg_abilities\[c->passive\].summon_weather;   \/\*/w = w;   \/*/'
 plant boss-levitate-terrain 's/|| ((mg_bits_of(ab) \& GC_MGA_TERRAIN_SUMMON) \&\& (mg_ability_is(c, ABILITY_ID_LEVITATE)/|| ((mg_bits_of(ab) \& GC_MGA_TERRAIN_SUMMON) \&\& (0 \&\& mg_ability_is(c, ABILITY_ID_LEVITATE)/'
+# Challenge Mode runs (GC_MG_RND=1 traces): the validated challenges, the randomizer's superceded map and its learnsets
+plant rnd-refused-with-the-randomizer 's/ | (1u << CHALLENGES_MOVESET_RANDOMIZER);$/;/'
+plant rnd-refused-with-hardcore 's/ | (1u << CHALLENGES_HARDCORE)$/ | 0/'
+plant rnd-refused-with-single-type 's/^                                   | (1u << CHALLENGES_SINGLE_TYPE) | (1u << CHALLENGES_SINGLE_GENERATION)/                                   | (1u << CHALLENGES_SINGLE_GENERATION)/'
+plant rnd-superceded-kept 's/^    if (gc_moveset_randomizer_value()) return;$/    if (0) return;/'
+plant rnd-level-moves-plain 's/if (rnd_ctx.value) randomize_level_moves(species, out, n);/if (0) randomize_level_moves(species, out, n);/' gc_learnset.c
 [ "$fails" = 0 ] || { echo "$fails of $total planted bug(s) not caught"; exit 1; }
 echo "all $total planted bugs caught"

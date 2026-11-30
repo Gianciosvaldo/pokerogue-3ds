@@ -340,13 +340,132 @@ static bool form_tms_have(int species, int form, int move)
     return false;
 }
 
-/* getCompatibleTms(false, false, false): raw species/form plus fusion TMs,
- * even while transformed. PLAYER_TM_COMPATIBILITY's randomizer remains unported. */
+/* tmPoolTiers' keys, ascending (Object.keys of an object with integer keys): the global TM list the Moveset Randomizer shuffles */
+static int global_tm_list(const uint16_t **out)
+{
+    static uint16_t list[PR_REWARD_MAX_TM_SET];
+    static int n = -1;
+    if (n < 0) {
+        n = 0;
+        for (int i = 0; i < pr_tm_tier_count && i < PR_MOVE_COUNT && n < PR_REWARD_MAX_TM_SET; i++)
+            if (pr_tm_tier[i] >= 0) list[n++] = (uint16_t)i;
+    }
+    *out = list;
+    return n;
+}
+
+/* applyPlayerTMCompatibility / applyEnemyTMCompatibility: the first `count` of randSeedShuffle(the global TM list) rolled on the run seed at
+ * 500 * species (Phaser's shuffle: for i from the end, j = integerInRange(0, i), swap). One entry is kept: a party screen asks for one species
+ * many times. Returns the number of TMs written (count, or fewer when the global list is shorter) */
+int gc_moveset_randomizer_tms(int species, int count, uint16_t *out)
+{
+    static uint16_t shuffled[PR_REWARD_MAX_TM_SET];
+    static int cached_species = -1, cached_n;
+    static pr_seedstr cached_seed;
+    const uint16_t *global;
+    const int n = global_tm_list(&global);
+    if (cached_species != species || cached_seed.len != rnd_ctx.seed.len || memcmp(cached_seed.u, rnd_ctx.seed.u, rnd_ctx.seed.len * sizeof(uint16_t))) {
+        pr_seedstr s;
+        pr_rng r;
+        pr_seed_shift(&s, &rnd_ctx.seed, 500 * species);
+        pr_rng_sow(&r, &s);
+        memcpy(shuffled, global, (size_t)n * sizeof shuffled[0]);
+        for (int i = n - 1; i > 0; i--) {
+            const int j = pr_rng_integer_in_range(&r, 0, i);
+            const uint16_t t = shuffled[i];
+            shuffled[i] = shuffled[j];
+            shuffled[j] = t;
+        }
+        cached_species = species;
+        cached_n = n;
+        cached_seed = rnd_ctx.seed;
+    }
+    const int k = count < cached_n ? count : cached_n;
+    memcpy(out, shuffled, (size_t)k * sizeof out[0]);
+    return k;
+}
+
+/* the Set getCompatibleTms starts from: the species form's TMs, then the fusion's, each once, in that order. Returns its size, or -1 when it
+ * does not fit `cap` */
+static int own_tm_set(const gc_mon *m, uint16_t *out, int cap)
+{
+    int n = 0;
+    for (int part = 0; part < 2; part++) {
+        const int species = part ? m->b.fusion_species : m->b.species, form = part ? m->b.fusion_form : m->b.form;
+        if (!species) break;
+        int lo = 0, hi = pr_reward_species_count - 1;
+        const pr_reward_species *s = NULL;
+        while (lo <= hi && !s) {
+            const int mid = (lo + hi) / 2, id = pr_reward_species_data[mid].id;
+            if (id == species) s = &pr_reward_species_data[mid];
+            else if (id < species) lo = mid + 1;
+            else hi = mid - 1;
+        }
+        if (!s) continue;
+        const int f = s->n_forms && form >= 0 && form < s->n_forms ? form : 0;
+        const pr_tm_list *l = &pr_tm_lists[pr_reward_forms[s->form_start + f].tms];
+        for (unsigned i = 0; i < l->n; i++) {
+            const uint16_t tm = pr_tm_pool[l->start + i];
+            bool dup = false;
+            for (int k = 0; k < n && !dup; k++) dup = out[k] == tm;
+            if (dup) continue;
+            if (n >= cap) return -1;
+            out[n++] = tm;
+        }
+    }
+    return n;
+}
+
+/* getCompatibleTms(false, false, false) as a list: the Set of the species form's and the fusion's TMs (even while transformed), then
+ * PLAYER_TM_COMPATIBILITY: with the Moveset Randomizer the first as many of the shuffled global list. -1 when it does not fit */
+int gc_mon_compatible_tms(const gc_mon *m, uint16_t *out, int cap)
+{
+    const int n = own_tm_set(m, out, cap);
+    if (n < 0 || !rnd_ctx.value) return n;
+    return gc_moveset_randomizer_tms(m->b.species, n, out);
+}
+
+/* applyMysteryEncounterMovesetModify: an enemy Pokemon a mystery encounter's config gives a moveSet (initBattleWithEnemyConfig; the seven encounters
+ * that call this are Absolute Avarice, Clowning Around, the Mysterious Chest, the Expert Pokemon Breeder, the Strong Stuff, the Winstrate Challenge and
+ * Trash to Treasure: each call site is theirs) gets four fresh moves instead: the first four of randSeedShuffle(validMoveIds), rolled on the run seed
+ * at the Pokemon's id. False (nothing changed) when the randomizer is off. */
+bool gc_me_randomize_moveset(gc_mon *m)
+{
+    if (!rnd_ctx.value) return false;
+    static uint16_t shuffled[PR_MOVE_COUNT];
+    int count;
+    const uint16_t *valid = gc_moveset_randomizer_moves(&count);
+    if (count < 4) return false;
+    pr_seedstr s;
+    pr_rng r;
+    pr_seed_shift(&s, &rnd_ctx.seed, (int)m->b.id);
+    pr_rng_sow(&r, &s);
+    memcpy(shuffled, valid, (size_t)count * sizeof shuffled[0]);
+    for (int i = count - 1; i > 0; i--) {
+        const int j = pr_rng_integer_in_range(&r, 0, i);
+        const uint16_t t = shuffled[i];
+        shuffled[i] = shuffled[j];
+        shuffled[j] = t;
+    }
+    memset(m->b.moves, 0, sizeof m->b.moves);
+    memset(m->b.pp_used, 0, sizeof m->b.pp_used);
+    memset(m->b.pp_up, 0, sizeof m->b.pp_up);
+    m->b.n_moves = 0;
+    for (int k = 0; k < 4; k++) { m->b.max_pp_override[k] = -1; gc_mon_set_move(m, k, shuffled[k]); }
+    return true;
+}
+
 static bool tm_compatible(const gc_mon *m, int move)
 {
-    return m && move > 0 && move < PR_MOVE_COUNT
-        && (form_tms_have(m->b.species, m->b.form, move)
-            || (m->b.fusion_species && form_tms_have(m->b.fusion_species, m->b.fusion_form, move)));
+    if (!m || move <= 0 || move >= PR_MOVE_COUNT) return false;
+    if (rnd_ctx.value) {
+        uint16_t list[PR_REWARD_MAX_TM_SET];
+        const int n = gc_mon_compatible_tms(m, list, PR_REWARD_MAX_TM_SET);
+        for (int i = 0; i < n; i++) if (list[i] == move) return true;
+        return false;
+    }
+    return form_tms_have(m->b.species, m->b.form, move)
+        || (m->b.fusion_species && form_tms_have(m->b.fusion_species, m->b.fusion_form, move));
 }
 
 /* TmModifierType.selectFilter calls isTmCompatible(move, true), which excludes
@@ -375,8 +494,7 @@ bool gc_can_learn_move(const gc_mon *m, int move)
     gc_learn_row rows[64];
     const int n = gc_level_moves(m, m->b.level, false, false, false, rows, 64);
     for (int i = 0; i < n; i++) if (rows[i].move == move) return true;
-    if (form_tms_have(m->b.species, m->b.form, move)) return true;
-    if (m->b.fusion_species && form_tms_have(m->b.fusion_species, m->b.fusion_form, move)) return true;
+    if (tm_compatible(m, move)) return true;
     uint16_t egg[4];
     const int ne = gc_egg_moves(m, egg);
     for (int i = 0; i < ne; i++) if (egg[i] == move) return true;

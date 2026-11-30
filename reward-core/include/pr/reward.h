@@ -133,6 +133,7 @@ int pr_item_type_group(pr_item_type t);
 #define PR_REWARD_MAX_LEVEL_MOVES 160
 #define PR_REWARD_MAX_USED_TMS PR_TM_HISTORY_CAPACITY
 #define PR_REWARD_MAX_ATTACK_TYPES 16
+#define PR_REWARD_MAX_TM_SET 512   /* a Pokemon's getCompatibleTms() Set (the global TM list, tmPoolTiers' keys, has 322) */
 /* A party member (PlayerPokemon), as the weights and generators read it */
 typedef struct {
     uint32_t id;                  /* Pokemon.id: what held items point at */
@@ -247,7 +248,7 @@ typedef struct {
     int pokeball_counts[5];       /* pokeballCounts by PokeballType */
     int biome, time_of_day, weather;   /* arena: biomeId, getTimeOfDay(), weatherType (evolution conditions) */
     uint32_t challenges;          /* bit (1 << Challenges) per active challenge. The rolls read FRESH_START and
-                                   * HARDCORE; MOVESET_RANDOMIZER's TM shuffle isn't ported (flagged); the other
+                                   * HARDCORE; MOVESET_RANDOMIZER's TM shuffle needs tm_compat (flagged without it); the other
                                    * challenges reach the rolls only through the caller's fields */
     bool unlocked_eviolite, unlocked_mini_black_hole;   /* gameData.isUnlocked(...) */
     bool fusions_boosted;         /* timedEventManager.areFusionsBoosted() */
@@ -257,6 +258,11 @@ typedef struct {
     /* gameData.dexData[species].caughtAttr != 0; NULL = nothing caught */
     bool (*caught)(void *user, int species);
     void *caught_user;
+    /* applyChallenges(PLAYER_TM_COMPATIBILITY), caller: the Moveset Randomizer shuffles every Pokemon's TM list. NULL = the Set of the species
+     * form's TMs and then the fusion's, as it is. Else writes party member `p`'s Set (that challenge applied, in Set order) to out[0..cap) and
+     * returns its size, or -1 when it does not fit */
+    int (*tm_compat)(void *user, int p, uint16_t *out, int cap);
+    void *tm_compat_user;
     /* Task 44: LevelUpPhase requests produced by Rare/Rarer Candy application. */
     struct { int8_t party_idx; int32_t old_level, new_level; } level_events[PR_REWARD_MAX_PARTY];
     uint8_t n_level_events;

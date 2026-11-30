@@ -311,6 +311,9 @@ int gc_species_level_moves(int species, int form, gc_learn_row *out, int cap);  
 void gc_moveset_randomizer_set(int value, const pr_seedstr *seed);
 int gc_moveset_randomizer_value(void);
 const uint16_t *gc_moveset_randomizer_moves(int *count);   /* validMoveIds */
+int gc_moveset_randomizer_tms(int species, int count, uint16_t *out);   /* applyPlayer/EnemyTMCompatibility: the first `count` of the shuffled global TM list */
+bool gc_me_randomize_moveset(gc_mon *m);   /* applyMysteryEncounterMovesetModify: a config moveSet's four moves, replaced (false = randomizer off)  */
+int gc_mon_compatible_tms(const gc_mon *m, uint16_t *out, int cap);   /* getCompatibleTms(false, false, false) in its Set order, the randomizer applied */
 int gc_root_species(int species);   /* PokemonSpeciesForm.getRootSpeciesId(): the first stage of the species' evolution line */
 void gc_party_remove(gc_run *run, int idx);   /* removePokemonFromPlayerParty: storage index; the storage behind it moves down */
 int gc_offer_terms(const gc_run *run, double *price);   /* An Offer You Can't Refuse: the strongest Pokemon (storage index) and what it is worth */

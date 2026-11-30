@@ -31,9 +31,11 @@ enum {
     PR_CHALLENGE_LIMITED_SUPPORT   = 1u << 8, /* Challenges.LIMITED_SUPPORT */
     PR_CHALLENGE_HARDCORE          = 1u << 9, /* Challenges.HARDCORE */
     PR_CHALLENGE_PASSIVES          = 1u << 10, /* Challenges.PASSIVES */
+    PR_CHALLENGE_MOVESET_RANDOMIZER = 1u << 11, /* Challenges.MOVESET_RANDOMIZER: its enemy-side rules (the wave 200 Eternatus' Metronomes here, the movesets in game-core) */
     PR_CHALLENGE_RULES_PORTED = PR_CHALLENGE_SINGLE_GENERATION | PR_CHALLENGE_SINGLE_TYPE | PR_CHALLENGE_FRESH_START
                                 | PR_CHALLENGE_INVERSE_BATTLE | PR_CHALLENGE_FLIP_STAT | PR_CHALLENGE_PASSIVES
-                                | PR_CHALLENGE_LIMITED_CATCH | PR_CHALLENGE_LIMITED_SUPPORT | PR_CHALLENGE_HARDCORE,
+                                | PR_CHALLENGE_LIMITED_CATCH | PR_CHALLENGE_LIMITED_SUPPORT | PR_CHALLENGE_HARDCORE
+                                | PR_CHALLENGE_MOVESET_RANDOMIZER,
 };
 
 typedef struct pr_run {

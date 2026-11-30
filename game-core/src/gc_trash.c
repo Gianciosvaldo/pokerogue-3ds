@@ -72,6 +72,7 @@ void gc_trash_execute(gc_run *run,int option)
     for(int i=0;i<4;i++)boss->b.max_pp_override[i]=-1;
     const int moves[]={MOVE_ID_GUNK_SHOT,MOVE_ID_STOMPING_TANTRUM,MOVE_ID_HAMMER_ARM,MOVE_ID_PAYBACK};
     for(int i=0;i<4;i++)gc_mon_set_move(boss,i,moves[i]);
+    gc_me_randomize_moveset(boss);   /* ME_MOVESET_MODIFY: initBattleWithEnemyConfig applies the Moveset Randomizer to a config's moveSet */
     /* generateEnemyModifiers(config) calls PersistentModifier.add in config
      * order. New stocks enter even above their cap; matching stocks refuse a
      * whole increment that would exceed it. Zero stocks disappear on update. */

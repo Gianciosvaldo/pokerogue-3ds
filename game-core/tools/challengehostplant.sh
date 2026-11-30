@@ -1,6 +1,6 @@
 #!/bin/sh
 # tests/challenge_host_test.c (and, for the plants that name one, tests/catch_test.c or tests/mystery_teleport_test.c): show they can fail. Each plant
-# changes one line of a copy of game-core (or, for a FILE under battle-core/, of battle-core); every copy's test must exit with the plant's status
+# changes one line of a copy of game-core (or, for a FILE under battle-core/ or run-core/, of that core); every copy's test must exit with the plant's status
 # (1, the tests' CHECK; 134, an assert's abort).
 # Usage: tools/challengehostplant.sh
 set -e
@@ -15,8 +15,8 @@ plant() {
   (cd "$HERE" && tar cf - --exclude=./build .) | tar xf - -C "$W/game-core"
   mkdir -p "$W/build"
   case $FILE in
-  battle-core/*)
-    # a battle-core plant: copies of every core (run-core and ai-core build battle-core from their own ../battle-core), built from scratch
+  battle-core/*|run-core/*)
+    # a battle-core or run-core plant: copies of every core (run-core and ai-core build battle-core from their own ../battle-core), built from scratch
     for d in battle-core run-core ai-core reward-core; do mkdir -p "$W/$d"; (cd "$ROOT/$d" && tar cf - --exclude=./build --exclude=./node_modules .) | tar xf - -C "$W/$d"; done
     SRC="$ROOT/$FILE"; DST="$W/$FILE" ;;
   *)
@@ -31,8 +31,9 @@ plant() {
   st=0; "$W/build/$TEST" >"$W/out.txt" 2>&1 || st=$?
   echo "$NAME ($TEST): exit $st"
   total=$((total + 1)); [ "$st" = "$WANT" ] || fails=$((fails + 1))
+  [ -n "${KEEP_WORK:-}" ] || rm -rf "$W"   # each copy holds a build: the disk would fill
 }
-plant played-mask-moveset-randomizer gc_challenge.c 's/| (1u << CHALLENGES_SINGLE_GENERATION);/| (1u << CHALLENGES_SINGLE_GENERATION) | (1u << CHALLENGES_MOVESET_RANDOMIZER);/'
+plant randomizer-not-played gc_challenge.c 's/ | (1u << CHALLENGES_MOVESET_RANDOMIZER);/;/'
 plant battle-rules-not-on-the-run-battle gc_challenge.c 's/    gc_challenge_to_battle(run, \&run->bt);/    (void)0;/'
 plant nuzlocke-without-hardcore gc_challenge.c 's/v\[CHALLENGES_LIMITED_CATCH\] \&\& v\[CHALLENGES_HARDCORE\]) f |= GC_RIBBON_NUZLOCKE/v[CHALLENGES_LIMITED_CATCH]) f |= GC_RIBBON_NUZLOCKE/'
 plant nuzlocke-without-fresh gc_challenge.c 's/v\[CHALLENGES_FRESH_START\] \&\& v\[CHALLENGES_LIMITED_CATCH\] \&\& v\[CHALLENGES_HARDCORE\]) f |= GC_RIBBON_NUZLOCKE/v[CHALLENGES_LIMITED_CATCH] \&\& v[CHALLENGES_HARDCORE]) f |= GC_RIBBON_NUZLOCKE/'
@@ -40,7 +41,9 @@ plant flip-inverse-keeps-others gc_challenge.c 's/if (flip_or_inverse) return fl
 plant fresh-max-3 gc_challenge.c 's/    2,  \/\* FRESH_START \*\//    3,  \/* FRESH_START *\//'
 plant moveset-randomizer-ribbons gc_challenge.c 's/if (v\[CHALLENGES_MOVESET_RANDOMIZER\]) return 0;//'
 plant save-no-value-check gc_save.c 's/||!gc_challenge_set_valid(&chal,NULL)//'
-plant save-takes-unplayed gc_save.c 's/if (chal_flags \& ~gc_challenge_played_mask())/if (0)/'
+# Not planted since 4c-2 (equivalent): the save's "a challenge this build does not play" refusal (gc_save.c, chal_flags & ~played). All ten challenges of allChallenges are
+# played now and the two that are not (LOWER_MAX_STARTER_COST, LOWER_STARTER_POINTS) have no value above 0, so gc_challenge_set_valid refuses such a save first; the check stays
+# as the guard for the next challenge a build knows without playing.
 plant finish-takes-unplayed gc_classic.c 's/gc_challenges_unplayed(run)/0/'
 plant party-never-valid gc_challenge.c 's/        any_valid |= valid;/        any_valid |= 0;/'
 # Limited Support and Hardcore in the run's phases (PR 3)
@@ -75,7 +78,7 @@ plant ribbons-for-the-barred gc_classic.c 's/if(!pr_challenge_allowed(\&run->bt,
 plant switch-screen-offers-the-barred gc_battle.c 's/s->pick_ok\[i\] = gc_mon_allowed(run, \&run->party\[i\]) \&\& !run->party\[i\].b.on_field \&\& \&run->party\[i\].b != leaving;/s->pick_ok[i] = run->party[i].b.hp > 0 \&\& !run->party[i].b.on_field \&\& \&run->party[i].b != leaving;/'
 # Single Generation (PR 4b): the admission and getFixedBattle's draws at VictoryPhase and SelectBiomePhase; the trainers themselves are
 # tools/evilplant.sh's (run-core:newbattle.c), which the host test checks too
-plant sg-not-played gc_challenge.c 's/           | (1u << CHALLENGES_SINGLE_GENERATION);/           ;/'
+plant sg-not-played gc_challenge.c 's/           | (1u << CHALLENGES_SINGLE_GENERATION) | (1u << CHALLENGES_MOVESET_RANDOMIZER);/           | (1u << CHALLENGES_MOVESET_RANDOMIZER);/'
 plant sg-victory-no-draws gc_phases.c 's/        pr_reward_fixed_battle_settings(\&run->run, wave, false, \&unused);/        (void)unused;/'
 plant sg-victory-each-time gc_phases.c 's/    gc_int(run)->victory_queued = true;/    (void)0;/'
 plant sg-victory-before-the-last gc_phases.c 's/    for (int i = 0; i < run->n_enemy; i++) if (run->enemy\[i\].b.hp > 0) return;/    (void)0;/'
@@ -84,5 +87,20 @@ plant sg-victory-rng-not-back gc_phases.c 's/        bt->rng = run->run.rng;$/  
 plant sg-victory-on-x0 gc_phases.c 's/if ((endless || !pr_run_is_wave_final(mode, wave)) \&\& wave % 10) {/if (endless || !pr_run_is_wave_final(mode, wave)) {/'
 plant sg-biome-no-draws gc_phases.c 's/            pr_reward_fixed_battle_settings(\&run->run, run->wave, true, \&unused);/            (void)unused;/'
 plant sg-boss-no-roll gc_encounter.c 's/|| wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_BOSS_1 || wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_BOSS_2) {/) {/'
+# Moveset Randomizer (PR 4c-2): ME_MOVESET_MODIFY at each of the seven encounters' fights (tests/challenge_me_moveset_test.c); run-core's ported mask
+plant me-strong-not-randomized gc_strong.c 's/^    gc_me_randomize_moveset(boss);.*$/    (void)0;/' challenge_me_moveset_test
+plant me-avarice-not-randomized gc_avarice.c 's/^    gc_me_randomize_moveset(boss);.*$/    (void)0;/' challenge_me_moveset_test
+plant me-chest-not-randomized gc_chest.c 's/^    gc_me_randomize_moveset(boss);.*$/    (void)0;/' challenge_me_moveset_test
+plant me-trash-not-randomized gc_trash.c 's/^    gc_me_randomize_moveset(boss);.*$/    (void)0;/' challenge_me_moveset_test
+plant me-winstrate-not-randomized gc_winstrate.c 's/^    gc_me_randomize_moveset(out);.*$/    (void)0;/' challenge_me_moveset_test
+plant me-breeder-not-randomized gc_breeder.c 's/^    gc_me_randomize_moveset(m);.*$/    (void)0;/' challenge_me_moveset_test
+plant me-clown-not-randomized gc_clown.c 's/^        gc_me_randomize_moveset(m);.*$/        (void)0;/' challenge_me_moveset_test
+plant run-core-refuses-the-randomizer run-core/include/pr/run.h 's/^                                | PR_CHALLENGE_MOVESET_RANDOMIZER,$/                                ,/' challenge_me_moveset_test
+# the TM shuffles' cache, the party screens' compatibility and the callback reward-core is given (tm_shuffles in the host test)
+plant tm-cache-ignores-seed gc_learnset.c 's/if (cached_species != species || cached_seed.len != rnd_ctx.seed.len || memcmp(cached_seed.u, rnd_ctx.seed.u, rnd_ctx.seed.len \* sizeof(uint16_t))) {/if (cached_species != species) {/'
+plant tm-cache-ignores-species gc_learnset.c 's/if (cached_species != species || cached_seed.len/if (cached_species < 0 || cached_seed.len/'
+plant tm-teaching-filter-unshuffled gc_learnset.c 's/^    if (rnd_ctx.value) {$/    if (0) {/'
+plant tm-reward-callback-off gc_reward.c 's/^    if (gc_moveset_randomizer_value()) { c->tm_compat = tm_compat;/    if (0) { c->tm_compat = tm_compat;/'
+plant me-randomizes-when-off gc_learnset.c 's/^    if (!rnd_ctx.value) return false;$/    if (0) return false;/' challenge_me_moveset_test
 echo "challenge host plants: $total run, $fails not caught"
 [ "$fails" = 0 ]

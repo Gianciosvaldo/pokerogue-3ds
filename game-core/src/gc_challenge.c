@@ -30,9 +30,13 @@
  *                    on bt->challenge_generation) and FIXED_BATTLES: the generation's evil team, Elite Four and Champion (run-core's
  *                    pr_run_new_battle), with the randSeedItem draws getFixedBattle makes on the scene's RNG at newBattle, at the
  *                    VictoryPhase of 182 and 186 and at the SelectBiomePhase of 190 without the party heal (gc_phases.c)
- * Not ported yet (a run that sets one is refused by gc_run_set_challenges): MOVESET_RANDOMIZER. Its rules are in (the learnsets: gc_species_level_moves,
- * the starters' moves, Eternatus, the egg moves); the TM shuffles, the AI move generation, the move evolutions and the Mystery Encounters' movesets
- * come with part 4c-2, which turns it on (gc_challenge_played_mask).
+ *   MOVESET_RANDOMIZER  LEVEL_UP_MOVESET (gc_species_level_moves: every species' learnset), STARTER_MODIFY (the starters' first three level moves and
+ *                    a STAB fallback; the egg-move validation), MOVESET_MODIFY (the wave 200 Eternatus' four Metronomes: run-core), PLAYER_TM_COMPATIBILITY
+ *                    (gc_mon_compatible_tms: the party screen's TM check and the TM rewards' draw through reward-core's tm_compat) and
+ *                    ENEMY_TM_COMPATIBILITY (gc_moveset_randomizer_tms in the trainers' TM pool), AI_MOVE_GENERATION_EGG_POOL and _SUPERCEDED_MAP (gc_movegen.c:
+ *                    both emptied), MODIFY_EVOLUTIONS (value 2: gc_mon.c getEvolution), ME_MOVESET_MODIFY (gc_me_randomize_moveset, at the seven
+ *                    encounters' configs) and EGG_MOVE_RELEARN_AVAILABILITY (the Memory Mushroom's egg moves are off)
+ * All ten challenges of allChallenges are played now: gc_challenges_unplayed stays as the guard for a flag no build plays.
  *
  * Checked against the pinned upstream by tests/challenge-starters.producer.test.ts (tools/challengestartersdiff.sh). */
 #include "internal.h"
@@ -62,7 +66,7 @@ uint32_t gc_challenge_played_mask(void)
 {
     return (1u << CHALLENGES_FRESH_START) | (1u << CHALLENGES_INVERSE_BATTLE) | (1u << CHALLENGES_FLIP_STAT) | (1u << CHALLENGES_PASSIVES)
            | (1u << CHALLENGES_LIMITED_CATCH) | (1u << CHALLENGES_LIMITED_SUPPORT) | (1u << CHALLENGES_HARDCORE) | (1u << CHALLENGES_SINGLE_TYPE)
-           | (1u << CHALLENGES_SINGLE_GENERATION);
+           | (1u << CHALLENGES_SINGLE_GENERATION) | (1u << CHALLENGES_MOVESET_RANDOMIZER);
 }
 
 bool gc_challenge_set_valid(const gc_challenge_set *set, const char **why)

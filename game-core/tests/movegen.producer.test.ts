@@ -4,7 +4,12 @@
  * from a random species, form, level, ability slot, gender, nature, IVs and the arena's weather. Per case it records the
  * Pokemon, the moveset, the stats and the next two draws of the RNG (so the RNG used is compared as well), and for the "E"
  * records the Move.calculateEffectivePower(pokemon) of every damaging move for the same kind of Pokemon with a given
- * ability. GC_MG_N=1500 GC_MG_E=60 GC_MG_SEED=777 GC_MG_OUT=/abs/movegen.txt, Node22. */
+ * ability. GC_MG_N=1500 GC_MG_E=60 GC_MG_SEED=777 GC_MG_OUT=/abs/movegen.txt, Node22.
+ *
+ * GC_MG_RND=1: every wild and boss case is a Challenge Mode one. It is made in a game with a random run seed, the Moveset Randomizer at 0, 1 or 2 and, a third
+ * of the time each, one of the challenges that should not change a moveset (Fresh Start, Limited Catch, Limited Support, Hardcore, Single Type, Single
+ * Generation), and an "R <run seed> <randomizer> <fresh start> <limited catch> <limited support> <hardcore> <single type> <single generation>" record before the
+ * case says which (the comparator makes that run). The every-species boss pass is not made (its ability pairs do not depend on the game mode). */
 import { allAbilities, allMoves } from "#data/data-lists";
 import { speciesDataRegistry } from "#app/global-species-data-registry";
 import { generateMoveset } from "#ai/ai-moveset-gen";
@@ -15,12 +20,16 @@ import { AbilityId } from "#enums/ability-id";
 import { SpeciesId } from "#enums/species-id";
 import { MoveId } from "#enums/move-id";
 import { getSpeciesDeniedOffensiveStat } from "#balance/off-stat-denylist";
+import { getGameMode } from "#app/game-mode";
+import { Challenges } from "#enums/challenges";
+import { GameModes } from "#enums/game-modes";
 import { GameManager } from "#test/framework/game-manager";
 import Phaser from "phaser";
 import * as fs from "node:fs";
 import { expect, it } from "vitest";
 
 const NB = Number(process.env.GC_MG_B ?? 800);
+const RND = process.env.GC_MG_RND === "1";
 const N = Number(process.env.GC_MG_N ?? 1500), NE = Number(process.env.GC_MG_E ?? 60), SEED = Number(process.env.GC_MG_SEED ?? 777);
 let seed = SEED;
 const rnd = (n: number) => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) % n; };
@@ -133,6 +142,24 @@ it("movegen oracle", async () => {
     return { sp, form, level, abilityIndex, gender, nature, ivs, weather, segments, passive, double };
   };
 
+  /* GC_MG_RND: the case's game mode, run seed and challenges (written before the case; none of it draws from the RNG under test) */
+  const challengeMode: any = getGameMode(GameModes.CHALLENGE);
+  const neutral: [number, number][] = [[Challenges.FRESH_START, 2], [Challenges.LIMITED_CATCH, 1], [Challenges.LIMITED_SUPPORT, 3], [Challenges.HARDCORE, 1],
+    [Challenges.SINGLE_TYPE, 18], [Challenges.SINGLE_GENERATION, 9]];
+  const challengeCase = () => {
+    if (!RND) return;
+    const randomizer = rnd(3);
+    const values = neutral.map(([id, max]) => {
+      const v = rnd(3) === 0 ? 1 + rnd(max) : 0;
+      challengeMode.setChallengeValue(id, v);
+      return v;
+    });
+    challengeMode.setChallengeValue(Challenges.MOVESET_RANDOMIZER, randomizer);
+    scene.gameMode = challengeMode;
+    scene.seed = word();
+    lines.push(`R ${scene.seed} ${randomizer} ${values.join(" ")}`);
+  };
+
   let skipped = 0;
   const reasons = new Map<string, number>();
   for (let i = 0; i < N; i++) {
@@ -146,6 +173,7 @@ it("movegen oracle", async () => {
       continue;
     }
     if (e.hasPassive() || e.isBoss()) { skipped++; reasons.set("passive/boss", (reasons.get("passive/boss") ?? 0) + 1); continue; }
+    challengeCase();
     const offset = rnd(2000), waveSeed = word();
     let moves: number[] = [], d1 = 0, d2 = 0;
     try {
@@ -165,6 +193,7 @@ it("movegen oracle", async () => {
   /* bosses: the same, with boss segments (so a passive), a forced passive on a third, and a double battle on a quarter */
   const emitBoss = (i: number, s: any) => {
     if (!e.isBoss() || !e.hasPassive()) { skipped++; return; }
+    challengeCase();
     const offset = rnd(2000), waveSeed = word();
     let moves: number[] = [], d1 = 0, d2 = 0;
     try {
@@ -206,7 +235,7 @@ it("movegen oracle", async () => {
   }
   /* every species, form and ability slot as a boss with the abilities it really has (the passive of its form): the pairs of an
    * ability and a passive that a species can have, which is where the two attribute lists could interact */
-  if (process.env.GC_MG_X !== "0") {
+  if (process.env.GC_MG_X !== "0" && !RND) {
     let n = 100000;
     for (const sid of speciesIds) {
       const sp = speciesDataRegistry.getSpecies(sid);

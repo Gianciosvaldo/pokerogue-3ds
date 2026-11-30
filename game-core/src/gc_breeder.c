@@ -289,6 +289,7 @@ static void apply_config(gc_run *run, int e, gc_mon *m)
     m->b.ability_index = (int8_t)ability;
     m->b.ability = m->b.base_ability = (uint16_t)gc_form_ability(m->b.species, gc_form(m->b.species, m->b.form), ability);
     set_moves(m, mv);
+    gc_me_randomize_moveset(m);   /* ME_MOVESET_MODIFY: initBattleWithEnemyConfig applies the Moveset Randomizer to a config's moveSet */
     if (e == 0) m->b.tera_type = POKEMON_TYPE_FAIRY;
     m->b.friendship = 255;
     set_nickname(m, e);

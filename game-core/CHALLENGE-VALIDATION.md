@@ -528,3 +528,138 @@ the egg relearn flag (randomizer, Fresh Start, neither); the wave 199 / 200 Eter
 * `PokemonSpecies.getLevelMoves` is also read by trainer species filters (Baker, Nurse...) and the Mystery Encounter requirement
   `CanLearnMoveRequirement`; neither is ported with a level-move test here, so the randomizer does not reach them.
 * Nothing here was run on a 3DS or in Azahar.
+
+---
+
+# Challenge Mode, part 4c-2: Moveset Randomizer, the rest of it, and the challenge turned on
+
+4c-1 ported the learnsets, the starters, Eternatus and the egg-move relearn. This change ports what is left of `MovesetRandomizerChallenge` and **admits the
+challenge**: `gc_run_set_challenges` takes it (value 1 or 2), the challenge screen has its row (the tenth: the window shows nine, so the list scrolls), a save
+with it loads, a win with it gives no ribbons. All ten challenges of `allChallenges` are played now.
+
+## What upstream does (8555c08, read and replayed)
+
+* `applyPlayerTMCompatibility(pokemon, tms)` (PLAYER_TM_COMPATIBILITY) and `applyEnemyTMCompatibility(species, tmList)` (ENEMY_TM_COMPATIBILITY): the Set / the
+  list is emptied and refilled with the first `n` (its old size) of `randSeedShuffle(the global TM list)`, rolled on the **run seed** at `500 * speciesId`.
+  The global list is `Object.keys(tmPoolTiers)` (ascending). The player's is read by `getCompatibleTms` (the party screens, the TM reward, `TmModifierType`
+  filters), the enemy's by `getTrainerMoveset`'s TM pool.
+* `applyAIMoveGenerationEggPool` (the pool is cleared after `getEggPoolForSpecies` filled it; returns false) and `applyAIMoveGenerationSupercededMap` (every
+  move's list emptied): a trainer's egg and TM pools and `filterSupercededMoves`.
+* `applyModifyEvolutions(pokemon, evos)`, **value 2 only**: Tyrogue (unless it knows Low Sweep, Mach Punch or Rapid Spin) gets the condition of the one of
+  Hitmonchan / Hitmonlee / Hitmontop that `randSeedItem` picks on the run's wave seed offset by `pokemon.id` removed; any other species' evolution with a
+  `MOVE` condition loses it, and an evolution at level 1 (Dipplin's) is at `evoLevelThreshold?.[0] ?? 50` (the copy constructors drop the threshold: 50). Applied to
+  the fusion's evolutions as well.
+* `applyMysteryEncounterMovesetModify(pokemon)` (ME_MOVESET_MODIFY, from `initBattleWithEnemyConfig`): in the seven encounters it lists (Absolute Avarice,
+  Clowning Around, the Mysterious Chest, the Expert Pokemon Breeder, the Strong Stuff, the Winstrate Challenge, Trash to Treasure) the enemy gets the first four of
+  `randSeedShuffle(validMoveIds)` rolled on the run seed at the Pokemon's `id`; it is called for every enemy whose config names a `moveSet`.
+
+## Where it is ported
+
+| upstream | game-core |
+|---|---|
+| the global TM list, the shuffle | `gc_moveset_randomizer_tms(species, count, out)` (gc_learnset.c; one entry cached by species and seed) |
+| PLAYER_TM_COMPATIBILITY | `gc_mon_compatible_tms`, `tm_compatible` (`gc_can_learn_move`, `gc_mon_can_learn_tm`, `gc_mon_tm_state`: the party screens), and for the TM reward a callback in reward-core's context (`tm_compat`, `gc_reward.c`) |
+| ENEMY_TM_COMPATIBILITY, the egg pool, the superceded map | `trainer_pools`, `egg_pool`, `filter_superceded_extra` (gc_movegen.c) |
+| MODIFY_EVOLUTIONS (value 2) | `randomizer_evolution` (gc_mon.c), used by `gc_mon_get_evolution` and the fusion's loop of `gc_mon_get_evolution_target` through `conditions_fulfilled`'s waive mask |
+| ME_MOVESET_MODIFY | `gc_me_randomize_moveset` (gc_learnset.c), called by `gc_avarice.c`, `gc_chest.c`, `gc_strong.c`, `gc_trash.c`, `gc_winstrate.c`, `gc_breeder.c` (`apply_config`), `gc_clown.c` (`build_fight`) right after the config's moves are set |
+| the admission | `gc_challenge_played_mask` (gc_challenge.c), `game/source/challenge_model.c` (the row existed in its list; the played mask admits it) |
+| wild and boss movesets in a Challenge run | `generate_moveset` (gc_movegen.c): the explicit refusal of a Challenge run's wild Pokemon is lifted for the randomizer and the challenges that do not change a moveset (below) |
+
+**Disclosed edits outside game-core (lorenzo's lanes):**
+
+* reward-core `include/pr/reward.h` and `src/reward.c`: `pr_reward_ctx.tm_compat` / `tm_compat_user` (NULL = unchanged), `PR_REWARD_MAX_TM_SET` (512, the old literal), and
+  `gen_tm` takes the party member's Set from the callback when there is one (instead of flagging the challenge unported).
+* run-core `include/pr/run.h`: `PR_CHALLENGE_MOVESET_RANDOMIZER` (bit 11) joins `PR_CHALLENGE_RULES_PORTED`. Without it `pr_run_enemy_pokemon_finish` reported the run's
+  challenges unported and **every enemy of a randomizer run was refused** (the stand-in): found by the host test below, not by thinking. run-core's own part of the randomizer
+  (the wave 200 Eternatus) is 4c-1's.
+
+## Differential
+
+`tools/msrdiff.sh <upstream> 400 <seed>` (4c-1's producer, extended): besides the learnsets and the starters it now replays, per case, the TM lists (`getCompatibleTms`
+for a party member, `species.getTms()` after `applyEnemyTMCompatibility`, a fusion's), the TM reward's draws (`TmModifierType` through the real reward generator:
+which TMs are offered for a party), `Pokemon.getEvolution` / the fusion's for 30+ species (every move-based evolution, Tyrogue with and without its moves,
+Dipplin at levels 49, 50, 51, with and without the move) at values 0, 1, 2, and the seven encounters' `applyChallenges(ME_MOVESET_MODIFY, ...)`.
+
+Seeds 777, 1, 2 and 3 (`BUILD=/tmp/gcb tools/msrdiff.sh <upstream> 400 <seed>`), **TOTAL mismatches 0** each. Per seed (400 cases, the randomizer at 0 in one case of six, else 1 or 2):
+
+| seed | learnset lists | rows | party members | TM lists | TM reward draws | evolution queries (evolve) | ME movesets | checks |
+|---|---|---|---|---|---|---|---|---|
+| 777 | 10416 | 131439 | 1404 | 7200 | 1600 | 9600 (5764) | 4800 | 752552 |
+| 1 | 10452 | 132394 | 1413 | 7200 | 1600 | 9600 (5885) | 4800 | 754078 |
+| 2 | 10524 | 132847 | 1431 | 7200 | 1600 | 9600 (5817) | 4800 | 754562 |
+| 3 | 10492 | 132654 | 1423 | 7200 | 1600 | 9600 (5782) | 4800 | 756930 |
+
+The evolution queries of a seed (read from its trace): about 1,030 distinct species, about 1,200 of them Tyrogue (with and without Low Sweep / Mach Punch / Rapid Spin), about 4,200 with a fusion
+(about 1,800 of which return the fusion's own evolution: Pokemon with no evolution of its own fused with one whose evolution asks for a move, and with Dipplin), Dipplin at levels 49, 50 and 51
+(about 800 / 1,600 / 800 queries, with and without Dragon Cheer). The earlier run of this producer (before the fusion cases were added) had 7,200 queries per seed and the same 0 mismatches;
+the fusion cases are what the `evo-fusion-level-unchanged` plant needed to be caught.
+
+`tools/evildiff.sh` with `DIFF_RANDOMIZER=1 DIFF_SINGLE_GEN=1` (the evil teams' fixed fights) and the same with `DIFF_MODE=gym` (gym leaders, Elite Four, Champion): the
+trainers' movesets are made through the randomized learnsets, the shuffled TM lists, no egg pool and no superceded moves, and compared with upstream's own
+`generateAndPopulateMoveset` (the members' four moves and their RNG draws).
+
+Seeds 777, 1, 2, 3 (600 cases each), `DIFF_RANDOMIZER=1 DIFF_SINGLE_GEN=1 BUILD=/tmp/gcb tools/evildiff.sh <upstream> 600 <seed>` and the same with `DIFF_MODE=gym`: **TOTAL 600 cases, 0 mismatches in all eight**.
+Fixed fights (evil teams, rivals, bosses): 600 cases each, 2,756 / 2,865 / 2,764 / 2,686 members (seeds 777 / 1 / 2 / 3). Gyms, Elite Four, Champions: 289-298 fixed fights and 302-313 gym waves
+per seed, 3,219 / 3,323 / 3,234 / 3,222 members. 0 stand-ins in all eight. 327-341 of the 400-419 Challenge cases of each trace had the randomizer on (the comparator prints the count). One member
+(seed 3, evil teams: a Poochyena, species 261) has an **empty** constructor moveset in upstream's trace (`0 0 0 0`); game-core's generator made none either (the comparator counts it as
+"declined" and compares what the post-process left, which matches). A probe during this work found the cause on upstream's side too (a level 4 Poochyena whose randomized pool is empty at its level), so the empty result is upstream's own; every other
+member's four moves and RNG draws are upstream's. (Recompared after the last edit of `tests/gym_e4_diff_test.c` on the same traces: same totals.)
+
+`tools/movegendiff.sh` with `GC_MG_RND=1`: the wild and boss generator in Challenge Mode runs: a random run seed, the randomizer at 0, 1 or 2 and, a third of the time each,
+Fresh Start, Limited Catch, Limited Support, Hardcore, Single Type and Single Generation at a random value. The comparator makes each case's run again (`R` records)
+and fails if the generator declines a Challenge case (a comparison that compared nothing would pass).
+
+3 seeds (777, 1, 2) of `GC_MG_RND=1 BUILD=/tmp/gcb tools/movegendiff.sh <upstream> 1500 <seed>`: 1,500 wild movesets (1,438-1,445 with four moves, 5,908-5,920 moves) and 800 bosses
+(3,128-3,157 moves, 76,916 effective powers) each, in Challenge runs at a random value of the randomizer and, a third of the time each, the validated challenges: **0 mismatches, 0 unsupported**.
+The Classic trace (seed 1, 1,500 movesets, 6,530 bosses) is unchanged: 0.
+
+## Plants
+
+Each plant changes one line of a copy and must fail a check.
+
+* `tools/msrplant.sh /tmp/gcb/msr-777.txt`: **54 plants (47 trace, 7 host), 0 not caught** (4c-1 had 28; 26 are new: 10 TM shuffle, 11 evolution, 5 Mystery Encounter). Two were first not caught and made the tools better: `tms-one-short` (the plant crashed with a negative count: it is now `count - 1` only when positive) and
+  `evo-fusion-level-unchanged` (the producer had no fusion whose own evolution is move-based: the fusion cases q = 18..23 were added, then 181 mismatches; `evo-fusion-not-waived`: 294).
+* `tools/challengehostplant.sh`: **59 plants, 0 not caught** (4c-1: 47). New: the admission (`randomizer-not-played`, `sg-not-played` now with the randomizer's bit), the seven encounters not randomized
+  (`me-*-not-randomized`), run-core refusing the randomizer (`run-core-refuses-the-randomizer`: the bug the host test found), the TM cache (`tm-cache-ignores-seed`, `tm-cache-ignores-species`), the
+  teaching filter, the reward callback, and `me-randomizes-when-off`. `save-takes-unplayed` is **gone, on purpose**: every challenge with a value is played now, so the save's refusal of
+  "a challenge this build does not play" is unreachable and the mutant is equivalent (a comment in the script says so).
+* `tools/evilplant.sh <trace of DIFF_RANDOMIZER=1 DIFF_SINGLE_GEN=1>` from `sg-off` on: **20 plants, 0 not caught** (the 15 Single Generation plants of 4b and 5 new `rnd-*`: the egg pool kept, the superceded
+  map kept, the TM list unshuffled, the shuffle on the wrong species, one TM short). Plants before `sg-off` (Classic evil teams, closures) were not rerun here; their code is untouched, and the Classic evil and
+  gym differentials were (seed 777, 600 cases each, 0 mismatches).
+* `tools/movegenplant.sh` with four traces (Classic seeds 777 and 1, `GC_MG_RND=1` seeds 777 and 1): 40 plants, **39 caught**. New: `rnd-refused-with-the-randomizer`, `-hardcore`, `-single-type` (the lifted refusal), `rnd-superceded-kept`,
+  `rnd-level-moves-plain`. Two anchors of `boss-superceded` and `boss-pain-split` were stale on main (the script stopped at the first one): re-anchored, both caught.
+  **`weather-ball-rain` is not caught by any trace (5 Classic and 2 Challenge traces tried), and it is not caught on main either** (the same plant on a pristine checkout of main with the Classic seeds 777 and 1:
+  exit 0): which part of the generator the traces never reach I did not establish (my guess, not checked: a rain-summoning Pokemon that knows Weather Ball and where the move's type decides the pick). A pre-existing hole in the movegen oracle, not part of this change and not fixed here.
+* An anchor audit over every `tools/*plant*.sh` (a throwaway script, not in the tree: it applies each plant's sed expression to the sources and lists those that change nothing): no new stale anchor from this change (the one reported, `run-core-refuses-the-randomizer`, is in `run-core/include`, which the audit does not read). 15 anchors of other
+  lanes' scripts (berries, clown, evil `regen-boss-declined`, five in `fofplant.sh`, gts, safari, trainer tera, three in `trainervictoryplant.sh`, trtest) match nothing on main and are untouched here.
+
+## Host tests
+
+* `tests/challenge_me_moveset_test.c` (new, in `make test`): the seven encounters' fights played in a Challenge run (the choice, the fight's screen) at randomizer 0 / 1 /
+  2, every enemy's four moves equal what `gc_me_randomize_moveset` gives its id, the same fight without the randomizer keeps the config's moves (Strong Stuff, Absolute
+  Avarice, the Mysterious Chest's trap, Clowning Around, the Breeder on Plains and in Space, the Winstrate, Trash to Treasure); and 30 wild-wave rolls per value (a Pikachu party at 30 on Plains,
+  waves 20-49; a roll that is a trainer or an encounter is skipped, more than 15 wild battles must remain): every move is in the enemy's learnset as the run sees it or in its TM list,
+  fewer than a tenth of the moves are the species' own at values 1 and 2 (more than four fifths without the randomizer), and fewer than a third of the battles got the stand-in moveset.
+* `tests/challenge_host_test.c`: the admission of the randomizer (and of every challenge with a maximum), a win with it (`classic_wins`, no ribbons), a save with it (value 2
+  loads, 3 is refused), and `tm_shuffles()`: the shuffle is a permutation's prefix of real TMs, the same for the same run and species (the cache), another species' own, another
+  run's seed another list (the cache must follow the seed), and back; a party member's TMs are its shuffled list and `gc_can_learn_move` / `gc_mon_tm_state` agree with it; the
+  reward context is given the callback only with the randomizer.
+* `game/tests/challenge_model_test.c`, `challenge_screen_test.c`: ten rows, nine shown; Down from the ninth scrolls to the Moveset Randomizer's row (Off / On / Lite, its three
+  descriptions), Right stops at 2, Down at the end goes back to the top; Start is offered with it on.
+* `tests/wild_movesets_host_test.c` case 13 now pins the refusal with Flip Stat (a Challenge run's wild Pokemon with a challenge the generator is not validated for).
+
+## CI replica
+
+@@CI@@
+
+## Gaps
+
+* **A Challenge run with Flip Stat, Inverse Battle or Passives on** still gets the stand-in wild moveset (the generator reads stats and passives those change; no differential
+  for them). Trainers are validated with every challenge the traces draw (Single Generation, the randomizer) and not with those three either: they are not drawn.
+* The trainer species filters (`PokemonSpecies.getLevelMoves` readers such as the Baker and Nurse) and the Mystery Encounter requirement `CanLearnMoveRequirement`'s
+  level-move test are not ported with the randomizer (no level-move test in the port at all).
+* The four Metronomes of the wave 200 Eternatus are one `PokemonMove` object four times upstream (`new Array(4).fill(...)`): their PP is shared; here each slot has its own.
+* `evoLevelThreshold` is dropped by the species copy constructors in the pinned data, so Dipplin's level-1 evolution is at 50 here (checked at levels 49, 50, 51 against upstream).
+* The Pokedex and the starter select do not read learnsets in this port; the randomizer's "hidden learnset" there is not applicable.
+* The save's "a challenge this build does not play" refusal is unreachable now (every challenge with a value is played): `save-takes-unplayed` has no plant (see `tools/challengehostplant.sh`).
+* Nothing here was run on a 3DS or in Azahar.

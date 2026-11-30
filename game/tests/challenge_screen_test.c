@@ -108,12 +108,12 @@ int main(void) {
   for (int v = 0; v < 9; v++) g_screen->input(g_screen, BTN_LEFT);
   draw();
   CHECK(seen("[settings:off]") && seen("[challenges:noneSelected]"), "back to Off");
-  /* the nine challenges played so far fit one window: all rows drawn, the cursor on the row it is on */
-  CHECK(seen("[challenges:hardcore.name]") && seen("[challenges:passives.name]") && !seen("movesetRandomizer"), "every played row, no Moveset Randomizer");
+  /* ten challenges are played, the window shows nine (MAX_ROWS_TO_DISPLAY): the first nine are drawn, the Moveset Randomizer's row is below the window */
+  CHECK(seen("[challenges:hardcore.name]") && seen("[challenges:passives.name]") && !seen("movesetRandomizer"), "nine rows, the Moveset Randomizer's is not drawn yet");
   const float first_row = cursor_y;
   g_screen->input(g_screen, BTN_DOWN);   /* Mono Type */
   draw();
-  CHECK(cursor_y == first_row + 15, "15 px rows with nine challenges (%g)", cursor_y - first_row);
+  CHECK(cursor_y == first_row + 15, "15 px rows with nine rows shown (%g)", cursor_y - first_row);
 
   /* Mono Type (PR 4a): after Single Generation; its value is a type icon, UNKNOWN at 0, and its description is descDefault at 0, desc with
    * the type's name after */
@@ -159,7 +159,25 @@ int main(void) {
   CHECK(seen("[challenges:passives.value.2]") && seen("[challenges:passives.desc.2]"), "Passives goes to All");
   g_screen->input(g_screen, BTN_LEFT);
   g_screen->input(g_screen, BTN_LEFT);
-  g_screen->input(g_screen, BTN_DOWN);   /* wraps to Single Generation */
+  /* Down at the window's bottom scrolls one row: the Moveset Randomizer's, the tenth (values Off, On, Lite; a description for each) */
+  g_screen->input(g_screen, BTN_DOWN);
+  draw();
+  CHECK(seen("[challenges:movesetRandomizer.name]") && seen("[challenges:movesetRandomizer.value.0]") && seen("[challenges:movesetRandomizer.desc.0]") &&
+        !seen("[challenges:singleGeneration.name]"), "scrolled to the Moveset Randomizer: the first row has left the window");
+  g_screen->input(g_screen, BTN_RIGHT);
+  draw();
+  CHECK(seen("[challenges:movesetRandomizer.value.1]") && seen("[challenges:movesetRandomizer.desc.1]") && seen("[common:start]"), "Moveset Randomizer: On");
+  g_screen->input(g_screen, BTN_RIGHT);
+  g_screen->input(g_screen, BTN_RIGHT);
+  draw();
+  CHECK(seen("[challenges:movesetRandomizer.value.2]") && seen("[challenges:movesetRandomizer.desc.2]"), "Moveset Randomizer: Lite, the last (Right stops)");
+  g_screen->input(g_screen, BTN_LEFT);
+  g_screen->input(g_screen, BTN_LEFT);
+  draw();
+  CHECK(seen("[challenges:movesetRandomizer.value.0]") && seen("[challenges:noneSelected]"), "back to Off");
+  g_screen->input(g_screen, BTN_DOWN);   /* wraps to Single Generation, scrolled back to the top */
+  draw();
+  CHECK(seen("[challenges:singleGeneration.name]") && !seen("movesetRandomizer"), "Down at the end: the first row, the window back at the top");
   g_screen->input(g_screen, BTN_DOWN);   /* Mono Type */
   g_screen->input(g_screen, BTN_DOWN);   /* back to Fresh Start */
   draw();

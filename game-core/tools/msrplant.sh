@@ -1,6 +1,6 @@
 #!/bin/sh
 # The Moveset Randomizer's learnsets and starters: show the comparator and the host test can fail. Each plant changes one line of a copy of game-core
-# (or of run-core); a trace plant replays tests/moveset-randomizer.producer.test.ts's trace (from tools/msrdiff.sh) through the copy and must make
+# (or of run-core or reward-core); a trace plant replays tests/moveset-randomizer.producer.test.ts's trace (from tools/msrdiff.sh) through the copy and must make
 # tests/moveset_randomizer_diff_test.c exit 1, a host plant must make tests/challenge_host_test.c exit 1.
 # Usage: tools/msrplant.sh <trace>
 set -e
@@ -16,7 +16,7 @@ plant() {
   (cd "$HERE" && tar cf - --exclude=./build .) | tar xf - -C "$W/game-core"
   mkdir -p "$W/build"
   case $FILE in
-  run-core/*)
+  run-core/*|reward-core/*)
     for d in battle-core run-core ai-core reward-core; do mkdir -p "$W/$d"; (cd "$ROOT/$d" && tar cf - --exclude=./build --exclude=./node_modules .) | tar xf - -C "$W/$d"; done
     SRC="$ROOT/$FILE"; DST="$W/$FILE" ;;
   *)
@@ -33,6 +33,7 @@ plant() {
   if [ "$KIND" = trace ]; then "$W/build/$TEST" "$TRACE" >"$W/out.txt" 2>&1 || st=$?; else "$W/build/$TEST" >"$W/out.txt" 2>&1 || st=$?; fi
   echo "$NAME ($TEST): exit $st, $(grep 'TOTAL' "$W/out.txt" || true)"
   total=$((total + 1)); [ "$st" = 1 ] || fails=$((fails + 1))
+  [ -n "${KEEP_WORK:-}" ] || rm -rf "$W"   # each copy holds a build: the disk would fill
 }
 # the learnset (gc_learnset.c)
 plant trace seed-root-not-starter gc_learnset.c 's/const int base = 2000 \* root_species_for_starter(species);/const int base = 2000 * gc_root_species(species);/'
@@ -57,6 +58,35 @@ plant trace starter-randomizer-beats-fresh-start gc_challenge.c 's/    if (!run-
 plant trace starter-moveset-not-validated gc_challenge.c 's/    if (run->challenges.value\[CHALLENGES_MOVESET_RANDOMIZER\]) validate_starter_moveset(run, m);/    (void)validate_starter_moveset;/'
 plant trace starter-validation-level-5 gc_challenge.c 's/ok = rows\[k\].move == p->moves\[i\] \&\& rows\[k\].level <= 5;/ok = rows[k].move == p->moves[i] \&\& rows[k].level <= 4;/'
 plant trace starter-validation-no-eggs gc_challenge.c 's/(run->sys->starters\[root\].egg_moves \& (1u << k))) ok = true;/0) ok = true;/'
+# the TM shuffles (gc_learnset.c, reward-core's gen_tm and gc_reward.c's callback): the "T" lines' lists and the "H" lines' draws
+plant trace tms-seed-offset gc_learnset.c 's/pr_seed_shift(&s, &rnd_ctx.seed, 500 \* species);/pr_seed_shift(\&s, \&rnd_ctx.seed, 400 * species);/'
+plant trace tms-shuffle-bound gc_learnset.c 's/^        for (int i = n - 1; i > 0; i--) {$/        for (int i = n - 1; i > 1; i--) {/'
+plant trace tms-global-list-all-moves gc_learnset.c 's/^            if (pr_tm_tier\[i\] >= 0) list\[n++\] = (uint16_t)i;$/            list[n++] = (uint16_t)i;/'
+plant trace tms-cache-ignores-species gc_learnset.c 's/if (cached_species != species || cached_seed.len/if (cached_species < 0 || cached_seed.len/'
+plant trace tms-one-short gc_learnset.c 's/^    const int k = count < cached_n ? count : cached_n;$/    const int k = count < cached_n ? (count > 0 ? count - 1 : 0) : cached_n;/'
+plant trace tms-fusion-part-dropped gc_learnset.c 's/^    for (int part = 0; part < 2; part++) {$/    for (int part = 0; part < 1; part++) {/'
+plant trace tms-fusion-duplicates gc_learnset.c 's/^            if (dup) continue;$/            if (0) continue;/'
+plant trace tms-player-not-shuffled gc_learnset.c 's/    if (n < 0 || !rnd_ctx.value) return n;/    if (n < 0 || 1) return n;/'
+plant trace tms-callback-not-set gc_reward.c 's/^    if (gc_moveset_randomizer_value()) { c->tm_compat = tm_compat;/    if (0) { c->tm_compat = tm_compat;/'
+plant trace tms-reward-adds-species-lists reward-core/src/reward.c 's/for (int part = 0; part < 2 \&\& !ctx->tm_compat; part++) {/for (int part = 0; part < 2; part++) {/'
+# move-based evolutions (gc_mon.c): value 2, Tyrogue, the fusion's evolutions
+plant trace evo-value-1-applies gc_mon.c 's/if (gc_moveset_randomizer_value() < 2) return;/if (gc_moveset_randomizer_value() < 1) return;/'
+plant trace evo-move-not-waived gc_mon.c 's/^    \*waive = 1u << GC_EVO_MOVE;$/    *waive = 0;/'
+plant trace evo-level-49 gc_mon.c 's/if (e->level == 1) \*level = 50;/if (e->level == 1) *level = 49;/'
+plant trace evo-level-51 gc_mon.c 's/if (e->level == 1) \*level = 50;/if (e->level == 1) *level = 51;/'
+plant trace evo-level-always-50 gc_mon.c 's/if (e->level == 1) \*level = 50;/*level = 50;/'
+plant trace evo-tyrogue-no-move-check gc_mon.c 's/ || m->b.moves\[k\] == MOVE_ID_RAPID_SPIN) return;/) return;/'
+plant trace evo-tyrogue-seed gc_mon.c 's/pr_run_seed_offset_rng(&run->run, (int)m->b.id, NULL);/pr_run_seed_offset_rng(\&run->run, (int)m->b.id + 1, NULL);/'
+plant trace evo-tyrogue-pick-of-two gc_mon.c 's/pr_rng_seed_int(&r, 3, 0)\]) \*waive = ~0u;/pr_rng_seed_int(\&r, 2, 0)]) *waive = ~0u;/'
+plant trace evo-tyrogue-waives-moves-only gc_mon.c 's/\*waive = ~0u;/*waive = 1u << GC_EVO_MOVE;/'
+plant trace evo-fusion-not-waived gc_mon.c 's/if (!conditions_fulfilled(run, m, e, false, true, waive, -1)) continue;/if (!conditions_fulfilled(run, m, e, false, true, 0, -1)) continue;/'
+plant trace evo-fusion-level-unchanged gc_mon.c 's/if (e->item || m->b.level < level || !pre_form_identity(m, e, true)) continue;/if (e->item || m->b.level < e->level || !pre_form_identity(m, e, true)) continue;/'
+# the mystery encounters' movesets (gc_me_randomize_moveset)
+plant trace me-seed-offset gc_learnset.c 's/pr_seed_shift(&s, &rnd_ctx.seed, (int)m->b.id);/pr_seed_shift(\&s, \&rnd_ctx.seed, (int)m->b.id + 1);/'
+plant trace me-shuffle-bound gc_learnset.c '/^bool gc_me_randomize_moveset/,/^}/s/for (int i = count - 1; i > 0; i--) {/for (int i = count - 1; i > 1; i--) {/'
+plant trace me-first-move-kept gc_learnset.c 's/^    for (int k = 0; k < 4; k++) { m->b.max_pp_override\[k\] = -1; gc_mon_set_move(m, k, shuffled\[k\]); }/    for (int k = 1; k < 4; k++) { m->b.max_pp_override[k] = -1; gc_mon_set_move(m, k, shuffled[k]); }/'
+plant trace me-fifth-move gc_learnset.c 's/^    for (int k = 0; k < 4; k++) { m->b.max_pp_override\[k\] = -1; gc_mon_set_move(m, k, shuffled\[k\]); }/    for (int k = 0; k < 4; k++) { m->b.max_pp_override[k] = -1; gc_mon_set_move(m, k, shuffled[k + 1]); }/'
+plant trace me-pool-not-valid-moves gc_learnset.c 's/    const uint16_t \*valid = gc_moveset_randomizer_moves(&count);/    const uint16_t *valid = gc_moveset_randomizer_moves(\&count); count = count > 1 ? count - 1 : count;/'
 # the host test: the value reaches the readers, a new run clears it, the egg moves, Eternatus
 plant host sync-drops-value gc_challenge.c 's/    gc_moveset_randomizer_set(r->mode == GAME_MODES_CHALLENGE ? set->value\[CHALLENGES_MOVESET_RANDOMIZER\] : 0, \&r->seed);/    gc_moveset_randomizer_set(0, \&r->seed);/'
 plant host new-run-keeps-value gc_run.c 's/    gc_moveset_randomizer_set(0, NULL);   \/\* a new run has no challenge \*\//    (void)0;/'

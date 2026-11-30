@@ -46,6 +46,7 @@ static gc_starter bulbasaur(void)
 }
 /* a profile with every nature of Bulbasaur unlocked, so the starter's own nature is the only thing that can refuse it */
 static void unlock_natures(void) { sys.dex[SPECIES_ID_BULBASAUR].nature_attr = 0x3FFFFFEu; }
+static gc_challenge_set only(int id, int v) { gc_challenge_set s; memset(&s, 0, sizeof s); s.value[id] = (uint8_t)v; return s; }
 static gc_challenge_set fresh(int v) { gc_challenge_set s; memset(&s, 0, sizeof s); s.value[CHALLENGES_FRESH_START] = (uint8_t)v; return s; }
 static void finish(bool victory) { gc_rphase phase = gc_rp(RP_GAME_OVER, victory, 0, 0); CHECK(!gc_phase_start(&run, &phase)); }
 
@@ -62,9 +63,17 @@ static void admission(void)
     CHECK(!run.run.has_challenges && gc_challenge_max(CHALLENGES_FRESH_START) == 2 && gc_challenge_max(CHALLENGES_SINGLE_TYPE) == 18);
     gc_challenge_set bad = fresh(3);
     CHECK(!gc_run_set_challenges(&run, &bad, &why) && !run.run.has_challenges);
-    gc_challenge_set unplayed = fresh(0);
-    unplayed.value[CHALLENGES_MOVESET_RANDOMIZER] = 1;   /* not played yet */
-    CHECK(gc_challenge_set_valid(&unplayed, NULL) && !gc_run_set_challenges(&run, &unplayed, &why) && !run.run.has_challenges);
+    /* every challenge of allChallenges is played (the two that are not in it have no values at all) */
+    for (int id = 0; id < GC_CHALLENGE_COUNT; id++) CHECK(gc_challenge_max(id) == 0 || ((gc_challenge_played_mask() >> id) & 1u));
+    gc_challenge_set unlisted = fresh(0);
+    unlisted.value[CHALLENGES_LOWER_STARTER_POINTS] = 1;   /* not in allChallenges: no run carries a value for it */
+    CHECK(!gc_challenge_set_valid(&unlisted, NULL) && !gc_run_set_challenges(&run, &unlisted, &why) && !run.run.has_challenges);
+    gc_challenge_set randomizer_on = fresh(0);
+    randomizer_on.value[CHALLENGES_MOVESET_RANDOMIZER] = 2;
+    CHECK(gc_challenge_set_valid(&randomizer_on, NULL) && gc_run_set_challenges(&run, &randomizer_on, &why) && run.run.has_challenges && !gc_challenges_unplayed(&run));
+    CHECK(run.run.challenge_moveset_randomizer == 2 && gc_moveset_randomizer_value() == 2);
+    new_run(GAME_MODES_CHALLENGE);
+    unlock_natures();
     /* the battle rules are played: Inverse Battle, Flip Stat and Passives reach run-core's flags and the run's battle (run->bt computes the
      * stats and passives of Pokemon made outside a battle) */
     gc_challenge_set rules = fresh(0);
@@ -215,10 +224,14 @@ static void win(void)
     finish(true);
     CHECK(sys.stats.classic_wins == 1 && run.terminal_result == 2);
     CHECK(sys.dex[1].ribbon_flags == (GC_RIBBON_CLASSIC | GC_RIBBON_FRESH_START));
-    /* a win with a challenge that is not played is refused, and never saved */
+    /* a Moveset Randomizer win gives no ribbon and counts as a Classic win, as upstream's awardRibbons (the table below checks the flags) */
+    gc_challenge_set mr = only(CHALLENGES_MOVESET_RANDOMIZER, 1);
+    setup_win(&mr);
+    finish(true);
+    CHECK(sys.stats.classic_wins == 1 && run.terminal_result == 2 && sys.dex[1].ribbon_flags == 0);
+    /* a win with a challenge flag that no build plays is refused, and never saved */
     setup_win(&f1);
-    run.challenges.value[CHALLENGES_MOVESET_RANDOMIZER] = 1;
-    gc_challenge_sync(&run);
+    run.run.challenge_flags |= 1u << CHALLENGES_LOWER_STARTER_POINTS;
     before = sys;
     finish(true);
     CHECK(!memcmp(&sys, &before, sizeof sys) && run.terminal_result == 0 && !gc_run_can_save(&run));
@@ -258,7 +271,11 @@ static void save(void)
     /* a value above its maximum, a challenge this build does not play, and a section that lost its row are all refused */
     memcpy(mutated, saved, n); mutated[at + 18 + CHALLENGES_FRESH_START] = 3; reseal(n);
     CHECK(!gc_run_load(&loaded, mutated, n, &why));
-    memcpy(mutated, saved, n); mutated[at + 18 + CHALLENGES_MOVESET_RANDOMIZER] = 1; reseal(n);
+    /* the Moveset Randomizer is a played challenge: the section loads, and the run's randomizer reads the loaded value on the loaded seed */
+    memcpy(mutated, saved, n); mutated[at + 18 + CHALLENGES_MOVESET_RANDOMIZER] = 2; reseal(n);
+    CHECK(gc_run_load(&loaded, mutated, n, &why) && loaded.challenges.value[CHALLENGES_MOVESET_RANDOMIZER] == 2 && gc_moveset_randomizer_value() == 2
+          && loaded.run.challenge_moveset_randomizer == 2);
+    memcpy(mutated, saved, n); mutated[at + 18 + CHALLENGES_MOVESET_RANDOMIZER] = 3; reseal(n);
     CHECK(!gc_run_load(&loaded, mutated, n, &why));
     memcpy(mutated, saved, n); mutated[at + 18 + CHALLENGES_LOWER_STARTER_POINTS] = 1; reseal(n);
     CHECK(!gc_run_load(&loaded, mutated, n, &why));
@@ -272,7 +289,6 @@ static void save(void)
 }
 
 /* ---- the run rules of Limited Support, Hardcore and Limited Catch (game-core/CHALLENGE-VALIDATION.md, "PR 3") ---- */
-static gc_challenge_set only(int id, int v) { gc_challenge_set s; memset(&s, 0, sizeof s); s.value[id] = (uint8_t)v; return s; }
 static void two_starters(const gc_challenge_set *set)
 {
     new_run(GAME_MODES_CHALLENGE);
@@ -558,10 +574,9 @@ static void single_gen(void)
     const char *why = NULL;
     /* admitted: the value reaches run-core and the battle, and the run counts as played */
     new_run(GAME_MODES_CHALLENGE);
-    gc_challenge_set g1 = gen_set(1), randomizer = only(CHALLENGES_MOVESET_RANDOMIZER, 1);
+    gc_challenge_set g1 = gen_set(1);
     CHECK(gc_run_set_challenges(&run, &g1, &why) && !gc_challenges_unplayed(&run));
     CHECK(run.run.challenge_generation == 1 && run.bt.challenge_generation == 1 && (run.bt.challenge_flags & (1u << CHALLENGES_SINGLE_GENERATION)));
-    CHECK(!gc_run_set_challenges(&run, &randomizer, &why) && !strcmp(why, "a challenge that is not ported yet"));
 
     /* applyFixedBattle: the generation's evil team (every fight of a run is the same team) */
     CHECK(sg_is(1, 35, TRAINER_TYPE_ROCKET_GRUNT, -1) && sg_is(1, 62, TRAINER_TYPE_ROCKET_GRUNT, -1) && sg_is(1, 112, TRAINER_TYPE_ROCKET_GRUNT, -1));
@@ -663,11 +678,12 @@ static void randomizer_run(const char *seed, int value, int fresh_start)
     gc_system_init_defaults(&sys);
     gc_run_new(&run, GAME_MODES_CHALLENGE, seed, 777);
     run.sys = &sys;
-    /* the randomizer is not played until part 4c-2 (gc_run_set_challenges refuses it): the values are set directly */
-    memset(&run.challenges, 0, sizeof run.challenges);
-    run.challenges.value[CHALLENGES_MOVESET_RANDOMIZER] = (uint8_t)value;
-    run.challenges.value[CHALLENGES_FRESH_START] = (uint8_t)fresh_start;
-    gc_challenge_sync(&run);
+    gc_challenge_set set;
+    memset(&set, 0, sizeof set);
+    set.value[CHALLENGES_MOVESET_RANDOMIZER] = (uint8_t)value;
+    set.value[CHALLENGES_FRESH_START] = (uint8_t)fresh_start;
+    const char *why = NULL;
+    if (value || fresh_start) CHECK(gc_run_set_challenges(&run, &set, &why));   /* the real admission (it is played now) */
 }
 /* a one-starter party made as SelectStarterPhase.initBattle makes it, with the handed moves left empty */
 static const gc_mon *one_starter(int species)
@@ -796,6 +812,57 @@ static void moveset_randomizer(void)
         }
 }
 
+/* applyPlayerTMCompatibility / applyEnemyTMCompatibility: the first `count` of randSeedShuffle(the global TM list), rolled on the run seed at 500 * species.
+ * The differential (tools/msrdiff.sh) compares the lists; this is what it cannot: the one-entry cache must follow the run and the species */
+static void tm_shuffles(void)
+{
+    static uint16_t a[PR_REWARD_MAX_TM_SET], b[PR_REWARD_MAX_TM_SET], c[PR_REWARD_MAX_TM_SET];
+    randomizer_run("tm-a", 1, 0);
+    CHECK(gc_moveset_randomizer_tms(SPECIES_ID_PIKACHU, 40, a) == 40);
+    for (int i = 0; i < 40; i++) {
+        CHECK(a[i] > 0 && a[i] < PR_MOVE_COUNT && pr_tm_tier[a[i]] >= 0);   /* a TM of tmPoolTiers */
+        for (int k = 0; k < i; k++) CHECK(a[k] != a[i]);                    /* a permutation's prefix: no move twice */
+    }
+    CHECK(gc_moveset_randomizer_tms(SPECIES_ID_PIKACHU, 40, b) == 40 && !memcmp(a, b, 40 * sizeof a[0]));   /* asked again (the cache): the same list */
+    CHECK(gc_moveset_randomizer_tms(SPECIES_ID_PIKACHU, 12, b) == 12 && !memcmp(a, b, 12 * sizeof a[0]));   /* a shorter list is its prefix */
+    CHECK(gc_moveset_randomizer_tms(SPECIES_ID_RATTATA, 40, c) == 40 && memcmp(a, c, 40 * sizeof a[0]));    /* another species: its own shuffle */
+    CHECK(gc_moveset_randomizer_tms(SPECIES_ID_PIKACHU, 40, b) == 40 && !memcmp(a, b, 40 * sizeof a[0]));   /* and back to the first */
+    randomizer_run("tm-b", 1, 0);
+    CHECK(gc_moveset_randomizer_tms(SPECIES_ID_PIKACHU, 40, b) == 40 && memcmp(a, b, 40 * sizeof a[0]));    /* another run's seed: another list, not the cached one */
+    randomizer_run("tm-a", 2, 0);
+    CHECK(gc_moveset_randomizer_tms(SPECIES_ID_PIKACHU, 40, b) == 40 && !memcmp(a, b, 40 * sizeof a[0]));   /* the first run's seed again: its list again */
+    int total = 0;
+    CHECK(gc_moveset_randomizer_tms(SPECIES_ID_PIKACHU, PR_REWARD_MAX_TM_SET, b) == (total = gc_moveset_randomizer_tms(SPECIES_ID_PIKACHU, PR_REWARD_MAX_TM_SET, c)) && total > 100 && total < PR_REWARD_MAX_TM_SET);
+    CHECK(!memcmp(a, b, 40 * sizeof a[0]));   /* a count above the list's length is the whole list, and still the same shuffle */
+
+    /* a party member: as many TMs as its own list, all from the shuffled one, the screens' and the teaching filters agreeing with it */
+    randomizer_run("tm-a", 0, 0);
+    const gc_mon *plain = one_starter(SPECIES_ID_PIKACHU);
+    static uint16_t own[PR_REWARD_MAX_TM_SET], mixed[PR_REWARD_MAX_TM_SET];
+    const int n_own = gc_mon_compatible_tms(plain, own, PR_REWARD_MAX_TM_SET);
+    CHECK(n_own > 20);
+    for (int i = 0; i < n_own; i++) CHECK(gc_can_learn_move(plain, own[i]));
+    randomizer_run("tm-a", 1, 0);
+    const gc_mon *m = one_starter(SPECIES_ID_PIKACHU);
+    const int n_mixed = gc_mon_compatible_tms(m, mixed, PR_REWARD_MAX_TM_SET);
+    CHECK(n_mixed == n_own);
+    CHECK(!memcmp(mixed, a, (size_t)(n_own < 40 ? n_own : 40) * sizeof a[0]));   /* its TMs are the species' shuffled list's first n */
+    CHECK(memcmp(mixed, own, (size_t)n_own * sizeof own[0]));                     /* not the list the species has without the randomizer */
+    for (int i = 0; i < n_mixed; i++) CHECK(gc_can_learn_move(m, mixed[i]) && gc_mon_tm_state(m, mixed[i]) >= 1);
+    int dropped = 0;
+    for (int i = 0; i < n_own; i++) {
+        bool in_mixed = false;
+        for (int k = 0; k < n_mixed; k++) in_mixed |= mixed[k] == own[i];
+        if (!in_mixed) { dropped++; CHECK(gc_mon_tm_state(m, own[i]) != 1); }   /* a TM the species had and the shuffle did not keep is no longer compatible */
+    }
+    CHECK(dropped > 0);
+    /* the wave's TM reward is rolled from the shuffled list: reward-core is handed it for the party slot */
+    CHECK(gc_reward_ctx(&run)->tm_compat != NULL);
+    randomizer_run("tm-a", 0, 0);
+    one_starter(SPECIES_ID_PIKACHU);
+    CHECK(gc_reward_ctx(&run)->tm_compat == NULL);
+}
+
 int main(void)
 {
     admission();
@@ -808,6 +875,7 @@ int main(void)
     single_type();
     single_gen();
     moveset_randomizer();
+    tm_shuffles();
     printf("Challenge host: %d checks passed\n", checks);
     return 0;
 }

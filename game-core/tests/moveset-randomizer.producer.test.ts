@@ -12,6 +12,12 @@
  *   S species form shiny variant female ability nature passive tera iv0..iv5 m0 m1 m2 m3   the starter handed over
  *   M id species form level nature abilityIndex ability passive gender luck tera hp stat0..5 iv0..5 m0..m3   the Pokemon initBattle made
  *   G k combo level n lvl:move:source...   member k at that level, getLevelMoves(combo): 0 {1, LEVEL_UP}, 1 {}, 2 {1, evo, prevo, relearn}, 3 {level, evo, relearn}
+ *   T species form fspecies fform n tm...   getCompatibleTms() of a Pokemon of that species and form (fspecies 0: no fusion), its Set in order
+ *   H species form n tm...           what an enemy species' getTms(formKey) is once ENEMY_TM_COMPATIBILITY is applied
+ *   W tier n lvl0..lvlN c s0 s1 s2 | move c s0 s1 s2   the TM generator (TM_COMMON/GREAT/ULTRA = tier 0/1/2) for the case's party at those levels: the Phaser RNG
+ *                                    state before, the TM it picked (0 for null) and the state after
+ *   E id species form level gender nature friendship fspecies fform fgender n m0..mN | target fusion   getEvolution() of a Pokemon (target 0: none)
+ *   X id TYPE n m0 m1 m2 m3          the moveset ME_MOVESET_MODIFY leaves on an enemy Pokemon of that id in the encounter of that type (its enum name), from [1 2 3 4]
  *   Z                                end
  * GC_MSR_N=200 GC_MSR_SEED=777 GC_MSR_OUT=/abs/trace.txt, Node 22. */
 import { BattleScene } from "#app/battle-scene";
@@ -21,8 +27,15 @@ import { audioManager } from "#app/global-audio-manager";
 import { speciesDataRegistry } from "#app/global-species-data-registry";
 import { activeOverrides } from "#app/overrides";
 import { Challenges } from "#enums/challenges";
+import { ChallengeType } from "#enums/challenge-type";
+import { applyChallenges } from "#utils/challenge-utils";
+import { modifierTypes } from "#data/data-lists";
+import { MysteryEncounterType } from "#enums/mystery-encounter-type";
+import { FusionSpeciesFormEvolution } from "#balance/pokemon-evolutions";
+import { EvoCondKey } from "#balance/pokemon-evolutions";
 import { allMoves } from "#data/data-lists";
 import { MoveId } from "#enums/move-id";
+import { PokemonMove } from "#moves/pokemon-move";
 import { GameModes } from "#enums/game-modes";
 import { SpeciesId } from "#enums/species-id";
 import { Pokemon } from "#field/pokemon";
@@ -65,7 +78,7 @@ it("native Moveset Randomizer learnsets and starters", async () => {
 
   const valid = getEnumValues(MoveId).filter((m: number) => ![MoveId.NONE, MoveId.SPLASH, MoveId.HOLD_HANDS, MoveId.STRUGGLE].includes(m) && !allMoves[m].isUnimplemented);
   const lines: string[] = [`V 1 ${SEED} ${N}`, `K ${valid.length} ${valid.join(" ")}`];
-  const cover = { fallback: 0, random: 0, freshAndRandom: 0, attackless: 0, smeargle: 0, forms: 0, partyChecked: 0 };
+  const cover = { tms: 0, tmDraws: 0, evolutions: 0, me: 0, fallback: 0, random: 0, freshAndRandom: 0, attackless: 0, smeargle: 0, forms: 0, partyChecked: 0 };
   const FORM_SPECIES = [SpeciesId.PIKACHU, SpeciesId.EEVEE, SpeciesId.ROTOM, SpeciesId.MELOETTA, SpeciesId.CHARIZARD, SpeciesId.ARCEUS, SpeciesId.OGERPON, SpeciesId.NECROZMA];
 
   for (let i = 0; i < N; i++) {
@@ -165,10 +178,142 @@ it("native Moveset Randomizer learnsets and starters", async () => {
       });
     }
     lines.push(...glines);
+
+    // PLAYER_TM_COMPATIBILITY: getCompatibleTms() of a Pokemon of any species and form, with a fusion in two cases out of five
+    const keep = (p: any) => ({ species: p.species, formIndex: p.formIndex, fusionSpecies: p.fusionSpecies, fusionFormIndex: p.fusionFormIndex });
+    const host: any = party[0];
+    const saved = keep(host);
+    for (let q = 0; q < 10; q++) {
+      const id = q < 2 ? FORM_SPECIES[rnd(FORM_SPECIES.length)] : all[rnd(all.length)];
+      const species = speciesDataRegistry.getSpecies(id);
+      const form = species.forms.length ? rnd(species.forms.length) : 0;
+      let fid = 0, fform = 0;
+      host.species = species;
+      host.formIndex = form;
+      host.fusionSpecies = null;
+      if (rnd(5) < 2) {
+        fid = all[rnd(all.length)];
+        const fs = speciesDataRegistry.getSpecies(fid);
+        fform = fs.forms.length ? rnd(fs.forms.length) : 0;
+        host.fusionSpecies = fs;
+        host.fusionFormIndex = fform;
+      }
+      const tms: number[] = host.getCompatibleTms(false, false, false);
+      if (value && tms.length) cover.tms++;
+      lines.push(`T ${id} ${form} ${fid} ${fform} ${tms.length} ${tms.join(" ")}`);
+    }
+    host.species = saved.species;
+    host.formIndex = saved.formIndex;
+    host.fusionSpecies = saved.fusionSpecies;
+    host.fusionFormIndex = saved.fusionFormIndex;
+
+    // ENEMY_TM_COMPATIBILITY: species.getTms(formKey), the way getTmPoolForSpecies reads it
+    for (let q = 0; q < 8; q++) {
+      const id = all[rnd(all.length)];
+      const species = speciesDataRegistry.getSpecies(id);
+      const form = species.forms.length ? rnd(species.forms.length) : 0;
+      const tms: number[] = species.getTms(species.forms[form]?.formKey ?? "");
+      applyChallenges(ChallengeType.ENEMY_TM_COMPATIBILITY, species, tms);
+      lines.push(`H ${id} ${form} ${tms.length} ${tms.join(" ")}`);
+    }
+
+    // the TM generators for the party (getCompatibleTms(true, true, true) of each member, then randSeedInt)
+    for (let t = 0; t < 4; t++) {
+      const tier = t % 3;
+      const levels = party.map(() => 1 + rnd(100));
+      party.forEach((p: any, k: number) => { p.level = levels[k]; });
+      Phaser.Math.RND.sow([`tm-${SEED}-${i}-${t}`]);
+      const rb = state(Phaser.Math.RND);
+      const gen: any = [modifierTypes.TM_COMMON, modifierTypes.TM_GREAT, modifierTypes.TM_ULTRA][tier]();
+      const type = gen.generateType(party);
+      const ra = state(Phaser.Math.RND);
+      if (value && type) cover.tmDraws++;
+      lines.push(`W ${tier} ${n} ${levels.join(" ")} ${rb} | ${type ? type.moveId : 0} ${ra}`);
+    }
+
+    // MODIFY_EVOLUTIONS: getEvolution() of Pokemon whose evolutions ask for nothing but a move, a Tyrogue move, friendship, a gender, a nature or a move type
+    const okKeys = new Set<number>([EvoCondKey.MOVE, EvoCondKey.TYROGUE, EvoCondKey.FRIENDSHIP, EvoCondKey.GENDER, EvoCondKey.NATURE, EvoCondKey.MOVE_TYPE]);
+    const evoSpecies = all.filter((id: number) => speciesDataRegistry.hasEvolutions(id)
+      && speciesDataRegistry.getEvolutions(id).every((e: any) => (e.condition?.data ?? []).every((c: any) => okKeys.has(c.key))));
+    const moveEvo = evoSpecies.filter((id: number) => speciesDataRegistry.getEvolutions(id).some((e: any) => (e.condition?.data ?? []).some((c: any) => c.key === EvoCondKey.MOVE)));
+    const anyMoves = getEnumValues(MoveId).filter((m: number) => m > 0);
+    // Dipplin (the one level 1 evolution that asks for a move) at both sides of 50, with and without Dragon Cheer
+    const DIPPLIN_AT = [49, 50, 51, 50];
+    // the fusion's own evolutions (FusionSpeciesFormEvolution): a Pokemon with no evolution of its own, fused with one whose evolution asks for a move, and with Dipplin (q 18..23)
+    const noEvo = all.filter((id: number) => !speciesDataRegistry.hasEvolutions(id));
+    for (let q = 0; q < 24; q++) {
+      const fusionCase = q >= 18;
+      const fusionId = fusionCase ? (q >= 20 ? SpeciesId.DIPPLIN : moveEvo[rnd(moveEvo.length)]) : 0;
+      const id = fusionCase ? noEvo[rnd(noEvo.length)] : q >= 14 ? SpeciesId.DIPPLIN : q < 3 ? SpeciesId.TYROGUE : q < 9 ? moveEvo[rnd(moveEvo.length)] : evoSpecies[rnd(evoSpecies.length)];
+      const species = speciesDataRegistry.getSpecies(id);
+      const evos: any[] = speciesDataRegistry.getEvolutions(fusionCase ? fusionId : id);
+      const form = species.forms.length ? rnd(species.forms.length) : 0;
+      // around the level an evolution asks for half of the time, so both sides of it are seen
+      const asked = evos[rnd(evos.length)].level;
+      const dq = fusionCase ? q - 20 : q - 14;   // Dipplin's case number (0..3)
+      const dipplin = fusionCase ? q >= 20 : q >= 14;
+      const level = dipplin ? DIPPLIN_AT[dq] : rnd(2) ? Math.max(1, asked + rnd(7) - 3) : (q % 5 === 0 ? 50 + rnd(3) - 1 : 1 + rnd(100));
+      const moves: number[] = [];
+      for (const e of evos) for (const c of e.condition?.data ?? []) {
+        if ((c.key === EvoCondKey.MOVE || c.key === EvoCondKey.TYROGUE) && rnd(3) === 0) moves.push(c.move);
+      }
+      if (dipplin && dq !== 3 && !moves.includes(MoveId.DRAGON_CHEER)) moves.push(MoveId.DRAGON_CHEER);
+      if (dipplin && dq === 3) moves.length = 0;
+      if (id === SpeciesId.TYROGUE && rnd(3) === 0) moves.push([MoveId.LOW_SWEEP, MoveId.MACH_PUNCH, MoveId.RAPID_SPIN, MoveId.TACKLE][rnd(4)]);
+      for (let k = rnd(3); k > 0; k--) moves.push(anyMoves[rnd(anyMoves.length)]);
+      const known = [...new Set(moves)].slice(0, 4);
+      const gender = rnd(2);
+      const nature = rnd(25);
+      const friendship = rnd(2) ? 255 : rnd(255);
+      let fid = 0, fform = 0, fgender = 0;
+      host.species = species;
+      host.formIndex = form;
+      host.fusionSpecies = null;
+      if (fusionCase || rnd(4) === 0) {
+        fid = fusionCase ? fusionId : evoSpecies[rnd(evoSpecies.length)];
+        const fs = speciesDataRegistry.getSpecies(fid);
+        fform = fs.forms.length ? rnd(fs.forms.length) : 0;
+        fgender = rnd(2);
+        host.fusionSpecies = fs;
+        host.fusionFormIndex = fform;
+        host.fusionGender = fgender;
+      }
+      const pid = rnd(2) ? rnd(2147483647) : 2147483648 + rnd(2147483647);
+      host.id = pid;
+      host.level = level;
+      host.gender = gender;
+      host.nature = nature;
+      host.friendship = friendship;
+      host.moveset = known.map(m => new PokemonMove(m));
+      const evo = host.getEvolution();
+      if (value && evo) cover.evolutions++;
+      lines.push(`E ${pid} ${id} ${form} ${level} ${gender} ${nature} ${friendship} ${fid} ${fform} ${fgender} ${known.length} ${known.join(" ")} | ${evo ? evo.speciesId : 0} ${evo instanceof FusionSpeciesFormEvolution ? 1 : 0}`);
+    }
+    host.species = saved.species;
+    host.formIndex = saved.formIndex;
+    host.fusionSpecies = saved.fusionSpecies;
+    host.fusionFormIndex = saved.fusionFormIndex;
+
+    // ME_MOVESET_MODIFY: the seven encounters that apply it, and two that do not
+    const encounters = [MysteryEncounterType.ABSOLUTE_AVARICE, MysteryEncounterType.CLOWNING_AROUND, MysteryEncounterType.MYSTERIOUS_CHEST,
+      MysteryEncounterType.THE_EXPERT_POKEMON_BREEDER, MysteryEncounterType.THE_STRONG_STUFF, MysteryEncounterType.THE_WINSTRATE_CHALLENGE,
+      MysteryEncounterType.TRASH_TO_TREASURE, MysteryEncounterType.FIGHT_OR_FLIGHT, MysteryEncounterType.SAFARI_ZONE];
+    for (let q = 0; q < 12; q++) {
+      const type = encounters[q % encounters.length];
+      const pid = rnd(2) ? rnd(2147483647) : 2147483648 + rnd(2147483647);
+      const fake: any = { id: pid, moveset: [1, 2, 3, 4].map(m => new PokemonMove(m)), summonData: {} };
+      scene.currentBattle = { mysteryEncounter: { encounterType: type } };
+      applyChallenges(ChallengeType.ME_MOVESET_MODIFY, fake);
+      const moves = fake.moveset.map((m: any) => m.moveId);
+      if (value && type !== MysteryEncounterType.FIGHT_OR_FLIGHT && type !== MysteryEncounterType.SAFARI_ZONE) cover.me++;
+      lines.push(`X ${pid} ${MysteryEncounterType[type]} ${moves.length} ${moves.join(" ")}`);
+    }
+    scene.currentBattle = null;
   }
   lines.push("Z");
   fs.writeFileSync(OUT, `${lines.join("\n")}\n`);
   console.log(JSON.stringify(cover));
   expect(cover.random).toBeGreaterThan(0);
+  if (N >= 100) for (const k of ["tms", "tmDraws", "evolutions", "me"] as const) expect(cover[k]).toBeGreaterThan(0);
   if (N >= 200) expect(cover.fallback).toBeGreaterThan(0);
 });

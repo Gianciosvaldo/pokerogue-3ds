@@ -52,6 +52,7 @@ plant() {
   echo "$NAME: caught by $who (diff exit $d: $(grep 'TOTAL' "$W/diff.txt"); host exit $h: $(tail -1 "$W/host.txt" | cut -c1-90))"
   total=$((total + 1))
   [ "$who" != none ] || fails=$((fails + 1))
+  [ -n "${KEEP_WORK:-}" ] || rm -rf "$W"   # each copy holds a build: the disk would fill
 }
 N=run-core:newbattle.c
 plant grunt-pool-short      's/evil_grunts\[seed_item(&r, 10)\]/evil_grunts[seed_item(\&r, 9)]/' $N
@@ -151,5 +152,12 @@ plant sg-e4-draws-chosen-only 's/const int t = c.b ? (seed_item(rng, 2) ? c.b : 
 plant sg-e4-draws-on-a-copy 's/pr_run_single_gen_e4_trainer(run, \&run->rng, wave)/pr_run_single_gen_e4_trainer(run, (pr_rng[]){run->rng}, wave)/' $N
 plant sg-boss-no-roll       's/|| wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_BOSS_1 || wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_BOSS_2) {/) {/'
 plant sg-movegen-no-challenges 's/^    gc_challenge_to_battle(run, \&c->bt);/    (void)0;/' gc_movegen.c
+# Moveset Randomizer (4c-2), against a trace made with DIFF_RANDOMIZER=1 DIFF_SINGLE_GEN=1 (EVIL_PLANT_FROM=rnd-egg-pool-kept): the trainers' movesets are made with the
+# randomized learnsets, the shuffled enemy TM lists, no egg pool and no superceded moves
+plant rnd-egg-pool-kept     's/^    if (gc_moveset_randomizer_value()) return true;$/    if (0) return true;/' $M
+plant rnd-superceded-kept   's/^    if (gc_moveset_randomizer_value()) return;$/    if (0) return;/' $M
+plant rnd-tms-unshuffled    's/^        const bool randomized = gc_moveset_randomizer_value() != 0;$/        const bool randomized = false;/' $M
+plant rnd-tms-species       's/n_tms = gc_moveset_randomizer_tms(c->p.species, n_tms, shuffled);/n_tms = gc_moveset_randomizer_tms(c->p.species + 1, n_tms, shuffled);/' $M
+plant rnd-tms-count         's/^            n_tms = gc_moveset_randomizer_tms(c->p.species, n_tms, shuffled);$/            n_tms = gc_moveset_randomizer_tms(c->p.species, n_tms > 1 ? n_tms - 1 : n_tms, shuffled);/' $M
 [ "$fails" = 0 ] || { echo "$fails of $total planted bug(s) not caught"; exit 1; }
 echo "all $total planted bugs caught"

@@ -3,7 +3,9 @@
  * the arena's weather) whose moveset upstream's generateAndPopulateMoveset made in executeWithSeedOffset(.., offset, seed):
  * the moves in order and the next two draws of the RNG are compared, and the stats the Pokemon had. "E" records give the
  * Move.calculateEffectivePower(pokemon) of every damaging move for such a Pokemon with a given ability: each is compared
- * exactly. Usage: movegen_diff_test <trace> [planted]; exit 0 only with 0 mismatches. */
+ * exactly. An "R <run seed> <Moveset Randomizer> <Fresh Start> <Limited Catch> <Limited Support> <Hardcore> <Single Type> <Single Generation>" record (a trace
+ * made with GC_MG_RND=1) says the cases after it are a Challenge Mode run's: the run is made again with that seed and those challenges.
+ * Usage: movegen_diff_test <trace> [planted]; exit 0 only with 0 mismatches. */
 #include "../src/internal.h"
 #include <math.h>
 #include <stdio.h>
@@ -62,8 +64,28 @@ int main(int argc, char **argv)
     bool have_boss = false;
     int cases = 0, unsupported = 0, moves_checked = 0, powers_checked = 0, e_cases = 0, sig = 0, four = 0;
     static int by_weather[10];
+    int challenge_runs = 0, challenge_unsupported = 0, randomizer_runs[3] = {0, 0, 0};
     while (fscanf(f, " %c", &c) == 1) {
         if (c == 'Z') break;
+        if (c == 'R') {
+            char run_seed[64];
+            word(run_seed, sizeof run_seed);
+            const int randomizer = (int)integer();
+            static const int ids[6] = {CHALLENGES_FRESH_START, CHALLENGES_LIMITED_CATCH, CHALLENGES_LIMITED_SUPPORT, CHALLENGES_HARDCORE, CHALLENGES_SINGLE_TYPE,
+                                       CHALLENGES_SINGLE_GENERATION};
+            memset(&run, 0, sizeof run);
+            gc_run_new(&run, GAME_MODES_CHALLENGE, run_seed, 7);
+            gc_system_init_defaults(&sys);
+            run.sys = &sys;
+            run.wave = 45;
+            memset(&run.challenges, 0, sizeof run.challenges);
+            for (int k = 0; k < 6; k++) run.challenges.value[ids[k]] = (uint8_t)integer();
+            run.challenges.value[CHALLENGES_MOVESET_RANDOMIZER] = (uint8_t)randomizer;
+            gc_challenge_sync(&run);
+            randomizer_runs[randomizer]++;
+            challenge_runs++;
+            continue;
+        }
         if (c == 'M') {
             shape s;
             const int idx = (int)integer();
@@ -92,6 +114,7 @@ int main(int argc, char **argv)
             pr_rng r = pr_run_seed_offset_rng(&run.run, offset, &seed);
             if (!gc_generate_moveset(&run, &r, &m)) {
                 unsupported++;
+                challenge_unsupported += challenge_runs > 0;
                 if (getenv("MG_VERBOSE")) fprintf(stderr, "unsupported: case %d species %d form %d level %d\n", idx, s.species, s.form, s.level);
                 continue;
             }
@@ -142,6 +165,7 @@ int main(int argc, char **argv)
             pr_rng r = pr_run_seed_offset_rng(&run.run, offset, &seed);
             if (!gc_generate_moveset(&run, &r, &m)) {
                 unsupported++;
+                challenge_unsupported += challenge_runs > 0;
                 if (getenv("MG_VERBOSE")) fprintf(stderr, "unsupported boss: case %d species %d form %d level %d\n", idx, s.species, s.form, s.level);
                 continue;
             }
@@ -198,6 +222,9 @@ int main(int argc, char **argv)
     printf("movegen bosses: %d movesets (%d moves), %d effective powers\n", boss_cases, boss_moves, boss_powers);
     printf("movegen: %d movesets (%d with four moves, %d moves), %d effective-power records (%d powers), %d unsupported, weathers", cases, four, moves_checked, e_cases, powers_checked, unsupported);
     for (int w = 0; w < 10; w++) printf(" %d", by_weather[w]);
-    printf("\nTOTAL %d\n", bad);
+    /* a Challenge run's case the generator declines is not a pass: a refusal that came back would otherwise compare nothing */
+    CHECK(challenge_unsupported == 0, "%d cases in Challenge Mode runs were declined by the generator", challenge_unsupported);
+    printf("\n%d Challenge Mode runs (Moveset Randomizer 0 / 1 / 2: %d / %d / %d)\n", challenge_runs, randomizer_runs[0], randomizer_runs[1], randomizer_runs[2]);
+    printf("TOTAL %d\n", bad);
     return bad ? 1 : 0;
 }

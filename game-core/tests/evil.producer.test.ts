@@ -16,6 +16,10 @@
  * "G <mode> <value>" line before the case says which. A fixed case also writes "S <draw>" after its trainer: one integerInRange(0, 999999999)
  * of the scene's RNG at that point (state saved and restored), so that the draws getFixedBattle made on it (the Elite Four and Champion
  * lists' randSeedItem calls) are compared, and isFixedBattle(wave) runs first as newBattle runs it.
+ *
+ * DIFF_RANDOMIZER=1: the same Challenge cases also carry a Moveset Randomizer value (0, 1 or 2: the "G" line's third number), and the trainers' movesets
+ * (the "P" lines' four moves) are made with the randomized learnsets, the shuffled enemy TM lists, the emptied egg pool and the emptied superceded map.
+ * Alone it is Classic and Challenge cases without a Single Generation value (0); with DIFF_SINGLE_GEN=1 both are drawn.
  */
 import { activeOverrides } from "#app/overrides";
 import { allBiomes } from "#data/data-lists";
@@ -38,6 +42,7 @@ it("evil team producer", async () => {
   // gym waves of either offset)
   const GYM = process.env.DIFF_MODE === "gym";
   const SINGLE_GEN = process.env.DIFF_SINGLE_GEN === "1";
+  const RANDOMIZER = process.env.DIFF_RANDOMIZER === "1";
   const gymNormal = [20, 50, 80, 110, 140, 170];
   const gymOffset = [30, 60, 90, 120, 150, 180];
   const e4Waves = [182, 184, 186, 188, 190];
@@ -126,14 +131,17 @@ it("evil team producer", async () => {
     battle.waveIndex = wave - 1;
     battle.enemyParty = [];
 
-    if (SINGLE_GEN) {
+    if (SINGLE_GEN || RANDOMIZER) {
       const challenge = rnd(3) !== 0;
-      let gen = challenge && rnd(10) !== 0 ? 1 + rnd(9) : 0;
+      let gen = SINGLE_GEN && challenge && rnd(10) !== 0 ? 1 + rnd(9) : 0;
       // the admin fights of Generation 3 pick a member of a Hoenn pair: half of the cases at those waves are made that
       if (challenge && gen && [66, 114, 164].includes(wave) && rnd(2) === 0) gen = 3;
       challengeMode.setChallengeValue(Challenges.SINGLE_GENERATION, gen);
+      // a Challenge case has the randomizer at 1 or 2 in four of five (0: Challenge Mode without it)
+      const rv = RANDOMIZER && challenge && rnd(5) !== 0 ? 1 + rnd(2) : 0;
+      challengeMode.setChallengeValue(Challenges.MOVESET_RANDOMIZER, rv);
       scene.gameMode = challenge ? challengeMode : classicMode;
-      lines.push(`G ${challenge ? GameModes.CHALLENGE : GameModes.CLASSIC} ${gen}`);
+      lines.push(`G ${challenge ? GameModes.CHALLENGE : GameModes.CLASSIC} ${gen}${RANDOMIZER ? ` ${rv}` : ""}`);
     }
 
     scene.resetSeed(wave);
@@ -156,7 +164,7 @@ it("evil team producer", async () => {
       Math.random = real;
     }
     lines.push(`R ${Math.floor(u1 * 2)} ${Math.floor(u2 * 3)}`);
-    if (SINGLE_GEN && fixed) {
+    if ((SINGLE_GEN || RANDOMIZER) && fixed) {
       const state = Phaser.Math.RND.state();
       lines.push(`S ${Phaser.Math.RND.integerInRange(0, 999999999)}`);
       Phaser.Math.RND.state(state);
