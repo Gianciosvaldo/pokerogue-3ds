@@ -15,6 +15,7 @@
 # Not planted (needs a rare combination the traces do not reach): Snowscape/Hail and Sandstorm with an instant Tera, Tera Blast's STAB, Revelation Dance.
 # Not planted (equivalent under both): the order of the ctx assignments, the comments, the party template roll in trainer_ctor (the Youngster and the grunts have
 # one template, so randSeedItem rolls nothing).
+# The rules-* plants need a trace made with DIFF_RULES=1 too.
 # Usage: tools/evilplant.sh <trace>   (EVIL_PLANT_FROM=<name> starts at that plant; DIFF_MODE=gym traces cover the gym leaders' and
 # Elite Four's constructor movesets: pass one as <trace> to run the moveset plants against it)
 set -e
@@ -159,5 +160,9 @@ plant rnd-superceded-kept   's/^    if (gc_moveset_randomizer_value()) return;$/
 plant rnd-tms-unshuffled    's/^        const bool randomized = gc_moveset_randomizer_value() != 0;$/        const bool randomized = false;/' $M
 plant rnd-tms-species       's/n_tms = gc_moveset_randomizer_tms(c->p.species, n_tms, shuffled);/n_tms = gc_moveset_randomizer_tms(c->p.species + 1, n_tms, shuffled);/' $M
 plant rnd-tms-count         's/^            n_tms = gc_moveset_randomizer_tms(c->p.species, n_tms, shuffled);$/            n_tms = gc_moveset_randomizer_tms(c->p.species, n_tms > 1 ? n_tms - 1 : n_tms, shuffled);/' $M
+# Inverse Battle, Flip Stat and Passives (4d), against a trace made with DIFF_RANDOMIZER=1 DIFF_SINGLE_GEN=1 DIFF_RULES=1 (EVIL_PLANT_FROM=rules-flip-stat-ignored): the stats the
+# constructor's generator reads and the passives the Passives challenge gives the trainers' Pokemon
+plant rules-flip-stat-ignored 's/^    pr_calculate_stats(&c->bt, &c->p);$/    { const uint32_t f = c->bt.challenge_flags; c->bt.challenge_flags \&= ~(1u << CHALLENGES_FLIP_STAT); pr_calculate_stats(\&c->bt, \&c->p); c->bt.challenge_flags = f; }/' $M
+plant rules-passives-ignored 's/c->passive = pr_has_passive(&c->bt, &c->p) ? c->p.passive : 0;/c->passive = 0;/' $M
 [ "$fails" = 0 ] || { echo "$fails of $total planted bug(s) not caught"; exit 1; }
 echo "all $total planted bugs caught"

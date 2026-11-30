@@ -83,7 +83,7 @@ static void unsupported(void)
         case 10:g.fusion_form++;break;
         case 11:g.fusion_ability_index=(g.fusion_ability_index+1)%3;break;
         case 12:g.fusion_gender=g.fusion_gender==0?1:0;break;
-        case 13:run.run.mode=GAME_MODES_CHALLENGE;run.run.has_challenges=true;run.run.challenge_flags=1u<<CHALLENGES_FLIP_STAT;break;   /* a Keldeo is generated since its form change was ported (keldeo_wild_host_test.c); a Challenge run with a challenge the constructor is not validated for (Flip Stat) is not */
+        case 13:run.run.mode=GAME_MODES_CHALLENGE;run.run.has_challenges=true;run.run.challenge_flags=1u<<CHALLENGES_LOWER_MAX_STARTER_COST;break;   /* a Keldeo is generated since its form change was ported (keldeo_wild_host_test.c); a Challenge run with a challenge that is not played (Lower Max Starter Cost: all ten played ones are validated, tools/movegendiff.sh with GC_MG_RND=1) is not */
         case 14:m.b.fusion_species=0;break;
         }
         gc_mon before=m;pr_rng rng=run.run.rng;

@@ -7,9 +7,13 @@
  * ability. GC_MG_N=1500 GC_MG_E=60 GC_MG_SEED=777 GC_MG_OUT=/abs/movegen.txt, Node22.
  *
  * GC_MG_RND=1: every wild and boss case is a Challenge Mode one. It is made in a game with a random run seed, the Moveset Randomizer at 0, 1 or 2 and, a third
- * of the time each, one of the challenges that should not change a moveset (Fresh Start, Limited Catch, Limited Support, Hardcore, Single Type, Single
- * Generation), and an "R <run seed> <randomizer> <fresh start> <limited catch> <limited support> <hardcore> <single type> <single generation>" record before the
- * case says which (the comparator makes that run). The every-species boss pass is not made (its ability pairs do not depend on the game mode). */
+ * of the time each, one of the other challenges (Fresh Start, Limited Catch, Limited Support, Hardcore, Single Type, Single Generation, Inverse Battle, Flip
+ * Stat, Passives), and an "R <run seed> <randomizer> <fresh start> <limited catch> <limited support> <hardcore> <single type> <single generation> <inverse> <flip stat>
+ * <passives>" record before the case says which (the comparator makes that run). The challenges are set before the case's Pokemon is made: Flip Stat changes its
+ * stats; with Passives at 2 a wild Pokemon has its passive too. The every-species boss pass is not made (its ability pairs do not depend on the game mode).
+ *
+ * GC_MG_W=1800: the Weather Ball pass at the end (1800 wild Pokemon and half as many bosses): Weather Ball is a TM, so the weather focus above (level-up rows) almost never
+ * has it next to a weather summoner; here a species that can have it gets a summoner of each weather as its ability (a boss: its passive). */
 import { allAbilities, allMoves } from "#data/data-lists";
 import { speciesDataRegistry } from "#app/global-species-data-registry";
 import { generateMoveset } from "#ai/ai-moveset-gen";
@@ -17,6 +21,7 @@ import { globalScene } from "#app/global-scene";
 import { randSeedInt } from "#utils/common";
 import { MoveCategory } from "#enums/move-category";
 import { AbilityId } from "#enums/ability-id";
+import { PokemonType } from "#enums/pokemon-type";
 import { SpeciesId } from "#enums/species-id";
 import { MoveId } from "#enums/move-id";
 import { getSpeciesDeniedOffensiveStat } from "#balance/off-stat-denylist";
@@ -104,14 +109,14 @@ it("movegen oracle", async () => {
     for (let f = 0; f < Math.max(sp.forms.length, 1); f++) if (getSpeciesDeniedOffensiveStat(sid, f) !== undefined) return true;
     return false;
   });
-  const shape = (forcedAbility: number, wf = false, boss = false, fixed?: { sid: number; form: number; slot: number; weather: number; passive?: number }) => {
+  const shape = (forcedAbility: number, wf = false, boss = false, fixed?: { sid: number; form: number; slot: number; weather: number; passive?: number; level?: number }) => {
     const sid = fixed ? fixed.sid : wf ? weatherFocus[rnd(weatherFocus.length)]
       : boss && rnd(3) === 0 ? denyFocus[rnd(denyFocus.length)]
       : focus.length && rnd(2) ? focus[rnd(focus.length)] : speciesIds[rnd(speciesIds.length)];
     const sp = speciesDataRegistry.getSpecies(sid);
     const nForms = sp.forms.length;
     const form = fixed ? fixed.form : nForms > 1 && rnd(3) ? rnd(nForms) : 0;
-    const level = boss && rnd(2) ? 55 + rnd(100) : rnd(4) === 0 ? 1 + rnd(150) : 1 + rnd(100);
+    const level = fixed?.level ?? (boss && rnd(2) ? 55 + rnd(100) : rnd(4) === 0 ? 1 + rnd(150) : 1 + rnd(100));
     const abilityIndex = fixed ? fixed.slot : rnd(3);
     const gender = [-1, 0, 1][rnd(3)];
     const nature = rnd(25);
@@ -145,35 +150,32 @@ it("movegen oracle", async () => {
   /* GC_MG_RND: the case's game mode, run seed and challenges (written before the case; none of it draws from the RNG under test) */
   const challengeMode: any = getGameMode(GameModes.CHALLENGE);
   const neutral: [number, number][] = [[Challenges.FRESH_START, 2], [Challenges.LIMITED_CATCH, 1], [Challenges.LIMITED_SUPPORT, 3], [Challenges.HARDCORE, 1],
-    [Challenges.SINGLE_TYPE, 18], [Challenges.SINGLE_GENERATION, 9]];
-  const challengeCase = () => {
+    [Challenges.SINGLE_TYPE, 18], [Challenges.SINGLE_GENERATION, 9], [Challenges.INVERSE_BATTLE, 1], [Challenges.FLIP_STAT, 1], [Challenges.PASSIVES, 2]];
+  /* the challenges are set before the case's Pokemon is made (Flip Stat changes its stats, Passives its passive); the record is written with the case */
+  let pendingR = "", passivesAll = false;
+  const challengeCase = (inverse = false) => {
+    pendingR = "";
+    passivesAll = false;
     if (!RND) return;
     const randomizer = rnd(3);
     const values = neutral.map(([id, max]) => {
-      const v = rnd(3) === 0 ? 1 + rnd(max) : 0;
+      const v0 = rnd(3) === 0 ? 1 + rnd(max) : 0;
+      const v = inverse && id === Challenges.INVERSE_BATTLE ? 1 : v0;   /* the draw is made either way: the other cases keep their values */
       challengeMode.setChallengeValue(id, v);
       return v;
     });
     challengeMode.setChallengeValue(Challenges.MOVESET_RANDOMIZER, randomizer);
     scene.gameMode = challengeMode;
     scene.seed = word();
-    lines.push(`R ${scene.seed} ${randomizer} ${values.join(" ")}`);
+    passivesAll = values[neutral.findIndex(([id]) => id === Challenges.PASSIVES)] === 2;
+    pendingR = `R ${scene.seed} ${randomizer} ${values.join(" ")}`;
   };
 
   let skipped = 0;
   const reasons = new Map<string, number>();
-  for (let i = 0; i < N; i++) {
-    let s;
-    try {
-      const wf = rnd(4) === 0;
-      s = wf ? shape(weatherAbilities[rnd(weatherAbilities.length)], true) : shape(rnd(3) === 0 ? relevantList[rnd(relevantList.length)] : -1);
-    } catch (err) {
-      skipped++;
-      reasons.set(`shape: ${String(err).slice(0, 80)}`, (reasons.get(`shape: ${String(err).slice(0, 80)}`) ?? 0) + 1);
-      continue;
-    }
-    if (e.hasPassive() || e.isBoss()) { skipped++; reasons.set("passive/boss", (reasons.get("passive/boss") ?? 0) + 1); continue; }
-    challengeCase();
+  const emitWild = (i: number, s: any) => {
+    /* with Passives on for everyone (value 2) a wild Pokemon has its passive: the comparator gets it from the challenge */
+    if ((e.hasPassive() && !passivesAll) || e.isBoss()) { skipped++; reasons.set("passive/boss", (reasons.get("passive/boss") ?? 0) + 1); return; }
     const offset = rnd(2000), waveSeed = word();
     let moves: number[] = [], d1 = 0, d2 = 0;
     try {
@@ -186,14 +188,27 @@ it("movegen oracle", async () => {
     } catch (err) {
       skipped++;
       reasons.set(`gen: ${String(err).slice(0, 80)}`, (reasons.get(`gen: ${String(err).slice(0, 80)}`) ?? 0) + 1);
+      return;
+    }
+    if (pendingR) lines.push(pendingR);
+    lines.push(`M ${i} ${s.sp.speciesId} ${s.form} ${s.level} ${s.abilityIndex} ${e.customPokemonData.ability} ${e.getAbility().id} ${s.gender} ${s.nature} ${s.ivs.join(" ")} ${s.weather} ${offset} ${waveSeed} ${e.stats.join(" ")} ${moves.length} ${moves.join(" ")} ${d1} ${d2}`);
+  };
+  for (let i = 0; i < N; i++) {
+    challengeCase();
+    let s;
+    try {
+      const wf = rnd(4) === 0;
+      s = wf ? shape(weatherAbilities[rnd(weatherAbilities.length)], true) : shape(rnd(3) === 0 ? relevantList[rnd(relevantList.length)] : -1);
+    } catch (err) {
+      skipped++;
+      reasons.set(`shape: ${String(err).slice(0, 80)}`, (reasons.get(`shape: ${String(err).slice(0, 80)}`) ?? 0) + 1);
       continue;
     }
-    lines.push(`M ${i} ${s.sp.speciesId} ${s.form} ${s.level} ${s.abilityIndex} ${e.customPokemonData.ability} ${e.getAbility().id} ${s.gender} ${s.nature} ${s.ivs.join(" ")} ${s.weather} ${offset} ${waveSeed} ${e.stats.join(" ")} ${moves.length} ${moves.join(" ")} ${d1} ${d2}`);
+    emitWild(i, s);
   }
   /* bosses: the same, with boss segments (so a passive), a forced passive on a third, and a double battle on a quarter */
   const emitBoss = (i: number, s: any) => {
     if (!e.isBoss() || !e.hasPassive()) { skipped++; return; }
-    challengeCase();
     const offset = rnd(2000), waveSeed = word();
     let moves: number[] = [], d1 = 0, d2 = 0;
     try {
@@ -208,6 +223,7 @@ it("movegen oracle", async () => {
       reasons.set(`boss gen: ${String(err).slice(0, 80)}`, (reasons.get(`boss gen: ${String(err).slice(0, 80)}`) ?? 0) + 1);
       return;
     }
+    if (pendingR) lines.push(pendingR);
     lines.push(`B ${i} ${s.sp.speciesId} ${s.form} ${s.level} ${s.abilityIndex} ${e.customPokemonData.ability} ${e.getAbility().id} ${s.gender} ${s.nature} ${s.ivs.join(" ")} ${s.weather} ${offset} ${waveSeed} ${s.segments} ${s.passive} ${e.getPassiveAbility().id} ${s.double ? 1 : 0} ${e.stats.join(" ")} ${moves.length} ${moves.join(" ")} ${d1} ${d2}`);
     if (i % 6 === 0) {
       /* the effective power of every damaging move for this boss (its passive's attributes apply after its ability's) */
@@ -223,6 +239,7 @@ it("movegen oracle", async () => {
   const terrainSummoners = allAbilities.filter(a => a.id > 0 && a.hasAttr("PostSummonTerrainChangeAbAttr")).map(a => a.id);
   const forcedList = relevantList.filter(a => !interacting.has(a));
   for (let i = 0; i < NB; i++) {
+    challengeCase();
     let s;
     try {
       const wf = rnd(5) === 0;
@@ -268,7 +285,9 @@ it("movegen oracle", async () => {
   e.bossSegments = 0;
   e.customPokemonData.passive = -1;
   scene.currentBattle.double = false;
-  /* effective power: the same kind of Pokemon with a given ability, every damaging move */
+  /* effective power: the same kind of Pokemon with a given ability, every damaging move (in a GC_MG_RND trace under one more Challenge run: an R record first) */
+  challengeCase();
+  if (pendingR) lines.push(pendingR);
   for (let i = 0; i < NE; i++) {
     const ability = i % 3 === 0 ? allAbilities[1 + rnd(allAbilities.length - 1)].id : powerAbilities[rnd(powerAbilities.length)];
     let s;
@@ -288,6 +307,79 @@ it("movegen oracle", async () => {
     globalScene.movesetGenInProgress = false;
     lines.push(`E ${i} ${s.sp.speciesId} ${s.form} ${s.level} ${s.abilityIndex} ${ability} ${s.gender} ${s.nature} ${s.ivs.join(" ")} ${s.weather} ${e.stats.join(" ")} ${powers.length} ${damaging.map((id, k) => `${id} ${powers[k]}`).join(" ")}`);
   }
+  /* Weather Ball: its type follows the weather the Pokemon's own ability (a boss: its passive) summons. It is a TM, so the level-up rows above miss it and the
+   * random draws almost never pair a species that can have it with a summoner: species with the move (a TM, a level-up row or an egg move), a summoner of each
+   * weather forced as the ability (wild) or as the passive (boss), and half the time a species of the type the move then takes (the STAB pick and Rain Dance's /
+   * Sunny Day's removal read it) or of the type another weather's ball would take (the one a wrong table entry would give it). */
+  const NW = Number(process.env.GC_MG_W ?? 1800);
+  const wbSummoners: [number, number][] = [[AbilityId.DRIZZLE, PokemonType.WATER], [AbilityId.PRIMORDIAL_SEA, PokemonType.WATER], [AbilityId.DROUGHT, PokemonType.FIRE],
+    [AbilityId.DESOLATE_LAND, PokemonType.FIRE], [AbilityId.ORICHALCUM_PULSE, PokemonType.FIRE], [AbilityId.SAND_STREAM, PokemonType.ROCK], [AbilityId.SNOW_WARNING, PokemonType.ICE],
+    [AbilityId.SAND_STREAM, PokemonType.ROCK], [AbilityId.SAND_STREAM, PokemonType.ROCK]];   /* Sand Stream three times: only five Rock species have the TM, and the ball's weight in the STAB pick is small */
+  const wbSpecies: number[] = [];
+  for (const sid of speciesIds) {
+    try {
+      const sp = speciesDataRegistry.getSpecies(sid);
+      e.species = sp;
+      e.formIndex = 0;
+      e.fusionSpecies = null;
+      const rows = e.getLevelMoves({ startingLevel: 1, includeEvolutionMoves: true, includePrevolutionMoves: true } as any);
+      if (sp.getTms().includes(MoveId.WEATHER_BALL) || rows.some((r: any) => r[1] === MoveId.WEATHER_BALL)) wbSpecies.push(sid);
+    } catch {
+      /* not a species with a moveset */
+    }
+  }
+  /* the summoners in turn, so every weather's ball is made; the species of the type the move takes (the STAB pick), of the type a wrong table entry would give it (Grass
+   * for rain and sun, Ground for sand, Normal for the rest); at a level where the common TMs are in the pool */
+  const wbShape = (i: number, boss: boolean) => {
+    const [ability, type] = wbSummoners[i % wbSummoners.length];
+    const want = [type, type, type, type === PokemonType.WATER || type === PokemonType.FIRE ? PokemonType.GRASS : type === PokemonType.ROCK ? PokemonType.GROUND : PokemonType.NORMAL][rnd(4)];
+    const typed = wbSpecies.filter(sid => speciesDataRegistry.getSpecies(sid).isOfType(want));
+    const pool = typed.length && rnd(8) ? typed : wbSpecies;
+    const sid = pool[rnd(pool.length)];
+    const fixed = { sid, form: 0, slot: rnd(3), weather: rnd(2) ? 0 : rnd(10), passive: boss ? ability : undefined, level: rnd(4) ? 30 + rnd(70) : 1 + rnd(100) };
+    return boss ? shape(-1, false, true, fixed) : shape(ability, false, false, fixed);
+  };
+  for (let i = 0; i < NW; i++) {
+    challengeCase();
+    let s;
+    try {
+      s = wbShape(i, false);
+    } catch {
+      skipped++;
+      continue;
+    }
+    emitWild(200000 + i, s);
+  }
+  for (let i = 0; i < NW / 2; i++) {
+    challengeCase();
+    let s;
+    try {
+      s = wbShape(i, true);
+    } catch {
+      skipped++;
+      continue;
+    }
+    emitBoss(200000 + i, s);
+  }
+  /* Eternatus: upstream's EnemyPokemon scripts its moveset (Dynamax Cannon / Cross Poison / Flamethrower / Recover, Earth Power for Flamethrower under Inverse Battle; the
+   * Eternamax form is the wave 200 boss): the random draws reach it about once in a trace, so it is made on purpose, in both forms, as a boss and as a wild one, half of them
+   * under Inverse Battle */
+  const NET = Number(process.env.GC_MG_ET ?? 80);
+  for (let i = 0; i < NET; i++) {
+    challengeCase(i % 2 === 0);
+    let s;
+    const fixed = { sid: SpeciesId.ETERNATUS, form: i % 4 < 2 ? 0 : 1, slot: rnd(3), weather: rnd(2) ? 0 : rnd(10) };
+    try {
+      s = shape(-1, false, i % 3 !== 0, fixed);
+    } catch {
+      skipped++;
+      continue;
+    }
+    if (i % 3 !== 0) emitBoss(300000 + i, s); else emitWild(300000 + i, s);
+  }
+  e.bossSegments = 0;
+  e.customPokemonData.passive = -1;
+  scene.currentBattle.double = false;
   console.log(`SKIPPED ${JSON.stringify([...reasons])}`);
   fs.writeFileSync(out, `${lines.join("\n")}\nZ ${skipped}\n`);
 }, 3600000);

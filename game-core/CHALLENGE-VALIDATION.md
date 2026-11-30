@@ -628,8 +628,7 @@ Each plant changes one line of a copy and must fail a check.
   gym differentials were (seed 777, 600 cases each, 0 mismatches).
 * `tools/movegenplant.sh` with four traces (Classic seeds 777 and 1, `GC_MG_RND=1` seeds 777 and 1): 40 plants, **39 caught**. New: `rnd-refused-with-the-randomizer`, `-hardcore`, `-single-type` (the lifted refusal), `rnd-superceded-kept`,
   `rnd-level-moves-plain`. Two anchors of `boss-superceded` and `boss-pain-split` were stale on main (the script stopped at the first one): re-anchored, both caught.
-  **`weather-ball-rain` is not caught by any trace (5 Classic and 2 Challenge traces tried), and it is not caught on main either** (the same plant on a pristine checkout of main with the Classic seeds 777 and 1:
-  exit 0): which part of the generator the traces never reach I did not establish (my guess, not checked: a rain-summoning Pokemon that knows Weather Ball and where the move's type decides the pick). A pre-existing hole in the movegen oracle, not part of this change and not fixed here.
+  **`weather-ball-rain` was not caught by any trace (5 Classic and 2 Challenge traces tried), and not on main either** (a pre-existing hole in the movegen oracle). **Closed in part 4d** (the cause was the producer: Weather Ball is a TM, and the species the weather pass picked came from level-up rows only).
 * An anchor audit over every `tools/*plant*.sh` (a throwaway script, not in the tree: it applies each plant's sed expression to the sources and lists those that change nothing): no new stale anchor from this change (the one reported, `run-core-refuses-the-randomizer`, is in `run-core/include`, which the audit does not read). 15 anchors of other
   lanes' scripts (berries, clown, evil `regen-boss-declined`, five in `fofplant.sh`, gts, safari, trainer tera, three in `trainervictoryplant.sh`, trtest) match nothing on main and are untouched here.
 
@@ -646,20 +645,85 @@ Each plant changes one line of a copy and must fail a check.
   reward context is given the callback only with the randomizer.
 * `game/tests/challenge_model_test.c`, `challenge_screen_test.c`: ten rows, nine shown; Down from the ninth scrolls to the Moveset Randomizer's row (Off / On / Lite, its three
   descriptions), Right stops at 2, Down at the end goes back to the top; Start is offered with it on.
-* `tests/wild_movesets_host_test.c` case 13 now pins the refusal with Flip Stat (a Challenge run's wild Pokemon with a challenge the generator is not validated for).
+* `tests/wild_movesets_host_test.c` case 13 pinned the refusal with Flip Stat (a Challenge run's wild Pokemon with a challenge the generator is not validated for). **Part 4d below validates Flip Stat, Inverse Battle and Passives; case 13 now pins it with Lower Max Starter Cost.**
 
 ## CI replica
 
-@@CI@@
+The commands and counts are in the description of PR #732 (merged with CI green on its head).
 
 ## Gaps
 
-* **A Challenge run with Flip Stat, Inverse Battle or Passives on** still gets the stand-in wild moveset (the generator reads stats and passives those change; no differential
-  for them). Trainers are validated with every challenge the traces draw (Single Generation, the randomizer) and not with those three either: they are not drawn.
-* The trainer species filters (`PokemonSpecies.getLevelMoves` readers such as the Baker and Nurse) and the Mystery Encounter requirement `CanLearnMoveRequirement`'s
-  level-move test are not ported with the randomizer (no level-move test in the port at all).
+* ~~A Challenge run with Flip Stat, Inverse Battle or Passives on still gets the stand-in wild moveset~~: **closed in part 4d** (wild, boss and trainer movesets validated with the three).
+* The trainer species filters (`PokemonSpecies.getLevelMoves` readers such as the Baker and Nurse) are not ported with the randomizer. (**`CanLearnMoveRequirement` is not a gap**, and the line that said
+  "no level-move test in the port at all" was wrong: `gc_can_learn_move` is the requirement, Lost at Sea uses it, and it reads the randomized learnsets and TM lists: part 4d pins that.)
 * The four Metronomes of the wave 200 Eternatus are one `PokemonMove` object four times upstream (`new Array(4).fill(...)`): their PP is shared; here each slot has its own.
 * `evoLevelThreshold` is dropped by the species copy constructors in the pinned data, so Dipplin's level-1 evolution is at 50 here (checked at levels 49, 50, 51 against upstream).
 * The Pokedex and the starter select do not read learnsets in this port; the randomizer's "hidden learnset" there is not applicable.
 * The save's "a challenge this build does not play" refusal is unreachable now (every challenge with a value is played): `save-takes-unplayed` has no plant (see `tools/challengehostplant.sh`).
+* Nothing here was run on a 3DS or in Azahar.
+
+# Challenge Mode, part 4d: the 4c-2 gaps, game-core's share
+
+4c-2 ended with a list of gaps. This part closes the ones that live in `game-core` and corrects one that was never a gap. The rest are separate changes (run-core: the trainer
+species filters; battle-core: the Eternatus Metronomes' shared PP; tools: 15 stale plant anchors of other lanes).
+
+## What changed
+
+* **Flip Stat, Inverse Battle and Passives are validated for the wild, boss and trainer generator.** `gc_movegen.c` refused (the stand-in) any Challenge run whose flags had one of them; the mask
+  now holds every challenge that is played. Nothing but the mask changed for Flip Stat and Passives: the generator already read stats and passives through battle-core's `gc_challenge_to_battle`.
+* **A latent bug the oracle found at once: Eternatus under Inverse Battle.** Upstream's `EnemyPokemon.generateAndPopulateMoveset` scripts Eternatus's four moves and swaps Flamethrower for Earth Power
+  with Inverse Battle; `gc_movegen.c` called `pr_run_get_eternatus_moveset(form, false, ...)` unconditionally. It could not be seen on main (an Inverse run was refused before the call, and the stand-in
+  in run-core passes the flag); it appeared the moment the refusal was lifted. Fixed (the flag from the run's challenges) and pinned by a plant.
+* **`CanLearnMoveRequirement` was never a gap.** The 4c-2 list said "no level-move test in the port at all": wrong. `gc_can_learn_move` is the requirement (getLevelMoves() at the Pokemon's level,
+  `getCompatibleTms()`, `getEggMoves()`), Lost at Sea calls it, and its three parts are the randomized ones (4c-1's `G` records of combo 1 and 4c-2's `T` records are compared with upstream).
+  What was missing was a test that the three are what the requirement is made of. `can_learn_move()` in `tests/challenge_host_test.c`: for 8 species, a plain run and 6 randomized runs
+  (the learnsets, then the learnsets and the TMs), `gc_can_learn_move` equals the union of the level moves at the best level, the party member's TMs and the egg moves for each of the
+  920 moves; the level rows are read at exactly the level (a plant that reads from level 1 fails); the randomizer changes the answer for more than 100 moves; and `gc_mystery_primary_pokemon` for Lost at Sea's Surf and Fly
+  agrees with it and differs from the plain run's answer at least once.
+* **Weather Ball's type, the oracle hole of 4c-2.** `weather-ball-rain` was not caught by any trace, on main either. The cause was the producer: its weather focus picked species with a weather move
+  in the level-up rows, and Weather Ball is a TM, so a species that has it almost never met a weather-summoning ability. `tests/movegen.producer.test.ts` has a new pass (`GC_MG_W`, 1800 wild
+  Pokemon and 900 bosses at the end of every trace): species that can have the ball (TM, level-up row), a summoner of each weather as the ability (wild) or the passive (boss) in turn
+  (Drizzle, Primordial Sea, Drought, Desolate Land, Orichalcum Pulse, Sand Stream x3, Snow Warning), mostly of the type the ball then takes, sometimes of the type a wrong entry would give it, at a level where the common TMs are in the pool.
+  The Eternatus cases (`GC_MG_ET`, 80: both forms, boss and wild, half under Inverse Battle) are made on purpose too: the random draws reached it once per trace.
+* **The oracle for trainers takes the three rules.** `tests/evil.producer.test.ts` with `DIFF_RULES=1` (`tools/evildiff.sh`) draws Inverse Battle, Flip Stat and Passives for the Challenge cases; the G line
+  carries them and `tests/gym_e4_diff_test.c` sets them in the run. `tests/movegen.producer.test.ts`'s R record has them too (nine values), the challenges are set before the case's Pokemon is made (Flip Stat changes its stats).
+* `tests/wild_movesets_host_test.c` case 13 pinned the refusal with Flip Stat; it now uses Lower Max Starter Cost (not played, refused by `gc_challenges_unplayed`). All ten played challenges are validated now, so
+  the explicit mask in `gc_movegen.c` is the guard for the next challenge a build plays: it must be validated before it is let through.
+
+## Differential
+
+`BUILD=/tmp/gcb tools/movegendiff.sh <upstream> 1500 <seed>` for the Classic trace and the same with `GC_MG_RND=1` for the Challenge one, seeds 777, 1, 2, 3 (eight traces), **TOTAL 0 in all eight, 0 unsupported**. Per trace:
+3,327 wild movesets (1,500 random, 1,800 of the Weather Ball pass, 27 Eternatus; 3,209-3,257 with four moves, 13,148-13,191 moves), 60 effective-power records (34,440 powers), and the bosses: 7,483 (27,610-27,665 moves,
+711,186 effective powers) in the Classic traces and 1,753 (6,918-6,937 moves, 163,016 effective powers) in the Challenge ones. A Challenge trace has 5,081 runs (the randomizer at 0 / 1 / 2: about 1,650 / 1,730 / 1,690 each), of which
+1,695-1,767 have Inverse Battle, 1,656-1,772 Flip Stat and 792-867 Passives at 2 (a wild Pokemon with its passive), at random with the other challenges; 80 Eternatus cases per trace (both forms, boss and wild), 52-54 of them under Inverse Battle.
+
+`tools/evildiff.sh <upstream> 600 <seed>` with `DIFF_RANDOMIZER=1 DIFF_SINGLE_GEN=1 DIFF_RULES=1` (evil teams, rivals, bosses) and the same with `DIFF_MODE=gym` (gym leaders, Elite Four, Champion), seeds 777, 1, 2, 3 (eight runs):
+**TOTAL 600 cases, 0 mismatches in all eight, 0 stand-ins.** Evil: 2,727-2,766 members per seed, 391-413 Challenge cases, of them 309-329 with the randomizer, 133-136 with Inverse Battle, 118-138 with Flip Stat, 110-141 with Passives.
+Gym: 3,207-3,249 members, 388-413 Challenge cases, 309-329 with the randomizer, 124-149 with Inverse Battle, 128-156 with Flip Stat, 117-158 with Passives. The Classic traces of seed 777 (evil and gym, 600 cases, no challenge) are unchanged: 0 mismatches.
+
+## Plants
+
+* `tools/movegenplant.sh` with four traces (Classic seeds 777 and 1, `GC_MG_RND=1` seeds 777 and 1): **51 plants, 0 not caught** (4c-2: 40, 39 caught). 11 are new: five Weather Ball types (`weather-ball-heavy-rain`, `-sun`, `-harsh-sun`,
+  `-sand`, `-snow`; `weather-ball-rain` is caught now), `rnd-refused-with-inverse`, `-flip-stat`, `-passives` (the mask), `rnd-eternatus-inverse` (54 and 52 mismatches: one per Eternatus case under the rule),
+  `rnd-flip-stat-ignored` (about 1,500 mismatches) and `rnd-passives-boss-only` (61 and 53). `rnd-refused-with-the-randomizer` was re-anchored (the mask line changed shape). The weak ones, as measured: `weather-ball-sand`
+  is caught by the two Challenge traces only (12 and 3 mismatches; the Classic traces: 0), `weather-ball-heavy-rain` by three of four, `weather-ball-harsh-sun` by three of four. Why: a plant that changes a weight by
+  about 12 of about 600 changes a pick in one case in a few dozen, so these need volume; the Sand Stream share of the Weather Ball pass is tripled for that reason (only five Rock-type species have the TM).
+  Earlier sizes of the pass: 240 wild Pokemon caught `weather-ball-rain` with 3 mismatches in the one trace it was tried on; 700 caught everything but `weather-ball-sand` (0 in all four traces).
+* `tools/evilplant.sh <trace of DIFF_RANDOMIZER=1 DIFF_SINGLE_GEN=1 DIFF_RULES=1>` from `rules-flip-stat-ignored`: 2 new plants, both caught by the differential (105 and 88 mismatches of 600).
+* `tools/challengehostplant.sh`: **63 plants, 0 not caught** (4c-2: 59). New: `can-learn-no-level-moves`, `can-learn-no-tms`, `can-learn-no-egg-moves`, `can-learn-level-moves-from-level-1` (`can_learn_move()` in the host test). The fourth was first not
+  caught: the level with the most rows is level 1, where reading from level 1 is the same thing; the test now picks the best level from 10 up.
+* Anchors: `tools/movegenplant.sh` has no stale anchor. An audit of the other lane scripts that read `gc_movegen.c` (a throwaway script, not in the tree) shows `evilplant.sh` (`pending-never-set` matches two lines,
+  `regen-boss-declined` none), `clownplant.sh` (12) and `weirdplant.sh` (9) with anchors that no longer match exactly one line **on main already**: not touched here (the tools-only change after the next two).
+
+## CI replica
+
+Run on this head before the PR was opened (a local replay of `.github/workflows/ci.yml`'s `test` and `game-tests` steps in order, 63 steps): 63 of 63 exit 0, including `make -C game-core test` (which ran `challenge_host_test`'s
+72,744 checks and `wild_movesets_host_test`). The commands and the counts are in the PR description. `work/faults/*.c` was restored (`git checkout -- work/faults`) before the commit.
+
+## Gaps
+
+* The trainer species filters (Baker, Nurse, Firebreather and two more read `PokemonSpecies.getLevelMoves()`) still use the species' own learnset under the randomizer: the next change (run-core).
+* The four Metronomes of the wave 200 Eternatus share one PP pool upstream: the change after it (battle-core).
+* 15 stale plant anchors of other lanes: a tools-only change.
+* `evoLevelThreshold` is dropped by the species copy constructors in the pinned data, so Dipplin's level-1 evolution is at 50 here. **This matches upstream** (checked at levels 49, 50, 51), not a gap of the port.
 * Nothing here was run on a 3DS or in Azahar.

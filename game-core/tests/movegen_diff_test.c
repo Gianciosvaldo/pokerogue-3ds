@@ -3,7 +3,7 @@
  * the arena's weather) whose moveset upstream's generateAndPopulateMoveset made in executeWithSeedOffset(.., offset, seed):
  * the moves in order and the next two draws of the RNG are compared, and the stats the Pokemon had. "E" records give the
  * Move.calculateEffectivePower(pokemon) of every damaging move for such a Pokemon with a given ability: each is compared
- * exactly. An "R <run seed> <Moveset Randomizer> <Fresh Start> <Limited Catch> <Limited Support> <Hardcore> <Single Type> <Single Generation>" record (a trace
+ * exactly. An "R <run seed> <Moveset Randomizer> <Fresh Start> <Limited Catch> <Limited Support> <Hardcore> <Single Type> <Single Generation> <Inverse Battle> <Flip Stat> <Passives>" record (a trace
  * made with GC_MG_RND=1) says the cases after it are a Challenge Mode run's: the run is made again with that seed and those challenges.
  * Usage: movegen_diff_test <trace> [planted]; exit 0 only with 0 mismatches. */
 #include "../src/internal.h"
@@ -71,15 +71,15 @@ int main(int argc, char **argv)
             char run_seed[64];
             word(run_seed, sizeof run_seed);
             const int randomizer = (int)integer();
-            static const int ids[6] = {CHALLENGES_FRESH_START, CHALLENGES_LIMITED_CATCH, CHALLENGES_LIMITED_SUPPORT, CHALLENGES_HARDCORE, CHALLENGES_SINGLE_TYPE,
-                                       CHALLENGES_SINGLE_GENERATION};
+            static const int ids[9] = {CHALLENGES_FRESH_START, CHALLENGES_LIMITED_CATCH, CHALLENGES_LIMITED_SUPPORT, CHALLENGES_HARDCORE, CHALLENGES_SINGLE_TYPE,
+                                       CHALLENGES_SINGLE_GENERATION, CHALLENGES_INVERSE_BATTLE, CHALLENGES_FLIP_STAT, CHALLENGES_PASSIVES};
             memset(&run, 0, sizeof run);
             gc_run_new(&run, GAME_MODES_CHALLENGE, run_seed, 7);
             gc_system_init_defaults(&sys);
             run.sys = &sys;
             run.wave = 45;
             memset(&run.challenges, 0, sizeof run.challenges);
-            for (int k = 0; k < 6; k++) run.challenges.value[ids[k]] = (uint8_t)integer();
+            for (int k = 0; k < 9; k++) run.challenges.value[ids[k]] = (uint8_t)integer();
             run.challenges.value[CHALLENGES_MOVESET_RANDOMIZER] = (uint8_t)randomizer;
             gc_challenge_sync(&run);
             randomizer_runs[randomizer]++;

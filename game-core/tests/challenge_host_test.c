@@ -863,6 +863,63 @@ static void tm_shuffles(void)
     CHECK(gc_reward_ctx(&run)->tm_compat == NULL);
 }
 
+/* CanLearnMoveRequirement (Lost at Sea's Surf and Fly): getLevelMoves() with its defaults (the moves learned at exactly the level), getCompatibleTms() and getEggMoves(),
+ * each read through the randomizer. Upstream compares the three (moveset_randomizer_diff_test: the G records of combo 1, the T records, the egg list the randomizer does not
+ * touch); checked here is that the requirement and the Lost at Sea screen are made of those and not of the species' own lists */
+static void can_learn_move(void)
+{
+    static const int species[] = {SPECIES_ID_PIKACHU, SPECIES_ID_RATTATA, SPECIES_ID_MAGIKARP, SPECIES_ID_BULBASAUR, SPECIES_ID_EEVEE, SPECIES_ID_GEODUDE,
+                                  SPECIES_ID_ZUBAT, SPECIES_ID_PSYDUCK};
+    static const char *seeds[] = {"clm-a", "clm-b", "clm-c", "clm-d", "clm-e", "clm-f"};
+    enum { NS = sizeof species / sizeof *species, NSEEDS = sizeof seeds / sizeof *seeds };
+    static uint16_t tms[PR_REWARD_MAX_TM_SET];
+    static gc_learn_row rows[64];
+    static bool plain_can[NS][PR_MOVE_COUNT];
+    bool plain_lost[NS][2] = {{false}};
+    int level_rows = 0, moves_flipped = 0, lost_flipped = 0;
+    for (int variant = 0; variant <= NSEEDS; variant++) {
+        for (int k = 0; k < NS; k++) {
+            if (variant == 0) randomizer_run("clm-a", 0, 0);
+            else randomizer_run(seeds[variant - 1], 1 + variant % 2, 0);   /* the learnsets, then the learnsets and the TMs */
+            one_starter(species[k]);
+            gc_mon *m = &run.party[run.party_order[0]];
+            /* the level with the most moves learned at exactly it: the requirement reads those and no other level's */
+            int best = 10, best_n = -1;
+            for (int level = 1; level <= 70; level++) {
+                m->b.level = (uint8_t)level;
+                const int n = gc_level_moves(m, level, false, false, false, rows, 64);
+                for (int i = 0; i < n; i++) { CHECK(gc_can_learn_move(m, rows[i].move)); level_rows++; }
+                if (level >= 10 && n > best_n) { best_n = n; best = level; }   /* above level 1, where most of a learnset is: the requirement must not read the levels below */
+            }
+            m->b.level = (uint8_t)best;
+            const int n_rows = gc_level_moves(m, best, false, false, false, rows, 64);
+            const int n_tms = gc_mon_compatible_tms(m, tms, PR_REWARD_MAX_TM_SET);
+            uint16_t egg[4];
+            const int n_egg = gc_egg_moves(m, egg);
+            for (int move = 1; move < PR_MOVE_COUNT; move++) {
+                bool expected = false;
+                for (int i = 0; i < n_rows; i++) expected |= rows[i].move == move;
+                for (int i = 0; i < n_tms; i++) expected |= tms[i] == move;
+                for (int i = 0; i < n_egg; i++) expected |= egg[i] == move;
+                const bool can = gc_can_learn_move(m, move);
+                CHECK(can == expected);
+                if (variant == 0) plain_can[k][move] = can;
+                else moves_flipped += can != plain_can[k][move];
+            }
+            /* Lost at Sea: the option is on offer when the party has a Pokemon that can learn its move */
+            for (int option = 0; option < 2; option++) {
+                const bool can = gc_can_learn_move(m, option == 0 ? MOVE_ID_SURF : MOVE_ID_FLY);
+                CHECK((gc_mystery_primary_pokemon(&run, GC_ME_LOST_AT_SEA, option) >= 0) == can);
+                if (variant == 0) plain_lost[k][option] = can;
+                else lost_flipped += can != plain_lost[k][option];
+            }
+        }
+    }
+    CHECK(level_rows > 100);
+    CHECK(moves_flipped > 100);   /* the randomizer's lists are not the species' own */
+    CHECK(lost_flipped > 0);      /* and Lost at Sea answers with them */
+}
+
 int main(void)
 {
     admission();
@@ -876,6 +933,7 @@ int main(void)
     single_gen();
     moveset_randomizer();
     tm_shuffles();
+    can_learn_move();
     printf("Challenge host: %d checks passed\n", checks);
     return 0;
 }
