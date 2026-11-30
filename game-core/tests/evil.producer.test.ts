@@ -20,6 +20,9 @@
  * DIFF_RANDOMIZER=1: the same Challenge cases also carry a Moveset Randomizer value (0, 1 or 2: the "G" line's third number), and the trainers' movesets
  * (the "P" lines' four moves) are made with the randomized learnsets, the shuffled enemy TM lists, the emptied egg pool and the emptied superceded map.
  * Alone it is Classic and Challenge cases without a Single Generation value (0); with DIFF_SINGLE_GEN=1 both are drawn.
+ *
+ * DIFF_RULES=1: the Challenge cases also carry Inverse Battle, Flip Stat and Passives (the "G" line's fourth to sixth numbers, after the randomizer's value, which is 0
+ * without DIFF_RANDOMIZER=1): the trainers' stats, passives and type chart are the challenge's.
  */
 import { activeOverrides } from "#app/overrides";
 import { allBiomes } from "#data/data-lists";
@@ -43,6 +46,7 @@ it("evil team producer", async () => {
   const GYM = process.env.DIFF_MODE === "gym";
   const SINGLE_GEN = process.env.DIFF_SINGLE_GEN === "1";
   const RANDOMIZER = process.env.DIFF_RANDOMIZER === "1";
+  const RULES = process.env.DIFF_RULES === "1";
   const gymNormal = [20, 50, 80, 110, 140, 170];
   const gymOffset = [30, 60, 90, 120, 150, 180];
   const e4Waves = [182, 184, 186, 188, 190];
@@ -131,7 +135,7 @@ it("evil team producer", async () => {
     battle.waveIndex = wave - 1;
     battle.enemyParty = [];
 
-    if (SINGLE_GEN || RANDOMIZER) {
+    if (SINGLE_GEN || RANDOMIZER || RULES) {
       const challenge = rnd(3) !== 0;
       let gen = SINGLE_GEN && challenge && rnd(10) !== 0 ? 1 + rnd(9) : 0;
       // the admin fights of Generation 3 pick a member of a Hoenn pair: half of the cases at those waves are made that
@@ -140,8 +144,13 @@ it("evil team producer", async () => {
       // a Challenge case has the randomizer at 1 or 2 in four of five (0: Challenge Mode without it)
       const rv = RANDOMIZER && challenge && rnd(5) !== 0 ? 1 + rnd(2) : 0;
       challengeMode.setChallengeValue(Challenges.MOVESET_RANDOMIZER, rv);
+      // DIFF_RULES: a third each of Inverse Battle, Flip Stat and Passives (0, 1 for trainers' Pokemon only, 2 for everyone) in a Challenge case
+      const inv = RULES && challenge && rnd(3) === 0 ? 1 : 0, flip = RULES && challenge && rnd(3) === 0 ? 1 : 0, pas = RULES && challenge && rnd(3) === 0 ? 1 + rnd(2) : 0;
+      challengeMode.setChallengeValue(Challenges.INVERSE_BATTLE, inv);
+      challengeMode.setChallengeValue(Challenges.FLIP_STAT, flip);
+      challengeMode.setChallengeValue(Challenges.PASSIVES, pas);
       scene.gameMode = challenge ? challengeMode : classicMode;
-      lines.push(`G ${challenge ? GameModes.CHALLENGE : GameModes.CLASSIC} ${gen}${RANDOMIZER ? ` ${rv}` : ""}`);
+      lines.push(`G ${challenge ? GameModes.CHALLENGE : GameModes.CLASSIC} ${gen}${RANDOMIZER || RULES ? ` ${rv}` : ""}${RULES ? ` ${inv} ${flip} ${pas}` : ""}`);
     }
 
     scene.resetSeed(wave);

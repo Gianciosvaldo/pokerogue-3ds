@@ -102,5 +102,10 @@ plant tm-cache-ignores-species gc_learnset.c 's/if (cached_species != species ||
 plant tm-teaching-filter-unshuffled gc_learnset.c 's/^    if (rnd_ctx.value) {$/    if (0) {/'
 plant tm-reward-callback-off gc_reward.c 's/^    if (gc_moveset_randomizer_value()) { c->tm_compat = tm_compat;/    if (0) { c->tm_compat = tm_compat;/'
 plant me-randomizes-when-off gc_learnset.c 's/^    if (!rnd_ctx.value) return false;$/    if (0) return false;/' challenge_me_moveset_test
+# CanLearnMoveRequirement under the randomizer and Lost at Sea (can_learn_move in the host test): the three lists it is made of
+plant can-learn-no-level-moves gc_learnset.c 's/for (int i = 0; i < n; i++) if (rows\[i\].move == move) return true;/for (int i = 0; i < n; i++) if (0 \&\& rows[i].move == move) return true;/'
+plant can-learn-no-tms gc_learnset.c 's/^    if (tm_compatible(m, move)) return true;$/    if (0) return true;/'
+plant can-learn-no-egg-moves gc_learnset.c 's/for (int i = 0; i < ne; i++) if (egg\[i\] == move) return true;/for (int i = 0; i < ne; i++) if (0 \&\& egg[i] == move) return true;/'
+plant can-learn-level-moves-from-level-1 gc_learnset.c 's/const int n = gc_level_moves(m, m->b.level, false, false, false, rows, 64);/const int n = gc_level_moves(m, 1, false, false, false, rows, 64);/'
 echo "challenge host plants: $total run, $fails not caught"
 [ "$fails" = 0 ]

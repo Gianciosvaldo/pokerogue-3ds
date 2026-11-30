@@ -759,14 +759,16 @@ static bool generate_moveset(gc_run *run, pr_rng *rng, gc_mon *m, const gc_mon *
     if (gc_challenges_unplayed(run)) return false;
     /* a player's Pokemon is not a battle trainer's: these guards do not apply to it (its pools are made a trainer's below, in c.trainer) */
     const bool trainer = !player && (m->b.has_trainer || m->trainer_slot || m->b.trainer_slot);
-    /* a Challenge run's wild and boss Pokemon: validated (tools/movegendiff.sh with GC_MG_RND=1) with the Moveset Randomizer at any value and with the
-     * challenges that do not change a moveset (Fresh Start, Limited Catch, Limited Support, Hardcore, Single Type, Single Generation). Flip Stat (the
-     * stats the generator reads), Inverse Battle and Passives (a passive on every wild Pokemon) are not: those runs keep the stand-in (wild_movesets_host_test
-     * case 13). Before the challenge flags reached this file's scratch battle, battle-core's unknown-flags note made every Challenge generation refuse;
-     * trainers are validated separately (tools/evildiff.sh with DIFF_SINGLE_GEN=1 and DIFF_RANDOMIZER=1) */
+    /* a Challenge run's wild and boss Pokemon: validated (tools/movegendiff.sh with GC_MG_RND=1) with the Moveset Randomizer at any value and with every other
+     * challenge that is ported: Fresh Start, Limited Catch, Limited Support, Hardcore, Single Type, Single Generation and (the producer sets them before the
+     * Pokemon is made) Flip Stat (the stats the generator reads), Inverse Battle (Eternatus's scripted set) and Passives (a passive on every wild Pokemon at value 2).
+     * A flag bit outside this mask still keeps the stand-in (wild_movesets_host_test case 13). Before the challenge flags reached this file's scratch
+     * battle, battle-core's unknown-flags note made every Challenge generation refuse; trainers are validated separately (tools/evildiff.sh with
+     * DIFF_SINGLE_GEN=1, DIFF_RANDOMIZER=1 and DIFF_RULES=1) */
     if (!trainer && !player && run->run.mode == GAME_MODES_CHALLENGE) {
         const uint32_t validated = (1u << CHALLENGES_FRESH_START) | (1u << CHALLENGES_LIMITED_CATCH) | (1u << CHALLENGES_LIMITED_SUPPORT) | (1u << CHALLENGES_HARDCORE)
-                                   | (1u << CHALLENGES_SINGLE_TYPE) | (1u << CHALLENGES_SINGLE_GENERATION) | (1u << CHALLENGES_MOVESET_RANDOMIZER);
+                                   | (1u << CHALLENGES_SINGLE_TYPE) | (1u << CHALLENGES_SINGLE_GENERATION) | (1u << CHALLENGES_MOVESET_RANDOMIZER)
+                                   | (1u << CHALLENGES_INVERSE_BATTLE) | (1u << CHALLENGES_FLIP_STAT) | (1u << CHALLENGES_PASSIVES);
         if (run->run.has_challenges && (!run->run.challenge_flags || (run->run.challenge_flags & ~validated))) return false;
     }
     if (trainer && plain_grunt(run->trainer_type)
@@ -818,9 +820,9 @@ static bool generate_moveset(gc_run *run, pr_rng *rng, gc_mon *m, const gc_mon *
         for (int i = 0; i < 4; i++) c.moves[i] = MOVE_ID_SKETCH;
         c.n_moves = 4;
     } else if (!player && m->b.species == SPECIES_ID_ETERNATUS) {
-        /* Eternatus: the fixed sets; the form's Recover has -4 PP ups */
+        /* Eternatus: the fixed sets (Earth Power instead of Flamethrower with Inverse Battle: EnemyPokemon.generateAndPopulateMoveset); the form's Recover has -4 PP ups */
         int fixed[4];
-        pr_run_get_eternatus_moveset(m->b.form, false, fixed);
+        pr_run_get_eternatus_moveset(m->b.form, run->run.has_challenges && (run->run.challenge_flags & (1u << CHALLENGES_INVERSE_BATTLE)), fixed);
         for (int i = 0; i < 4; i++) {
             c.moves[i] = (uint16_t)fixed[i];
             if (fixed[i] == MOVE_ID_RECOVER) pp_up[i] = -4;

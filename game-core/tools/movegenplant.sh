@@ -2,7 +2,8 @@
 # The moveset generator: show the comparator can fail. Replays one trace (from tools/movegendiff.sh) through copies of game-core,
 # each with one line of src/gc_movegen.c changed, and prints each one's totals. Every copy must exit 1.
 # The bosses (the trace's B and F records) have their own: the pool filters, the weight, the passive.
-# Not planted, because no trace reaches them: DefAtkAttr (Body Press is in no wild level pool), Weather Ball's sandstorm type (no Rock/Ground learner).
+# Not planted, because no trace reaches them: DefAtkAttr (Body Press is in no wild level pool). Weather Ball's type is reached by the producer's own pass
+# (species with the move and a forced summoner as the ability or the passive: tests/movegen.producer.test.ts, GC_MG_W).
 # A plant counts as caught when any of the traces fails (a few of them need a particular roll, which one seed may not reach).
 # The rnd-* plants are for a trace made with GC_MG_RND=1 (Challenge Mode runs with the Moveset Randomizer): pass it as well as the Classic one. MG_PLANT_FROM=<name>
 # starts at that plant.
@@ -60,6 +61,11 @@ plant gender-row-ignored 's/if (c->p.gender == 0 || c->p.gender == 1) alt = find
 plant neuroforce-threshold 's/>= 2) \*power_mult = 1.25;/> 2) *power_mult = 1.25;/'
 plant sketch-count 's/for (int i = 0; i < 4; i++) c.moves\[i\] = MOVE_ID_SKETCH;/for (int i = 0; i < 3; i++) c.moves[i] = MOVE_ID_SKETCH;/'
 plant weather-ball-rain 's/case WEATHER_TYPE_RAIN: case WEATHER_TYPE_HEAVY_RAIN: type = POKEMON_TYPE_WATER; break;/case WEATHER_TYPE_RAIN: case WEATHER_TYPE_HEAVY_RAIN: type = POKEMON_TYPE_GRASS; break;/'
+plant weather-ball-heavy-rain 's/case WEATHER_TYPE_RAIN: case WEATHER_TYPE_HEAVY_RAIN: type = POKEMON_TYPE_WATER; break;/case WEATHER_TYPE_RAIN: type = POKEMON_TYPE_WATER; break;/'
+plant weather-ball-sun 's/case WEATHER_TYPE_SUNNY: case WEATHER_TYPE_HARSH_SUN: type = POKEMON_TYPE_FIRE; break;/case WEATHER_TYPE_SUNNY: case WEATHER_TYPE_HARSH_SUN: type = POKEMON_TYPE_GRASS; break;/'
+plant weather-ball-harsh-sun 's/case WEATHER_TYPE_SUNNY: case WEATHER_TYPE_HARSH_SUN: type = POKEMON_TYPE_FIRE; break;/case WEATHER_TYPE_SUNNY: type = POKEMON_TYPE_FIRE; break;/'
+plant weather-ball-sand 's/case WEATHER_TYPE_SANDSTORM: type = POKEMON_TYPE_ROCK; break;/case WEATHER_TYPE_SANDSTORM: type = POKEMON_TYPE_GROUND; break;/'
+plant weather-ball-snow 's/case WEATHER_TYPE_HAIL: case WEATHER_TYPE_SNOW: type = POKEMON_TYPE_ICE; break;/case WEATHER_TYPE_HAIL: case WEATHER_TYPE_SNOW: type = POKEMON_TYPE_WATER; break;/'
 plant boss-weight-extra 's/if (c.boss) weight_multiplier += gc_mg_const.boss_extra_weight_multiplier;/if (0) weight_multiplier += gc_mg_const.boss_extra_weight_multiplier;/'
 plant boss-superceded 's/if (c.boss || c.trainer) filter_superceded(&pool);/if (c.trainer) filter_superceded(\&pool);/'
 plant boss-singles-only 's/((c->single \&\& sorted_has(/((!c->single \&\& sorted_has(/'
@@ -74,9 +80,15 @@ plant boss-passive-same-ability 's/if (c->passive \&\& c->passive != c->ability)
 plant boss-passive-weather-ball 's/w = gc_mg_abilities\[c->passive\].summon_weather;   \/\*/w = w;   \/*/'
 plant boss-levitate-terrain 's/|| ((mg_bits_of(ab) \& GC_MGA_TERRAIN_SUMMON) \&\& (mg_ability_is(c, ABILITY_ID_LEVITATE)/|| ((mg_bits_of(ab) \& GC_MGA_TERRAIN_SUMMON) \&\& (0 \&\& mg_ability_is(c, ABILITY_ID_LEVITATE)/'
 # Challenge Mode runs (GC_MG_RND=1 traces): the validated challenges, the randomizer's superceded map and its learnsets
-plant rnd-refused-with-the-randomizer 's/ | (1u << CHALLENGES_MOVESET_RANDOMIZER);$/;/'
+plant rnd-refused-with-the-randomizer 's/ | (1u << CHALLENGES_MOVESET_RANDOMIZER)$/ | 0/'
 plant rnd-refused-with-hardcore 's/ | (1u << CHALLENGES_HARDCORE)$/ | 0/'
 plant rnd-refused-with-single-type 's/^                                   | (1u << CHALLENGES_SINGLE_TYPE) | (1u << CHALLENGES_SINGLE_GENERATION)/                                   | (1u << CHALLENGES_SINGLE_GENERATION)/'
+plant rnd-refused-with-inverse 's/^                                   | (1u << CHALLENGES_INVERSE_BATTLE) | (1u << CHALLENGES_FLIP_STAT) | (1u << CHALLENGES_PASSIVES);/                                   | (1u << CHALLENGES_FLIP_STAT) | (1u << CHALLENGES_PASSIVES);/'
+plant rnd-refused-with-flip-stat 's/^                                   | (1u << CHALLENGES_INVERSE_BATTLE) | (1u << CHALLENGES_FLIP_STAT) | (1u << CHALLENGES_PASSIVES);/                                   | (1u << CHALLENGES_INVERSE_BATTLE) | (1u << CHALLENGES_PASSIVES);/'
+plant rnd-refused-with-passives 's/^                                   | (1u << CHALLENGES_INVERSE_BATTLE) | (1u << CHALLENGES_FLIP_STAT) | (1u << CHALLENGES_PASSIVES);/                                   | (1u << CHALLENGES_INVERSE_BATTLE) | (1u << CHALLENGES_FLIP_STAT);/'
+plant rnd-eternatus-inverse 's/pr_run_get_eternatus_moveset(m->b.form, run->run.has_challenges \&\& (run->run.challenge_flags \& (1u << CHALLENGES_INVERSE_BATTLE)), fixed);/pr_run_get_eternatus_moveset(m->b.form, 0, fixed);/'
+plant rnd-flip-stat-ignored 's/^    pr_calculate_stats(&c->bt, &c->p);$/    { const uint32_t f = c->bt.challenge_flags; c->bt.challenge_flags \&= ~(1u << CHALLENGES_FLIP_STAT); pr_calculate_stats(\&c->bt, \&c->p); c->bt.challenge_flags = f; }/'
+plant rnd-passives-boss-only 's/c->passive = pr_has_passive(&c->bt, &c->p) ? c->p.passive : 0;/c->passive = (m->b.is_boss \&\& pr_has_passive(\&c->bt, \&c->p)) ? c->p.passive : 0;/'
 plant rnd-superceded-kept 's/^    if (gc_moveset_randomizer_value()) return;$/    if (0) return;/'
 plant rnd-level-moves-plain 's/if (rnd_ctx.value) randomize_level_moves(species, out, n);/if (0) randomize_level_moves(species, out, n);/' gc_learnset.c
 [ "$fails" = 0 ] || { echo "$fails of $total planted bug(s) not caught"; exit 1; }
