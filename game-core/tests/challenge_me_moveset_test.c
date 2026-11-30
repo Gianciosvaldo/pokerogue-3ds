@@ -242,9 +242,48 @@ static void wild_fights(void)
     }
 }
 
+/* ChallengeType.MOVESET_MODIFY (applyMovesetModify, the last step of EnemyPokemon's constructor): the wave 200 enemy Eternatus has four Metronomes. Played through the
+ * real NewBattlePhase + EncounterPhase (gc_new_battle), not run-core's generated record: that one had them already and the battle did not */
+static void final_boss(void)
+{
+    static const int party[1] = {SPECIES_ID_PIKACHU};
+    for (int value = 0; value <= 2; value++) {
+        for (int inverse = 0; inverse <= 1; inverse++) {
+            for (int wave = 198; wave <= 199; wave++) {
+                start_run("final-boss", value, wave, BIOME_ID_END, party, 1, 100);
+                if (inverse) {
+                    gc_challenge_set set = randomizer_set(value);
+                    set.value[CHALLENGES_INVERSE_BATTLE] = 1;
+                    const char *why = NULL;
+                    CHECK(gc_run_set_challenges(&run, &set, &why));
+                }
+                run.run.mode = GAME_MODES_CHALLENGE;
+                gc_new_battle(&run);
+                CHECK(run.wave == wave + 1 && run.n_enemy >= 1);
+                const gc_mon *e = &run.enemy[0];
+                if (run.wave != 200) continue;   /* the neighbour wave has no Eternatus, and its enemy keeps its own moves */
+                CHECK(e->b.species == SPECIES_ID_ETERNATUS);
+                CHECK(e->b.n_moves == 4);
+                int fixed[4];
+                pr_run_get_eternatus_moveset(e->b.form, inverse != 0, fixed);
+                for (int k = 0; k < 4; k++) {
+                    CHECK(e->b.pp_used[k] == 0 && e->b.max_pp_override[k] == -1);
+                    if (value) {
+                        CHECK(e->b.moves[k] == MOVE_ID_METRONOME && e->b.pp_up[k] == 0);
+                    } else {
+                        CHECK(e->b.moves[k] == fixed[k] && e->b.moves[k] != MOVE_ID_METRONOME);   /* no randomizer: the usual set, the form's Recover with its -4 PP ups */
+                        CHECK(e->b.pp_up[k] == (fixed[k] == MOVE_ID_RECOVER ? -4 : 0));
+                    }
+                }
+            }
+        }
+    }
+}
+
 int main(void)
 {
     wild_fights();
+    final_boss();
     strong_stuff();
     absolute_avarice();
     mysterious_chest();
