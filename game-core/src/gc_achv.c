@@ -42,7 +42,7 @@ const gc_achv_def gc_achv_defs[GC_ACHV_COUNT] = {
     {"Steel Ball Run", "Defeat Valentine, Gyro, Johnny, Sandman, Diego and Mountain Tim.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Five Faces", "Defeat 5 different challengers.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Ten Faces", "Defeat 10 different challengers.", J, V(GC_VOUCHER_PLUS, 1)},
-    {"Every Face", "Defeat all 47 different challengers.", J, SHINY(2)},
+    {"Every Face", "Defeat all 48 different challengers.", J, SHINY(2)},
     {"Hat Trick", "Defeat 3 challengers in one run.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Hundred Duels", "Win 100 challenger battles.", J, EGG(3)},
     {"Untouched", "Defeat a challenger without any of your Pokemon fainting.", J, V(GC_VOUCHER_PLUS, 1)},
@@ -216,6 +216,9 @@ const gc_achv_def gc_achv_defs[GC_ACHV_COUNT] = {
     {"Go Beyond Perfection", "Defeat Josuke \"Gappy\" Higashikata without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
     /* 183: the Phantom Blood Part set (lorenzo 2026-11-29: Jonathan and Speedwagon); the reward is the one of the other two-to-three-member sets */
     {"Phantom Blood", "Defeat Jonathan and Speedwagon.", J, V(GC_VOUCHER_REGULAR, 2)},
+    /* 184, 185: Howler (lorenzo 2026-11-30, his titles), "Defeat X" then "Flawless X" (GC_ACHV_JOJO6_FIRST) */
+    {"Eclipse of an Empire", "Defeat Howler.", J, V(GC_VOUCHER_REGULAR, 1)},
+    {"All Howl, No Bite", "Defeat Howler without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
 };
 #undef J
 #undef RUN
@@ -238,7 +241,8 @@ static int pair_id(int jojo)
 {
     if (jojo < GC_JOJO_OKUYASU) return GC_ACHV_JOJO3_FIRST + 2 * (jojo - GC_JOJO_GHIACCIO);
     if (jojo == GC_JOJO_OKUYASU) return GC_ACHV_JOJO4_FIRST;
-    return GC_ACHV_JOJO5_FIRST + 2 * (jojo - GC_JOJO_OKUYASU - 1);
+    if (jojo < GC_JOJO_HOWLER) return GC_ACHV_JOJO5_FIRST + 2 * (jojo - GC_JOJO_OKUYASU - 1);
+    return GC_ACHV_JOJO6_FIRST + 2 * (jojo - GC_JOJO_HOWLER);
 }
 
 /* the challenger whose pair holds an id of the third or fourth batch, or -1 */
@@ -246,7 +250,8 @@ static int pair_of_id(int id)
 {
     if (id >= GC_ACHV_JOJO3_FIRST && id < GC_ACHV_JOJO3_FIRST + 2 * (GC_JOJO_OKUYASU - GC_JOJO_GHIACCIO)) return GC_JOJO_GHIACCIO + (id - GC_ACHV_JOJO3_FIRST) / 2;
     if (id >= GC_ACHV_JOJO4_FIRST && id < GC_ACHV_JOJO4_FIRST + 2) return GC_JOJO_OKUYASU + (id - GC_ACHV_JOJO4_FIRST) / 2;
-    if (id >= GC_ACHV_JOJO5_FIRST && id < GC_ACHV_JOJO5_FIRST + 2 * (GC_JOJO_COUNT - GC_JOJO_OKUYASU - 1)) return GC_JOJO_OKUYASU + 1 + (id - GC_ACHV_JOJO5_FIRST) / 2;
+    if (id >= GC_ACHV_JOJO5_FIRST && id < GC_ACHV_JOJO5_FIRST + 2 * (GC_JOJO_HOWLER - GC_JOJO_OKUYASU - 1)) return GC_JOJO_OKUYASU + 1 + (id - GC_ACHV_JOJO5_FIRST) / 2;
+    if (id >= GC_ACHV_JOJO6_FIRST && id < GC_ACHV_JOJO6_FIRST + 2 * (GC_JOJO_COUNT - GC_JOJO_HOWLER)) return GC_JOJO_HOWLER + (id - GC_ACHV_JOJO6_FIRST) / 2;
     return -1;
 }
 
@@ -334,7 +339,7 @@ static void put(int *n, bool *placed, int id, int section)
  * Jobin are encounters of their Parts), then its sets. Then the counts and feats of every Part, then the other groups, each in id order. */
 static void build_order(void)
 {
-    const uint64_t members[GC_SECTION_PART9 + 1] = {SET_P1, SET_P2, SET_P3, SET_P4, SET_P5, SET_P6, SET_P7, SET_P8, JB(GC_JOJO_JODIO)};
+    const uint64_t members[GC_SECTION_PART9 + 1] = {SET_P1, SET_P2, SET_P3, SET_P4, SET_P5, SET_P6, SET_P7, SET_P8, JB(GC_JOJO_JODIO) | JB(GC_JOJO_HOWLER)};
     static const int16_t extras[GC_SECTION_PART9 + 1][2] = {{-1, -1}, {-1, -1}, {GC_ACHV_DARBY, GC_ACHV_DARBY_REMATCH}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1},
                                                             {GC_ACHV_JOBIN, GC_ACHV_JOBIN_PUNISH}, {-1, -1}};
     static const int16_t sets[GC_SECTION_PART9 + 1][2] = {{GC_ACHV_PHANTOM_BLOOD, -1}, {17, 18}, {19, -1}, {20, -1}, {21, -1}, {22, -1}, {23, -1}, {GC_ACHV_JOJOLION, -1}, {-1, -1}};

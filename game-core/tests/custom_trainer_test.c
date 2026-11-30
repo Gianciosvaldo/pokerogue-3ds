@@ -862,6 +862,80 @@ static void test_doubles(void)
     CHECK(gc_custom_team_check(&t, &why));
 }
 
+/* A team's weather for its fight (Howler's fog, lorenzo 2026-11-30: "right before the fight the weather condition for the fight is set to
+ * fog", for the whole fight, the weather before it put back after): the arena has the fog with no turn limit from the start of the wave, with
+ * its start message; the weather before it is the one the same seed has with no team; a save at the wave's save point keeps both; at the next
+ * wave's arena the weather before it is back (or the new biome's), and nothing is pending any more. */
+static bool saw_fog_start;
+static void fog_events(const gc_event *e) { if (e->msg.key && !strcmp(e->msg.key, pr_weather_key(WEATHER_TYPE_FOG, PR_WEATHER_START))) saw_fog_start = true; }
+static void test_fight_weather(void)
+{
+    /* the arena's weather at the wave with no team */
+    make_team();
+    answer_yes = false;
+    calls = accepted_calls = bad_calls = 0;
+    on_event = NULL;
+    new_run_in(&ctl, &ctl_sys, "trainer-team-2", &(gc_custom_hooks){NULL, NULL, NULL, NULL, NULL, h_trainer});
+    for (int i = 0; i < 4000 && !calls; i++) CHECK(bot_step(&ctl, false));
+    CHECK(calls == 1);
+    const int before = ctl.bt.weather, before_turns = ctl.bt.weather_turns_left;
+    CHECK(before != WEATHER_TYPE_FOG);
+    CHECK(!gc_int(&ctl)->fight_weather.pending);
+
+    make_team();
+    the_team.weather = WEATHER_TYPE_FOG;
+    answer_yes = true;
+    calls = accepted_calls = 0;
+    saw_fog_start = false;
+    on_event = fog_events;
+    new_run_in(&run, &sys, "trainer-team-2", &(gc_custom_hooks){NULL, NULL, NULL, NULL, NULL, h_trainer});
+    for (int i = 0; i < 4000 && !accepted_calls; i++) CHECK(bot_step(&run, false));
+    CHECK(accepted_calls == 1 && run.wave == ctl.wave && run.biome == ctl.biome);
+    gc_event e;
+    while (gc_run_next_event(&run, &e)) fog_events(&e);
+    CHECK(saw_fog_start);
+    CHECK(run.bt.weather == WEATHER_TYPE_FOG && run.bt.weather_turns_left == 0 && run.bt.weather_max_duration == 0);
+    const gc_internal *in = gc_int(&run);
+    CHECK(in->fight_weather.pending && in->fight_weather.weather == before && in->fight_weather.turns_left == before_turns);
+    CHECK(rng_hash(&run) == rng_hash(&ctl));   /* the fog draws nothing */
+
+    /* the save point keeps the fog and the weather to put back */
+    CHECK(gc_run_can_save(&run));
+    static uint8_t buf[GC_SAVE_MAX];
+    const size_t n = gc_run_save(&run, buf, sizeof buf);
+    CHECK(n > 0);
+    gc_system_init_defaults(&back_sys);
+    memset(&back, 0, sizeof back);
+    const char *why = "";
+    gc_run_new(&back, GAME_MODES_CLASSIC, "other", 1);
+    back.sys = &back_sys;
+    CHECK(gc_run_load(&back, buf, n, &why));
+    CHECK(back.bt.weather == WEATHER_TYPE_FOG && back.bt.weather_turns_left == 0);
+    CHECK(gc_int(&back)->fight_weather.pending && gc_int(&back)->fight_weather.weather == before);
+
+    /* the fight: fog all through it (the bot's moves and the team's set no weather) */
+    const int wave = run.wave, biome = run.biome;
+    answer_yes = false;
+    on_event = NULL;
+    int fog_turns = 0;
+    for (int i = 0; i < 4000 && run.wave == wave; i++) {
+        if (run.in_battle && run.screen.kind == GC_SCREEN_COMMAND) { CHECK(run.bt.weather == WEATHER_TYPE_FOG); fog_turns++; }
+        if (!bot_step(&run, false)) break;
+    }
+    CHECK(fog_turns > 0 && run.wave == wave + 1);
+    /* the next wave's arena: the weather before the fight is back (a new biome rolls its own), nothing pending */
+    CHECK(!gc_int(&run)->fight_weather.pending);
+    if (run.biome == biome) CHECK(run.bt.weather == before && run.bt.weather_turns_left == before_turns);
+    else CHECK(run.bt.weather != WEATHER_TYPE_FOG || before == WEATHER_TYPE_FOG);
+
+    /* game-core refuses a weather that is not a WeatherType */
+    gc_custom_team t = the_team;
+    t.weather = WEATHER_TYPE_STRONG_WINDS + 1;
+    CHECK(!gc_custom_team_check(&t, &why));
+    t.weather = WEATHER_TYPE_FOG;
+    CHECK(gc_custom_team_check(&t, &why));
+}
+
 int main(void)
 {
     test_check();
@@ -875,6 +949,7 @@ int main(void)
     test_save_load();
     test_refused();
     test_doubles();
+    test_fight_weather();
     test_made_in_heaven();
     test_the_world();
     test_perfect_being();

@@ -117,6 +117,8 @@ typedef struct {
     gc_custom_team_member member[GC_CUSTOM_MAX_TEAM];
     bool doubles;                /* the wave becomes a double battle (the ordinary trainer's double variant): the members are sent out in pairs, the
                                   * even ones as the trainer's, the odd ones as the partner's; at least 2 members (Prosciutto & Pesci, lorenzo 2026-11-22) */
+    uint8_t weather;             /* a WeatherType set on the arena right before the fight, with no turn limit, and put back to the weather before it once the
+                                  * fight is over (at the next wave's arena); 0 (NONE) = the arena's own weather (Howler's fog, lorenzo 2026-11-30) */
 } gc_custom_team;
 
 /* A Pokemon of a faint, by value (nothing points into the run). */

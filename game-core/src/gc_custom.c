@@ -225,6 +225,7 @@ bool gc_custom_team_check(const gc_custom_team *team, const char **why)
     if (team->n < 1 || team->n > GC_CUSTOM_MAX_TEAM) { *why = "team size"; return false; }
     if ((team->passive < -1 && team->passive != GC_CUSTOM_PASSIVE_MADE_IN_HEAVEN && team->passive != GC_CUSTOM_PASSIVE_THE_WORLD
          && team->passive != GC_CUSTOM_PASSIVE_PERFECT_BEING) || team->passive >= PR_ABILITY_COUNT) { *why = "unknown passive"; return false; }
+    if (team->weather > WEATHER_TYPE_STRONG_WINDS) { *why = "unknown weather"; return false; }
     for (int e = 0; e < team->n; e++) {
         const gc_custom_team_member *t = &team->member[e];
         const pr_species *sp = gc_species(t->species);

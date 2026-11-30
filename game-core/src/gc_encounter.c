@@ -1003,6 +1003,8 @@ void gc_new_battle(gc_run *run)
     /* Cleanup already reset the outgoing arena. Its removal callbacks may
      * have established new weather, which survives an ordinary trainer entry. */
     gc_arena_new_battle(run, reset && !prev_wave, roll);
+    /* custom content: a team's weather for its fight (Howler's fog), right before it, after the arena's own */
+    if (in->custom_team_on && in->custom_team.weather) gc_arena_fight_weather(run, in->custom_team.weather);
 
     gc_event *ev = gc_ev_new(run, GC_EV_WAVE);
     if (ev) { ev->a = wave; ev->b = run->biome; ev->c = run->battle_type; }

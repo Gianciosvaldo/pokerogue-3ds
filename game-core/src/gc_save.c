@@ -110,6 +110,10 @@ static void check_nicknames(gc_mon *m,int n,int *dropped){
  * older saves load with none */
 typedef struct { uint8_t n, n_items, taken, battle; uint8_t level[3]; } sv_darby;
 static const sfield darby_fields[]={SF(sv_darby,n),SF(sv_darby,n_items),SF(sv_darby,taken),SF(sv_darby,battle),SF(sv_darby,level)};
+/* A team's fight weather to put back (gc_internal.fight_weather): a section of its own, written only while one is pending (from a team's fight
+ * to the next wave's arena), so older saves load with none */
+typedef struct { uint8_t weather; int16_t turns_left, max_duration; } sv_fight_weather;
+static const sfield fight_weather_fields[]={SF(sv_fight_weather,weather),SF(sv_fight_weather,turns_left),SF(sv_fight_weather,max_duration)};
 typedef struct { uint8_t terminal_result; } sv_terminal;
 static const sfield terminal_fields[]={SF(sv_terminal,terminal_result)};
 /* Challenge Mode's values (gc_run.challenges): a section of its own, written only in that mode, so a save from before it loads as it was written
@@ -735,6 +739,10 @@ size_t gc_run_save(const gc_run *run, void *buf, size_t cap)
             put_block(&w,nickname_fields,NF(nickname_fields),&in->chips.mon[0].b,sizeof(gc_mon),in->chips.n);
             section_end(&w,s);
         }
+    }
+    if (in->fight_weather.pending) {
+        sv_fight_weather fw={in->fight_weather.weather,in->fight_weather.turns_left,in->fight_weather.max_duration};
+        s=section_start(&w,"fight_weather");put_block(&w,fight_weather_fields,NF(fight_weather_fields),&fw,sizeof fw,1);section_end(&w,s);
     }
     if (run->run.mode == GAME_MODES_CHALLENGE) {
         s=section_start(&w,"challenges");put_block(&w,challenge_fields,NF(challenge_fields),&run->challenges,sizeof run->challenges,1);section_end(&w,s);
@@ -1365,6 +1373,18 @@ bool gc_run_load(gc_run *run, const void *buf, size_t len, const char **why)
         }
         for(int i=0;i<d.n;i++){in->chips.mon[i]=chip_mons[i];in->chips.level[i]=d.level[i];}
         in->chips.n=d.n;in->chips.n_items=d.n_items;in->chips.taken=d.taken;in->chips.battle=d.battle!=0;
+    }
+
+    /* a team's fight weather to put back: none in an older save */
+    memset(&in->fight_weather,0,sizeof in->fight_weather);
+    reader fw_r=section(&body,"fight_weather");
+    if(!fw_r.bad){
+        sv_fight_weather fw;memset(&fw,0,sizeof fw);
+        if(get_block(&fw_r,fight_weather_fields,NF(fight_weather_fields),&fw,sizeof fw,1,&dropped)!=1||fw_r.bad||fw_r.pos!=fw_r.n
+           ||fw.weather>WEATHER_TYPE_STRONG_WINDS||fw.turns_left<0||fw.max_duration<0){
+            memset(run,0,sizeof *run);*why="the stored fight weather is damaged";return false;
+        }
+        in->fight_weather.pending=true;in->fight_weather.weather=fw.weather;in->fight_weather.turns_left=fw.turns_left;in->fight_weather.max_duration=fw.max_duration;
     }
 
     reader multi_storage=section(&body,"multi_lens_storage");

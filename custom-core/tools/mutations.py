@@ -1160,10 +1160,13 @@ mut(JT, '"What did you just say about my hair?!", 1 /* Plains */, -1, 5,', '"Wha
 mut(JT, '"I, Giorno Giovanna, have a dream!", 2 /* Grass */, -1, 5,', '"I, Giorno Giovanna, have a dream!", 2 /* Grass */, -1, 4,', "Giorno loses a member")
 mut(JT, '"My spirit is unbending! Witness the ultimate Zeppeli technique!", 20 /* Dojo */, -1, 4,', '"My spirit is unbending! Witness the ultimate Zeppeli technique!", 20 /* Dojo */, -1, 5,', "Caesar gains a member that does not exist")
 
-mut(JT, '}, 1, {31 /* Snowy Forest */}, 0},', '}, 0, {31 /* Snowy Forest */}, 0},', "Ghiaccio loses the Snowy Forest")
-mut(JT, '}, 1, {31 /* Snowy Forest */}, 0},', '}, 1, {14 /* Desert */}, 0},', "Ghiaccio's second biome is the Desert")
+mut(JT, '}, 1, {31 /* Snowy Forest */}, 0, 0},', '}, 0, {31 /* Snowy Forest */}, 0, 0},', "Ghiaccio loses the Snowy Forest")
+mut(JT, '}, 1, {31 /* Snowy Forest */}, 0, 0},', '}, 1, {14 /* Desert */}, 0, 0},', "Ghiaccio's second biome is the Desert")
 mut(JT, '"I\'m angry at your spiritual weakness, Pesci.", 30 /* Slum */', '"I\'m angry at your spiritual weakness, Pesci.", 8 /* Beach */', "Prosciutto & Pesci on the Beach")
-mut(JT, '    }, 0, {0}, 1 /* a double battle */},', '    }, 0, {0}, 0 /* a double battle */},', "Prosciutto & Pesci fight a single battle")
+mut(JT, '    }, 0, {0}, 1 /* a double battle */, 0},', '    }, 0, {0}, 0 /* a double battle */, 0},', "Prosciutto & Pesci fight a single battle")
+mut(JT, '    }, 0, {0}, 0, 6 /* Fog for the whole fight (lorenzo 2026-11-30) */},', '    }, 0, {0}, 0, 0 /* Fog for the whole fight (lorenzo 2026-11-30) */},', "Howler loses his fog")
+mut(JT, '    }, 0, {0}, 0, 6 /* Fog for the whole fight (lorenzo 2026-11-30) */},', '    }, 0, {0}, 0, 2 /* Fog for the whole fight (lorenzo 2026-11-30) */},', "Howler's fight is in rain")
+mut(JT, '"That shitty lawyer Key West already said you won\'t be getting off this ship.", 40 /* Island */', '"That shitty lawyer Key West already said you won\'t be getting off this ship.", 8 /* Beach */', "Howler on the Beach")
 
 # ---------------------------------------------------------------- tevents.c and tevents_table.c (the timed events)
 TE, TH, TT = "src/tevents.c", "include/cc/tevents.h", "src/tevents_table.c"
