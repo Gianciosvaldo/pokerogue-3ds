@@ -1169,6 +1169,9 @@ mut(JT, '    }, 0, {0}, 0, 6 /* Fog for the whole fight (lorenzo 2026-11-30) */}
 mut(JT, '"That shitty lawyer Key West already said you won\'t be getting off this ship.", 40 /* Island */', '"That shitty lawyer Key West already said you won\'t be getting off this ship.", 8 /* Beach */', "Howler on the Beach")
 mut(JT, '}, 0, {0}, 1 /* a double battle: Cioccolata\'s members even, Secco\'s odd, one of each on the field */, 0},', '}, 0, {0}, 0 /* a double battle: Cioccolata\'s members even, Secco\'s odd, one of each on the field */, 0},', "Cioccolata & Secco fight a single battle")
 mut(JT, '{{"SOUL_DEW", -1, 1}}, 16 /* Modest */}', '{{"SOUL_DEW", -1, 1}}, 0 /* Modest */}', "Cioccolata's Reuniclus loses its Modest nature")
+mut(JT, "one of each on the field (lorenzo 2026-11-30) */, 0},", "one of each on the field (lorenzo 2026-11-30) */ & 0, 0},", "Oingo & Boingo fight a single battle")
+mut(JT, '{352, 0, 0, 0, 0, {252, 389, 409, 425}', '{571, 0, 0, 0, 0, {252, 389, 409, 425}', "Oingo's Kecleon becomes a second Zoroark")
+mut(JT, '"The predictions in my comic... are one hundred percent true!", 27 /* Jungle */', '"The predictions in my comic... are one hundred percent true!", 3 /* Jungle */', "Oingo & Boingo move to Tall Grass")
 
 # ---------------------------------------------------------------- tevents.c and tevents_table.c (the timed events)
 TE, TH, TT = "src/tevents.c", "include/cc/tevents.h", "src/tevents_table.c"

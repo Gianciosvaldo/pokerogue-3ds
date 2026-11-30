@@ -45,13 +45,13 @@ int main(void)
 
     /* the ids of the "Defeat X": the first 17 by index, the second batch from GC_ACHV_JOJO2_FIRST; all distinct, all JoJo group, none out of range */
     {
-        assert(GC_JOJO_COUNT == 49 && GC_JOJO_HERMES == 40 && GC_JOJO_GAPPY == 46 && GC_JOJO_HOWLER == 47 && GC_JOJO_CIOCCOLATA == 48 && GC_JOJO_CAESAR == 17 && GC_JOJO_GHIACCIO == 34 && GC_ACHV_FLAWLESS_FIRST + GC_JOJO_GHIACCIO + 2 == GC_ACHV_JOJO3_FIRST &&
+        assert(GC_JOJO_COUNT == 50 && GC_JOJO_HERMES == 40 && GC_JOJO_GAPPY == 46 && GC_JOJO_HOWLER == 47 && GC_JOJO_CIOCCOLATA == 48 && GC_JOJO_OINGO == 49 && GC_JOJO_CAESAR == 17 && GC_JOJO_GHIACCIO == 34 && GC_ACHV_FLAWLESS_FIRST + GC_JOJO_GHIACCIO + 2 == GC_ACHV_JOJO3_FIRST &&
                GC_ACHV_DARBY == GC_ACHV_JOJO3_FIRST - 2 && GC_ACHV_DARBY_REMATCH == GC_ACHV_JOJO3_FIRST - 1 && GC_ACHV_FLAWLESS_FIRST == GC_ACHV_TWENTY_FACES + 1 &&
                GC_ACHV_TWENTY_FACES == GC_ACHV_JOJO2_FIRST + 17 && GC_ACHV_JOBIN == GC_ACHV_JOJO3_FIRST + 2 * (GC_JOJO_OKUYASU - GC_JOJO_GHIACCIO) && GC_ACHV_JOBIN_PUNISH == GC_ACHV_JOBIN + 1 &&
                GC_ACHV_JOJO4_FIRST == GC_ACHV_JOBIN + 2 && GC_ACHV_JOJOLION == GC_ACHV_JOJO4_FIRST + 2 && GC_ACHV_JOJO5_FIRST == GC_ACHV_JOJOLION + 1 &&
                GC_ACHV_JOJO5_FIRST == 169 && GC_ACHV_PHANTOM_BLOOD == GC_ACHV_JOJO5_FIRST + 2 * (GC_JOJO_HOWLER - GC_JOJO_OKUYASU - 1) &&
-               GC_ACHV_JOJO6_FIRST == GC_ACHV_PHANTOM_BLOOD + 1 && GC_ACHV_JOJOLANDS == GC_ACHV_JOJO6_FIRST + 2 * (GC_JOJO_COUNT - GC_JOJO_HOWLER) &&
-               GC_ACHV_COUNT == GC_ACHV_JOJOLANDS + 1);
+               GC_ACHV_JOJO6_FIRST == GC_ACHV_PHANTOM_BLOOD + 1 && GC_ACHV_JOJOLANDS == GC_ACHV_JOJO6_FIRST + 2 * (GC_JOJO_OINGO - GC_JOJO_HOWLER) &&
+               GC_ACHV_JOJO7_FIRST == GC_ACHV_JOJOLANDS + 1 && GC_ACHV_COUNT == GC_ACHV_JOJO7_FIRST + 2 * (GC_JOJO_COUNT - GC_JOJO_OINGO));
         assert(GC_ACHV_COUNT <= GC_ACHV_MAX && GC_ACHV_MAX == 432);
         /* the slots: ours below 192 are their own, upstream's 192..271 are never ours, ours from 192 on follow them up to the last of 512 */
         assert(gc_achv_slot(0) == 0 && gc_achv_slot(191) == 191 && gc_achv_slot(192) == 272 && gc_achv_slot(GC_ACHV_MAX - 1) == 511);
@@ -65,7 +65,7 @@ int main(void)
         for (int j = 0; j < GC_JOJO_COUNT; j++) {
             const int id = gc_achv_jojo_id(j);
             assert(id >= 0 && id < GC_ACHV_COUNT && gc_achv_defs[id].group == GC_ACHV_GROUP_JOJO);
-            assert(id == (j < 17 ? j : j < 34 ? 100 + j - 17 : j < 39 ? 154 + 2 * (j - 34) : j < 40 ? 166 : j < 47 ? 169 + 2 * (j - 40) : 184 + 2 * (j - 47)));   /* 164, 165 are Jobin's, 168 JoJolion, 183 Phantom Blood */
+            assert(id == (j < 17 ? j : j < 34 ? 100 + j - 17 : j < 39 ? 154 + 2 * (j - 34) : j < 40 ? 166 : j < 47 ? 169 + 2 * (j - 40) : j < 49 ? 184 + 2 * (j - 47) : 189 + 2 * (j - 49)));   /* 164, 165 are Jobin's, 168 JoJolion, 183 Phantom Blood */
             for (int k = 0; k < j; k++) assert(gc_achv_jojo_id(k) != id);
         }
         assert(!strcmp(gc_achv_defs[gc_achv_jojo_id(GC_JOJO_GIORNO)].desc, "Defeat Giorno Giovanna.") && !strcmp(gc_achv_defs[gc_achv_jojo_id(GC_JOJO_KARS)].desc, "Defeat Kars."));
@@ -75,7 +75,7 @@ int main(void)
             assert(gc_achv_defs[a].name[0] && strlen(gc_achv_defs[a].name) <= 63);
             for (int b = 0; b < a; b++) assert(strcmp(gc_achv_defs[a].name, gc_achv_defs[b].name) != 0);
         }
-        assert(strstr(gc_achv_defs[26].desc, "49"));   /* Every Face names the number */
+        assert(strstr(gc_achv_defs[26].desc, "50"));   /* Every Face names the number */
         /* lorenzo's titles for the third batch (2026-11-22) */
         assert(!strcmp(gc_achv_defs[gc_achv_jojo_id(GC_JOJO_GHIACCIO)].name, "It's Pronounced Venezia!") && !strcmp(gc_achv_defs[gc_achv_flawless_id(GC_JOJO_GHIACCIO)].name, "Absolute Zero Casualties"));
         assert(!strcmp(gc_achv_defs[gc_achv_jojo_id(GC_JOJO_PROSCIUTTO)].name, "Cut the Line, Beat the Heat") && !strcmp(gc_achv_defs[gc_achv_flawless_id(GC_JOJO_PROSCIUTTO)].name, "Not a Scratch, Not a Wrinkle"));
@@ -101,6 +101,9 @@ int main(void)
                !strcmp(gc_achv_defs[184].name, "Eclipse of an Empire") && !strcmp(gc_achv_defs[185].name, "All Howl, No Bite") && !strcmp(gc_achv_defs[184].desc, "Defeat Howler."));
         assert(gc_achv_jojo_id(GC_JOJO_CIOCCOLATA) == 186 && gc_achv_flawless_id(GC_JOJO_CIOCCOLATA) == 187 &&
                !strcmp(gc_achv_defs[186].name, "Good Boy, Bad Medicine") && !strcmp(gc_achv_defs[187].name, "No One Went Under") && !strcmp(gc_achv_defs[186].desc, "Defeat Cioccolata & Secco."));
+        /* Oingo & Boingo (lorenzo's titles, 2026-11-29): after The JoJoLands set */
+        assert(gc_achv_jojo_id(GC_JOJO_OINGO) == 189 && gc_achv_flawless_id(GC_JOJO_OINGO) == 190 &&
+               !strcmp(gc_achv_defs[189].name, "100% Accurate!") && !strcmp(gc_achv_defs[190].name, "Defying the Prophecy") && !strcmp(gc_achv_defs[189].desc, "Defeat Oingo & Boingo."));
         assert(!strcmp(gc_achv_defs[GC_ACHV_PHANTOM_BLOOD].name, "Phantom Blood") && gc_achv_defs[GC_ACHV_PHANTOM_BLOOD].group == GC_ACHV_GROUP_JOJO);
         for (int j = GC_JOJO_GHIACCIO; j < GC_JOJO_COUNT; j++)   /* the pair: "Defeat X" then its "Flawless X" */
             assert(gc_achv_flawless_id(j) == gc_achv_jojo_id(j) + 1 && gc_achv_defs[gc_achv_jojo_id(j)].reward == gc_achv_defs[gc_achv_jojo_id(0)].reward &&
@@ -136,12 +139,12 @@ int main(void)
             assert(gc_achv_unlocked(&S, id));
         }
         fresh();
-        S.achv.jojo_clean_mask_hi = 0xFFFE0000u;                                                   /* bits of characters this build does not have (49..63) */
+        S.achv.jojo_clean_mask_hi = 0xFFFC0000u;                                                   /* bits of characters this build does not have (50..63) */
         eval(NULL);
         for (int j = 0; j < GC_JOJO_COUNT; j++) assert(!gc_achv_unlocked(&S, gc_achv_flawless_id(j)));
         fresh();
         S.achv.jojo_clean_mask = 0xFFFFFFFFu;                                                      /* a clean mask alone is not a beaten one, but the flag only asks the clean mask */
-        S.achv.jojo_clean_mask_hi = 0x1FFFFu;
+        S.achv.jojo_clean_mask_hi = 0x3FFFFu;
         eval(NULL);
         for (int j = 0; j < GC_JOJO_COUNT; j++) assert(gc_achv_unlocked(&S, gc_achv_flawless_id(j)));
     }
@@ -151,7 +154,7 @@ int main(void)
     static const struct { int id; int members[11]; int n; int extra; } SETS[] = {
         {17, {GC_JOJO_KARS, GC_JOJO_WAMUU, GC_JOJO_ESIDISI}, 3, 0},
         {18, {GC_JOJO_JOSEPH, GC_JOJO_KARS, GC_JOJO_WAMUU, GC_JOJO_ESIDISI, GC_JOJO_STROHEIM, GC_JOJO_CAESAR}, 6, 0},
-        {19, {GC_JOJO_JOTARO, GC_JOJO_DIO, GC_JOJO_POLNAREFF, GC_JOJO_KAKYOIN, GC_JOJO_AVDOL, GC_JOJO_VANILLAICE, GC_JOJO_HOLHORSE, GC_JOJO_IGGY}, 8, 1},
+        {19, {GC_JOJO_JOTARO, GC_JOJO_DIO, GC_JOJO_POLNAREFF, GC_JOJO_KAKYOIN, GC_JOJO_AVDOL, GC_JOJO_VANILLAICE, GC_JOJO_HOLHORSE, GC_JOJO_IGGY, GC_JOJO_OINGO}, 9, 1},
         {20, {GC_JOJO_KOICHI, GC_JOJO_KIRA, GC_JOJO_JOSUKE, GC_JOJO_ROHAN, GC_JOJO_SHIGECHI, GC_JOJO_OKUYASU}, 6, 0},
         {21, {GC_JOJO_DIAVOLO, GC_JOJO_MISTA, GC_JOJO_RISOTTO, GC_JOJO_GIORNO, GC_JOJO_BRUNO, GC_JOJO_ABBACCHIO, GC_JOJO_NARANCIA, GC_JOJO_GHIACCIO, GC_JOJO_PROSCIUTTO, GC_JOJO_TRISH, GC_JOJO_CIOCCOLATA}, 11, 0},
         {22, {GC_JOJO_JOLYNE, GC_JOJO_PUCCI, GC_JOJO_WEATHER, GC_JOJO_HERMES, GC_JOJO_FF, GC_JOJO_NARCISO}, 6, 0},
@@ -183,20 +186,20 @@ int main(void)
     /* D'Arby and Jobin in the Part sets (lorenzo 2026-11-23): either of his two ways of being beaten counts, once; the other's encounter adds nothing */
     {
         uint32_t h, n;
-        const int stardust[8] = {GC_JOJO_JOTARO, GC_JOJO_DIO, GC_JOJO_POLNAREFF, GC_JOJO_KAKYOIN, GC_JOJO_AVDOL, GC_JOJO_VANILLAICE, GC_JOJO_HOLHORSE, GC_JOJO_IGGY};
+        const int stardust[9] = {GC_JOJO_JOTARO, GC_JOJO_DIO, GC_JOJO_POLNAREFF, GC_JOJO_KAKYOIN, GC_JOJO_AVDOL, GC_JOJO_VANILLAICE, GC_JOJO_HOLHORSE, GC_JOJO_IGGY, GC_JOJO_OINGO};
         assert(!strcmp(gc_achv_defs[19].name, "Stardust Crusaders") && strstr(gc_achv_defs[19].desc, "D'Arby"));
         assert(!strcmp(gc_achv_defs[GC_ACHV_JOJOLION].name, "JoJolion") && strstr(gc_achv_defs[GC_ACHV_JOJOLION].desc, "Tooru") && strstr(gc_achv_defs[GC_ACHV_JOJOLION].desc, "Jobin"));
         assert(gc_achv_defs[GC_ACHV_JOJOLION].group == GC_ACHV_GROUP_JOJO && gc_achv_defs[GC_ACHV_JOJOLION].reward == gc_achv_defs[19].reward && gc_achv_defs[GC_ACHV_JOJOLION].arg == gc_achv_defs[19].arg);
 
         for (int way = 0; way < 2; way++) {   /* 0: the game (Gambler's Downfall), 1: the fight (Debt Paid in Full) */
             fresh();
-            for (int i = 0; i < 8; i++) gc_achv_jojo_won(&S, stardust[i], 1, false);
+            for (int i = 0; i < 9; i++) gc_achv_jojo_won(&S, stardust[i], 1, false);
             eval(NULL);
-            assert(!gc_achv_unlocked(&S, 19) && gc_achv_progress_of(&S, 19, &h, &n) && h == 8 && n == 9);   /* the eight alone are not enough any more */
+            assert(!gc_achv_unlocked(&S, 19) && gc_achv_progress_of(&S, 19, &h, &n) && h == 9 && n == 10);   /* the nine alone are not enough any more */
             const uint32_t plus = S.voucher_counts[GC_VOUCHER_PLUS];
             if (way == 0) gc_achv_darby_won(&S); else gc_achv_darby_rematch_won(&S);
             eval(NULL);
-            assert(gc_achv_unlocked(&S, 19) && gc_achv_progress_of(&S, 19, &h, &n) && h == 9 && n == 9);
+            assert(gc_achv_unlocked(&S, 19) && gc_achv_progress_of(&S, 19, &h, &n) && h == 10 && n == 10);
             assert(S.voucher_counts[GC_VOUCHER_PLUS] == plus + 1);                                           /* its Plus voucher (D'Arby's own two are Regular) */
             const uint32_t plus2 = S.voucher_counts[GC_VOUCHER_PLUS];
             gc_achv_darby_won(&S);
@@ -204,13 +207,13 @@ int main(void)
             eval(NULL);
             assert(S.voucher_counts[GC_VOUCHER_PLUS] == plus2);                                              /* nothing twice */
         }
-        /* D'Arby alone is one of nine, both ways of beating him together still one; Jobin's wins add nothing to this set */
+        /* D'Arby alone is one of ten, both ways of beating him together still one; Jobin's wins add nothing to this set */
         fresh();
         gc_achv_darby_won(&S);
         gc_achv_darby_rematch_won(&S);
         gc_achv_jobin_won(&S);
         gc_achv_jobin_punish_won(&S);
-        assert(gc_achv_progress_of(&S, 19, &h, &n) && h == 1 && n == 9);
+        assert(gc_achv_progress_of(&S, 19, &h, &n) && h == 1 && n == 10);
         /* a profile that already has the set (with the eight, before D'Arby counted) keeps it */
         fresh();
         S.achievement_flags[19] = 1;
@@ -321,12 +324,12 @@ int main(void)
     /* a bit for a character the table does not have (a profile from a later build) counts for nothing, and neither do the ones it does have
      * towards another one's achievement */
     fresh();
-    S.achv.jojo_beaten_hi = 0xFFFE0000u;                /* indexes 49..63 */
+    S.achv.jojo_beaten_hi = 0xFFFC0000u;                /* indexes 50..63 */
     eval(NULL);
     for (int j = 0; j < GC_JOJO_COUNT; j++) assert(!gc_achv_unlocked(&S, gc_achv_jojo_id(j)));
     assert(!gc_achv_unlocked(&S, 24) && gc_achv_progress_of(&S, 24, &have, &need) && have == 0);
-    S.achv.jojo_beaten = 0xFFFFFFFFu;                   /* all 32 of the first word, and seventeen of the second: all 49 */
-    S.achv.jojo_beaten_hi |= 0x1FFFFu;
+    S.achv.jojo_beaten = 0xFFFFFFFFu;                   /* all 32 of the first word, and eighteen of the second: all 50 */
+    S.achv.jojo_beaten_hi |= 0x3FFFFu;
     eval(NULL);
     assert(gc_achv_progress_of(&S, 26, &have, &need) && have == GC_JOJO_COUNT && need == GC_JOJO_COUNT && gc_achv_unlocked(&S, 26));
     fresh();
@@ -379,7 +382,7 @@ int main(void)
         static const struct { int jojo, part; } canon[] = {
             {GC_JOJO_JONATHAN, 1}, {GC_JOJO_SPEEDWAGON, 1},
             {GC_JOJO_KARS, 2}, {GC_JOJO_WAMUU, 2}, {GC_JOJO_ESIDISI, 2}, {GC_JOJO_JOSEPH, 2}, {GC_JOJO_STROHEIM, 2}, {GC_JOJO_CAESAR, 2},
-            {GC_JOJO_JOTARO, 3}, {GC_JOJO_DIO, 3}, {GC_JOJO_POLNAREFF, 3}, {GC_JOJO_KAKYOIN, 3}, {GC_JOJO_AVDOL, 3}, {GC_JOJO_VANILLAICE, 3}, {GC_JOJO_HOLHORSE, 3}, {GC_JOJO_IGGY, 3},
+            {GC_JOJO_JOTARO, 3}, {GC_JOJO_DIO, 3}, {GC_JOJO_POLNAREFF, 3}, {GC_JOJO_KAKYOIN, 3}, {GC_JOJO_AVDOL, 3}, {GC_JOJO_VANILLAICE, 3}, {GC_JOJO_HOLHORSE, 3}, {GC_JOJO_IGGY, 3}, {GC_JOJO_OINGO, 3},
             {GC_JOJO_KOICHI, 4}, {GC_JOJO_KIRA, 4}, {GC_JOJO_JOSUKE, 4}, {GC_JOJO_ROHAN, 4}, {GC_JOJO_SHIGECHI, 4}, {GC_JOJO_OKUYASU, 4},
             {GC_JOJO_DIAVOLO, 5}, {GC_JOJO_MISTA, 5}, {GC_JOJO_RISOTTO, 5}, {GC_JOJO_GIORNO, 5}, {GC_JOJO_BRUNO, 5}, {GC_JOJO_ABBACCHIO, 5}, {GC_JOJO_NARANCIA, 5},
             {GC_JOJO_GHIACCIO, 5}, {GC_JOJO_PROSCIUTTO, 5}, {GC_JOJO_TRISH, 5}, {GC_JOJO_CIOCCOLATA, 5},

@@ -35,9 +35,9 @@ typedef struct {
     uint8_t arg, n;
 } gc_achv_def;
 
-#define GC_ACHV_COUNT 189   /* 0..99 as first made, the 17 "Defeat X" of the second batch, Twenty Faces, the 34 "Flawless X", D'Arby's two, then the third
+#define GC_ACHV_COUNT 191   /* 0..99 as first made, the 17 "Defeat X" of the second batch, Twenty Faces, the 34 "Flawless X", D'Arby's two, then the third
                               * batch's "Defeat X" and "Flawless X" in pairs, Jobin's two, the fourth batch's pairs, the JoJolion set, the fifth batch's
-                              * pairs (169..182), the Phantom Blood set, Howler's pair (184, 185), Cioccolata & Secco's (186, 187), The JoJoLands set (188).
+                              * pairs (169..182), the Phantom Blood set, Howler's pair (184, 185), Cioccolata & Secco's (186, 187), The JoJoLands set (188), Oingo & Boingo's (189, 190).
                               * Ids are contiguous; where each is kept in achievement_flags is gc_achv_slot(id) */
 /* The slot of achievement `id` in gc_system.achievement_flags. Ids 0..191 are their own slots, as they always were. Upstream's own achievements take
  * the slots from 192 (seven ported, 76 upstream): GC_ACHV_UPSTREAM_SLOTS of them are kept for those, so our ids from 192 on are kept after them.
@@ -70,7 +70,9 @@ enum { GC_JOJO_KARS, GC_JOJO_GYRO, GC_JOJO_DIAVOLO, GC_JOJO_KIRA, GC_JOJO_PUCCI,
        /* the fifth batch (lorenzo 2026-11-29) */
        GC_JOJO_HERMES, GC_JOJO_SPEEDWAGON, GC_JOJO_FF, GC_JOJO_NARCISO, GC_JOJO_MOUNTAINTIM, GC_JOJO_TRISH, GC_JOJO_GAPPY,
        /* the sixth (lorenzo 2026-11-30) */
-       GC_JOJO_HOWLER, GC_JOJO_CIOCCOLATA, GC_JOJO_COUNT };
+       GC_JOJO_HOWLER, GC_JOJO_CIOCCOLATA,
+       /* the seventh (lorenzo 2026-11-30) */
+       GC_JOJO_OINGO, GC_JOJO_COUNT };
 
 /* The achievement of beating one challenger ("Defeat X"): ids 0..16 for the first 17 (the table index), then GC_ACHV_JOJO2_FIRST + (index - 17)
  * for the second batch, because the ids of the others (the sets, the runs, ...) were taken before it existed and a profile keeps them by id;
@@ -85,6 +87,8 @@ enum { GC_JOJO_KARS, GC_JOJO_GYRO, GC_JOJO_DIAVOLO, GC_JOJO_KIRA, GC_JOJO_PUCCI,
 #define GC_ACHV_JOJO5_FIRST 169
 /* The challengers from Howler on take their pairs from here: 183 is the Phantom Blood set, so Howler's pair is 184, 185, Cioccolata & Secco's 186, 187. */
 #define GC_ACHV_JOJO6_FIRST 184
+/* The challengers from Oingo & Boingo on take their pairs from here: 188 is The JoJoLands set, so Oingo & Boingo's pair is 189, 190. */
+#define GC_ACHV_JOJO7_FIRST 189
 int gc_achv_jojo_id(int jojo);
 
 /* The achievement of beating one challenger with none of your Pokemon fainting in that battle ("Flawless X"): GC_ACHV_FLAWLESS_FIRST + the table
