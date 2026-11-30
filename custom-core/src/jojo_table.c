@@ -340,6 +340,13 @@ const cc_jojo_char cc_jojo_chars[] = {
         {781, 0, 0, 0, 0, {677, 438, 809, 229}, 0, {{0}}, 0}, /* Dhelmise (Steelworker); Anchor Shot, Power Whip, Poltergeist, Rapid Spin */
         {214, 0, 0, 0, 0, {224, 370, 350, 331}, 0, {{0}}, 0}, /* Heracross (Swarm); Megahorn, Close Combat, Rock Blast, Bullet Seed */
     }, 0, {0}, 0, 0},
+    {"howler", "Howler", "That shitty lawyer Key West already said you won't be getting off this ship.", 40 /* Island */, -1, 5, {
+        {788, 0, 0, 0, 0, {585, 56, 54, 114}, 0, {{0}}, 0}, /* Tapu Fini (Misty Surge); Moonblast, Hydro Pump, Mist, Haze */
+        {4110, 0, 1, 0, 0, {790, 581, 499, 432}, 0, {{0}}, 0}, /* Galarian Weezing (Neutralizing Gas); Strange Steam, Misty Terrain, Clear Smog, Defog */
+        {1000, 0, 0, 0, 0, {874, 247, 417, 105}, 0, {{0}}, 0}, /* Gholdengo (Good as Gold); Make It Rain, Shadow Ball, Nasty Plot, Recover */
+        {792, 0, 0, 1, 0, {714, 585, 347, 236}, 1, {{"MULTI_LENS", -1, 1}}, 0}, /* Lunala (Shadow Shield), shiny (tier 1, assumed), Multi Lens; Moongeist Beam, Moonblast, Calm Mind, Moonlight */
+        {334, 1, 0, 1, 0, {304, 53, 538, 355}, 1, {{"LEFTOVERS", -1, 1}}, 0}, /* Altaria (mega) (Pixilate), shiny (tier 1, assumed), Leftovers; Hyper Voice, Flamethrower, Cotton Guard, Roost */
+    }, 0, {0}, 0, 6 /* Fog for the whole fight (lorenzo 2026-11-30) */},
 };
 
 const unsigned cc_jojo_count = sizeof cc_jojo_chars / sizeof *cc_jojo_chars;
