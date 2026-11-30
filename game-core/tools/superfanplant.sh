@@ -74,7 +74,7 @@ plant six-special-order 's#static const char \*const keys\[4\] = {"EVOLUTION_ITE
 plant exec-remove-last 's#if (--it->stack <= 0) gc_item_remove_at(run, i);#--it->stack;#'
 plant six-special-pick 's#opts\[n_opts++\] = special\[pr_rng_seed_int(\&run->run.rng, n_special, 0)\];#opts[n_opts++] = special[0];#'
 plant six-special-none 's#if (n_special > 0) opts#if (n_special > 1) opts#'
-plant six-rng-restore 's#run->run.rng = saved;#(void)saved;#'
+plant six-rng-restore '/gc_superfan_pre_rng = run->run.rng;/{n;s#run->run.rng = saved;#(void)saved;#}'
 plant exec-index-high 's#|| c >= n)#|| c > n)#'
 plant exec-index-low 's#|| c < 0 ||#|| c < -1 ||#'
 plant exec-stack 's#if (--it->stack <= 0) gc_item_remove_at(run, i);#if (--it->stack < 0) gc_item_remove_at(run, i);#'

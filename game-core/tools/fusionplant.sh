@@ -40,7 +40,7 @@ plant coin-without-status 's/else if (has_status(q->status) \&\& gc_stub_rand/el
 plant learn-order 's/donor_moves\[i\], 0)/donor_moves[n_donor_moves - 1 - i], 0)/'
 plant learn-place 's/RP_LEARN_MOVE, now, donor_moves/RP_LEARN_MOVE, primary, donor_moves/'
 plant items-not-moved 's/^    gc_items_fuse_transfer(run, donor_id, primary);/    (void)donor_id;/'
-plant stats-not-recalculated 's/^    gc_mon_recalc(run, a);/    (void)a;/'
+plant stats-not-recalculated '/\/\* step 3 \*\//{n;s/^    gc_mon_recalc(run, a);/    (void)a;/}'
 plant tracker-not-pruned 's/^    gc_me_prune_items(run);/    (void)0;/'
 plant donor-items-kept 's/^    gc_items_drop_held_of(run, donor_id);/    (void)donor_id;/'
 plant field-pointer-shift 's/field_at\[f\] > donor ? field_at\[f\] - 1 : field_at\[f\]/field_at[f]/'

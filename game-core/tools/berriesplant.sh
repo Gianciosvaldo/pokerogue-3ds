@@ -67,9 +67,9 @@ plant race-shop-fill 's|c->fill_remaining = false;|c->fill_remaining = true;|'
 plant leave-without-heal 's|if (option == 2) { gc_me_leave_with_heal_shop(run); return; }|if (option == 2) { gc_me_leave(run); return; }|'
 plant boss-id-stream 's|4294967296.0|4294967295.0|' gc_fof.c
 plant win-shop-short 's|i < in->me_reward.n_more \&\&|i < in->me_reward.n_more - 1 \&\&|' gc_mystery.c
-plant win-callback-dropped 's|else gc_berries_reward(run);|(void)0;|' gc_phases.c
-plant enrage-low-set 's|static const int32_t low\[3\] = {STAT_DEF, STAT_SPDEF, STAT_SPD};|static const int32_t low[3] = {STAT_DEF, STAT_SPDEF, STAT_ATK};|' battle-core/src/switching.c
-plant enrage-high-set 's|{STAT_ATK, STAT_DEF, STAT_SPATK, STAT_SPDEF, STAT_SPD};|{STAT_ATK, STAT_DEF, STAT_ATK, STAT_SPDEF, STAT_SPD};|' battle-core/src/switching.c
-plant enrage-stages 's|is_low ? low : high, is_low ? 3 : 5, 1, p);|is_low ? low : high, is_low ? 3 : 5, 2, p);|' battle-core/src/switching.c
+plant win-callback-dropped 's|else { gc_berries_reward(run); gc_avarice_reward(run);|else { gc_avarice_reward(run);|' gc_phases.c
+plant enrage-low-set '/PR_ME_POST_ENRAGED_LOW ||/,/pr_unshift_stat_stage_change/ s|static const int32_t low\[3\] = {STAT_DEF, STAT_SPDEF, STAT_SPD};|static const int32_t low[3] = {STAT_DEF, STAT_SPDEF, STAT_ATK};|' battle-core/src/switching.c
+plant enrage-high-set '/PR_ME_POST_ENRAGED_LOW ||/,/pr_unshift_stat_stage_change/ s|{STAT_ATK, STAT_DEF, STAT_SPATK, STAT_SPDEF, STAT_SPD};|{STAT_ATK, STAT_DEF, STAT_ATK, STAT_SPDEF, STAT_SPD};|' battle-core/src/switching.c
+plant enrage-stages '/PR_ME_POST_ENRAGED_LOW ||/,/pr_unshift_stat_stage_change/ s|is_low ? low : high, is_low ? 3 : 5, 1, p);|is_low ? low : high, is_low ? 3 : 5, 2, p);|' battle-core/src/switching.c
 [ "$fails" = 0 ] || { echo "$fails of $total planted bug(s) not caught"; exit 1; }
 echo "all $total planted bugs caught"

@@ -665,7 +665,7 @@ The commands and counts are in the description of PR #732 (merged with CI green 
 # Challenge Mode, part 4d: the 4c-2 gaps, game-core's share
 
 4c-2 ended with a list of gaps. This part closes the ones that live in `game-core` and corrects one that was never a gap. The rest are separate changes (run-core: the trainer
-species filters; battle-core: the Eternatus Metronomes' shared PP; tools: 15 stale plant anchors of other lanes).
+species filters; battle-core: the Eternatus Metronomes' shared PP; tools: the stale plant anchors of other lanes, part 4g).
 
 ## What changed
 
@@ -724,7 +724,7 @@ Run on this head before the PR was opened (a local replay of `.github/workflows/
 
 * ~~The trainer species filters (Baker, Nurse, Firebreather and two more read `PokemonSpecies.getLevelMoves()`) still use the species' own learnset under the randomizer~~: **closed in part 4e** (run-core).
 * ~~The four Metronomes of the wave 200 Eternatus share one PP pool upstream~~: **closed** (parts 4f and `battle-core/SHARED-PP-VALIDATION.md`).
-* 15 stale plant anchors of other lanes: a tools-only change.
+* ~~15 stale plant anchors of other lanes: a tools-only change~~: **closed in part 4g** (33 plants of 14 scripts, the full count found).
 * `evoLevelThreshold` is dropped by the species copy constructors in the pinned data, so Dipplin's level-1 evolution is at 50 here. **This matches upstream** (checked at levels 49, 50, 51), not a gap of the port.
 * Nothing here was run on a 3DS or in Azahar.
 
@@ -792,7 +792,7 @@ is his lane) is met by his 2026-11-21 OK for the challenge PRs ("Yes, disclosed 
 ## Gaps
 
 * ~~The four Metronomes of the wave 200 Eternatus are not applied in the game at all~~: **closed in part 4f** (4c-2's text said they were; only run-core's generated record had them). Their shared PP: `battle-core/SHARED-PP-VALIDATION.md`.
-* 15 stale plant anchors of other lanes: a tools-only change.
+* ~~15 stale plant anchors of other lanes: a tools-only change~~: **closed in part 4g** (33 plants of 14 scripts, the full count found).
 * The first answers for all species cost about 38 ms on the host; on a 3DS this is unmeasured. Trainer parties are made at the wave's start, once per trainer.
 
 # Challenge Mode, part 4f: the wave 200 Eternatus's Metronomes in the game, and the clean moveset factory under the battle rules
@@ -832,7 +832,34 @@ The commands and counts are in the PR description.
 ## Gaps
 
 * ~~The four Metronomes are now in the game, but still four separate PP pools~~: **closed by the next change** (battle-core `pp_shared_mask`, `battle-core/SHARED-PP-VALIDATION.md`).
-* 15 stale plant anchors of other lanes: a tools-only change.
+* ~~15 stale plant anchors of other lanes: a tools-only change~~: **closed in part 4g** (33 plants of 14 scripts, the full count found).
 * The Flip Stat guard routes four small species to the weighted generator that part 4d validated against upstream's own `generateAndPopulateMoveset` with the rule; the integrated path (`gc_enemy_moveset` ->
   `gc_generate_moveset`) is not itself replayed against upstream in this change (the host test compares it with the clean factory only).
+* Nothing here was run on a 3DS or in Azahar.
+
+# Challenge Mode, part 4g: stale plant anchors of other lanes (tools only)
+
+Every `game-core/tools/*plant*.sh` copies the sources, applies one `sed` expression and stops with exit 2 when that did not change exactly one line. When the code under an anchor moves, the plant
+(and, since the script stops, every plant after it) quietly stops running. Parts 4c-2 to 4f listed "at least 15", then "at least 33" such plants in other lanes' scripts. This part fixes them: **33 plants in 14
+scripts**, no source file changed.
+
+## Method
+
+* **Audit** (a throwaway script, not in the tree): each script runs as a copy in which the "didn't apply" `exit 2` is `return 0`, with a no-op `make` first on `PATH` and dummy trace arguments, and the "didn't apply"
+  lines are counted. Before: 33 plants in 14 scripts. After: **0 in the 41 scripts of `game-core/tools`**; each script printed at least as many lines as it has plants, so none stopped early. For `reward-core/tools`
+  (13 scripts) and `run-core/tools` (1) only a heuristic (apply each plant's expression to the sources of its folder and count changed lines) was run: nothing found. The audit cannot find an anchor that still
+  changes exactly one line but not the intended one.
+* **Fix**: a content anchor in place of a line number or a copy of text since reworded: a `sed` range (`/start/,/end/ s///`), the line after a marker (`/marker/{n;s///}`), the first match (`0,/re/ s///`), or the
+  new spelling. Where the code changed meaning the mutation keeps the original idea (see the table in the PR description).
+* **Re-run**: each changed plant ran against an upstream trace (seed 777, the diff script's default size) with the unmutated code at 0 mismatches first. **32 of 33 caught at that size; the 33rd, `luck-ignored`, only on larger traces (below).**
+
+## Not caught at the default size
+
+`fofplant.sh` `luck-ignored`: 0 mismatches on 400 cases (luck comes from shiny party members, rare). Above the baseline on 1,390 to 4,000 cases (5 vs 2, 6 vs 1, 6 vs 1, 10 vs 2; seeds 777, 1, 2, 777). Those baselines are not 0
+because of two entry effects the oracle (no battle) does not play: a Porygon-Z boss's Download (+1 Atk or Sp. Atk) and a Terapagos boss's Tera Shift (Terastal form on entry). Found, not fixed.
+
+## Gaps
+
+* A lower bound: a stale anchor that still changes one line, or a script not named `*plant*` (`battle-core/tools/*-mutations.py`), is not found.
+* The Fight or Flight comparator does not model Download and Tera Shift (above).
 * Nothing here was run on a 3DS or in Azahar.

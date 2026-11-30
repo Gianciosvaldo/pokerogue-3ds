@@ -38,9 +38,9 @@ plant() {
 }
 plant level-rounding 's|return base + (int)floor((double)run->wave / 10 + 0.5);|return base + (int)floor((double)run->wave / 10);|'
 plant level-scaling 's|return base + (int)floor((double)run->wave / 10 + 0.5);|return base;|'
-plant luck-ignored 's|f->level, gc_party_luck(run), 1, run->wave_cycle_offset|f->level, 0, 1, run->wave_cycle_offset|'
-plant not-a-boss-species 's|f->level, gc_party_luck(run), 1, run->wave_cycle_offset|f->level, gc_party_luck(run), 0, run->wave_cycle_offset|'
-plant second-iv-roll 's|gc_me_new_boss(run, \&r, species, f->level, false, \&f->boss)|gc_me_new_boss(run, \&r, species, f->level, true, \&f->boss)|'
+plant luck-ignored 's|\*level, gc_party_luck(run), 1, run->wave_cycle_offset|*level, 0, 1, run->wave_cycle_offset|'
+plant not-a-boss-species 's|\*level, gc_party_luck(run), 1, run->wave_cycle_offset|*level, gc_party_luck(run), 0, run->wave_cycle_offset|'
+plant second-iv-roll 's|gc_me_new_boss(run, \&r, species, \*level, false, boss)|gc_me_new_boss(run, \&r, species, *level, true, boss)|'
 plant tier-master 's|custom.tiers\[0\] = (int8_t)(w > 160 ? 4|custom.tiers[0] = (int8_t)(w > 161 ? 4|'
 plant tier-rogue 's|w > 120 ? 3|w > 121 ? 3|'
 plant tier-ultra 's|w > 40 ? 2 : 1|w > 41 ? 2 : 1|'
@@ -48,15 +48,15 @@ plant luck-upgrades 's|custom.allow_luck_upgrades = false;|custom.allow_luck_upg
 plant tm-allowed 's|if (!strstr(key, "TM_") \&\& strcmp(key, "CANDY_JAR"))|if (strcmp(key, "CANDY_JAR"))|'
 plant candy-jar-allowed 's|if (!strstr(key, "TM_") \&\& strcmp(key, "CANDY_JAR"))|if (!strstr(key, "TM_"))|'
 plant thresholds-skipped 's|pr_reward_regenerate_thresholds(ctx, 0, \&th);|memset(\&th, 0, sizeof th);|'
-plant option-level-roll 's|(void)pr_run_get_level_for_wave(\&run->run, \&r, run->wave);|(void)0;|'
-plant new-id 's|e->b.id = (uint32_t)floor(pr_rng_real_in_range(\&r, 0, 4294967296.0));|(void)r;|'
+plant option-level-roll 's|const int battle_level = pr_run_get_level_for_wave(\&run->run, rs, run->wave);|pr_rng lvl_rng = *rs; const int battle_level = pr_run_get_level_for_wave(\&run->run, \&lvl_rng, run->wave);|'
+plant new-id 's|e->b.id = (uint32_t)floor(pr_rng_real_in_range(rs, 0, 4294967296.0));|(void)rs;|'
 plant passive-flag 's|e->b.passive_flag = false;|e->b.passive_flag = true;|'
-plant spent-boost-flag 's|e->b.me_post_summon = PR_ME_POST_STAT_BOOST;|e->b.me_post_summon = PR_ME_POST_NONE;|'
+plant spent-boost-flag 's|e->b.me_post_summon = (uint8_t)post_summon;|e->b.me_post_summon = PR_ME_POST_NONE;|'
 plant item-recalc 's|gc_enemy_finish_party_me(run);|gc_enemy_finish_party(run);|'
 plant no-flee 's|in->me_no_flee = true;|in->me_no_flee = false;|'
 plant reward-forgotten 's|in->me_reward.active = true;|in->me_reward.active = false;|'
 plant shop-fill 's|c->fill_remaining = false;|c->fill_remaining = true;|'
-plant steal-exp-amount 's|gc_exp_party_queue(run, \&pp, gc_form(f.boss.b.species, 0)->base_exp, true);|gc_exp_party_queue(run, \&pp, gc_form(f.boss.b.species, 0)->base_exp + 1, true);|'
+plant steal-exp-amount 's|gc_me_exp_value(run, primary, gc_form(species, 0)->base_exp, true);|gc_me_exp_value(run, primary, gc_form(species, 0)->base_exp + 1, true);|' gc_mystery.c
 plant steal-option-open 's|    if (option == 2) { gc_me_leave_with_heal_shop(run); return; }|    if (option == 2) { gc_me_end_shop(run); return; }|'
 plant thief-not-stealing 's|MOVE_ID_PLUCK, MOVE_ID_COVET, MOVE_ID_KNOCK_OFF, MOVE_ID_THIEF, MOVE_ID_TRICK, MOVE_ID_SWITCHEROO};|MOVE_ID_PLUCK, MOVE_ID_COVET, MOVE_ID_KNOCK_OFF, MOVE_ID_COVET, MOVE_ID_TRICK, MOVE_ID_SWITCHEROO};|' gc_mystery.c
 plant steal-needs-able '/static bool has_stealing_move/,/^}/ s|    if (!gc_mon_allowed(run, m)) return false;|    (void)0;|' gc_mystery.c

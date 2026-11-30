@@ -242,7 +242,7 @@ plant hook-double-appeared 's#run->double_battle ? "battle:trainerAppearedDouble
 plant new-enemy-slot 's#^    gc_mon_new_enemy(run, out, species, level, \&g, trainer_slot);#    gc_mon_new_enemy(run, out, species, level, \&g, 0);#' gc_darkdeal.c
 plant new-enemy-ctx 's#^    ec.trainer_slot = trainer_slot;#    (void)0;#' gc_darkdeal.c
 plant new-enemy-refresh 's#^    gc_refresh_enemy(run, out, species, level, \&g, trainer_slot);#    gc_refresh_enemy(run, out, species, level, \&g, 0);#' gc_darkdeal.c
-plant movegen-boss 's#|| m->b.fusion_species || m->b.passive_flag#|| m->b.fusion_species || m->b.is_boss || m->b.passive_flag#' gc_movegen.c
+plant movegen-boss 's#(m->b.is_boss \&\& !stats_of \&\& !run->me_battle)#m->b.is_boss#' gc_movegen.c
 
 echo "$total planted, $fails not caught"
 [ "$fails" = 0 ]
