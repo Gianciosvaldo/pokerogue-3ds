@@ -153,7 +153,7 @@ typedef struct {
     int n_eggs;
     uint32_t voucher_counts[4];                         /* by VoucherType */
     uint8_t voucher_unlocks[512];                       /* 1 if voucher for trainer_type is unlocked */
-    uint8_t achievement_flags[256];                     /* 1 if achievement_id is unlocked */
+    uint8_t achievement_flags[512];                     /* 1 if unlocked: upstream's own at 192.., ours at gc_achv_slot(id) (gc/achv.h) */
     bool classic_voucher_unlocked; /* achievement voucher, separate from trainer unlocks */
     uint32_t egg_pity[4],unlock_pity[4];
     gc_stat_milestones stats;                          /* profile stat milestones */

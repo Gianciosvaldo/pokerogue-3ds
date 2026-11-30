@@ -1693,6 +1693,11 @@ typedef struct { uint8_t flags[256]; bool classic_voucher_unlocked; } sv_achieve
 static const sfield achievement_fields[] = {
     SF(sv_achievements, flags), SF(sv_achievements, classic_voucher_unlocked),
 };
+/* achievement_flags 256..511 (the slots after upstream's, gc_achv_slot): a section of its own, written only once one of them is set, so a profile
+ * without any is saved as it always was, and one from before it loads with none */
+typedef struct { uint8_t flags[256]; } sv_achievements_hi;
+static const sfield achievement_hi_fields[] = { SF(sv_achievements_hi, flags) };
+typedef char sv_achievement_halves[sizeof ((gc_system *)0)->achievement_flags == 512 ? 1 : -1];
 
 static const sfield stat_milestone_fields[] = {
     SF(gc_stat_milestones, ribbons_owned), SF(gc_stat_milestones, classic_wins), SF(gc_stat_milestones, endless_wins),
@@ -1767,6 +1772,17 @@ size_t gc_system_save(const gc_system *sys, void *buf, size_t cap)
     s = section_start(&w, "achievements");
     put_block(&w, achievement_fields, NF(achievement_fields), &sv_a, sizeof sv_a, 1);
     section_end(&w, s);
+    {
+        sv_achievements_hi sv_h;
+        memcpy(sv_h.flags, sys->achievement_flags + 256, sizeof sv_h.flags);
+        bool any = false;
+        for (size_t i = 0; i < sizeof sv_h.flags; i++) any |= sv_h.flags[i] != 0;
+        if (any) {
+            s = section_start(&w, "achievements_hi");
+            put_block(&w, achievement_hi_fields, NF(achievement_hi_fields), &sv_h, sizeof sv_h, 1);
+            section_end(&w, s);
+        }
+    }
 
     s = section_start(&w, "stats");
     put_block(&w, stat_milestone_fields, NF(stat_milestone_fields), &sys->stats, sizeof sys->stats, 1);
@@ -1905,8 +1921,15 @@ bool gc_system_load(gc_system *sys, const void *buf, size_t len, const char **wh
         sv_achievements sv_a;
         memset(&sv_a, 0, sizeof sv_a);
         get_block(&r, achievement_fields, NF(achievement_fields), &sv_a, sizeof sv_a, 1, &dropped);
-        memcpy(sys->achievement_flags, sv_a.flags, sizeof sys->achievement_flags);
+        memcpy(sys->achievement_flags, sv_a.flags, sizeof sv_a.flags);
         sys->classic_voucher_unlocked=sv_a.classic_voucher_unlocked;
+    }
+    r = section(&body, "achievements_hi");
+    if (!r.bad) {
+        sv_achievements_hi sv_h;
+        memset(&sv_h, 0, sizeof sv_h);
+        get_block(&r, achievement_hi_fields, NF(achievement_hi_fields), &sv_h, sizeof sv_h, 1, &dropped);
+        memcpy(sys->achievement_flags + 256, sv_h.flags, sizeof sv_h.flags);
     }
 
     r = section(&body, "stats");

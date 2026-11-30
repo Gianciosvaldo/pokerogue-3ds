@@ -330,14 +330,15 @@ static const char *const SECTION_NAMES[GC_SECTION_COUNT] = {
     "Trainers", "Football",
 };
 
-static uint8_t g_order[GC_ACHV_COUNT], g_section[GC_ACHV_COUNT];
+static uint16_t g_order[GC_ACHV_COUNT];
+static uint8_t g_section[GC_ACHV_COUNT];
 static bool g_order_built;
 
 static void put(int *n, bool *placed, int id, int section)
 {
     if (id < 0 || id >= GC_ACHV_COUNT || placed[id] || *n >= GC_ACHV_COUNT) return;
     placed[id] = true;
-    g_order[*n] = (uint8_t)id;
+    g_order[*n] = (uint16_t)id;
     g_section[*n] = (uint8_t)section;
     (*n)++;
 }
@@ -720,7 +721,7 @@ static bool met(const gc_system *sys, int id)
 
 bool gc_achv_unlocked(const gc_system *sys, int id)
 {
-    return sys && id >= 0 && id < GC_ACHV_COUNT && sys->achievement_flags[id] != 0;
+    return sys && id >= 0 && id < GC_ACHV_COUNT && sys->achievement_flags[gc_achv_slot(id)] != 0;
 }
 
 const char *gc_achv_reward_name(const gc_achv_def *d)
@@ -762,10 +763,10 @@ int gc_achv_evaluate(gc_system *sys, const char *seed_text, uint64_t now_ms, gc_
     if (!sys) return 0;
     int n = 0;
     for (int id = 0; id < GC_ACHV_COUNT; id++) {
-        if (sys->achievement_flags[id] || !met(sys, id)) continue;
+        if (sys->achievement_flags[gc_achv_slot(id)] || !met(sys, id)) continue;
         if (!give(sys, id, seed_text, now_ms)) continue;
-        sys->achievement_flags[id] = 1;
-        if (out && out->n < GC_ACHV_MAX_NEW) out->id[out->n++] = (uint8_t)id;
+        sys->achievement_flags[gc_achv_slot(id)] = 1;
+        if (out && out->n < GC_ACHV_MAX_NEW) out->id[out->n++] = (uint16_t)id;
         n++;
     }
     return n;

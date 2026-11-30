@@ -22,7 +22,7 @@ static struct {
   uint32_t darby_seen; /* the profile's D'Arby wins as of the last screen: a change is evaluated at once */
   uint32_t rematch_seen; /* the same for his rematch */
   uint32_t jobin_seen, jobin_punish_seen; /* the same for Jobin's duel and for the fight after he catches the player cheating */
-  uint8_t q[QUEUE]; /* the ids unlocked and not yet taken */
+  uint16_t q[QUEUE]; /* the ids unlocked and not yet taken */
   int nq, qi;
 } H;
 
