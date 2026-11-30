@@ -242,9 +242,105 @@ static void wild_fights(void)
     }
 }
 
+/* ChallengeType.MOVESET_MODIFY (applyMovesetModify, the last step of EnemyPokemon's constructor): the wave 200 enemy Eternatus has four Metronomes. Played through the
+ * real NewBattlePhase + EncounterPhase (gc_new_battle), not run-core's generated record: that one had them already and the battle did not */
+static void final_boss(void)
+{
+    static const int party[1] = {SPECIES_ID_PIKACHU};
+    for (int value = 0; value <= 2; value++) {
+        for (int inverse = 0; inverse <= 1; inverse++) {
+            for (int wave = 198; wave <= 199; wave++) {
+                start_run("final-boss", value, wave, BIOME_ID_END, party, 1, 100);
+                if (inverse) {
+                    gc_challenge_set set = randomizer_set(value);
+                    set.value[CHALLENGES_INVERSE_BATTLE] = 1;
+                    const char *why = NULL;
+                    CHECK(gc_run_set_challenges(&run, &set, &why));
+                }
+                run.run.mode = GAME_MODES_CHALLENGE;
+                gc_new_battle(&run);
+                CHECK(run.wave == wave + 1 && run.n_enemy >= 1);
+                const gc_mon *e = &run.enemy[0];
+                if (run.wave != 200) continue;   /* the neighbour wave has no Eternatus, and its enemy keeps its own moves */
+                CHECK(e->b.species == SPECIES_ID_ETERNATUS);
+                CHECK(e->b.n_moves == 4);
+                int fixed[4];
+                pr_run_get_eternatus_moveset(e->b.form, inverse != 0, fixed);
+                for (int k = 0; k < 4; k++) {
+                    CHECK(e->b.pp_used[k] == 0 && e->b.max_pp_override[k] == -1);
+                    if (value) {
+                        CHECK(e->b.moves[k] == MOVE_ID_METRONOME && e->b.pp_up[k] == 0);
+                    } else {
+                        CHECK(e->b.moves[k] == fixed[k] && e->b.moves[k] != MOVE_ID_METRONOME);   /* no randomizer: the usual set, the form's Recover with its -4 PP ups */
+                        CHECK(e->b.pp_up[k] == (fixed[k] == MOVE_ID_RECOVER ? -4 : 0));
+                    }
+                }
+            }
+        }
+    }
+}
+
+/* gc_enemy_moveset's clean factory (run-core's pr_run_enemy_moveset: Smeargle, Eternatus, Caterpie, Weedle, Magikarp and Ditto) knows no battle rule: a Challenge run with Inverse
+ * Battle or Flip Stat goes to the weighted generator (gc_movegen.c, validated with both), which the first half of this file's final boss test depends on (Earth Power, not
+ * Flamethrower). For each rule, 6 species x 34 levels x 40 seeds: the moves with the rule on (the guard) and with the run's has_challenges taken off for the call (what the clean
+ * factory alone gives) are compared. Inverse Battle must differ for Eternatus (every case), Flip Stat for some of the four small species, and Passives for none (so it is not guarded).
+ * The counts as measured: Inverse 1,360 of 8,160, Flip Stat 308, Passives 0. */
+static void clean_factory_and_the_rules(void)
+{
+    static const int species[6] = {SPECIES_ID_CATERPIE, SPECIES_ID_WEEDLE, SPECIES_ID_MAGIKARP, SPECIES_ID_DITTO, SPECIES_ID_SMEARGLE, SPECIES_ID_ETERNATUS};
+    static const int rules[3] = {CHALLENGES_INVERSE_BATTLE, CHALLENGES_FLIP_STAT, CHALLENGES_PASSIVES};
+    unsigned differ[3] = {0, 0, 0};
+    for (int r = 0; r < 3; r++) {
+        for (int si = 0; si < 6; si++) {
+            for (int level = 1; level <= 100; level += 3) {
+                for (int seed = 0; seed < 40; seed++) {
+                    char name[16];
+                    snprintf(name, sizeof name, "clean%d", seed);
+                    memset(&run, 0, sizeof run);
+                    gc_run_new(&run, GAME_MODES_CHALLENGE, name, 7);
+                    gc_system_init_defaults(&sys);
+                    run.sys = &sys;
+                    gc_challenge_set set;
+                    memset(&set, 0, sizeof set);
+                    set.value[CHALLENGES_LIMITED_CATCH] = 1;
+                    set.value[rules[r]] = rules[r] == CHALLENGES_PASSIVES ? 2 : 1;
+                    const char *why = NULL;
+                    CHECK(gc_run_set_challenges(&run, &set, &why));
+                    run.wave = 50;
+                    run.biome = BIOME_ID_PLAINS;
+                    run.battle_type = BATTLE_TYPE_WILD;
+                    pr_enemy_gen g;
+                    memset(&g, 0, sizeof g);
+                    g.fusion_species = -1;
+                    static gc_mon on, off;
+                    memset(&on, 0, sizeof on);
+                    memset(&off, 0, sizeof off);
+                    gc_mon_new_enemy(&run, &on, species[si], level, &g, 0);
+                    off = on;
+                    const pr_rng saved = run.run.rng;
+                    const bool made_on = gc_enemy_moveset(&run, &on, &g);
+                    const pr_rng after_on = run.run.rng;
+                    run.run.rng = saved;
+                    run.run.has_challenges = false;
+                    const bool made_off = gc_enemy_moveset(&run, &off, &g);
+                    run.run.has_challenges = true;
+                    CHECK(made_on && made_off);
+                    if (made_on != made_off || memcmp(on.b.moves, off.b.moves, sizeof on.b.moves) || memcmp(on.b.pp_up, off.b.pp_up, sizeof on.b.pp_up)
+                        || memcmp(&after_on, &run.run.rng, sizeof after_on)) differ[r]++;
+                }
+            }
+        }
+    }
+    CHECK(differ[0] >= 1000);   /* Eternatus in every case */
+    CHECK(differ[1] >= 200);
+    CHECK(differ[2] == 0);
+}
+
 int main(void)
 {
     wild_fights();
+    final_boss();
+    clean_factory_and_the_rules();
     strong_stuff();
     absolute_avarice();
     mysterious_chest();

@@ -365,6 +365,14 @@ void gc_refresh_enemy(gc_run *run, gc_mon *m, int species, int level, const pr_e
     }
 }
 
+/* MovesetRandomizerChallenge.applyMovesetModify (ChallengeType.MOVESET_MODIFY, the last step of EnemyPokemon's constructor): the wave 200 enemy Eternatus
+ * has four Metronomes. run-core's pr_enemy_gen has them too (pokemongen.c, compared with upstream), but the moveset a battle uses is this one's */
+static void moveset_modify(const gc_run *run, gc_mon *m)
+{
+    if (run->run.mode != GAME_MODES_CHALLENGE || !run->run.challenge_moveset_randomizer || run->wave != 200 || m->b.species != SPECIES_ID_ETERNATUS) return;
+    for (int k = 0; k < 4; k++) gc_mon_set_move(m, k, MOVE_ID_METRONOME);
+}
+
 /* A wild battle's enemy: the species and addEnemyPokemon's rolls (run-core), the moveset, then the rest
  * of the constructor (run-core) */
 static bool gen_wild_slot(gc_run *run, int level,int idx)
@@ -389,6 +397,7 @@ static bool gen_wild_slot(gc_run *run, int level,int idx)
         const int target = gc_enemy_learned_form_target(run, m);
         in->enemy_learned_form[idx] = (uint8_t)(target >= 0 ? target + 1 : 0);
     } else gc_port_enemy_moveset(run, m);
+    moveset_modify(run, m);
     wc.enemy.species = w.species;
     wc.enemy.level = level;
     wc.enemy.boss = w.boss;
