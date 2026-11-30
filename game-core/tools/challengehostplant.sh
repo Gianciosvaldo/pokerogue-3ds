@@ -121,5 +121,9 @@ plant final-boss-metronomes-not-applied gc_encounter.c 's/^    moveset_modify(ru
 plant final-boss-metronomes-without-the-randomizer gc_encounter.c 's/ || !run->run.challenge_moveset_randomizer || run->wave != 200/ || run->wave != 200/' challenge_me_moveset_test
 plant final-boss-three-metronomes gc_encounter.c 's/^    for (int k = 0; k < 4; k++) gc_mon_set_move(m, k, MOVE_ID_METRONOME);$/    for (int k = 0; k < 3; k++) gc_mon_set_move(m, k, MOVE_ID_METRONOME);/' challenge_me_moveset_test
 plant final-boss-metronomes-at-the-wrong-wave gc_encounter.c 's/ || run->wave != 200 || m->b.species != SPECIES_ID_ETERNATUS) return;/ || run->wave != 199 || m->b.species != SPECIES_ID_ETERNATUS) return;/' challenge_me_moveset_test
+# the clean factory and the battle rules (clean_factory_and_the_rules in the host test)
+plant clean-factory-takes-rule-runs gc_moveset.c 's/^    if (run->run.has_challenges \&\& (run->run.challenge_flags \& rules)) return false;$/    if (0) return false;/' challenge_me_moveset_test
+plant clean-factory-takes-inverse-runs gc_moveset.c 's/^    const uint32_t rules = (1u << CHALLENGES_INVERSE_BATTLE) | (1u << CHALLENGES_FLIP_STAT);$/    const uint32_t rules = (1u << CHALLENGES_FLIP_STAT);/' challenge_me_moveset_test
+plant clean-factory-takes-flip-stat-runs gc_moveset.c 's/^    const uint32_t rules = (1u << CHALLENGES_INVERSE_BATTLE) | (1u << CHALLENGES_FLIP_STAT);$/    const uint32_t rules = (1u << CHALLENGES_INVERSE_BATTLE);/' challenge_me_moveset_test
 echo "challenge host plants: $total run, $fails not caught"
 [ "$fails" = 0 ]

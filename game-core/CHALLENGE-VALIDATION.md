@@ -471,7 +471,7 @@ move-generation pool, move evolutions and Mystery Encounter movesets are 4c-2, w
 | validMoveIds | `gc_moveset_randomizer_moves` (from `pr_moves`, the `unimplemented` flag) |
 | STARTER_MODIFY | `randomizer_modify_starter` and `validate_starter_moveset` (gc_challenge.c) |
 | EGG_MOVE_RELEARN_AVAILABILITY | `fill_learnsets` (gc_reward.c) |
-| MOVESET_MODIFY for Eternatus | run-core `pokemongen.c` (the enemy's moveset is built there): `pr_run.challenge_moveset_randomizer` |
+| MOVESET_MODIFY for Eternatus | run-core `pokemongen.c` (**wrong, corrected in part 4f**: run-core's record has the Metronomes but the moveset a battle uses is game-core's, which did not) |
 
 **Disclosed edits outside game-core (lorenzo's lanes):** run-core `include/pr/run.h` (one field, `challenge_moveset_randomizer`) and `src/pokemongen.c`
 (three lines: four Metronomes for a wave 200 Eternatus when the randomizer is on).
@@ -523,7 +523,7 @@ the egg relearn flag (randomizer, Fresh Start, neither); the wave 199 / 200 Eter
 * **Not playable yet:** see the top. The challenge row, the admission and the save of a run with it come with 4c-2.
 * **Wild and boss enemies' movesets** in a Challenge run are still stand-ins (part 4b's gap: no wild Challenge validation). With the randomizer the stand-in
   takes the last four moves of the randomized learnset, which is not what upstream's `generateMoveset` makes (its pool also loses the egg moves: 4c-2).
-  The wave 200 Eternatus is made in run-core and does get the Metronomes.
+  ~~The wave 200 Eternatus is made in run-core and does get the Metronomes.~~ **Wrong, corrected in part 4f**: only run-core's generated record had them; the game's enemy did not.
 * The four Metronomes of upstream are one `PokemonMove` object four times (`new Array(4).fill(...)`), so their PP is shared; here each slot has its own PP.
 * `PokemonSpecies.getLevelMoves` is also read by trainer species filters (Baker, Nurse...) and the Mystery Encounter requirement
   `CanLearnMoveRequirement`; neither is ported with a level-move test here, so the randomizer does not reach them.
@@ -795,4 +795,45 @@ is his lane) is met by his 2026-11-21 OK for the challenge PRs ("Yes, disclosed 
   Their shared PP after that.
 * 15 stale plant anchors of other lanes: a tools-only change.
 * The first answers for all species cost about 38 ms on the host; on a 3DS this is unmeasured. Trainer parties are made at the wave's start, once per trainer.
+
+# Challenge Mode, part 4f: the wave 200 Eternatus's Metronomes in the game, and the clean moveset factory under the battle rules
+
+Two things found while preparing the shared PP of the four Metronomes: they were never in the game at all, and a Challenge run with Inverse Battle (no randomizer) had a wrong wave 200 Eternatus on main.
+
+## What changed
+
+* **`ChallengeType.MOVESET_MODIFY` is applied in the game.** Parts 4c-1 and 4c-2 said the wave 200 Eternatus has four Metronomes under the randomizer. That was only true of run-core's `pr_enemy_gen` record (which
+  `pokemongen.c` fills and the differential compares with upstream); the battle's enemy takes its moveset from `gen_wild_slot` in `gc_encounter.c`, which did not apply it, and `gc_refresh_enemy` keeps the moveset the game made.
+  A Challenge run with the randomizer on met Eternatus with its usual four moves. `moveset_modify()` in `gc_encounter.c` (a Challenge run, the randomizer at 1 or 2, wave 200, species Eternatus) sets the four slots after
+  the moveset step. Upstream applies it in `EnemyPokemon`'s constructor, inside `if (!dataSource)` (an enemy made from saved data keeps its moveset), to an enemy Eternatus when `currentBattle.waveIndex` is 200
+  (`challenge.ts` `MovesetRandomizerChallenge.applyMovesetModify`; the other call, in `PlayerPokemon`'s constructor, is a no-op there because it asks `isEnemy()`); it draws no random number and reads nothing the later steps make,
+  so its place after the moveset step is the only thing that matters.
+* **The clean factory knew no battle rule.** `gc_enemy_moveset` tries `clean_enemy_moveset` first (run-core's `pr_run_enemy_moveset`: Smeargle, Eternatus, Caterpie, Weedle, Magikarp, Ditto), and its context holds no
+  Inverse Battle flag, no Flip Stat and builds the stats it weighs without the challenge flags. So a Challenge run **with Inverse Battle and no randomizer met the wave 200 Eternatus with Flamethrower** (Earth Power upstream),
+  and with Flip Stat the moves of the four small species could come in another order. This was on main since the Challenge Mode went live (not introduced by #733: part 4d's Eternatus fix was in `gc_movegen.c`, the weighted generator, which a
+  randomizer-less run never reached for these species). A run with Inverse Battle or Flip Stat now skips the clean factory and takes the weighted generator, validated with both rules in part 4d. Measured over
+  6 species x 34 levels x 40 seeds per rule (8,160 cases each), the moves with the guard and without it (the clean factory alone) differ in: Inverse Battle 1,360 (every Eternatus case), Flip Stat 308 (Caterpie 183, Weedle 59, Magikarp 66, Ditto 0), **Passives 0**: so Passives
+  is not in the guard (an unmeasurable line cannot have a plant); `clean_factory_and_the_rules()` asserts those three numbers' direction (at least 1,000, at least 200, none).
+
+## Host test
+
+`tests/challenge_me_moveset_test.c` (`make -C game-core challenge-me-moveset-host`): **49,659 checks.** `final_boss()`: a Challenge run at wave 198 and 199 with the randomizer at 0, 1, 2 (with and without Inverse Battle),
+played through `gc_new_battle`: at wave 200 the enemy is Eternatus; with the randomizer its four slots are Metronome with no PP ups and no PP used; without it the form's usual set (Earth Power under Inverse Battle, the form's Recover with its -4 PP ups);
+at the neighbour wave the enemy keeps its own moves. `clean_factory_and_the_rules()` is the measurement above.
+
+## Plants
+
+`tools/challengehostplant.sh`: 7 new plants, 0 not caught: `final-boss-metronomes-not-applied`, `-without-the-randomizer`, `-three-metronomes`, `-at-the-wrong-wave`, `clean-factory-takes-rule-runs` (the guard removed),
+`clean-factory-takes-inverse-runs`, `clean-factory-takes-flip-stat-runs` (one rule dropped from the guard).
+
+## CI replica
+
+The commands and counts are in the PR description.
+
+## Gaps
+
+* The four Metronomes are now in the game, but still four separate PP pools: upstream's `new Array(4).fill(new PokemonMove(METRONOME))` is one object (the shared PP: the next change, battle-core).
+* 15 stale plant anchors of other lanes: a tools-only change.
+* The Flip Stat guard routes four small species to the weighted generator that part 4d validated against upstream's own `generateAndPopulateMoveset` with the rule; the integrated path (`gc_enemy_moveset` ->
+  `gc_generate_moveset`) is not itself replayed against upstream in this change (the host test compares it with the clean factory only).
 * Nothing here was run on a 3DS or in Azahar.

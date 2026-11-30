@@ -14,6 +14,11 @@ static bool clean_enemy_moveset(gc_run *run, gc_mon *m, const pr_enemy_gen *g)
         || gc_challenges_unplayed(run) || g->fusion_species >= 0 || m->b.fusion_species
         || gc_moveset_randomizer_value())   /* the clean factory reads the species' own level moves */
         return false;
+    /* the clean factory knows neither Inverse Battle (its Eternatus has Flamethrower, Earth Power upstream) nor Flip Stat (the attack and special attack it weighs are made
+     * without the rule's flag, so the order of Caterpie's, Weedle's, Magikarp's and Ditto's moves can differ). The weighted generator (gc_movegen.c) is validated with both:
+     * a run with one of them takes that. Passives is not here: the same six species give the same moves with and without it (tests/challenge_me_moveset_test.c measures it) */
+    const uint32_t rules = (1u << CHALLENGES_INVERSE_BATTLE) | (1u << CHALLENGES_FLIP_STAT);
+    if (run->run.has_challenges && (run->run.challenge_flags & rules)) return false;
 
     /* Before enemy items/summon effects, calculate constructor stats on a copy.
      * run->bt still describes the previous battle and can contain its modifiers. */
