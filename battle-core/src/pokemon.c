@@ -231,6 +231,7 @@ void pr_set_original_move(pr_pokemon *p, int slot, uint16_t move)
 {
     if (slot < 0 || slot >= 4 || !move || move >= PR_MOVE_COUNT) return;
     p->summon_moves_alias_mask &= (uint8_t)~(1u << slot);
+    p->pp_shared_mask &= (uint8_t)~(1u << slot);   /* a new PokemonMove in the slot: the others keep the old one */
     uint16_t *moves = p->moves;
     uint8_t *used = p->pp_used;
     int8_t *up = p->pp_up;
@@ -253,6 +254,22 @@ void pr_sync_moveset_aliases(pr_pokemon *p)
     }
 }
 
+void pr_sync_shared_pp(pr_pokemon *p, int slot, bool effective)
+{
+    if (slot < 0 || slot >= 4 || !(p->pp_shared_mask & (1u << slot))) return;
+    const bool temp = PR_HAS_SUMMON_MOVES(p);
+    if (effective && temp && !(p->summon_moves_alias_mask & (1u << slot))) return;   /* the write was to a temporary move of its own */
+    for (int t = 0; t < 4; t++) {
+        if (t == slot || !(p->pp_shared_mask & (1u << t))) continue;
+        p->pp_used[t] = p->pp_used[slot];
+        p->pp_up[t] = p->pp_up[slot];
+        if (temp && (p->summon_moves_alias_mask & (1u << t))) {
+            p->transform_pp_used[t] = p->pp_used[t];
+            p->transform_pp_up[t] = p->pp_up[t];
+        }
+    }
+}
+
 /* PokemonMove.usePp on a linked permanent or summon-data slot. */
 void pr_use_moveset_pp(pr_pokemon *p, int slot, bool temporary, int count)
 {
@@ -268,6 +285,7 @@ void pr_use_moveset_pp(pr_pokemon *p, int slot, bool temporary, int count)
         if(temporary)p->pp_used[slot]=used[slot];
         else p->transform_pp_used[slot]=used[slot];
     }
+    pr_sync_shared_pp(p,slot,temporary);
 }
 
 static void detach_move_refs(pr_engine *e, pr_pokemon *p, int slot, bool original, bool temporary)

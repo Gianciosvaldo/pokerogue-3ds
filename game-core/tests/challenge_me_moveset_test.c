@@ -336,11 +336,64 @@ static void clean_factory_and_the_rules(void)
     CHECK(differ[2] == 0);
 }
 
+/* The four Metronomes are one PokemonMove object upstream (`new Array(4).fill(new PokemonMove(MoveId.METRONOME))`): one ppUsed for the four slots, so ten uses in all
+ * (Metronome has 10 PP), then Struggle. Played through the real queue (NewBattlePhase + EncounterPhase, then the turns, the party only Splashing): the four slots show
+ * the same PP used every turn, it rises by one a turn up to 10 (what the enemy chose is whichever slot it chose), it stops at 10, and the turn after that is Struggle's recoil.
+ * Eternatus Eternamaxes when that recoil takes it under its last segment (a new moveset, not the randomizer's): the loop ends there. */
+static void final_boss_pp(void)
+{
+    static const int party[6] = {SPECIES_ID_SHUCKLE, SPECIES_ID_SHUCKLE, SPECIES_ID_SHUCKLE, SPECIES_ID_SHUCKLE, SPECIES_ID_SHUCKLE, SPECIES_ID_SHUCKLE};
+    for (int value = 1; value <= 2; value++) {
+        start_run("final-boss-pp", value, 199, BIOME_ID_END, party, 6, 100);
+        for (int i = 0; i < 6; i++) {
+            run.party[i].b.n_moves = 1;
+            run.party[i].b.moves[0] = MOVE_ID_SPLASH;
+        }
+        run.run.mode = GAME_MODES_CHALLENGE;
+        gc_rq_push(&run, gc_rp(RP_NEW_BATTLE, 0, 0, 0));
+        gc_run_until_screen(&run);
+        gc_event ev;
+        while (gc_run_next_event(&run, &ev)) {}
+        CHECK(run.wave == 200 && run.screen.kind == GC_SCREEN_COMMAND);
+        const pr_pokemon *e = run.bt.field[2];
+        CHECK(e && e->species == SPECIES_ID_ETERNATUS && e->n_moves == 4 && e->pp_shared_mask == 0x0F);
+        const uint32_t id = e->id;
+        int used = 0, exhausted_turns = 0, last_hp = e->hp;
+        for (int turn = 0; turn < 16; turn++) {
+            const char *why = NULL;
+            for (int guard = 0; guard < 8 && run.screen.kind == GC_SCREEN_SWITCH; guard++) {
+                gc_choice pick = {GC_CH_PICK, -1, 0, 0};
+                for (int k = 0; k < run.n_party && pick.a < 0; k++) if (run.party[k].b.hp > 0 && !run.party[k].b.on_field) pick.a = (int16_t)k;
+                CHECK(pick.a >= 0 && gc_run_choose(&run, &pick, &why));
+                while (gc_run_next_event(&run, &ev)) {}
+            }
+            CHECK(run.screen.kind == GC_SCREEN_COMMAND);
+            gc_choice fight = {GC_CH_FIGHT, 0, -1, 0};
+            CHECK(gc_run_choose(&run, &fight, &why));
+            while (gc_run_next_event(&run, &ev)) {}
+            e = run.bt.field[2];
+            if (!e || e->id != id || e->species != SPECIES_ID_ETERNATUS || e->moves[0] != MOVE_ID_METRONOME) break;   /* Eternamax: its own moveset */
+            CHECK(e->pp_used[0] == e->pp_used[1] && e->pp_used[1] == e->pp_used[2] && e->pp_used[2] == e->pp_used[3]);
+            CHECK(e->pp_used[0] >= used && e->pp_used[0] <= 10);
+            if (used < 10) CHECK(e->pp_used[0] <= used + 1);   /* one use a turn at most (the enemy moves once) */
+            if (used == 10) {
+                CHECK(e->pp_used[0] == 10);
+                if (e->hp < last_hp) exhausted_turns++;   /* Struggle's recoil */
+            }
+            used = e->pp_used[0];
+            last_hp = e->hp;
+        }
+        CHECK(used == 10);            /* the pool ran out within 16 turns: a slot of its own would last 40 */
+        CHECK(exhausted_turns >= 1);  /* and the enemy then Struggled */
+    }
+}
+
 int main(void)
 {
     wild_fights();
     final_boss();
     clean_factory_and_the_rules();
+    final_boss_pp();
     strong_stuff();
     absolute_avarice();
     mysterious_chest();

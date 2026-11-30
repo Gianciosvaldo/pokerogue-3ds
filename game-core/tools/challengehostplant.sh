@@ -125,5 +125,7 @@ plant final-boss-metronomes-at-the-wrong-wave gc_encounter.c 's/ || run->wave !=
 plant clean-factory-takes-rule-runs gc_moveset.c 's/^    if (run->run.has_challenges \&\& (run->run.challenge_flags \& rules)) return false;$/    if (0) return false;/' challenge_me_moveset_test
 plant clean-factory-takes-inverse-runs gc_moveset.c 's/^    const uint32_t rules = (1u << CHALLENGES_INVERSE_BATTLE) | (1u << CHALLENGES_FLIP_STAT);$/    const uint32_t rules = (1u << CHALLENGES_FLIP_STAT);/' challenge_me_moveset_test
 plant clean-factory-takes-flip-stat-runs gc_moveset.c 's/^    const uint32_t rules = (1u << CHALLENGES_INVERSE_BATTLE) | (1u << CHALLENGES_FLIP_STAT);$/    const uint32_t rules = (1u << CHALLENGES_INVERSE_BATTLE);/' challenge_me_moveset_test
+plant final-boss-pp-not-shared gc_encounter.c 's/^    m->b.pp_shared_mask = 0x0F;/    m->b.pp_shared_mask = 0;/' challenge_me_moveset_test
+plant final-boss-pp-mask-lost-by-refresh gc_encounter.c 's/^    m->b.pp_shared_mask = shared;/    m->b.pp_shared_mask = 0;/' challenge_me_moveset_test
 echo "challenge host plants: $total run, $fails not caught"
 [ "$fails" = 0 ]

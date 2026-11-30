@@ -418,6 +418,10 @@ typedef struct pr_pokemon {
     int16_t transform_max_pp_override[4];
     bool summon_moves_active; /* Mimic can override moves without transforming identity. */
     uint8_t summon_moves_alias_mask; /* slots sharing their PokemonMove with permanent moves */
+    /* permanent slots that are ONE PokemonMove (EnemyPokemon.moveset = new Array(4).fill(move): the Moveset Randomizer's wave 200 Eternatus): one ppUsed, one ppUp,
+     * which every write to one of them (usePp, Spite, Grudge, Leppa Berry) leaves in all of them. Not saved: a loaded session makes a PokemonMove per slot
+     * (PokemonData.moveset maps PokemonMove.loadMove), so a reloaded fight no longer shares */
+    uint8_t pp_shared_mask;
     uint8_t variant;           /* permanent shiny variant; Transform does not copy it */
     /* EnemyPokemon.mysteryEncounterBattleEffects with the MYSTERY_ENCOUNTER_POST_SUMMON tag (PR_ME_POST_*): its PostSummonPhase runs it once. Set by the
      * encounter that built the enemy, kept out of the summon data on purpose (summoning resets that); never saved: the fight cannot be saved before it */
@@ -993,6 +997,9 @@ void pr_restore_transform(pr_pokemon *p);
 void pr_set_original_move(pr_pokemon *p, int slot, uint16_t move);
 /* Synchronize the shared PokemonMove slots after modifying effective PP. */
 void pr_sync_moveset_aliases(pr_pokemon *p);
+/* slot's PokemonMove changed (its permanent ppUsed is final): the slots that are the same PokemonMove take its ppUsed and ppUp, a temporary move that is one of them too.
+ * `effective`: the write went to the effective array (PR_PP_USED), which is a temporary move of its own when summon moves are active and the slot is not an alias */
+void pr_sync_shared_pp(pr_pokemon *p, int slot, bool effective);
 void pr_use_moveset_pp(pr_pokemon *p, int slot, bool temporary, int count);
 const pr_species *pr_pokemon_fusion_species(const pr_pokemon *p);
 bool pr_is_mega(const pr_pokemon *p);

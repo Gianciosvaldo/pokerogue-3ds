@@ -723,7 +723,7 @@ Run on this head before the PR was opened (a local replay of `.github/workflows/
 ## Gaps
 
 * ~~The trainer species filters (Baker, Nurse, Firebreather and two more read `PokemonSpecies.getLevelMoves()`) still use the species' own learnset under the randomizer~~: **closed in part 4e** (run-core).
-* The four Metronomes of the wave 200 Eternatus share one PP pool upstream: the change after it (battle-core).
+* ~~The four Metronomes of the wave 200 Eternatus share one PP pool upstream~~: **closed** (parts 4f and `battle-core/SHARED-PP-VALIDATION.md`).
 * 15 stale plant anchors of other lanes: a tools-only change.
 * `evoLevelThreshold` is dropped by the species copy constructors in the pinned data, so Dipplin's level-1 evolution is at 50 here. **This matches upstream** (checked at levels 49, 50, 51), not a gap of the port.
 * Nothing here was run on a 3DS or in Azahar.
@@ -791,8 +791,7 @@ is his lane) is met by his 2026-11-21 OK for the challenge PRs ("Yes, disclosed 
 
 ## Gaps
 
-* The four Metronomes of the wave 200 Eternatus are not applied in the game at all (found while preparing the next change: 4c-2's text said they were; only run-core's generated record had them): the next change.
-  Their shared PP after that.
+* ~~The four Metronomes of the wave 200 Eternatus are not applied in the game at all~~: **closed in part 4f** (4c-2's text said they were; only run-core's generated record had them). Their shared PP: `battle-core/SHARED-PP-VALIDATION.md`.
 * 15 stale plant anchors of other lanes: a tools-only change.
 * The first answers for all species cost about 38 ms on the host; on a 3DS this is unmeasured. Trainer parties are made at the wave's start, once per trainer.
 
@@ -832,7 +831,7 @@ The commands and counts are in the PR description.
 
 ## Gaps
 
-* The four Metronomes are now in the game, but still four separate PP pools: upstream's `new Array(4).fill(new PokemonMove(METRONOME))` is one object (the shared PP: the next change, battle-core).
+* ~~The four Metronomes are now in the game, but still four separate PP pools~~: **closed by the next change** (battle-core `pp_shared_mask`, `battle-core/SHARED-PP-VALIDATION.md`).
 * 15 stale plant anchors of other lanes: a tools-only change.
 * The Flip Stat guard routes four small species to the weighted generator that part 4d validated against upstream's own `generateAndPopulateMoveset` with the rule; the integrated path (`gc_enemy_moveset` ->
   `gc_generate_moveset`) is not itself replayed against upstream in this change (the host test compares it with the clean factory only).

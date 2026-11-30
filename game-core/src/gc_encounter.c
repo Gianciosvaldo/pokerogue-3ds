@@ -354,6 +354,7 @@ void gc_refresh_enemy(gc_run *run, gc_mon *m, int species, int level, const pr_e
     int8_t pp_up[4];
     int16_t max_pp[4];
     const int n = m->b.n_moves;
+    const uint8_t shared = m->b.pp_shared_mask;
     memcpy(mv, m->b.moves, sizeof mv);
     memcpy(pp_up, m->b.pp_up, sizeof pp_up);
     memcpy(max_pp, m->b.max_pp_override, sizeof max_pp);
@@ -363,6 +364,7 @@ void gc_refresh_enemy(gc_run *run, gc_mon *m, int species, int level, const pr_e
         m->b.pp_up[k] = pp_up[k];
         m->b.max_pp_override[k] = max_pp[k];
     }
+    m->b.pp_shared_mask = shared;   /* the slots that are one PokemonMove stay so */
 }
 
 /* MovesetRandomizerChallenge.applyMovesetModify (ChallengeType.MOVESET_MODIFY, the last step of EnemyPokemon's constructor): the wave 200 enemy Eternatus
@@ -371,6 +373,7 @@ static void moveset_modify(const gc_run *run, gc_mon *m)
 {
     if (run->run.mode != GAME_MODES_CHALLENGE || !run->run.challenge_moveset_randomizer || run->wave != 200 || m->b.species != SPECIES_ID_ETERNATUS) return;
     for (int k = 0; k < 4; k++) gc_mon_set_move(m, k, MOVE_ID_METRONOME);
+    m->b.pp_shared_mask = 0x0F;   /* new Array(4).fill(new PokemonMove(MoveId.METRONOME)): one PokemonMove, four times, so one PP pool */
 }
 
 /* A wild battle's enemy: the species and addEnemyPokemon's rolls (run-core), the moveset, then the rest

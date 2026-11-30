@@ -320,6 +320,13 @@ $(BUILD)/reset-arena-test: tests/reset-arena-test.c $(BUILD)/libprcore.a
 all: $(BUILD)/copying-test $(BUILD)/copying-turn-test
 $(BUILD)/copying-test: tests/copying-test.c $(BUILD)/libprcore.a
 	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -lm -o $@
+all: $(BUILD)/shared-pp-test
+$(BUILD)/shared-pp-test: tests/shared-pp-test.c $(BUILD)/libprcore.a
+	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -lm -o $@
+.PHONY: shared-pp-host-test
+shared-pp-host-test: $(BUILD)/shared-pp-test
+	gzip -dc tests/fixtures/shared-pp.native.txt.gz > $(BUILD)/shared-pp-fixture.txt
+	$(BUILD)/shared-pp-test $(BUILD)/shared-pp-fixture.txt
 $(BUILD)/copying-turn-replay.inc: tests/speed-boost-replay.inc tools/build-transform-turn-proof.py tools/build-copying-turn-proof.py
 	@mkdir -p $(BUILD)
 	python3 tools/build-copying-turn-proof.py replay $@
