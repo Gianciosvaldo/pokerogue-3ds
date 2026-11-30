@@ -830,6 +830,10 @@ void gc_new_battle(gc_run *run)
      * has its own mix and the same wave started again (a reload does not get here: it loads the saved trainer) is the same fight */
     ctx.enable_evil_grunts = true;
     ctx.enable_evil_bosses = true;
+    /* a Bizarre run (gc/custom.h bizarre, lorenzo 2026-11-30): none of them. run-core then has no battle for those waves (rc < 0) and they are
+     * plain wild waves below */
+    const bool bizarre = in->custom && gc_custom_bizarre(run);
+    if (bizarre) ctx.enable_fixed_rivals = ctx.enable_gym_e4 = ctx.enable_evil_grunts = ctx.enable_evil_bosses = false;
     if (wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_GRUNT_1 || wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_GRUNT_2
         || wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_GRUNT_3 || wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_GRUNT_4
         || wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_ADMIN_1 || wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_ADMIN_2
@@ -850,8 +854,11 @@ void gc_new_battle(gc_run *run)
     bool stand_in = rc < 0;   /* a stand-in for a battle run-core could not make (gc/custom.h: GC_ENC_FIXED_OR_SCRIPTED) */
     if (rc < 0) {
         /* A fixed battle/config closure still outside the current game-core integration: use the
-         * established wild stand-in. Mystery Encounters are handled separately below. */
-        gc_stub(run, GC_STUB_UNPORTED_ENEMY);
+         * established wild stand-in. Mystery Encounters are handled separately below. A Bizarre run's fixed wave is that wild wave by design,
+         * not a stand-in */
+        const bool bizarre_fixed = bizarre && pr_run_is_fixed_battle(&run->run, wave);
+        if (!bizarre_fixed) gc_stub(run, GC_STUB_UNPORTED_ENEMY);
+        stand_in = !bizarre_fixed;
         run->run.unported = before;
         pr_run_reset_seed(&run->run, wave);
         pr_rng br = pr_run_battle_rng(&run->run, wave);
@@ -984,7 +991,8 @@ void gc_new_battle(gc_run *run)
      * so the dex, the items and the AI see only the party that fights */
     /* D'Arby's rematch (custom content, Bizarre runs): only with sealed souls, which only his encounter makes; it takes the wave before the app's hook */
     const bool darby = !stand_in && gc_darby_sealed(run) && gc_custom_trainer_wave(run, wave) && gc_darby_rematch_due(run, wave) && gc_darby_build_rematch(run);
-    if (!darby && in->custom && !stand_in && gc_custom_trainer_wave(run, wave)) {
+    /* a Bizarre run offers every trainer wave (gc/custom.h bizarre) and a wave the app declines (no JoJo trainer of the biome left) is a wild one */
+    if (!darby && in->custom && !stand_in && (bizarre ? gc_custom_bizarre_wave(run, wave) : gc_custom_trainer_wave(run, wave))) {
         gc_custom_encounter enc;
         memset(&enc, 0, sizeof enc);
         enc.wave = wave;
@@ -992,7 +1000,27 @@ void gc_new_battle(gc_run *run)
         enc.kind = GC_ENC_TRAINER;
         enc.level = run->enemy[0].b.level;
         enc.species = run->enemy[0].b.species;
-        gc_custom_trainer(run, &enc);
+        if (!gc_custom_trainer(run, &enc) && bizarre) {
+            run->battle_type = BATTLE_TYPE_WILD;
+            run->double_battle = false;
+            run->trainer_type = run->trainer_variant = -1;
+            run->trainer_name = run->trainer_partner_name = -1;
+            pr_run_reset_seed(&run->run, wave);
+            pr_rng br = pr_run_battle_rng(&run->run, wave);
+            const int level = pr_run_get_level_for_wave(&run->run, &br, wave);
+            if (!gen_wild(run, level)) {   /* as the stand-in's last resort */
+                pr_enemy_gen g;
+                memset(&g, 0, sizeof g);
+                g.id = (uint32_t)floor(pr_rng_real_in_range(&run->run.rng, 0, 4294967296.0));
+                g.fusion_species = -1;
+                g.friendship = -1;
+                gc_mon_new_enemy(run, &run->enemy[0], SPECIES_ID_RATTATA, level, &g, 0);
+                gc_port_enemy_moveset(run, &run->enemy[0]);
+                run->n_enemy = 1;
+            }
+            else sync_wild_nature(run, false, 0);
+        }
+        nb.double_battle = run->double_battle;   /* a single team on a double trainer wave, or the wild wave */
     }
     gc_enemy_finish_party(run);
     run->run.unported = before;

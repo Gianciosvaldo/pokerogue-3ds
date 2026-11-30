@@ -39,7 +39,7 @@ int cc_jojo_in_biome(const cc_jojo_char *c, int biome)
     return 0;
 }
 
-int cc_jojo_roll_in(cc_jojo_state *s, const cc_jojo_char *chars, unsigned count, int biome)
+static int roll(cc_jojo_state *s, const cc_jojo_char *chars, unsigned count, int biome, bool chance)
 {
     if (!s || !chars || count > CC_JOJO_MAX_CHARS || cc_jojo_validate_in(s, count) != CC_OK) return CC_JOJO_NONE;
     if (biome < 0) return CC_JOJO_NONE;   /* biome -1 is the Pillar Men's: never dealt here */
@@ -47,7 +47,7 @@ int cc_jojo_roll_in(cc_jojo_state *s, const cc_jojo_char *chars, unsigned count,
     for (unsigned i = 0; i < count; i++)
         if (cc_jojo_in_biome(&chars[i], biome) && !(s->used >> i & 1ull)) n++;
     if (!n) return CC_JOJO_NONE;
-    if (cc_rng_v1_pick(&s->rng_state, 100) >= CC_JOJO_P_PERCENT) return CC_JOJO_NONE;
+    if (chance && cc_rng_v1_pick(&s->rng_state, 100) >= CC_JOJO_P_PERCENT) return CC_JOJO_NONE;
     unsigned pick = cc_rng_v1_pick(&s->rng_state, n);
     for (unsigned i = 0; i < count; i++) {
         if (!cc_jojo_in_biome(&chars[i], biome) || (s->used >> i & 1ull)) continue;
@@ -60,7 +60,10 @@ int cc_jojo_roll_in(cc_jojo_state *s, const cc_jojo_char *chars, unsigned count,
     return CC_JOJO_NONE;   /* unreachable: pick < n */
 }
 
+int cc_jojo_roll_in(cc_jojo_state *s, const cc_jojo_char *chars, unsigned count, int biome) { return roll(s, chars, count, biome, true); }
+int cc_jojo_deal_in(cc_jojo_state *s, const cc_jojo_char *chars, unsigned count, int biome) { return roll(s, chars, count, biome, false); }
 int cc_jojo_roll(cc_jojo_state *s, int biome) { return cc_jojo_roll_in(s, cc_jojo_chars, cc_jojo_count, biome); }
+int cc_jojo_deal(cc_jojo_state *s, int biome) { return cc_jojo_deal_in(s, cc_jojo_chars, cc_jojo_count, biome); }
 
 int cc_jojo_find(const char *id)
 {

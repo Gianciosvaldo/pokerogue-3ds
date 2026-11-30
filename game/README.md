@@ -166,6 +166,14 @@ encounter. A win pays one regular voucher, once. A verified wild finisher from a
 when battle-core's own state names the attacker. An ordinary run never installs a hook. If `custom.sav` cannot be used a Bizarre run refuses to start and says so; a Classic run starts as an ordinary
 run with a note that it has no rematches. Contracts section 2.16.
 
+A Bizarre run's waves (lorenzo 2026-11-30; game-core's `bizarre` hook): Classic's fixed battles (the wave-5 Youngster, the rival, the evil team,
+the Elite Four and the Champion) are plain wild waves. They do not roll the ordinary trainer or mystery encounter chance, because run-core treats those
+waves as fixed and this change leaves run-core alone. Every trainer wave but the final one, gym waves and double trainers included, is a JoJo
+character of that biome (no chance roll: `cc_jojo_deal`). A single character on a double trainer wave fights a single battle, and a gym wave's
+character keeps the gym leader's rewards. With nobody of the biome left the wave is a wild one at the wave's level. D'Arby's rematch still takes
+ordinary single trainer waves first. An Exp Share is given after each of waves 10, 20, 40 and 100, since no rival gives them, and a win goes
+straight to the end card without Ivy's ending. Wave 195 (the last rival's) is a wild wave until DIO Over Heaven is built.
+
 Stand-ins in the run flow (listed in [`run_screen.h`](include/run_screen.h)): the starters of a run with no starter select (the host
 tests' later runs) are a random team, reward names are the item key in words, evolution is automatic, a
 mystery encounter is a message and its first usable option. The words on the game over and clear screens, and the

@@ -99,9 +99,14 @@ cc_status cc_jojo_validate(const cc_jojo_state *s);
  * undealt characters of the biome in table order. A NULL or invalid state returns CC_JOJO_NONE and changes nothing. */
 int cc_jojo_roll(cc_jojo_state *s, int biome);
 
+/* A Bizarre run's trainer wave (lorenzo 2026-11-30: every trainer wave is a JoJo fight): cc_jojo_roll without the chance. Draws nothing when no
+ * undealt character belongs to the biome (CC_JOJO_NONE: the wave is a wild one); otherwise one draw, the pick, and the character is dealt. */
+int cc_jojo_deal(cc_jojo_state *s, int biome);
+
 /* The same two on a table the caller passes (count at most CC_JOJO_MAX_CHARS): the tests use small tables with several characters in one biome. */
 cc_status cc_jojo_validate_in(const cc_jojo_state *s, unsigned count);
 int cc_jojo_roll_in(cc_jojo_state *s, const cc_jojo_char *chars, unsigned count, int biome);
+int cc_jojo_deal_in(cc_jojo_state *s, const cc_jojo_char *chars, unsigned count, int biome);
 
 /* The index of the character with this id, or CC_JOJO_NONE. */
 int cc_jojo_find(const char *id);

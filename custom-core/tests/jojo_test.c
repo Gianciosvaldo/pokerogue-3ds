@@ -402,6 +402,47 @@ static void test_chance_line(void)
     CHECK(hit[28] > 0 && hit[29] > 0 && hit[30] > 0 && hit[31] > 0);
 }
 
+/* cc_jojo_deal (a Bizarre run's trainer wave, lorenzo 2026-11-30): no chance draw, only the pick. Three characters of biome 7 and one of
+ * biome 5: each deal is exactly one pick draw among the undealt ones (the stream is checked draw by draw against a probe), every deal of a
+ * biome with someone left returns somebody, and once the biome is empty it returns CC_JOJO_NONE and draws nothing. */
+static void test_deal(void)
+{
+    cc_jojo_char t[4];
+    memset(t, 0, sizeof t);
+    t[0].biome = t[1].biome = t[2].biome = 7;
+    t[3].biome = 5;
+    for (uint64_t seed = 0; seed < 500; seed++) {
+        cc_jojo_state s;
+        cc_jojo_start(&s, seed);
+        uint64_t probe = s.rng_state;
+        uint64_t seen = 0;
+        for (int k = 0; k < 3; k++) {
+            const unsigned left = 3u - (unsigned)k;
+            unsigned pick = cc_rng_v1_pick(&probe, left);
+            int want = -1;
+            for (int i = 0; i < 3; i++) if (!(seen >> i & 1u) && pick-- == 0) { want = i; break; }
+            const int r = cc_jojo_deal_in(&s, t, 4, 7);
+            CHECK_EQ(r, want);
+            CHECK(s.rng_state == probe);
+            if (r >= 0) seen |= 1ull << r;
+            CHECK_EQ(s.fights, (unsigned)(k + 1));
+        }
+        CHECK(seen == 7u && s.used == 7u);
+        const uint64_t before = s.rng_state;
+        CHECK_EQ(cc_jojo_deal_in(&s, t, 4, 7), CC_JOJO_NONE);   /* biome 7 is empty: nothing drawn */
+        CHECK(s.rng_state == before);
+        CHECK_EQ(cc_jojo_deal_in(&s, t, 4, 5), 3);               /* one left in biome 5: always dealt */
+        CHECK_EQ(cc_jojo_deal_in(&s, t, 4, -1), CC_JOJO_NONE);
+        CHECK_STATUS(cc_jojo_validate_in(&s, 4), CC_OK);
+    }
+    /* the real table: a biome with a character always deals one */
+    cc_jojo_state s;
+    cc_jojo_start(&s, 12345);
+    const int b = cc_jojo_chars[cc_jojo_find("oingoboingo")].biome;   /* the Jungle */
+    const int r = cc_jojo_deal(&s, b);
+    CHECK(r >= 0 && cc_jojo_in_biome(&cc_jojo_chars[r], b));
+}
+
 int main(void)
 {
     test_table();
@@ -411,5 +452,6 @@ int main(void)
     test_validate();
     test_wide_table();
     test_chance_line();
+    test_deal();
     return cc_summary("jojo_test");
 }
