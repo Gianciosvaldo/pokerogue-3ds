@@ -553,6 +553,30 @@ int main(int argc, char** argv) {
       bgm_tick(300);
       CHECK(SND.starts == starts && SND.volume == 1.0f && !strcmp(bgm_current(), "custom/jotaro"), "the theme faded when asked for again");
 
+      /* a Bizarre run's gym wave (lorenzo 2026-11-30): a character on a gym leader's wave keeps his theme, from the wave's start through the
+       * send-out (the trainer type stays the gym leader's, whose class has its own gym music) */
+      {
+        const int ordinary_type = R.trainer_type;
+        R.trainer_type = TRAINER_TYPE_BROCK;
+        test_foe = "giorno";
+        custom_in_pack[0] = "giorno";
+        custom_in_pack[1] = NULL;
+        bgm_stop();
+        bgm_on_wave_coming(&R, 20, BIOME_ID_PLAINS, BATTLE_TYPE_TRAINER);
+        bgm_tick(300);
+        bgm_on_wave(&R, 20, BIOME_ID_PLAINS, BATTLE_TYPE_TRAINER);
+        CHECK(!strcmp(bgm_current(), "custom/giorno"), "a character on a gym wave plays %s, want custom/giorno", bgm_current());
+        starts = SND.starts;
+        bgm_on_foe_sent_out(&R);
+        CHECK(SND.starts == starts && !strcmp(bgm_current(), "custom/giorno"), "the gym wave's send-out changed the theme to %s", bgm_current());
+        test_foe = NULL;
+        bgm_stop();
+        bgm_on_wave(&R, 20, BIOME_ID_PLAINS, BATTLE_TYPE_TRAINER);
+        bgm_on_foe_sent_out(&R);
+        CHECK(strncmp(bgm_current(), "custom/", 7), "the gym leader himself plays his class's music, not %s", bgm_current());
+        R.trainer_type = ordinary_type;
+      }
+
       /* the Pillar Men encounter (the offer screen), with and without the track */
       custom_in_pack[0] = "pillar_men";
       bgm_play("a");
