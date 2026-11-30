@@ -851,7 +851,7 @@ scripts**, no source file changed.
   changes exactly one line but not the intended one.
 * **Fix**: a content anchor in place of a line number or a copy of text since reworded: a `sed` range (`/start/,/end/ s///`), the line after a marker (`/marker/{n;s///}`), the first match (`0,/re/ s///`), or the
   new spelling. Where the code changed meaning the mutation keeps the original idea (see the table in the PR description).
-* **Re-run**: each changed plant ran against an upstream trace (seed 777, the diff script's default size) with the unmutated code at 0 mismatches first. **33 of 33 caught.**
+* **Re-run**: each changed plant ran against an upstream trace (seed 777, the diff script's default size) with the unmutated code at 0 mismatches first. **32 of 33 caught at that size; the 33rd, `luck-ignored`, only on larger traces (below).**
 
 ## Not caught at the default size
 
