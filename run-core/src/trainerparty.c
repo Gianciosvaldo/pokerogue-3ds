@@ -107,6 +107,8 @@ int pr_run_gen_trainer_party_with_constructor(pr_run *run, const pr_trainer_part
     sc.wave = ctx->enemy.wave;
     sc.evo_kind = tpl->evo_kind;
     sc.classic_wave20_trainer = ctx->classic_wave20_trainer;
+    sc.level_moves_have = ctx->level_moves_have;
+    sc.level_moves_user = ctx->level_moves_user;
     /* config.trainerTypeDouble && isDouble() && !config.doubleOnly: a double of two named trainers */
     const bool named_double = ts->type_double && ctx->is_double && !ts->double_only;
     const pr_rng saved = run->rng;

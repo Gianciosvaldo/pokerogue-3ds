@@ -5,10 +5,17 @@
  * wave and game mode, then asks upstream's own trainer.genNewPartyMemberSpecies(level, strength) on a
  * freshly sown Phaser.Math.RND and records the species and the RNG state. build/trainerspeciestest
  * replays the cases.
+ *
+ * A third of the Challenge Mode cases have the Moveset Randomizer on (value 1 or 2, a random run seed) and half of those are a trainer whose species filter reads
+ * species.getLevelMoves() (Baker, Doctor, Firebreather, Musician, Parasol Lady). A line before the case's T line says so:
+ *   R value                                  the case is a Challenge run with the Moveset Randomizer at that value
+ *   L value type n_moves moves... n_ids ids...   the same, and which species learn one of the filter's moves by level in this run (the real, randomized
+ *                                            species.getLevelMoves(), what the callback of run-core's random_species answers)
  */
 import { speciesDataRegistry } from "#app/globals/global-species-data-registry";
 import { getGameMode } from "#app/game-mode";
 import { BattleType } from "#enums/battle-type";
+import { Challenges } from "#enums/challenges";
 import { GameModes } from "#enums/game-modes";
 import { MoveId } from "#enums/move-id";
 import { SpeciesId } from "#enums/species-id";
@@ -43,17 +50,33 @@ it("trainerspecies producer", async () => {
   const pooled = types.filter(t => (trainerConfigs as any)[t].speciesPools);
   const speciesIds = Object.keys(speciesDataRegistry.data).map(Number);
   const realEnemyParty = battle.enemyParty;
+  /* the trainers whose speciesFilter reads getLevelMoves(), and the moves it looks for (the source of each filter is in src/data/trainers/trainer-config.ts) */
+  const moveFilters: Record<number, MoveId[]> = {
+    [TrainerType.BAKER]: [MoveId.SOFT_BOILED, MoveId.SPORE, MoveId.MILK_DRINK, MoveId.OVERHEAT, MoveId.TEATIME],
+    [TrainerType.DOCTOR]: [MoveId.HEAL_PULSE],
+    [TrainerType.FIREBREATHER]: [MoveId.SMOG],
+    [TrainerType.MUSICIAN]: [MoveId.SING],
+    [TrainerType.PARASOL_LADY]: [MoveId.RAIN_DANCE],
+  };
+  const moveTypes = Object.keys(moveFilters).map(Number);
+  const allSpecies = speciesDataRegistry.getAllSpecies();
 
   const lines: string[] = [];
   let thrown = 0;
   for (let i = 0; i < N; i++) {
     const gm = getGameMode(modes[rnd(modes.length)]);
+    let rv = 0;
+    if (gm.modeId === GameModes.CHALLENGE && rnd(3) === 0) {
+      rv = 1 + rnd(2);
+      (gm as any).setChallengeValue(Challenges.MOVESET_RANDOMIZER, rv);
+      scene.seed = seedStr();
+    }
     scene.gameMode = gm;
     battle.gameMode = gm;
     const wave = rnd(8) === 0 ? 20 : 1 + rnd(300);
     battle.waveIndex = wave;
     battle.battleType = BattleType.TRAINER;
-    const type = rnd(2) === 0 ? pooled[rnd(pooled.length)] : types[rnd(types.length)];
+    const type = rv && rnd(2) === 0 ? moveTypes[rnd(moveTypes.length)] : rnd(2) === 0 ? pooled[rnd(pooled.length)] : types[rnd(types.length)];
     const variant = [TrainerVariant.DEFAULT, TrainerVariant.FEMALE, TrainerVariant.DOUBLE][rnd(3)];
     Phaser.Math.RND.sow([seedStr()]);
     let trainer: any;
@@ -88,6 +111,15 @@ it("trainerspecies producer", async () => {
       continue;
     }
     const partyTypes = party.flatMap(p => p.getTypes());
+    if (rv) {
+      if (moveFilters[type]) {
+        const wanted = new Set<number>(moveFilters[type]);
+        const ids = allSpecies.filter(sp => sp.getLevelMoves().some(r => wanted.has(r[1]))).map(sp => sp.speciesId);
+        lines.push(["L", rv, type, moveFilters[type].length, ...moveFilters[type], ids.length, ...ids].join(" "));
+      } else {
+        lines.push(`R ${rv}`);
+      }
+    }
     lines.push(
       [
         "T", gm.modeId, type, level, wave, evoKind, balanced, wave === 20 && gm.isClassic ? 1 : 0, party.length,

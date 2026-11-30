@@ -11,9 +11,15 @@
  * - what genPartyMember reads: hasStaticParty, useSameSeedForAllMembers, getDerivedType(), trainerTypeDouble,
  *   doubleOnly, the indexes with a partyMemberFunc, and signatureSpecies as groups (the double trainers' pools).
  * The filters are plain functions of the species (type, legendary...), so calling them once captures them.
+ * Five filters (Baker, Doctor/Nurse, Firebreather, Musician, Parasol Lady) also read species.getLevelMoves(), which the Moveset Randomizer changes: for those the dump
+ * also writes the filter as it would be with no level moves (N), with every move learned at level 1 (P) and the moves that tell the two apart (T), found by calling
+ * the real filter, and checks (here, at dump time) that `plain(s) = N(s) || (P(s) && levelMoves(s) has a move of T)` holds on the real learnsets and on random ones;
+ * the species-ctx callback of run-core's random_species evaluates that formula with the randomized learnset.
  * Run with tools/redump.sh <upstream dir>; writes gen/out/run_trainerspecies.c. Don't edit the output.
  */
 import { speciesDataRegistry } from "#app/globals/global-species-data-registry";
+import { allMoves } from "#data/data-lists";
+import { PokemonSpecies } from "#data/pokemon-species";
 import { signatureSpecies } from "#balance/signature-species";
 import { TrainerPoolTier } from "#enums/trainer-pool-tier";
 import { TrainerType } from "#enums/trainer-type";
@@ -42,6 +48,17 @@ it("dump trainer species data", () => {
     s => `    {${s.isCatchable() ? 1 : 0}, ${root(s.speciesId)}, {${s.type1}, ${s.type2 ?? -2}}},`,
   );
 
+  const moveIds = allMoves.filter(m => m && m.id > 0).map(m => m.id);
+  const allMoveRows = moveIds.map(m => [1, m]);
+  const rowOf = (key: string) => {
+    if (!filterIndex.has(key)) {
+      filterIndex.set(key, filters.length);
+      filters.push(`    ${key},`);
+    }
+    return filterIndex.get(key)!;
+  };
+  const mfilters: { n: string; p: string; start: number; count: number }[] = [];
+  const mfilterMoves: number[] = [];
   const types = Object.values(TrainerType).filter(v => typeof v === "number") as number[];
   const bytes = Math.ceil(all.length / 8);
   const filters: string[] = [];
@@ -69,19 +86,73 @@ it("dump trainer species data", () => {
       }
     }
     let filter = -1;
+    let mfilter = -1;
     if (cfg.speciesFilter) {
-      const bits = new Array(bytes).fill(0);
-      all.forEach((s, i) => {
-        if (s.isCatchable() && cfg.speciesFilter(s)) {
-          bits[i >> 3] |= 1 << (i & 7);
+      const bitsWith = (rowsOf?: (s: any) => any[]) => {
+        const bits = new Array(bytes).fill(0);
+        const original = (PokemonSpecies.prototype as any).getLevelMoves;
+        if (rowsOf) {
+          (PokemonSpecies.prototype as any).getLevelMoves = function (this: any) {
+            return rowsOf(this);
+          };
         }
-      });
-      const key = bits.join(",");
-      if (!filterIndex.has(key)) {
-        filterIndex.set(key, filters.length);
-        filters.push(`    ${key},`);
+        try {
+          all.forEach((s, i) => {
+            if (s.isCatchable() && cfg.speciesFilter(s)) {
+              bits[i >> 3] |= 1 << (i & 7);
+            }
+          });
+        } finally {
+          (PokemonSpecies.prototype as any).getLevelMoves = original;
+        }
+        return bits;
+      };
+      const bits = bitsWith();
+      filter = rowOf(bits.join(","));
+      const nBits = bitsWith(() => []);
+      const pBits = bitsWith(() => allMoveRows);
+      if (nBits.join(",") !== pBits.join(",")) {
+        // a filter that reads the level moves: the moves that matter, and the formula the species-ctx callback evaluates
+        const bit = (b: number[], i: number) => (b[i >> 3] >> (i & 7)) & 1;
+        const T: number[] = [];
+        for (const m of moveIds) {
+          const one = bitsWith(() => [[1, m]]);
+          if (one.join(",") !== nBits.join(",")) {
+            // the species it adds are exactly the ones P adds
+            all.forEach((_s, i) => expect(bit(one, i) | bit(nBits, i)).toBe(bit(pBits, i)));
+            T.push(m);
+          }
+        }
+        expect(T.length).toBeGreaterThan(0);
+        const Tset = new Set(T);
+        const formula = (rows: any[], i: number) => bit(nBits, i) || (bit(pBits, i) && rows.some(r => Tset.has(r[1])) ? 1 : 0);
+        // the real learnsets, then random ones (each with some of T mixed in)
+        all.forEach((s, i) => {
+          expect(formula((s as any).getLevelMoves(), i)).toBe(bit(bits, i));
+        });
+        let seedv = 12345 + t;
+        const rnd = (n: number) => {
+          seedv = (Math.imul(seedv, 1103515245) + 12345) >>> 0;
+          return (seedv >>> 8) % n;
+        };
+        for (let round = 0; round < 6; round++) {
+          const rowsFor = new Map<number, any[]>();
+          all.forEach(s => {
+            const rows: any[] = [];
+            const n = rnd(40);
+            for (let k = 0; k < n; k++) {
+              rows.push([1 + rnd(60), rnd(4) === 0 ? T[rnd(T.length)] : moveIds[rnd(moveIds.length)]]);
+            }
+            rowsFor.set(s.speciesId, rows);
+          });
+          const got = bitsWith(s => rowsFor.get(s.speciesId)!);
+          all.forEach((s, i) => expect(formula(rowsFor.get(s.speciesId)!, i)).toBe(bit(got, i)));
+        }
+        // the N and P rows are registered after every trainer's own row (the generated rows of the other filters keep their places)
+        mfilter = mfilters.length;
+        mfilters.push({ n: nBits.join(","), p: pBits.join(","), start: mfilterMoves.length, count: T.length });
+        mfilterMoves.push(...T);
       }
-      filter = filterIndex.get(key)!;
     }
     // genPartyMember: which indexes have a partyMemberFunc (a closure: not ported), the seed offset's
     // inputs, the double partner, and signatureSpecies as groups (an entry that is a list is one group)
@@ -106,9 +177,10 @@ it("dump trainer species data", () => {
     trows.push(
       `    {${t}, ${cfg.speciesPools ? 1 : 0}, {${tiers.join(", ")}}, ${filter}, ${sigStart}, ${sig.length}, `
         + `${cfg.hasStaticParty ? 1 : 0}, ${cfg.useSameSeedForAllMembers ? 1 : 0}, ${cfg.getDerivedType()}, `
-        + `${cfg.trainerTypeDouble ?? 0}, ${cfg.doubleOnly ? 1 : 0}, ${funcs}, ${groupStart}, ${groups.length}},`,
+        + `${cfg.trainerTypeDouble ?? 0}, ${cfg.doubleOnly ? 1 : 0}, ${funcs}, ${groupStart}, ${groups.length}, ${mfilter}},`,
     );
   }
+  const mfilterRows = mfilters.map(f => `{${rowOf(f.n)}, ${rowOf(f.p)}, ${f.start}, ${f.count}}`);
   const c = [
     "/* Generated by gen/dump-trainerspecies.test.ts from upstream's species registry, trainer configs and",
     " * signature species. Do not edit. */",
@@ -125,6 +197,10 @@ it("dump trainer species data", () => {
     `const uint16_t pr_trainer_signature_roots[${Math.max(sigs.length, 1)}] = {${sigs.join(", ") || "0"}};`,
     `const pr_signature_group pr_trainer_signature_groups[${Math.max(sigGroups.length, 1)}] = {${sigGroups.join(", ") || "{0, 0}"}};`,
     `const uint16_t pr_trainer_signature_species[${Math.max(sigSpecies.length, 1)}] = {${sigSpecies.join(", ") || "0"}};`,
+    `const int pr_trainer_move_filter_count = ${mfilterRows.length};`,
+    `const pr_trainer_move_filter pr_trainer_move_filters[${Math.max(mfilterRows.length, 1)}] = {${mfilterRows.join(", ") || "{0, 0, 0, 0}"}};`,
+    `const uint16_t pr_trainer_move_filter_moves[${Math.max(mfilterMoves.length, 1)}] = {${mfilterMoves.join(", ") || "0"}};`,
+    `const int pr_trainer_move_filter_move_count = ${mfilterMoves.length};`,
     `const int pr_trainer_filter_bytes = ${bytes};`,
     `const uint8_t pr_trainer_species_filters[${filters.length * bytes}] = {`,
     ...filters,
@@ -132,5 +208,5 @@ it("dump trainer species data", () => {
     "",
   ];
   fs.writeFileSync(out, c.join("\n"));
-  console.log("trainers", trows.length, "pool entries", pools.length, "filters", filters.length, "signature", sigs.length);
+  console.log("trainers", trows.length, "move-reading filters", mfilters.length, "pool entries", pools.length, "filters", filters.length, "signature", sigs.length);
 });

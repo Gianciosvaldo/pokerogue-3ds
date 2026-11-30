@@ -722,8 +722,77 @@ Run on this head before the PR was opened (a local replay of `.github/workflows/
 
 ## Gaps
 
-* The trainer species filters (Baker, Nurse, Firebreather and two more read `PokemonSpecies.getLevelMoves()`) still use the species' own learnset under the randomizer: the next change (run-core).
+* ~~The trainer species filters (Baker, Nurse, Firebreather and two more read `PokemonSpecies.getLevelMoves()`) still use the species' own learnset under the randomizer~~: **closed in part 4e** (run-core).
 * The four Metronomes of the wave 200 Eternatus share one PP pool upstream: the change after it (battle-core).
 * 15 stale plant anchors of other lanes: a tools-only change.
 * `evoLevelThreshold` is dropped by the species copy constructors in the pinned data, so Dipplin's level-1 evolution is at 50 here. **This matches upstream** (checked at levels 49, 50, 51), not a gap of the port.
+* Nothing here was run on a 3DS or in Azahar.
+
+# Challenge Mode, part 4e: the trainer species filters under the Moveset Randomizer (run-core)
+
+Five trainer types choose their party species with a filter that also reads `species.getLevelMoves()`: the Baker (a species with Soft-Boiled, Spore, Milk Drink, Overheat or Teatime by level, or a baking ability),
+the Doctor and Nurse (Heal Pulse), the Firebreather (Smog, or a Fire type), the Musician (Sing) and the Parasol Lady (Rain Dance, or a rain ability). `PokemonSpecies.getLevelMoves()` is what the Moveset Randomizer
+changes, so under it the pool of those trainers' species changes with the run's seed. Before this part, run-core's filter rows were the dump of the species' own learnsets and game-core's trainer parties ignored the difference.
+
+## What changed
+
+* **The dump takes each filter apart.** `gen/dump-trainerspecies.test.ts` runs the real filter with no level moves at all and with every move, finds the moves that tell the two apart, and keeps the filter as
+  `N(s) || (P(s) && s learns one of the moves)` (`pr_trainer_species_filters` for N and P, `pr_trainer_move_filters` for the two rows and the moves). It fails the dump unless the formula reproduces the filter on every
+  species, with their real learnsets and with six rounds of random ones. The nine moves that matter are `pr_trainer_move_filter_moves`. P is row 0 (all ones).
+* **`random_species` asks the caller.** `pr_party_species_ctx.level_moves_have(user, species, moves, n)` answers "`species` learns one of these moves" with the learnset the caller has (`pr_trainer_party_ctx` carries
+  it to `trainerparty.c`, which copies it). With no callback a trainer with such a filter is `PR_RUN_UNPORTED_TRAINER`, never a guess; without the randomizer the generated rows are used as before.
+* **game-core gives the callback.** `gc_level_moves_have_any` (`gc_learnset.c`) reads `gc_species_level_moves` once per species for the nine tracked moves and keeps the answer in a one-word mask per species
+  (`lm_mask[PR_SPECIES_COUNT]`, 2 KB) until the randomizer's value or seed changes (`gc_moveset_randomizer_set` clears it). `gc_encounter.c`'s `trainer_level_moves_have` is the callback.
+  Cost, **measured on the host only** (a 3DS number is not known): the first answers for all 1,084 species take about 38 ms, kept answers about 0 ms. Memory: the mask (2,168 bytes) and one 768-row buffer
+  (4,608 bytes) of static storage; the two readers share the buffer.
+
+## Differential
+
+`BUILD=/tmp/rcb tools/difftest.sh <upstream> <N> <seed> trainerspecies`, seeds 777 (4,000 cases) and 1, 2, 3 (6,000 each): **0 mismatches in all four**, 0 not covered, upstream threw in 0 cases.
+The trace now has the randomizer's answers (`R` and `L` lines: the run's randomizer value and the rows upstream gave for each species the filter asked about):
+
+| seed | cases | from species pools | with the randomizer | of them with a level-move filter | level-move questions answered | the same cases with no callback |
+|---|---|---|---|---|---|---|
+| 777 | 4,000 | 2,309 | 261 | 134 | 121,951 | 134 refused, 0 not refused |
+| 1 | 6,000 | 3,532 | 401 | 227 | 208,100 | 227 refused, 0 not refused |
+| 2 | 6,000 | 3,588 | 393 | 194 | 176,893 | 194 refused, 0 not refused |
+| 3 | 6,000 | 3,541 | 423 | 197 | 180,449 | 197 refused, 0 not refused |
+
+"Asked about other moves than the filter's": 0 in all four (the comparator fails if the callback is asked about a move outside the filter's own). The Challenge cases draw the randomizer at 1 and 2 in a third of their cases.
+The neighbouring comparators were rerun on this tree: `trainerparty` 3,000 cases (9,662 members pass, 0 fail, 1,792 fused members not covered: the same as main), `rival` 18,000 fights 0 mismatches, `gym_e4` 3,000 configurations
+(16,257 members) 0 mismatches.
+
+## Host test
+
+`tests/trainer_level_moves_test.c` (`make -C game-core trainer-level-moves-host`, part of `make test`): **134,328 checks.** (1) The reader: for every species of the table and each of the five move lists plus one move no
+filter lists (read the long way), `gc_level_moves_have_any` equals a direct read of `gc_species_level_moves` (the randomizer's rows), for the randomizer at 1 and 2 on two run seeds, each read twice (the second from the kept
+answers); the answers differ from the species' own learnset for more than 200 species; the two seeds give different answers for at least three lists; the first seed's answers come back with it; and a seed changed
+with no reset between (`gc_moveset_randomizer_set(value, &seed_b)`, the value staying) drops the kept answers and gives the other seed's. (2) The parties: Challenge runs with the randomizer at 0, 1 and 2 make 330 parties of the five
+trainer types (11 waves, two variants each) through `gc_gen_trainer_party` with no run-core stand-in (`PR_RUN_UNPORTED_TRAINER` never set), 792 members in all, and each member's root is one the filter keeps, read directly from the
+rows (not through the kept answers). That a run-core call with no callback is refused is checked by the species comparator (the table above), not here.
+
+## Plants
+
+* `tools/speciesplant.sh <the seed 3 trace>` (run-core, a new script): **11 plants, 0 not caught**, each with its failures of 6,000 cases: `randomizer-ignored` 178, `randomizer-in-classic` 178 (3 not covered),
+  `no-callback-is-not-refused` (exit 139: the line was the guard against a missing callback, so the comparator crashes instead of refusing), `callback-always-yes` 196, `callback-always-no` 103 (73 not covered),
+  `callback-first-move-only` 35, `callback-wrong-moves` 68 (73 not covered), `callback-wrong-species` 145, `own-rows-kept` 143, `n-rows-dropped` 115, `n-row-is-p-row` 196.
+* `tools/challengehostplant.sh`: **8 new plants, 0 not caught** (`trainer-moves-wrong-bit`, `-kept-across-seeds`, `-seed-compared-by-length` (a seed that differs only past byte 64), `-first-move-only`,
+  `-untracked-no-rows`, `-no-rows-read`, `-callback-not-given`, `-callback-dropped-in-run-core`). `trainer-moves-seed-compared-by-length` was first not caught: the test now switches the seed directly with
+  `gc_moveset_randomizer_set` (starting a run resets the value to 0, so the cache was never reused across seeds).
+
+## CI replica
+
+Run on this head before the PR was opened: the commands and counts are in the PR description. `work/faults/*.c` was restored (`git checkout -- work/faults`) before the commit.
+
+## Run-core disclosure
+
+This part edits run-core (`src/trainerspecies.c`, `src/trainerparty.c`, `include/pr/run.h`, the generator and its dumped table `gen/out/run_trainerspecies.c`, the comparator and its producer): lorenzo's rule (2026-10-19: run-core
+is his lane) is met by his 2026-11-21 OK for the challenge PRs ("Yes, disclosed per PR"). Nothing else in run-core changed.
+
+## Gaps
+
+* The four Metronomes of the wave 200 Eternatus are not applied in the game at all (found while preparing the next change: 4c-2's text said they were; only run-core's generated record had them): the next change.
+  Their shared PP after that.
+* 15 stale plant anchors of other lanes: a tools-only change.
+* The first answers for all species cost about 38 ms on the host; on a 3DS this is unmeasured. Trainer parties are made at the wave's start, once per trainer.
 * Nothing here was run on a 3DS or in Azahar.

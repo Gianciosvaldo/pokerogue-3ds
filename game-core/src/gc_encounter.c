@@ -517,6 +517,13 @@ static int finish_trainer_constructor(pr_run *r, const pr_enemy_gen_ctx *ec,
     return 1;
 }
 
+/* the Moveset Randomizer's getLevelMoves() for the trainer species filters that read it (run-core's random_species asks, only under that challenge) */
+static bool trainer_level_moves_have(void *user, int species, const uint16_t *moves, int n)
+{
+    (void)user;
+    return gc_level_moves_have_any(species, moves, n);
+}
+
 /* the ordinary party of a trainer: `tpl`'s members at `levels`, as EncounterPhase generates them (unfinished: gc_enemy_finish_party follows) */
 static bool gen_trainer_party(gc_run *run, const pr_party_template *tpl, int trainer_type, int variant, const int *levels, int n_levels)
 {
@@ -531,6 +538,7 @@ static bool gen_trainer_party(gc_run *run, const pr_party_template *tpl, int tra
      * Mysterious Challengers' teams (which this was first turned on for) are made the same way */
     tc.enable_gym_e4 = true;
     tc.template_ = tpl;
+    tc.level_moves_have = trainer_level_moves_have;
     tc.n_levels = n_levels;
     memcpy(tc.levels, levels, sizeof(int) * (size_t)n_levels);
     static pr_trainer_party party;

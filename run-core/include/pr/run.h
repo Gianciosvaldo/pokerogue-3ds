@@ -468,7 +468,16 @@ typedef struct {
     bool double_only;
     uint16_t member_funcs;        /* bit i + 8: partyMemberFuncs has key i (-8 to 7; -1 is the last member) */
     uint16_t group_start, n_groups;   /* signatureSpecies as groups, in pr_trainer_signature_groups */
+    int16_t mfilter;              /* a speciesFilter that reads species.getLevelMoves() (Baker, Doctor, Firebreather, Musician, Parasol Lady): a row of
+                                   * pr_trainer_move_filters, -1 = none */
 } pr_trainer_species;
+/* A filter that reads the level moves, as the dump (gen/dump-trainerspecies.test.ts) decomposes and checks it: filter(s) = N(s) || (P(s) && s learns one of the moves),
+ * with N the filter's rows of pr_trainer_species_filters for a species that learns nothing and P for one that learns every move */
+typedef struct { int16_t n_row, p_row; uint16_t moves_start, n_moves; } pr_trainer_move_filter;
+extern const int pr_trainer_move_filter_count;
+extern const pr_trainer_move_filter pr_trainer_move_filters[];
+extern const uint16_t pr_trainer_move_filter_moves[];   /* the distinct moves of all the filters' lists, in the order they are first listed */
+extern const int pr_trainer_move_filter_move_count;
 typedef struct { uint16_t start, n; } pr_signature_group;   /* in pr_trainer_signature_species */
 extern const pr_signature_group pr_trainer_signature_groups[];
 extern const uint16_t pr_trainer_signature_species[];
@@ -489,6 +498,11 @@ typedef struct {
     uint16_t party_roots[6];      /* each one's species.getRootSpeciesId() */
     int n_party_types;
     int8_t party_types[PR_MAX_PARTY_TYPES];   /* enemyParty.flatMap(p => p.getTypes()) */
+    /* PokemonSpecies.getLevelMoves() as the run sees it, for the filters that read it: does species `species` learn any of moves[0..n) by level?
+     * NULL = the species' own learnset (the generated filter rows). A Moveset Randomizer run must give it (game-core does): without it those trainers are
+     * PR_RUN_UNPORTED_TRAINER. */
+    bool (*level_moves_have)(void *user, int species, const uint16_t *moves, int n);
+    void *level_moves_user;
 } pr_party_species_ctx;
 /* trainer.genNewPartyMemberSpecies(level, strength) on run->rng (genPartyMember rolls it on the run seed at
  * its own offset: the caller sows run->rng). Returns the species, or -1 with PR_RUN_UNDEFINED_UPSTREAM
@@ -507,6 +521,8 @@ typedef struct {
     bool enable_gym_e4;            /* opt into Gym/E4 and ordinary paired partyMemberFuncs */
     const pr_party_template *template_;   /* trainer.getPartyTemplate() */
     int n_levels, levels[PR_MAX_PARTY_TEMPLATE];   /* currentBattle.enemyLevels */
+    bool (*level_moves_have)(void *user, int species, const uint16_t *moves, int n);   /* as in pr_party_species_ctx */
+    void *level_moves_user;
 } pr_trainer_party_ctx;
 typedef struct {
     int n;

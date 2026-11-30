@@ -40,18 +40,34 @@ static bool is_of_type(int si, int type)
 /* randomSpecies(waveIndex, level, false, speciesFilter): randSeedItem over the catchable species the
  * filter keeps, each replaced by the root of its chain, duplicates dropped (a Set, first place kept);
  * without a filter, every catchable species as it is */
-static int random_species(pr_run *run, int filter)
+static bool filter_bit(int row, int i) { return pr_trainer_species_filters[row * pr_trainer_filter_bytes + (i >> 3)] >> (i & 7) & 1; }
+
+static int random_species(pr_run *run, const pr_trainer_species *ts, const pr_party_species_ctx *ctx)
 {
     static uint16_t list[1400];
     static uint8_t seen[1400];
+    const int filter = ts->filter;
     int n = 0;
+    /* a filter that reads getLevelMoves() under the Moveset Randomizer: N(s) || (P(s) && s learns one of the moves), with the randomized learnset */
+    const pr_trainer_move_filter *mf = NULL;
+    if (filter >= 0 && ts->mfilter >= 0 && run->mode == GAME_MODES_CHALLENGE && run->challenge_moveset_randomizer) {
+        if (!ctx->level_moves_have) { run->unported |= PR_RUN_UNPORTED_TRAINER; return -1; }
+        mf = &pr_trainer_move_filters[ts->mfilter];
+    }
     for (int i = 0; i < pr_species_gen_count; i++) seen[i] = 0;
     for (int i = 0; i < pr_species_gen_count; i++) {
         if (filter < 0) {
             if (pr_species_trainer[i].catchable) list[n++] = pr_species_gens[i].id;
             continue;
         }
-        if (!(pr_trainer_species_filters[filter * pr_trainer_filter_bytes + (i >> 3)] >> (i & 7) & 1)) continue;
+        if (mf) {
+            if (!filter_bit(mf->n_row, i)
+                && !(filter_bit(mf->p_row, i)
+                     && ctx->level_moves_have(ctx->level_moves_user, pr_species_gens[i].id, &pr_trainer_move_filter_moves[mf->moves_start], mf->n_moves)))
+                continue;
+        } else if (!filter_bit(filter, i)) {
+            continue;
+        }
         int r = species_index(pr_species_trainer[i].root);
         if (r < 0 || seen[r]) continue;
         seen[r] = 1;
@@ -83,7 +99,7 @@ int pr_run_gen_new_party_member_species(pr_run *run, const pr_party_species_ctx 
             /* randSeedItem(tierPool), rerolled while it lands on a list of species */
             do base = pool[seed_item(&run->rng, n)]; while (base < 0);
         } else {
-            base = random_species(run, ts->filter);
+            base = random_species(run, ts, ctx);
             if (base < 0) return -1;
         }
         const int bi = species_index(base);
