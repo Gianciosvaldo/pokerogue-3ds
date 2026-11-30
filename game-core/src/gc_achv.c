@@ -37,12 +37,12 @@ const gc_achv_def gc_achv_defs[GC_ACHV_COUNT] = {
     {"Battle Tendency", "Defeat Joseph, Caesar, Kars, Wamuu, Esidisi and Stroheim.", J, V(GC_VOUCHER_PLUS, 1)},
     {"Stardust Crusaders", "Defeat Jotaro, DIO, Polnareff, Kakyoin, Avdol, Vanilla Ice, Hol Horse, Iggy and D'Arby (at his game or in a fight).", J, V(GC_VOUCHER_PLUS, 1)},
     {"Diamond Is Unbreakable", "Defeat Koichi, Kira, Josuke, Rohan, Shigechi and Okuyasu.", J, V(GC_VOUCHER_REGULAR, 2)},
-    {"Golden Wind", "Defeat Diavolo, Mista, Risotto, Giorno, Bruno, Abbacchio, Narancia, Ghiaccio, Prosciutto & Pesci and Trish.", J, V(GC_VOUCHER_PLUS, 1)},
+    {"Golden Wind", "Defeat Diavolo, Mista, Risotto, Giorno, Bruno, Abbacchio, Narancia, Ghiaccio, Prosciutto & Pesci, Trish and Cioccolata & Secco.", J, V(GC_VOUCHER_PLUS, 1)},
     {"Stone Ocean", "Defeat Jolyne, Pucci, Weather Report, Hermes, F.F. and Anasui.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Steel Ball Run", "Defeat Valentine, Gyro, Johnny, Sandman, Diego and Mountain Tim.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Five Faces", "Defeat 5 different challengers.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Ten Faces", "Defeat 10 different challengers.", J, V(GC_VOUCHER_PLUS, 1)},
-    {"Every Face", "Defeat all 48 different challengers.", J, SHINY(2)},
+    {"Every Face", "Defeat all 49 different challengers.", J, SHINY(2)},
     {"Hat Trick", "Defeat 3 challengers in one run.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Hundred Duels", "Win 100 challenger battles.", J, EGG(3)},
     {"Untouched", "Defeat a challenger without any of your Pokemon fainting.", J, V(GC_VOUCHER_PLUS, 1)},
@@ -219,6 +219,11 @@ const gc_achv_def gc_achv_defs[GC_ACHV_COUNT] = {
     /* 184, 185: Howler (lorenzo 2026-11-30, his titles), "Defeat X" then "Flawless X" (GC_ACHV_JOJO6_FIRST) */
     {"Eclipse of an Empire", "Defeat Howler.", J, V(GC_VOUCHER_REGULAR, 1)},
     {"All Howl, No Bite", "Defeat Howler without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
+    /* 186, 187: Cioccolata & Secco (lorenzo 2026-11-30, his titles) */
+    {"Good Boy, Bad Medicine", "Defeat Cioccolata & Secco.", J, V(GC_VOUCHER_REGULAR, 1)},
+    {"No One Went Under", "Defeat Cioccolata & Secco without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
+    /* 188: The JoJoLands Part set (lorenzo 2026-11-30: Jodio and Howler, Dragona to follow); the reward is the one of the other two-member sets */
+    {"The JoJoLands", "Defeat Jodio and Howler.", J, V(GC_VOUCHER_REGULAR, 2)},
 };
 #undef J
 #undef RUN
@@ -292,13 +297,15 @@ static const uint64_t SET_P3 = JB(GC_JOJO_JOTARO) | JB(GC_JOJO_DIO) | JB(GC_JOJO
                                JB(GC_JOJO_VANILLAICE) | JB(GC_JOJO_HOLHORSE) | JB(GC_JOJO_IGGY);
 static const uint64_t SET_P4 = JB(GC_JOJO_KOICHI) | JB(GC_JOJO_KIRA) | JB(GC_JOJO_JOSUKE) | JB(GC_JOJO_ROHAN) | JB(GC_JOJO_SHIGECHI) | JB(GC_JOJO_OKUYASU);
 static const uint64_t SET_P5 = JB(GC_JOJO_DIAVOLO) | JB(GC_JOJO_MISTA) | JB(GC_JOJO_RISOTTO) | JB(GC_JOJO_GIORNO) | JB(GC_JOJO_BRUNO) |
-                               JB(GC_JOJO_ABBACCHIO) | JB(GC_JOJO_NARANCIA) | JB(GC_JOJO_GHIACCIO) | JB(GC_JOJO_PROSCIUTTO) | JB(GC_JOJO_TRISH);
+                               JB(GC_JOJO_ABBACCHIO) | JB(GC_JOJO_NARANCIA) | JB(GC_JOJO_GHIACCIO) | JB(GC_JOJO_PROSCIUTTO) | JB(GC_JOJO_TRISH) | JB(GC_JOJO_CIOCCOLATA);
 static const uint64_t SET_P6 = JB(GC_JOJO_JOLYNE) | JB(GC_JOJO_PUCCI) | JB(GC_JOJO_WEATHER) | JB(GC_JOJO_HERMES) | JB(GC_JOJO_FF) | JB(GC_JOJO_NARCISO);
 static const uint64_t SET_P7 = JB(GC_JOJO_VALENTINE) | JB(GC_JOJO_GYRO) | JB(GC_JOJO_JOHNNY) | JB(GC_JOJO_SANDMAN) | JB(GC_JOJO_DIEGO) | JB(GC_JOJO_MOUNTAINTIM);
 /* JoJolion: Tooru is a challenger; Jobin and D'Arby are encounters, so they are one extra member each of their Part's set (see set_progress). */
 static const uint64_t SET_P8 = JB(GC_JOJO_TOORU) | JB(GC_JOJO_GAPPY);
 /* Phantom Blood (lorenzo 2026-11-29) */
 static const uint64_t SET_P1 = JB(GC_JOJO_JONATHAN) | JB(GC_JOJO_SPEEDWAGON);
+/* The JoJoLands (lorenzo 2026-11-30) */
+static const uint64_t SET_P9 = JB(GC_JOJO_JODIO) | JB(GC_JOJO_HOWLER);
 
 /* ---- the list: by Part, a title above each (lorenzo, 2026-11-23) ---- */
 
@@ -339,10 +346,10 @@ static void put(int *n, bool *placed, int id, int section)
  * Jobin are encounters of their Parts), then its sets. Then the counts and feats of every Part, then the other groups, each in id order. */
 static void build_order(void)
 {
-    const uint64_t members[GC_SECTION_PART9 + 1] = {SET_P1, SET_P2, SET_P3, SET_P4, SET_P5, SET_P6, SET_P7, SET_P8, JB(GC_JOJO_JODIO) | JB(GC_JOJO_HOWLER)};
+    const uint64_t members[GC_SECTION_PART9 + 1] = {SET_P1, SET_P2, SET_P3, SET_P4, SET_P5, SET_P6, SET_P7, SET_P8, SET_P9};
     static const int16_t extras[GC_SECTION_PART9 + 1][2] = {{-1, -1}, {-1, -1}, {GC_ACHV_DARBY, GC_ACHV_DARBY_REMATCH}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1},
                                                             {GC_ACHV_JOBIN, GC_ACHV_JOBIN_PUNISH}, {-1, -1}};
-    static const int16_t sets[GC_SECTION_PART9 + 1][2] = {{GC_ACHV_PHANTOM_BLOOD, -1}, {17, 18}, {19, -1}, {20, -1}, {21, -1}, {22, -1}, {23, -1}, {GC_ACHV_JOJOLION, -1}, {-1, -1}};
+    static const int16_t sets[GC_SECTION_PART9 + 1][2] = {{GC_ACHV_PHANTOM_BLOOD, -1}, {17, 18}, {19, -1}, {20, -1}, {21, -1}, {22, -1}, {23, -1}, {GC_ACHV_JOJOLION, -1}, {GC_ACHV_JOJOLANDS, -1}};
     bool placed[GC_ACHV_COUNT] = {false};
     int n = 0;
     for (int part = GC_SECTION_PART1; part <= GC_SECTION_PART9; part++) {
@@ -597,6 +604,7 @@ bool gc_achv_progress_of(const gc_system *sys, int id, uint32_t *have, uint32_t 
     case 22: h = (uint32_t)popcount64(jb & SET_P6); n = (uint32_t)popcount64(SET_P6); break;
     case 23: h = (uint32_t)popcount64(jb & SET_P7); n = (uint32_t)popcount64(SET_P7); break;
     case GC_ACHV_PHANTOM_BLOOD: h = (uint32_t)popcount64(jb & SET_P1); n = (uint32_t)popcount64(SET_P1); break;
+    case GC_ACHV_JOJOLANDS: h = (uint32_t)popcount64(jb & SET_P9); n = (uint32_t)popcount64(SET_P9); break;
     case GC_ACHV_JOJOLION: h = (uint32_t)popcount64(jb & SET_P8) + jobin_beaten(a); n = (uint32_t)popcount64(SET_P8) + 1; break;   /* Jobin is the second */
     case 24: h = (uint32_t)popcount64(jb); n = 5; break;
     case 25: h = (uint32_t)popcount64(jb); n = 10; break;

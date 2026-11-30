@@ -69,6 +69,7 @@ plant logo-flag-kept            's/  A.want_logo = false;/  ;/'
 plant logo-on-the-foot-line     's/    o.origin_y = A.want_logo ? 0.5f : 1.0f;/    o.origin_y = 1.0f;/'
 plant phantom-blood-no-logo     's/  case GC_ACHV_PHANTOM_BLOOD: return 1;/  case GC_ACHV_PHANTOM_BLOOD: return 0;/'
 plant jojolion-wrong-part       's/  case GC_ACHV_JOJOLION: return 8;/  case GC_ACHV_JOJOLION: return 7;/'
+plant jojolands-no-logo         's/  case GC_ACHV_JOJOLANDS: return 9;/  case GC_ACHV_JOJOLANDS: return 0;/'
 plant pillar-men-get-a-logo     's/  default: return 0;/  default: return id == 17 ? 2 : 0;/'
 echo "plants: $total run, $fails not caught"
 [ "$fails" = 0 ]
