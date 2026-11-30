@@ -35,14 +35,14 @@ const gc_achv_def gc_achv_defs[GC_ACHV_COUNT] = {
     {"Science Has Its Limits", "Defeat Rudolf von Stroheim.", J, V(GC_VOUCHER_REGULAR, 1)},
     {"The Pillar Men", "Defeat Kars, Wamuu and Esidisi.", J, V(GC_VOUCHER_PLUS, 1)},
     {"Battle Tendency", "Defeat Joseph, Caesar, Kars, Wamuu, Esidisi and Stroheim.", J, V(GC_VOUCHER_PLUS, 1)},
-    {"Stardust Crusaders", "Defeat Jotaro, DIO, Polnareff, Kakyoin, Avdol, Vanilla Ice, Hol Horse, Iggy and D'Arby (at his game or in a fight).", J, V(GC_VOUCHER_PLUS, 1)},
+    {"Stardust Crusaders", "Defeat Jotaro, DIO, Polnareff, Kakyoin, Avdol, Vanilla Ice, Hol Horse, Iggy, Oingo & Boingo and D'Arby (at his game or in a fight).", J, V(GC_VOUCHER_PLUS, 1)},
     {"Diamond Is Unbreakable", "Defeat Koichi, Kira, Josuke, Rohan, Shigechi and Okuyasu.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Golden Wind", "Defeat Diavolo, Mista, Risotto, Giorno, Bruno, Abbacchio, Narancia, Ghiaccio, Prosciutto & Pesci, Trish and Cioccolata & Secco.", J, V(GC_VOUCHER_PLUS, 1)},
     {"Stone Ocean", "Defeat Jolyne, Pucci, Weather Report, Hermes, F.F. and Anasui.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Steel Ball Run", "Defeat Valentine, Gyro, Johnny, Sandman, Diego and Mountain Tim.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Five Faces", "Defeat 5 different challengers.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Ten Faces", "Defeat 10 different challengers.", J, V(GC_VOUCHER_PLUS, 1)},
-    {"Every Face", "Defeat all 49 different challengers.", J, SHINY(2)},
+    {"Every Face", "Defeat all 50 different challengers.", J, SHINY(2)},
     {"Hat Trick", "Defeat 3 challengers in one run.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Hundred Duels", "Win 100 challenger battles.", J, EGG(3)},
     {"Untouched", "Defeat a challenger without any of your Pokemon fainting.", J, V(GC_VOUCHER_PLUS, 1)},
@@ -224,6 +224,9 @@ const gc_achv_def gc_achv_defs[GC_ACHV_COUNT] = {
     {"No One Went Under", "Defeat Cioccolata & Secco without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
     /* 188: The JoJoLands Part set (lorenzo 2026-11-30: Jodio and Howler, Dragona to follow); the reward is the one of the other two-member sets */
     {"The JoJoLands", "Defeat Jodio and Howler.", J, V(GC_VOUCHER_REGULAR, 2)},
+    /* 189, 190: Oingo & Boingo (lorenzo 2026-11-29, his titles), "Defeat X" then "Flawless X" (GC_ACHV_JOJO7_FIRST) */
+    {"100% Accurate!", "Defeat Oingo & Boingo.", J, V(GC_VOUCHER_REGULAR, 1)},
+    {"Defying the Prophecy", "Defeat Oingo & Boingo without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
 };
 #undef J
 #undef RUN
@@ -247,7 +250,8 @@ static int pair_id(int jojo)
     if (jojo < GC_JOJO_OKUYASU) return GC_ACHV_JOJO3_FIRST + 2 * (jojo - GC_JOJO_GHIACCIO);
     if (jojo == GC_JOJO_OKUYASU) return GC_ACHV_JOJO4_FIRST;
     if (jojo < GC_JOJO_HOWLER) return GC_ACHV_JOJO5_FIRST + 2 * (jojo - GC_JOJO_OKUYASU - 1);
-    return GC_ACHV_JOJO6_FIRST + 2 * (jojo - GC_JOJO_HOWLER);
+    if (jojo < GC_JOJO_OINGO) return GC_ACHV_JOJO6_FIRST + 2 * (jojo - GC_JOJO_HOWLER);
+    return GC_ACHV_JOJO7_FIRST + 2 * (jojo - GC_JOJO_OINGO);
 }
 
 /* the challenger whose pair holds an id of the third or fourth batch, or -1 */
@@ -256,7 +260,8 @@ static int pair_of_id(int id)
     if (id >= GC_ACHV_JOJO3_FIRST && id < GC_ACHV_JOJO3_FIRST + 2 * (GC_JOJO_OKUYASU - GC_JOJO_GHIACCIO)) return GC_JOJO_GHIACCIO + (id - GC_ACHV_JOJO3_FIRST) / 2;
     if (id >= GC_ACHV_JOJO4_FIRST && id < GC_ACHV_JOJO4_FIRST + 2) return GC_JOJO_OKUYASU + (id - GC_ACHV_JOJO4_FIRST) / 2;
     if (id >= GC_ACHV_JOJO5_FIRST && id < GC_ACHV_JOJO5_FIRST + 2 * (GC_JOJO_HOWLER - GC_JOJO_OKUYASU - 1)) return GC_JOJO_OKUYASU + 1 + (id - GC_ACHV_JOJO5_FIRST) / 2;
-    if (id >= GC_ACHV_JOJO6_FIRST && id < GC_ACHV_JOJO6_FIRST + 2 * (GC_JOJO_COUNT - GC_JOJO_HOWLER)) return GC_JOJO_HOWLER + (id - GC_ACHV_JOJO6_FIRST) / 2;
+    if (id >= GC_ACHV_JOJO6_FIRST && id < GC_ACHV_JOJO6_FIRST + 2 * (GC_JOJO_OINGO - GC_JOJO_HOWLER)) return GC_JOJO_HOWLER + (id - GC_ACHV_JOJO6_FIRST) / 2;
+    if (id >= GC_ACHV_JOJO7_FIRST && id < GC_ACHV_JOJO7_FIRST + 2 * (GC_JOJO_COUNT - GC_JOJO_OINGO)) return GC_JOJO_OINGO + (id - GC_ACHV_JOJO7_FIRST) / 2;
     return -1;
 }
 
@@ -294,7 +299,7 @@ static const uint64_t SET_PILLAR = JB(GC_JOJO_KARS) | JB(GC_JOJO_WAMUU) | JB(GC_
 /* The Part sets hold every challenger of the Part, the second batch included (lorenzo's file groups them by Part). */
 static const uint64_t SET_P2 = SET_PILLAR | JB(GC_JOJO_JOSEPH) | JB(GC_JOJO_STROHEIM) | JB(GC_JOJO_CAESAR);
 static const uint64_t SET_P3 = JB(GC_JOJO_JOTARO) | JB(GC_JOJO_DIO) | JB(GC_JOJO_POLNAREFF) | JB(GC_JOJO_KAKYOIN) | JB(GC_JOJO_AVDOL) |
-                               JB(GC_JOJO_VANILLAICE) | JB(GC_JOJO_HOLHORSE) | JB(GC_JOJO_IGGY);
+                               JB(GC_JOJO_VANILLAICE) | JB(GC_JOJO_HOLHORSE) | JB(GC_JOJO_IGGY) | JB(GC_JOJO_OINGO);
 static const uint64_t SET_P4 = JB(GC_JOJO_KOICHI) | JB(GC_JOJO_KIRA) | JB(GC_JOJO_JOSUKE) | JB(GC_JOJO_ROHAN) | JB(GC_JOJO_SHIGECHI) | JB(GC_JOJO_OKUYASU);
 static const uint64_t SET_P5 = JB(GC_JOJO_DIAVOLO) | JB(GC_JOJO_MISTA) | JB(GC_JOJO_RISOTTO) | JB(GC_JOJO_GIORNO) | JB(GC_JOJO_BRUNO) |
                                JB(GC_JOJO_ABBACCHIO) | JB(GC_JOJO_NARANCIA) | JB(GC_JOJO_GHIACCIO) | JB(GC_JOJO_PROSCIUTTO) | JB(GC_JOJO_TRISH) | JB(GC_JOJO_CIOCCOLATA);

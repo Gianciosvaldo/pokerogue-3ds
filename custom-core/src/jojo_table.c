@@ -355,6 +355,14 @@ const cc_jojo_char cc_jojo_chars[] = {
         {3, 1, 0, 0, 0, {188, 202, 73, 182}, 0, {{0}}, 0}, /* Cioccolata: Venusaur (mega) (Thick Fat); Sludge Bomb, Giga Drain, Leech Seed, Protect */
         {770, 0, 0, 0, 0, {328, 815, 247, 659}, 1, {{"LEFTOVERS", -1, 1}}, 0}, /* Secco: Palossand (Water Compaction), Leftovers; Sand Tomb, Scorching Sands, Shadow Ball, Shore Up */
     }, 0, {0}, 1 /* a double battle: Cioccolata's members even, Secco's odd, one of each on the field */, 0},
+    {"oingoboingo", "Oingo & Boingo", "The predictions in my comic... are one hundred percent true!", 27 /* Jungle */, -1, 6, {
+        {352, 0, 0, 0, 0, {252, 389, 409, 425}, 0, {{0}}, 0}, /* Oingo: Kecleon; Fake Out, Sucker Punch, Drain Punch, Shadow Sneak */
+        {178, 0, 0, 0, 0, {248, 403, 257, 355}, 0, {{0}}, 0}, /* Boingo: Xatu; Future Sight, Air Slash, Heat Wave, Roost */
+        {571, 0, 0, 0, 0, {399, 53, 411, 417}, 0, {{0}}, 0}, /* Oingo: Zoroark; Dark Pulse, Flamethrower, Focus Blast, Nasty Plot */
+        {235, 0, 0, 0, 0, {248, 564, 575, 283}, 0, {{0}}, 0}, /* Boingo: Smeargle; Future Sight, Sticky Web, Parting Shot, Endeavor */
+        {6101, 0, 0, 0, 0, {835, 85, 521, 153}, 0, {{0}}, 0}, /* Oingo: Hisuian Electrode; Chloroblast, Thunderbolt, Volt Switch, Explosion */
+        {359, 0, 0, 0, 0, {389, 400, 583, 14}, 0, {{0}}, 0}, /* Boingo: Absol; Sucker Punch, Night Slash, Play Rough, Swords Dance */
+    }, 0, {0}, 1 /* a double battle: Oingo's members even, Boingo's odd, one of each on the field (lorenzo 2026-11-30) */, 0},
 };
 
 const unsigned cc_jojo_count = sizeof cc_jojo_chars / sizeof *cc_jojo_chars;
