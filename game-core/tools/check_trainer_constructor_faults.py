@@ -24,7 +24,7 @@ mutants=[
  ('no-form-guard',move,'if (!sp || (trainer && !(run->trainer_type >= TRAINER_TYPE_LORELEI && run->trainer_type <= TRAINER_TYPE_KIERAN) && (sp->form_change_triggers','if (!sp || (false && (sp->form_change_triggers'),
  ('omit-relearner-weight',move,'weight = c.trainer && c.p.level >= gc_mg_const.relearn_level ? gc_mg_const.relearn_move_weight : 0;','weight = 0;'),
  ('delay-common-tms',move,'if (c->p.level >= gc_mg_trainer_const.tm_level[0]) {','if (c->p.level >= gc_mg_trainer_const.tm_level[1]) {'),
- ('reverse-tm-order',move,'for (int k = 0; k < list->n; k++) {','for (int k = list->n - 1; k >= 0; k--) {'),
+ ('reverse-tm-order',move,'for (int k = 0; k < n_tms; k++) {','for (int k = n_tms - 1; k >= 0; k--) {'),
  ('lose-tm-weight',move,'(mg_ent){move, gc_mg_trainer_const.tm_weight[tier]}','(mg_ent){move, 0}'),
  ('allow-forbidden-tms',move,'sorted_has(gc_mg_tm_forbidden, gc_mg_tm_forbidden_count, move)','false'),
  ('unlimited-tm-cap',move,'nonlevel >= tm_cap && c->source_of[move] == 1','false'),
