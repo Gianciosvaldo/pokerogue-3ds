@@ -4138,6 +4138,7 @@ static void pokemon_heal_phase(pr_battle *bt, pr_engine *e, int ph)
     if (f & PR_HEAL_RESTORE_PP) {
         for (int i = 0; i < PR_N_MOVES(p); i++) PR_PP_USED(p)[i] = 0;
         pr_sync_moveset_aliases(p);
+        for (int i = 0; i < PR_N_MOVES(p); i++) pr_sync_shared_pp(p, i, true);   /* a PokemonMove of the permanent moveset that a temporary slot does not hold */
     }
     if (message) pr_queue_msg(bt, e, text);
 }
