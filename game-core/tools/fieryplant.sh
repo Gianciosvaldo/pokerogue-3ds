@@ -52,7 +52,7 @@ plant primary-storage-order 's|        if (is_fire(\&run->party\[run->party_orde
 plant primary-ability-fainted 's|        if (gc_mon_allowed(run, \&run->party\[run->party_order\[k\]\]) \&\& fire_resistant_ability(\&run->party\[run->party_order\[k\]\])) return run->party_order\[k\];|        if (fire_resistant_ability(\&run->party[run->party_order[k]])) return run->party_order[k];|'
 plant calm-always-on 's|        s->option_ok\[2\] = gc_fiery_option_ok(run);|        s->option_ok[2] = true;|' gc_mystery.c
 plant token-volcarona 's|pr_arg_key("volcaronaName", "pokemon:volcarona")|pr_arg_key("volcaronaName", "pokemon:charizard")|' gc_mystery.c
-plant token-primary-name '395s|"option3PrimaryName"|"option2PrimaryName"|' gc_mystery.c
+plant token-primary-name '/const int p = gc_fiery_primary(run);/{n;s|"option3PrimaryName"|"option2PrimaryName"|}' gc_mystery.c
 plant catch-off 's|    case GC_ME_BERRIES_ABOUND: case GC_ME_SLUMBERING_SNORLAX: case GC_ME_FIERY_FALLOUT: case GC_ME_UNCOMMON_BREED:|    case GC_ME_BERRIES_ABOUND: case GC_ME_SLUMBERING_SNORLAX: case GC_ME_UNCOMMON_BREED:|' gc_mystery.c
 plant lead-item-stream 's|    run->run.rng = pr_run_seed_offset_rng(\&run->run, run->wave \* 1000, NULL);|    (void)saved;|'
 plant lead-item-offset 's|run->wave \* 1000, NULL);|run->wave * 1000 + 512, NULL);|'

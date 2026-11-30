@@ -100,7 +100,7 @@ plant fight-me-battle "$FIGHT"'s#run->me_battle = true;#run->me_battle = false;#
 plant fight-finish "$FIGHT"'s#gc_enemy_finish_party_me(run);#gc_enemy_finish_party(run);#'
 plant fight-reward-fill "$FIGHT"'s#in->me_reward.fill = true;#in->me_reward.fill = false;#'
 plant fight-reward-active "$FIGHT"'s#in->me_reward.active = true;#in->me_reward.active = false;#'
-plant fight-reward-before "$FIGHT"'s#in->me_reward.before = false;#in->me_reward.before = true;#'
+plant fight-reward-before "$FIGHT"'s#in->me_reward.before = true;#in->me_reward.before = false;#'
 plant fight-reward-func "$FIGHT"'s#in->me_reward.func = -1;#in->me_reward.func = 0;#'
 plant fight-catch "$FIGHT"'s#run->me_catch_allowed = false;#run->me_catch_allowed = true;#'
 plant fight-nostats "$FIGHT"'s#in->me_no_stats = false;#in->me_no_stats = true;#'

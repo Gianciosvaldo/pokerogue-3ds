@@ -34,7 +34,7 @@ plant shedinja-never-ok      's/const bool shedinja_ok = tc->tera_type < 0 || tc
 plant gym-wave-100-exclusive 's/run->wave < tc->tera_min_wave/run->wave <= tc->tera_min_wave/'
 plant tera-slot-ignored      's/const int slot = tc->tera_slot\[n\];/const int slot = -1;/'
 plant type-not-given         's/if (tc->tera_type >= 0) run->enemy\[pick\].b.tera_type = tc->tera_type;/if (0) run->enemy[pick].b.tera_type = tc->tera_type;/'
-plant static-slots-dropped   's/if (tc->tera_static \& (1u << i)) out\[n++\] = (int8_t)i;/if (0) out[n++] = (int8_t)i;/'
+plant static-slots-dropped   's/if ((tc->tera_static | gc_int((gc_run \*)run)->me_tera_static) \& (1u << i)) out\[n++\] = (int8_t)i;/if ((gc_int((gc_run *)run)->me_tera_static) \& (1u << i)) out[n++] = (int8_t)i;/'
 plant pick-flag-dropped      's/if (run->enemy\[i\].tera_instant) out\[n++\] = (int8_t)i;/if (0) out[n++] = (int8_t)i;/'
 plant pick-never-first       's/pr_rng_integer_in_range(&run->run.rng, 0, ni - 1)/pr_rng_integer_in_range(\&run->run.rng, 1, ni - 1)/'
 plant single-candidate-draws 's/idx\[ni == 1 ? 0 : pr_rng_integer_in_range/idx[0 ? 0 : pr_rng_integer_in_range/'

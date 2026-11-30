@@ -93,7 +93,7 @@ plant player-fled-missing 's/^    gc_ev_msg(run, "battle:playerFled", 1, gc_m_mo
 plant watching-missing 's/^    gc_ev_msg(run, NS ":safari.watching", 1, gc_m_mon(run, "pokemonName", 1, 0));/    (void)0;/'
 plant catch-not-queued 's/^    gc_rq_unshift(run, gc_rp(RP_CATCH, 0, 0, 3));/    (void)0;/'
 plant catch-wrong-ball 's/in->thrown_ball = POKEBALL_TYPE_POKEBALL;/in->thrown_ball = POKEBALL_TYPE_GREAT_BALL;/'
-plant caught-text-missing 's/^    if (p->c == 3) gc_ev_msg(run, "battle:pokemonCaught", 1, gc_m_mon_name(run, "pokemonName", 1, p->a));/    (void)0;/' gc_catch.c
+plant caught-text-missing 's/^    if (p->c == 3) gc_ev_msg(run, added ? "battle:pokemonCaught" : "battle:pokemonCaughtButChallenge", 1, gc_m_mon_name(run, "pokemonName", 1, p->a));/    (void)0;/' gc_catch.c
 plant leave-without-shop 's/^    gc_me_leave_with_heal_shop(run);/    (void)0;/'
 plant minigame-never-ends 's/^    gc_int(run)->safari.active = false;/    (void)0;/'
 plant no-way-out 's/if (in->safari.remaining <= 0) {/if (in->safari.remaining < 0) {/'

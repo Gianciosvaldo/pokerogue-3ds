@@ -96,7 +96,7 @@ plant reward-tier "$REW"'s#gc_system_gift_egg_source(run->sys, EGG_SOURCE_EVENT,
 plant outro-epic 's#p->c == EGG_EPIC ? "mysteryEncounters/aTrainersTest:eggTypes.epic" : "mysteryEncounters/aTrainersTest:eggTypes.rare"#p->c == EGG_EPIC ? "mysteryEncounters/aTrainersTest:eggTypes.rare" : "mysteryEncounters/aTrainersTest:eggTypes.epic"#'
 plant outro-name 's#snprintf(name, sizeof name, "trainerNames:%s", gc_trtest_key(p->b));#snprintf(name, sizeof name, "trainerNames:%s", gc_trtest_key(0));#'
 plant hook-victory 's#^        gc_trtest_victory(run);#        (void)0;#' gc_phases.c
-plant hook-reward 's#gc_trtest_reward(run); }#}#' gc_phases.c
+plant hook-reward 's#gc_trtest_reward(run); gc_weird_reward(run); }#gc_weird_reward(run); }#' gc_phases.c
 plant stand-in 's#^        gc_trtest_execute(run, option);#        end_mystery_encounter_leave(run);#' gc_mystery.c
 plant pokeball 's#m->pokeball = (uint8_t)g->pokeball;#m->pokeball = 0;#' gc_mon.c
 

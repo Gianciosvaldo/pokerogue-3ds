@@ -95,7 +95,7 @@ plant form-rand-range       's/op->a - 1 + op->b); break;/op->a + op->b); break;
 plant move-rand-no-roll     's/(n == 1 ? 0 : pr_rng_integer_in_range(rng, 0, n - 1))/0/' run-core:evil_team.c
 plant move-slot-shifted     's/case PR_EOP_MOVE: out->moveset\[op->a\] = op->b; break;/case PR_EOP_MOVE: out->moveset[(op->a + 1) % 4] = op->b; break;/' run-core:evil_team.c
 plant moveset-array-reversed 's/out->moveset\[k\] = pr_evil_op_items\[op->a + k\];/out->moveset[3 - k] = pr_evil_op_items[op->a + k];/' run-core:evil_team.c
-plant pending-never-set     's/out->evil_pending = true;/out->evil_pending = false;/' run-core:evil_team.c
+plant pending-never-set     '0,/out->evil_pending = true;/ s/out->evil_pending = true;/out->evil_pending = false;/' run-core:evil_team.c
 plant finish-ambient-rng    's/out->evil_pending ? \&out->evil_rng : \&run->rng/\&run->rng/' run-core:pokemongen.c
 plant regen-skipped         's/if (ctx->post_regen \&\& ctx->post_regen(ctx->post_regen_user, out, rng) < 0) return -1;/;/' run-core:evil_team.c
 plant ctor-rng-ambient      's/pr_rng \*rng = g->evil_pending ? \&g->evil_rng : \&r->rng;/pr_rng *rng = \&r->rng;/'
@@ -134,7 +134,7 @@ plant tera-ignored          's/c.will_tera = trainer \&\& will_tera;/c.will_tera
 plant tera-blast-untyped    's/if (move == MOVE_ID_TERA_BLAST) return c->p.tera_type;/if (move == MOVE_ID_TERA_BLAST) return type;/' $M
 plant tera-existing-types   's/const uint32_t existing = existing_damage_types(c, true);/const uint32_t existing = existing_damage_types(c, false);/' $M
 plant keldeo-declined        's/if (!sp || (trainer \&\& !(run->trainer_type >= TRAINER_TYPE_LORELEI \&\& run->trainer_type <= TRAINER_TYPE_KIERAN) \&\& (sp->form_change_triggers/if (!sp || (trainer \&\& (sp->form_change_triggers/' $M
-plant regen-boss-declined   's/ || (m->b.is_boss \&\& !stats_of) || m->b.passive_flag/ || m->b.is_boss || m->b.passive_flag/' $M
+plant regen-boss-declined   's/ || (m->b.is_boss \&\& !stats_of \&\& !run->me_battle) || m->b.passive_flag/ || (m->b.is_boss \&\& !run->me_battle) || m->b.passive_flag/' $M
 # Single Generation (SingleGenerationChallenge.applyFixedBattle): these need a DIFF_SINGLE_GEN=1 trace, evil and DIFF_MODE=gym cat together
 # (EVIL_PLANT_FROM=sg-off runs these alone). Not planted (equivalent): single_gen()'s mode check (a Classic run's value is 0), the value range
 # check (game-core refuses a value above 9), the grunt-only test of the double roll (no admin or boss config has a double variant: measured on pr_trainers).
