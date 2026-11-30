@@ -70,6 +70,8 @@ typedef struct {
     uint8_t n_more_biomes;      /* 0..CC_JOJO_MAX_MORE_BIOMES: the character is dealt in these biomes too (a biome of -1 has none) */
     int16_t more_biomes[CC_JOJO_MAX_MORE_BIOMES];
     uint8_t doubles;            /* 1: a double battle, the members sent out in pairs (Prosciutto & Pesci, lorenzo 2026-11-22); 0: a single one */
+    uint8_t weather;            /* a WeatherType set right before the fight, for the whole fight, the weather before it put back after (Howler's fog,
+                                   lorenzo 2026-11-30); 0 = the arena's own */
 } cc_jojo_char;
 
 /* Whether character `c` is dealt in `biome` (its `biome` or one of its more_biomes; never for a biome below 0). */

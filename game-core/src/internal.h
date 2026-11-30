@@ -142,6 +142,8 @@ typedef struct {
     const gc_event_source *events;     /* timed events (gc/events.h): the app's source of the effects open now (not saved, the app installs it again after a load) */
     char custom_trainer_name[48];      /* a team's plain-text trainer name (not saved: gc_custom_set_trainer_name after a load) */
     bool custom_team_on;               /* the battle's party came from a team: enemy_items gives its members the team's items */
+    /* a team's fight weather (gc_custom_team.weather): the arena's weather before it, put back at the next wave's arena. Saved (gc_save.c "fight_weather") */
+    struct { bool pending; uint8_t weather; int16_t turns_left, max_duration; } fight_weather;
     gc_custom_team custom_team;
     bool custom_offering, custom_offer_reset, custom_offer_new_biome;
     uint16_t enemy_start_species[6];   /* the enemy party's species and forms when the battle began (gc_custom_actor.start_*); not saved */
@@ -428,6 +430,7 @@ bool gc_trainer_is_double(const gc_run *run);
 void gc_trainer_names(gc_run *run);               /* run->trainer_names for the current trainer */
 void gc_ev_trainer_dialogue(gc_run *run, int kind);   /* GC_EV_DIALOGUE for the current trainer (0 before the fight, 1 after it is won) */
 bool gc_is_new_biome(const gc_run *run, int wave);   /* isNewBiome for the battle of `wave` */
+void gc_arena_fight_weather(gc_run *run, int weather);   /* a team's weather for its fight (gc_custom_team.weather); the arena's is put back after */
 int gc_roll_biome_weather(gc_run *run);            /* Arena.setBiomeWeather's pick (consumes the run RNG) */
 int gc_roll_biome_terrain(gc_run *run);            /* Arena.setBiomeTerrain's pick */
 void gc_arena_reset_effects(gc_run *run);          /* Arena.resetArenaEffects: weather and terrain */

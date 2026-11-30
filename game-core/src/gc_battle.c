@@ -153,12 +153,39 @@ void gc_arena_reset_effects(gc_run *run)
     if (bt->terrain != TERRAIN_NONE && bt->terrain_turns_left != 0) arena_set_terrain(run, TERRAIN_NONE);
 }
 
+/* A team's weather for its fight (gc_custom_team.weather, Howler's fog): set with no turn limit after the arena's own weather, the arena's
+ * weather kept to be put back at the next wave's arena (gc_arena_new_battle) */
+void gc_arena_fight_weather(gc_run *run, int weather)
+{
+    gc_internal *in = gc_int(run);
+    pr_battle *bt = &run->bt;
+    if (weather <= WEATHER_TYPE_NONE || weather > WEATHER_TYPE_STRONG_WINDS) return;
+    if (!in->fight_weather.pending) {
+        in->fight_weather.pending = true;
+        in->fight_weather.weather = bt->weather;
+        in->fight_weather.turns_left = bt->weather_turns_left;
+        in->fight_weather.max_duration = bt->weather_max_duration;
+    }
+    arena_set_weather(run, weather);
+}
+
 /* newBattle's resetArenaEffects when the arena is reset, then EncounterPhase's trySetWeatherIfNewBiome and
  * trySetTerrainIfNewBiome (the first wave, a new biome, every wave of a mode with random biomes), weather first.
  * They roll on the run's RNG before resetSeed(), so the rest of the wave's rolls are not moved by them */
 void gc_arena_new_battle(gc_run *run, bool reset, bool roll)
 {
     if (reset) gc_arena_reset_effects(run);
+    /* a team's fight weather is over: the arena gets back the weather it had before it, whatever the fight left (a move's weather has just
+     * been reset), before a new biome rolls its own */
+    gc_internal *in = gc_int(run);
+    if (in->fight_weather.pending) {
+        in->fight_weather.pending = false;
+        arena_set_weather(run, in->fight_weather.weather);
+        if (run->bt.weather == in->fight_weather.weather) {
+            run->bt.weather_turns_left = in->fight_weather.turns_left;
+            run->bt.weather_max_duration = in->fight_weather.max_duration;
+        }
+    }
     if (roll) {
         arena_set_weather(run, gc_roll_biome_weather(run));
         arena_set_terrain(run, gc_roll_biome_terrain(run));
