@@ -347,6 +347,14 @@ const cc_jojo_char cc_jojo_chars[] = {
         {792, 0, 0, 1, 0, {714, 585, 347, 236}, 1, {{"MULTI_LENS", -1, 1}}, 0}, /* Lunala (Shadow Shield), shiny (tier 1, assumed), Multi Lens; Moongeist Beam, Moonblast, Calm Mind, Moonlight */
         {334, 1, 0, 1, 0, {304, 53, 538, 355}, 1, {{"LEFTOVERS", -1, 1}}, 0}, /* Altaria (mega) (Pixilate), shiny (tier 1, assumed), Leftovers; Hyper Voice, Flamethrower, Cotton Guard, Roost */
     }, 0, {0}, 0, 6 /* Fog for the whole fight (lorenzo 2026-11-30) */},
+    {"cioccolatasecco", "Cioccolata & Secco", "Oooh!! Good good good!! That's an excellent recording, Secco!", 3 /* Tall Grass */, -1, 6, {
+        {591, 0, 2, 0, 0, {147, 476, 676, 188}, 1, {{"LEFTOVERS", -1, 1}}, 0}, /* Cioccolata: Amoonguss (Regenerator), Leftovers; Spore, Rage Powder, Pollen Puff, Sludge Bomb */
+        {537, 0, 2, 0, 0, {330, 414, 196, 182}, 1, {{"BERRY", 0, 1}}, 0}, /* Secco: Seismitoad (Water Absorb), Sitrus Berry; Muddy Water, Earth Power, Icy Wind, Protect */
+        {579, 0, 1, 0, 0, {356, 94, 412, 105}, 1, {{"SOUL_DEW", -1, 1}}, 16 /* Modest */}, /* Cioccolata: Reuniclus (Magic Guard), Soul Dew, Modest; Gravity, Psychic, Energy Ball, Recover */
+        {530, 0, 2, 0, 0, {667, 350, 442, 182}, 1, {{"FOCUS_BAND", -1, 1}}, 0}, /* Secco: Excadrill (Mold Breaker), Focus Band; High Horsepower, Rock Blast, Iron Head, Protect */
+        {3, 1, 0, 0, 0, {188, 202, 73, 182}, 0, {{0}}, 0}, /* Cioccolata: Venusaur (mega) (Thick Fat); Sludge Bomb, Giga Drain, Leech Seed, Protect */
+        {770, 0, 0, 0, 0, {328, 815, 247, 659}, 1, {{"LEFTOVERS", -1, 1}}, 0}, /* Secco: Palossand (Water Compaction), Leftovers; Sand Tomb, Scorching Sands, Shadow Ball, Shore Up */
+    }, 0, {0}, 1 /* a double battle: Cioccolata's members even, Secco's odd, one of each on the field */, 0},
 };
 
 const unsigned cc_jojo_count = sizeof cc_jojo_chars / sizeof *cc_jojo_chars;

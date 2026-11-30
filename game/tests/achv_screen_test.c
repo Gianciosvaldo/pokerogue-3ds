@@ -455,18 +455,19 @@ int main(void) {
 
   /* ---- the Part sets show their Part's logo (lorenzo, 2026-11-29): images/achv/part<n>, one picture in the middle of the window ---- */
   {
-    int seen[9] = {0}, n_sets = 0;
+    int seen[10] = {0}, n_sets = 0;
     for (int id = -2; id < GC_ACHV_COUNT + 2; id++) {
       const int p = achv_set_part(id);
       if (!p) continue;
       n_sets++;
-      CHECK(p >= 1 && p <= 8 && !seen[p], "achievement %d shows the logo of Part %d, which no other one shows", id, p);
-      if (p >= 1 && p <= 8) seen[p] = 1;
+      CHECK(p >= 1 && p <= 9 && !seen[p], "achievement %d shows the logo of Part %d, which no other one shows", id, p);
+      if (p >= 1 && p <= 9) seen[p] = 1;
       CHECK(id >= 0 && id < GC_ACHV_COUNT && gc_achv_section(pos_of_id(id)) == GC_SECTION_PART1 + p - 1, "achievement %d is in the section of Part %d", id, p);
       CHECK(gc_achv_character(id) < 0 && gc_achv_members(id) == 0, "achievement %d is a set about no one character", id);
     }
-    CHECK(n_sets == 8 && achv_set_part(17) == 0 && achv_set_part(GC_ACHV_PHANTOM_BLOOD) == 1 && achv_set_part(18) == 2 && achv_set_part(GC_ACHV_JOJOLION) == 8,
-          "eight Part sets: Phantom Blood is Part 1, Battle Tendency 2, JoJolion 8; the Pillar Men show their members, not a logo");
+    CHECK(n_sets == 9 && achv_set_part(17) == 0 && achv_set_part(GC_ACHV_PHANTOM_BLOOD) == 1 && achv_set_part(18) == 2 && achv_set_part(GC_ACHV_JOJOLION) == 8 &&
+          achv_set_part(GC_ACHV_JOJOLANDS) == 9,
+          "nine Part sets: Phantom Blood is Part 1, Battle Tendency 2, JoJolion 8, The JoJoLands 9; the Pillar Men show their members, not a logo");
     g_all_exist = true;
     for (int id = 0; id < GC_ACHV_COUNT; id++) {
       const int p = achv_set_part(id);

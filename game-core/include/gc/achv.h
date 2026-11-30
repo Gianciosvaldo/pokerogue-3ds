@@ -35,9 +35,9 @@ typedef struct {
     uint8_t arg, n;
 } gc_achv_def;
 
-#define GC_ACHV_COUNT 186   /* 0..99 as first made, the 17 "Defeat X" of the second batch, Twenty Faces, the 34 "Flawless X", D'Arby's two, then the third
+#define GC_ACHV_COUNT 189   /* 0..99 as first made, the 17 "Defeat X" of the second batch, Twenty Faces, the 34 "Flawless X", D'Arby's two, then the third
                               * batch's "Defeat X" and "Flawless X" in pairs, Jobin's two, the fourth batch's pairs, the JoJolion set, the fifth batch's
-                              * pairs (169..182), the Phantom Blood set, Howler's pair (184, 185) (ids stay under 192,
+                              * pairs (169..182), the Phantom Blood set, Howler's pair (184, 185), Cioccolata & Secco's (186, 187), The JoJoLands set (188) (ids stay under 192,
                               * where upstream's own start) */
 #define GC_ACHV_TWENTY_FACES 117
 #define GC_ACHV_DARBY 152   /* beating D'Arby the Gambler (Standard or All-In: a won hand or a caught cheat) */
@@ -46,6 +46,7 @@ typedef struct {
 #define GC_ACHV_JOBIN_PUNISH 165   /* beating his team after he caught you cheating */
 #define GC_ACHV_JOJOLION 168       /* the JoJolion Part set: Tooru, Josuke "Gappy" Higashikata and Jobin (lorenzo 2026-11-23) */
 #define GC_ACHV_PHANTOM_BLOOD 183  /* the Phantom Blood Part set: Jonathan and Speedwagon (lorenzo 2026-11-29) */
+#define GC_ACHV_JOJOLANDS 188      /* The JoJoLands Part set: Jodio and Howler (lorenzo 2026-11-30; Dragona joins it when she is ported) */
 extern const gc_achv_def gc_achv_defs[GC_ACHV_COUNT];
 
 /* The JoJo challengers' bit order: custom-core's cc_jojo_chars. */
@@ -61,7 +62,7 @@ enum { GC_JOJO_KARS, GC_JOJO_GYRO, GC_JOJO_DIAVOLO, GC_JOJO_KIRA, GC_JOJO_PUCCI,
        /* the fifth batch (lorenzo 2026-11-29) */
        GC_JOJO_HERMES, GC_JOJO_SPEEDWAGON, GC_JOJO_FF, GC_JOJO_NARCISO, GC_JOJO_MOUNTAINTIM, GC_JOJO_TRISH, GC_JOJO_GAPPY,
        /* the sixth (lorenzo 2026-11-30) */
-       GC_JOJO_HOWLER, GC_JOJO_COUNT };
+       GC_JOJO_HOWLER, GC_JOJO_CIOCCOLATA, GC_JOJO_COUNT };
 
 /* The achievement of beating one challenger ("Defeat X"): ids 0..16 for the first 17 (the table index), then GC_ACHV_JOJO2_FIRST + (index - 17)
  * for the second batch, because the ids of the others (the sets, the runs, ...) were taken before it existed and a profile keeps them by id;
@@ -74,7 +75,7 @@ enum { GC_JOJO_KARS, GC_JOJO_GYRO, GC_JOJO_DIAVOLO, GC_JOJO_KIRA, GC_JOJO_PUCCI,
 /* The challengers after Okuyasu take their pairs from here, one id per achievement, in table order: 168 is the JoJolion set (a Part set holds ids
  * of its own, not a character's), so the next pair starts at 169 and not at 168. */
 #define GC_ACHV_JOJO5_FIRST 169
-/* The challengers from Howler on take their pairs from here: 183 is the Phantom Blood set, so Howler's pair is 184, 185. */
+/* The challengers from Howler on take their pairs from here: 183 is the Phantom Blood set, so Howler's pair is 184, 185, Cioccolata & Secco's 186, 187. */
 #define GC_ACHV_JOJO6_FIRST 184
 int gc_achv_jojo_id(int jojo);
 

@@ -69,8 +69,8 @@ static const char* character_file(int id, bool* battle_first)
   return j >= 0 && (unsigned)j < cc_jojo_count ? cc_jojo_chars[j].id : NULL;
 }
 
-/* the Part (1..8) whose logo a Part set shows (lorenzo 2026-11-29), or 0: Phantom Blood, Battle Tendency, Stardust Crusaders, Diamond Is Unbreakable,
- * Golden Wind, Stone Ocean, Steel Ball Run, JoJolion; the Pillar Men show their members instead */
+/* the Part (1..9) whose logo a Part set shows (lorenzo 2026-11-29), or 0: Phantom Blood, Battle Tendency, Stardust Crusaders, Diamond Is Unbreakable,
+ * Golden Wind, Stone Ocean, Steel Ball Run, JoJolion, The JoJoLands (2026-11-30; images/achv/part9, his logo to come: none is shown until it is on the card); the Pillar Men show their members instead */
 int achv_set_part(int id)
 {
   switch (id) {
@@ -82,6 +82,7 @@ int achv_set_part(int id)
   case 22: return 6;
   case 23: return 7;
   case GC_ACHV_JOJOLION: return 8;
+  case GC_ACHV_JOJOLANDS: return 9;
   default: return 0;
   }
 }

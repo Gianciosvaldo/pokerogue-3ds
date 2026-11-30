@@ -24,7 +24,7 @@ static const struct { uint64_t seed; int seq; int want[12]; uint64_t state; } GO
     {0x0ULL, 4, {19, -1, 30, 33, -1, -1, -1, 28, -1, -1, -1, -1}, 0X2DC6E5E736F71B91ULL},
     {0x0ULL, 5, {34, -1, -1, -1, 10, 24, -1, -1, -1, -1, -1, 41}, 0XB4E8FF0139CD2B3DULL},
     {0x0ULL, 6, {40, -1, 42, 43, -1, -1, -1, 41, -1, -1, -1, -1}, 0XF157F27438622367ULL},
-    {0x0ULL, 7, {47, -1, -1, -1, -1, 24, -1, -1, -1, -1, -1, -1}, 0X6164AAEEBEC3C6AAULL},
+    {0x0ULL, 7, {47, -1, -1, 24, -1, 36, -1, -1, -1, -1, -1, -1}, 0X3C0B181B3CA33AE9ULL},
     {0x1ULL, 0, {-1, -1, -1, 3, 9, -1, 27, -1, -1, -1, -1, -1}, 0X8F8F6C2DB7AC9F7BULL},
     {0x1ULL, 1, {-1, -1, -1, 6, 38, -1, -1, -1, -1, -1, -1, -1}, 0X9DD39E61BD58BED3ULL},
     {0x1ULL, 2, {-1, -1, -1, 27, 1, -1, 22, -1, -1, -1, -1, -1}, 0X8F8F6C2DB7AC9F7BULL},
@@ -32,7 +32,7 @@ static const struct { uint64_t seed; int seq; int want[12]; uint64_t state; } GO
     {0x1ULL, 4, {-1, -1, -1, 33, 23, -1, 21, -1, -1, -1, -1, -1}, 0X8F8F6C2DB7AC9F7BULL},
     {0x1ULL, 5, {-1, -1, -1, 24, 10, -1, 26, -1, -1, -1, -1, -1}, 0X8F8F6C2DB7AC9F7BULL},
     {0x1ULL, 6, {-1, -1, -1, 43, 44, -1, 46, -1, -1, -1, -1, -1}, 0XF157F27438622366ULL},
-    {0x1ULL, 7, {-1, -1, -1, -1, 47, 24, -1, -1, -1, -1, -1, -1}, 0X9DD39E61BD58BED3ULL},
+    {0x1ULL, 7, {-1, -1, -1, 24, 47, -1, 48, -1, -1, -1, -1, -1}, 0X787A0B8E3B383312ULL},
     {0x12d687ULL, 0, {-1, 2, 22, -1, 9, -1, -1, -1, -1, -1, 17, 20}, 0X2DC6E5E737054E16ULL},
     {0x12d687ULL, 1, {-1, 38, 6, -1, -1, -1, -1, -1, -1, -1, -1, -1}, 0X6164AAEEBED1F92FULL},
     {0x12d687ULL, 2, {-1, 28, 1, -1, 22, -1, -1, -1, -1, 27, -1, -1}, 0XF157F274387055ECULL},
@@ -40,7 +40,7 @@ static const struct { uint64_t seed; int seq; int want[12]; uint64_t state; } GO
     {0x12d687ULL, 4, {-1, 29, 30, -1, 23, -1, -1, -1, -1, 22, 27, 28}, 0X6A35D95A359A4640ULL},
     {0x12d687ULL, 5, {-1, 34, -1, 36, -1, 24, -1, -1, -1, -1, -1, -1}, 0XB4E8FF0139DB5DC2ULL},
     {0x12d687ULL, 6, {-1, 41, 42, -1, 44, -1, -1, -1, -1, -1, 40, 46}, 0X2DC6E5E737054E16ULL},
-    {0x12d687ULL, 7, {-1, -1, 47, 36, -1, -1, -1, -1, -1, -1, -1, -1}, 0XFF9C24A83E1C7544ULL},
+    {0x12d687ULL, 7, {-1, 48, 47, -1, -1, 24, -1, -1, -1, -1, -1, -1}, 0X3C0B181B3CB16D6EULL},
     {0xdeadbeefcafef00dULL, 0, {28, 2, -1, -1, -1, 35, -1, -1, -1, -1, 17, 13}, 0X785A90387D596B9CULL},
     {0xdeadbeefcafef00dULL, 1, {38, 6, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}, 0XDC0DB8685DB9AA0ULL},
     {0xdeadbeefcafef00dULL, 2, {28, 27, -1, -1, -1, 1, -1, -1, -1, 22, -1, -1}, 0X3BEB9CC57EC47372ULL},
@@ -48,7 +48,7 @@ static const struct { uint64_t seed; int seq; int want[12]; uint64_t state; } GO
     {0xdeadbeefcafef00dULL, 4, {19, 29, -1, -1, -1, 24, -1, -1, -1, 22, 28, -1}, 0X169209F1FCA3E7B1ULL},
     {0xdeadbeefcafef00dULL, 5, {34, -1, -1, 36, -1, -1, -1, -1, -1, 37, -1, -1}, 0X61452F9900E4FF33ULL},
     {0xdeadbeefcafef00dULL, 6, {40, 41, -1, -1, -1, 45, -1, -1, -1, 42, -1, 46}, 0X785A90387D596B9CULL},
-    {0xdeadbeefcafef00dULL, 7, {47, -1, -1, 36, -1, -1, -1, -1, -1, -1, -1, -1}, 0XABF85540052616B5ULL},
+    {0xdeadbeefcafef00dULL, 7, {47, 48, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}, 0X4A2FCEF9847092CAULL},
 };
 static const struct { uint64_t seed; int want[12]; uint64_t state; } GOLDEN_SMALL[] = {
     {0, {1, -1, 0, 2, -1, -1, -1, -1, -1, -1, -1, -1}, 0XDA4291D4BBEDB6FEULL},
@@ -61,14 +61,14 @@ static const struct { uint64_t seed; int want[12]; uint64_t state; } GOLDEN_SMAL
     {7, {2, 1, -1, -1, -1, -1, 0, -1, -1, -1, -1, -1}, 0XB4E8FF0139CD2B42ULL},
 };
 
-#define POOL_N 30
-static const int POOL[POOL_N] = {14, 4, 9, 29, 7, 5, 10, 19, 1, 30, 24, 20, 13, 41, 18, 23, 26, 2, 21, 8, 15, 31, 22, 17, 6, 11, 12, 28, 16, 40};   /* the biomes some character is in */
-#define N_CHARS 48
+#define POOL_N 31
+static const int POOL[POOL_N] = {14, 4, 9, 29, 7, 5, 10, 19, 1, 30, 24, 20, 13, 41, 18, 23, 26, 2, 21, 8, 15, 31, 22, 17, 6, 11, 12, 28, 16, 40, 3};   /* the biomes some character is in */
+#define N_CHARS 49
 static const int BIOME_OF[N_CHARS] = {-1, 14, 4, 9, 29, 7, 5, 10, 19, 1, 30, -1, -1, 24, 20, 13, 41,
                                       20, 29, 18, 24, 23, 14, 21, 8, 19, 30, 14, 14, 23, 26, 1, 41, 2,
                                       15, 30, 8, 22, 5, 25,
                                       17, 22, 6, 11, 12, 28, 16,
-                                      40};
+                                      40, 3};
 
 static int same(const cc_jojo_state *a, const cc_jojo_state *b) { return a->rng_state == b->rng_state && a->used == b->used && a->fights == b->fights; }
 
@@ -116,11 +116,11 @@ static void test_table(void)
             }
         }
     }
-    CHECK_EQ(pool, 45u);       /* the Pillar Men are not in a biome pool */
+    CHECK_EQ(pool, 46u);       /* the Pillar Men are not in a biome pool */
     CHECK_EQ(passive, 3u);     /* Pucci, DIO and Kars */
-    CHECK_EQ(members, 233u);   /* Koichi lost Arcanine (lorenzo 2026-11-22); Tooru's six; Okuyasu's six; the fifth batch's 31 (4+4+4+5+4+5+5); Howler's five */
+    CHECK_EQ(members, 239u);   /* Koichi lost Arcanine (lorenzo 2026-11-22); Tooru's six; Okuyasu's six; the fifth batch's 31 (4+4+4+5+4+5+5); Howler's five; Cioccolata & Secco's six */
     CHECK_EQ(more, 1u);        /* Ghiaccio's Snowy Forest */
-    CHECK_EQ(doubles, 1u);     /* Prosciutto & Pesci */
+    CHECK_EQ(doubles, 2u);     /* Prosciutto & Pesci, Cioccolata & Secco */
     CHECK_EQ(weather, 1u);     /* Howler's fog */
     CHECK_EQ(cc_jojo_chars[47].weather, 6);   /* WeatherType FOG (lorenzo 2026-11-30) */
     const int gh = cc_jojo_find("ghiaccio"), pp = cc_jojo_find("prosciutto");
@@ -134,16 +134,20 @@ static void test_table(void)
     CHECK_EQ(cc_jojo_find("hermes"), 40);
     CHECK_EQ(cc_jojo_find("gappy"), 46);
     CHECK_EQ(cc_jojo_find("howler"), 47);
-    {   /* natures (lorenzo 2026-11-29): only Speedwagon's Obstagoon names one, Adamant (Nature 3, stored + 1); every other member keeps the ordinary one */
+    CHECK_EQ(cc_jojo_find("cioccolatasecco"), 48);
+    CHECK_EQ(cc_jojo_chars[48].doubles, 1);
+    {   /* natures (lorenzo 2026-11-29, 2026-11-30): Speedwagon's Obstagoon is Adamant (Nature 3, stored + 1), Cioccolata's Reuniclus Modest (Nature 15);
+         * every other member keeps the ordinary one */
         unsigned named = 0;
         for (unsigned i = 0; i < cc_jojo_count; i++)
             for (unsigned m = 0; m < cc_jojo_chars[i].n_members; m++) {
                 CHECK(cc_jojo_chars[i].member[m].nature <= 25);
                 named += cc_jojo_chars[i].member[m].nature != 0;
             }
-        CHECK_EQ(named, 1u);
+        CHECK_EQ(named, 2u);
         const int sw = cc_jojo_find("speedwagon");
         CHECK(sw >= 0 && cc_jojo_chars[sw].member[2].species == 862 && cc_jojo_chars[sw].member[2].nature == 4);
+        CHECK(cc_jojo_chars[48].member[2].species == 579 && cc_jojo_chars[48].member[2].nature == 16);
     }
     CHECK_EQ(cc_jojo_find("jonathan"), 37);
     if (gh >= 0) {
@@ -234,7 +238,7 @@ static void test_rules(void)
         total += dealt;
         if (dealt > 2) runs_over_two++;
     }
-    /* with 60 eligible waves over the 20 pool biomes a run deals about 15 characters (an independent Python copy of this loop on tools/golden_jojo.py's roll: 15.18 with the 23 pool biomes of the third batch, 16.02 (64094 in all) with the 29 of the fifth, 16.16 (64654 in all, stride 7) with Howler's Island); the old cap of 2 is gone */
+    /* with 60 eligible waves over the 20 pool biomes a run deals about 15 characters (an independent Python copy of this loop on tools/golden_jojo.py's roll: 15.18 with the 23 pool biomes of the third batch, 16.02 (64094 in all) with the 29 of the fifth, 16.16 (64654 in all, stride 7) with Howler's Island, 16.20 (64786) with Cioccolata & Secco's Tall Grass); the old cap of 2 is gone */
     CHECK(runs_over_two > 3950);
     CHECK(total > 4000ul * 15 && total < 4000ul * 17);
 
@@ -253,9 +257,8 @@ static void test_rules(void)
     before = s;
     CHECK_EQ(cc_jojo_roll(&s, 0), CC_JOJO_NONE);        /* Town: no character */
     CHECK_EQ(cc_jojo_roll(&s, 27), CC_JOJO_NONE);       /* Jungle: nobody (Space was empty until Okuyasu, Mountain and Badlands until Narciso and
-                                                           Mountain Tim, Island until Howler; the Pillar Men are in no pool) */
+                                                           Mountain Tim, Island until Howler, Tall Grass until Cioccolata & Secco; the Pillar Men are in no pool) */
     CHECK_EQ(cc_jojo_roll(&s, 0), CC_JOJO_NONE);        /* Town: nobody */
-    CHECK_EQ(cc_jojo_roll(&s, 3), CC_JOJO_NONE);        /* Tall Grass: nobody */
     CHECK_EQ(cc_jojo_roll(&s, -1), CC_JOJO_NONE);
     CHECK(same(&s, &before));
     s.used = 3u << 5;                                    /* two characters dealt already: others still can be */
