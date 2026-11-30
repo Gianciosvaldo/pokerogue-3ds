@@ -310,6 +310,9 @@ int gc_species_level_moves(int species, int form, gc_learn_row *out, int cap);  
 /* ChallengeType.LEVEL_UP_MOVESET: the Moveset Randomizer's value (0 off) and the run seed its rolls use, kept for the learnset readers (gc_challenge_sync) */
 void gc_moveset_randomizer_set(int value, const pr_seedstr *seed);
 int gc_moveset_randomizer_value(void);
+/* PokemonSpecies.getLevelMoves() (form 0, the Moveset Randomizer applied) has any of moves[0..n): what the trainer species filters of Baker, Doctor, Firebreather, Musician and Parasol
+ * Lady ask (run-core's pr_trainer_move_filters); a species' answer is kept while the value and seed stand */
+bool gc_level_moves_have_any(int species, const uint16_t *moves, int n);
 const uint16_t *gc_moveset_randomizer_moves(int *count);   /* validMoveIds */
 int gc_moveset_randomizer_tms(int species, int count, uint16_t *out);   /* applyPlayer/EnemyTMCompatibility: the first `count` of the shuffled global TM list */
 bool gc_me_randomize_moveset(gc_mon *m);   /* applyMysteryEncounterMovesetModify: a config moveSet's four moves, replaced (false = randomizer off)  */

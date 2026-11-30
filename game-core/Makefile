@@ -819,6 +819,13 @@ $(BUILD)/challenge_me_moveset_test: tests/challenge_me_moveset_test.c $(BUILD)/l
 	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -lm -o $@
 .PHONY: challenge-me-moveset-host
 all: $(BUILD)/challenge_me_moveset_test
+test: trainer-level-moves-host
+trainer-level-moves-host: $(BUILD)/trainer_level_moves_test
+	$(BUILD)/trainer_level_moves_test
+$(BUILD)/trainer_level_moves_test: tests/trainer_level_moves_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -lm -o $@
+.PHONY: trainer-level-moves-host
+all: $(BUILD)/trainer_level_moves_test
 
 all: $(BUILD)/classic_win_host_test
 test: classic-win-host

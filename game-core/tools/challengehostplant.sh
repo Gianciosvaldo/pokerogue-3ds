@@ -107,5 +107,14 @@ plant can-learn-no-level-moves gc_learnset.c 's/for (int i = 0; i < n; i++) if (
 plant can-learn-no-tms gc_learnset.c 's/^    if (tm_compatible(m, move)) return true;$/    if (0) return true;/'
 plant can-learn-no-egg-moves gc_learnset.c 's/for (int i = 0; i < ne; i++) if (egg\[i\] == move) return true;/for (int i = 0; i < ne; i++) if (0 \&\& egg[i] == move) return true;/'
 plant can-learn-level-moves-from-level-1 gc_learnset.c 's/const int n = gc_level_moves(m, m->b.level, false, false, false, rows, 64);/const int n = gc_level_moves(m, 1, false, false, false, rows, 64);/'
+# the trainer species filters that read level moves (tests/trainer_level_moves_test.c): the reader's kept answers, the callback game-core gives run-core, run-core's copy of it
+plant trainer-moves-wrong-bit gc_learnset.c 's/if (lm_rows\[i\].move == pr_trainer_move_filter_moves\[j\]) v |= (uint16_t)(1u << j);/if (lm_rows[i].move == pr_trainer_move_filter_moves[j]) v |= (uint16_t)(1u << 0);/' trainer_level_moves_test
+plant trainer-moves-kept-across-seeds gc_learnset.c 's/^    if (!same) memset(lm_mask, 0, sizeof lm_mask);$/    if (0) memset(lm_mask, 0, sizeof lm_mask);/' trainer_level_moves_test
+plant trainer-moves-seed-compared-by-length gc_learnset.c 's/for (size_t i = 0; same \&\& i < next.len \&\& i < sizeof next.u/for (size_t i = 0; same \&\& i < next.len \/ 64 \&\& i < sizeof next.u/' trainer_level_moves_test
+plant trainer-moves-first-move-only gc_learnset.c 's/for (int k = 0; tracked \&\& k < n; k++) {/for (int k = 0; tracked \&\& k < 1; k++) {/' trainer_level_moves_test
+plant trainer-moves-untracked-no-rows gc_learnset.c 's/^            if (lm_rows\[i\].move == moves\[k\]) return true;$/            if (lm_rows[i].move == moves[k]) return false;/' trainer_level_moves_test
+plant trainer-moves-no-rows-read gc_learnset.c 's/int n = gc_species_level_moves(sp->id, 0, lm_rows, ROWS_MAX);/int n = gc_species_level_moves(sp->id, 0, lm_rows, 0);/' trainer_level_moves_test
+plant trainer-moves-callback-not-given gc_encounter.c 's/^    tc.level_moves_have = trainer_level_moves_have;$/    tc.level_moves_have = NULL;/' trainer_level_moves_test
+plant trainer-moves-callback-dropped-in-run-core run-core/src/trainerparty.c 's/^    sc.level_moves_have = ctx->level_moves_have;$/    sc.level_moves_have = NULL;/' trainer_level_moves_test
 echo "challenge host plants: $total run, $fails not caught"
 [ "$fails" = 0 ]

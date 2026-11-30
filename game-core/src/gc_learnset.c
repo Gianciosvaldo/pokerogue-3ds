@@ -24,10 +24,22 @@ static const char *form_key(const pr_species *sp, int form)
  * save's load): one run at a time, which is how the app and the host tests play. */
 static struct { int value; pr_seedstr seed; } rnd_ctx;
 
+/* gc_level_moves_have_any's answers, per species (an index of pr_species_table): bit j = the species' level moves have pr_trainer_move_filter_moves[j], LM_KNOWN once read.
+ * They depend on the value and the seed only, so a change of either empties them (gc_challenge_sync sets the same ones again at every sync). */
+#define LM_KNOWN 0x8000u
+static uint16_t lm_mask[PR_SPECIES_COUNT];
+static row lm_rows[ROWS_MAX];   /* the rows of one species while gc_level_moves_have_any reads them (one buffer, the two readers never overlap) */
+
 void gc_moveset_randomizer_set(int value, const pr_seedstr *seed)
 {
+    pr_seedstr next;
+    memset(&next, 0, sizeof next);
+    if (seed) next = *seed;
+    bool same = value == rnd_ctx.value && next.len == rnd_ctx.seed.len;
+    for (size_t i = 0; same && i < next.len && i < sizeof next.u / sizeof next.u[0]; i++) same = next.u[i] == rnd_ctx.seed.u[i];
+    if (!same) memset(lm_mask, 0, sizeof lm_mask);
     rnd_ctx.value = value;
-    if (seed) rnd_ctx.seed = *seed; else memset(&rnd_ctx.seed, 0, sizeof rnd_ctx.seed);
+    rnd_ctx.seed = next;
 }
 
 int gc_moveset_randomizer_value(void) { return rnd_ctx.value; }
@@ -95,6 +107,40 @@ int gc_species_level_moves(int species, int form, row *out, int cap)
     }
     return n;
 }
+/* the moves of pr_trainer_move_filter_moves the species' level moves have, as a mask (one read of its rows, kept) */
+static uint16_t tracked_moves_learned(const pr_species *sp)
+{
+    uint16_t *mask = &lm_mask[sp - pr_species_table];
+    if (*mask & LM_KNOWN) return *mask;
+    int n = gc_species_level_moves(sp->id, 0, lm_rows, ROWS_MAX);
+    if (n < 0) n = 0;
+    uint16_t v = LM_KNOWN;
+    for (int i = 0; i < n; i++)
+        for (int j = 0; j < pr_trainer_move_filter_move_count; j++)
+            if (lm_rows[i].move == pr_trainer_move_filter_moves[j]) v |= (uint16_t)(1u << j);
+    return *mask = v;
+}
+
+bool gc_level_moves_have_any(int species, const uint16_t *moves, int n)
+{
+    const pr_species *sp = gc_species(species);
+    if (!sp || n <= 0) return false;
+    uint16_t want = 0;
+    bool tracked = pr_trainer_move_filter_move_count <= 15;
+    for (int k = 0; tracked && k < n; k++) {
+        int j = 0;
+        while (j < pr_trainer_move_filter_move_count && pr_trainer_move_filter_moves[j] != moves[k]) j++;
+        if (j == pr_trainer_move_filter_move_count) tracked = false; else want |= (uint16_t)(1u << j);
+    }
+    if (tracked) return (tracked_moves_learned(sp) & want) != 0;
+    /* a move no filter lists: read the rows */
+    const int total = gc_species_level_moves(species, 0, lm_rows, ROWS_MAX);
+    for (int i = 0; i < total; i++)
+        for (int k = 0; k < n; k++)
+            if (lm_rows[i].move == moves[k]) return true;
+    return false;
+}
+
 int gc_starter_moves(const gc_system *sys, int species, int form, uint16_t *out, int cap)
 {
     const pr_species *sp=gc_species(species);
