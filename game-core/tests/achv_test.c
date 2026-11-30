@@ -52,7 +52,15 @@ int main(void)
                GC_ACHV_JOJO5_FIRST == 169 && GC_ACHV_PHANTOM_BLOOD == GC_ACHV_JOJO5_FIRST + 2 * (GC_JOJO_HOWLER - GC_JOJO_OKUYASU - 1) &&
                GC_ACHV_JOJO6_FIRST == GC_ACHV_PHANTOM_BLOOD + 1 && GC_ACHV_JOJOLANDS == GC_ACHV_JOJO6_FIRST + 2 * (GC_JOJO_COUNT - GC_JOJO_HOWLER) &&
                GC_ACHV_COUNT == GC_ACHV_JOJOLANDS + 1);
-        assert(GC_ACHV_COUNT <= 192);   /* upstream's own achievements use 192 and up in achievement_flags */
+        assert(GC_ACHV_COUNT <= GC_ACHV_MAX && GC_ACHV_MAX == 432);
+        /* the slots: ours below 192 are their own, upstream's 192..271 are never ours, ours from 192 on follow them up to the last of 512 */
+        assert(gc_achv_slot(0) == 0 && gc_achv_slot(191) == 191 && gc_achv_slot(192) == 272 && gc_achv_slot(GC_ACHV_MAX - 1) == 511);
+        for (int id = 0; id < GC_ACHV_MAX; id++) {
+            const int s = gc_achv_slot(id);
+            assert(s >= 0 && s < 512 && !(s >= GC_ACHV_UPSTREAM_FIRST && s < GC_ACHV_UPSTREAM_FIRST + GC_ACHV_UPSTREAM_SLOTS));
+            assert(id == 0 || s > gc_achv_slot(id - 1));
+        }
+        assert(GC_ACHV_UPSTREAM_SLOTS >= 76 && GC_ACHV_CLASSIC_VICTORY == GC_ACHV_UPSTREAM_FIRST);
         assert(gc_achv_jojo_id(-1) == -1 && gc_achv_jojo_id(GC_JOJO_COUNT) == -1);
         for (int j = 0; j < GC_JOJO_COUNT; j++) {
             const int id = gc_achv_jojo_id(j);
@@ -516,6 +524,39 @@ int main(void)
         assert(!memcmp(&loaded.achv, &S.achv, sizeof S.achv));
         assert(gc_achv_unlocked(&loaded, GC_JOJO_DIO) && gc_achv_unlocked(&loaded, GC_JOJO_KARS));
         assert(loaded.voucher_counts[0] == S.voucher_counts[0]);
+    }
+
+    /* the upper half of achievement_flags (slots 256..511): saved in a section of its own only once one is set, and loaded back; a profile without it
+     * (every profile before it) loads with none, and upstream's own flags (192..) and ours are kept apart */
+    {
+        static uint8_t buf[4 << 20];
+        static gc_system loaded;
+        const char *why = NULL;
+        fresh();
+        S.achievement_flags[GC_ACHV_CLASSIC_VICTORY] = 1;
+        S.achievement_flags[191] = 1;
+        S.achievement_flags[255] = 1;
+        size_t low = gc_system_save(&S, buf, sizeof buf);
+        S.achievement_flags[255] = 0;
+        assert(low > 0 && gc_system_save(&S, buf, sizeof buf) == low);   /* the section names are hashed: its absence shows in the size */
+        gc_system_init_defaults(&loaded);
+        memset(loaded.achievement_flags + 256, 1, 256);   /* whatever was there before the load is replaced */
+        assert(gc_system_load(&loaded, buf, low, &why));
+        for (int s = 256; s < 512; s++) assert(loaded.achievement_flags[s] == 0);
+        assert(loaded.achievement_flags[GC_ACHV_CLASSIC_VICTORY] && loaded.achievement_flags[191]);
+        S.achievement_flags[256] = 1;
+        S.achievement_flags[gc_achv_slot(GC_ACHV_MAX - 1)] = 1;
+        S.achievement_flags[300] = 1;
+        size_t high = gc_system_save(&S, buf, sizeof buf);
+        assert(high >= low + 256);
+        gc_system_init_defaults(&loaded);
+        assert(gc_system_load(&loaded, buf, high, &why));
+        assert(!memcmp(loaded.achievement_flags, S.achievement_flags, sizeof S.achievement_flags));
+        assert(loaded.achievement_flags[511] && loaded.achievement_flags[256] && loaded.achievement_flags[300] && !loaded.achievement_flags[299]);
+        /* an achievement of ours past 191 would read its own slot, never upstream's: with upstream's 192 set, a high id reads unlocked only from its slot */
+        fresh();
+        memset(S.achievement_flags + GC_ACHV_UPSTREAM_FIRST, 1, GC_ACHV_UPSTREAM_SLOTS);
+        for (int id = 0; id < GC_ACHV_COUNT; id++) assert(!gc_achv_unlocked(&S, id));
     }
 
     /* group B, the runs: Classic win counts (game-core counts them in stats.classic_wins), each with its reward */

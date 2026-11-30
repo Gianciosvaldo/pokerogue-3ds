@@ -2,7 +2,7 @@
  * gc_achv: the custom achievements (no upstream equivalent; custom content, tested by spec tests, never called upstream parity).
  *
  * A list of achievements with a reward each, from one Egg Voucher up to a legendary egg or an egg with a guaranteed tier-3 shiny. Their ids are
- * 0..GC_ACHV_COUNT-1 and index `achievement_flags` of the system data (upstream's own achievements use 192 and up). What they count is in
+ * 0..GC_ACHV_COUNT-1, kept in `achievement_flags` of the system data at gc_achv_slot(id) (upstream's own achievements use 192 and up). What they count is in
  * `gc_system.achv`; the app reports events (gc_achv_jojo_won...), then asks gc_achv_evaluate for the achievements that are now met: each is
  * unlocked once and its reward goes to the profile in the same call. A reward that cannot be given yet (the egg list is full) leaves its
  * achievement locked, and a later evaluate gives it.
@@ -37,8 +37,16 @@ typedef struct {
 
 #define GC_ACHV_COUNT 189   /* 0..99 as first made, the 17 "Defeat X" of the second batch, Twenty Faces, the 34 "Flawless X", D'Arby's two, then the third
                               * batch's "Defeat X" and "Flawless X" in pairs, Jobin's two, the fourth batch's pairs, the JoJolion set, the fifth batch's
-                              * pairs (169..182), the Phantom Blood set, Howler's pair (184, 185), Cioccolata & Secco's (186, 187), The JoJoLands set (188) (ids stay under 192,
-                              * where upstream's own start) */
+                              * pairs (169..182), the Phantom Blood set, Howler's pair (184, 185), Cioccolata & Secco's (186, 187), The JoJoLands set (188).
+                              * Ids are contiguous; where each is kept in achievement_flags is gc_achv_slot(id) */
+/* The slot of achievement `id` in gc_system.achievement_flags. Ids 0..191 are their own slots, as they always were. Upstream's own achievements take
+ * the slots from 192 (seven ported, 76 upstream): GC_ACHV_UPSTREAM_SLOTS of them are kept for those, so our ids from 192 on are kept after them.
+ * A profile keeps the flags by slot, so neither a slot nor an id ever moves. */
+#define GC_ACHV_UPSTREAM_FIRST 192
+#define GC_ACHV_UPSTREAM_SLOTS 80
+#define GC_ACHV_MAX (512 - GC_ACHV_UPSTREAM_SLOTS)   /* the most achievements of ours that fit: ids 0..431 */
+static inline int gc_achv_slot(int id) { return id < GC_ACHV_UPSTREAM_FIRST ? id : id + GC_ACHV_UPSTREAM_SLOTS; }
+typedef char gc_achv_count_fits[GC_ACHV_COUNT <= GC_ACHV_MAX ? 1 : -1];
 #define GC_ACHV_TWENTY_FACES 117
 #define GC_ACHV_DARBY 152   /* beating D'Arby the Gambler (Standard or All-In: a won hand or a caught cheat) */
 #define GC_ACHV_DARBY_REMATCH 153   /* beating D'Arby's rematch, the battle for the sealed souls (lorenzo 2026-11-18) */
@@ -161,7 +169,7 @@ bool gc_achv_unlocked(const gc_system *sys, int id);
 #define GC_ACHV_MAX_NEW 32
 typedef struct {
     int n;
-    uint8_t id[GC_ACHV_MAX_NEW];
+    uint16_t id[GC_ACHV_MAX_NEW];
 } gc_achv_new;
 
 /* Unlocks every achievement that is met and whose reward could be given, and gives the rewards. `seed_text` (any text) and `now_ms` make a
