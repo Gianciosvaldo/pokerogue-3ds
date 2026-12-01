@@ -864,6 +864,18 @@ void bv_play(const bv_event* ev, int n, void (*on_done)(void*), void* arg) {
         W.centred = e->a != 0;
         if (W.centred) n_centre_events++; else n_centre_back_events++;
         break;
+      case BEV_HEAVEN:
+        /* Pucci's stand (custom, Bizarre): 1 C-Moon at his first faint, 2 Made in Heaven at his second */
+        if (e->a != 1 && e->a != 2) BAD("Made in Heaven stage %d", e->a);
+        break;
+      case BEV_WORLD:
+        /* DIO's stand (custom, Bizarre): 1 time stops, 0 it moves again (2, a frozen Pokemon, is a message by then) */
+        if (e->a != 0 && e->a != 1) BAD("The World value %d", e->a);
+        break;
+      case BEV_PERFECT:
+        /* Kars's Perfect Being (custom, Bizarre): 1 he becomes it, 2 a physical move flows aside, 3 a special one is halved */
+        if (e->a < 1 || e->a > 3) BAD("Perfect Being value %d", e->a);
+        break;
       case BEV_OVER_HEAVEN:
         /* DIO Over Heaven's second faint (custom, Bizarre wave 195): a foe of a single scene */
         if (e->battler != 2 && e->battler != 3) BAD("Over Heaven names battler %d", e->battler);

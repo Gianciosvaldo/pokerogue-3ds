@@ -1186,6 +1186,11 @@ mut(JT, "}, 0, {0}, 0, 2 /* Rain for the whole fight (lorenzo 2026-12-01) */, NU
 mut(JT, "I can stabilize in the air.\", 9 /* Lake */", "I can stabilize in the air.\", 4 /* Lake */", "Blackmore moves out of the Lake")
 mut(JT, "{818, 0, 2, 0, 0, {745, 58, 403, 240}", "{818, 0, 0, 0, 0, {745, 58, 403, 240}", "Inteleon loses Sniper")
 mut(JT, '{{"ATTACK_TYPE_BOOSTER", 7, 1}, {"REVIVER_SEED", -1, 1}}', '{{"ATTACK_TYPE_BOOSTER", 10, 1}, {"REVIVER_SEED", -1, 1}}', "Absol's Spell Tag becomes Mystic Water")
+# Tarkus & Bruford (lorenzo's spec 2026-12-01): a double battle in the Graveyard
+mut(JT, "}, 0, {0}, 1 /* a double battle: Tarkus's members even, Bruford's odd (lorenzo 2026-12-01) */, 0, NULL},", "}, 0, {0}, 0 /* a double battle: Tarkus's members even, Bruford's odd (lorenzo 2026-12-01) */, 0, NULL},", "Tarkus & Bruford fight a single battle")
+mut(JT, "to fight this man!\", 19 /* Graveyard */", "to fight this man!\", 9 /* Graveyard */", "Tarkus & Bruford move to the Lake")
+mut(JT, '{68, 1, 0, 0, 0, {263, 444, 469, 418}', '{68, 0, 0, 0, 0, {263, 444, 469, 418}', "Machamp is not G-Max")
+mut(JT, '"Lord Dio...$There is no greater', '"Lord Dio... There is no greater', "the line loses its page break (one 97-byte page)")
 
 # ---------------------------------------------------------------- tevents.c and tevents_table.c (the timed events)
 TE, TH, TT = "src/tevents.c", "include/cc/tevents.h", "src/tevents_table.c"

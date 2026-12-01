@@ -63,12 +63,12 @@ static const struct { uint64_t seed; int want[12]; uint64_t state; } GOLDEN_SMAL
 
 #define POOL_N 32
 static const int POOL[POOL_N] = {14, 4, 9, 29, 7, 5, 10, 19, 1, 30, 24, 20, 13, 41, 18, 23, 26, 2, 21, 8, 15, 31, 22, 17, 6, 11, 12, 28, 16, 40, 3, 27};   /* the biomes some character is in */
-#define N_CHARS 52
+#define N_CHARS 53
 static const int BIOME_OF[N_CHARS] = {-1, 14, 4, 9, 29, 7, 5, 10, 19, 1, 30, -1, -1, 24, 20, 13, 41,
                                       20, 29, 18, 24, 23, 14, 21, 8, 19, 30, 14, 14, 23, 26, 1, 41, 2,
                                       15, 30, 8, 22, 5, 25,
                                       17, 22, 6, 11, 12, 28, 16,
-                                      40, 3, 27, -1, 9};   /* ... DIO Over Heaven: never dealt in a biome (wave 195); Blackmore: the Lake */
+                                      40, 3, 27, -1, 9, 19};   /* ... DIO Over Heaven: never dealt in a biome (wave 195); Blackmore: the Lake; Tarkus & Bruford: the Graveyard */
 
 static int same(const cc_jojo_state *a, const cc_jojo_state *b) { return a->rng_state == b->rng_state && a->used == b->used && a->fights == b->fights; }
 
@@ -79,7 +79,17 @@ static void test_table(void)
     for (unsigned i = 0; i < cc_jojo_count && i < N_CHARS; i++) {
         const cc_jojo_char *c = &cc_jojo_chars[i];
         CHECK(c->id && c->id[0] && c->name && c->name[0] && c->line && c->line[0]);
-        CHECK(strlen(c->line) <= 96);   /* the dialogue box pages the text; the longest line is Weather Report's, 91 bytes, as lorenzo wrote it */
+        {   /* each page of the line ('$' starts a new one: the battle's dialogue box shows them one after another, A between) fits the box's two lines:
+             * at most 96 bytes, none empty (the longest single page is Weather Report's, 91 bytes, as lorenzo wrote it) */
+            const char *p = c->line;
+            for (;;) {
+                const char *d = strchr(p, '$');
+                const size_t n = d ? (size_t)(d - p) : strlen(p);
+                CHECK(n > 0 && n <= 96);
+                if (!d) break;
+                p = d + 1;
+            }
+        }
         CHECK_EQ(c->biome, BIOME_OF[i]);
         CHECK(c->n_members >= 1 && c->n_members <= CC_JOJO_MAX_MEMBERS);
         if (c->biome >= 0) pool++;
@@ -119,11 +129,11 @@ static void test_table(void)
             }
         }
     }
-    CHECK_EQ(pool, 48u);       /* the Pillar Men are not in a biome pool */
+    CHECK_EQ(pool, 49u);       /* the Pillar Men are not in a biome pool */
     CHECK_EQ(passive, 4u);     /* Pucci, DIO, Kars and DIO Over Heaven */
-    CHECK_EQ(members, 255u);   /* Koichi lost Arcanine (lorenzo 2026-11-22); Tooru's six; Okuyasu's six; the fifth batch's 31 (4+4+4+5+4+5+5); Howler's five; Cioccolata & Secco's six; Oingo & Boingo's six; DIO Over Heaven's six; Blackmore's four */
+    CHECK_EQ(members, 259u);   /* Koichi lost Arcanine (lorenzo 2026-11-22); Tooru's six; Okuyasu's six; the fifth batch's 31 (4+4+4+5+4+5+5); Howler's five; Cioccolata & Secco's six; Oingo & Boingo's six; DIO Over Heaven's six; Blackmore's four; Tarkus & Bruford's four */
     CHECK_EQ(more, 1u);        /* Ghiaccio's Snowy Forest */
-    CHECK_EQ(doubles, 3u);     /* Prosciutto & Pesci, Cioccolata & Secco, Oingo & Boingo */
+    CHECK_EQ(doubles, 4u);     /* Prosciutto & Pesci, Cioccolata & Secco, Oingo & Boingo, Tarkus & Bruford */
     CHECK_EQ(weather, 2u);     /* Howler's fog, Blackmore's rain */
     CHECK_EQ(cc_jojo_chars[47].weather, 6);   /* WeatherType FOG (lorenzo 2026-11-30) */
     {   /* Blackmore (lorenzo 2026-12-01): the Lake, rain for his fight (WeatherType RAIN), no shinies; Inteleon (Sniper), Sneasler (Poison Touch),
@@ -142,6 +152,24 @@ static void test_table(void)
             CHECK(!strcmp(m->items[0].key, item[i][0]) && !strcmp(m->items[1].key, item[i][1]));
         }
         CHECK(c->member[0].items[1].arg == 10 && c->member[1].items[1].arg == 1 && c->member[2].items[0].arg == 7 && c->member[3].items[1].arg == 10);   /* Mystic Water, Lum Berry, Spell Tag, Mystic Water */
+    }
+    {   /* Tarkus & Bruford (lorenzo 2026-12-01): a double battle in the Graveyard, Tarkus's members even and Bruford's odd: G-Max Machamp (Guts, Facade and
+         * a Flame Orb), Aegislash, Zamazenta and Zacian (both uncrowned); the line is two pages, "Lord Dio..." first; no shinies */
+        const int t = cc_jojo_find("tarkusbruford");
+        CHECK_EQ(t, 52);
+        const cc_jojo_char *c = &cc_jojo_chars[t];
+        CHECK(c->biome == 19 && c->doubles == 1 && c->weather == 0 && c->passive == -1 && c->n_members == 4 && !c->line2);
+        CHECK(!strcmp(c->name, "Tarkus & Bruford"));
+        CHECK(!strcmp(c->line, "Lord Dio...$There is no greater honor than your giving us life and allowing us to fight this man!"));
+        static const int sp[4] = {68, 681, 889, 888}, form[4] = {1, 0, 0, 0}, n_items[4] = {3, 2, 2, 3}, move0[4] = {263, 588, 334, 583};
+        for (int i = 0; i < 4; i++) {
+            const cc_jojo_member *m = &c->member[i];
+            CHECK(m->species == sp[i] && m->form == form[i] && m->ability_slot == 0 && !m->shiny && !m->nature && !m->shields && m->n_items == n_items[i] && m->moves[0] == move0[i]);
+        }
+        CHECK(!strcmp(c->member[0].items[0].key, "SHELL_BELL") && c->member[0].items[0].stack == 2 && !strcmp(c->member[0].items[2].key, "FLAME_ORB"));
+        CHECK(c->member[0].items[1].arg == 0 && c->member[3].items[2].arg == 1);   /* Sitrus Berry, Lum Berry */
+        CHECK(c->member[1].items[0].arg == 8 && c->member[1].items[0].stack == 2 && c->member[1].items[1].arg == 7);   /* Metal Coat x2, Spell Tag */
+        CHECK(c->member[2].items[1].arg == 1 && c->member[3].items[1].arg == 17);   /* Black Belt, Fairy Feather */
     }
     const int gh = cc_jojo_find("ghiaccio"), pp = cc_jojo_find("prosciutto");
     CHECK_EQ(gh, 34);
