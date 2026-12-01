@@ -1,4 +1,5 @@
-/* The Egg List screen (see egglist_screen.h). Geometry is upstream's (a 320 x 180 canvas, like the bottom screen). */
+/* The Egg List screen (see egglist_screen.h). Geometry is upstream's (a 320 x 180 canvas, centred on the bottom screen); the rest of the 320 x 240 is the
+ * screen's own colour, with the title above the canvas and the buttons below it. */
 #include "egglist_screen.h"
 
 #include <stdio.h>
@@ -12,6 +13,8 @@
 
 #define CANVAS_W 320
 #define CANVAS_H 180
+#define CANVAS_Y 30 /* UI_BOTTOM_CANVAS: the canvas starts this far down the bottom screen; the bands above and below it are drawn in the screen's colour */
+#define BG_COLOR RR_RGBA(0x00, 0x68, 0x60, 255)
 #define ICON_X0 113 /* the icon container's position */
 #define ICON_Y0 5
 #define CELL 18
@@ -82,7 +85,7 @@ static bool el_touch(ui_screen* s, float x, float y) {
   if (S.left) return true;
   if (y >= HINT_Y - 8) return hint_at(TS_INSTRUCTIONS_TEXT, HINT_X, HINTS, 2, x) == 0 ? el_input(s, BTN_CANCEL) : false;
   if (S.n <= 0) return false;
-  const float gx = x - (float)ICON_X0, gy = y - (float)ICON_Y0;
+  const float gx = x - (float)ICON_X0, gy = y - (float)CANVAS_Y - (float)ICON_Y0;
   if (gx < 0 || gy < 0) return false;
   const int col = (int)(gx / CELL), row = (int)(gy / CELL);
   if (col >= EGL_COLS || row >= EGL_ROWS) return false;
@@ -106,47 +109,65 @@ static void draw_scroll_bar(void) {
   rr_rect(SCROLL_X + 1, SCROLL_Y + y + body_h, SCROLL_W - 2, bottom_h, RR_RGBA(0x70, 0x70, 0x70, 255));
 }
 
-static void draw_bottom(void) {
-  rr_rect(0, 0, CANVAS_W, CANVAS_H, RR_RGBA(0x00, 0x68, 0x60, 255));
+/* the canvas: upstream's layout (the egg under the cursor on the left, the grid of icons on the right) */
+static void draw_canvas(void) {
+  rr_rect(0, 0, CANVAS_W, CANVAS_H, BG_COLOR);
   img_draw("images/ui/egg_list_bg", NULL, 0, 0, 0, 0);
   if (S.n <= 0) {
     char msg[160];
     i18n_t(msg, sizeof msg, "menuUiHandler:noEggs", NULL);
     ui_window(1, 70, 318, 44, WIN_NORMAL);
     text_draw(TS_WINDOW, 12, 78, msg, NULL);
-  } else {
-    egm_details d;
-    egm_describe(&S.eggs[S.L.detail], &S.T, species_name, NULL, S.args.tz_offset ? S.args.tz_offset(S.eggs[S.L.detail].timestamp_ms) : 0, &d);
-    ui_window(1, 85, 106, 22, WIN_NORMAL);
-    ui_window(1, 102, 106, 50, WIN_NORMAL);
-    ui_window(1, 147, 106, 32, WIN_NORMAL);
-    ui_window(107, 1, 212, 178, WIN_NORMAL);
-    char frame[16];
-    snprintf(frame, sizeof frame, "egg_%s", d.key);
-    img_draw("images/egg/egg", frame, 54, 37, 0.5f, 0.5f);
-    text_draw(TS_SUMMARY, 8, 68, d.name, NULL);
-    text_draw(TS_EGG_LIST, 8, 91, d.date, NULL);
-    text_opts o = text_defaults();
-    o.wrap_w = WRAP_W;
-    text_draw(TS_EGG_LIST, 8, 108, d.waves, &o);
-    text_draw(TS_EGG_LIST, 8, 152, d.type, &o);
-    /* the icons: upstream's sprites at scale 0.5, the one under the cursor bobbing between 0 and -2 every 200 ms (PokemonIconAnimHelper, ACTIVE) */
-    const int bob = ((int)(ui_now() / 200.0f)) & 1;
-    for (int i = 0; i < egl_cell_count(&S.L); i++) {
-      const int e = egl_cell_egg(&S.L, i);
-      if (e < 0) continue;
-      char key[8];
-      egm_key(&S.eggs[e], key, sizeof key);
-      const rr_frame* f = img_frame("images/egg/egg_icons", key);
-      if (!f) continue;
-      rr_draw_opts ro = RR_DEFAULT_OPTS;
-      ro.scale_x = ro.scale_y = 0.5f;
-      rr_draw(f, (float)(ICON_X0 + (i % EGL_COLS) * CELL - 2), (float)(ICON_Y0 + (i / EGL_COLS) * CELL + 2 - (i == S.L.cursor && bob ? 2 : 0)), &ro);
-    }
-    const int c = S.L.cursor;
-    if (c >= 0) img_draw("images/ui/select_cursor", NULL, (float)(ICON_X0 + 1 + (c % EGL_COLS) * CELL - 2), (float)(ICON_Y0 + (c / EGL_COLS) * CELL + 2), 0, 0);
-    draw_scroll_bar();
+    return;
   }
+  egm_details d;
+  egm_describe(&S.eggs[S.L.detail], &S.T, species_name, NULL, S.args.tz_offset ? S.args.tz_offset(S.eggs[S.L.detail].timestamp_ms) : 0, &d);
+  ui_window(1, 85, 106, 22, WIN_NORMAL);
+  ui_window(1, 102, 106, 50, WIN_NORMAL);
+  ui_window(1, 147, 106, 32, WIN_NORMAL);
+  ui_window(107, 1, 212, 178, WIN_NORMAL);
+  char frame[16];
+  snprintf(frame, sizeof frame, "egg_%s", d.key);
+  img_draw("images/egg/egg", frame, 54, 37, 0.5f, 0.5f);
+  text_draw(TS_SUMMARY, 8, 68, d.name, NULL);
+  text_draw(TS_EGG_LIST, 8, 91, d.date, NULL);
+  text_opts o = text_defaults();
+  o.wrap_w = WRAP_W;
+  text_draw(TS_EGG_LIST, 8, 108, d.waves, &o);
+  text_draw(TS_EGG_LIST, 8, 152, d.type, &o);
+  /* the icons: upstream's sprites at scale 0.5, the one under the cursor bobbing between 0 and -2 every 200 ms (PokemonIconAnimHelper, ACTIVE) */
+  const int bob = ((int)(ui_now() / 200.0f)) & 1;
+  for (int i = 0; i < egl_cell_count(&S.L); i++) {
+    const int e = egl_cell_egg(&S.L, i);
+    if (e < 0) continue;
+    char key[8];
+    egm_key(&S.eggs[e], key, sizeof key);
+    const rr_frame* f = img_frame("images/egg/egg_icons", key);
+    if (!f) continue;
+    rr_draw_opts ro = RR_DEFAULT_OPTS;
+    ro.scale_x = ro.scale_y = 0.5f;
+    rr_draw(f, (float)(ICON_X0 + (i % EGL_COLS) * CELL - 2), (float)(ICON_Y0 + (i / EGL_COLS) * CELL + 2 - (i == S.L.cursor && bob ? 2 : 0)), &ro);
+  }
+  const int c = S.L.cursor;
+  if (c >= 0) img_draw("images/ui/select_cursor", NULL, (float)(ICON_X0 + 1 + (c % EGL_COLS) * CELL - 2), (float)(ICON_Y0 + (c / EGL_COLS) * CELL + 2), 0, 0);
+  draw_scroll_bar();
+}
+
+static void draw_bottom(void) {
+  rr_rect(0, 0, 320, 240, BG_COLOR); /* the whole screen: no black band round the canvas */
+  /* the band above the canvas: the title and how many eggs there are */
+  {
+    char t[24];
+    ui_window(1, 1, 318, 24, WIN_NORMAL);
+    text_draw(TS_WINDOW, 10, 5, "Egg List", NULL);
+    snprintf(t, sizeof t, "%d/%d", S.n, GC_MAX_EGGS);
+    text_opts o = text_defaults();
+    o.origin_x = 1.0f;
+    text_draw(TS_WINDOW, 310, 5, t, &o);
+  }
+  if (ui_space(UI_BOTTOM_CANVAS)) draw_canvas();
+  if (!ui_space(UI_PHYS_BOTTOM)) return;
+  /* the band below it: the buttons */
   for (int i = 0; i < 2; i++) text_draw(TS_INSTRUCTIONS_TEXT, hint_x(TS_INSTRUCTIONS_TEXT, HINT_X, HINTS, i), HINT_Y, HINTS[i], NULL);
 }
 
@@ -157,7 +178,6 @@ static void el_draw(ui_screen* s, rr_screen which) {
     return;
   }
   if (!ui_space(UI_PHYS_BOTTOM)) return;
-  rr_rect(0, 0, 320, 240, RR_RGBA(0x10, 0x10, 0x18, 255));
   draw_bottom();
 }
 

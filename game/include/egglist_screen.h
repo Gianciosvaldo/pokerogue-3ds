@@ -1,7 +1,7 @@
 /*
  * egglist_screen: upstream's Egg List (src/ui/handlers/egg-list-ui-handler.ts), from the title's "Egg List" entry.
  *
- * The bottom screen is upstream's layout: a grid of 9 rows by 11 columns of egg icons (the tier's colour, or the Manaphy egg) on the right, the
+ * The bottom screen is upstream's layout (320 x 180, centred on the 320 x 240 screen, the title above it and the buttons below): a grid of 9 rows by 11 columns of egg icons (the tier's colour, or the Manaphy egg) on the right, the
  * egg under the cursor on the left (its picture, "Egg (Common)", the date it was obtained, how close it is to hatching, and where it came from);
  * D-pad moves the cursor (wrapping at the edges, scrolling a row at a time past nine rows), B leaves. With no eggs, upstream does not open the
  * list but says "You are not hatching any Eggs at the moment!": this screen shows that message and B leaves. The top screen has only the background.
