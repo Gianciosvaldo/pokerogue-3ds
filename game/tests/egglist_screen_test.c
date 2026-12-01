@@ -5,7 +5,8 @@
  * Checks: the panel for the egg under the cursor (picture, name, date in the given time zone, hatch message and type line, at upstream's x and y and
  * with the 90 px wrap), the icons (one per egg, upstream's cells and scale, the tier's frame, the Manaphy one), the cursor and the bob of the icon
  * under it, D-pad moves with the sound only when something moved, scrolling past nine rows with the scroll bar (only over 99 eggs), a tap on an
- * icon, the empty list's message, the eggs are copied, B leaves once, the hint and nothing on the top screen. Exit 1 on a failed check. */
+ * icon, the empty list's message, the eggs are copied, B leaves once, the hint and nothing on the top screen; the bottom screen is filled over its
+ * whole 320 x 240 (no black band), the canvas is centred on it (30 px down) with the title above and the buttons below. Exit 1 on a failed check. */
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -34,7 +35,7 @@ static int checks, failed;
 /* ------------------------------------------------------------------ fakes */
 
 typedef struct {
-  float x, y, wrap_w;
+  float x, y, wrap_w, oy; /* oy: the origin in force when it was drawn (0: physical pixels, 30: the centred canvas) */
   int screen, style;
   char text[200];
 } drawn_t;
@@ -44,7 +45,7 @@ static int n_drawn, g_which;
 
 typedef struct {
   char key[48], frame[24];
-  float x, y, scale;
+  float x, y, scale, oy;
   int screen;
 } image_t;
 #define IMAGES_MAX 256
@@ -53,7 +54,12 @@ static int n_images;
 
 static ui_screen* g_top;
 static int n_select, n_exit, n_rects, n_nine;
-static float g_now;
+static float g_now, g_oy;
+typedef struct { float x, y, w, h, oy; } rect_t;
+static rect_t g_rects[16];
+static float g_nine_oy;
+static int n_windows;
+static rect_t g_windows[16];
 
 void ui_set(ui_screen* s) { g_top = s; }
 void ui_play_select(void) { n_select++; }
@@ -61,16 +67,24 @@ void ui_play_error(void) {}
 float ui_now(void) { return g_now; }
 bool ui_space(ui_space_id sp) {
   const bool top = sp == UI_FIELD || sp == UI_FIELD_UI || sp == UI_TOP_CANVAS || sp == UI_TOP_CANVAS_UI || sp == UI_PHYS_TOP;
-  return top == (g_which == 0);
+  if (top != (g_which == 0)) return false;
+  g_oy = sp == UI_BOTTOM_CANVAS ? 30.0f : 0.0f; /* ui_space moves the origin: the centred canvas is 30 px down, the physical spaces are not moved */
+  return true;
 }
 const rr_draw_opts RR_DEFAULT_OPTS = {0, 0, 1, 1, 0, 0};
 void rr_rect(float x, float y, float w, float h, rr_color c) {
-  (void)x, (void)y, (void)w, (void)h, (void)c;
-  if (g_which == 1) n_rects++;
+  (void)c;
+  if (g_which == 1) {
+    if (n_rects < 16) g_rects[n_rects] = (rect_t){x, y, w, h, g_oy};
+    n_rects++;
+  }
 }
 void rr_nineslice(const rr_frame* f, float x, float y, float w, float h, int e) {
   (void)f, (void)x, (void)y, (void)w, (void)h, (void)e;
-  if (g_which == 1) n_nine++;
+  if (g_which == 1) {
+    n_nine++;
+    g_nine_oy = g_oy;
+  }
 }
 /* a frame is a pointer into a table keyed by (key, frame): rr_draw finds which one it is drawing */
 static struct {
@@ -96,6 +110,7 @@ static void record(const rr_frame* f, float x, float y, float scale) {
       im->x = x;
       im->y = y;
       im->scale = scale;
+      im->oy = g_oy;
       im->screen = g_which;
     }
 }
@@ -104,7 +119,10 @@ void img_draw(const char* key, const char* frame, float x, float y, float ox, fl
   (void)ox, (void)oy;
   record(img_frame(key, frame), x, y, 1.0f);
 }
-void ui_window(float x, float y, float w, float h, win_variant v) { (void)x, (void)y, (void)w, (void)h, (void)v; }
+void ui_window(float x, float y, float w, float h, win_variant v) {
+  (void)v;
+  if (g_which == 1 && n_windows < 16) g_windows[n_windows++] = (rect_t){x, y, w, h, g_oy};
+}
 text_opts text_defaults(void) {
   text_opts o;
   memset(&o, 0, sizeof o);
@@ -130,6 +148,7 @@ float text_draw(text_style st, float x, float y, const char* s, const text_opts*
     drawn_t* d = &g_drawn[n_drawn++];
     d->x = x;
     d->y = y;
+    d->oy = g_oy;
     d->screen = g_which;
     d->style = (int)st;
     d->wrap_w = o ? o->wrap_w : 0.0f;
@@ -185,7 +204,8 @@ static int tz_fn(uint64_t ts) {
 static void exited(void* arg) { n_exit += *(int*)arg; }
 
 static void draw(int which) {
-  n_drawn = n_images = n_rects = n_nine = 0;
+  n_drawn = n_images = n_rects = n_nine = n_windows = 0;
+  g_oy = 0;
   g_which = which;
   g_top->draw(g_top, which ? RR_BOTTOM : RR_TOP);
 }
@@ -195,6 +215,11 @@ static const drawn_t* find_at(float x, float y) {
   return NULL;
 }
 static void press(ui_button b) { g_top->input(g_top, b); }
+static const drawn_t* find_text(const char* needle) {
+  for (int i = 0; i < n_drawn; i++)
+    if (g_drawn[i].screen == 1 && strstr(g_drawn[i].text, needle)) return &g_drawn[i];
+  return NULL;
+}
 static int count_images(const char* key) {
   int c = 0;
   for (int i = 0; i < n_images; i++)
@@ -258,7 +283,41 @@ static void check_panel(int i, int tz_s, const char* what) {
   CHECK(pic && !strcmp(pic->frame, frame), "%s: the egg picture %s, expected %s", what, pic ? pic->frame : "(none)", frame);
 }
 
+/* the layout of the bottom screen after draw(1): filled whole, the canvas centred with everything of upstream's layout in it, the title above, the buttons below */
+static void check_layout(const char* what, int n_eggs) {
+  CHECK(n_rects >= 2 && g_rects[0].x == 0 && g_rects[0].y == 0 && g_rects[0].w == 320 && g_rects[0].h == 240 && g_rects[0].oy == 0,
+        "%s: the whole 320 x 240 is filled first, in physical pixels (no black band)", what);
+  CHECK(n_rects >= 2 && g_rects[1].x == 0 && g_rects[1].y == 0 && g_rects[1].w == 320 && g_rects[1].h == 180 && g_rects[1].oy == 30, "%s: then the 320 x 180 canvas, 30 px down", what);
+  const image_t* bg = image_at("images/ui/egg_list_bg", 0, 0);
+  CHECK(bg && bg->oy == 30, "%s: the background image is the canvas's", what);
+  for (int i = 0; i < n_images; i++) CHECK(g_images[i].oy == 30, "%s: image %s (%d) is drawn in the canvas", what, g_images[i].key, i);
+  const drawn_t* title = find_text("Egg List");
+  CHECK(title && title->oy == 0 && title->y < 30 && title->x == 10, "%s: the title is in the band above the canvas (%.0f)", what, title ? title->y : -1.0f);
+  char count[24];
+  snprintf(count, sizeof count, "%d/%d", n_eggs, GC_MAX_EGGS);
+  const drawn_t* cnt = find_text(count);
+  CHECK(cnt && cnt->oy == 0 && cnt->y < 30, "%s: and how many eggs of the capacity (%s)", what, count);
+  const drawn_t* back = find_text("B: back");
+  const drawn_t* move = find_text("D-pad: move");
+  CHECK(back && back->oy == 0 && back->x == 10 && back->y == 224, "%s: the B hint is in the band below the canvas", what);
+  CHECK(move && move->oy == 0 && move->y == 224 && move->x > back->x, "%s: and the D-pad hint beside it", what);
+  int windows_in_canvas = 0, windows_in_band = 0;
+  for (int i = 0; i < n_windows && i < 16; i++) {
+    if (g_windows[i].oy == 30) windows_in_canvas++;
+    else if (g_windows[i].y + g_windows[i].h <= 30) windows_in_band++;
+  }
+  CHECK(windows_in_band == 1, "%s: one window in the band above (the title's), %d found", what, windows_in_band);
+  CHECK(windows_in_canvas == (n_eggs > 0 ? 4 : 1), "%s: the canvas's own windows are in it (%d)", what, windows_in_canvas);
+  for (int i = 0; i < n_drawn; i++)
+    if (g_drawn[i].screen == 1 && g_drawn[i].oy == 0) CHECK(g_drawn[i].y < 30 || g_drawn[i].y >= 210, "%s: text %s drawn in physical pixels is not over the canvas (y %.0f)", what, g_drawn[i].text, g_drawn[i].y);
+}
 /* the icon in cell c is drawn where upstream puts it, half size, with the frame of its egg; `bob` shifts the one under the cursor up 2 px */
+/* the egg panel's texts and picture are all drawn in the canvas (origin 30), checked after a draw(1) */
+static bool check_panel_oy(float oy) {
+  const drawn_t* name = find_at(8, 68);
+  const image_t* pic = image_at("images/egg/egg", 54, 37);
+  return name && name->oy == oy && pic && pic->oy == oy;
+}
 static void check_icons(int first_egg, int n_cells, int cursor, int bob, const char* what) {
   int found = 0;
   draw(1);
@@ -297,6 +356,9 @@ int main(void) {
   check_icons(0, 5, 0, 0, "open");
   CHECK(count_images("images/ui/egg_list_bg") == 1, "the background image");
   CHECK(n_nine == 0, "no scroll bar for five eggs");
+  draw(1);
+  check_layout("five eggs", 5);
+  CHECK(check_panel_oy(30), "the panel's texts and the egg picture are in the canvas");
 
   /* the eggs are copied: changing the caller's list changes nothing here */
   eggs[0].tier = 3;
@@ -354,13 +416,15 @@ int main(void) {
 
   /* a tap on an icon moves the cursor there; on an empty cell or outside the grid it does nothing */
   sel = n_select;
-  CHECK(g_top->touch(g_top, 113 + 3 * 18 + 5, 5 + 4), "a tap on an icon");
+  CHECK(g_top->touch(g_top, 113 + 3 * 18 + 5, 30 + 5 + 4), "a tap on an icon");
   check_panel(3, 0, "tap on cell 3");
   CHECK(n_select == sel + 1, "and plays the sound");
-  CHECK(!g_top->touch(g_top, 113 + 8 * 18 + 5, 5 + 4), "an empty cell");
+  CHECK(!g_top->touch(g_top, 113 + 8 * 18 + 5, 30 + 5 + 4), "an empty cell");
   check_panel(3, 0, "empty cell");
-  CHECK(!g_top->touch(g_top, 40, 60), "outside the grid");
-  CHECK(g_top->touch(g_top, 113 + 3 * 18 + 5, 5 + 4) && n_select == sel + 1, "a tap on the cell the cursor is on is silent");
+  CHECK(!g_top->touch(g_top, 40, 30 + 60), "outside the grid");
+  CHECK(!g_top->touch(g_top, 113 + 1 * 18 + 5, 5 + 4), "the band above the canvas is not the grid: the grid's first row is 30 px lower");
+  check_panel(3, 0, "band tap");
+  CHECK(g_top->touch(g_top, 113 + 3 * 18 + 5, 30 + 5 + 4) && n_select == sel + 1, "a tap on the cell the cursor is on is silent");
 
   /* the top screen only has the background */
   draw(0);
@@ -385,7 +449,7 @@ int main(void) {
   CHECK(n_select == sel, "right at the end of the list stays: nothing moved, no sound");
   check_panel(11, 0, "right at the last egg");
   /* a tap far along a row: cell 10 */
-  CHECK(g_top->touch(g_top, 113 + 10 * 18 + 2, 5 + 1), "a tap on the eleventh icon");
+  CHECK(g_top->touch(g_top, 113 + 10 * 18 + 2, 30 + 5 + 1), "a tap on the eleventh icon");
   check_panel(10, 0, "tap on cell 10");
   /* the hint leaves from a live screen */
   n_exit = 0;
@@ -406,6 +470,8 @@ int main(void) {
   check_icons(0, 99, 0, 0, "100 eggs");
   draw(1);
   CHECK(n_nine >= 1, "the scroll bar is drawn over 99 eggs");
+  CHECK(g_nine_oy == 30, "and it is the canvas's");
+  check_layout("100 eggs", 100);
   for (int k = 0; k < 8; k++) press(BTN_DOWN);
   check_panel(88, 0, "eight rows down");
   check_icons(0, 99, 88, 0, "row 8");
@@ -437,12 +503,14 @@ int main(void) {
   egglist_screen_open(&a);
   draw(1);
   CHECK(find_at(12, 78) && strstr(find_at(12, 78)->text, "any Eggs at the moment!") != NULL, "the empty list's message");
+  CHECK(find_at(12, 78) && find_at(12, 78)->oy == 30, "it is in the canvas");
+  check_layout("no eggs", 0);
   CHECK(count_images("images/egg/egg_icons") == 0 && count_images("images/ui/select_cursor") == 0, "no icons, no cursor");
   sel = n_select;
   press(BTN_DOWN);
   press(BTN_RIGHT);
   CHECK(n_select == sel, "the D-pad does nothing");
-  CHECK(!g_top->touch(g_top, 120, 20), "a tap on the grid does nothing");
+  CHECK(!g_top->touch(g_top, 120, 30 + 20), "a tap on the grid does nothing");
   n_exit = 0;
   press(BTN_CANCEL);
   CHECK(n_exit == 1, "B leaves");

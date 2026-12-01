@@ -40,5 +40,12 @@ plant tap-cell-width            's/const int col = (int)(gx \/ CELL), row = (int
 plant hint-zone                 's/if (y >= HINT_Y - 8)/if (y >= HINT_Y + 8)/'
 plant tap-on-empty-cell-moves   's/if (egl_cell_egg(&S.L, cell) < 0) return false; \/\* an empty cell \*\//if (egl_cell_egg(\&S.L, cell) < -1) return false; \/\* an empty cell *\//'
 plant eggs-over-capacity        's/a->n > GC_MAX_EGGS ? GC_MAX_EGGS : a->n/a->n > GC_MAX_EGGS ? GC_MAX_EGGS + 1 : a->n/'
+plant canvas-not-centred        's/  if (ui_space(UI_BOTTOM_CANVAS)) draw_canvas();/  if (ui_space(UI_PHYS_BOTTOM)) draw_canvas();/'
+plant screen-not-filled         's/  rr_rect(0, 0, 320, 240, BG_COLOR); \/\* the whole screen: no black band round the canvas \*\//  rr_rect(0, 0, 320, 180, BG_COLOR);/'
+plant touch-ignores-the-offset  's/gy = y - (float)CANVAS_Y - (float)ICON_Y0;/gy = y - (float)ICON_Y0;/'
+plant title-over-the-canvas     's/    text_draw(TS_WINDOW, 10, 5, "Egg List", NULL);/    text_draw(TS_WINDOW, 10, 105, "Egg List", NULL);/'
+plant count-wrong-total         's/snprintf(t, sizeof t, "%d\/%d", S.n, GC_MAX_EGGS);/snprintf(t, sizeof t, "%d\/%d", S.n, GC_MAX_EGGS - 1);/'
+plant hints-over-the-canvas     's/#define HINT_Y 224/#define HINT_Y 200/'
+plant hints-in-the-canvas       '/^static void draw_bottom/,/^}/s/^  if (!ui_space(UI_PHYS_BOTTOM)) return;/  ;/'
 echo "plants: $total run, $fails not caught"
 [ "$fails" = 0 ]
