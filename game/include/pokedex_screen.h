@@ -1,16 +1,17 @@
 /*
  * pokedex_screen: upstream's Pokedex list (src/ui/handlers/pokedex-ui-handler.ts), from the title's "Pokédex" entry.
  *
- * The bottom screen is upstream's layout: the 9 x 9 grid of species icons on the right (a caught species in colour, a seen one grey, an unseen one
- * black), the species under the cursor on the left (its number, its name or "???", its two types); D-pad moves the cursor (upstream's wrapping,
- * scrolling a row at a time), B leaves. What is shown is pokedex_model.h. The top screen has only the background.
+ * The bottom screen is the list alone, as wide as the screen: nine columns of species icons at their own size (a caught species in colour, a seen one
+ * grey, an unseen one black) and five of the model's nine rows at a time (the first row shown follows the cursor); D-pad moves the cursor (upstream's
+ * wrapping, scrolling a row at a time), B leaves. What is shown is pokedex_model.h. The top screen shows the species under the cursor: the sprite, its
+ * number, its name or "???", its two types.
  *
  * The filter bar is a menu (pokedex_filter_menu.h), opened by UP in the first row as upstream does, or by a tap on the "Filter" button: generation, type,
  * caught, passive, cost reduction, starter, won, hidden ability, seen, encountered, egg, Pokerus and the sort. After a change the list is rebuilt and the
  * cursor goes to its first species (upstream keeps the cursor's place, which can then be an empty cell).
  *
  * Not ported yet (later tasks, as in the model): the biome column and the text filters (LEFT / RIGHT at the edges do nothing), the form tray, the species
- * page, the big sprite, the decorations on the icons, the form line. The icons are the base form's: upstream shows the form the species opens with.
+ * page, the decorations on the icons, the form line. The icons are the base form's: upstream shows the form the species opens with.
  * A tap on an icon moves the cursor there (the app's own).
  */
 #ifndef GM_POKEDEX_SCREEN_H

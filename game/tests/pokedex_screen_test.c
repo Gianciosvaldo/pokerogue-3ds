@@ -2,10 +2,11 @@
  *
  *   make pokedex_screen_test && build/pokedex_screen_test
  *
- * Checks: the 81 icons (upstream's cells, half size, the tint of what is known of each species), the cursor and the bob of the icon under it only
- * for a caught line, the panel (number, name or "???", the type labels), D-pad moves with the sound only when the screen stayed in the grid,
- * scrolling a row at a time with the scroll bar, UP from the first row going round to the last, a tap on an icon, B leaves once, the three hints, the
- * bottom screen filled to its edges, the big picture on the top screen (the sprite once the cursor rests, the icon until then), and the profile is
+ * Checks: the list across the whole bottom screen (nine columns of 34 px cells, five rows shown of the model's nine, the first row shown moving only when
+ * the cursor's row would leave the window), the icons at their own size with the tint of what is known of each species, the cursor frame and the bob of
+ * the icon under it only for a caught line, no name, number or type on the bottom screen, D-pad moves with the sound only when the screen stayed in the
+ * grid, scrolling a row at a time with the scroll bar, UP from the first row going round to the last, a tap on an icon, B leaves once, the three hints,
+ * the bottom screen filled to its edges, the big picture on the top screen (the sprite once the cursor rests, the icon until then), and the profile is
  * read and never written. Exit 1 on a failed check. */
 #include <stdarg.h>
 #include <stdio.h>
@@ -68,8 +69,11 @@ typedef struct {
 static label_t g_labels[8];
 static int n_labels;
 
-typedef struct { float x, y, w, h; } rect_t;
-static rect_t g_rects[32];
+typedef struct {
+  float x, y, w, h;
+  rr_color c;
+} rect_t;
+static rect_t g_rects[64];
 static int n_recs;
 
 static ui_screen* g_top;
@@ -85,10 +89,9 @@ bool ui_space(ui_space_id sp) {
   return top == (g_which == 0);
 }
 void rr_rect(float x, float y, float w, float h, rr_color c) {
-  (void)x, (void)y, (void)w, (void)h, (void)c;
   if (g_which == 1) {
     n_rects++;
-    if (n_recs < 32) g_rects[n_recs++] = (rect_t){x, y, w, h};
+    if (n_recs < 64) g_rects[n_recs++] = (rect_t){x, y, w, h, c};
   }
 }
 void rr_nineslice(const rr_frame* f, float x, float y, float w, float h, int e) {
@@ -109,7 +112,12 @@ void img_draw(const char* key, const char* frame, float x, float y, float ox, fl
     n_images++;
   }
 }
-void ui_window(float x, float y, float w, float h, win_variant v) { (void)x, (void)y, (void)w, (void)h, (void)v; }
+static rect_t g_windows[16];
+static int n_windows;
+void ui_window(float x, float y, float w, float h, win_variant v) {
+  (void)v;
+  if (g_which == 1 && n_windows < 16) g_windows[n_windows++] = (rect_t){x, y, w, h};
+}
 float text_width(text_style st, const char* s, const text_opts* o) {
   (void)st, (void)o;
   return 6.0f * (float)strlen(s);
@@ -228,7 +236,7 @@ static const char* name_fake(uint16_t id) { return i18n_species_name(id); }
 static void exited(void* arg) { n_exit += *(int*)arg; }
 
 static void draw(int which) {
-  n_drawn = n_images = n_rects = n_nine = n_icons = n_labels = n_recs = n_sprite_draws = n_big_icons = 0;
+  n_drawn = n_images = n_rects = n_nine = n_icons = n_labels = n_recs = n_sprite_draws = n_big_icons = n_windows = 0;
   g_which = which;
   g_top->draw(g_top, which ? RR_BOTTOM : RR_TOP);
 }
@@ -248,60 +256,90 @@ static const image_t* image(const char* key) {
   return NULL;
 }
 static void press(ui_button b) { g_top->input(g_top, b); }
+/* The rows shown: the list shows five of the model's nine rows, and the first one shown moves only when the cursor's row would leave the window (written
+ * here from that rule, not read from the screen). It has to follow every press, so `mirror` and the taps update it. */
+static int g_view;
+static void view_follow(const pdx_state* m) {
+  const int row = m->cursor / PDX_COLS;
+  if (row < g_view) g_view = row;
+  if (row >= g_view + 5) g_view = row - 4;
+}
+#define pokedex_screen_open(x) (g_view = 0, (pokedex_screen_open)(x))
 /* the model driven like the screen: UP from the first row goes round to the last, everything else is upstream's move */
 static void mirror(pdx_state* m, pdx_button b) {
   pdx_mode mode;
   if (b == PDX_UP && m->scroll == 0 && m->cursor < PDX_COLS) pdx_wrap_up(m);
   else pdx_input(m, b, &mode);
+  view_follow(m);
 }
 static rr_color tint_of(char t) { return t == 'c' ? RR_RGBA(255, 255, 255, 255) : t == 'g' ? RR_RGBA(0x80, 0x80, 0x80, 255) : RR_RGBA(0, 0, 0, 255); }
 
-/* the screen against a model driven by the same presses: every visible cell's icon where upstream puts it with its tint, the cursor, the panel */
+/* where cell i's icon is drawn: nine 34 px columns from x 5, rows from y 32, the 32 px icon centred in its cell */
+static float icon_x(int i) { return (float)(5 + (i % 9) * 34 + 1); }
+static float icon_y(int i) { return (float)(32 + (i / 9 - g_view) * 34 + 1); }
+
+/* the screen against a model driven by the same presses: the icons of the rows shown with their tint, the cursor frame, the scroll bar, nothing of a panel */
 static void check_all(const pdx_state* m, int bob, const char* what) {
+  view_follow(m);
   draw(1);
   int shown = 0;
   for (int i = 0; i < PDX_CELLS; i++) {
-    const float x = (float)(149 + (i % 9) * 18 - 2);
-    const float y = (float)(9 + 13 + (i / 9) * 17 + 2);
-    if (!pdx_cell_visible(m, i)) {
-      CHECK(!icon_at(x, y) && !icon_at(x, y - 2), "%s: cell %d is empty", what, i);
+    const float x = icon_x(i), y = icon_y(i);
+    const bool in_view = i / 9 >= g_view && i / 9 < g_view + 5;
+    if (!in_view || !pdx_cell_visible(m, i)) {
+      CHECK(!icon_at(x, y) && !icon_at(x, y - 2), "%s: cell %d is not drawn", what, i);
       continue;
     }
     const bool bobbing = i == m->cursor && bob && sys.dex[pdx_starter_of(m->cell_species[i])].caught_attr != 0;
     const icon_t* ic = icon_at(x, bobbing ? y - 2 : y);
-    CHECK(ic && ic->species == m->cell_species[i] && ic->scale == 0.5f && ic->tint == tint_of(pdx_cell_tint(m, i)), "%s: cell %d icon (%s)", what, i,
+    CHECK(ic && ic->species == m->cell_species[i] && ic->scale == 1.0f && ic->tint == tint_of(pdx_cell_tint(m, i)), "%s: cell %d icon (%s)", what, i,
           ic ? "wrong" : "none");
     if (ic) shown++;
   }
   CHECK(n_icons == shown, "%s: %d icons drawn, %d found", what, n_icons, shown);
   {
-    /* the scroll bar's handle: 311 wide 3, at 1 + (155 - 1 - 2) / rows * scrolled rows below the bar's top (21), 152 * 9 / rows tall */
+    /* the scroll bar's handle: x 313, 2 wide, at 1 + (170 - 1 - 2) / rows * the first row shown (the page's scroll and the window's) below the bar's top (32),
+     * (170 - 1 - 2) * 5 / rows tall; the bar is there only over more than five rows */
     const int rows = (m->n + 8) / 9;
     int found = 0;
     for (int i = 0; i < n_recs; i++)
-      if (g_rects[i].x == 311 && g_rects[i].w == 3 && g_rects[i].h > 3) {
-        const float ey = 21 + 1 + (152.0f / (float)rows) * (float)m->scroll;
-        CHECK(g_rects[i].y == ey && g_rects[i].h == 152.0f * 9 / (float)rows, "%s: the scroll handle at %.2f (%.2f tall), expected %.2f", what, g_rects[i].y, g_rects[i].h, ey);
+      if (g_rects[i].x == 313 && g_rects[i].w == 2 && g_rects[i].h > 3) {
+        const float ey = 32 + 1 + (167.0f / (float)rows) * (float)(m->scroll + g_view);
+        CHECK(g_rects[i].y == ey && g_rects[i].h == 167.0f * 5 / (float)rows, "%s: the scroll handle at %.2f (%.2f tall), expected %.2f", what, g_rects[i].y, g_rects[i].h, ey);
         found++;
       }
-    CHECK(found == (rows > 9 ? 1 : 0), "%s: %d scroll handles for %d rows", what, found, rows);
+    CHECK(found == (rows > 5 ? 1 : 0), "%s: %d scroll handles for %d rows", what, found, rows);
+    CHECK(n_nine == (rows > 5 ? 1 : 0), "%s: the bar's frame (%d)", what, n_nine);
   }
-  const float cx = (float)(149 + (m->cursor % 9) * 18 - 1), cy = (float)(9 + 13 + (m->cursor / 9) * 17 + 1);
-  const image_t* cur = image("images/ui/select_cursor");
-  CHECK(cur && cur->x == cx && cur->y == cy, "%s: the cursor on cell %d", what, m->cursor);
-  pdx_panel p;
-  pdx_panel_of(m, &p);
-  char num[16], name[32];
-  snprintf(num, sizeof num, "No. %04d", p.dex_number);
-  snprintf(name, sizeof name, "%s", p.name_shown ? i18n_species_name(p.species) : "???");
-  const drawn_t* dn = find_at(6, 141);
-  const drawn_t* dm = find_at(6, 128);
-  CHECK(dn && !strcmp(dn->text, num) && dn->style == TS_SUMMARY, "%s: number %s", what, dn ? dn->text : "(none)");
-  CHECK(dm && !strcmp(dm->text, name) && dm->style == TS_SUMMARY, "%s: name %s, expected %s", what, dm ? dm->text : "(none)", name);
-  const int nl = (p.type1 >= 0) + (p.type2 >= 0);
-  CHECK(n_labels == nl, "%s: %d type labels, expected %d", what, n_labels, nl);
-  if (p.type1 >= 0) CHECK(n_labels > 0 && g_labels[0].type == p.type1 && g_labels[0].x == 7 && g_labels[0].y == 155, "%s: first label", what);
-  if (p.type2 >= 0) CHECK(n_labels > 1 && g_labels[1].type == p.type2 && g_labels[1].x == 42 && g_labels[1].y == 155, "%s: second label", what);
+  {
+    /* the cursor: a 2 px white frame round its 34 px cell, four rectangles */
+    const float cx = (float)(5 + (m->cursor % 9) * 34), cy = (float)(32 + (m->cursor / 9 - g_view) * 34);
+    int top = 0, bottom = 0, left = 0, right = 0;
+    for (int i = 0; i < n_recs; i++) {
+      const rect_t* r = &g_rects[i];
+      const bool white = r->c == RR_RGBA(255, 255, 255, 255);
+      top += white && r->x == cx && r->y == cy && r->w == 34 && r->h == 2;
+      bottom += white && r->x == cx && r->y == cy + 32 && r->w == 34 && r->h == 2;
+      left += white && r->x == cx && r->y == cy && r->w == 2 && r->h == 34;
+      right += white && r->x == cx + 32 && r->y == cy && r->w == 2 && r->h == 34;
+    }
+    const bool has_cursor = pdx_cell_visible(m, m->cursor);
+    CHECK(top == has_cursor && bottom == has_cursor && left == has_cursor && right == has_cursor, "%s: the cursor frame round cell %d (%d %d %d %d)", what, m->cursor, top, bottom,
+          left, right);
+  }
+  {
+    /* no name, number or type on the bottom screen: of the words drawn there only the filter, the counts and the three hints are left (and the empty list's line) */
+    int names = 0;
+    for (int i = 0; i < n_drawn; i++)
+      if (g_drawn[i].screen == 1 && (!strncmp(g_drawn[i].text, "Species", 7) || !strncmp(g_drawn[i].text, "No. ", 4) || !strncmp(g_drawn[i].text, "Type", 4))) names++;
+    CHECK(n_labels == 0 && names == 0 && find_at(6, 141) == NULL && find_at(6, 128) == NULL, "%s: no name, number or type on the bottom screen (%d words)", what, names);
+  }
+  /* the window across the screen */
+  {
+    int found = 0;
+    for (int i = 0; i < n_windows; i++) found += g_windows[i].x == 1 && g_windows[i].y == 28 && g_windows[i].w == 318 && g_windows[i].h == 178;
+    CHECK(found == 1, "%s: the list's window, 318 wide, across the screen (%d)", what, found);
+  }
 }
 
 int main(void) {
@@ -322,14 +360,14 @@ int main(void) {
   g_now = 0;
   check_all(&m, 0, "open");
   draw(1);
-  CHECK(image("images/ui/starter_container_bg") != NULL, "the grid's background image");
-  CHECK(n_nine == 1, "the scroll bar over a list longer than nine rows (%d)", n_nine);
+  CHECK(image("images/ui/starter_container_bg") == NULL && image("images/ui/select_cursor") == NULL, "no upstream container or cursor picture: the cells are the list's own");
+  CHECK(n_nine == 1, "the scroll bar over a list longer than five rows (%d)", n_nine);
   {
-    const icon_t* i0 = icon_at(147, 24);
-    CHECK(i0 && i0->tint == tint_of('c'), "Bulbasaur is in colour");
-    const icon_t* i3 = icon_at(147 + 3 * 18, 24);
+    const icon_t* i0 = icon_at(6, 33);
+    CHECK(i0 && i0->tint == tint_of('c') && i0->scale == 1.0f, "Bulbasaur is in colour, at its own size, in the first cell");
+    const icon_t* i3 = icon_at(6 + 3 * 34, 33);
     CHECK(i3 && i3->tint == tint_of('g'), "Charmander, seen, is grey");
-    const icon_t* i6 = icon_at(147 + 6 * 18, 24);
+    const icon_t* i6 = icon_at(6 + 6 * 34, 33);
     CHECK(i6 && i6->tint == tint_of('b'), "Squirtle, not seen, is black");
   }
   {
@@ -358,9 +396,14 @@ int main(void) {
   check_all(&m, 1, "on Squirtle, bob phase"); /* an uncaught line does not bob */
   g_now = 0;
   {
+    /* the name, number and types of the species under the cursor are on the top screen only; an unseen one is "???" there */
+    draw(0);
+    int q = 0;
+    for (int i = 0; i < n_drawn; i++)
+      if (g_drawn[i].screen == 0 && !strcmp(g_drawn[i].text, "???")) q++;
+    CHECK(q == 1 && n_labels == 0, "an unseen species is ??? with no types, on the top screen (%d, %d labels)", q, n_labels);
     draw(1);
-    CHECK(find_at(6, 128) && !strcmp(find_at(6, 128)->text, "???"), "an unseen species is ???");
-    CHECK(n_labels == 0, "and shows no types");
+    CHECK(find_at(6, 128) == NULL && n_labels == 0, "and the bottom screen says nothing of it");
   }
 
   /* UP in the first row goes round to the last row (the filter is on START); the grid is as the model's wrap leaves it */
@@ -399,16 +442,63 @@ int main(void) {
   }
   check_all(&m, 0, "400 presses up, round the list");
 
-  /* a tap on an icon moves the cursor there (the bottom screen's px, the canvas 30 px down: cell 20 is column 2, row 2) */
+  /* a tap on an icon moves the cursor there (the bottom screen's px: 34 px cells from (5, 32); cell 20 is column 2, row 2) */
   pdx_open(&m, &sys);
   pokedex_screen_open(&a);
   sel = n_select;
-  CHECK(g_top->touch(g_top, 149 + 2 * 18 + 5, 30 + 22 + 2 * 17 + 5), "a tap on an icon is taken");
+  CHECK(g_top->touch(g_top, 5 + 2 * 34 + 5, 32 + 2 * 34 + 5), "a tap on an icon is taken");
   pdx_select_cell(&m, 2 * 9 + 2);
   CHECK(n_select == sel + 1, "and plays the sound");
   check_all(&m, 0, "tap");
-  CHECK(!g_top->touch(g_top, 10, 100), "a tap left of the grid is not taken");
-  CHECK(!g_top->touch(g_top, 149 + 9 * 18 + 2, 70), "nor one right of the nine columns");
+  CHECK(!g_top->touch(g_top, 4, 100), "a tap left of the grid is not taken");
+  CHECK(!g_top->touch(g_top, 5 + 9 * 34 + 2, 70), "nor one right of the nine columns (on the scroll bar)");
+  CHECK(!g_top->touch(g_top, 100, 32 + 5 * 34 + 1), "nor one under the fifth row");
+  CHECK(!g_top->touch(g_top, 100, 31), "nor one above the first");
+  /* the edges of a cell: the first and the last pixel of the corner cell, and one more is the next cell */
+  CHECK(g_top->touch(g_top, 5, 32) && g_top->touch(g_top, 5 + 34 - 1, 32 + 34 - 1), "the first and the last pixel of the first cell are the first cell");
+  pdx_select_cell(&m, 0);
+  check_all(&m, 0, "tap on the first cell");
+  CHECK(g_top->touch(g_top, 5 + 34, 32 + 34 - 1) && g_top->touch(g_top, 5 + 34 - 1, 32 + 34), "the next pixel along is the next cell, and the next one down the cell under");
+  pdx_select_cell(&m, 9);
+  check_all(&m, 0, "tap under the first cell");
+  /* the rows shown follow the cursor: six presses down put the cursor in row 6, so the window shows rows 2..6 and its first row is the model's third */
+  pdx_open(&m, &sys);
+  pokedex_screen_open(&a);
+  for (int k = 0; k < 6; k++) {
+    press(BTN_DOWN);
+    mirror(&m, PDX_DOWN);
+  }
+  CHECK(g_view == 2 && m.cursor / 9 == 6, "six presses down: cursor in row 6, window from row 2 (%d)", g_view);
+  check_all(&m, 0, "window from row 2");
+  CHECK(g_top->touch(g_top, 5 + 3 * 34 + 5, 32 + 5), "a tap on the top row of the window");
+  pdx_select_cell(&m, 2 * 9 + 3); /* the model's third row, not the first */
+  check_all(&m, 0, "tap on the top row of a scrolled window");
+  CHECK(m.cursor == 2 * 9 + 3 && g_view == 2, "the cursor is in row 2 and the window did not move");
+  CHECK(g_top->touch(g_top, 5 + 1 * 34 + 5, 32 + 4 * 34 + 5), "a tap on the bottom row of the window");
+  pdx_select_cell(&m, 6 * 9 + 1);
+  check_all(&m, 0, "tap on the bottom row of a scrolled window");
+  /* a press up inside the window does not move it; one more past its top does, by a row */
+  for (int k = 0; k < 4; k++) {
+    press(BTN_UP);
+    mirror(&m, PDX_UP);
+  }
+  CHECK(g_view == 2, "four presses up inside the window leave it where it is (%d)", g_view);
+  check_all(&m, 0, "up inside the window");
+  press(BTN_UP);
+  mirror(&m, PDX_UP);
+  CHECK(g_view == 1, "one more up and the window follows by one row (%d)", g_view);
+  check_all(&m, 0, "up past the window");
+  /* a tap straight after a move, before the screen was drawn again, goes through the window the cursor is in by then */
+  pdx_open(&m, &sys);
+  pokedex_screen_open(&a);
+  for (int k = 0; k < 7; k++) {
+    press(BTN_DOWN);
+    mirror(&m, PDX_DOWN);
+  }
+  CHECK(g_view == 3 && m.cursor / 9 == 7, "seven presses down: cursor in row 7, window from row 3 (%d)", g_view);
+  CHECK(g_top->touch(g_top, 5 + 2 * 34 + 5, 32 + 5), "a tap on the top row of the window with no draw since the moves");
+  pdx_select_cell(&m, 3 * 9 + 2);
+  check_all(&m, 0, "tap straight after a move");
 
   /* a tap on the hint "B: back" leaves; one on the other hint does not */
   {
@@ -548,7 +638,7 @@ int main(void) {
     CHECK(n_menus == menus && n_select == sel, "UP on a one-row list does nothing");
     press(BTN_DOWN);
     CHECK(n_menus == menus + 1 && n_select == sel + 1, "DOWN on a one-row list opens the filter menu with the sound");
-    /* an empty list: Pokerus on and the Starter filter off the list (No) leaves nothing, the screen says so and draws no icons, panel or cursor */
+    /* an empty list: Pokerus on and the Starter filter off the list (No) leaves nothing, the screen says so and draws no icons or cursor */
     g_opt_done(5, NULL); /* Starter: Yes */
     g_opt_done(5, NULL); /* Starter: No: the two are starters, so nothing fits */
     want.starter = PDF_EXCLUDE;
@@ -556,12 +646,18 @@ int main(void) {
     m.cursor = 0;
     CHECK(m.n == 0, "no starter lacks being a starter (%d)", m.n);
     draw(1);
-    CHECK(n_icons == 0 && image("images/ui/select_cursor") == NULL && n_labels == 0, "an empty list draws no icon, cursor or type label");
-    CHECK(find_at(6, 141) == NULL && find_at(6, 128) == NULL, "and no panel");
+    {
+      int frame_rects = 0;
+      for (int i = 0; i < n_recs; i++) frame_rects += g_rects[i].w == 34 || g_rects[i].h == 34;
+      CHECK(n_icons == 0 && frame_rects == 0 && n_labels == 0, "an empty list draws no icon, cursor frame or type label");
+    }
     {
       int msg = 0;
       for (int i = 0; i < n_drawn; i++)
-        if (!strcmp(g_drawn[i].text, "No species fit the filter.")) msg++;
+        if (!strcmp(g_drawn[i].text, "No species fit the filter.")) {
+          msg++;
+          CHECK(g_drawn[i].screen == 1 && g_drawn[i].x == 11 && g_drawn[i].y == 72, "the line sits inside the list's window at (11, 72), not (%.0f, %.0f)", g_drawn[i].x, g_drawn[i].y);
+        }
       CHECK(msg == 1, "it says so once (%d)", msg);
     }
     sel = n_select;
@@ -592,11 +688,11 @@ int main(void) {
   /* the screen reads the profile and writes nothing */
   CHECK(!memcmp(&before, &sys, sizeof sys), "the profile is untouched");
 
-  /* the bottom screen is filled to its edges: the first rectangle is the whole 320 x 240, so no black band shows round the canvas */
+  /* the bottom screen is filled to its edges: the first rectangle is the whole 320 x 240, so no black band shows */
   draw(1);
   CHECK(n_recs > 0 && g_rects[0].x == 0 && g_rects[0].y == 0 && g_rects[0].w == 320 && g_rects[0].h == 240, "the bottom screen's colour covers all of it");
 
-  /* the three hints, in the band below the canvas */
+  /* the three hints, in the band below the list */
   {
     int hints = 0;
     for (int i = 0; i < n_drawn; i++)
@@ -604,7 +700,7 @@ int main(void) {
     CHECK(hints == 3, "three hints (%d)", hints);
     CHECK(find_at(hint_x(TS_INSTRUCTIONS_TEXT, 10, (const char* const[]){"B: back", "D-pad: move", "START: filter"}, 2), 224) != NULL, "START: filter is the third");
   }
-  /* what is known of the dex, above the canvas */
+  /* what is known of the dex, above the list */
   {
     int counts = 0;
     for (int i = 0; i < n_drawn; i++)
@@ -612,13 +708,13 @@ int main(void) {
     CHECK(counts == 1, "the dex counts are said once (%d)", counts);
   }
 
-  /* the image-failure line: shown in the band below the canvas, only when the menus layer has one */
+  /* the image-failure line: shown in the band below the list, only when the menus layer has one */
   g_failure[0] = 0;
   draw(1);
   CHECK(find_at(10, 212) == NULL, "no failure line when no image failed");
   snprintf(g_failure, sizeof g_failure, "image load failed x3: pokemon/icons/1");
   draw(1);
-  CHECK(find_at(10, 212) && !strcmp(find_at(10, 212)->text, g_failure), "a failed image load is said in the band below the canvas");
+  CHECK(find_at(10, 212) && !strcmp(find_at(10, 212)->text, g_failure), "a failed image load is said in the band below the list");
   g_failure[0] = 0;
 
   /* the menus layer's clock runs with the screen (a failed image is tried again as frames pass) */
