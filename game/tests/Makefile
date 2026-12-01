@@ -608,6 +608,12 @@ build/perfect_being_events_test: $(PERFECT_EVENTS_SRCS)
 	$(CC) $(CPPFLAGS) -I../gen -I../../assets-pipeline/app-src/include $(CFLAGS) $(PERFECT_EVENTS_SRCS) -lm -o $@
 perfect_being_events_test: build/perfect_being_events_test
 .PHONY: perfect_being_events_test
+OVER_HEAVEN_EVENTS_SRCS := over_heaven_events_test.c battle_setup.c ../source/battle_events.c $(wildcard $(BC)/src/*.c $(BC)/gen/out/*.c) $(wildcard $(AI)/src/*.c $(AI)/gen/out/*.c)
+build/over_heaven_events_test: $(OVER_HEAVEN_EVENTS_SRCS)
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) -I../gen -I../../assets-pipeline/app-src/include $(CFLAGS) $(OVER_HEAVEN_EVENTS_SRCS) -lm -o $@
+over_heaven_events_test: build/over_heaven_events_test
+.PHONY: over_heaven_events_test
 
 # a lone Pokemon of the player's in a double battle: centred platform + singles bar (BEV_PLAYER_CENTRE)
 build/lone_player_layout_test: lone_player_layout_test.c ../source/battle_view.c ../source/tween.c ../gen/gm_enum_names.c
@@ -688,6 +694,11 @@ build/perfect_being_view_test: perfect_being_view_test.c ../source/battle_view.c
 	$(CC) $(MAP_CPPFLAGS) -I../gen $(CFLAGS) -ffunction-sections -fdata-sections perfect_being_view_test.c ../source/tween.c ../gen/gm_enum_names.c $(BC)/gen/out/pr_data.c -Wl,--gc-sections -lm -o $@
 perfect_being_view_test: build/perfect_being_view_test
 .PHONY: perfect_being_view_test
+build/over_heaven_view_test: over_heaven_view_test.c ../source/battle_view.c ../source/tween.c ../gen/gm_enum_names.c
+	@mkdir -p build
+	$(CC) $(MAP_CPPFLAGS) -I../gen $(CFLAGS) -ffunction-sections -fdata-sections over_heaven_view_test.c ../source/tween.c ../gen/gm_enum_names.c $(BC)/gen/out/pr_data.c -Wl,--gc-sections -lm -o $@
+over_heaven_view_test: build/over_heaven_view_test
+.PHONY: over_heaven_view_test
 
 # the app's timed-events source (source/events_host.c): the console's clock as the module's seconds, and the shipped table's effects; make events_host_test && build/events_host_test
 EVH_SRCS := events_host_test.c ../source/events_host.c ../source/custom_core_build.c

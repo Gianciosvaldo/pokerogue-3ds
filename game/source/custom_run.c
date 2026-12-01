@@ -409,6 +409,7 @@ bool cr_jojo_team(int idx, gc_custom_team* team) {
   team->passive = c->passive == CC_JOJO_PASSIVE_MADE_IN_HEAVEN ? GC_CUSTOM_PASSIVE_MADE_IN_HEAVEN
                 : c->passive == CC_JOJO_PASSIVE_THE_WORLD    ? GC_CUSTOM_PASSIVE_THE_WORLD
                 : c->passive == CC_JOJO_PASSIVE_PERFECT_BEING ? GC_CUSTOM_PASSIVE_PERFECT_BEING
+                : c->passive == CC_JOJO_PASSIVE_OVER_HEAVEN   ? GC_CUSTOM_PASSIVE_OVER_HEAVEN
                                                              : c->passive;
   team->n = c->n_members;
   team->doubles = c->doubles != 0;
@@ -422,6 +423,7 @@ bool cr_jojo_team(int idx, gc_custom_team* team) {
     t->shiny = m->shiny != 0;
     t->variant = m->variant;
     t->nature = m->nature;
+    t->shields = m->shields;
     for (int k = 0; k < GC_CUSTOM_MAX_MOVES && k < 4; k++) t->moves[k] = m->moves[k];
     t->n_items = m->n_items;
     for (int k = 0; k < m->n_items && k < GC_CUSTOM_MAX_TEAM_ITEMS; k++) {
@@ -439,6 +441,19 @@ static bool hk_trainer(void* user, const struct gc_run* run, const gc_custom_enc
   (void)run;
   if (!R.active || !R.bizarre) return false;   /* only a Bizarre run has JoJo trainers */
   R.st.jojo_waves++;
+  /* wave 195, the sixth rival's: DIO Over Heaven (lorenzo's spec 2026-11-30). Never dealt by the biome roll; marked dealt like the Pillar Men */
+  if (e->wave == CR_DIO_HEAVEN_WAVE) {
+    const int dio = cc_jojo_find("dioheaven");
+    if (dio == CC_JOJO_NONE || !cr_jojo_team(dio, team)) return false;
+    if (!(R.jojo.used >> dio & 1ull)) {
+      R.jojo.used |= 1ull << dio;
+      R.jojo.fights++;
+    }
+    R.jojo_live = (uint8_t)(dio + 1);
+    R.jojo_wave = (uint16_t)e->wave;
+    R.st.jojo_fights++;
+    return true;
+  }
   /* every trainer wave of a Bizarre run is offered (game-core gc_custom_bizarre_wave) and every one is a JoJo fight while the biome has an
    * undealt character (lorenzo 2026-11-30); with nobody left game-core makes it a wild wave */
   const int idx = cc_jojo_deal(&R.jojo, e->biome);

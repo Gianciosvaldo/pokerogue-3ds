@@ -43,6 +43,7 @@ typedef struct {
     cc_jojo_item items[CC_JOJO_MAX_ITEMS];
     uint8_t nature;             /* after the items so a row that leaves it out has 0: 0 = the ordinary party member's nature, n + 1 = Nature n
                                    (lorenzo 2026-11-29: Speedwagon's Obstagoon is Adamant) */
+    uint8_t shields;            /* after the nature, 0 when left out: a boss with that many shields, 0..4 (DIO Over Heaven, lorenzo 2026-11-30) */
 } cc_jojo_member;
 
 /* cc_jojo_char.passive: Pucci's Made in Heaven (not an AbilityId; lorenzo, 2026-11-16). No passive at first; his first faint is the
@@ -57,6 +58,10 @@ typedef struct {
  * the Ultimate Life Form: his last Pokemon takes nothing from physical moves and half from special ones. game-core's
  * GC_CUSTOM_PASSIVE_PERFECT_BEING, battle-core's PR_CUSTOM_PASSIVE_PERFECT_BEING. */
 #define CC_JOJO_PASSIVE_PERFECT_BEING (-4)
+/* cc_jojo_char.passive: Over Heaven (DIO Over Heaven, wave 195 of a Bizarre run; lorenzo 2026-11-30). The fight starts single and turns double
+ * at his second faint, with his line2; his members come in table order and never switch by choice; the player's party is fully restored after
+ * the win. game-core's GC_CUSTOM_PASSIVE_OVER_HEAVEN, battle-core's PR_CUSTOM_PASSIVE_OVER_HEAVEN. */
+#define CC_JOJO_PASSIVE_OVER_HEAVEN (-5)
 
 typedef struct {
     const char *id;             /* "kira": the sprite is images/trainer/custom/<id> */
@@ -72,6 +77,7 @@ typedef struct {
     uint8_t doubles;            /* 1: a double battle, the members sent out in pairs (Prosciutto & Pesci, lorenzo 2026-11-22); 0: a single one */
     uint8_t weather;            /* a WeatherType set right before the fight, for the whole fight, the weather before it put back after (Howler's fog,
                                    lorenzo 2026-11-30); 0 = the arena's own */
+    const char *line2;          /* NULL, or a second line he says during the fight (DIO Over Heaven's, as the battle turns double) */
 } cc_jojo_char;
 
 /* Whether character `c` is dealt in `biome` (its `biome` or one of its more_biomes; never for a biome below 0). */

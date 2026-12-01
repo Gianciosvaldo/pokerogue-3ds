@@ -520,6 +520,10 @@ int main(int argc, char** argv) {
           {"esidisi", "pillar_men", "esidisi", "custom/esidisi"},/* unless one has a track of his own */
           {"kars", "pillar_men", NULL, "custom/pillar_men"},
           {"wamuu", NULL, NULL, want2},
+          {"dioheaven", "dio", NULL, "custom/dio"},             /* DIO Over Heaven plays DIO's (lorenzo's spec 2026-11-30) */
+          {"dioheaven", "dio", "dioheaven", "custom/dioheaven"},/* unless he has a track of his own */
+          {"dioheaven", NULL, NULL, want2},
+          {"dio", "dioheaven", NULL, want2},                     /* and DIO never plays his */
           {NULL, "jotaro", "pillar_men", want2},                 /* not a JoJo battle: tracks in the pack change nothing */
       };
       for (unsigned i = 0; i < sizeof theme / sizeof *theme; i++) {

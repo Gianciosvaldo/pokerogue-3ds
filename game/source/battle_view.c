@@ -93,6 +93,9 @@ static struct {
   side s[4]; /* primary player/enemy, secondary player/enemy */
   bool late_double;   /* BEV_DOUBLES: the player's side went to two columns in the middle of the fight (the final boss' second phase) while
                        * the foe's side did not: setup.doubles says both sides are doubles from the start */
+  bool foe_late_double;   /* BEV_OVER_HEAVEN: the foe's side went to two columns in the middle of the fight (DIO Over Heaven) */
+  struct { int stage; float t; } over_heaven;   /* BEV_OVER_HEAVEN's own steps (step_dialogue owns B.step) */
+  float trainer_hide_ms;  /* BEV_OVER_HEAVEN: ms into the trainer's slide back out, 0 = not sliding */
   float split;        /* how far the lead has stepped from the centre to its left place (0..1), tweened by BEV_DOUBLES */
   bool centred;       /* a double in which only one of the player's Pokemon can fight: it stands in the centre and its info box is the single
                        * battle's (bv_setup.player_centred from the start, or BEV_PLAYER_CENTRE once a faint has left it alone) */
@@ -464,6 +467,8 @@ static int foot_gap(const side* sd) {
 
 /* Whether the player's side stands in two columns: a doubles encounter, or the final boss' second phase (BEV_DOUBLES), which turns a
  * single fight into a double with the one foe where it was. The foe's side follows setup.doubles alone. */
+/* Whether the foe's side stands in two columns: a doubles encounter, or DIO Over Heaven's after BEV_OVER_HEAVEN */
+static bool foe_doubles(void) { return B.setup.doubles || B.foe_late_double; }
 static bool player_doubles(void) { return (B.setup.doubles || B.late_double) && !B.centred; }
 /* How far the player's Pokemon are from the centre towards their column: 1 in a doubles encounter, BEV_DOUBLES' tween in the middle of one;
  * BEV_PLAYER_CENTRE takes it back to 0 when only one of them can fight */
@@ -542,7 +547,7 @@ static void field_pos(const side* sd, bool player, float* x, float* y) {
     const bool pright = player_right(sd);
     *x += (pright ? 32 : -32) * k;
     *y += pright ? 0 : -8 * k;
-  } else if (B.setup.doubles) {
+  } else if (foe_doubles()) {
     *x += right ? 32 : -32;
     *y += right ? 0 : -8;
   }
@@ -849,6 +854,10 @@ static void draw_trainers(void) {
     float y=80-foe_raise();
     if (B.trainer_show_ms>0) { /* BEV_TRAINER_SHOW: in from 16 px up and right */
       float k=1-ease(EASE_CUBIC_OUT,B.trainer_show_ms/750);
+      x+=16*k;y-=16*k;
+    }
+    if (B.trainer_hide_ms>0) { /* BEV_OVER_HEAVEN: back out the way he came */
+      float k=ease(EASE_CUBIC_IN,fminf(B.trainer_hide_ms/750,1));
       x+=16*k;y-=16*k;
     }
     if (!strncmp(B.setup.trainer_keys[k],"images/trainer/custom/",22)) {
@@ -1381,7 +1390,7 @@ static float player_info_y(const side *sd){
  * the wide box (178 px against 130) keeps the same left margin. */
 static float info_base_x(const side *sd,bool player){
   if(player)return player_doubles()&&player_right(sd)?320:310;
-  const float base=B.setup.doubles&&second_column(sd)?130:140;
+  const float base=foe_doubles()&&second_column(sd)?130:140;
   return base+(sd->mon.boss?48:0);
 }
 
@@ -1441,7 +1450,7 @@ static void draw_enemy_info(side* sd) {
   if (!sd->present || !sd->info_on) return;
   const bv_mon* m = &sd->mon;
   const bool boss = m->boss;
-  float bx = info_base_x(sd,false) + sd->info_dx, by = (B.setup.doubles&&second_column(sd)?-114:-141) + target_bob(sd); /* EnemyBattleInfo container (setOffset: 27 down) */
+  float bx = info_base_x(sd,false) + sd->info_dx, by = (foe_doubles()&&second_column(sd)?-114:-141) + target_bob(sd); /* EnemyBattleInfo container (setOffset: 27 down) */
   const float name_x = bx - (boss ? 172 : 124), bar_x = bx - (boss ? 109 : 71), bar_y = by + (boss ? 2.5f : 4.5f), bar_w = boss ? 86 : 48;
   img_draw(boss ? "images/ui/pbinfo_enemy_boss" : "images/ui/pbinfo_enemy_mini", NULL, bx, by, 1, 0.5f);
   draw_types(m, false, false, bx, by);
@@ -2828,6 +2837,42 @@ static void run_event(float dt) {
         if (!msgbox_done(&B.msg)) break;
         B.perfect.stage++;
         B.step = 0;
+      }
+      break;
+    }
+
+    case BEV_OVER_HEAVEN: {
+      /* lorenzo's spec 2026-11-30: on the second faint DIO slides in, says his line, slides back, and the fight is a double */
+      if (B.over_heaven.stage == 0) {          /* in (BEV_TRAINER_SHOW's 750 ms) */
+        B.trainer_visible = B.setup.trainer;
+        B.trainer_show_ms = 1;
+        B.trainer_hide_ms = 0;
+        B.over_heaven.stage = 1;
+      }
+      if (B.over_heaven.stage == 1) {
+        B.trainer_show_ms += dt;
+        if (B.trainer_show_ms < 750) break;
+        B.trainer_show_ms = 0;
+        B.step = 0;
+        B.over_heaven.stage = 2;
+      }
+      if (B.over_heaven.stage == 2) {
+        if (B.setup.trainer_line2[0]) {
+          const bv_event d = {.type = BEV_DIALOGUE, .battler = -1, .name = B.setup.trainer_name[0] ? B.setup.trainer_name : NULL,
+                              .text = B.setup.trainer_line2};
+          if (!step_dialogue(&d, dt)) break;
+        }
+        B.trainer_hide_ms = 1;
+        B.over_heaven.stage = 3;
+      }
+      if (B.over_heaven.stage == 3) {          /* out (750 ms) */
+        B.trainer_hide_ms += dt;
+        if (B.trainer_hide_ms < 750) break;
+        B.trainer_hide_ms = 0;
+        B.trainer_visible = false;
+        B.foe_late_double = true;
+        B.over_heaven.stage = 0;
+        finish_event();
       }
       break;
     }

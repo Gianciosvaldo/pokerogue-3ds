@@ -3307,13 +3307,19 @@ static void faint_phase(pr_battle *bt, pr_engine *e, int ph)
             /* a reserve of the same trainer (isActive(), not on the field): the trainer's next
              * Pokemon, pushNew("SwitchSummonPhase", SWITCH, fieldIndex, -1, false, false) */
             bool reserve = false;
+            const bool heaven = p->custom_passive == PR_CUSTOM_PASSIVE_OVER_HEAVEN;   /* an Over Heaven team (one trainer, every member in his slot) */
             if (!bt->n_party[1]) pr_note_unported(bt, PR_FEAT_PARTY);
             for (int k = 0; k < bt->n_party[1]; k++) {
                 const pr_pokemon *q = bt->party[1][k];
                 if (q->hp > 0 && !(q->on_field && !q->switch_out_status) && q->trainer_slot == p->trainer_slot)
                     reserve = true;
             }
-            if (reserve) {
+            if (reserve && heaven && !bt->double_battle && heaven_side_count(bt, p, false) + 1 == PR_OVER_HEAVEN_FAINTS) {
+                /* the faint that turns it double: the line, then both send-outs (PH_OVER_HEAVEN) where the one would have been */
+                int oh = pr_phase_new(e, PH_OVER_HEAVEN, (int8_t)f->battler);
+                if (oh < 0) { pr_note_unported(bt, PR_FEAT_ENGINE_LIMIT); e->overflow = true; }
+                else pr_phase_push(bt, e, oh);
+            } else if (reserve) {
                 int sw = new_pokemon_phase(e, PH_SWITCH_SUMMON, -1);
                 if (sw >= 0) {
                     pr_phase *s = PH(sw);
@@ -4377,6 +4383,48 @@ void pr_init_final_boss_phase_two(pr_battle *bt, pr_engine *e, pr_pokemon *p)
     }
 }
 
+/* Over Heaven (PR_CUSTOM_PASSIVE_OVER_HEAVEN): the battle turns double. The trainer's line, then his next two reserves in field slots 0 and 1
+ * (switch-ins of the fainted ones' slots, as two trainers' send-outs after a double faint), then the player's second able Pokemon as in
+ * initFinalBossPhaseTwo. */
+static void over_heaven_phase(pr_battle *bt, pr_engine *e, int ph)
+{
+    pr_event_add(bt, e, PR_EV_OVER_HEAVEN, PH(ph)->battler, -1, 0, 1, NULL);
+    bt->double_battle = true;
+    int reserves = 0;
+    for (int k = 0; k < bt->n_party[1]; k++) {
+        const pr_pokemon *q = bt->party[1][k];
+        if (q && q->hp > 0 && !(q->on_field && !q->switch_out_status)) reserves++;
+    }
+    for (int field = 0; field < 2 && field < reserves; field++) {
+        int sw = new_pokemon_phase(e, PH_SWITCH_SUMMON, -1);
+        if (sw >= 0) {
+            pr_phase *s = PH(sw);
+            s->sw_type = SWITCH_TYPE_SWITCH;
+            s->sw_field_index = (int8_t)field;
+            s->sw_slot = -1;
+            s->sw_do_return = false;
+            s->sw_player = false;
+        }
+        pr_phase_push(bt, e, sw);
+    }
+    int count = 0;
+    pr_pokemon *second = NULL;
+    for (int i = 0; i < bt->n_party[0]; i++) if (is_active(bt, bt->party[0][i])) {
+        if (++count == 2) second = bt->party[0][i];
+    }
+    if (count > 1) {
+        int toggle = new_pokemon_phase(e, PH_TOGGLE_DOUBLE_POSITION, -1);
+        if (toggle >= 0) PH(toggle)->announce_double = true;
+        pr_phase_push(bt, e, toggle);
+        if (!is_on_field(second)) {
+            int summon = new_pokemon_phase(e, PH_SUMMON, 1);
+            if (summon >= 0) { PH(summon)->sw_player = true; PH(summon)->sw_field_index = 1; }
+            pr_phase_push(bt, e, summon);
+            push_new(bt, e, PH_POST_SUMMON, 1);
+        }
+    }
+}
+
 /* MysteryEncounterBattleStartCleanupPhase: the flinches and Endures the start-of-battle moves left are lapsed (TURN_END) in speed order and
  * the PostTurnStatusEffectPhases (none are queued outside a TurnEndPhase here) go; the Pokemon of the field start the turn afresh. The
  * game-over and fainted-lead switches the phase also queues are game-core's, where the turn's commands are asked for */
@@ -4467,6 +4515,7 @@ void pr_phase_run(pr_battle *bt, pr_engine *e, int ph)
         pr_event_add(bt, e, PR_EV_THE_WORLD, PH(ph)->battler, -1, 0, PH(ph)->anim, NULL);
         break;
     case PH_PERFECT_BEING: pr_event_add(bt, e, PR_EV_PERFECT_BEING, PH(ph)->battler, -1, 0, PH(ph)->anim, NULL); break;
+    case PH_OVER_HEAVEN: over_heaven_phase(bt, e, ph); break;
     case PH_FORM_CHANGE: form_change_phase(bt, e, ph); break;
     case PH_END_EVOLUTION: break; /* UI force-message transition, no battle state */
     case PH_QUIET_FORM_CHANGE: quiet_form_change_phase(bt, e, ph); break;

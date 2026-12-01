@@ -275,6 +275,15 @@ typedef struct pr_illusion {
  * Multiscale-like reductions, before Sturdy-like endures; at least 1; value 3 after the hit). The faint that wakes it shows value 1.
  * Not an ability: Mold Breaker and ability suppression do not touch it. No state of its own: "awake" is read from the party's HP. */
 #define PR_CUSTOM_PASSIVE_PERFECT_BEING (-4)
+/* Over Heaven (lorenzo's JoJo content, DIO Over Heaven's team at wave 195; 2026-11-30). A trainer team whose members have custom_passive
+ * set to this has no passive and fights as follows. Any of its reserves may take any field slot (the trainer slots are not read), and the
+ * Pokemon sent in is always the reserve first in the party's current order. The faint of its side's PR_OVER_HEAVEN_FAINTS-th member, while the battle is
+ * single and a reserve is left, turns it double: PR_EV_OVER_HEAVEN (the trainer's line), then his next reserve in field slot 0 and, with
+ * one more, the one after in slot 1, and the player's second able Pokemon is sent out as in the final boss' second phase. After that the
+ * reserves come one at a time as members faint, still first in party order. No state of its own: it reads the party's HP and the
+ * battle's double flag (a battle is only saved before its first turn). */
+#define PR_CUSTOM_PASSIVE_OVER_HEAVEN (-5)
+#define PR_OVER_HEAVEN_FAINTS 2
 /* Pokemon.nickname. Upstream keeps it base64 encoded (btoa of the URI-encoded text) in the save and decodes it to show it; here it is
  * the plain UTF-8 text. The rename form's input is at most 20 characters (FormModalUiHandler's maxLength), and a character is at most
  * four bytes of UTF-8. "" = no nickname (upstream's undefined or empty string: getNameToRender falls through to the species name). */

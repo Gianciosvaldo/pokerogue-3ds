@@ -93,6 +93,9 @@ typedef enum {
                                 * exp, before the next send-out); value 2 = a physical move did nothing against it (battler = its field
                                 * position, where "It doesn't affect" would come); value 3 = a special move's damage was halved (battler =
                                 * its field position, after the hit and its critical-hit text) */
+    PR_EV_OVER_HEAVEN,         /* lorenzo's JoJo content (PR_CUSTOM_PASSIVE_OVER_HEAVEN): value 1 = the faint that turns the battle double
+                                * (battler = the fainted Pokemon's field position; after its fainted text and exp, before the two send-outs):
+                                * the trainer comes back with his line */
     PR_EV_COUNT_
 } pr_event_type;
 

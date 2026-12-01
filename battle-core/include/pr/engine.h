@@ -44,6 +44,7 @@ typedef enum {
     PH_MADE_IN_HEAVEN,         /* appended, custom content only (no upstream phase): emits PR_EV_MADE_IN_HEAVEN */
     PH_THE_WORLD,              /* appended, custom content only (no upstream phase): emits PR_EV_THE_WORLD (value in anim) */
     PH_PERFECT_BEING,          /* appended, custom content only (no upstream phase): emits PR_EV_PERFECT_BEING (value in anim) */
+    PH_OVER_HEAVEN,            /* appended, custom content only (no upstream phase): emits PR_EV_OVER_HEAVEN, turns the battle double */
     PH_COUNT_
 } pr_phase_type;
 #define PH_FIRST_UNPORTED PH_TERA

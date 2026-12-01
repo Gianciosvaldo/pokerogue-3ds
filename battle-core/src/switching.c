@@ -77,8 +77,23 @@ static int enemy_reserves(const pr_battle *bt, const pr_pokemon *out, bool same_
 }
 
 /* currentBattle.trainer.getNextSummonIndex(trainerSlot), or -2 when the game gave no pick */
+/* Over Heaven's team (PR_CUSTOM_PASSIVE_OVER_HEAVEN): the reserve first in the party's current order, whatever the trainer slot; -1 = none */
+static int over_heaven_next(const pr_battle *bt)
+{
+    bool heaven = false;
+    for (int k = 0; k < bt->n_party[1]; k++) if (bt->party[1][k] && bt->party[1][k]->custom_passive == PR_CUSTOM_PASSIVE_OVER_HEAVEN) heaven = true;
+    if (!heaven) return -2;
+    for (int k = 0; k < bt->n_party[1]; k++) {
+        const pr_pokemon *q = bt->party[1][k];
+        if (q && q->hp > 0 && !(q->on_field && !q->switch_out_status)) return k;
+    }
+    return -1;
+}
+
 static int next_summon_index(pr_battle *bt, int trainer_slot)
 {
+    const int heaven = over_heaven_next(bt);
+    if (heaven != -2) return heaven;
     if (!bt->next_summon_index) { pr_note_unported(bt, PR_FEAT_TRAINER); return -2; }
     return bt->next_summon_index(bt, trainer_slot, bt->next_summon_ctx);
 }

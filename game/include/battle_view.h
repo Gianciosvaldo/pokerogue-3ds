@@ -151,6 +151,9 @@ typedef enum {
                     * then "<trainer> has become the Ultimate Life Form!"; a = 2 a physical move did nothing to the Pokemon at battler:
                     * "<it>'s flesh flowed aside like water!", "The attack did nothing!"; a = 3 a special move's damage was halved:
                     * "<it>'s perfect body softened the blow!". When the defeated trainer comes back, it is with that sprite. */
+  BEV_OVER_HEAVEN, /* DIO Over Heaven (lorenzo's JoJo content, PR_EV_OVER_HEAVEN): the side's second faint turns the single fight into a double.
+                    * He slides back onto his platform (750 ms), says bv_setup.trainer_line2 in his name box, slides back out (750 ms), and the
+                    * foe's side goes to two columns, so the two Pokemon the next summons send out stand LEFT and RIGHT as in a double */
   BEV_JOBIN_FAINT, /* Jobin's duel (bv_jobin_*): the beetle whose Grip ran out faints as a Pokemon does (cry, then the faint sound while it sinks below
                     * the drum over 500 ms), after its Grip bar has finished moving; a = 0 the player's beetle, 1 his. It stays gone until the duel ends */
 } bev_type;
@@ -194,6 +197,7 @@ typedef struct {
   bool player_female;    /* avatar; defaults to the current app's male player */
   char trainer_keys[2][64]; /* gfx.pak atlas keys, optional partner */
   char trainer_name[48];  /* BEV_HEAVEN's name box (a JoJo trainer's name), "" = none */
+  char trainer_line2[160]; /* BEV_OVER_HEAVEN's line (a JoJo trainer's cc_jojo_char.line2), "" = none */
   int heaven;             /* a battle reloaded after BEV_HEAVEN: the stage it had reached (1 C-Moon sprite, 2 also the space arena), 0 = none */
   bool player_present;   /* the player's lead is already out (it stays out between wild waves): its sprite
                           * and info box are there from the start, with no summon. Its platform stays too: only the enemy side

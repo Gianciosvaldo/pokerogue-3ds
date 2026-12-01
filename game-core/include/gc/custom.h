@@ -94,7 +94,10 @@ typedef struct {
     uint8_t n_items;
     gc_custom_team_item items[GC_CUSTOM_MAX_TEAM_ITEMS];
     uint8_t nature;              /* 0 = the ordinary party member's nature (the team's default), n + 1 = Nature n (0..24) */
+    uint8_t shields;             /* 0..GC_CUSTOM_MAX_SHIELDS: a boss with that many shields (boss segments = shields + 1; DIO Over Heaven, lorenzo
+                                  * 2026-11-30); 0 = not a boss */
 } gc_custom_team_member;
+#define GC_CUSTOM_MAX_SHIELDS 4
 
 /* gc_custom_team.passive: Made in Heaven (battle-core's PR_CUSTOM_PASSIVE_MADE_IN_HEAVEN): the members get no passive; it wakes after the
  * team's second faint. */
@@ -105,6 +108,10 @@ typedef struct {
 /* gc_custom_team.passive: Perfect Being (battle-core's PR_CUSTOM_PASSIVE_PERFECT_BEING): the members get no passive; the team's last
  * member with HP takes nothing from physical moves and half from special ones. */
 #define GC_CUSTOM_PASSIVE_PERFECT_BEING (-4)
+/* gc_custom_team.passive: Over Heaven (battle-core's PR_CUSTOM_PASSIVE_OVER_HEAVEN, DIO Over Heaven): the members get no passive; the team
+ * fights single until its second faint, then double; its members come in party order and never switch by choice; the player's party is
+ * fully restored after the win (a PartyHealPhase before the rewards). */
+#define GC_CUSTOM_PASSIVE_OVER_HEAVEN (-5)
 
 /* A trainer's team in place of the ordinary party. Built through game-core's own construction, stat, passive, item and AI paths: the levels
  * are the ordinary party's (the team's last members take the highest ones), the IVs, nature (unless a member names its own) and ids come from the ordinary party's members,
