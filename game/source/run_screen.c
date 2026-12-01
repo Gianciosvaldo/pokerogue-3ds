@@ -560,6 +560,7 @@ static void wave_black(void* arg) {
       s.trainer_keys[1][0] = 0;   /* his art is the one sprite, a pair's too (Prosciutto & Pesci's double battle): no partner key */
     }
     snprintf(s.trainer_name, sizeof s.trainer_name, "%s", jojo->name);
+    if (jojo->line2) snprintf(s.trainer_line2, sizeof s.trainer_line2, "%s", jojo->line2);
     /* Pucci's stand (PR_CUSTOM_PASSIVE_MADE_IN_HEAVEN): a battle reloaded after his first or second faint shows the stage he reached */
     int heaven_faints = 0;
     bool heaven = false;

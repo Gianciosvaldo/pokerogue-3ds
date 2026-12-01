@@ -47,6 +47,9 @@ void gc_queue_battle_end(gc_run *run)
     }
     gc_rq_push(run, gc_rp(RP_BATTLE_END, 1, 0, 0));
     if (run->battle_type == BATTLE_TYPE_TRAINER) gc_rq_push(run, gc_rp(RP_TRAINER_VICTORY, 0, 0, 0));
+    /* DIO Over Heaven (custom content, an Over Heaven team): the player's party is fully restored after the win (lorenzo 2026-11-30) */
+    if (run->battle_type == BATTLE_TYPE_TRAINER && in->custom_team_on && in->custom_team.passive == GC_CUSTOM_PASSIVE_OVER_HEAVEN)
+        gc_rq_push(run, gc_rp(RP_PARTY_HEAL, 0, 0, 0));
     gc_darby_rematch_won(run);   /* D'Arby's rematch: after his money and rewards, a screen for each sealed soul */
     const int mode = run->run.mode, wave = run->wave;
     const bool endless = mode == GAME_MODES_ENDLESS || mode == GAME_MODES_SPLICED_ENDLESS;

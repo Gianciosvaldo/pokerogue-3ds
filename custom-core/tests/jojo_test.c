@@ -63,12 +63,12 @@ static const struct { uint64_t seed; int want[12]; uint64_t state; } GOLDEN_SMAL
 
 #define POOL_N 32
 static const int POOL[POOL_N] = {14, 4, 9, 29, 7, 5, 10, 19, 1, 30, 24, 20, 13, 41, 18, 23, 26, 2, 21, 8, 15, 31, 22, 17, 6, 11, 12, 28, 16, 40, 3, 27};   /* the biomes some character is in */
-#define N_CHARS 50
+#define N_CHARS 51
 static const int BIOME_OF[N_CHARS] = {-1, 14, 4, 9, 29, 7, 5, 10, 19, 1, 30, -1, -1, 24, 20, 13, 41,
                                       20, 29, 18, 24, 23, 14, 21, 8, 19, 30, 14, 14, 23, 26, 1, 41, 2,
                                       15, 30, 8, 22, 5, 25,
                                       17, 22, 6, 11, 12, 28, 16,
-                                      40, 3, 27};
+                                      40, 3, 27, -1};   /* ... DIO Over Heaven: never dealt in a biome (wave 195) */
 
 static int same(const cc_jojo_state *a, const cc_jojo_state *b) { return a->rng_state == b->rng_state && a->used == b->used && a->fights == b->fights; }
 
@@ -94,7 +94,10 @@ static void test_table(void)
         doubles += c->doubles;
         CHECK(c->weather <= 9);   /* a WeatherType (NONE .. STRONG_WINDS) */
         if (c->weather) weather++;
-        if (c->passive >= 0 || c->passive == CC_JOJO_PASSIVE_MADE_IN_HEAVEN || c->passive == CC_JOJO_PASSIVE_THE_WORLD || c->passive == CC_JOJO_PASSIVE_PERFECT_BEING) passive++;
+        if (c->passive >= 0 || c->passive == CC_JOJO_PASSIVE_MADE_IN_HEAVEN || c->passive == CC_JOJO_PASSIVE_THE_WORLD || c->passive == CC_JOJO_PASSIVE_PERFECT_BEING
+            || c->passive == CC_JOJO_PASSIVE_OVER_HEAVEN) passive++;
+        CHECK((c->line2 != NULL) == (c->passive == CC_JOJO_PASSIVE_OVER_HEAVEN));   /* only DIO Over Heaven has a second line */
+        if (c->line2) CHECK(c->line2[0] && strlen(c->line2) <= 96);
         for (unsigned j = 0; j < i; j++) CHECK(strcmp(c->id, cc_jojo_chars[j].id) != 0);
         for (unsigned m = 0; m < c->n_members; m++) {
             const cc_jojo_member *mm = &c->member[m];
@@ -117,8 +120,8 @@ static void test_table(void)
         }
     }
     CHECK_EQ(pool, 47u);       /* the Pillar Men are not in a biome pool */
-    CHECK_EQ(passive, 3u);     /* Pucci, DIO and Kars */
-    CHECK_EQ(members, 245u);   /* Koichi lost Arcanine (lorenzo 2026-11-22); Tooru's six; Okuyasu's six; the fifth batch's 31 (4+4+4+5+4+5+5); Howler's five; Cioccolata & Secco's six; Oingo & Boingo's six */
+    CHECK_EQ(passive, 4u);     /* Pucci, DIO, Kars and DIO Over Heaven */
+    CHECK_EQ(members, 251u);   /* Koichi lost Arcanine (lorenzo 2026-11-22); Tooru's six; Okuyasu's six; the fifth batch's 31 (4+4+4+5+4+5+5); Howler's five; Cioccolata & Secco's six; Oingo & Boingo's six; DIO Over Heaven's six */
     CHECK_EQ(more, 1u);        /* Ghiaccio's Snowy Forest */
     CHECK_EQ(doubles, 3u);     /* Prosciutto & Pesci, Cioccolata & Secco, Oingo & Boingo */
     CHECK_EQ(weather, 1u);     /* Howler's fog */
@@ -152,12 +155,39 @@ static void test_table(void)
                 CHECK(cc_jojo_chars[i].member[m].nature <= 25);
                 named += cc_jojo_chars[i].member[m].nature != 0;
             }
-        CHECK_EQ(named, 2u);
+        CHECK_EQ(named, 4u);   /* + DIO Over Heaven's Yveltal (Naive) and Xerneas (Timid) */
         const int sw = cc_jojo_find("speedwagon");
         CHECK(sw >= 0 && cc_jojo_chars[sw].member[2].species == 862 && cc_jojo_chars[sw].member[2].nature == 4);
         CHECK(cc_jojo_chars[48].member[2].species == 579 && cc_jojo_chars[48].member[2].nature == 16);
     }
     CHECK_EQ(cc_jojo_find("jonathan"), 37);
+    {   /* DIO Over Heaven (lorenzo 2026-11-30): the last row, never dealt, Over Heaven; Dialga (Origin), Ultra Necrozma (3 shields), shiny Naive
+         * Yveltal, shiny Timid Xerneas, Giratina (Origin, 2 shields), Arceus (4 shields); the only shields of the table */
+        const int d = cc_jojo_find("dioheaven");
+        CHECK_EQ(d, 50);
+        const cc_jojo_char *c = &cc_jojo_chars[d];
+        CHECK(c->biome == -1 && c->passive == CC_JOJO_PASSIVE_OVER_HEAVEN && c->n_members == 6 && !c->doubles && c->line2);
+        CHECK(!strcmp(c->line, "Something wrong? Is something chasing you? You look so terrified..."));
+        CHECK(!strcmp(c->line2, "This is... The World Over Heaven. I, DIO, can arrive at any reality I wish!"));
+        static const int sp[6] = {483, 800, 717, 716, 487, 493}, form[6] = {1, 3, 0, 0, 1, 0}, shields[6] = {0, 3, 0, 0, 2, 4};
+        static const int shiny[6] = {0, 0, 1, 1, 0, 0}, nature[6] = {0, 0, 14 + 1, 10 + 1, 0, 0}, items[6] = {1, 0, 1, 1, 2, 1};
+        for (int i = 0; i < 6; i++) {
+            const cc_jojo_member *m = &c->member[i];
+            CHECK(m->species == sp[i] && m->form == form[i] && m->shields == shields[i] && m->shiny == shiny[i] && m->variant == 0);
+            CHECK(m->nature == nature[i] && m->n_items == items[i] && m->ability_slot == 0);
+        }
+        CHECK(!strcmp(c->member[0].items[0].key, "FORM_CHANGE_ITEM") && c->member[0].items[0].arg == 102);   /* Adamant Crystal */
+        CHECK(!strcmp(c->member[4].items[0].key, "FORM_CHANGE_ITEM") && c->member[4].items[0].arg == 104);   /* Griseous Core */
+        CHECK(!strcmp(c->member[4].items[1].key, "MINI_BLACK_HOLE") && !strcmp(c->member[5].items[0].key, "LUCKY_EGG"));
+        CHECK(!strcmp(c->member[2].items[0].key, "GRIP_CLAW") && !strcmp(c->member[3].items[0].key, "LEFTOVERS"));
+        unsigned all = 0;
+        for (unsigned i = 0; i < cc_jojo_count; i++)
+            for (unsigned m = 0; m < cc_jojo_chars[i].n_members; m++) all += cc_jojo_chars[i].member[m].shields;
+        CHECK_EQ(all, 9u);
+        cc_jojo_state s;   /* never dealt: no biome deals him, not even the End */
+        cc_jojo_start(&s, 3);
+        for (int b = -1; b < 60; b++) CHECK(cc_jojo_deal(&s, b) != d);
+    }
     if (gh >= 0) {
         CHECK(cc_jojo_in_biome(&cc_jojo_chars[gh], 15) && cc_jojo_in_biome(&cc_jojo_chars[gh], 31));   /* Ice Cave and Snowy Forest */
         CHECK(!cc_jojo_in_biome(&cc_jojo_chars[gh], 0) && !cc_jojo_in_biome(&cc_jojo_chars[gh], -1));

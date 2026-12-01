@@ -748,7 +748,8 @@ void pr_ai_enemy_command(pr_battle *bt, pr_ai *ai, int field_index)
 
     /* a trainer's Pokemon switches out when a party member's matchup is 3x as good (2x for a boss
      * trainer), less eagerly right after a switch */
-    if (ai->trainer && p->n_move_queue == 0 && !pr_ai_is_trapped(bt, ai, p)) {
+    /* custom content: an Over Heaven team (PR_CUSTOM_PASSIVE_OVER_HEAVEN, DIO Over Heaven) never switches by choice: its order is scripted */
+    if (ai->trainer && p->n_move_queue == 0 && !pr_ai_is_trapped(bt, ai, p) && p->custom_passive != PR_CUSTOM_PASSIVE_OVER_HEAVEN) {
         ai_scored scores[PR_MAX_PARTY];
         int n = party_member_scores(bt, ai, trainer_slot_of(ai, p), true, scores);
         if (n > 0) {

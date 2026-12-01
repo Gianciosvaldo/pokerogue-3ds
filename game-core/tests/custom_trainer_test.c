@@ -424,6 +424,172 @@ static void test_perfect_being(void)
     printf("perfect being: %d blocked, %d softened, %d simulated checks over %d battles\n", pb_total_block, pb_total_soft, pb_total_sim, PB_SEEDS);
 }
 
+/* Over Heaven (DIO Over Heaven, lorenzo 2026-11-30): his team fights single, the second faint turns the battle double with his line (one
+ * PR_EV_OVER_HEAVEN), his members come in party order (Dialga, Necrozma, then Yveltal and Xerneas together, then Giratina, then Arceus) and
+ * never switch by choice, the shielded ones are bosses, and the player's party is fully restored after the win. */
+static void dio_heaven_team(gc_custom_team *t)
+{
+    memset(t, 0, sizeof *t);
+    t->name = "DIO Over Heaven";
+    t->passive = GC_CUSTOM_PASSIVE_OVER_HEAVEN;
+    t->n = 6;
+    const struct { int sp, form, shiny, nature, shields; int mv[4]; int n_items; gc_custom_team_item it[2]; } m[6] = {
+        {SPECIES_ID_DIALGA, 1, 0, 0, 0, {MOVE_ID_ROAR_OF_TIME, MOVE_ID_FLASH_CANNON, MOVE_ID_EARTH_POWER, MOVE_ID_THUNDER_WAVE}, 1, {{"FORM_CHANGE_ITEM", FORM_CHANGE_ITEM_ADAMANT_CRYSTAL, 1}}},
+        {SPECIES_ID_NECROZMA, 3, 0, 0, 3, {MOVE_ID_PHOTON_GEYSER, MOVE_ID_SUNSTEEL_STRIKE, MOVE_ID_DRAGON_PULSE, MOVE_ID_EARTH_POWER}, 0, {{0}}},
+        {SPECIES_ID_YVELTAL, 0, 1, NATURE_NAIVE + 1, 0, {MOVE_ID_OBLIVION_WING, MOVE_ID_DARK_PULSE, MOVE_ID_SUCKER_PUNCH, MOVE_ID_HEAT_WAVE}, 1, {{"GRIP_CLAW", -1, 1}}},
+        {SPECIES_ID_XERNEAS, 0, 1, NATURE_TIMID + 1, 0, {MOVE_ID_MOONBLAST, MOVE_ID_THUNDERBOLT, MOVE_ID_FOCUS_BLAST, MOVE_ID_PSYSHOCK}, 1, {{"LEFTOVERS", -1, 1}}},
+        {SPECIES_ID_GIRATINA, 1, 0, 0, 2, {MOVE_ID_SHADOW_FORCE, MOVE_ID_DRACO_METEOR, MOVE_ID_AURA_SPHERE, MOVE_ID_SHADOW_SNEAK}, 2, {{"FORM_CHANGE_ITEM", FORM_CHANGE_ITEM_GRISEOUS_CORE, 1}, {"MINI_BLACK_HOLE", -1, 1}}},
+        {SPECIES_ID_ARCEUS, 0, 0, 0, 4, {MOVE_ID_JUDGMENT, MOVE_ID_EXTREME_SPEED, MOVE_ID_EARTH_POWER, MOVE_ID_SHADOW_BALL}, 1, {{"LUCKY_EGG", -1, 1}}},
+    };
+    for (int i = 0; i < 6; i++) {
+        gc_custom_team_member *x = &t->member[i];
+        x->species = (uint16_t)m[i].sp;
+        x->form = (uint8_t)m[i].form;
+        x->shiny = m[i].shiny != 0;
+        x->nature = (uint8_t)m[i].nature;
+        x->shields = (uint8_t)m[i].shields;
+        for (int k = 0; k < 4; k++) x->moves[k] = (uint16_t)m[i].mv[k];
+        x->n_items = (uint8_t)m[i].n_items;
+        for (int k = 0; k < m[i].n_items; k++) x->items[k] = m[i].it[k];
+    }
+}
+
+static int oh_events, oh_bad, oh_double_before, oh_switch_out_choice;
+static uint16_t oh_order[8];
+static int oh_order_step[8], oh_step;
+static int oh_n_order;
+static void oh_events_fn(const gc_event *e)
+{
+    if (e->kind != GC_EV_BATTLE) return;
+    for (int j = e->a; j < e->a + e->b; j++) {
+        const pr_event *v = &run.battle_events[j];
+        if (v->type == PR_EV_OVER_HEAVEN) {
+            if (v->value != 1 || v->battler < 2) oh_bad++;
+            oh_events++;
+        }
+        if (v->type == PR_EV_SWITCH_OUT && v->battler >= 2) oh_switch_out_choice++;   /* a foe withdrawn alive: a switch by choice */
+    }
+}
+static void oh_note_field(void)
+{
+    for (int b = 2; b < 4; b++) {
+        const pr_pokemon *p = run.bt.field[b];
+        if (!p || !p->on_field || p->hp <= 0) continue;
+        bool seen = false;
+        for (int k = 0; k < oh_n_order; k++) if (oh_order[k] == p->species) seen = true;
+        if (!seen && oh_n_order < 8) { oh_order_step[oh_n_order] = oh_step; oh_order[oh_n_order++] = p->species; }
+    }
+}
+static int oh_order_ok, oh_heal_ok, oh_runs, oh_won, oh_double_runs, oh_cmds_double, oh_cmds_two;
+static void over_heaven_once(const char *seed)
+{
+    dio_heaven_team(&the_team);
+    answer_yes = true;
+    calls = accepted_calls = 0;
+    on_event = NULL;
+    new_run_in(&run, &sys, seed, &(gc_custom_hooks){NULL, NULL, NULL, NULL, NULL, h_trainer});
+    int steps = 0;
+    while (!accepted_calls && steps++ < 4000) CHECK(bot_step(&run, false));
+    CHECK(accepted_calls == 1 && run.n_enemy == 6);
+    if (run.n_enemy != 6) return;
+    oh_runs++;
+    const int wave = run.wave;
+    static const int shields[6] = {0, 3, 0, 0, 2, 4};
+    for (int i = 0; i < 6; i++) {
+        const pr_pokemon *p = &run.enemy[i].b;
+        CHECK(p->custom_passive == PR_CUSTOM_PASSIVE_OVER_HEAVEN && !p->passive_flag);   /* no passive of its own on (the species' one stays off) */
+        CHECK(p->is_boss == (shields[i] > 0) && p->boss_segments == (shields[i] ? shields[i] + 1 : 0) && p->boss_segment_index == shields[i]);
+        CHECK(p->species == the_team.member[i].species && p->form == the_team.member[i].form);
+    }
+    CHECK(run.enemy[2].b.shiny && run.enemy[3].b.shiny && run.enemy[2].b.nature == NATURE_NAIVE && run.enemy[3].b.nature == NATURE_TIMID);
+    CHECK(!run.double_battle);
+    oh_events = oh_bad = oh_double_before = oh_switch_out_choice = 0;
+    oh_n_order = oh_step = 0;
+    on_event = oh_events_fn;
+    oh_note_field();   /* the first one, on the field before the first turn (it may fall in that turn) */
+    if (!oh_n_order) { oh_order[0] = run.enemy[0].b.species; oh_n_order = 1; }   /* not summoned yet at the trainer's wave start: the lead */
+    bool double_seen = false;
+    int faint_at_double = -1;
+    for (int i = 0; i < 400 && run.wave == wave && run.screen.kind != GC_SCREEN_REWARD; i++) {
+        if (!bot_step(&run, false)) break;
+        oh_step++;
+        oh_note_field();
+        if (run.bt.double_battle && !double_seen) {
+            double_seen = true;
+            int fainted = 0;
+            for (int k = 0; k < 6; k++) if (run.enemy[k].b.hp <= 0) fainted++;
+            faint_at_double = fainted;
+        }
+        /* once double, the player has two on the field at every command (the bot heals: all three can fight) */
+        if (double_seen && run.screen.kind == GC_SCREEN_COMMAND) {
+            oh_cmds_double++;
+            if (run.bt.field[0] && run.bt.field[0]->on_field && run.bt.field[1] && run.bt.field[1]->on_field) oh_cmds_two++;
+        }
+        /* the shapes forms keep while they fight: Origin Dialga and Giratina, Ultra Necrozma */
+        for (int b = 2; b < 4; b++) {
+            const pr_pokemon *p = run.bt.field[b];
+            if (!p || !p->on_field || p->hp <= 0) continue;
+            if ((p->species == SPECIES_ID_DIALGA || p->species == SPECIES_ID_GIRATINA) && p->form != 1) oh_bad++;
+            if (p->species == SPECIES_ID_NECROZMA && p->form != 3) oh_bad++;
+        }
+    }
+    gc_event e;
+    while (gc_run_next_event(&run, &e)) oh_events_fn(&e);
+    on_event = NULL;
+    bool all = true;
+    for (int i = 0; i < 6; i++) all = all && run.enemy[i].b.hp <= 0;
+    if (!all) return;   /* the bot lost or ran out of steps: the order of a whole fight is not checked on this seed */
+    oh_won++;
+    CHECK(oh_bad == 0);
+    CHECK(oh_events == 1);
+    CHECK(double_seen && faint_at_double == 2);
+    oh_double_runs += double_seen;
+    CHECK(oh_switch_out_choice == 0);
+    static const uint16_t want[6] = {SPECIES_ID_DIALGA, SPECIES_ID_NECROZMA, SPECIES_ID_YVELTAL, SPECIES_ID_XERNEAS, SPECIES_ID_GIRATINA, SPECIES_ID_ARCEUS};
+    bool order = oh_n_order == 6;
+    for (int k = 0; k < 6 && order; k++) order = oh_order[k] == want[k];
+    /* Yveltal and Xerneas fainting in the same turn send Giratina and Arceus out in that turn: Giratina to the first one's slot, and the
+     * field is read slot 2 then 3 here, so their order on the field is either */
+    if (!order && oh_n_order == 6 && oh_order_step[4] == oh_order_step[5] && oh_order[4] == SPECIES_ID_ARCEUS && oh_order[5] == SPECIES_ID_GIRATINA) {
+        order = true;
+        for (int k = 0; k < 4 && order; k++) order = oh_order[k] == want[k];
+    }
+    if (!order) { fprintf(stderr, "over heaven order (%s):", seed); for (int k = 0; k < oh_n_order; k++) fprintf(stderr, " %d", oh_order[k]); fprintf(stderr, "\n"); }
+    CHECK(order);
+    oh_order_ok += order;
+}
+static void test_over_heaven(void)
+{
+    oh_runs = oh_won = oh_order_ok = oh_double_runs = oh_heal_ok = oh_cmds_double = oh_cmds_two = 0;
+    char seed[32];
+    for (int s = 0; s < 6; s++) {
+        snprintf(seed, sizeof seed, "over-heaven-%d", s);
+        over_heaven_once(seed);
+    }
+    CHECK(oh_runs == 6 && oh_won >= 4 && oh_order_ok == oh_won && oh_double_runs == oh_won);
+    CHECK(oh_cmds_double > 0 && oh_cmds_two == oh_cmds_double);
+    /* the full restore after the win: a party with damage, a status and spent PP going into the fight is whole at the reward screen */
+    dio_heaven_team(&the_team);
+    answer_yes = true;
+    calls = accepted_calls = 0;
+    new_run_in(&run, &sys, "over-heaven-heal", &(gc_custom_hooks){NULL, NULL, NULL, NULL, NULL, h_trainer});
+    int steps = 0;
+    while (!accepted_calls && steps++ < 4000) CHECK(bot_step(&run, false));
+    const int wave = run.wave;
+    for (int i = 0; i < 400 && run.wave == wave && run.screen.kind != GC_SCREEN_REWARD; i++) if (!bot_step(&run, false)) break;
+    bool won = true;
+    for (int i = 0; i < run.n_enemy; i++) won = won && run.enemy[i].b.hp <= 0;
+    CHECK(won && run.screen.kind == GC_SCREEN_REWARD);
+    bool whole = true;
+    for (int i = 0; i < run.n_party; i++) {
+        const pr_pokemon *b = &run.party[i].b;
+        whole = whole && b->hp == b->stats[0] && b->status == STATUS_EFFECT_NONE;
+        for (int k = 0; k < 4; k++) whole = whole && PR_PP_USED(b)[k] == 0;
+    }
+    CHECK(whole);
+    printf("over heaven: %d of %d fights won, each double after the second faint, in party order\n", oh_won, oh_runs);
+}
+
 static uint64_t play_hash(const char *seed, const gc_custom_hooks *hooks, int steps, int *waves)
 {
     new_run_in(&run, &sys, seed, hooks);
@@ -782,7 +948,11 @@ static void test_check(void)
     t = the_team; t.name = "012345678901234567890123456789012345678901234567"; CHECK(!gc_custom_team_check(&t, &why));   /* 48 characters */
     t = the_team; t.name = "01234567890123456789012345678901234567890123456"; CHECK(gc_custom_team_check(&t, &why));     /* 47 characters */
     t = the_team; t.passive = PR_ABILITY_COUNT; CHECK(!gc_custom_team_check(&t, &why));
-    t = the_team; t.passive = -5; CHECK(!gc_custom_team_check(&t, &why));
+    t = the_team; t.passive = -6; CHECK(!gc_custom_team_check(&t, &why));
+    t = the_team; t.passive = GC_CUSTOM_PASSIVE_OVER_HEAVEN; CHECK(gc_custom_team_check(&t, &why));   /* DIO Over Heaven (2026-11-30) */
+    t = the_team; t.member[0].shields = GC_CUSTOM_MAX_SHIELDS; CHECK(gc_custom_team_check(&t, &why));
+    t = the_team; t.member[0].shields = GC_CUSTOM_MAX_SHIELDS + 1; CHECK(!gc_custom_team_check(&t, &why));
+    { gc_custom_team d; dio_heaven_team(&d); CHECK(gc_custom_team_check(&d, &why)); }   /* the whole team as specified, its items included */
     t = the_team; t.passive = GC_CUSTOM_PASSIVE_PERFECT_BEING; CHECK(gc_custom_team_check(&t, &why));   /* Kars's Perfect Being */
     t = the_team; t.passive = GC_CUSTOM_PASSIVE_THE_WORLD; CHECK(gc_custom_team_check(&t, &why));   /* DIO's The World */
     t = the_team; t.passive = GC_CUSTOM_PASSIVE_MADE_IN_HEAVEN; CHECK(gc_custom_team_check(&t, &why));   /* Pucci's (2026-11-16) */
@@ -953,6 +1123,7 @@ int main(void)
     test_made_in_heaven();
     test_the_world();
     test_perfect_being();
+    test_over_heaven();
     printf("custom_trainer_test: %d checks, 0 failed\n", checks);
     return 0;
 }

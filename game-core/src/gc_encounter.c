@@ -834,6 +834,9 @@ void gc_new_battle(gc_run *run)
      * plain wild waves below */
     const bool bizarre = in->custom && gc_custom_bizarre(run);
     if (bizarre) ctx.enable_fixed_rivals = ctx.enable_gym_e4 = ctx.enable_evil_grunts = ctx.enable_evil_bosses = false;
+    /* but the sixth rival's wave (195) stays a trainer wave: the app makes it DIO Over Heaven's fight (lorenzo 2026-11-30), and a wild wave
+     * when it declines */
+    if (bizarre && wave == CLASSIC_FIXED_BOSS_WAVES_RIVAL_6) ctx.enable_fixed_rivals = true;
     if (wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_GRUNT_1 || wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_GRUNT_2
         || wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_GRUNT_3 || wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_GRUNT_4
         || wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_ADMIN_1 || wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_ADMIN_2

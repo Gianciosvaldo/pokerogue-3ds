@@ -2231,6 +2231,65 @@ static void test_pillar(void) {
   end_run(GC_SCREEN_GAME_OVER, true);
 }
 
+/* DIO Over Heaven (lorenzo's spec 2026-11-30): a Bizarre run's wave 195 (the sixth rival's) is his fight, whatever the roll dealt before; the
+ * hook hands in his team with its Over Heaven passive and shields and marks him dealt; another wave never deals him; a plain Classic run keeps
+ * its rival there. Through game-core's own wave generation (gc_new_battle) from wave 194 in the End biome. */
+static const struct { int species, form, shields; } DIO_OH[6] = {{483, 1, 0}, {800, 3, 3}, {717, 0, 0}, {716, 0, 0}, {487, 1, 2}, {493, 0, 4}};
+static void wave_195(void) {
+  R->wave = 194;
+  R->in_battle = false;
+  R->biome = BIOME_ID_END;
+  gc_new_battle(R);
+}
+static void test_dio_heaven(void) {
+  const int dio = cc_jojo_find("dioheaven");
+  CHECK(dio == 50, "DIO Over Heaven is character 50 (%d)", dio);
+  int fights = 0;
+  for (int s = 0; s < 3; s++) {
+    char seed[24];
+    snprintf(seed, sizeof seed, "dio-heaven-%d", s);
+    CHECK(new_run(seed, true, 100), "seed %d: a Bizarre run starts", s);
+    const gc_custom_hooks* h = cr_hooks();
+    /* the hook: wave 194 of the End biome deals nobody (he is in no biome); 195 is him */
+    gc_custom_team t;
+    gc_custom_encounter enc;
+    memset(&enc, 0, sizeof enc);
+    enc.kind = GC_ENC_TRAINER;
+    enc.biome = BIOME_ID_END;
+    enc.wave = 194;
+    memset(&t, 0, sizeof t);
+    t.passive = -1;
+    if (h->trainer(NULL, R, &enc, &t)) CHECK(t.name && strcmp(t.name, "DIO Over Heaven"), "seed %d: wave 194 dealt DIO Over Heaven", s);
+    wave_195();
+    CHECK(R->wave == 195 && R->battle_type == BATTLE_TYPE_TRAINER && R->n_enemy == 6 && !R->double_battle, "seed %d: wave 195 is a single trainer battle of six (%d, type %d, %d foes, double %d)",
+          s, R->wave, R->battle_type, R->n_enemy, R->double_battle);
+    for (int k = 0; k < 6 && k < R->n_enemy; k++) {
+      const pr_pokemon* p = &R->enemy[k].b;
+      CHECK(p->species == DIO_OH[k].species && p->form == DIO_OH[k].form, "seed %d: member %d is %d/%d (%d/%d expected)", s, k, p->species, p->form, DIO_OH[k].species, DIO_OH[k].form);
+      CHECK(p->custom_passive == PR_CUSTOM_PASSIVE_OVER_HEAVEN && !p->passive_flag, "seed %d: member %d has Over Heaven", s, k);
+      CHECK(p->is_boss == (DIO_OH[k].shields > 0) && (!p->is_boss || (p->boss_segments == DIO_OH[k].shields + 1 && p->boss_segment_index == DIO_OH[k].shields)),
+            "seed %d: member %d has %d shields (boss %d, segments %d)", s, k, DIO_OH[k].shields, p->is_boss, p->boss_segments);
+      CHECK(p->shiny == (k == 2 || k == 3), "seed %d: member %d shiny %d", s, k, p->shiny);
+    }
+    const cc_jojo_char* foe = cr_jojo_foe(R);
+    CHECK(foe && !strcmp(foe->id, "dioheaven") && foe->line2 && foe->line2[0], "seed %d: the live foe is DIO Over Heaven with his second line", s);
+    cr_view v;
+    cr_view_get(&v);
+    CHECK(v.jojo.used >> dio & 1ull, "seed %d: he is marked dealt", s);
+    fights++;
+    end_run(GC_SCREEN_GAME_OVER, true);
+  }
+  /* a plain Classic run: the rival, no DIO */
+  g_bizarre = false;
+  CHECK(new_run("dio-heaven-plain", true, 100), "a plain Classic run starts");
+  wave_195();
+  CHECK(R->battle_type == BATTLE_TYPE_TRAINER && R->trainer_type == TRAINER_TYPE_RIVAL_6 && !cr_jojo_foe(R), "plain Classic: wave 195 is the rival's (type %d)", R->trainer_type);
+  for (int k = 0; k < R->n_enemy; k++) CHECK(R->enemy[k].b.custom_passive != PR_CUSTOM_PASSIVE_OVER_HEAVEN, "plain Classic: no Over Heaven");
+  end_run(GC_SCREEN_GAME_OVER, true);
+  g_bizarre = true;
+  printf("8d DIO Over Heaven: wave 195 of %d Bizarre runs is his team (shields, passive, dealt), the plain Classic rival kept\n", fights);
+}
+
 /* A plain Classic run (no Bizarre content): the rematches and the Radar only. The roll is never asked, the Pillar Men are not offered, no JoJo
  * trainer is met over whole runs, and the choice is the run's: saved in its file, read back by the slot list and by a load. */
 static void test_classic_plain(void) {
@@ -2287,7 +2346,7 @@ static void test_classic_plain(void) {
 /* a character's team as game-core takes it, and the live roll over a real run */
 static void test_jojo(void) {
   /* 1. every character of the table is a team game-core can build, and the items exist */
-  CHECK(cc_jojo_count == 50, "50 characters");
+  CHECK(cc_jojo_count == 51, "51 characters");
   for (unsigned i = 0; i < cc_jojo_count; i++) {
     gc_custom_team t;
     const char* why = "";
@@ -2439,7 +2498,7 @@ static void jojo_edit_slot(int mode) {
     if (mode == 2) ov[at + JB_USED + 2] = 0x20;   /* a character the table does not have is marked dealt: used bit 21 */
     if (mode == 3) ov[at + JB_LIVE] = 6;          /* a battle against character 5 that was never dealt (live is the index + 1) */
     if (mode == 4) ov[at + JB_LIVE] = 200;        /* a battle against a character the table does not have */
-    if (mode == 6) { ov[at + JB_USED + 6] = 0x04; ov[at + JB_FIGHTS] = 1; }   /* a mask bit in the high half (character 50) the table does not have */
+    if (mode == 6) { ov[at + JB_USED + 6] = 0x08; ov[at + JB_FIGHTS] = 1; }   /* a mask bit in the high half (character 51) the table does not have */
     CHECK(save_write(name, raw, len) == SAVE_OK, "the damaged file is written");
   }
   free(raw);
@@ -2580,6 +2639,7 @@ int main(int argc, char** argv) {
   test_pillar();
   test_classic_plain();
   test_bizarre_waves();
+  test_dio_heaven();
   test_jojo_overlay();
   test_not_remembered();
   printf("custom_run_test: %d checks, %d failed\n", checks, failed);

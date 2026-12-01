@@ -860,6 +860,10 @@ void bv_play(const bv_event* ev, int n, void (*on_done)(void*), void* arg) {
         W.centred = e->a != 0;
         if (W.centred) n_centre_events++; else n_centre_back_events++;
         break;
+      case BEV_OVER_HEAVEN:
+        /* DIO Over Heaven's second faint (custom, Bizarre wave 195): a foe of a single scene */
+        if (e->battler != 2 && e->battler != 3) BAD("Over Heaven names battler %d", e->battler);
+        break;
       case BEV_JOBIN_FAINT:
         /* the beetle at 0 Grip faints: only in a duel, once (one bet, one loser), and only after the meters have moved to that 0 */
         if (!jobin_on_now) BAD("a duel faint with no duel");

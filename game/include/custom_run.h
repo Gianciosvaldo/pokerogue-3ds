@@ -89,6 +89,9 @@ bool cr_active(void);
 /* The run is a Classic (Bizarre) one (chosen at its start, kept in its overlay): the JoJo trainers and the Pillar Men are on. A plain Classic run
  * has the rematches and the Radar only. False when no run is active. */
 bool cr_bizarre(void);
+/* A Bizarre run's wave 195 (Classic's sixth rival wave) is DIO Over Heaven's fight (lorenzo's spec 2026-11-30; game-core keeps that rival
+ * trainer wave in a Bizarre run so the hook gets it) */
+#define CR_DIO_HEAVEN_WAVE 195
 
 /* ---- the custom slot: "csession_<slot>" ---- */
 

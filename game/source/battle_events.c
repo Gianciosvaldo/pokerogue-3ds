@@ -501,6 +501,9 @@ int be_convert_events(const pr_battle* bt, const pr_event* events, int n_events,
           nt++;
         }
         break;
+      case PR_EV_OVER_HEAVEN:   /* DIO Over Heaven (lorenzo's JoJo content): battle_view says his line and goes to two foe columns */
+        PUT(.type = BEV_OVER_HEAVEN, .battler = b);
+        break;
       case PR_EV_PERFECT_BEING:   /* Kars (lorenzo's JoJo content); battle_view words the lines */
         if (ev->value >= 1 && ev->value <= 3) PUT(.type = BEV_PERFECT, .battler = b, .a = ev->value);
         break;

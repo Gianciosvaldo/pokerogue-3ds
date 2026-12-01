@@ -42,7 +42,7 @@ const gc_achv_def gc_achv_defs[GC_ACHV_COUNT] = {
     {"Steel Ball Run", "Defeat Valentine, Gyro, Johnny, Sandman, Diego and Mountain Tim.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Five Faces", "Defeat 5 different challengers.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Ten Faces", "Defeat 10 different challengers.", J, V(GC_VOUCHER_PLUS, 1)},
-    {"Every Face", "Defeat all 50 different challengers.", J, SHINY(2)},
+    {"Every Face", "Defeat all 51 different challengers.", J, SHINY(2)},
     {"Hat Trick", "Defeat 3 challengers in one run.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Hundred Duels", "Win 100 challenger battles.", J, EGG(3)},
     {"Untouched", "Defeat a challenger without any of your Pokemon fainting.", J, V(GC_VOUCHER_PLUS, 1)},
@@ -227,6 +227,9 @@ const gc_achv_def gc_achv_defs[GC_ACHV_COUNT] = {
     /* 189, 190: Oingo & Boingo (lorenzo 2026-11-29, his titles), "Defeat X" then "Flawless X" (GC_ACHV_JOJO7_FIRST) */
     {"100% Accurate!", "Defeat Oingo & Boingo.", J, V(GC_VOUCHER_REGULAR, 1)},
     {"Defying the Prophecy", "Defeat Oingo & Boingo without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
+    /* 191, 192: DIO Over Heaven (lorenzo 2026-11-30, his titles; the rewards are the normal and the Flawless JoJo ones) */
+    {"Dethroned Over Heaven", "Defeat DIO Over Heaven.", J, V(GC_VOUCHER_REGULAR, 1)},
+    {"Untouched by the Overwrite", "Defeat DIO Over Heaven without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
 };
 #undef J
 #undef RUN
@@ -352,7 +355,8 @@ static void put(int *n, bool *placed, int id, int section)
  * Jobin are encounters of their Parts), then its sets. Then the counts and feats of every Part, then the other groups, each in id order. */
 static void build_order(void)
 {
-    const uint64_t members[GC_SECTION_PART9 + 1] = {SET_P1, SET_P2, SET_P3, SET_P4, SET_P5, SET_P6, SET_P7, SET_P8, SET_P9};
+    /* DIO Over Heaven is listed with Part 3 (the DIO of that Part) but is no member of its set */
+    const uint64_t members[GC_SECTION_PART9 + 1] = {SET_P1, SET_P2, SET_P3 | JB(GC_JOJO_DIO_HEAVEN), SET_P4, SET_P5, SET_P6, SET_P7, SET_P8, SET_P9};
     static const int16_t extras[GC_SECTION_PART9 + 1][2] = {{-1, -1}, {-1, -1}, {GC_ACHV_DARBY, GC_ACHV_DARBY_REMATCH}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1},
                                                             {GC_ACHV_JOBIN, GC_ACHV_JOBIN_PUNISH}, {-1, -1}};
     static const int16_t sets[GC_SECTION_PART9 + 1][2] = {{GC_ACHV_PHANTOM_BLOOD, -1}, {17, 18}, {19, -1}, {20, -1}, {21, -1}, {22, -1}, {23, -1}, {GC_ACHV_JOJOLION, -1}, {GC_ACHV_JOJOLANDS, -1}};

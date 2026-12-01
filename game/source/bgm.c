@@ -43,7 +43,8 @@ static void wave_call(const gc_run* r, int wave, int biome, int battle_type) {
 static const char* (*foe_source)(const gc_run*);
 void bgm_set_foe_source(const char* (*foe_id)(const gc_run* run)) { foe_source = foe_id; }
 
-/* The JoJo trainer's own theme, when there is one in the pack: custom/<id>; the three Pillar Men share custom/pillar_men. */
+/* The JoJo trainer's own theme, when there is one in the pack: custom/<id>; the three Pillar Men share custom/pillar_men; DIO Over Heaven
+ * plays DIO's (lorenzo's spec 2026-11-30) unless the pack has a track of his own. */
 #define PILLAR_TRACK "custom/pillar_men"
 static const char* custom_theme(const gc_run* r, char buf[BGM_NAME_LEN]) {
   const char* id = foe_source ? foe_source(r) : NULL;
@@ -52,6 +53,10 @@ static const char* custom_theme(const gc_run* r, char buf[BGM_NAME_LEN]) {
   if (bgm_has(buf)) return buf;
   if (!strcmp(id, "esidisi") || !strcmp(id, "wamuu") || !strcmp(id, "kars")) {
     snprintf(buf, BGM_NAME_LEN, "%s", PILLAR_TRACK);
+    if (bgm_has(buf)) return buf;
+  }
+  if (!strcmp(id, "dioheaven")) {
+    snprintf(buf, BGM_NAME_LEN, "%s", "custom/dio");
     if (bgm_has(buf)) return buf;
   }
   return NULL;

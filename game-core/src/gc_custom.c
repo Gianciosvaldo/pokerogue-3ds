@@ -230,7 +230,7 @@ bool gc_custom_team_check(const gc_custom_team *team, const char **why)
     if (!team->name || !team->name[0] || strlen(team->name) >= sizeof((gc_internal *)0)->custom_trainer_name) { *why = "trainer name"; return false; }
     if (team->n < 1 || team->n > GC_CUSTOM_MAX_TEAM) { *why = "team size"; return false; }
     if ((team->passive < -1 && team->passive != GC_CUSTOM_PASSIVE_MADE_IN_HEAVEN && team->passive != GC_CUSTOM_PASSIVE_THE_WORLD
-         && team->passive != GC_CUSTOM_PASSIVE_PERFECT_BEING) || team->passive >= PR_ABILITY_COUNT) { *why = "unknown passive"; return false; }
+         && team->passive != GC_CUSTOM_PASSIVE_PERFECT_BEING && team->passive != GC_CUSTOM_PASSIVE_OVER_HEAVEN) || team->passive >= PR_ABILITY_COUNT) { *why = "unknown passive"; return false; }
     if (team->weather > WEATHER_TYPE_STRONG_WINDS) { *why = "unknown weather"; return false; }
     for (int e = 0; e < team->n; e++) {
         const gc_custom_team_member *t = &team->member[e];
@@ -241,6 +241,7 @@ bool gc_custom_team_check(const gc_custom_team *team, const char **why)
         if (t->ability_slot > 2) { *why = "ability slot"; return false; }
         if (t->variant > 2 || (!t->shiny && t->variant)) { *why = "shiny tier"; return false; }
         if (t->nature > 25) { *why = "unknown nature"; return false; }
+        if (t->shields > GC_CUSTOM_MAX_SHIELDS) { *why = "too many shields"; return false; }
         int n = 0;
         for (int i = 0; i < GC_CUSTOM_MAX_MOVES; i++) {
             const int m = t->moves[i];
@@ -318,6 +319,12 @@ bool gc_custom_build_trainer(gc_run *run, const gc_custom_team *team)
         else if (team->passive == GC_CUSTOM_PASSIVE_MADE_IN_HEAVEN) m->b.custom_passive = PR_CUSTOM_PASSIVE_MADE_IN_HEAVEN;   /* no passive_flag */
         else if (team->passive == GC_CUSTOM_PASSIVE_THE_WORLD) m->b.custom_passive = PR_CUSTOM_PASSIVE_THE_WORLD;   /* no passive_flag */
         else if (team->passive == GC_CUSTOM_PASSIVE_PERFECT_BEING) m->b.custom_passive = PR_CUSTOM_PASSIVE_PERFECT_BEING;   /* no passive_flag */
+        else if (team->passive == GC_CUSTOM_PASSIVE_OVER_HEAVEN) m->b.custom_passive = PR_CUSTOM_PASSIVE_OVER_HEAVEN;   /* no passive_flag */
+        if (t->shields) {   /* a boss of the team (Pokemon.setBoss(true, segments)) */
+            m->b.is_boss = true;
+            m->b.boss_segments = (uint8_t)(t->shields + 1);
+            m->b.boss_segment_index = t->shields;
+        }
     }
     for (int e = 0; e < team->n; e++) run->enemy[e] = built[e];
     run->n_enemy = team->n;
