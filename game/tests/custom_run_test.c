@@ -400,7 +400,7 @@ static void set_one_move(gc_mon* m, int move) {
 static struct { bool on; int n, last, wave[64], idx[64]; int bad; } J;
 static void jojo_seen(void);
 /* a Bizarre run's waves (lorenzo 2026-11-30), seen at each wave's first command */
-static struct { bool on; int last, waves, fixed_trainer, fixed_wild, trainers, jojo, other, share[256]; bool seen[256]; uint64_t met; } BZ;
+static struct { bool on; int last, waves, fixed_trainer, fixed_wild, trainers, jojo, other, share[256], charm[256], orb[256]; bool seen[256]; uint64_t met; } BZ;
 static void bz_seen(void);
 
 static step_t step(void) {
@@ -2112,10 +2112,16 @@ static void bz_seen(void) {
   if (!BZ.on || R->wave == BZ.last || R->wave < 0 || R->wave >= 256) return;
   BZ.last = R->wave;
   BZ.waves++;
-  int st = 0;
-  for (int i = 0; i < R->n_items; i++)
-    if (R->items[i].key && !strcmp(R->items[i].key, "EXP_SHARE")) st += R->items[i].stack;
+  int st = 0, charm = 0, orb = 0;
+  for (int i = 0; i < R->n_items; i++) {
+    if (!R->items[i].key) continue;
+    if (!strcmp(R->items[i].key, "EXP_SHARE")) st += R->items[i].stack;
+    if (!strcmp(R->items[i].key, "SUPER_EXP_CHARM")) charm += R->items[i].stack;
+    if (!strcmp(R->items[i].key, "TERA_ORB")) orb += R->items[i].stack;
+  }
   BZ.share[R->wave] = st;
+  BZ.charm[R->wave] = charm;
+  BZ.orb[R->wave] = orb;
   BZ.seen[R->wave] = true;
   const cc_jojo_char* met = cr_jojo_foe(R);
   if (met) BZ.met |= 1ull << (met - cc_jojo_chars);   /* the Pillar Men's encounter fights too: they are dealt as well */
@@ -2135,6 +2141,9 @@ static void bz_seen(void) {
 static int bz_share_gain(int w) {
   return BZ.seen[w] && BZ.seen[w + 1] ? BZ.share[w + 1] - BZ.share[w] : -1;
 }
+/* the same for the Super Exp Charm and the Tera Orb (Ivy's other items, given at waves 10 and 100 in a Bizarre run: lorenzo 2026-12-01) */
+static int bz_charm_gain(int w) { return BZ.seen[w] && BZ.seen[w + 1] ? BZ.charm[w + 1] - BZ.charm[w] : -1; }
+static int bz_orb_gain(int w) { return BZ.seen[w] && BZ.seen[w + 1] ? BZ.orb[w + 1] - BZ.orb[w] : -1; }
 
 static void jojo_play(const char* seed, int salt, bool interrupt, bool custom, int until_wave) {
   sd_new();
@@ -2412,7 +2421,7 @@ static void test_jojo(void) {
  * waves, every trainer fight is a JoJo character's (or D'Arby's rematch), an Exp Share after each of waves 10, 20, 40 and 100; a plain Classic
  * run keeps its fixed battles and gets no Exp Share there. */
 static void test_bizarre_waves(void) {
-  int fixed_wild = 0, jojo = 0, gains = 0, waves = 0;
+  int fixed_wild = 0, jojo = 0, gains = 0, waves = 0, ivy_items = 0;
   for (int s = 0; s < 3; s++) {
     char seed[24];
     snprintf(seed, sizeof seed, "bizarre-waves-%d", s);
@@ -2435,6 +2444,11 @@ static void test_bizarre_waves(void) {
       const int g = bz_share_gain(none[k]);
       if (g >= 0) CHECK(g == 0, "seed %d: wave %d gave %d Exp Shares (none expected)", s, none[k], g);
     }
+    /* the Super Exp Charm with the wave-10 Exp Share, the Tera Orb with the wave-100 one; no Tera Orb from any other wave */
+    if (bz_charm_gain(10) >= 0) { CHECK(bz_charm_gain(10) == 1, "seed %d: wave 10 gave %d Super Exp Charms (1 expected)", s, bz_charm_gain(10)); ivy_items++; }
+    if (bz_orb_gain(100) >= 0) { CHECK(bz_orb_gain(100) == 1, "seed %d: wave 100 gave %d Tera Orbs (1 expected)", s, bz_orb_gain(100)); ivy_items++; }
+    for (int w = 1; w < 102; w++)
+      if (w != 100 && bz_orb_gain(w) > 0) CHECK(false, "seed %d: wave %d gave a Tera Orb", s, w);
     cr_view v;
     cr_view_get(&v);
     CHECK(v.jojo.used == BZ.met, "seed %d: every dealt character was fought (dealt %llx, fought %llx)", s, (unsigned long long)v.jojo.used, (unsigned long long)BZ.met);
@@ -2447,6 +2461,7 @@ static void test_bizarre_waves(void) {
   CHECK(fixed_wild >= 9, "the fixed waves were seen as wild ones %d times (>= 9 expected)", fixed_wild);
   CHECK(jojo >= 14, "%d JoJo fights over 3 Bizarre runs to wave 102 (>= 14 expected: every trainer wave deals while its biome has somebody)", jojo);
   CHECK(gains >= 9, "%d of 12 Exp Share waves were seen (>= 9 expected)", gains);
+  CHECK(ivy_items >= 5, "%d of the 6 Super Exp Charm and Tera Orb waves were seen (>= 5 expected)", ivy_items);
   /* a plain Classic run on the same seed: its fixed battles are trainers, waves 10 and 20 give no Exp Share */
   g_bizarre = false;
   memset(&BZ, 0, sizeof BZ);
@@ -2456,10 +2471,11 @@ static void test_bizarre_waves(void) {
   CHECK(!cr_bizarre(), "a plain Classic run");
   CHECK(BZ.fixed_trainer >= 2, "plain Classic: %d fixed waves had their trainer (the Youngster and the rival at least)", BZ.fixed_trainer);
   CHECK(bz_share_gain(10) == 0 && bz_share_gain(20) == 0, "plain Classic: no Exp Share at waves 10 and 20 (%d, %d)", bz_share_gain(10), bz_share_gain(20));
+  CHECK(bz_charm_gain(10) == 0, "plain Classic: no Super Exp Charm at wave 10 (%d)", bz_charm_gain(10));
   end_run(GC_SCREEN_GAME_OVER, true);
   CHECK(!cr_ended_bizarre(), "the ended plain Classic run was not Bizarre (Ivy's ending stays)");
   g_bizarre = true;
-  printf("8c Bizarre waves: %d waves over 3 runs, %d fixed waves wild, %d JoJo fights, %d Exp Share waves checked\n", waves, fixed_wild, jojo, gains);
+  printf("8c Bizarre waves: %d waves over 3 runs, %d fixed waves wild, %d JoJo fights, %d Exp Share waves checked, %d Super Exp Charm/Tera Orb waves\n", waves, fixed_wild, jojo, gains, ivy_items);
 }
 
 /* the overlay's JoJo block: a file made before it (version 1) still loads, so does a version 2 one (32-bit dealt mask), a damaged block refuses.

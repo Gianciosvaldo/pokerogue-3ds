@@ -171,7 +171,7 @@ the Elite Four and the Champion) are plain wild waves. They do not roll the ordi
 waves as fixed and this change leaves run-core alone. Every trainer wave but the final one, gym waves and double trainers included, is a JoJo
 character of that biome (no chance roll: `cc_jojo_deal`). A single character on a double trainer wave fights a single battle, and a gym wave's
 character keeps the gym leader's rewards. With nobody of the biome left the wave is a wild one at the wave's level. D'Arby's rematch still takes
-ordinary single trainer waves first. An Exp Share is given after each of waves 10, 20, 40 and 100, since no rival gives them, and a win goes
+ordinary single trainer waves first. An Exp Share is given after each of waves 10, 20, 40 and 100, since no rival gives them, and Ivy's other two items with the first and the last (lorenzo 2026-12-01): the Super Exp Charm after wave 10 and the Tera Orb after wave 100, and a win goes
 straight to the end card without Ivy's ending. Wave 195 (the last rival's) stays a trainer wave and is DIO Over Heaven's fight (lorenzo's spec 2026-11-30, `cr_jojo_team` of
 "dioheaven", marked dealt like the Pillar Men; a wild wave if the app declines). His custom passive Over Heaven (battle-core
 `PR_CUSTOM_PASSIVE_OVER_HEAVEN`): he starts single with Dialga-Origin and Ultra Necrozma; on his side's second faint (`PR_OVER_HEAVEN_FAINTS`)
