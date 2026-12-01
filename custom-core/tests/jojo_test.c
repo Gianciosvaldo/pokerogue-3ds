@@ -63,12 +63,12 @@ static const struct { uint64_t seed; int want[12]; uint64_t state; } GOLDEN_SMAL
 
 #define POOL_N 32
 static const int POOL[POOL_N] = {14, 4, 9, 29, 7, 5, 10, 19, 1, 30, 24, 20, 13, 41, 18, 23, 26, 2, 21, 8, 15, 31, 22, 17, 6, 11, 12, 28, 16, 40, 3, 27};   /* the biomes some character is in */
-#define N_CHARS 51
+#define N_CHARS 52
 static const int BIOME_OF[N_CHARS] = {-1, 14, 4, 9, 29, 7, 5, 10, 19, 1, 30, -1, -1, 24, 20, 13, 41,
                                       20, 29, 18, 24, 23, 14, 21, 8, 19, 30, 14, 14, 23, 26, 1, 41, 2,
                                       15, 30, 8, 22, 5, 25,
                                       17, 22, 6, 11, 12, 28, 16,
-                                      40, 3, 27, -1};   /* ... DIO Over Heaven: never dealt in a biome (wave 195) */
+                                      40, 3, 27, -1, 9};   /* ... DIO Over Heaven: never dealt in a biome (wave 195); Blackmore: the Lake */
 
 static int same(const cc_jojo_state *a, const cc_jojo_state *b) { return a->rng_state == b->rng_state && a->used == b->used && a->fights == b->fights; }
 
@@ -119,13 +119,30 @@ static void test_table(void)
             }
         }
     }
-    CHECK_EQ(pool, 47u);       /* the Pillar Men are not in a biome pool */
+    CHECK_EQ(pool, 48u);       /* the Pillar Men are not in a biome pool */
     CHECK_EQ(passive, 4u);     /* Pucci, DIO, Kars and DIO Over Heaven */
-    CHECK_EQ(members, 251u);   /* Koichi lost Arcanine (lorenzo 2026-11-22); Tooru's six; Okuyasu's six; the fifth batch's 31 (4+4+4+5+4+5+5); Howler's five; Cioccolata & Secco's six; Oingo & Boingo's six; DIO Over Heaven's six */
+    CHECK_EQ(members, 255u);   /* Koichi lost Arcanine (lorenzo 2026-11-22); Tooru's six; Okuyasu's six; the fifth batch's 31 (4+4+4+5+4+5+5); Howler's five; Cioccolata & Secco's six; Oingo & Boingo's six; DIO Over Heaven's six; Blackmore's four */
     CHECK_EQ(more, 1u);        /* Ghiaccio's Snowy Forest */
     CHECK_EQ(doubles, 3u);     /* Prosciutto & Pesci, Cioccolata & Secco, Oingo & Boingo */
-    CHECK_EQ(weather, 1u);     /* Howler's fog */
+    CHECK_EQ(weather, 2u);     /* Howler's fog, Blackmore's rain */
     CHECK_EQ(cc_jojo_chars[47].weather, 6);   /* WeatherType FOG (lorenzo 2026-11-30) */
+    {   /* Blackmore (lorenzo 2026-12-01): the Lake, rain for his fight (WeatherType RAIN), no shinies; Inteleon (Sniper), Sneasler (Poison Touch),
+         * Mega Absol Z (Sharpness), Mega Greninja (Protean), two items each */
+        const int b = cc_jojo_find("blackmore");
+        CHECK_EQ(b, 51);
+        const cc_jojo_char *c = &cc_jojo_chars[b];
+        CHECK(c->biome == 9 && c->weather == 2 && c->passive == -1 && c->n_members == 4 && !c->doubles && !c->line2);
+        CHECK(!strcmp(c->line, "My ability's name is Catch the Rainbow. The raindrops I touch, I can stabilize in the air."));
+        static const int sp[4] = {818, 903, 359, 658}, form[4] = {0, 0, 2, 1}, slot[4] = {2, 2, 0, 0};
+        static const char *const item[4][2] = {{"SCOPE_LENS", "ATTACK_TYPE_BOOSTER"}, {"MULTI_LENS", "BERRY"}, {"ATTACK_TYPE_BOOSTER", "REVIVER_SEED"},
+                                               {"KINGS_ROCK", "ATTACK_TYPE_BOOSTER"}};
+        for (int i = 0; i < 4; i++) {
+            const cc_jojo_member *m = &c->member[i];
+            CHECK(m->species == sp[i] && m->form == form[i] && m->ability_slot == slot[i] && !m->shiny && !m->nature && !m->shields && m->n_items == 2);
+            CHECK(!strcmp(m->items[0].key, item[i][0]) && !strcmp(m->items[1].key, item[i][1]));
+        }
+        CHECK(c->member[0].items[1].arg == 10 && c->member[1].items[1].arg == 1 && c->member[2].items[0].arg == 7 && c->member[3].items[1].arg == 10);   /* Mystic Water, Lum Berry, Spell Tag, Mystic Water */
+    }
     const int gh = cc_jojo_find("ghiaccio"), pp = cc_jojo_find("prosciutto");
     CHECK_EQ(gh, 34);
     CHECK_EQ(pp, 35);
