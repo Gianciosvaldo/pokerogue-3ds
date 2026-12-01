@@ -708,7 +708,7 @@ static void draw_tera_sparkles(const side* sd, bool player) {
 }
 
 static void draw_sprite(side* sd, bool player) {
-  if (!sd->present || !sd->sprite_on || sd->scale <= 0 || sd->mon.hidden || ba_hidden(player ? 0 : 2)) return;
+  if (!sd->present || !sd->sprite_on || sd->scale <= 0 || sd->mon.hidden || ba_hidden(field_of(sd))) return; /* an animation hides the battler it belongs to, not the first of the side */
   const rr_frame* f = sprite_frame(sd);
   float x, y;
   mon_pos(sd, player, &x, &y);
