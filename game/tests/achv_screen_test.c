@@ -161,6 +161,12 @@ static bool has_text(int screen, const char* needle) {
     if (g_drawn[i].screen == screen && strstr(g_drawn[i].text, needle)) return true;
   return false;
 }
+/* the y of a text drawn exactly as `s` on a screen (not inside a longer one: the Phantom Blood set is also in "Part 1: Phantom Blood"), -1 if none */
+static float text_y(int screen, const char* s) {
+  for (int i = 0; i < n_drawn; i++)
+    if (g_drawn[i].screen == screen && !strcmp(g_drawn[i].text, s)) return g_drawn[i].y;
+  return -1;
+}
 static void press(ui_button b) { g_top->input(g_top, b); }
 static void update(float ms) { g_top->update(g_top, ms); }
 /* the achievement the list shows at a position (gc_achv_order) */
@@ -201,9 +207,9 @@ int main(void) {
   snprintf(zero_of, sizeof zero_of, "0/%d", GC_ACHV_COUNT);
   snprintf(four_of, sizeof four_of, "4/%d", GC_ACHV_COUNT);
   CHECK(has_text(1, "Achievements") && has_text(1, zero_of), "title and count");
-  CHECK(has_text(1, "Part 1: Phantom Blood") && has_text(1, "Part 2: Battle Tendency"), "the first two Part titles are on the first page");
-  CHECK(has_text(1, D(0)->name) && has_text(1, D(4)->name), "the first five achievements fill the other five rows");
-  CHECK(!has_text(1, D(5)->name), "the sixth is on the next page");
+  CHECK(has_text(1, "Part 1: Phantom Blood") && !has_text(1, "Part 2: Battle Tendency"), "Part 1 fills the first page (its title and six achievements since Tarkus & Bruford)");
+  CHECK(has_text(1, D(0)->name) && has_text(1, D(5)->name), "the first six achievements fill the other six rows");
+  CHECK(text_y(1, D(6)->name) < 0, "the seventh is on the next page");
   CHECK(has_text(1, "1 Egg Voucher"), "the reward of a row");
   CHECK(n_rects > 0 && g_rects[0].screen == 1 && g_rects[0].x == 0 && g_rects[0].y == 0 && g_rects[0].w == 320 && g_rects[0].h == 240, "the bottom screen is filled");
 
@@ -318,7 +324,14 @@ int main(void) {
   draw(1);
   sel = n_select;
   CHECK(!g_top->touch(g_top, 100, 30 + 4 + 0 * 26 + 5) && n_select == sel, "a tap on the first title does nothing");
-  CHECK(!g_top->touch(g_top, 100, 30 + 4 + 6 * 26 + 5) && n_select == sel, "nor one on the second (after Part 1's five: Jonathan's two, Speedwagon's two, Phantom Blood)");
+  press(BTN_RIGHT); /* the next page: Part 1's seven rows (its title, Jonathan's two, Speedwagon's two, Tarkus & Bruford's two) are the first page, the Phantom Blood set the first row of the second */
+  draw(1);
+  sel = n_select;
+  const float part2_y = text_y(1, "Part 2: Battle Tendency");
+  CHECK(part2_y >= 0 && !g_top->touch(g_top, 100, part2_y + 2) && n_select == sel, "nor one on the second (on the next page)");
+  reopen(&a);
+  draw(1);
+  sel = n_select;
   CHECK(g_top->touch(g_top, 100, 30 + 4 + 2 * 26 + 5) && n_select == sel + 1, "a tap on a row points at it (the second achievement)");
   draw(0);
   CHECK(has_text(0, D(1)->name), "the tapped row is the highlighted one");

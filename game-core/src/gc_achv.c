@@ -42,7 +42,7 @@ const gc_achv_def gc_achv_defs[GC_ACHV_COUNT] = {
     {"Steel Ball Run", "Defeat Valentine, Gyro, Johnny, Sandman, Diego, Mountain Tim and Blackmore.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Five Faces", "Defeat 5 different challengers.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Ten Faces", "Defeat 10 different challengers.", J, V(GC_VOUCHER_PLUS, 1)},
-    {"Every Face", "Defeat all 52 different challengers.", J, SHINY(2)},
+    {"Every Face", "Defeat all 53 different challengers.", J, SHINY(2)},
     {"Hat Trick", "Defeat 3 challengers in one run.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Hundred Duels", "Win 100 challenger battles.", J, EGG(3)},
     {"Untouched", "Defeat a challenger without any of your Pokemon fainting.", J, V(GC_VOUCHER_PLUS, 1)},
@@ -215,7 +215,7 @@ const gc_achv_def gc_achv_defs[GC_ACHV_COUNT] = {
     {"Equivalent Exchange", "Defeat Josuke \"Gappy\" Higashikata.", J, V(GC_VOUCHER_REGULAR, 1)},
     {"Go Beyond Perfection", "Defeat Josuke \"Gappy\" Higashikata without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
     /* 183: the Phantom Blood Part set (lorenzo 2026-11-29: Jonathan and Speedwagon); the reward is the one of the other two-to-three-member sets */
-    {"Phantom Blood", "Defeat Jonathan and Speedwagon.", J, V(GC_VOUCHER_REGULAR, 2)},
+    {"Phantom Blood", "Defeat Jonathan, Speedwagon and Tarkus & Bruford.", J, V(GC_VOUCHER_REGULAR, 2)},
     /* 184, 185: Howler (lorenzo 2026-11-30, his titles), "Defeat X" then "Flawless X" (GC_ACHV_JOJO6_FIRST) */
     {"Eclipse of an Empire", "Defeat Howler.", J, V(GC_VOUCHER_REGULAR, 1)},
     {"All Howl, No Bite", "Defeat Howler without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
@@ -233,6 +233,9 @@ const gc_achv_def gc_achv_defs[GC_ACHV_COUNT] = {
     /* 193, 194: Blackmore (lorenzo 2026-12-01, his titles; Steel Ball Run; the normal and the Flawless JoJo rewards) */
     {"End of the Rainbow", "Defeat Blackmore.", J, V(GC_VOUCHER_REGULAR, 1)},
     {"Between the Raindrops", "Defeat Blackmore without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
+    /* 195, 196: Tarkus & Bruford (lorenzo 2026-12-01, his titles; Phantom Blood; the normal and the Flawless JoJo rewards) */
+    {"Dark Knights Laid to Rest", "Defeat Tarkus & Bruford.", J, V(GC_VOUCHER_REGULAR, 1)},
+    {"Untouched by Blade and Chain", "Defeat Tarkus & Bruford without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
 };
 #undef J
 #undef RUN
@@ -315,7 +318,7 @@ static const uint64_t SET_P7 = JB(GC_JOJO_VALENTINE) | JB(GC_JOJO_GYRO) | JB(GC_
 /* JoJolion: Tooru is a challenger; Jobin and D'Arby are encounters, so they are one extra member each of their Part's set (see set_progress). */
 static const uint64_t SET_P8 = JB(GC_JOJO_TOORU) | JB(GC_JOJO_GAPPY);
 /* Phantom Blood (lorenzo 2026-11-29) */
-static const uint64_t SET_P1 = JB(GC_JOJO_JONATHAN) | JB(GC_JOJO_SPEEDWAGON);
+static const uint64_t SET_P1 = JB(GC_JOJO_JONATHAN) | JB(GC_JOJO_SPEEDWAGON) | JB(GC_JOJO_TARKUS);
 /* The JoJoLands (lorenzo 2026-11-30) */
 static const uint64_t SET_P9 = JB(GC_JOJO_JODIO) | JB(GC_JOJO_HOWLER);
 

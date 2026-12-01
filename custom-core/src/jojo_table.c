@@ -380,6 +380,13 @@ const cc_jojo_char cc_jojo_chars[] = {
         {359, 2, 0, 0, 0, {421, 400, 370, 389}, 2, {{"ATTACK_TYPE_BOOSTER", 7, 1}, {"REVIVER_SEED", -1, 1}}, 0, 0},   /* Absol (Mega Z) (Sharpness), Spell Tag, Reviver Seed; Shadow Claw, Night Slash, Close Combat, Sucker Punch */
         {658, 1, 0, 0, 0, {56, 399, 58, 482}, 2, {{"KINGS_ROCK", -1, 1}, {"ATTACK_TYPE_BOOSTER", 10, 1}}, 0, 0},     /* Greninja (Mega) (Protean), King's Rock, Mystic Water; Hydro Pump, Dark Pulse, Ice Beam, Sludge Wave */
     }, 0, {0}, 0, 2 /* Rain for the whole fight (lorenzo 2026-12-01) */, NULL},
+    /* Tarkus & Bruford (lorenzo 2026-12-01): a double battle in the Graveyard; Tarkus's members even, Bruford's odd, one of each on the field */
+    {"tarkusbruford", "Tarkus & Bruford", "Lord Dio...$There is no greater honor than your giving us life and allowing us to fight this man!", 19 /* Graveyard */, -1, 4, {
+        {68, 1, 0, 0, 0, {263, 444, 469, 418}, 3, {{"SHELL_BELL", -1, 2}, {"BERRY", 0, 1}, {"FLAME_ORB", -1, 1}}, 0, 0},   /* Tarkus: G-Max Machamp (Guts), Shell Bell x2, Sitrus Berry, Flame Orb; Facade, Stone Edge, Wide Guard, Bullet Punch */
+        {681, 0, 0, 0, 0, {588, 442, 425, 533}, 2, {{"ATTACK_TYPE_BOOSTER", 8, 2}, {"ATTACK_TYPE_BOOSTER", 7, 1}}, 0, 0},   /* Bruford: Aegislash (Stance Change), Metal Coat x2, Spell Tag; King's Shield, Iron Head, Shadow Sneak, Sacred Sword */
+        {889, 0, 0, 0, 0, {334, 776, 242, 484}, 2, {{"LEFTOVERS", -1, 1}, {"ATTACK_TYPE_BOOSTER", 1, 1}}, 0, 0},   /* Tarkus: Zamazenta (Dauntless Shield), Leftovers, Black Belt; Iron Defense, Body Press, Crunch, Heavy Slam */
+        {888, 0, 0, 0, 0, {583, 533, 706, 14}, 3, {{"WIDE_LENS", -1, 1}, {"ATTACK_TYPE_BOOSTER", 17, 1}, {"BERRY", 1, 1}}, 0, 0},   /* Bruford: Zacian (Intrepid Sword), Wide Lens, Fairy Feather, Lum Berry; Play Rough, Sacred Sword, Psychic Fangs, Swords Dance */
+    }, 0, {0}, 1 /* a double battle: Tarkus's members even, Bruford's odd (lorenzo 2026-12-01) */, 0, NULL},
 };
 
 const unsigned cc_jojo_count = sizeof cc_jojo_chars / sizeof *cc_jojo_chars;
