@@ -23,7 +23,7 @@ permissions:
 jobs:
   custom-core:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90   # the mutation step ran 38-43 min and hit 60 twice (2026-11-30): runner speed varies
     steps:
       - uses: actions/checkout@v4
       - name: Unit and layout tests (gcc)

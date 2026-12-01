@@ -149,6 +149,12 @@ bool gc_custom_enemy_check(const gc_custom_enemy *spec, const char **why)
     return true;
 }
 
+bool gc_custom_bizarre(const gc_run *run)
+{
+    const gc_custom_hooks *h = gc_int((gc_run *)run)->custom;
+    return h && h->bizarre && h->bizarre(h->user, run);
+}
+
 /* The app's answer to "is this battle's enemy a rematch's" (gc/custom.h foe_locked); false with no hooks, no such hook or outside a wild battle. */
 bool gc_custom_foe_locked(const gc_run *run)
 {
@@ -268,7 +274,8 @@ bool gc_custom_build_trainer(gc_run *run, const gc_custom_team *team)
     gc_internal *in = gc_int(run);
     if (!gc_custom_team_check(team, NULL)) return false;
     const int n0 = run->n_enemy;
-    if (run->battle_type != BATTLE_TYPE_TRAINER || run->double_battle || n0 < 1 || n0 > 6) return false;
+    if (run->battle_type != BATTLE_TYPE_TRAINER || n0 < 1 || n0 > 6) return false;
+    if (run->double_battle && !gc_custom_bizarre(run)) return false;   /* only a Bizarre run's double trainer wave takes a team */
     static gc_mon built[GC_CUSTOM_MAX_TEAM];
     uint32_t used_ids[6];
     int levels[6], ivs[6][6], nature[6];
@@ -317,6 +324,10 @@ bool gc_custom_build_trainer(gc_run *run, const gc_custom_team *team)
     if (team->doubles) {   /* the ordinary trainer's double variant, as gen_trainer makes one: is_double for the AI, both trainers' slots, two on the field */
         run->double_battle = true;
         run->trainer_variant = TRAINER_VARIANT_DOUBLE;
+    } else if (run->double_battle) {   /* a Bizarre run's double trainer wave taken by a single team: one trainer, one on the field */
+        run->double_battle = false;
+        run->trainer_variant = TRAINER_VARIANT_DEFAULT;
+        run->trainer_partner_name = -1;
     }
     in->custom_team = *team;
     in->custom_team_on = true;
@@ -371,6 +382,12 @@ bool gc_custom_trainer_wave(gc_run *run, int wave)
     if (cfg && cfg->is_boss) return false;
     for (int i = 0; i < run->n_enemy; i++) if (run->enemy[i].b.is_boss) return false;
     return true;
+}
+
+/* A Bizarre run's trainer wave (gc/custom.h bizarre): every trainer wave but the final one, gym waves and double trainers included. */
+bool gc_custom_bizarre_wave(gc_run *run, int wave)
+{
+    return run->battle_type == BATTLE_TYPE_TRAINER && run->n_enemy >= 1 && !pr_run_is_wave_final(run->run.mode, wave) && gc_custom_bizarre(run);
 }
 
 /* The hook of an eligible trainer wave: asks the app for a team and builds it. True when the party became the team. */

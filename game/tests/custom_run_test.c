@@ -399,6 +399,9 @@ static void set_one_move(gc_mon* m, int move) {
 /* what the JoJo test records of each JoJo battle it meets (filled by jojo_seen at the battle's first COMMAND screen) */
 static struct { bool on; int n, last, wave[64], idx[64]; int bad; } J;
 static void jojo_seen(void);
+/* a Bizarre run's waves (lorenzo 2026-11-30), seen at each wave's first command */
+static struct { bool on; int last, waves, fixed_trainer, fixed_wild, trainers, jojo, other, share[256]; bool seen[256]; uint64_t met; } BZ;
+static void bz_seen(void);
 
 static step_t step(void) {
   const gc_screen* s = gc_run_screen(R);
@@ -422,6 +425,7 @@ static step_t step(void) {
         }
       }
       jojo_seen();
+      bz_seen();
       if (bot.stop_wave && R->wave == bot.stop_wave) return STEP_STOPPED;
       if (bot.stop_at_jojo && cr_jojo_foe(R) && !R->me_battle && R->wave != bot.jojo_done_wave) return STEP_STOPPED;
       if (bot.stop_after_enemy) {
@@ -1016,7 +1020,9 @@ static void test_rematch_real(void) {
     sd_new();
     cfg = (rm_cfg){attempt, true, 1, FIGHT_WIN, 0, 29, 0};
     rm_out emp;
+    g_bizarre = false;   /* a plain Classic custom run: a Bizarre one changes the fixed waves (8, 25) and the trainer waves by design */
     rm_play(&cfg, &emp);
+    g_bizarre = true;
     CHECK(!emp.offered && emp.stats.offers == 0, "an empty roster: no offer");
     CHECK(emp.h27 == ctl.h27 && emp.rng27 == ctl.rng27 && emp.rng_end == ctl.rng_end, "an empty roster: the run is the ordinary run (events and rng)");
     cr_end();
@@ -2077,7 +2083,7 @@ static void jojo_seen(void) {
   if (J.n >= 64) return;
   J.wave[J.n] = R->wave;
   J.idx[J.n++] = (int)(foe - cc_jojo_chars);
-  if (R->battle_type != BATTLE_TYPE_TRAINER || R->double_battle != (foe->doubles != 0) || R->n_enemy != foe->n_members || R->biome != foe->biome) J.bad++;
+  if (R->battle_type != BATTLE_TYPE_TRAINER || R->double_battle != (foe->doubles != 0) || R->n_enemy != foe->n_members || !cc_jojo_in_biome(foe, R->biome)) J.bad++;   /* one of its biomes (Ghiaccio has two) */
   if (!R->trainer_names[0] || strcmp(R->trainer_names[0], foe->name) || !R->trainer_names[1] || strcmp(R->trainer_names[1], foe->name)) J.bad++;
   for (int i = 0; i < R->n_enemy && i < foe->n_members; i++) {
     const cc_jojo_member* m = &foe->member[i];
@@ -2100,6 +2106,34 @@ static void jojo_seen(void) {
     if (foe->passive == -1 && e->b.custom_passive != -1) J.bad++;
     if (!e->b.has_trainer) J.bad++;
   }
+}
+
+static void bz_seen(void) {
+  if (!BZ.on || R->wave == BZ.last || R->wave < 0 || R->wave >= 256) return;
+  BZ.last = R->wave;
+  BZ.waves++;
+  int st = 0;
+  for (int i = 0; i < R->n_items; i++)
+    if (R->items[i].key && !strcmp(R->items[i].key, "EXP_SHARE")) st += R->items[i].stack;
+  BZ.share[R->wave] = st;
+  BZ.seen[R->wave] = true;
+  const cc_jojo_char* met = cr_jojo_foe(R);
+  if (met) BZ.met |= 1ull << (met - cc_jojo_chars);   /* the Pillar Men's encounter fights too: they are dealt as well */
+  const bool trainer = R->battle_type == BATTLE_TYPE_TRAINER && !R->me_battle;
+  if (pr_run_is_fixed_battle(&R->run, R->wave)) {
+    if (trainer) BZ.fixed_trainer++;
+    else if (R->battle_type == BATTLE_TYPE_WILD) BZ.fixed_wild++;
+  }
+  if (trainer) {
+    BZ.trainers++;
+    if (cr_jojo_foe(R)) BZ.jojo++;
+    else if (!gc_darby_rematch_battle(R)) BZ.other++;
+  }
+}
+
+/* the Exp Shares a won wave `w` gave: the stack at the next wave's first command minus the stack at w's (-1 = a wave not seen) */
+static int bz_share_gain(int w) {
+  return BZ.seen[w] && BZ.seen[w + 1] ? BZ.share[w + 1] - BZ.share[w] : -1;
 }
 
 static void jojo_play(const char* seed, int salt, bool interrupt, bool custom, int until_wave) {
@@ -2315,6 +2349,60 @@ static void test_jojo(void) {
   printf("%d battles over %d custom runs, each the table's team, identical across loads\n", total, JOJO_SEEDS);
 }
 
+/* 8c. a Bizarre run's waves (lorenzo 2026-11-30): Classic's fixed battles (Youngster, rival, evil team, Elite Four, Champion) are wild
+ * waves, every trainer fight is a JoJo character's (or D'Arby's rematch), an Exp Share after each of waves 10, 20, 40 and 100; a plain Classic
+ * run keeps its fixed battles and gets no Exp Share there. */
+static void test_bizarre_waves(void) {
+  int fixed_wild = 0, jojo = 0, gains = 0, waves = 0;
+  for (int s = 0; s < 3; s++) {
+    char seed[24];
+    snprintf(seed, sizeof seed, "bizarre-waves-%d", s);
+    memset(&BZ, 0, sizeof BZ);
+    BZ.on = true;
+    jojo_play(seed, s, false, true, 102);
+    BZ.on = false;
+    CHECK(cr_bizarre(), "seed %d: a Bizarre run", s);
+    CHECK(BZ.fixed_trainer == 0, "seed %d: %d fixed waves still had their trainer", s, BZ.fixed_trainer);
+    CHECK(BZ.other == 0, "seed %d: %d of %d trainer fights were not a JoJo character's", s, BZ.other, BZ.trainers);
+    const int at[4] = {10, 20, 40, 100};
+    for (int k = 0; k < 4; k++) {
+      const int g = bz_share_gain(at[k]);
+      if (g < 0) continue;
+      CHECK(g == 1, "seed %d: wave %d gave %d Exp Shares (1 expected)", s, at[k], g);
+      gains++;
+    }
+    const int none[4] = {30, 50, 60, 90};   /* waves that give none */
+    for (int k = 0; k < 4; k++) {
+      const int g = bz_share_gain(none[k]);
+      if (g >= 0) CHECK(g == 0, "seed %d: wave %d gave %d Exp Shares (none expected)", s, none[k], g);
+    }
+    cr_view v;
+    cr_view_get(&v);
+    CHECK(v.jojo.used == BZ.met, "seed %d: every dealt character was fought (dealt %llx, fought %llx)", s, (unsigned long long)v.jojo.used, (unsigned long long)BZ.met);
+    fixed_wild += BZ.fixed_wild;
+    jojo += BZ.jojo;
+    waves += BZ.waves;
+    end_run(GC_SCREEN_GAME_OVER, true);
+    CHECK(cr_ended_bizarre(), "seed %d: the ended run was a Bizarre one (no Ivy ending)", s);
+  }
+  CHECK(fixed_wild >= 9, "the fixed waves were seen as wild ones %d times (>= 9 expected)", fixed_wild);
+  CHECK(jojo >= 14, "%d JoJo fights over 3 Bizarre runs to wave 102 (>= 14 expected: every trainer wave deals while its biome has somebody)", jojo);
+  CHECK(gains >= 9, "%d of 12 Exp Share waves were seen (>= 9 expected)", gains);
+  /* a plain Classic run on the same seed: its fixed battles are trainers, waves 10 and 20 give no Exp Share */
+  g_bizarre = false;
+  memset(&BZ, 0, sizeof BZ);
+  BZ.on = true;
+  jojo_play("bizarre-waves-0", 0, false, true, 27);
+  BZ.on = false;
+  CHECK(!cr_bizarre(), "a plain Classic run");
+  CHECK(BZ.fixed_trainer >= 2, "plain Classic: %d fixed waves had their trainer (the Youngster and the rival at least)", BZ.fixed_trainer);
+  CHECK(bz_share_gain(10) == 0 && bz_share_gain(20) == 0, "plain Classic: no Exp Share at waves 10 and 20 (%d, %d)", bz_share_gain(10), bz_share_gain(20));
+  end_run(GC_SCREEN_GAME_OVER, true);
+  CHECK(!cr_ended_bizarre(), "the ended plain Classic run was not Bizarre (Ivy's ending stays)");
+  g_bizarre = true;
+  printf("8c Bizarre waves: %d waves over 3 runs, %d fixed waves wild, %d JoJo fights, %d Exp Share waves checked\n", waves, fixed_wild, jojo, gains);
+}
+
 /* the overlay's JoJo block: a file made before it (version 1) still loads, so does a version 2 one (32-bit dealt mask), a damaged block refuses.
  * Version 3's block: rng state 8 | dealt mask 8 | fights 1 | live 1 | wave 2 = 20 bytes. */
 enum { JB_RNG = 0, JB_USED = 8, JB_FIGHTS = 16, JB_LIVE = 17, JB_LEN = 20 };
@@ -2491,6 +2579,7 @@ int main(int argc, char** argv) {
   test_jojo();
   test_pillar();
   test_classic_plain();
+  test_bizarre_waves();
   test_jojo_overlay();
   test_not_remembered();
   printf("custom_run_test: %d checks, %d failed\n", checks, failed);

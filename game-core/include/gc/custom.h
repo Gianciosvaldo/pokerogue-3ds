@@ -174,6 +174,11 @@ typedef struct gc_custom_hooks {
      * true = no Poke Ball can be thrown at it and the player cannot run from it or force it out, with the End biome's refusals ("An unseen
      * force prevents using Poke Balls / escape"). A pure query: asked whenever a command screen is built and a ball or run command is checked. */
     bool (*foe_locked)(void *user, const struct gc_run *run);
+    /* Whether the run is a Classic (Bizarre) run (lorenzo 2026-11-30). true: Classic's fixed battles (the wave-5 Youngster, the rival, the evil
+     * team, the Elite Four and the Champion) are plain wild waves, every trainer wave (gym waves and double trainers too, not the final wave) is
+     * offered to trainer() as `bizarre_wave` (gc_custom_bizarre_wave), a wave trainer() declines is a wild one, and an Exp Share is given
+     * after waves 10, 20, 40 and 100. NULL = never. A pure query. */
+    bool (*bizarre)(void *user, const struct gc_run *run);
 } gc_custom_hooks;
 
 /* Installs (or, with NULL, removes) the hooks. The pointer is kept: it must outlive the run. Safe at any time, also in the middle of a battle
@@ -190,6 +195,9 @@ bool gc_custom_team_check(const gc_custom_team *team, const char **why);
 /* Gives the current trainer battle a plain-text name (all of the trainer's message names), or, with NULL or "", takes it away. A battle
  * built from a team has it from the start; the app calls this after gc_run_load for a saved battle of a team. No effect outside a trainer battle. */
 void gc_custom_set_trainer_name(struct gc_run *run, const char *name);
+
+/* The app's answer to the bizarre hook; false with no hooks or no such hook. */
+bool gc_custom_bizarre(const struct gc_run *run);
 
 #ifdef __cplusplus
 }

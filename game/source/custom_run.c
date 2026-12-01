@@ -439,7 +439,9 @@ static bool hk_trainer(void* user, const struct gc_run* run, const gc_custom_enc
   (void)run;
   if (!R.active || !R.bizarre) return false;   /* only a Bizarre run has JoJo trainers */
   R.st.jojo_waves++;
-  const int idx = cc_jojo_roll(&R.jojo, e->biome);
+  /* every trainer wave of a Bizarre run is offered (game-core gc_custom_bizarre_wave) and every one is a JoJo fight while the biome has an
+   * undealt character (lorenzo 2026-11-30); with nobody left game-core makes it a wild wave */
+  const int idx = cc_jojo_deal(&R.jojo, e->biome);
   if (idx == CC_JOJO_NONE) return false;
   if (!cr_jojo_team(idx, team)) return false;   /* a table game-core cannot build: the wave stays ordinary (the host test checks the table) */
   R.jojo_live = (uint8_t)(idx + 1);   /* valid for jojo_wave only: a later wave's battle is never taken for it */
@@ -481,7 +483,14 @@ static bool hk_foe_locked(void* user, const struct gc_run* run) {
   return R.active && R.rematch_enemy && run->n_enemy == 1 && run->enemy[0].b.id == R.rematch_enemy_id;
 }
 
-static const gc_custom_hooks HOOKS = {NULL, hk_encounter, hk_answer, hk_built, hk_faint, hk_trainer, hk_pillar, hk_foe_locked};
+/* A Bizarre run (game-core gc/custom.h bizarre): no fixed battles, every trainer wave offered to hk_trainer, the Exp Shares at 10/20/40/100 */
+static bool hk_bizarre(void* user, const struct gc_run* run) {
+  (void)user;
+  (void)run;
+  return R.active && R.bizarre;
+}
+
+static const gc_custom_hooks HOOKS = {NULL, hk_encounter, hk_answer, hk_built, hk_faint, hk_trainer, hk_pillar, hk_foe_locked, hk_bizarre};
 const gc_custom_hooks* cr_hooks(void) { return &HOOKS; }
 
 int cr_offer_species(void) { return R.offering ? R.offer_rec.species : 0; }
@@ -656,9 +665,15 @@ bool cr_on_run_end(const gc_run* run, int kind, cs_defeat* out) {
   return have;
 }
 
+/* whether the run cr_end closed was a Bizarre one: the result screen (after cr_end) skips Ivy's ending for it */
+static bool g_ended_bizarre;
+
 void cr_end(void) {
+  g_ended_bizarre = R.active && R.bizarre;
   forget_run();
 }
+
+bool cr_ended_bizarre(void) { return g_ended_bizarre; }
 
 /* ------------------------------------------------------------------ the begin of a run */
 

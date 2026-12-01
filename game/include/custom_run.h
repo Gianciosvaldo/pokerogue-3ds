@@ -83,6 +83,8 @@ const char* cr_error(void);
 
 /* The custom run is over or abandoned by the driver: hooks off, nothing kept. (Does not touch the roster: cr_on_run_end does.) */
 void cr_end(void);
+/* Whether the run the last cr_end closed was a Bizarre run (the result screen comes after cr_end). */
+bool cr_ended_bizarre(void);
 bool cr_active(void);
 /* The run is a Classic (Bizarre) one (chosen at its start, kept in its overlay): the JoJo trainers and the Pillar Men are on. A plain Classic run
  * has the rematches and the Radar only. False when no run is active. */

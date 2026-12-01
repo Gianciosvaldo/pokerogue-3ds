@@ -404,6 +404,7 @@ bool gc_custom_report(gc_run *run, const gc_custom_encounter *enc);  /* encounte
 void gc_custom_answer(gc_run *run, bool accept);                     /* the player's answer: builds the enemy for an accept, then the battle starts */
 bool gc_custom_build_enemy(gc_run *run, const gc_custom_enemy *spec, const char **why);   /* the ordinary enemy replaced by spec's identity */
 bool gc_custom_build_trainer(gc_run *run, const gc_custom_team *team);                    /* the ordinary trainer party replaced by the team (unfinished: gc_enemy_finish_party follows) */
+bool gc_custom_bizarre_wave(gc_run *run, int wave);                                     /* a Bizarre run's trainer wave (gc/custom.h bizarre) */
 bool gc_custom_trainer_wave(gc_run *run, int wave);                                      /* the wave just generated may become a team's */
 bool gc_custom_trainer(gc_run *run, const gc_custom_encounter *enc);                      /* trainer(): an eligible wave asks the app for a team and builds it */
 void gc_custom_team_items(gc_run *run);                                                   /* the team's items instead of the generated ones (enemy_items) */
