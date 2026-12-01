@@ -60,6 +60,7 @@ typedef struct { uint16_t species; uint8_t form; } gc_darby_card;   /* one of D'
 /* Jobin's duel (gc_jobin.c). Not saved: a duel is never on a save point, and the punishment fight he starts keeps no save (in->at_save_point = false). */
 typedef struct {
     bool active, rental, bluff, used_stand, caught, punish, half_money;
+    bool lines;              /* his team's fight speaks his lines (gc_jobin_trainer_line), until its victory line */
     int8_t own;              /* the party's storage index of your own beetle, -1 for the loan */
     int8_t tele;             /* the Speed King attack announced for the coming round (0 Superheated Horn, 1 Thermal Dash, 2 Bubbling Sap), -1 none */
     uint8_t streak, round;   /* consecutive Stand Tricks; rounds played */
@@ -706,6 +707,7 @@ bool gc_jobin_stage_start(gc_run *run, const gc_rphase *p);
 bool gc_jobin_stage_choose(gc_run *run, const gc_rphase *p, const gc_choice *c, const char **why, bool *ok);
 bool gc_jobin_team(gc_custom_team *team);                 /* his four, checked */
 void gc_jobin_victory(gc_run *run);                       /* the punishment fight is won */
+bool gc_jobin_trainer_line(gc_run *run, int kind, const char **key);   /* his team's fight: his line before it (key), none after; false: the class's own lines */
 double gc_jobin_take_money_multiplier(gc_run *run);       /* 0.5 once, for the prize money of the fight that was just won ("50% reduced prize money"), else 1 */
 bool gc_new_enemy_mon(gc_run *run, pr_rng *r, int species, int level, gc_mon *out);   /* new EnemyPokemon(species, level) on `r` (gc_gts.c) */
 void gc_darby_rematch_won(gc_run *run);                         /* the trainer victory of his rematch: one screen per chip, the achievement */

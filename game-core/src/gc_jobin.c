@@ -84,9 +84,9 @@ void gc_jobin_king_delta(int king, int player, int *you, int *him, int *susp)
 int gc_jobin_bluff_move(int king) { return BLUFF_MOVE[king]; }
 
 /* The move animations (lorenzo 2026-11-23): the MoveId whose upstream animation plays for each action, 0 = none. Horn Lock, Dig In and Flank are
- * Horn Attack, Harden and Lunge, the Stand Trick is Nasty Plot (the question marks around the user); the Speed King's powered attacks are Flare
+ * Take Down (lorenzo 2026-12-01: Horn Attack looked like "a needle getting launched"), Harden and Lunge, the Stand Trick is Nasty Plot (the question marks around the user); the Speed King's powered attacks are Flare
  * Blitz (Superheated Horn), Flame Charge (Thermal Dash) and Burning Bulwark (Bubbling Sap). */
-static const int ANIM_MOVE[4] = {MOVE_ID_HORN_ATTACK, MOVE_ID_HARDEN, MOVE_ID_LUNGE, MOVE_ID_NASTY_PLOT};
+static const int ANIM_MOVE[4] = {MOVE_ID_TAKE_DOWN, MOVE_ID_HARDEN, MOVE_ID_LUNGE, MOVE_ID_NASTY_PLOT};
 static const int ANIM_KING[3] = {MOVE_ID_FLARE_BLITZ, MOVE_ID_FLAME_CHARGE, MOVE_ID_BURNING_BULWARK};
 int gc_jobin_anim_move(int move) { return move >= 0 && move < 4 ? ANIM_MOVE[move] : 0; }
 int gc_jobin_anim_king(int king) { return king >= 0 && king < 3 ? ANIM_KING[king] : 0; }
@@ -474,6 +474,18 @@ static const gc_custom_team_member PUNISH[4] = {
     {SPECIES_ID_SCIZOR, 0, 0, false, 0, {MOVE_ID_SWORDS_DANCE, MOVE_ID_BULLET_PUNCH, MOVE_ID_X_SCISSOR, MOVE_ID_SUPERPOWER}, 1, {{"ATTACK_TYPE_BOOSTER", POKEMON_TYPE_FIRE, 1}}},
 };
 
+/* Jobin's team speaks his lines, not the Ace Trainer class's it fights as (lorenzo 2026-12-01: the tissue line came before he challenged, then the
+ * class's "do you have what it takes to be an ace trainer" and "ok ok maybe you do have what it takes"): before the fight the tissue line, after it
+ * nothing (lorenzo has not given one). False: not his fight, the class's own lines. */
+bool gc_jobin_trainer_line(gc_run *run, int kind, const char **key)
+{
+    gc_jobin_state *s = &gc_int(run)->jobin;
+    if (!s->lines || run->battle_type != BATTLE_TYPE_TRAINER) return false;
+    *key = kind == 0 ? JB "caught.line" : NULL;
+    if (kind == 1) s->lines = false;
+    return true;
+}
+
 bool gc_jobin_punish_battle(const gc_run *run) { return gc_int((gc_run *)run)->jobin.punish && run->battle_type == BATTLE_TYPE_TRAINER; }
 
 bool gc_jobin_team(gc_custom_team *team)
@@ -527,8 +539,8 @@ static void jobin_caught(gc_run *run)
     in->jobin.caught = true;
     hud(run, GC_JOBIN_HUD_END, 0);
     say(run, JB "caught.void", 0);
-    say(run, JB "caught.line", 0);   /* "You're sweating quite a lot, are you sure you don't need a tissue" */
     if (!build_punishment(run)) {
+        say(run, JB "caught.line", 0);   /* "You're sweating quite a lot, are you sure you don't need a tissue" (no fight: said here) */
         run->battle_type = BATTLE_TYPE_MYSTERY_ENCOUNTER;
         run->n_enemy = 0;
         run->trainer_type = run->trainer_variant = -1;
@@ -546,8 +558,9 @@ static void jobin_caught(gc_run *run)
     run->mystery_type = run->mystery_tier = -1;
     run->in_battle = true;
     in->jobin.punish = true;
+    in->jobin.lines = true;
     in->jobin.active = false;
-    gc_me_say_trainer_fight(run, in);   /* no healing beforehand: nothing here heals */
+    gc_me_say_trainer_fight(run, in);   /* his tissue line is the trainer's line once his sprite is out (gc_jobin_trainer_line) */   /* no healing beforehand: nothing here heals */
 }
 
 /* the fight is won: the battle's end, his money (half: gc_jobin_money_multiplier) and the normal reward screen */
@@ -667,6 +680,12 @@ static void join_party(gc_run *run, gc_mon *m, int replace, bool powder)
     for (int i = 0; i < run->n_party; i++) run->bt.party[0][i] = &run->party[run->party_order[i]].b;
     if (powder) give_held(run, slot, "ATTACK_TYPE_BOOSTER", POKEMON_TYPE_BUG, 1, false);   /* one Silver Powder, not locked */
     gc_me_update_modifiers(run);
+    /* in the dex as caught, as the GTS's traded Pokemon (addPokemonDataToDexAndValidateAchievements): the species, its shiny star and its IVs
+     * stay for later runs (lorenzo 2026-12-01: "the shiny beetle that he gifts you isnt saved in the pc for later runs") */
+    if (run->sys) {
+        gc_system_update_species_dex_ivs(run->sys, gc_species_root_for_starter(slot->b.species), slot->b.ivs);
+        gc_system_set_pokemon_caught_ex(run->sys, slot, true, false, false, run->run.mode == GAME_MODES_DAILY, NULL);
+    }
 }
 
 bool gc_jobin_stage_choose(gc_run *run, const gc_rphase *p, const gc_choice *c, const char **why, bool *ok)
