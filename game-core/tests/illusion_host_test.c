@@ -37,6 +37,15 @@ static void choose(uint8_t kind, int a)
     CHECK(ok);
     settle(&run);
 }
+static void choose_in(gc_run *r, uint8_t kind, int a)
+{
+    const char *why = NULL;
+    gc_choice c = {kind, (int16_t)a, -1, 0};
+    bool ok = gc_run_choose(r, &c, &why);
+    if (!ok) fprintf(stderr, "choice %d/%d refused on screen %d: %s\n", kind, a, r->screen.kind, why ? why : "?");
+    CHECK(ok);
+    settle(r);
+}
 static void set_only_move(pr_pokemon *p, int move) { p->moves[0] = (uint16_t)move; p->n_moves = 1; p->pp_used[0] = 0; }
 
 static pr_pokemon mon(uint16_t species, int ability, bool player)
@@ -175,6 +184,60 @@ int main(void)
     pr_break_illusion(&wild); pr_illusion_on_summon(&run.bt, &wild);
     CHECK(wild.illusion.species == first);                              /* same wave, same roll */
 
+    /* a Zoroark on the bench switches in mid-battle: it takes the look of the last other member before its send-out
+     * text and keeps it. (fieldSetup's reset of the summon data used to end it again, so the field and the event
+     * showed the real Zoroark.) Switching it out drops the disguise, switching it back in puts one on again. */
+    {
+        static gc_run r2;
+        gc_run_new(&r2, GAME_MODES_CLASSIC, "illusion-switch", 778);
+        gc_starter s2[3] = {{.species = SPECIES_ID_BULBASAUR, .tera_type = -1, .moves = {MOVE_ID_SPLASH}},
+                            {.species = SPECIES_ID_SQUIRTLE, .tera_type = -1, .moves = {MOVE_ID_SPLASH}},
+                            {.species = SPECIES_ID_CHARMANDER, .tera_type = -1, .moves = {MOVE_ID_SPLASH}}};
+        for (int i = 0; i < 3; i++) memset(s2[i].ivs, 15, sizeof s2[i].ivs);
+        CHECK(gc_run_set_starters(&r2, s2, 3, &why)); settle(&r2);
+        gc_mon *bm = &r2.party[r2.party_order[1]];
+        gc_starter zz = {.species = SPECIES_ID_ZOROARK, .tera_type = -1, .moves = {MOVE_ID_SPLASH}};
+        memset(zz.ivs, 15, sizeof zz.ivs);
+        gc_mon_new_player(&r2, bm, &zz, 50);
+        pr_pokemon *zp = &bm->b;
+        r2.bt.party[0][1] = zp;
+        set_only_move(r2.bt.field[2], MOVE_ID_SPLASH);                    /* the foe can't hit it: a hit ends the disguise */
+        const pr_pokemon *tail = r2.bt.party[0][2];
+        const int zi = (int)(bm - r2.party), lead = r2.party_order[0];    /* choices name the run's own party slots */
+        CHECK(zi != lead && r2.party[lead].b.species == SPECIES_ID_BULBASAUR);
+        CHECK(zp->ability == ABILITY_ID_ILLUSION && !zp->illusion.active && !zp->on_field);
+        CHECK(tail->species == SPECIES_ID_CHARMANDER);
+
+        r2.n_battle_events = 0;
+        choose_in(&r2, GC_CH_POKEMON, zi);
+        CHECK(r2.bt.field[0] == zp && zp->on_field && r2.bt.party[0][0] == zp);
+        CHECK(zp->illusion.active && zp->illusion.species == SPECIES_ID_CHARMANDER && zp->species == SPECIES_ID_ZOROARK);
+        CHECK(zp->ability == ABILITY_ID_ILLUSION);                       /* only the look changes */
+        int sw = 0, go = 0;
+        for (int i = 0; i < r2.n_battle_events; i++) {
+            const pr_event *e = &r2.battle_events[i];
+            if (e->type == PR_EV_TEXT && e->msg.key && !strcmp(e->msg.key, "battle:playerGo")) {
+                go++;                                                     /* "Go! Charmander!": the text names the disguise */
+                CHECK(e->msg.n_args >= 1 && e->msg.args[0].v == pr_msg_pokemon(SPECIES_ID_CHARMANDER, tail->form, 0));
+            }
+            if (e->type != PR_EV_SWITCH_IN || e->battler != 0) continue;
+            sw++;
+            CHECK(e->field[0].species == SPECIES_ID_CHARMANDER);          /* the screen sends out the disguise */
+        }
+        CHECK(sw == 1 && go == 1);
+
+        choose_in(&r2, GC_CH_POKEMON, lead);                               /* Zoroark goes back to the bench */
+        CHECK(!zp->on_field && !zp->illusion.active);
+        r2.n_battle_events = 0;
+        choose_in(&r2, GC_CH_POKEMON, zi);                                /* and comes in again */
+        CHECK(r2.bt.field[0] == zp && zp->illusion.active && zp->illusion.species == SPECIES_ID_CHARMANDER);
+        sw = 0;
+        for (int i = 0; i < r2.n_battle_events; i++) {
+            const pr_event *e = &r2.battle_events[i];
+            if (e->type == PR_EV_SWITCH_IN && e->battler == 0) { sw++; CHECK(e->field[0].species == SPECIES_ID_CHARMANDER); }
+        }
+        CHECK(sw == 1);
+    }
     printf("Illusion deviation: %d checks passed\n", checks);
     return 0;
 }
