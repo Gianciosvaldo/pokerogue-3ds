@@ -13,7 +13,7 @@
 const cc_jojo_char cc_jojo_chars[] = {
     {"kars", "Kars", "I shall become the ultimate lifeform!", -1, CC_JOJO_PASSIVE_PERFECT_BEING, 6, {
         {151, 0, 0, 1, 1, {144, 94, 396, 105}, 3, {{"BERRY", 1, 1}, {"FOCUS_BAND", -1, 1}, {"GOLDEN_EGG", -1, 1}}, 0, 0}, /* Mew; Transform, Psychic, Aura Sphere, Recover */
-        {132, 0, 2, 0, 0, {144, 0, 0, 0}, 3, {{"RARE_SPECIES_STAT_BOOSTER", 2, 1}, {"RARE_SPECIES_STAT_BOOSTER", 3, 1}, {"REVIVER_SEED", -1, 1}}, 0, 0}, /* Ditto; Transform */
+        {132, 0, 2, 0, 0, {144, 0, 0, 0}, 2, {{"RARE_SPECIES_STAT_BOOSTER", 2, 1}, {"RARE_SPECIES_STAT_BOOSTER", 3, 1}}, 0, 0}, /* Ditto; Transform (no Reviver Seed: lorenzo 2026-12-01) */
         {773, 16, 0, 0, 0, {718, 14, 575, 242}, 2, {{"ATTACK_TYPE_BOOSTER", 0, 1}, {"LEFTOVERS", -1, 1}}, 0, 0}, /* Silvally (dark); Multi-Attack, Swords Dance, Parting Shot, Crunch */
         {475, 0, 0, 1, 0, {533, 427, 14, 400}, 3, {{"SCOPE_LENS", -1, 1}, {"ATTACK_TYPE_BOOSTER", 1, 1}, {"BERRY", 1, 1}}, 0, 0}, /* Gallade; Sacred Sword, Psycho Cut, Swords Dance, Night Slash */
         {567, 0, 0, 0, 0, {512, 444, 369, 355}, 2, {{"BERRY", 0, 1}, {"ATTACK_TYPE_BOOSTER", 2, 1}}, 0, 0}, /* Archeops; Acrobatics, Stone Edge, U-turn, Roost */
