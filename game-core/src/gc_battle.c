@@ -957,6 +957,21 @@ int gc_battle_answer_switch(gc_run *run, bool yes)
     return engine_returned(run);
 }
 
+/* A player's SwitchSummonPhase queued and not run yet: a pick made earlier in the same stretch of phases. Its member is as good as on the
+ * field. The dynamic queue runs another side's switch-in (the trainer's next Pokemon) and the next SwitchPhase before it, and a double
+ * faint with one reserve left would ask for the same Pokemon twice: the second summon then took the fainted Pokemon that the first had
+ * swapped into the reserve's slot. */
+static bool switch_pending_for(const gc_run *run, const pr_pokemon *p)
+{
+    for (int i = 0; i < PR_MAX_PHASES; i++) {
+        if (!run->eng.used[i]) continue;
+        const pr_phase *ph = &run->eng.pool[i];
+        if (ph->type != PH_SWITCH_SUMMON || !ph->sw_player) continue;
+        if (ph->sw_slot >= 0 && ph->sw_slot < run->bt.n_party[0] && run->bt.party[0][ph->sw_slot] == p) return true;
+    }
+    return false;
+}
+
 void gc_battle_switch_screen(gc_run *run)
 {
     gc_screen *s = &run->screen;
@@ -975,7 +990,8 @@ void gc_battle_switch_screen(gc_run *run)
     const pr_pokemon *leaving = s->slot >= 0 && s->slot < 2 ? run->bt.field[s->slot] : NULL;
     bool any = false;
     for (int i = 0; i < run->n_party; i++) {
-        s->pick_ok[i] = gc_mon_allowed(run, &run->party[i]) && !run->party[i].b.on_field && &run->party[i].b != leaving;
+        s->pick_ok[i] = gc_mon_allowed(run, &run->party[i]) && !run->party[i].b.on_field && &run->party[i].b != leaving
+                        && !switch_pending_for(run, &run->party[i].b);
         any |= s->pick_ok[i];
     }
     /* a modal SwitchPhase (after a faint) must be answered; a move's switch-out can be left empty */
