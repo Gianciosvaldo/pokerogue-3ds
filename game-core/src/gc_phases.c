@@ -72,6 +72,9 @@ void gc_queue_battle_end(gc_run *run)
             if (classic && wave == 10) { p.key = "EXP_CHARM"; gc_rq_push(run, p); }
             /* a Bizarre run has no rival to give the Exp Shares: one after each of waves 10, 20, 40 and 100 (lorenzo 2026-11-30) */
             if (classic && (wave == 10 || wave == 20 || wave == 40 || wave == 100) && gc_custom_bizarre(run)) { p.key = "EXP_SHARE"; gc_rq_push(run, p); }
+            /* and Ivy's other two items (lorenzo 2026-12-01): the Super Exp Charm with the first Exp Share (wave 10), the Tera Orb with the last (wave 100) */
+            if (classic && wave == 10 && gc_custom_bizarre(run)) { p.key = "SUPER_EXP_CHARM"; gc_rq_push(run, p); }
+            if (classic && wave == 100 && gc_custom_bizarre(run)) { p.key = "TERA_ORB"; gc_rq_push(run, p); }
             if (wave <= 750 && (wave <= 500 || wave % 30 == super_exp_wave)) {
                 p.key = wave % 30 != super_exp_wave || wave > 250 ? "EXP_CHARM" : "SUPER_EXP_CHARM";
                 gc_rq_push(run, p);
