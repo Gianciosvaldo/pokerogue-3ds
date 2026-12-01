@@ -229,6 +229,12 @@ void ui_inject(ui_button b) {
 static bool g_repeating; /* the button being delivered is an auto-repeat of a held one */
 bool ui_input_repeating(void) { return g_repeating; }
 
+bool ui_input_below(ui_button b) {
+  if (g_depth < 2) return false;
+  ui_screen* s = g_stack[g_depth - 2];
+  return s && s->input && s->input(s, b);
+}
+
 static void deliver(ui_button b) {
   if (ui_busy()) return;
   ui_screen* s = ui_top();

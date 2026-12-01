@@ -285,6 +285,15 @@ build/msgbox_test: $(MB_SRCS)
 msgbox_test: build/msgbox_test
 .PHONY: msgbox_test
 
+# the Yes / No box passes SELECT (the stat changes) on to the screen under it (source/ui_widgets.c), over a fake text and drawing layer
+CST_UIW ?= ../source/ui_widgets.c
+CST_OUT ?= build/confirm_stats_test
+$(CST_OUT): confirm_stats_test.c $(CST_UIW)
+	@mkdir -p $(dir $@)
+	$(CC) $(PM_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined confirm_stats_test.c $(CST_UIW) -lm -o $@
+confirm_stats_test: $(CST_OUT)
+.PHONY: confirm_stats_test
+
 # the Nemesis Radar (source/radar_screen.c) over custom-core's real validators, with a fake drawing layer; make radar_test && build/radar_test [fuzz sessions]
 RADAR_CPPFLAGS := $(CPPFLAGS) -I$(CCORE)/include -I$(CCORE)/tests -I../gen -I$(APP)/include
 RADAR_SRCS := radar_test.c ../source/radar_screen.c ../source/custom_core_build.c ../gen/gm_enum_names.c

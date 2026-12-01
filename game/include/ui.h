@@ -91,6 +91,7 @@ void ui_push(ui_screen* s);  /* overlay */
 void ui_pop(void);           /* back to the screen below (no-op when it's the last one) */
 void ui_pop_to(ui_screen* s);/* pop until s is on top */
 ui_screen* ui_top(void);
+bool ui_input_below(ui_button b); /* give a button to the screen under the top one (an overlay passing it on); its answer, false when there is none */
 int ui_depth(void);
 bool ui_busy(void);          /* a fade is running: input is blocked (upstream overlayActive) */
 

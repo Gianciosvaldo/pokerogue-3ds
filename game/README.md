@@ -211,6 +211,12 @@ strip alone until its larger "what will you do" design is made), **Y** steps the
 wired in `main.c`). The speed lasts for the session and the run settings screen opens on it. Both labels are on the bottom screen, right side;
 a held key changes once. L and R switch the item bar there, as before. Name entry and the football game keep their own use of X and Y.
 
+Holding SELECT shows the battle's stat changes, and a Yes / No box over the battle ("Will you switch?" at a wild battle's start, the evolve, release and
+IV scan questions) passes it on to the screen under it (`ui_input_below`, `ui_widgets.c`), as upstream's info button works in Mode.CONFIRM; the release
+reaches every screen of the stack already. A plain option list keeps SELECT to itself. `tests/confirm_stats_test.c` checks the box, and
+`tests/confirm_stats_plant.sh` changes it 8 ways, each of which the test catches; the 4 lines of `ui_input_below` in `ui.c` are compiled by the 3DS build
+only (no host test links `ui.c`).
+
 ## Screens
 Upstream draws everything on one 320x180 canvas. Here:
 - **Top screen (400x240)**: the battle field at 1:1, centred (the field and its info boxes), and upstream's message / command / fight strip over its last 48 rows (`draw_bottom(true)`, drawn through `UI_TOP_CANVAS_UI`, where upstream puts it; it covers the lower part of the player's Pokemon as upstream's does).

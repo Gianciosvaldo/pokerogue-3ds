@@ -1,0 +1,136 @@
+/* confirm_stats_test: the Yes / No box (source/ui_widgets.c, upstream's ConfirmUiHandler) passes SELECT, the stat-changes button, on to the
+ * screen under it, as upstream's info button works in Mode.CONFIRM ("Will you switch?" at a wild battle's start, the evolve and release
+ * questions...); a plain option list does not, and every other button is the box's own.
+ *
+ *   make confirm_stats_test && build/confirm_stats_test */
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "ui_widgets.h"
+
+static int checks, failed;
+#define CHECK(cond, ...)                               \
+  do {                                                 \
+    checks++;                                          \
+    if (!(cond)) {                                     \
+      failed++;                                        \
+      if (failed < 40) {                               \
+        printf("FAIL line %d: %s: ", __LINE__, #cond); \
+        printf(__VA_ARGS__);                           \
+        printf("\n");                                  \
+      }                                                \
+    }                                                  \
+  } while (0)
+
+/* ------------------------------------------------------------------ fakes */
+
+const rr_draw_opts RR_DEFAULT_OPTS = {0, 0, 1, 1, 0, RR_RGBA(255, 255, 255, 255)};
+rr_atlas* rr_atlas_load_key(const char* key) { (void)key; return NULL; }
+void rr_atlas_free(rr_atlas* a) { (void)a; }
+const rr_frame* rr_atlas_find(const rr_atlas* a, const char* name) { (void)a, (void)name; return NULL; }
+const rr_frame* rr_atlas_frame(const rr_atlas* a, int i) { (void)a, (void)i; return NULL; }
+int rr_atlas_count(const rr_atlas* a) { (void)a; return 0; }
+int rr_atlas_pages(const rr_atlas* a) { (void)a; return 0; }
+rr_tex* rr_atlas_page(const rr_atlas* a, int i) { (void)a, (void)i; return NULL; }
+size_t rr_tex_bytes(const rr_tex* t) { (void)t; return 0; }
+void rr_draw(const rr_frame* f, float x, float y, const rr_draw_opts* o) { (void)f, (void)x, (void)y, (void)o; }
+void rr_rect(float x, float y, float w, float h, rr_color c) { (void)x, (void)y, (void)w, (void)h, (void)c; }
+void rr_nineslice(const rr_frame* f, float x, float y, float w, float h, int border) { (void)f, (void)x, (void)y, (void)w, (void)h, (void)border; }
+
+text_opts text_defaults(void) {
+  text_opts o;
+  memset(&o, 0, sizeof o);
+  o.chars = -1;
+  return o;
+}
+int text_utf8_len(const char* s) {
+  int n = 0;
+  for (; *s; s++) n += ((unsigned char)*s & 0xC0) != 0x80;
+  return n;
+}
+float text_width(text_style st, const char* s, const text_opts* o) { (void)st, (void)o; return 6.0f * (float)text_utf8_len(s); }
+float text_line_width(text_style st, int font_px, const char* s, int nbytes) { (void)st, (void)font_px; return 6.0f * (float)(nbytes < 0 ? text_utf8_len(s) : nbytes); }
+static char g_drawn[512];
+float text_draw(text_style st, float x, float y, const char* s, const text_opts* o) {
+  (void)st, (void)x, (void)y;
+  /* the first o->chars characters of s */
+  int n = o->chars < 0 ? text_utf8_len(s) : o->chars, bytes = 0;
+  for (; s[bytes] && n > 0; bytes++)
+    if (((unsigned char)s[bytes + 1] & 0xC0) != 0x80) n--;
+  snprintf(g_drawn, sizeof g_drawn, "%.*s", bytes, s);
+  return 0;
+}
+void text_wrap(text_style st, const char* s, const text_opts* o, char* out, int n) { (void)st, (void)o; snprintf(out, (size_t)n, "%s", s); }
+const char* i18n_t(char* out, int n, const char* key, ...) { snprintf(out, (size_t)n, "[%s]", key); return out; }
+
+static char g_sounds[8][24];
+static int n_sounds, n_selects;
+void ui_play_sound(const char* key) { if (n_sounds < 8) snprintf(g_sounds[n_sounds++], 24, "%s", key); }
+void ui_play_select(void) { n_selects++; }
+void ui_play_error(void) {}
+bool ui_space(ui_space_id sp) { (void)sp; return true; }
+
+static ui_screen* g_pushed;
+static int n_pops;
+void ui_push(ui_screen* s) { g_pushed = s; }
+void ui_pop(void) { n_pops++; g_pushed = NULL; }
+/* the screen under the box: it takes SELECT (the battle view's stat panels) and says so */
+static int below_calls;
+static ui_button below_last;
+static bool below_takes = true;
+bool ui_input_below(ui_button b) { below_calls++; below_last = b; return below_takes && b == BTN_STATS; }
+
+static int answer = -1, answers;
+static void answered(int yes, void* arg) { (void)arg; answer = yes; answers++; }
+static int picked = -1;
+static void chose(int idx, void* arg) { (void)arg; picked = idx; }
+
+static const ui_button ALL[] = {BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT, BTN_ACTION, BTN_CANCEL, BTN_MENU, BTN_SUBMIT, BTN_STATS,
+                                BTN_CYCLE_SHINY, BTN_CYCLE_FORM, BTN_CYCLE_GENDER, BTN_CYCLE_ABILITY, BTN_CYCLE_NATURE, BTN_CYCLE_TERA};
+
+int main(void) {
+  /* a Yes / No box over a screen that takes SELECT */
+  ui_push_confirm(answered, NULL);
+  CHECK(g_pushed && g_pushed->input, "the box is on the stack");
+  CHECK(g_pushed->input(g_pushed, BTN_STATS), "SELECT is taken: the screen under it did something");
+  CHECK(below_calls == 1 && below_last == BTN_STATS, "it went down once, as SELECT (%d calls)", below_calls);
+  CHECK(answers == 0 && n_pops == 0, "and the box stays: no answer, no pop");
+
+  /* only SELECT goes down */
+  for (size_t i = 0; i < sizeof ALL / sizeof *ALL; i++) {
+    if (ALL[i] == BTN_STATS) continue;
+    int before = below_calls;
+    g_pushed->input(g_pushed, ALL[i]);
+    CHECK(below_calls == before, "button %d stays with the box", (int)ALL[i]);
+    CHECK(answers == 0 || ALL[i] == BTN_ACTION || ALL[i] == BTN_CANCEL, "button %d answered", (int)ALL[i]);
+    if (answers) { answers = 0; ui_push_confirm(answered, NULL); }
+  }
+
+  /* a screen under it that does not take SELECT: the box says it did not either, and nothing else happens */
+  ui_push_confirm(answered, NULL);
+  below_takes = false; below_calls = 0; answers = 0;
+  CHECK(!g_pushed->input(g_pushed, BTN_STATS) && below_calls == 1 && answers == 0, "nothing under it takes SELECT");
+  below_takes = true;
+
+  /* the box still answers: A on Yes, B on No */
+  answer = -1; answers = 0; ui_push_confirm(answered, NULL);
+  g_pushed->input(g_pushed, BTN_ACTION);
+  CHECK(answers == 1 && answer == 1, "A answers Yes (answer %d)", answer);
+  answer = -1; answers = 0; ui_push_confirm(answered, NULL);
+  g_pushed->input(g_pushed, BTN_CANCEL);
+  CHECK(answers == 1 && answer == 0, "B answers No (answer %d)", answer);
+
+  /* an option list that came after a box does not keep passing SELECT on */
+  static const char* const labels[] = {"One", "Two"};
+  ui_push_options(labels, 2, true, chose, NULL);
+  below_calls = 0;
+  g_pushed->input(g_pushed, BTN_STATS);
+  CHECK(below_calls == 0, "an option list keeps SELECT to itself");
+  g_pushed->input(g_pushed, BTN_ACTION);
+  CHECK(picked == 0, "and still picks (%d)", picked);
+
+  printf("confirm_stats_test: %d checks, %d failed\n", checks, failed);
+  return failed ? 1 : 0;
+}
