@@ -178,6 +178,7 @@ static bool cs_touch(ui_screen* s, float x, float y) {
 
 static void cs_update(ui_screen* s, float dt) {
   (void)s;
+  gv_tick(dt); /* the image cache's clock: before anything that returns early */
   if (!C.open || C.exited) return;
   cap_step(&C.m, dt);
   if (cap_take_settled(&C.m)) fire_settled();

@@ -163,6 +163,14 @@ void gv_draw_bottom(const gv_state* v) {
   if (v->mode == GV_CONFIRM) g_cursor_y = v->yes ? 140 : 158;
 }
 
+/* the menus' image clock: the cache retries a failed load and frees idle icon sheets by counting these */
+static int g_clock_frames;
+static float g_clock_ms;
+void gv_tick(float dt_ms) {
+  g_clock_frames++;
+  g_clock_ms += dt_ms;
+}
+
 static int g_rev_machine = -1;
 void gv_draw_reveal_top(const gv_reveal* v) {
   g_rev_machine = v->machine;
@@ -1087,6 +1095,32 @@ static void test_fuzz(int steps) {
   CHECK(purchases >= steps / 400 && opened_menu > 0 && opened_caps > 0, "the fuzz reached purchases, the menu and the capsule screen");
 }
 
+/* The machine's images come from the menus' cache, which counts frames on gv_tick: without it a load that failed for lack of room is never tried
+ * again while the screen is open, and no idle icon sheet can be freed to make room. So every frame of the screen ticks it, with the frame's time,
+ * whether the machine is idle, sliding to the next one, asking or showing a message. */
+static void test_image_clock(void) {
+  fresh_all(30, 3);
+  restart_and_open();
+  g_clock_frames = 0;
+  g_clock_ms = 0;
+  for (int i = 0; i < 10; i++) tick(16.0f);
+  CHECK(g_clock_frames == 10 && g_clock_ms == 160.0f, "an idle machine: ten frames of 16 ms tick ten times, 160 ms (%d, %.1f)", g_clock_frames, g_clock_ms);
+  press(BTN_RIGHT);
+  g_clock_frames = 0;
+  g_clock_ms = 0;
+  for (int i = 0; i < 8; i++) tick(25.0f);
+  CHECK(g_clock_frames == 8 && g_clock_ms == 200.0f, "sliding to the next machine: eight frames of 25 ms (%d, %.1f)", g_clock_frames, g_clock_ms);
+  run_ms(2000, 20.0f); /* the slide ends */
+  g_clock_frames = 0;
+  tick(0.0f);
+  CHECK(g_clock_frames == 1, "a frame of 0 ms is a frame");
+  press(BTN_ACTION); /* asks (the option can be bought: 30 vouchers) */
+  g_clock_frames = 0;
+  g_clock_ms = 0;
+  for (int i = 0; i < 5; i++) tick(10.0f);
+  CHECK(g_clock_frames == 5 && g_clock_ms == 50.0f, "the question open: five frames of 10 ms (%d, %.1f)", g_clock_frames, g_clock_ms);
+}
+
 int main(int argc, char** argv) {
   const int fuzz = argc > 1 ? atoi(argv[1]) : 4000;
   char dir[] = "/tmp/gachascreenXXXXXX";
@@ -1113,6 +1147,7 @@ int main(int argc, char** argv) {
   test_failed_writes_through_screen();
   test_locked();
   test_touch();
+  test_image_clock();
   test_fuzz(fuzz);
 
   wipe();

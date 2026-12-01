@@ -129,6 +129,11 @@ static inline bool gv_knob_at(float x, float y) {
   return x >= GV_KNOB_X - GV_KNOB_R && x < GV_KNOB_X + GV_KNOB_R && y >= GV_KNOB_Y - GV_KNOB_R && y < GV_KNOB_Y + GV_KNOB_R;
 }
 
+/* Once per frame, from each screen's update (whatever the screen is doing): advances the menus' clock. The image cache counts frames on it: a load
+ * that failed for lack of room is tried again 30 frames later, and the icon sheets drawn in the frame that began are the only ones it will not free
+ * to make room. A screen that never calls it keeps one failed load blank for as long as it is open. */
+void gv_tick(float dt_ms);
+
 /* Draw one screen's worth. Both draw in the whole 320 x 180 canvas of their screen (the caller sets the origin) and nothing else. */
 void gv_draw_top(const gv_state* s);
 void gv_draw_bottom(const gv_state* s);

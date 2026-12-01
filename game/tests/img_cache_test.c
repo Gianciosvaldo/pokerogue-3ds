@@ -6,7 +6,7 @@
  * frees the icon sheets not drawn this frame, least recently drawn first, and loads again; a sheet drawn this frame is never freed; the UI
  * atlases are never freed to make room; a failure with nothing to free is not remembered as missing (it is tried again later, with a wait
  * that grows) and is counted; a full table gives up one idle slot instead of dropping everything; imgc_reclaim frees the idle icon sheets
- * only. Exit 1 on a failed check. */
+ * only; and what a screen that never calls imgc_tick gets (no retry, nothing idle to free). Exit 1 on a failed check. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -189,6 +189,28 @@ int main(void)
   CHECK(imgc_reclaim() == 0, "and nothing more");
   imgc_tick();
   CHECK(imgc_reclaim() == 1 && freed("pokemon_icons_2"), "a frame later the other one is idle too");
+
+  /* A screen that never ticks the clock (the capsule machine's two screens, until they called gv_tick): the frame that began never ends. A load
+   * that failed for lack of room is not tried again however often it is asked and however much room appears; the sheets drawn in that frame
+   * are never idle, so none is freed to make room; one tick later both are as they should be. */
+  begin(2);
+  imgc_tick();
+  imgc_get("pokemon_icons_1");
+  imgc_get("pokemon_icons_2");   /* both drawn in the frame that began, the room is used up */
+  CHECK(imgc_get("ui/bg") == NULL && g_unloads == 0, "a screen that does not tick: no room, and no sheet is idle to give up (%d freed)", g_unloads);
+  g_room = 10;                   /* room appears (a battle's textures were freed) */
+  int asks_loaded = 0;
+  for (int i = 0; i < 1000; i++) asks_loaded += imgc_get("ui/bg") != NULL;
+  CHECK(asks_loaded == 0, "a thousand asks without a tick never try the failed load again (%d loaded)", asks_loaded);
+  for (int i = 0; i < IMGC_RETRY_FRAMES; i++) imgc_tick();
+  CHECK(imgc_get("ui/bg") != NULL, "IMGC_RETRY_FRAMES ticks later it loads");
+  begin(2);
+  imgc_tick();
+  imgc_get("pokemon_icons_1");
+  imgc_get("pokemon_icons_2");
+  CHECK(imgc_get("ui/a0") == NULL && g_unloads == 0, "without a tick the sheets of the last frame cannot be freed for a new key");
+  imgc_tick();
+  CHECK(imgc_get("ui/a1") != NULL && g_unloads == 1 && freed("pokemon_icons_1"), "one tick later the least recently drawn one is freed and the new key loads");
 
   /* clear frees all, and the cache starts over */
   imgc_clear();

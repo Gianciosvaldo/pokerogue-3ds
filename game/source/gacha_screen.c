@@ -218,6 +218,7 @@ static void gs_leave(ui_screen* s) {
 
 static void gs_update(ui_screen* s, float dt) {
   (void)s;
+  gv_tick(dt); /* the image cache's clock: before anything that returns early */
   if (!G.open || G.slide == (float)G.machine) return;
   G.slide_t += dt;
   float k = G.slide_t / SLIDE_MS;

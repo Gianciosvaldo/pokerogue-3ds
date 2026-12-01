@@ -40,6 +40,8 @@ static void alpha_image(const char* key, const char* frame, float x, float y, fl
   mui_image_ex(key, frame, x, y, &o);
 }
 
+void gv_tick(float dt_ms) { mui_tick(dt_ms); }
+
 /* ------------------------------------------------------------------ top screen */
 
 static void draw_background(void) {

@@ -82,6 +82,9 @@ M = [
     (SC, "  if (!a || !cap_fixture_valid(a->fixture)) return false;", "  if (!a) return false;", CT, "an invalid fixture opens the screen"),
     (SC, "  cap_init(&C.m, a->fixture);\n  C.a = *a;", "  cap_init(&C.m, a->fixture);", CT, "the callbacks are not kept"),
     (SC, "  C.exited = true;\n  if (C.a.on_exit)", "  if (C.a.on_exit)", CT, "on_exit can be called twice"),
+    # ---- the menus' image clock (a failed load is tried again, idle icon sheets freed, only as it runs)
+    (SC, "  gv_tick(dt); /* the image cache's clock: before anything that returns early */\n", "", CT, "the capsule screen never advances the image cache's clock"),
+    (SC, "  gv_tick(dt); /* the image", "  gv_tick(0); /* the image", CT, "the capsule screen's clock is given no time"),
     # ---- the debug entry
     ("source/app_flow.c", "  if (g_capsule_preview > 0)\n    show_capsule_preview(g_capsule_preview);\n  else\n    show_title();", "  show_title();", FT, "the debug entry opens nothing"),
     ("source/app_flow.c", "static void on_capsule_exit(caps_exit how, void* arg) {\n  (void)how;\n  (void)arg;\n  show_title();", "static void on_capsule_exit(caps_exit how, void* arg) {\n  (void)how;\n  (void)arg;", FT, "leaving the preview goes nowhere"),

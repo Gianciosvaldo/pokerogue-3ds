@@ -364,7 +364,7 @@ python3 game/tests/profile_tx_mutations.py   # one-line mutations of profile_tx.
 answer over a grid of edge states, every machine x option against a direct `gc_system_gacha_pull` on the same inputs, refusals (they write nothing),
 no second purchase, and a power cut and a failed write at every write of a purchase and of its shown-mark. `gacha_screen_test` drives the real menu and
 the real capsule screen with buttons over a fake drawing layer (the question's default, held buttons, stale input, refusal rows, restarts at every
-write, a seeded fuzz of buttons, frame times, held buttons, cuts and restarts). They share `gacha_test_common.h`.
+write, a seeded fuzz of buttons, frame times, held buttons, cuts and restarts, and that every frame of the machine and of the capsule screen ticks the menus' image clock, `gv_tick`: the image cache tries a load that failed for lack of room again only as that clock runs, so a screen that never ticked it (these two did not, found 2026-12-01 after lorenzo saw machine sprites fail to load now and then) kept one failed sprite blank for as long as it was open; `img_cache_test` shows that rule). They share `gacha_test_common.h`.
 ```
 make -C game/tests gacha_host_test gacha_screen_test && game/tests/build/gacha_host_test [states] && game/tests/build/gacha_screen_test [fuzz steps]
 python3 game/tests/gacha_mutations.py   # one-line mutations of the machine; every one must make one of the two tests fail

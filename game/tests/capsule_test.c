@@ -143,6 +143,13 @@ void gv_draw_reveal_bottom(const gv_reveal* v) {
   for (int i = 0; i < v->hints.n; i++) rec(v->hints.text[i]);
 }
 /* The hint a tap is on (menus/gacha_view.c measures the 8 px pixel font; here a character is 6 px): the same walk */
+/* the menus' image clock: the cache retries a failed load and frees idle icon sheets by counting these */
+static int g_clock_frames;
+static float g_clock_ms;
+void gv_tick(float dt_ms) {
+  g_clock_frames++;
+  g_clock_ms += dt_ms;
+}
 int gv_hint_at(const gv_hints* h, float x) {
   float end = GV_HINT_X;
   for (int i = 0; i < h->n; i++) {
@@ -994,6 +1001,28 @@ static void fuzz(int sessions) {
   }
 }
 
+/* The capsule screens draw their images from the menus' cache, which counts frames on gv_tick: every frame of the screen ticks it with the frame's
+ * time, before the pull, while the capsules drop, when they have settled. */
+static void test_image_clock(void) {
+  reset_fakes();
+  counts c = {0};
+  cap_fixture f = fx(10);
+  caps_args a = args_for(&f, &c);
+  capsule_screen_open(&a);
+  g_clock_frames = 0;
+  g_clock_ms = 0;
+  for (int i = 0; i < 6; i++) tick(16.0f);
+  CHECK(g_clock_frames == 6 && g_clock_ms == 96.0f, "before the pull: six frames of 16 ms (%d, %.1f)", g_clock_frames, g_clock_ms);
+  press(BTN_ACTION);
+  g_clock_frames = 0;
+  g_clock_ms = 0;
+  for (int i = 0; i < 40; i++) tick(50.0f); /* the drop, then the settled list */
+  CHECK(g_clock_frames == 40 && g_clock_ms == 2000.0f, "while it plays and after it settles: 40 frames of 50 ms (%d, %.1f)", g_clock_frames, g_clock_ms);
+  CHECK(c.settled == 1, "(it did settle)");
+  tick(0.0f);
+  CHECK(g_clock_frames == 41, "a frame of 0 ms is a frame");
+}
+
 int main(int argc, char** argv) {
   test_fixture_validity();
   test_slots();
@@ -1015,6 +1044,7 @@ int main(int argc, char** argv) {
   test_exit_before_pull_and_leaving();
   test_reopen_from_callback();
   test_list_and_cost();
+  test_image_clock();
   fuzz(argc > 1 ? atoi(argv[1]) : 300);
   printf("capsule_test: %d checks, %d failed\n", checks, failed);
   return failed ? 1 : 0;

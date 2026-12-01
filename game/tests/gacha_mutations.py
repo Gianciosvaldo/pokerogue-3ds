@@ -131,6 +131,13 @@ M = [
      "the option cursor runs past the last option"),
     ([(CS, "  if (a->autoplay) cap_pull(&C.m);", "")],
      "the capsule screen ignores autoplay"),
+    # ---- the menus' image clock (a failed load is tried again, idle icon sheets freed, only as it runs)
+    ([(GS, "  gv_tick(dt); /* the image cache's clock: before anything that returns early */\n", "")],
+     "the machine screen never advances the image cache's clock"),
+    ([(GS, "  gv_tick(dt); /* the image cache's clock: before anything that returns early */\n  if (!G.open || G.slide == (float)G.machine) return;\n", "  if (!G.open || G.slide == (float)G.machine) return;\n  gv_tick(dt);\n")],
+     "the machine's clock runs only while it slides to another machine"),
+    ([(GS, "  gv_tick(dt); /* the image", "  gv_tick(0); /* the image")],
+     "the machine screen's clock is given no time"),
 ]
 
 T_H = ("gacha_host_test", ["build/gacha_host_test", "300"])
