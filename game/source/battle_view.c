@@ -943,7 +943,10 @@ bool bv_darby_table(void) { return B.darby.on; }
  * 134 px right of and 60 px below its top left corner, wide enough to hold both feet. Meters in percent, eased over JOBIN_TWEEN_MS. */
 #define JOBIN_ARENA_X 38.0f
 #define JOBIN_ARENA_Y 40.0f
-#define JOBIN_SPOT_X(k) ((k) == 0 ? 106.0f : 236.0f)
+/* lorenzo 2026-12-01: "both pokemon are sitting right at the edges of the arena ... they should be moved a couple pixels towards the center of the log":
+ * each beetle JOBIN_INSET px in from where the ordinary battle puts it, toward the drum's centre (x 172) */
+#define JOBIN_INSET 2.0f
+#define JOBIN_SPOT_X(k) ((k) == 0 ? 106.0f + JOBIN_INSET : 236.0f - JOBIN_INSET)
 #define JOBIN_SPOT_Y(k) ((k) == 0 ? 132.0f : 84.0f)
 #define JOBIN_TWEEN_MS 600.0
 static float jobin_meter(int i) {
@@ -1593,8 +1596,14 @@ static text_style pp_style(int left, int max) {
 static void draw_fight_menu(bool top) {
   const bv_mon* m = &command_side()->mon;
   const float lx = top ? -TOP_PAD : 0, rx = top ? TOP_PAD : 0; /* the moves' window's contents and the move info's */
-  ui_window(top ? -TOP_EXTRA : 0, -48, top ? 243 + TOP_EXTRA : 243, 48, WIN_NORMAL);
-  ui_window(240, -48, top ? 80 + TOP_EXTRA : 80, 48, WIN_NORMAL);
+  if (B.duel.on) {
+    /* the duel's moves have no type or PP (lorenzo 2026-12-01: the bar "is currently broken into two bars, which shouldnt be the case"): one window
+     * across the whole width */
+    ui_window(top ? -TOP_EXTRA : 0, -48, top ? 320 + 2 * TOP_EXTRA : 320, 48, WIN_NORMAL);
+  } else {
+    ui_window(top ? -TOP_EXTRA : 0, -48, top ? 243 + TOP_EXTRA : 243, 48, WIN_NORMAL);
+    ui_window(240, -48, top ? 80 + TOP_EXTRA : 80, 48, WIN_NORMAL);
+  }
   for (int i = 0; i < 4; i++) {
     const char* nm = B.duel.on ? B.duel.name[i] : i < m->n_moves ? i18n_move_name(m->moves[i]) : "-";
     text_draw(TS_WINDOW, 18 + lx + (i % 2 ? 114 : 0), -38.7f + (i < 2 ? 0 : 16), nm, NULL);

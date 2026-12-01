@@ -266,6 +266,7 @@ static bool put_dialogue(const gc_event* d) {
   static char text[BV_DIALOGUE_TEXT], name[96], atlas[64];
   if (!d->msg.key) return false;
   i18n_t(text, sizeof text, d->msg.key, NULL);
+  if (!text[0] || !strcmp(text, d->msg.key)) be_format_message(&d->msg, text, sizeof text);   /* a line of lorenzo's own encounters (Jobin's tissue line): compiled in, not in the pack (i18n_t gives the key back) */
   if (!text[0]) return false;
   /* the speaker comes with the event: a win on a wave with no reward screen has gone on to the next wave by now, and the run no longer
    * holds this trainer's names */

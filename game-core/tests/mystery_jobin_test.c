@@ -177,6 +177,11 @@ static void drain(char *out, size_t n)
             if (strstr(e.msg.key, "jobin:")) assert(e.prompt);
             if (strlen(out) + strlen(e.msg.key) + 2 < n) { strcat(out, e.msg.key); strcat(out, "|"); }
         }
+        if (e.kind == GC_EV_DIALOGUE && e.msg.key && strlen(out) + strlen(e.msg.key) + 6 < n) {   /* a trainer's line, marked with its kind */
+            strcat(out, e.c ? "@1:" : "@0:");
+            strcat(out, e.msg.key);
+            strcat(out, "|");
+        }
     }
 }
 
@@ -326,10 +331,10 @@ static void play_duel(duel_stats *st, bool stand, int fixed_move)
         assert(choose(move, 0));
         drain(keys, sizeof keys);
         st->rounds++;
-        /* the animations (lorenzo 2026-11-23), written out again here: exactly one event a round; yours is Horn Attack / Harden / Lunge / Nasty Plot,
+        /* the animations (lorenzo 2026-11-23), written out again here: exactly one event a round; yours is Take Down / Harden / Lunge / Nasty Plot,
          * his is the powered attack's move in a Speed King round and a plain move's otherwise (never none) */
         {
-            static const int PLAIN[4] = {MOVE_ID_HORN_ATTACK, MOVE_ID_HARDEN, MOVE_ID_LUNGE, MOVE_ID_NASTY_PLOT};
+            static const int PLAIN[4] = {MOVE_ID_TAKE_DOWN, MOVE_ID_HARDEN, MOVE_ID_LUNGE, MOVE_ID_NASTY_PLOT};
             static const int POWERED[3] = {MOVE_ID_FLARE_BLITZ, MOVE_ID_FLAME_CHARGE, MOVE_ID_BURNING_BULWARK};
             assert(moves_n == 1);
             assert(moves_you == PLAIN[move]);
@@ -337,13 +342,13 @@ static void play_duel(duel_stats *st, bool stand, int fixed_move)
             else assert(moves_him == PLAIN[0] || moves_him == PLAIN[1] || moves_him == PLAIN[2]);
             if (tele >= 0 && bluff) assert(moves_him == PLAIN[tele == 2 ? 0 : tele == 0 ? 2 : 1]);   /* a bluff plays the plain move that beats your counter */
             /* the order, by the animation each one plays (lorenzo 2026-11-23): Harden / Burning Bulwark (Dig In), then Lunge / Flame Charge (Flank),
-             * then Horn Attack / Flare Blitz (Horn Lock), then Nasty Plot (the Stand Trick, my default); the same place: yours first */
+             * then Take Down / Flare Blitz (Horn Lock), then Nasty Plot (the Stand Trick, my default); the same place: yours first */
             int place[2];
             const int ids[2] = {moves_you, moves_him};
             for (int k = 0; k < 2; k++)
                 place[k] = ids[k] == MOVE_ID_HARDEN || ids[k] == MOVE_ID_BURNING_BULWARK ? 0
                          : ids[k] == MOVE_ID_LUNGE || ids[k] == MOVE_ID_FLAME_CHARGE      ? 1
-                         : ids[k] == MOVE_ID_HORN_ATTACK || ids[k] == MOVE_ID_FLARE_BLITZ ? 2
+                         : ids[k] == MOVE_ID_TAKE_DOWN || ids[k] == MOVE_ID_FLARE_BLITZ ? 2
                          : ids[k] == MOVE_ID_NASTY_PLOT                                   ? 3 : -1;
             assert(place[0] >= 0 && place[1] >= 0);
             assert(moves_his_first == (place[1] < place[0]));
@@ -550,6 +555,10 @@ static void test_win_rental(void)
     assert(strstr(keys, "jobin:bonus.line"));
     assert(choose(0, 0));
     assert(run.n_party == 5 && run.party[4].b.shiny);
+    {   /* in the dex for later runs, its shiny star included (lorenzo 2026-12-01: "isnt saved in the pc for later runs") */
+        const uint16_t root = gc_species_root_id(run.party[4].b.species);
+        assert((sys.dex[root].caught_attr & 2) && sys.dex[root].caught_count >= 1);
+    }
     assert(held(run.party[4].b.id, "ATTACK_TYPE_BOOSTER", POKEMON_TYPE_BUG, NULL) == 0);   /* no Silver Powder on the shiny */
     assert(run.screen.kind != GC_SCREEN_MYSTERY && run.money == 5000);   /* no second offer: the loan is gone */
     /* a win with a Stand Trick: the loan is offered (one unlocked Silver Powder), no shiny follows */
@@ -563,6 +572,7 @@ static void test_win_rental(void)
     for (int a = 0; a < run.screen.n_me_args; a++) if (!strcmp(run.screen.me_args[a].name, "bonus")) assert(run.screen.me_args[a].v == 0);
     assert(choose(0, 0));
     assert(run.n_party == 5 && run.party[4].b.species == species && !run.party[4].b.shiny);
+    assert(sys.dex[gc_species_root_id(species)].caught_attr != 0);   /* the kept loan too */
     lock = true;
     assert(held(run.party[4].b.id, "ATTACK_TYPE_BOOSTER", POKEMON_TYPE_BUG, &lock) == 1 && !lock);
     assert(run.screen.kind != GC_SCREEN_MYSTERY);
@@ -654,6 +664,14 @@ static void test_caught(void)
     char keys[8192];
     drain(keys, sizeof keys);
     assert(strstr(keys, "jobin:caught.void") && strstr(keys, "jobin:caught.line") && !strstr(keys, "win.line") && !strstr(keys, "lose."));
+    /* the tissue line is his line once his sprite is out (lorenzo 2026-12-01): the trainer's line of the fight, after the void bet and before
+     * "Jobin would like to battle!", never a plain message before it, and never the Ace Trainer class's line */
+    {
+        const char *v = strstr(keys, "jobin:caught.void"), *d = strstr(keys, "@0:mysteryEncounters/jobin:caught.line|"), *a = strstr(keys, "battle:trainerAppeared");
+        assert(v && d && a && v < d && d < a);
+        assert(!strstr(keys, "|mysteryEncounters/jobin:caught.line|") && strncmp(keys, "mysteryEncounters/jobin:caught.line|", 36));
+        assert(!strstr(d + 4, "@0:"));
+    }
     assert(sys.achv.jobin_wins == 0 && run.money == 5000 && run.party[1].b.hp > 0);   /* void: nothing changes hands */
     gc_internal *in = gc_int(&run);
     assert(in->jobin.caught && in->jobin.punish && gc_jobin_punish_battle(&run) && !in->jobin.active);
@@ -687,11 +705,15 @@ static void test_caught(void)
     gc_run_until_screen(&run);
     const double half = run.money - m0;
     assert(half > 0 && !in->jobin.half_money);
+    drain(keys, sizeof keys);
+    assert(!strstr(keys, "@1:") && !in->jobin.lines);   /* no victory line (none given), not the Ace Trainer's "ok ok maybe you do have what it takes" */
     gc_rq_reset(&in->rq);
     gc_rq_push(&run, gc_rp(RP_TRAINER_VICTORY, 0, 0, 0));
     const double m1 = run.money;
     gc_run_until_screen(&run);
     const double full = run.money - m1;
+    drain(keys, sizeof keys);
+    assert(strstr(keys, "@1:"));   /* the same class's fight after his: its own victory line again */
     assert(full > 0 && fabs(half * 2 - full) <= 10);   /* the prize money is rounded down to tens */
     printf("ok caught (void bet, the tissue line, Jobin's four with a Charcoal and passives, no win counted; won: achievement, prize money %.0f of %.0f)\n", half, full);
 }

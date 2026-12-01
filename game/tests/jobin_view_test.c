@@ -78,7 +78,8 @@ void ba_debug_text(char* out, size_t n) { if (n) out[0] = 0; }
 float ui_sound_seconds(const char *key){(void)key;return 0;}
 void ui_play_select(void){ui_play_sound("ui/select");}
 void ui_play_error(void){ui_play_sound("ui/error");}
-void ui_window(float x,float y,float w,float h,win_variant v){(void)x;(void)y;(void)w;(void)h;(void)v;}
+static int n_windows;static float win_x[4],win_w[4],win_y[4];
+void ui_window(float x,float y,float w,float h,win_variant v){(void)h;(void)v;if(n_windows<4){win_x[n_windows]=x;win_y[n_windows]=y;win_w[n_windows]=w;}n_windows++;}
 void ui_cursor(float x,float y){(void)x;(void)y;}
 bool msgbox_input(msgbox *m,ui_button b){(void)m;(void)b;return false;}
 const char *i18n_move_name(int id){(void)id;return "LeadMove";}
@@ -151,7 +152,8 @@ int main(void){
   bv_ask_duel_move(&dm,on_duel_pick,&duel_arg);
   dm.name[0]="changed";   /* the strings are copied */
   CHECK(B.mode==M_FIGHT&&B.duel.on);
-  n_texts=0;draw_fight_menu(false);
+  n_texts=0;n_windows=0;draw_fight_menu(false);
+  CHECK(n_windows==1&&win_x[0]==0&&win_w[0]==320&&win_y[0]==-48);   /* one bar across the screen, not the moves' and the type/PP's two */
   CHECK(text_of("Horn Lock")&&text_of("Dig In")&&text_of("Flank")&&text_of("Stand Trick")&&!text_of("changed")&&!text_of("-"));
   CHECK(!text_of("PP")&&n_texts==4);   /* only the four names: no type, PP, power or accuracy of the lead's moves */
   CHECK(!bv_input(NULL,BTN_CANCEL)&&B.mode==M_FIGHT);
@@ -161,7 +163,10 @@ int main(void){
   CHECK(bv_input(NULL,BTN_ACTION)&&n_duel_picks==1&&duel_picked==3&&duel_got_arg==&duel_arg&&B.mode==M_IDLE&&!B.duel.on);
   bv_input(NULL,BTN_ACTION);CHECK(n_duel_picks==1);   /* once */
   /* a pokemon's fight menu after it has its own moves back */
-  B.mode=M_FIGHT;n_texts=0;draw_fight_menu(false);CHECK(!text_of("Horn Lock"));}
+  B.mode=M_FIGHT;n_texts=0;n_windows=0;draw_fight_menu(false);CHECK(!text_of("Horn Lock")&&n_windows==2);}
+ /* ---- 5 the beetles stand JOBIN_INSET (2 px) in from the ordinary battle's spots (106 and 236), toward the drum's centre (lorenzo 2026-12-01) */
+ CHECK(JOBIN_SPOT_X(0)==108.0f&&JOBIN_SPOT_X(1)==234.0f);
+ {ba_mon af[4];bv_jobin_end();bv_jobin_start(&mine,&his,100,100,0);anim_field(af);CHECK(af[0].x==108.0f&&af[2].x==234.0f);}   /* the animations aim there too */
  printf("jobin view: %d checks passed\n",checks);
  return 0;
 }

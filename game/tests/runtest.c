@@ -558,15 +558,15 @@ void bv_darby_clear(void) { if (darby_dealt) n_darby_clears++; darby_dealt = fal
 bool bv_darby_table(void) { return darby_dealt; }
 /* Jobin's duel: started on an encounter scene with a beetle on each side, the meters in 0..100, moved only while it is on, ended once */
 static bool jobin_on_now;
-static int n_jobin_punish_scenes;   /* scenes of the fight after Jobin catches the player cheating */
+static int n_jobin_punish_scenes, n_jobin_tissue;   /* scenes of the fight after Jobin catches the player cheating */
 static int n_jobin_starts, n_jobin_sets, n_jobin_ends, n_jobin_anims, n_jobin_faints, n_jobin_flips;
 static int jobin_anim_first_battler, jobin_anim_first_id, n_jobin_his_first;   /* the first animation of a round's pair; rounds whose pair began with his */
 /* where a duel animation plays in a round (lorenzo 2026-11-23), by its MoveId: Harden / Burning Bulwark (Dig In and its powered form), Lunge / Flame
- * Charge (Flank), Horn Attack / Flare Blitz (Horn Lock), Nasty Plot (the Stand Trick); -1 not a duel animation */
+ * Charge (Flank), Take Down / Flare Blitz (Horn Lock), Nasty Plot (the Stand Trick); -1 not a duel animation */
 static int jobin_anim_place(int id) {
   if (id == MOVE_ID_HARDEN || id == MOVE_ID_BURNING_BULWARK) return 0;
   if (id == MOVE_ID_LUNGE || id == MOVE_ID_FLAME_CHARGE) return 1;
-  if (id == MOVE_ID_HORN_ATTACK || id == MOVE_ID_FLARE_BLITZ) return 2;
+  if (id == MOVE_ID_TAKE_DOWN || id == MOVE_ID_FLARE_BLITZ) return 2;
   if (id == MOVE_ID_NASTY_PLOT) return 3;
   return -1;
 }
@@ -736,6 +736,10 @@ void bv_play(const bv_event* ev, int n, void (*on_done)(void*), void* arg) {
         if (!e->text || !*e->text) BAD("a dialogue with no text");
         if (!e->name || !*e->name) BAD("a dialogue with no speaker");
         if (e->atlas && strncmp(e->atlas, "images/character/", 17)) BAD("a dialogue portrait outside images/character: %s", e->atlas);
+        if (gc_jobin_punish_battle(rs_run())) {   /* Jobin's team: his tissue line, by him, never the Ace Trainer class's talk (lorenzo 2026-12-01) */
+          if (!e->text || !strstr(e->text, "tissue") || !e->name || strcmp(e->name, "Jobin")) BAD("Jobin's team speaks \"%s\" by %s", e->text ? e->text : "", e->name ? e->name : "nobody");
+          n_jobin_tissue++;
+        }
         if (custom_on && i > 0 && ev[i - 1].type == BEV_INTRO_WILD && ev[i - 1].a == 1 && ev[i - 1].b == 0 && ev[i - 1].text && !strcmp(ev[i - 1].text, "A Bizarre Foe appears!")) {
           /* a JoJo trainer of a custom run: his intro, then his iconic line in his name box, no portrait */
           const cc_jojo_char* foe = cr_jojo_foe(rs_run());
@@ -2714,7 +2718,8 @@ int main(int argc, char** argv) {
   printf("encounter scenes: %d, each given its intro sprites on the platform\n", n_me_intro_calls);
   printf("D'Arby's table: %d deals, %d cards turned, %d cleared\n", n_darby_deals, n_darby_reveals, n_darby_clears);
   if (getenv("RUNTEST_DARBY") && custom_on && runs >= 10 && (!n_darby_deals || n_darby_reveals < 2 * n_darby_deals || !n_darby_clears)) BAD("D'Arby's table was not played through");
-  printf("Jobin's team: %d fights after a catch, each drawn as him\n", n_jobin_punish_scenes);
+  printf("Jobin's team: %d fights after a catch, each drawn as him, %d tissue lines\n", n_jobin_punish_scenes, n_jobin_tissue);
+  if (n_jobin_tissue != n_jobin_punish_scenes) BAD("%d fights of Jobin's team, %d of his tissue lines", n_jobin_punish_scenes, n_jobin_tissue);
   printf("Jobin's duel: %d started, %d meter moves, %d move animations (%d rounds his first), %d ended, %d by a Grip at 0 with %d faints\n", n_jobin_starts, n_jobin_sets, n_jobin_anims, n_jobin_his_first, n_jobin_ends, n_jobin_flips, n_jobin_faints);
   if (n_jobin_anims % 2) BAD("%d duel animations: a round without its pair", n_jobin_anims);
   if (n_jobin_faints != n_jobin_flips) BAD("%d duels decided by a Grip at 0, %d faints", n_jobin_flips, n_jobin_faints);

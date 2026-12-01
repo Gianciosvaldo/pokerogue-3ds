@@ -37,7 +37,8 @@ const char *gc_trainer_dialogue_key(const gc_run *run, int kind)
 /* The trainer's line, as an event (EncounterPhase before the fight, TrainerVictoryPhase after it) */
 void gc_ev_trainer_dialogue(gc_run *run, int kind)
 {
-    const char *key = gc_trainer_dialogue_key(run, kind);
+    const char *key;
+    if (!gc_jobin_trainer_line(run, kind, &key)) key = gc_trainer_dialogue_key(run, kind);
     if (!key) return;
     gc_event *ev = gc_ev_new(run, GC_EV_DIALOGUE);
     if (!ev) return;
