@@ -491,7 +491,7 @@ int main(int argc, char** argv) {
       starts = SND.starts;
       bgm_on_foe_sent_out(&R); /* its second Pokemon */
       CHECK(SND.starts == starts, "the trainer's second Pokemon restarted the music");
-      bgm_on_trainer_defeated(R.trainer_type);
+      bgm_on_trainer_defeated(R.trainer_type, false);
       CHECK(!strcmp(bgm_current(), bgm_trainer_victory(enc->trainer_type)), "victory music %s, want %s", bgm_current(),
             bgm_trainer_victory(enc->trainer_type));
 
@@ -539,11 +539,17 @@ int main(int argc, char** argv) {
         bgm_on_foe_sent_out(&R);
         if (theme[i].want[0] == 'c') CHECK(SND.starts == starts && !strcmp(bgm_current(), theme[i].want), "theme case %u: the send-out changed the theme", i);
         else CHECK(!strcmp(bgm_current(), enc->mixed), "theme case %u: the send-out gave %s", i, bgm_current());
-        if (theme[i].want[0] == 'c') {
-          bgm_on_trainer_defeated(R.trainer_type);
-          CHECK(!strcmp(bgm_current(), bgm_trainer_victory(enc->trainer_type)), "theme case %u: victory music %s", i, bgm_current());
-        }
+        /* the win (lorenzo 2026-12-01): a character with a theme keeps it playing until the next wave; one without has the class's victory music */
+        starts = SND.starts;
+        bgm_on_trainer_defeated(R.trainer_type, theme[i].foe != NULL);
+        if (theme[i].want[0] == 'c') CHECK(SND.starts == starts && !strcmp(bgm_current(), theme[i].want), "theme case %u: the win changed the theme to %s", i, bgm_current());
+        else CHECK(!strcmp(bgm_current(), bgm_trainer_victory(enc->trainer_type)), "theme case %u: victory music %s", i, bgm_current());
       }
+      /* a custom team on a rival wave (DIO Over Heaven, wave 195) with no theme in the pack: the rival's victory music is TrainerConfig's default,
+       * the ordinary trainer one, not a track of Ivy's (lorenzo 2026-12-01: no Ivy music) */
+      custom_in_pack[0] = custom_in_pack[1] = NULL;
+      bgm_on_trainer_defeated(TRAINER_TYPE_RIVAL_6, true);
+      CHECK(!strcmp(bgm_current(), "bw/victory_trainer"), "a custom team on a rival wave: victory music %s, want bw/victory_trainer", bgm_current());
       /* the second wave of the same character does not fade or restart the theme */
       test_foe = "jotaro";
       custom_in_pack[0] = "jotaro";

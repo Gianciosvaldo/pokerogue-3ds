@@ -47,9 +47,11 @@ void gc_queue_battle_end(gc_run *run)
     }
     gc_rq_push(run, gc_rp(RP_BATTLE_END, 1, 0, 0));
     if (run->battle_type == BATTLE_TYPE_TRAINER) gc_rq_push(run, gc_rp(RP_TRAINER_VICTORY, 0, 0, 0));
-    /* DIO Over Heaven (custom content, an Over Heaven team): the player's party is fully restored after the win (lorenzo 2026-11-30) */
-    if (run->battle_type == BATTLE_TYPE_TRAINER && in->custom_team_on && in->custom_team.passive == GC_CUSTOM_PASSIVE_OVER_HEAVEN)
-        gc_rq_push(run, gc_rp(RP_PARTY_HEAL, 0, 0, 0));
+    /* DIO Over Heaven (custom content, an Over Heaven team): the player's party is fully restored after the win (lorenzo 2026-11-30). From the
+     * enemies' own passive, which a save keeps (the built team, custom_team, is not saved: a battle reloaded at its start has none) */
+    bool over_heaven = false;
+    for (int i = 0; i < run->n_enemy; i++) over_heaven |= run->enemy[i].b.custom_passive == PR_CUSTOM_PASSIVE_OVER_HEAVEN;
+    if (run->battle_type == BATTLE_TYPE_TRAINER && over_heaven) gc_rq_push(run, gc_rp(RP_PARTY_HEAL, 0, 0, 0));
     gc_darby_rematch_won(run);   /* D'Arby's rematch: after his money and rewards, a screen for each sealed soul */
     const int mode = run->run.mode, wave = run->wave;
     const bool endless = mode == GAME_MODES_ENDLESS || mode == GAME_MODES_SPLICED_ENDLESS;
@@ -545,7 +547,9 @@ static void trainer_victory(gc_run *run)
      * own type, no reward) and returns true, so the ModifierRewardPhase is queued only on a later win, when it was
      * unlocked already. Without system data (sys NULL = no system updates) nothing unlocks and no voucher is given.
      * getUpgradeUnlockedVouchers(): a timed event's (gc/events.h, asked now) gives the upgraded voucher of the table. */
-    if (tv.voucher_type >= 0) {
+    /* a custom team on the trainer's wave (a JoJo character on a gym wave, lorenzo 2026-12-01) is not that trainer: beating it unlocks and
+     * gives no voucher of his, so it counts toward no Gym Leader, Elite Four or Champion achievement (they read the unlocks) */
+    if (tv.voucher_type >= 0 && !gc_custom_trainer_named(run)) {
         if (tv.unlock_voucher) {
             gc_system_unlock_voucher(run->sys, run->trainer_type, tv.voucher_type);
         } else if (tv.n_items > n_funcs) {
@@ -555,7 +559,10 @@ static void trainer_victory(gc_run *run)
         }
     }
     gc_event *defeated = gc_ev_msg(run, "battle:trainerDefeated", 1, gc_m_trainer(run, "trainerName", GC_TNAME_TITLED));
-    if (defeated) defeated->a = run->trainer_type;   /* for the victory music: the next wave may have started by the time the app plays this */
+    if (defeated) {
+        defeated->a = run->trainer_type;   /* for the victory music: the next wave may have started by the time the app plays this */
+        defeated->b = gc_custom_trainer_named(run);   /* a custom team's (a JoJo character's) battle */
+    }
     gc_ev_trainer_dialogue(run, 1);   /* then the trainer's victory line, before the money and the rewards */
 }
 

@@ -267,6 +267,11 @@ void gc_custom_set_trainer_name(gc_run *run, const char *name)
     if (run->battle_type == BATTLE_TYPE_TRAINER) gc_trainer_names(run);
 }
 
+bool gc_custom_trainer_named(const gc_run *run)
+{
+    return run && run->battle_type == BATTLE_TYPE_TRAINER && gc_int((gc_run *)run)->custom_trainer_name[0] != 0;
+}
+
 /* The ordinary trainer party (generated, not finished) becomes the team. Levels: the ordinary party's, a team with fewer members takes its
  * highest ones, one with more repeats the highest; ids, IVs and natures are the ordinary members' (the last one's for the extra members, with
  * the id moved so the ids stay apart), so nothing is drawn. */

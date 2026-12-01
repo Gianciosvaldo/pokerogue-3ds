@@ -61,7 +61,10 @@ void bgm_on_final_boss_phase_two(const gc_run* run);
 void bgm_on_foe_sent_out(const gc_run* run);
 /* TrainerVictoryPhase.start: the beaten trainer's victory music (TrainerConfig.victoryBgm). The type comes from the event, not from the
  * run: a win on a wave with no reward screen (a gym leader, the Champion) is played after the next wave has started */
-void bgm_on_trainer_defeated(int trainer_type);
+/* custom: the battle was a custom team's (a JoJo character's, the event's b). His own theme (custom/..., bgm_set_foe_source) keeps playing
+ * through the win until the next wave's music; without one it is the replaced trainer class's victory music (lorenzo 2026-12-01; the rival's
+ * is TrainerConfig's default one, so DIO Over Heaven without a track in the pack has the ordinary trainer victory) */
+void bgm_on_trainer_defeated(int trainer_type, bool custom);
 /* Football Playoffs: a match begins (the kickoff screen comes up) with an upbeat battle track, a different one each round; the title music
  * returns when the match is over (bgm_on_title). */
 void bgm_on_football_match(unsigned seed, unsigned round);

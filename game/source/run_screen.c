@@ -759,7 +759,7 @@ static bool handle_event(int i) {
         be_format_message(&e->msg, dream_text, sizeof dream_text);
         break;
       }
-      if (msg_is(e, "battle:trainerDefeated")) bgm_on_trainer_defeated((int)e->a); /* TrainerVictoryPhase.start: the beaten trainer's music */
+      if (msg_is(e, "battle:trainerDefeated")) bgm_on_trainer_defeated((int)e->a, e->b != 0); /* TrainerVictoryPhase.start: the beaten trainer's music */
       /* D'Arby's table: his first line deals the two face-down cards (he slides off), each reveal line turns its card over */
       if (msg_is(e, "mysteryEncounters/darby:line.1") || msg_is(e, "mysteryEncounters/darby:line.2")) {
         int idx, species, form;

@@ -12,6 +12,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "gc/custom.h"
 #include "gc/run.h"
 #include "pr_data.h"
 #include "pr_enums.h"
@@ -386,6 +387,14 @@ int main(void) {
   run.trainer_variant = 0;
   rhist_record(&run, false, 5, NULL, &rec);
   CHECK(rec.defeat == RH_DEFEAT_RIVAL, "a later rival");
+  /* a JoJo team on a rival wave (DIO Over Heaven on wave 195) is no rival: its own name shows (lorenzo 2026-12-01) */
+  run.trainer_type = TRAINER_TYPE_RIVAL_6;
+  gc_custom_set_trainer_name(&run, "DIO Over Heaven");
+  rhist_record(&run, false, 5, NULL, &rec);
+  CHECK(rec.defeat == RH_DEFEAT_TRAINER && strstr(rec.trainer, "DIO Over Heaven"), "DIO on the rival wave: %d %s", rec.defeat, rec.trainer);
+  gc_custom_set_trainer_name(&run, NULL);
+  rhist_record(&run, false, 5, NULL, &rec);
+  CHECK(rec.defeat == RH_DEFEAT_RIVAL, "the rival again once the name is cleared");
   run.trainer_type = TRAINER_TYPE_ACE_TRAINER;
   run.battle_type = BATTLE_TYPE_MYSTERY_ENCOUNTER;
   rhist_record(&run, false, 5, NULL, &rec);

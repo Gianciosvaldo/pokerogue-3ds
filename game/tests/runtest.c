@@ -369,6 +369,7 @@ static struct {
   bool have;
   char battle[BGM_NAME_LEN]; /* what this wave's battle plays once it is going, as the chooser answers for the run when the scene is set up */
   int trainer;               /* the trainer of this wave's scene (TrainerType), -2 when the battle is not a trainer's */
+  char theme[BGM_NAME_LEN];  /* the JoJo character's own theme on this wave's scene ("" = none): it plays on through his defeat */
   int scenes, encounter_scenes, commands, victories, run_end_fades, starts, slide_backs;
   char seen[400][BGM_NAME_LEN];
   int n_seen;
@@ -446,8 +447,8 @@ void __wrap_gc_ev_battle_chunk(gc_run*run,const pr_event*events,int n){__real_gc
 /* the trainer a "battle:trainerDefeated" named since the wave began, as the app told the music (-1: none). Clowning Around, Weird Dream, A Trainer's Test and The
  * Winstrate Challenge queue a TrainerVictoryPhase after their fights (game-core's ports of upstream), the others' trainer fights do not */
 static int victory_trainer = -1;
-void __real_bgm_on_trainer_defeated(int trainer_type);
-void __wrap_bgm_on_trainer_defeated(int trainer_type) { victory_trainer = trainer_type; __real_bgm_on_trainer_defeated(trainer_type); }
+void __real_bgm_on_trainer_defeated(int trainer_type, bool custom);
+void __wrap_bgm_on_trainer_defeated(int trainer_type, bool custom) { victory_trainer = trainer_type; __real_bgm_on_trainer_defeated(trainer_type, custom); }
 /* a scene was just set up (at black): its music is upstream's, with the trainer's encounter music before its first send-out */
 static void music_scene(int scene_biome) {
   const gc_run* r = rs_run();
@@ -464,6 +465,8 @@ static void music_scene(int scene_biome) {
   snprintf(M.battle, sizeof M.battle, "%s", battle);
   victory_trainer = -1;
   M.trainer = r->battle_type == BATTLE_TYPE_TRAINER ? r->trainer_type : -2;
+  char tb[BGM_NAME_LEN];
+  snprintf(M.theme, sizeof M.theme, "%s", theme_of(r, tb) ? tb : "");
   M.have = true;
   M.scenes++;
   if (!strncmp(first, "custom/", 7)) theme_scenes++;
@@ -506,7 +509,8 @@ static void music_reward(void) {
   if (me) {
     if (strcmp(bgm_current(), me)) BAD("the reward screen after an encounter that starts \"%s\" plays \"%s\"", me, bgm_current());
   } else if (r->battle_type == BATTLE_TYPE_TRAINER && !r->me_battle) { /* an encounter's trainer fight has no TrainerVictoryPhase (handleMysteryEncounterVictory) */
-    const char* v = bgm_trainer_victory(r->trainer_type);
+    /* a JoJo character with his own theme keeps it playing through the win (lorenzo 2026-12-01); the others give their class's victory music */
+    const char* v = M.theme[0] ? M.theme : bgm_trainer_victory(r->trainer_type);
     if (strcmp(bgm_current(), v)) BAD("the reward screen after trainer %d plays \"%s\", its victory music is \"%s\"", r->trainer_type, bgm_current(), v);
     M.victories++;
     music_seen(v);
@@ -762,7 +766,7 @@ void bv_play(const bv_event* ev, int n, void (*on_done)(void*), void* arg) {
         /* the beaten trainer slides back to his victory music: the trainer of this scene, even when the run is a wave further by now (a win on
          * a wave with no reward screen goes straight on to the next one) */
         if (M.have && M.trainer != -2) {
-          const char* v = bgm_trainer_victory(M.trainer);
+          const char* v = M.theme[0] ? M.theme : bgm_trainer_victory(M.trainer);   /* a JoJo character's theme plays on (lorenzo 2026-12-01) */
           if (strcmp(bgm_current(), v)) BAD("trainer %d slides back with the music \"%s\", its victory music is \"%s\"", M.trainer, bgm_current(), v);
           M.slide_backs++;
         }
