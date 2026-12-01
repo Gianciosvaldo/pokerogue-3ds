@@ -361,7 +361,7 @@ int main(void) {
   draw(0);
   CHECK(n_pics == 1 && !strcmp(g_pic.key, "images/trainer/custom/kira"), "and drawn");
   CHECK(g_pic.x == 8 + 88 && g_pic.y == 8 + 224 - 10 && g_pic.ox == 0.5f && g_pic.oy == 1.0f, "centred in its window, feet near its bottom (%.0f, %.0f)", g_pic.x, g_pic.y);
-  CHECK(g_pic.sx == 2.0f && g_pic.sy == 2.0f, "a 60 x 99 sprite is doubled (%.2f)", g_pic.sx);
+  CHECK(g_pic.sx == 1.0f && g_pic.sy == 1.0f, "a 60 x 99 sprite is shown at its own size, not doubled (%.2f)", g_pic.sx);
   update(50);
   update(50);
   CHECK(n_has == 1, "and looked up once, not every frame");
@@ -564,10 +564,10 @@ int main(void) {
     CHECK(g_pics[i].sx == g_pics[0].sx && g_pics[i].sx == g_pics[i].sy, "all three at one scale");
     CHECK(60 * g_pics[i].sx <= 176.0f / 3.0f - 4.0f + 0.01f && g_pics[i].sx > 0.9f, "a 60 px sprite is shrunk to its third and no more (%.3f)", g_pics[i].sx);
   }
-  /* small sprites keep the whole-number doubling; a tall one is shrunk to the window's height */
+  /* small sprites stay at their own size (lorenzo 2026-12-01: one scale for all); a tall one is shrunk to the window's height */
   g_img_w = 20, g_img_h = 30;
   draw(0);
-  CHECK(n_pics == 3 && g_pics[0].sx == 2.0f && g_pics[2].sx == 2.0f, "a 20 x 30 sprite is doubled (%.2f)", g_pics[0].sx);
+  CHECK(n_pics == 3 && g_pics[0].sx == 1.0f && g_pics[2].sx == 1.0f, "a 20 x 30 sprite is not doubled (%.2f)", g_pics[0].sx);
   g_img_w = 30, g_img_h = 400;
   draw(0);
   CHECK(n_pics == 3 && g_pics[1].sx * 400 <= 208.01f && g_pics[1].sx < 1.0f, "a sprite taller than the window is shrunk to fit (%.2f)", g_pics[1].sx);

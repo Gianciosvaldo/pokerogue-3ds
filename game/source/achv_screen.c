@@ -271,8 +271,9 @@ static float paragraph(text_style st, const char* s, float x, float y, float w, 
   return y + text_height(st, wrapped, &o);
 }
 
-/* the pictures side by side in the picture window, each centred in its own column with its feet on one line: a lone character as large as fits (a whole
- * number of times its size when it is 1 or more, the sprites are pixel art), the members of a set each in a column of the window's width over their number */
+/* the pictures side by side in the picture window, each centred in its own column with its feet on one line: a character at his own size, shrunk only
+ * when he does not fit (lorenzo 2026-12-01: one scale for all, as drawn; doubling the small ones made them bigger than the tall ones), a logo as large as
+ * fits (a whole number of times its size when it is 1 or more, at most twice), the members of a set each in a column of the window's width over their number */
 static void draw_pictures(void)
 {
   if (!A.n_want || !pictures_loaded()) return;
@@ -281,7 +282,7 @@ static void draw_pictures(void)
     if (!A.shown_ok[i]) continue;
     const int w = img_w(A.shown_key[i], NULL), h = img_h(A.shown_key[i], NULL);
     if (w <= 0 || h <= 0) continue;
-    float sc = fminf(2.0f, fminf(avail / (float)w, (float)(TOP_H - 16) / (float)h));
+    float sc = fminf(A.want_logo ? 2.0f : 1.0f, fminf(avail / (float)w, (float)(TOP_H - 16) / (float)h));
     if (sc >= 1.0f) sc = floorf(sc);
     rr_draw_opts o = RR_DEFAULT_OPTS;
     o.origin_x = 0.5f;
