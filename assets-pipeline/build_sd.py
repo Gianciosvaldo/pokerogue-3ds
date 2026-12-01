@@ -134,9 +134,9 @@ def find_encoder(explicit):
 
 
 def _bgm_job(args):
-    enc, src, loop = args
+    enc, src, loop, trim = args
     try:
-        data, snr = audio.convert_bgm(enc, src, loop)
+        data, snr = audio.convert_bgm(enc, src, loop, trim)
         return src, data, snr, None
     except Exception as e:
         return src, None, None, f"{type(e).__name__}: {e}"
@@ -187,7 +187,8 @@ def build_bgm(assets, game, out_dir, jobs, encoder, report, extra=None):
         replaced = sum(t[1] in names for t in jobs_in)
         jobs_in = [t for t in jobs_in if t[1] not in names] + own
         print(f"  bgm: {len(own)} extra tracks from {extra}", flush=True)
-    todo = [(encoder, src, loop) for src, _, loop in jobs_in]
+    own_src = {p for p, _, _ in own} if extra else set()
+    todo = [(encoder, src, loop, src in own_src) for src, _, loop in jobs_in]   # the project's own tracks lose a silent lead-in
     keys = [k for _, k, _ in jobs_in]
     w = rpak.Writer(os.path.join(out_dir, "bgm.pak"))
     st = {"entries": 0, "stored": 0, "errors": [], "snr_min": None, "with_loop": 0}
