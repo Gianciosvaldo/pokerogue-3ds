@@ -1,5 +1,6 @@
-/* The Pokedex list screen (see pokedex_screen.h). The grid's geometry is upstream's (a 320 x 180 canvas, centred on the bottom screen); the rest of the
- * 320 x 240 is the screen's own colour, and the top screen shows the species under the cursor in big. */
+/* The Pokedex list screen (see pokedex_screen.h). The bottom screen is the list alone, as wide as the screen: nine columns of icons at their own size and
+ * five of the model's nine rows at a time (the model moves and scrolls as upstream's does; this screen shows the part of its page the cursor is on); the top
+ * screen shows the species under the cursor in big, with its name, number and types. */
 #include "pokedex_screen.h"
 
 #include <stdio.h>
@@ -14,35 +15,32 @@
 #include "ui_text.h"
 #include "ui_widgets.h"
 
-#define CANVAS_W 320
-#define CANVAS_H 180
-#define CANVAS_Y 30 /* UI_BOTTOM_CANVAS: the canvas starts this far down the bottom screen; the bands above and below it are drawn in the screen's colour */
-#define BOX_X 149 /* starterBoxContainer: speciesContainerX 143 + 6 */
-#define BOX_Y 9
-#define CELL_W 18
-#define CELL_H 17
-#define ROW0_Y 13 /* calcStarterPosition's yOffset */
-#define NAME_X 6
-#define NAME_Y 128
-#define NUMBER_Y 141
-#define TYPE_X 7 /* upstream's labels are 16 x 7 at (10, 158) and (28, 158); at 1:1 pixels they are drawn full size, 35 px apart, like the starter select */
-#define TYPE_DX 35
-#define TYPE_Y 155
+/* the list (physical bottom-screen px): a window across the screen, nine columns of cells that hold an icon at its own 32 px, VIEW_ROWS rows of them */
+#define CELL 34
+#define GRID_X 5
+#define GRID_Y 32
+#define VIEW_ROWS 5 /* of the model's PDX_ROWS (9): the screen follows the cursor's row */
+#define LIST_X 1
+#define LIST_Y 28
+#define LIST_W 318
+#define LIST_H (VIEW_ROWS * CELL + 8)
+#define ICON_SCALE 1.0f
+#define ICON_PAD ((CELL - 32) / 2) /* the icon frame is 32 px, centred in its cell */
 #define HINT_X 10
 #define HINT_Y 224
-#define SCROLL_X 310 /* BOX_X + 161 */
-#define SCROLL_Y 21  /* BOX_Y + 12 */
-#define SCROLL_W 5
-#define SCROLL_H 155 /* the window's 161 - 6 */
+#define SCROLL_X 312 /* GRID_X + 9 * CELL + 1 */
+#define SCROLL_Y GRID_Y
+#define SCROLL_W 4
+#define SCROLL_H (VIEW_ROWS * CELL)
 
-/* the filter button and the counts, in the band above the canvas (physical bottom-screen px) */
+/* the filter button and the counts, in the band above the list */
 #define FILTER_X 6
 #define FILTER_Y 7
 #define FILTER_W 80
 #define FILTER_H 16
 #define COUNTS_RIGHT 314
 #define COUNTS_Y 11
-#define DIAG_Y 212 /* the image-failure line, in the band below the canvas */
+#define DIAG_Y 212 /* the image-failure line, in the band below the list */
 
 /* the top screen (physical px): the sprite's window on the left, what is known of the species on the right */
 #define TOP_W 400
@@ -62,6 +60,7 @@ static struct {
   pdx_state L;
   pdf_filter F; /* what the menu changes */
   bool left;
+  int view_row; /* the model's row at the top of the rows shown */
   int dex_total, dex_caught, dex_seen; /* over every species the dex lists, whatever the filter */
   uint16_t want;                       /* the species the cursor is on (0: none) and the one the sprite belongs to */
   uint16_t sprite_species;
@@ -88,8 +87,15 @@ static void open_filter(void) {
   pfm_open(&a);
 }
 
-static float cell_x(int i) { return (float)(BOX_X + (i % PDX_COLS) * CELL_W); }
-static float cell_y(int i) { return (float)(BOX_Y + ROW0_Y + (i / PDX_COLS) * CELL_H); }
+/* the rows shown follow the cursor: the first row shown moves only when the cursor's row would leave the window (a row is 0..PDX_ROWS - 1, so the first
+ * one shown stays within 0..PDX_ROWS - VIEW_ROWS without a clamp) */
+static void follow_cursor(void) {
+  const int row = S.L.cursor / PDX_COLS;
+  if (row < S.view_row) S.view_row = row;
+  if (row >= S.view_row + VIEW_ROWS) S.view_row = row - VIEW_ROWS + 1;
+}
+static float cell_x(int i) { return (float)(GRID_X + (i % PDX_COLS) * CELL); }
+static float cell_y(int i) { return (float)(GRID_Y + (i / PDX_COLS - S.view_row) * CELL); }
 
 static bool pd_input(ui_screen* s, ui_button b) {
   (void)s;
@@ -140,10 +146,11 @@ static bool pd_touch(ui_screen* s, float x, float y) {
     open_filter();
     return true;
   }
-  const float gx = x - (float)BOX_X, gy = y - (float)CANVAS_Y - (float)(BOX_Y + ROW0_Y);
+  follow_cursor();
+  const float gx = x - (float)GRID_X, gy = y - (float)GRID_Y;
   if (gx < 0 || gy < 0) return false;
-  const int col = (int)(gx / CELL_W), row = (int)(gy / CELL_H);
-  if (col >= PDX_COLS || row >= PDX_ROWS) return false;
+  const int col = (int)(gx / CELL), row = S.view_row + (int)(gy / CELL);
+  if (col >= PDX_COLS || row >= S.view_row + VIEW_ROWS) return false;
   if (!pdx_select_cell(&S.L, row * PDX_COLS + col)) return false;
   ui_play_select();
   return true;
@@ -178,56 +185,46 @@ static void pd_leave(ui_screen* s) {
 static void draw_scroll_bar(void) {
   /* upstream's ScrollBar: shown only when there are more rows than fit; the handle is the share of the rows on screen */
   const int total_rows = (S.L.n + PDX_COLS - 1) / PDX_COLS;
-  if (total_rows <= PDX_ROWS) return;
+  if (total_rows <= VIEW_ROWS) return;
   const rr_frame* f = img_frame("images/ui/scroll_bar", NULL);
   if (f) rr_nineslice(f, SCROLL_X, SCROLL_Y, SCROLL_W, SCROLL_H, 2);
   else rr_rect(SCROLL_X, SCROLL_Y, SCROLL_W, SCROLL_H, RR_RGBA(0x30, 0x30, 0x30, 255));
   const float bottom_h = 2.0f;
-  const float body_h = ((float)SCROLL_H - 1.0f - bottom_h) * PDX_ROWS / (float)total_rows;
-  const float y = 1.0f + (((float)SCROLL_H - 1.0f - bottom_h) / (float)total_rows) * (float)S.L.scroll;
+  const float body_h = ((float)SCROLL_H - 1.0f - bottom_h) * VIEW_ROWS / (float)total_rows;
+  const float y = 1.0f + (((float)SCROLL_H - 1.0f - bottom_h) / (float)total_rows) * (float)(S.L.scroll + S.view_row);
   rr_rect(SCROLL_X + 1, SCROLL_Y + y, SCROLL_W - 2, body_h, RR_RGBA(0xaa, 0xaa, 0xaa, 255));
   rr_rect(SCROLL_X + 1, SCROLL_Y + y + body_h, SCROLL_W - 2, bottom_h, RR_RGBA(0x70, 0x70, 0x70, 255));
 }
 
-static void draw_panel(void) {
-  if (!pdx_cell_visible(&S.L, S.L.cursor)) return; /* an empty list has no species under the cursor */
-  pdx_panel p;
-  pdx_panel_of(&S.L, &p);
-  char number[64], dex[8];
-  snprintf(dex, sizeof dex, "%04d", p.dex_number);
-  i18n_t(number, sizeof number, "pokedexUiHandler:pokemonNumber", "dexNo", dex, NULL);
-  text_draw(TS_SUMMARY, NAME_X, NUMBER_Y, number, NULL);
-  const char* name = p.name_shown ? i18n_species_name(p.species) : "???";
-  text_draw(TS_SUMMARY, NAME_X, NAME_Y, name ? name : "???", NULL);
-  if (p.type1 >= 0) pxa_type(p.type1, TYPE_X, TYPE_Y);
-  if (p.type2 >= 0) pxa_type(p.type2, TYPE_X + TYPE_DX, TYPE_Y);
-}
-
-/* the canvas: upstream's grid, the species under the cursor on the left (its number, its name or "???", its two types) */
-static void draw_canvas(void) {
-  rr_rect(0, 0, CANVAS_W, CANVAS_H, BG_COLOR);
-  ui_window(143, 18, 175, 161, WIN_NORMAL);
-  img_draw("images/ui/starter_container_bg", NULL, 144, 19, 0, 0);
-  draw_panel();
-  if (S.L.n == 0) text_draw(TS_WINDOW, BOX_X + 6, 70, "No species fit the filter.", NULL);
-  /* the icons: upstream's sprites at scale 0.5 at (-2, 2) in the cell, tinted by what is known of the species; the one under the cursor, when its
-   * line is caught, bobs between 0 and -2 every 200 ms (PokemonIconAnimHelper, ACTIVE) */
+/* the list: a window across the screen, the icons of the rows shown (tinted by what is known of the species; the one under the cursor, when its line is
+ * caught, bobs between 0 and -2 every 200 ms like upstream's PokemonIconAnimHelper, ACTIVE) and the cursor round its cell */
+static void draw_list(void) {
+  ui_window(LIST_X, LIST_Y, LIST_W, LIST_H, WIN_NORMAL);
+  if (S.L.n == 0) text_draw(TS_WINDOW, GRID_X + 6, GRID_Y + 40, "No species fit the filter.", NULL);
+  follow_cursor();
   const int bob = ((int)(ui_now() / 200.0f)) & 1;
   const uint16_t cur_species = S.L.cell_species[S.L.cursor];
   const bool cur_caught = pdx_cell_visible(&S.L, S.L.cursor) && S.args.sys->dex[pdx_starter_of(cur_species)].caught_attr != 0;
-  for (int i = 0; i < PDX_CELLS; i++) {
+  for (int i = S.view_row * PDX_COLS; i < (S.view_row + VIEW_ROWS) * PDX_COLS && i < PDX_CELLS; i++) {
     if (!pdx_cell_visible(&S.L, i)) continue;
     const char t = pdx_cell_tint(&S.L, i);
     const rr_color tint = t == 'c' ? RR_RGBA(255, 255, 255, 255) : t == 'g' ? RR_RGBA(0x80, 0x80, 0x80, 255) : RR_RGBA(0, 0, 0, 255);
-    pxa_icon(S.L.cell_species[i], cell_x(i) - 2, cell_y(i) + 2 - (i == S.L.cursor && cur_caught && bob ? 2 : 0), 0.5f, tint);
+    pxa_icon(S.L.cell_species[i], cell_x(i) + ICON_PAD, cell_y(i) + ICON_PAD - (i == S.L.cursor && cur_caught && bob ? 2 : 0), ICON_SCALE, tint);
   }
-  if (pdx_cell_visible(&S.L, S.L.cursor)) img_draw("images/ui/select_cursor", NULL, cell_x(S.L.cursor) - 1, cell_y(S.L.cursor) + 1, 0, 0);
+  if (pdx_cell_visible(&S.L, S.L.cursor)) {
+    const float cx = cell_x(S.L.cursor), cy = cell_y(S.L.cursor);
+    const rr_color c = RR_RGBA(255, 255, 255, 255);
+    rr_rect(cx, cy, CELL, 2, c);
+    rr_rect(cx, cy + CELL - 2, CELL, 2, c);
+    rr_rect(cx, cy, 2, CELL, c);
+    rr_rect(cx + CELL - 2, cy, 2, CELL, c);
+  }
   draw_scroll_bar();
 }
 
 static void draw_bottom(void) {
-  rr_rect(0, 0, 320, 240, BG_COLOR); /* the whole screen: no black band round the canvas */
-  /* the band above the canvas: the filter button and how much of the dex is known */
+  rr_rect(0, 0, 320, 240, BG_COLOR); /* the whole screen: no black band */
+  /* the band above the list: the filter button and how much of the dex is known */
   {
     char label[24], counts[64];
     ui_window(FILTER_X, FILTER_Y, FILTER_W, FILTER_H, WIN_NORMAL);
@@ -237,8 +234,7 @@ static void draw_bottom(void) {
     o.origin_x = 1.0f;
     text_draw(TS_INSTRUCTIONS_TEXT, COUNTS_RIGHT, COUNTS_Y, counts, &o);
   }
-  if (ui_space(UI_BOTTOM_CANVAS)) draw_canvas();
-  if (!ui_space(UI_PHYS_BOTTOM)) return;
+  draw_list();
   /* the band below it: a failed image load in small print, then the buttons */
   {
     char diag[96];
