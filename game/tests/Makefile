@@ -694,6 +694,11 @@ build/perfect_being_view_test: perfect_being_view_test.c ../source/battle_view.c
 	$(CC) $(MAP_CPPFLAGS) -I../gen $(CFLAGS) -ffunction-sections -fdata-sections perfect_being_view_test.c ../source/tween.c ../gen/gm_enum_names.c $(BC)/gen/out/pr_data.c -Wl,--gc-sections -lm -o $@
 perfect_being_view_test: build/perfect_being_view_test
 .PHONY: perfect_being_view_test
+build/nemesis_intro_view_test: nemesis_intro_view_test.c ../source/battle_view.c ../source/tween.c ../gen/gm_enum_names.c
+	@mkdir -p build
+	$(CC) $(MAP_CPPFLAGS) -I../gen $(CFLAGS) -ffunction-sections -fdata-sections nemesis_intro_view_test.c ../source/tween.c ../gen/gm_enum_names.c $(BC)/gen/out/pr_data.c -Wl,--gc-sections -lm -o $@
+nemesis_intro_view_test: build/nemesis_intro_view_test
+.PHONY: nemesis_intro_view_test
 build/over_heaven_view_test: over_heaven_view_test.c ../source/battle_view.c ../source/tween.c ../gen/gm_enum_names.c
 	@mkdir -p build
 	$(CC) $(MAP_CPPFLAGS) -I../gen $(CFLAGS) -ffunction-sections -fdata-sections over_heaven_view_test.c ../source/tween.c ../gen/gm_enum_names.c $(BC)/gen/out/pr_data.c -Wl,--gc-sections -lm -o $@

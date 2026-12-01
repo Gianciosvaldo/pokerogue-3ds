@@ -170,6 +170,12 @@ static void put_file(const char* name, const void* data, size_t len) {
 }
 
 static unsigned vouchers(void) { return sysd_get()->voucher_counts[GC_VOUCHER_REGULAR]; }
+/* how many trainer types have their voucher unlock (what the Gym Leader, Elite Four and Champion achievements count) */
+static int voucher_unlocks(void) {
+  int n = 0;
+  for (size_t t = 0; t < sizeof sysd_get()->voucher_unlocks; t++) n += sysd_get()->voucher_unlocks[t] != 0;
+  return n;
+}
 
 /* A clean card, a clean set of modules, a saved default profile. */
 static void sd_new(void) {
@@ -2422,6 +2428,7 @@ static void test_jojo(void) {
  * run keeps its fixed battles and gets no Exp Share there. */
 static void test_bizarre_waves(void) {
   int fixed_wild = 0, jojo = 0, gains = 0, waves = 0, ivy_items = 0;
+  int unlocked = 0;
   for (int s = 0; s < 3; s++) {
     char seed[24];
     snprintf(seed, sizeof seed, "bizarre-waves-%d", s);
@@ -2429,6 +2436,7 @@ static void test_bizarre_waves(void) {
     BZ.on = true;
     jojo_play(seed, s, false, true, 102);
     BZ.on = false;
+    unlocked += voucher_unlocks();   /* the play starts on a new save, so every unlock is this run's */
     CHECK(cr_bizarre(), "seed %d: a Bizarre run", s);
     CHECK(BZ.fixed_trainer == 0, "seed %d: %d fixed waves still had their trainer", s, BZ.fixed_trainer);
     CHECK(BZ.other == 0, "seed %d: %d of %d trainer fights were not a JoJo character's", s, BZ.other, BZ.trainers);
@@ -2461,6 +2469,8 @@ static void test_bizarre_waves(void) {
   CHECK(fixed_wild >= 9, "the fixed waves were seen as wild ones %d times (>= 9 expected)", fixed_wild);
   CHECK(jojo >= 14, "%d JoJo fights over 3 Bizarre runs to wave 102 (>= 14 expected: every trainer wave deals while its biome has somebody)", jojo);
   CHECK(gains >= 9, "%d of 12 Exp Share waves were seen (>= 9 expected)", gains);
+  /* a JoJo character on a gym (or any) wave is not the trainer it replaced: no trainer's voucher unlock, so no Gym Leader progress (lorenzo 2026-12-01) */
+  CHECK(unlocked == 0, "Bizarre runs unlocked %d trainer vouchers (none expected: every trainer fought was a JoJo character)", unlocked);
   CHECK(ivy_items >= 5, "%d of the 6 Super Exp Charm and Tera Orb waves were seen (>= 5 expected)", ivy_items);
   /* a plain Classic run on the same seed: its fixed battles are trainers, waves 10 and 20 give no Exp Share */
   g_bizarre = false;

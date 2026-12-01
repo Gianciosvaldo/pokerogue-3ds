@@ -203,6 +203,10 @@ bool gc_custom_team_check(const gc_custom_team *team, const char **why);
  * built from a team has it from the start; the app calls this after gc_run_load for a saved battle of a team. No effect outside a trainer battle. */
 void gc_custom_set_trainer_name(struct gc_run *run, const char *name);
 
+/* Whether the current trainer battle is a custom team's (it has the name gc_custom_set_trainer_name or the build gave it; a reloaded battle has it
+ * once the app has named it again): not the trainer of the wave's type, whatever that type is. */
+bool gc_custom_trainer_named(const struct gc_run *run);
+
 /* The app's answer to the bizarre hook; false with no hooks or no such hook. */
 bool gc_custom_bizarre(const struct gc_run *run);
 

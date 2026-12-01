@@ -177,7 +177,7 @@ straight to the end card without Ivy's ending. Wave 195 (the last rival's) stays
 `PR_CUSTOM_PASSIVE_OVER_HEAVEN`): he starts single with Dialga-Origin and Ultra Necrozma; on his side's second faint (`PR_OVER_HEAVEN_FAINTS`)
 `OverHeavenPhase` makes the battle a double, he slides in and says his second line (`cc_jojo_char.line2`), slides out, and sends out his next
 two in party order (shiny Yveltal and shiny Xerneas); each later faint is replaced in party order (Giratina-Origin, then Arceus). A member's
-`shields` (0..4) make it a boss with that many shields (boss segments = shields + 1). The party is fully healed after the win. His music is
+`shields` (0..4) make it a boss with that many shields (boss segments = shields + 1). The party is fully healed after the win. (since 2026-12-01 the heal is read from his team's passive on the field, so a battle reloaded from its wave-start save heals too). A JoJo character on a gym, Elite Four, Champion or rival wave is not that trainer (lorenzo 2026-12-01): no trainer voucher unlock (so no Gym Leader, Elite Four or Champion achievement progress) and Run History names him instead of "Rival" (`gc_custom_trainer_named`). His music is
 `custom/dioheaven`, else DIO's `custom/dio`; his sprite is `images/trainer/custom/dioheaven`.
 
 Stand-ins in the run flow (listed in [`run_screen.h`](include/run_screen.h)): the starters of a run with no starter select (the host
@@ -236,7 +236,7 @@ that file to exist; any bytes will do for the emulator.
   pack lacks leaves silence; `bgm_fade_out`) over `snd.c`; the loop point is the pack's, which is upstream's.
 - **When**: `source/bgm.c`, called where upstream changes the music: the title and starter select screens as they come up, a new wave at
   black (the old music goes down with the screen when the track changes), a trainer's first Pokemon sent out (encounter music gives way
-  to battle music), the trainer's defeat (its victory music) and the end of a run (a fade of 10 s after a win, 5 s after a loss). A
+  to battle music), the trainer's defeat (its class's victory music; a JoJo character with his own theme keeps it playing until the wave is left, lorenzo 2026-12-01) and the end of a run (a fade of 10 s after a win, 5 s after a loss). A
   track starts with a few SD card reads on the main thread, so it is only ever started at black or between two screen events, never
   while an animation plays.
 - **Checked**: `make -C game/tests bgmtest && game/tests/build/bgmtest [BGM_TRACKS=<one track name per line>]` compares the chooser with

@@ -2999,7 +2999,8 @@ static void run_event(float dt) {
             else if(B.s[3].present&&en->present)i18n_t(s,sizeof s,"battle:doubleWildAppeared","pokemonName1",en->mon.name,"pokemonName2",B.s[3].mon.name,NULL);
             else i18n_t(s, sizeof s, "battle:singleWildAppeared", "pokemonName", en->present?en->mon.name:B.s[3].mon.name, NULL);
           }
-          msgbox_show(&B.msg, s, -1, false);
+          /* a rematch's offer waits for A after the Nemesis's introduction (lorenzo 2026-12-01: "goes way too fast") */
+          msgbox_show(&B.msg, s, -1, !trainer && e->b == 4);
           B.msg.wait_ms = 1500;
           B.step = 2;
         }

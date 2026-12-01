@@ -568,13 +568,19 @@ static void test_over_heaven(void)
     }
     CHECK(oh_runs == 6 && oh_won >= 4 && oh_order_ok == oh_won && oh_double_runs == oh_won);
     CHECK(oh_cmds_double > 0 && oh_cmds_two == oh_cmds_double);
-    /* the full restore after the win: a party with damage, a status and spent PP going into the fight is whole at the reward screen */
+    /* the full restore after the win: a party with damage, a status and spent PP going into the fight is whole at the reward screen. Also for a
+     * battle reloaded at its start: a load has no built team (custom_team is not saved), only the enemies with their passive */
+    for (int reload = 0; reload < 2; reload++) {
     dio_heaven_team(&the_team);
     answer_yes = true;
     calls = accepted_calls = 0;
     new_run_in(&run, &sys, "over-heaven-heal", &(gc_custom_hooks){NULL, NULL, NULL, NULL, NULL, h_trainer});
     int steps = 0;
     while (!accepted_calls && steps++ < 4000) CHECK(bot_step(&run, false));
+    if (reload) {
+        gc_int(&run)->custom_team_on = false;
+        memset(&gc_int(&run)->custom_team, 0, sizeof gc_int(&run)->custom_team);
+    }
     const int wave = run.wave;
     for (int i = 0; i < 400 && run.wave == wave && run.screen.kind != GC_SCREEN_REWARD; i++) if (!bot_step(&run, false)) break;
     bool won = true;
@@ -587,6 +593,7 @@ static void test_over_heaven(void)
         for (int k = 0; k < 4; k++) whole = whole && PR_PP_USED(b)[k] == 0;
     }
     CHECK(whole);
+    }
     printf("over heaven: %d of %d fights won, each double after the second faint, in party order\n", oh_won, oh_runs);
 }
 

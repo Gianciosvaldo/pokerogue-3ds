@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "gc/custom.h"
 #include "gc/run.h"
 #include "pr_data.h"
 #include "pr_enums.h"
@@ -64,7 +65,8 @@ void rhist_record(const gc_run* run, bool victory, int64_t now, const char* name
    * encounter without a trainer too) show the Pokemon, a trainer shows its name, the rival only "Rival" (a trainer type from 375 on) */
   const bool trainer = run->trainer_type >= 0 && (run->battle_type == BATTLE_TYPE_TRAINER || run->battle_type == BATTLE_TYPE_MYSTERY_ENCOUNTER);
   if (trainer) {
-    out->defeat = run->trainer_type >= TRAINER_TYPE_RIVAL ? RH_DEFEAT_RIVAL : RH_DEFEAT_TRAINER;
+    /* a custom team on a rival wave (DIO Over Heaven) is no rival: it shows its own name (lorenzo 2026-12-01) */
+    out->defeat = run->trainer_type >= TRAINER_TYPE_RIVAL && !gc_custom_trainer_named(run) ? RH_DEFEAT_RIVAL : RH_DEFEAT_TRAINER;
     out->trainer_double = run->trainer_variant == TRAINER_VARIANT_DOUBLE;
     out->trainer_female = run->trainer_variant == TRAINER_VARIANT_FEMALE;
     const char* t = run->trainer_names[GC_TNAME_TITLED];
