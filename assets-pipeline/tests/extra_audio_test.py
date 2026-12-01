@@ -24,6 +24,14 @@ def tone(path, hz, seconds):
                    check=True)
 
 
+def late_tone(path, hz, lead, seconds):
+    """a tone after `lead` seconds of digital silence"""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    ms = int(lead * 1000)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"sine=frequency={hz}:duration={seconds},adelay={ms}|{ms}", "-ac", "2", path],
+                   check=True)
+
+
 def loop_of(blob):
     return struct.unpack_from("<4sBBHIIIIIII", blob, 0)[6]  # loop start in samples, 0xFFFFFFFF = none
 
@@ -80,6 +88,29 @@ def main():
         build_sd.build_snd(assets, out, 1, enc, report, extra)
         assert report["snd"]["entries"] == 2 and report["snd"]["extra"] == 1 and not report["snd"]["errors"], report["snd"]
         assert sorted(rpak.Reader(os.path.join(out, "snd.pak")).keys()) == ["audio/se/hit", "audio/se/the_world"]
+
+        # a silent lead-in (lorenzo 2026-12-01): the project's own track loses it, its loop point moves with it; upstream's keep theirs
+        assets2, extra2, out2 = (os.path.join(t, d) for d in ("assets2", "extra2", "out2"))
+        late_tone(os.path.join(assets2, "audio", "bgm", "battle_wild.wav"), 440, 2, 1)
+        late_tone(os.path.join(extra2, "custom", "josuke.wav"), 550, 3, 1)
+        open(os.path.join(extra2, "custom", "josuke.loop"), "w").write("3.5\n")
+        late_tone(os.path.join(extra2, "custom", "johnny.wav"), 660, 3, 1)
+        open(os.path.join(extra2, "custom", "johnny.loop"), "w").write("1\n")   # a loop point inside the silence: the new start
+        os.makedirs(out2)
+        report = {}
+        build_sd.build_bgm(assets2, None, out2, 1, enc, report, extra2)
+        assert report["bgm"]["entries"] == 3 and not report["bgm"]["errors"], report["bgm"]
+        r = rpak.Reader(os.path.join(out2, "bgm.pak"))
+        rate, pcm = audio.decode_rsnd(r.read("audio/bgm/custom/josuke"))
+        assert abs(len(pcm) - rate) <= 2 * 14, ("josuke kept its lead-in", len(pcm) / rate)
+        assert abs(pcm[:14 * 4]).max() > audio.SILENCE_LEVEL, "josuke starts silent"
+        assert abs(loop_of(r.read("audio/bgm/custom/josuke")) - 0.5 * rate) <= 14 * 2, loop_of(r.read("audio/bgm/custom/josuke"))
+        assert loop_of(r.read("audio/bgm/custom/johnny")) == 0, loop_of(r.read("audio/bgm/custom/johnny"))
+        rate, pcm = audio.decode_rsnd(r.read("audio/bgm/battle_wild"))
+        assert abs(len(pcm) - 3 * rate) <= 14, ("upstream's track was cut", len(pcm) / rate)
+        assert abs(pcm[:rate]).max() <= audio.SILENCE_LEVEL, "upstream's lead-in is gone"
+        whole, cut = audio.trim_lead_silence(bytes(8), 2)
+        assert cut == 0 and whole == bytes(8), "an all-silent track is left as it is"
     print("extra_audio_test: OK")
 
 

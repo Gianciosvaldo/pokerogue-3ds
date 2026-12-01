@@ -69,9 +69,29 @@ def bgm_loop_points(game_dir, assets_dir):
     return pts
 
 
-def convert_bgm(encoder, src, loop_seconds):
+# a sample this close to 0 is silence (-66 dBFS): what an mp3 decoder leaves of a digitally silent lead-in
+SILENCE_LEVEL = 16
+
+
+def trim_lead_silence(pcm, channels):
+    """(pcm, frames cut): the silent frames before the first audible one are cut (a track that is all silence is left as it is)."""
+    a = np.frombuffer(pcm, "<i2").reshape(-1, channels)
+    loud = np.flatnonzero(np.abs(a.astype(np.int32)).max(axis=1) > SILENCE_LEVEL)
+    if not len(loud) or loud[0] == 0:
+        return pcm, 0
+    cut = int(loud[0])
+    return a[cut:].tobytes(), cut
+
+
+def convert_bgm(encoder, src, loop_seconds, trim_lead=False):
+    """trim_lead (the project's own tracks, lorenzo 2026-12-01): a silent lead-in is cut, so a JoJo theme is heard from the trainer's intro
+    on; a loop point in seconds of the file moves with it (one inside the cut becomes the new start)."""
     pcm = _ffmpeg_pcm(src, BGM_RATE, 2)
     loop = int(round(loop_seconds * BGM_RATE)) if loop_seconds is not None else -1
+    if trim_lead:
+        pcm, cut = trim_lead_silence(pcm, 2)
+        if loop >= 0:
+            loop = max(0, loop - cut)
     return encode(encoder, pcm, 2, BGM_RATE, loop, BLOCK)
 
 
