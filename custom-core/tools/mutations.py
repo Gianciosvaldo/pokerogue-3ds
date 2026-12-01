@@ -1181,6 +1181,11 @@ mut(JT, "{717, 0, 0, 1, 0, {613, 399, 389, 257}, 1, {{\"GRIP_CLAW\", -1, 1}}, 14
 mut(JT, '}, 0, {0}, 0, 0, "This is... The World Over Heaven. I, DIO, can arrive at any reality I wish!"},', '}, 0, {0}, 0, 0, NULL},', "DIO Over Heaven loses his second line")
 mut(JT, '{352, 0, 0, 0, 0, {252, 389, 409, 425}', '{571, 0, 0, 0, 0, {252, 389, 409, 425}', "Oingo's Kecleon becomes a second Zoroark")
 mut(JT, '"The predictions in my comic... are one hundred percent true!", 27 /* Jungle */', '"The predictions in my comic... are one hundred percent true!", 3 /* Jungle */', "Oingo & Boingo move to Tall Grass")
+# Blackmore (lorenzo's spec 2026-12-01): the Lake, rain for his fight
+mut(JT, "}, 0, {0}, 0, 2 /* Rain for the whole fight (lorenzo 2026-12-01) */, NULL},", "}, 0, {0}, 0, 0 /* Rain for the whole fight (lorenzo 2026-12-01) */, NULL},", "Blackmore loses his rain")
+mut(JT, "I can stabilize in the air.\", 9 /* Lake */", "I can stabilize in the air.\", 4 /* Lake */", "Blackmore moves out of the Lake")
+mut(JT, "{818, 0, 2, 0, 0, {745, 58, 403, 240}", "{818, 0, 0, 0, 0, {745, 58, 403, 240}", "Inteleon loses Sniper")
+mut(JT, '{{"ATTACK_TYPE_BOOSTER", 7, 1}, {"REVIVER_SEED", -1, 1}}', '{{"ATTACK_TYPE_BOOSTER", 10, 1}, {"REVIVER_SEED", -1, 1}}', "Absol's Spell Tag becomes Mystic Water")
 
 # ---------------------------------------------------------------- tevents.c and tevents_table.c (the timed events)
 TE, TH, TT = "src/tevents.c", "include/cc/tevents.h", "src/tevents_table.c"

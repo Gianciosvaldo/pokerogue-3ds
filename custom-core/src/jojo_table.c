@@ -374,6 +374,12 @@ const cc_jojo_char cc_jojo_chars[] = {
         {487, 1, 0, 0, 0, {467, 434, 396, 425}, 2, {{"FORM_CHANGE_ITEM", 104, 1}, {"MINI_BLACK_HOLE", -1, 1}}, 0, 2},   /* Giratina (Origin), Griseous Core, Mini Black Hole, 2 shields; Shadow Force, Draco Meteor, Aura Sphere, Shadow Sneak */
         {493, 0, 0, 0, 0, {449, 245, 414, 247}, 1, {{"LUCKY_EGG", -1, 1}}, 0, 4},                  /* Arceus (Normal), Lucky Egg, 4 shields; Judgment, Extreme Speed, Earth Power, Shadow Ball */
     }, 0, {0}, 0, 0, "This is... The World Over Heaven. I, DIO, can arrive at any reality I wish!"},
+    {"blackmore", "Blackmore", "My ability's name is Catch the Rainbow. The raindrops I touch, I can stabilize in the air.", 9 /* Lake */, -1, 4, {
+        {818, 0, 2, 0, 0, {745, 58, 403, 240}, 2, {{"SCOPE_LENS", -1, 1}, {"ATTACK_TYPE_BOOSTER", 10, 1}}, 0, 0},   /* Inteleon (Sniper), Scope Lens, Mystic Water; Snipe Shot, Ice Beam, Air Slash, Rain Dance */
+        {903, 0, 2, 0, 0, {827, 370, 675, 14}, 2, {{"MULTI_LENS", -1, 1}, {"BERRY", 1, 1}}, 0, 0},            /* Sneasler (Poison Touch), Multi Lens, Lum Berry; Dire Claw, Close Combat, Throat Chop, Swords Dance */
+        {359, 2, 0, 0, 0, {421, 400, 370, 389}, 2, {{"ATTACK_TYPE_BOOSTER", 7, 1}, {"REVIVER_SEED", -1, 1}}, 0, 0},   /* Absol (Mega Z) (Sharpness), Spell Tag, Reviver Seed; Shadow Claw, Night Slash, Close Combat, Sucker Punch */
+        {658, 1, 0, 0, 0, {56, 399, 58, 482}, 2, {{"KINGS_ROCK", -1, 1}, {"ATTACK_TYPE_BOOSTER", 10, 1}}, 0, 0},     /* Greninja (Mega) (Protean), King's Rock, Mystic Water; Hydro Pump, Dark Pulse, Ice Beam, Sludge Wave */
+    }, 0, {0}, 0, 2 /* Rain for the whole fight (lorenzo 2026-12-01) */, NULL},
 };
 
 const unsigned cc_jojo_count = sizeof cc_jojo_chars / sizeof *cc_jojo_chars;
