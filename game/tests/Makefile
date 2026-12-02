@@ -294,6 +294,15 @@ $(CST_OUT): confirm_stats_test.c $(CST_UIW)
 confirm_stats_test: $(CST_OUT)
 .PHONY: confirm_stats_test
 
+# which of the enemy's items the foe bar shows (source/run_foe_items.h: those of the Pokemon on the field, and the tokens); make foe_items_test && build/foe_items_test
+FI_HDR ?= ../source/run_foe_items.h
+FI_OUT ?= build/foe_items_test
+$(FI_OUT): foe_items_test.c $(FI_HDR)
+	@mkdir -p $(dir $@)
+	$(CC) $(PM_CPPFLAGS) -I$(GC)/src $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined -DFI_HEADER='"$(FI_HDR)"' foe_items_test.c -lm -o $@
+foe_items_test: $(FI_OUT)
+.PHONY: foe_items_test
+
 # the Nemesis Radar (source/radar_screen.c) over custom-core's real validators, with a fake drawing layer; make radar_test && build/radar_test [fuzz sessions]
 RADAR_CPPFLAGS := $(CPPFLAGS) -I$(CCORE)/include -I$(CCORE)/tests -I../gen -I$(APP)/include
 RADAR_SRCS := radar_test.c ../source/radar_screen.c ../source/custom_core_build.c ../gen/gm_enum_names.c
@@ -533,8 +542,12 @@ battle_stat_panels_test: build/battle_stat_panels_test
 .PHONY: battle_stat_panels_test
 
 persistent_item_bar_test: build/persistent_item_bar_test
-build/persistent_item_bar_test: persistent_item_bar_test.c ../source/battle_view.c
-	$(CC) $(MAP_CPPFLAGS) -I../gen $(CFLAGS) -ffunction-sections -fdata-sections $< -Wl,--gc-sections -lm -o $@
+PIB_SRC ?= ../source/battle_view.c
+PIB_OUT ?= build/persistent_item_bar_test
+# also: the same test over a copy of battle_view.c with one line changed (tests/foe_bar_plant.sh)
+$(PIB_OUT): persistent_item_bar_test.c $(PIB_SRC)
+	@mkdir -p $(dir $@)
+	$(CC) $(MAP_CPPFLAGS) -I../gen -I../source $(CFLAGS) -ffunction-sections -fdata-sections -DBV_FILE='"$(PIB_SRC)"' $< -Wl,--gc-sections -lm -o $@
 .PHONY: persistent_item_bar_test
 
 item_description_test: build/item_description_test

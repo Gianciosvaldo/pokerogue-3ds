@@ -119,3 +119,4 @@ float hint_x(text_style st, float x0, const char* const* texts, int i) { (void)s
 int hint_at(text_style st, float x0, const char* const* texts, int n, float x) { (void)st; (void)x0; (void)texts; (void)n; (void)x; return -1; }
 int mui_reclaim_images(void) { return 0; }
 void ba_debug_text(char* out, size_t n) { if (n) out[0] = 0; }
+void menu_draw_icon_scaled(const menu_mon* m, float x, float y, float ox, float oy, float scale) { (void)m; (void)x; (void)y; (void)ox; (void)oy; (void)scale; } /* the foe bar's holder icons (battle_view.c), not under test here */

@@ -179,7 +179,7 @@ static int n_me_saves, n_me_resumes;   /* save points that were an encounter's f
 static uint32_t me_types_saved, me_types_resumed;   /* which encounters (a bit each) those were */
 static bool me_cycle;   /* RUNTEST_ME=cycle: every run is given one upstream encounter from wave 3 on, a different one each run */
 static int me_fixed = -1;   /* RUNTEST_ME=<number>: the same one every run */
-static int n_shops, n_maps, n_item_opens, n_seamless, n_level_ups, n_level_windows, n_foe_bars, n_foe_hidden, n_key_bars, n_trays, n_fainted_balls, n_reordered_trays;
+static int n_shops, n_maps, n_item_opens, n_seamless, n_level_ups, n_level_windows, n_foe_bars, n_foe_hidden, n_foe_benched, n_foe_named_bars, n_key_bars, n_trays, n_fainted_balls, n_reordered_trays;
 static bool save_on, resume_on, quit_on;
 static int n_menu_opened, n_menu_yes, n_menu_no, n_quit_callbacks;
 /* RUNTEST_CUSTOM */
@@ -1095,13 +1095,17 @@ void bv_ask_command(const bv_command_opts* opts, void (*on_command)(bv_command, 
   n_ask++;
   music_command();
   const gc_run* r = rs_run();
-  /* the bottom screen's foe item bar: one icon per enemy item the item table can draw, each with its own stack */
+  /* the bottom screen's foe item bar: one icon per enemy item the item table can draw, each with its own stack, for the Pokemon on the field
+   * and the tokens (a benched Pokemon's held items are not on the bar: upstream's isIconVisible) */
   {
-    int drawable = 0;
+    int drawable = 0, held = 0;
     for (int i = 0; i < r->n_enemy_items; i++) {
       const gc_item* it = &r->enemy_items[i];
       if (!it->key || it->stack <= 0) continue;
-      if (gm_item_ui_find(it->key, it->arg) || gm_item_ui_find(it->key, -1)) drawable++;
+      bool out = !it->pokemon_id;
+      for (int b = 2; b < 4; b++) out |= it->pokemon_id && r->bt.field[b] && r->bt.field[b]->on_field && r->bt.field[b]->id == it->pokemon_id;
+      if (!out) { n_foe_benched++; continue; }
+      if (gm_item_ui_find(it->key, it->arg) || gm_item_ui_find(it->key, -1)) { drawable++; held += it->pokemon_id != 0; }
       else n_foe_hidden++;
     }
     const int want = drawable < BV_MAX_FOE_ITEMS ? drawable : BV_MAX_FOE_ITEMS;
@@ -1113,6 +1117,12 @@ void bv_ask_command(const bv_command_opts* opts, void (*on_command)(bv_command, 
         for (int j = 0; j < r->n_enemy_items && !found; j++) found = r->enemy_items[j].stack == opts->foe_items[i].count;
         if (!opts->foe_items[i].icon || !found) BAD("foe item %d: icon %s, stack %d", i, opts->foe_items[i].icon ? "set" : "missing", opts->foe_items[i].count);
       }
+      /* a double battle names the holder of each held item (its party icon beside the item); a single one, and a token, names nobody */
+      int named = 0;
+      for (int i = 0; i < want; i++) named += opts->foe_items[i].holder.species != 0;
+      const int expect_named = r->bt.double_battle ? held : 0;
+      if (want == drawable && named != expect_named) BAD("foe item bar names %d holders, %d expected (%s battle)", named, expect_named, r->bt.double_battle ? "double" : "single");
+      if (named) n_foe_named_bars++;
     }
   }
   /* the top screen's second bar: the player's own items no Pokemon holds; and the party tray: one ball per slot */
@@ -2686,7 +2696,7 @@ int main(int argc, char** argv) {
   if (n_dreams || n_dream_pairs) printf("Weird Dream: %d dreams played, %d pairs\n", n_dreams, n_dream_pairs);
   if (dream_pending) BAD("%d dream pairs handed over and never played", dream_pending);
   if (!n_boss_foes && n_scenes > 50) BAD("no boss was shown");
-  printf("commands with the foe's item bar: %d; enemy items with no icon row: %d\n", n_foe_bars, n_foe_hidden);
+  printf("commands with the foe's item bar: %d; enemy items with no icon row: %d; items of a benched Pokemon kept off it: %d; bars that name their holders (doubles): %d\n", n_foe_bars, n_foe_hidden, n_foe_benched, n_foe_named_bars);
   printf("commands with the key item bar: %d; party trays: %d (%d fainted balls, %d in a party order that differs from storage)\n", n_key_bars,
          n_trays, n_fainted_balls, n_reordered_trays);
   if (LOCK.enabled) {

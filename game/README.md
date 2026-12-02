@@ -217,6 +217,11 @@ reaches every screen of the stack already. A plain option list keeps SELECT to i
 `tests/confirm_stats_plant.sh` changes it 8 ways, each of which the test catches; the 4 lines of `ui_input_below` in `ui.c` are compiled by the 3DS build
 only (no host test links `ui.c`).
 
+The foe item bar (top screen, under the command strip) lists the enemy's tokens and the held items of the Pokemon **on the field**, as upstream's ModifierBar does (`isIconVisible`: a held item shows while
+its holder is out), so a rival's benched team is not on it (`run_foe_items.h`, `tests/foe_items_test.c`, `tests/foe_items_plant.sh`). In a double battle each held item also has its holder's party icon
+beside it (0.75 scale, the item's own; lorenzo, 2026-12-02: "the smallest pokemon sprite available", not over the item), drawn as the foe looks on the field, so a disguise shows its disguise's icon; every cell
+is 24 px wider while any item has a holder. `tests/persistent_item_bar_test.c` and `tests/foe_bar_plant.sh` check the drawing; `runtest` checks that a double battle's bar names exactly its held items' holders.
+
 ## Screens
 Upstream draws everything on one 320x180 canvas. Here:
 - **Top screen (400x240)**: the battle field at 1:1, centred (the field and its info boxes), and upstream's message / command / fight strip over its last 48 rows (`draw_bottom(true)`, drawn through `UI_TOP_CANVAS_UI`, where upstream puts it; it covers the lower part of the player's Pokemon as upstream's does).
