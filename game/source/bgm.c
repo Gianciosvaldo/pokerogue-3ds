@@ -44,7 +44,8 @@ static const char* (*foe_source)(const gc_run*);
 void bgm_set_foe_source(const char* (*foe_id)(const gc_run* run)) { foe_source = foe_id; }
 
 /* The JoJo trainer's own theme, when there is one in the pack: custom/<id>; the three Pillar Men share custom/pillar_men; DIO Over Heaven
- * plays DIO's (lorenzo's spec 2026-11-30) unless the pack has a track of his own. */
+ * plays DIO's (lorenzo's spec 2026-11-30) unless the pack has a track of his own; Akira Otoishi plays the game's Team Star boss music
+ * (lorenzo 2026-12-02) unless the pack has a track of his own. */
 #define PILLAR_TRACK "custom/pillar_men"
 static const char* custom_theme(const gc_run* r, char buf[BGM_NAME_LEN]) {
   const char* id = foe_source ? foe_source(r) : NULL;
@@ -59,11 +60,20 @@ static const char* custom_theme(const gc_run* r, char buf[BGM_NAME_LEN]) {
     snprintf(buf, BGM_NAME_LEN, "%s", "custom/dio");
     if (bgm_has(buf)) return buf;
   }
+  if (!strcmp(id, "akira")) {
+    snprintf(buf, BGM_NAME_LEN, "%s", "battle_star_boss");
+    if (bgm_has(buf)) return buf;
+  }
   return NULL;
 }
 
+/* the theme of the JoJo battle now on, "" when there is none: the win keeps it playing (bgm_on_trainer_defeated), whether it is a custom/ track or
+ * one of the game's (Akira's) */
+static char theme_on[BGM_NAME_LEN];
+
 static const char* track_now(const gc_run* r, char buf[BGM_NAME_LEN]) {
   const char* own = custom_theme(r, buf);
+  snprintf(theme_on, sizeof theme_on, "%s", own ? own : "");
   if (own) return own;
   bgm_scene s;
   scene_of(r, &s);
@@ -118,7 +128,7 @@ void bgm_on_foe_sent_out(const gc_run* run) {
 }
 
 void bgm_on_trainer_defeated(int trainer_type, bool custom) {
-  if (custom && !strncmp(bgm_current(), "custom/", 7)) return;   /* his theme plays on */
+  if (custom && theme_on[0] && !strcmp(bgm_current(), theme_on)) return;   /* his theme plays on */
   bgm_play(bgm_trainer_victory(trainer_type));
 }
 

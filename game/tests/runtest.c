@@ -382,7 +382,8 @@ static void snd_start(const char* key) {
 }
 
 /* The JoJo themes (bgm.h, bgm_set_foe_source): the fake pack has none, as a builder with an empty extra-audio folder makes it, unless
- * RUNTEST_THEMES is set; then it has custom/<id> for every character except the three Pillar Men, who share custom/pillar_men. */
+ * RUNTEST_THEMES is set; then it has custom/<id> for every character except the three Pillar Men, who share custom/pillar_men. Without them, Akira
+ * still has a theme: the game's battle_star_boss. */
 static bool themes;
 static bool pack_has(const char* key) {
   if (strncmp(key, "audio/bgm/custom/", 17)) return true;
@@ -391,7 +392,9 @@ static bool pack_has(const char* key) {
   return strcmp(id, "esidisi") && strcmp(id, "wamuu") && strcmp(id, "kars");
 }
 static const char* theme_of(const gc_run* r, char buf[BGM_NAME_LEN]) {
-  const cc_jojo_char* j = themes ? cr_jojo_foe(r) : NULL;
+  const cc_jojo_char* j = cr_jojo_foe(r);
+  if (j && !themes && !strcmp(j->id, "akira")) return snprintf(buf, BGM_NAME_LEN, "battle_star_boss"), buf;   /* the game's Team Star boss music (lorenzo 2026-12-02) */
+  if (!themes) j = NULL;
   if (!j) return NULL;
   if (!strcmp(j->id, "esidisi") || !strcmp(j->id, "wamuu") || !strcmp(j->id, "kars")) snprintf(buf, BGM_NAME_LEN, "custom/pillar_men");
   else snprintf(buf, BGM_NAME_LEN, "custom/%s", j->id);

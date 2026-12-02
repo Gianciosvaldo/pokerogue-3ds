@@ -1191,6 +1191,13 @@ mut(JT, "}, 0, {0}, 1 /* a double battle: Tarkus's members even, Bruford's odd (
 mut(JT, "to fight this man!\", 19 /* Graveyard */", "to fight this man!\", 9 /* Graveyard */", "Tarkus & Bruford move to the Lake")
 mut(JT, '{68, 1, 0, 0, 0, {263, 444, 469, 418}', '{68, 0, 0, 0, 0, {263, 444, 469, 418}', "Machamp is not G-Max")
 mut(JT, '"Lord Dio...$There is no greater', '"Lord Dio... There is no greater', "the line loses its page break (one 97-byte page)")
+# Akira Otoishi and Will A. Zeppeli (lorenzo's specs 2026-12-02)
+mut(JT, "It's all mine!\", 4 /* Metropolis */", "It's all mine!\", 5 /* Metropolis */", "Akira moves to the Forest")
+mut(JT, "{26, 2, 0, 0, 0, {192, 411, 57, 521}", "{26, 1, 0, 0, 0, {192, 411, 57, 521}", "Akira's Raichu is Mega X")
+mut(JT, "{405, 0, 2, 0, 0, {528, 263, 242, 423}", "{405, 0, 1, 0, 0, {528, 263, 242, 423}", "Luxray loses Guts")
+mut(JT, "a hymn to courage!\", 2 /* Grass */", "a hymn to courage!\", 3 /* Grass */", "Zeppeli moves to the Tall Grass")
+mut(JT, "{448, 2, 0, 0, 0, {396, 430, 399, 410}", "{448, 1, 0, 0, 0, {396, 430, 399, 410}", "Zeppeli's Lucario is the plain Mega")
+mut(JT, "{923, 0, 2, 0, 0, {9, 370, 183, 863}", "{923, 0, 0, 0, 0, {9, 370, 183, 863}", "Pawmot loses Iron Fist")
 
 # ---------------------------------------------------------------- tevents.c and tevents_table.c (the timed events)
 TE, TH, TT = "src/tevents.c", "include/cc/tevents.h", "src/tevents_table.c"
