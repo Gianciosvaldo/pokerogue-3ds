@@ -1,6 +1,7 @@
 /* The app's run driver (see run_screen.h). */
 #include "run_screen.h"
 #include "run_exp.h"
+#include "run_foe_items.h"
 #include "egg_hatch_screen.h"
 
 #include <stdio.h>
@@ -1257,15 +1258,15 @@ static void open_run_menu(void* arg) {
   run_menu_open(&a);
 }
 
-/* The enemy side's items for the bottom screen's bar, in modifierSortFunc's first key (the holder's id, tokens first), then by
- * English name (the port has no class names for its second key) */
+/* The enemy side's items for the bottom screen's bar (those of the Pokemon on the field, and the tokens: run_foe_items.h), in modifierSortFunc's
+ * first key (the holder's id, tokens first), then by English name (the port has no class names for its second key) */
 static int foe_items(bv_item* out, int cap) {
   static const gc_item* pick[BV_MAX_FOE_ITEMS];
   static const gm_item_ui* ui[BV_MAX_FOE_ITEMS];
   int n = 0;
   for (int i = 0; i < G.run.n_enemy_items && i < GC_MAX_ITEMS && n < cap && n < BV_MAX_FOE_ITEMS; i++) {
     const gc_item* it = &G.run.enemy_items[i];
-    if (!it->key || it->stack <= 0) continue;
+    if (!it->key || it->stack <= 0 || !rs_foe_item_shown(&G.run, it)) continue;   /* a benched Pokemon's items are not on the bar */
     const gm_item_ui* u = gm_item_ui_find(it->key, it->arg);
     if (!u) u = gm_item_ui_find(it->key, -1);
     if (!u) continue; /* nothing to draw it with */
@@ -1283,7 +1284,17 @@ static int foe_items(bv_item* out, int cap) {
       k--;
     }
   }
-  for (int i = 0; i < n; i++) out[i] = (bv_item){ui[i]->icon, (int)pick[i]->stack, ui[i]->name, ui[i]->dynamic ? NULL : ui[i]->desc};
+  for (int i = 0; i < n; i++) {
+    out[i] = (bv_item){ui[i]->icon, (int)pick[i]->stack, ui[i]->name, ui[i]->dynamic ? NULL : ui[i]->desc};
+    /* a double battle: the foe that holds it, as it looks on the field (a disguise shows its disguise's icon) */
+    const pr_pokemon* holder = rs_foe_item_mark(&G.run, pick[i]);
+    if (holder) {
+      bv_mon look;
+      be_mon(&G.run.bt, holder, &look);
+      out[i].holder = (bv_holder){look.species, look.form, look.gender, look.variant, look.shiny,
+                                  look.fusion_species, look.fusion_form, look.fusion_gender, look.fusion_variant, look.fusion_shiny};
+    }
+  }
   return n;
 }
 

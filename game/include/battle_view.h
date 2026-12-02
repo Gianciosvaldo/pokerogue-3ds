@@ -213,11 +213,20 @@ int bv_biome(void);
 bool bv_player_centred(void);
 
 /* One of the foe's items as the bottom screen's item bar shows it: a frame of the "items" atlas and the stack count. */
+/* Who holds a foe item in a double battle (lorenzo, 2026-12-02: "the smallest pokemon sprite available"): that Pokemon's party icon, beside the
+ * item's. species 0 = nobody (a token, or a single battle). */
+typedef struct {
+  int species, form, gender, variant;
+  bool shiny;
+  int fusion_species, fusion_form, fusion_gender, fusion_variant;
+  bool fusion_shiny;
+} bv_holder;
 typedef struct {
   const char* icon;
   int count;
   const char* name; /* English name and brief effect text for the item window (static storage; desc may be NULL) */
   const char* desc;
+  bv_holder holder; /* the foe bar in doubles: the foe holding it */
 } bv_item;
 #define BV_MAX_FOE_ITEMS 36
 

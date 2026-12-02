@@ -1804,6 +1804,9 @@ static int bar_n(void) { return B.bar ? B.n_key : B.n_foe; }
 static const bv_item* bar_it(int i) { return B.bar ? &B.key[i] : &B.foe[i]; }
 static const char* bar_title(void) { return B.bar ? "Key items" : "Foe items"; }
 
+#define TBAR_CELL 26
+#define TBAR_HOLDER_W 24   /* a cell that shows its holder: the Pokemon's party icon (a 40 x 30 frame, about 29 x 22 drawn, at 0.75 like the item's) beside the item, never over it */
+#define TBAR_HOLDER_SCALE 0.75f
 static void draw_bar_icon(const bv_item* it, float x, float y) {
   const rr_frame* f = it->icon ? mui_frame("items", it->icon) : NULL; /* the menus' copy of the atlas (shop, summary) */
   if (f) {
@@ -1817,6 +1820,20 @@ static void draw_bar_icon(const bv_item* it, float x, float y) {
     text_opts t = text_defaults();
     t.origin_x = 1;
     text_draw(TS_INSTRUCTIONS_TEXT, x + 24, y + 14, n, &t);
+  }
+  if (it->holder.species) {
+    const bv_holder* h = &it->holder;
+    menu_mon visual = {.species = h->species, .form = h->form, .gender = h->gender, .shiny = h->shiny, .variant = h->variant};
+    if (h->fusion_species) {
+      visual.fusion = true;
+      visual.fusion_species = (uint16_t)h->fusion_species;
+      visual.fusion_form = (uint8_t)h->fusion_form;
+      visual.fusion_gender = (int8_t)h->fusion_gender;
+      visual.fusion_shiny = h->fusion_shiny;
+      visual.fusion_variant = (uint8_t)h->fusion_variant;
+    }
+    /* centred in the room beside the item: the cell is 26 px wide and the item's 24, and the icon's frame has 4 px of empty rows above its body */
+    menu_draw_icon_scaled(&visual, x + TBAR_CELL - 1 + TBAR_HOLDER_W / 2.0f, y - 1, 0.5f, 0, TBAR_HOLDER_SCALE);
   }
 }
 
@@ -1836,8 +1853,15 @@ static void draw_cursor_frame(float x, float y, float w, float h) {
 #define TBAR_H 30
 #define TBAR_TITLE_X 12
 #define TBAR_ICONS_X 76
-#define TBAR_ICONS 12
-static int tbar_first(void) { return B.bar_sel >= TBAR_ICONS ? B.bar_sel - TBAR_ICONS + 1 : 0; }
+/* a bar with a holder on any of its items gives every cell the room for one, so the icons keep their columns */
+static bool bar_has_holders(void) {
+  for (int i = 0; i < bar_n(); i++)
+    if (bar_it(i)->holder.species) return true;
+  return false;
+}
+static int tbar_cell(void) { return TBAR_CELL + (bar_has_holders() ? TBAR_HOLDER_W : 0); }
+static int tbar_icons(void) { return 12 * TBAR_CELL / tbar_cell(); }   /* 12 plain cells' width */
+static int tbar_first(void) { return B.bar_sel >= tbar_icons() ? B.bar_sel - tbar_icons() + 1 : 0; }
 static void draw_top_bar(void) {
   if (!B.begun) return;
   char meter[48];int luck=B.opts.party_luck<0?0:B.opts.party_luck>14?14:B.opts.party_luck;
@@ -1848,10 +1872,11 @@ static void draw_top_bar(void) {
   rr_rect(TBAR_X + 1, TBAR_Y + 1, TBAR_W - 2, TBAR_H - 2, RR_RGBA(0x28, 0x28, 0x30, 255));
   text_draw(TS_MOVE_LABEL, TBAR_X + TBAR_TITLE_X, TBAR_Y + 11, bar_title(), NULL);
   const int n = bar_n(), first = tbar_first();
-  for (int i = first; i < n && i < first + TBAR_ICONS; i++)
-    draw_bar_icon(bar_it(i), TBAR_X + TBAR_ICONS_X + (i - first) * 26 + 1, TBAR_Y + 3);
+  const int cell = tbar_cell();
+  for (int i = first; i < n && i < first + tbar_icons(); i++)
+    draw_bar_icon(bar_it(i), TBAR_X + TBAR_ICONS_X + (i - first) * cell + 1, TBAR_Y + 3);
   if (n == 0) text_draw(TS_MOVE_LABEL, TBAR_X + TBAR_ICONS_X, TBAR_Y + 11, "none", NULL);
-  if (B.mode==M_COMMAND && B.bar_sel >= 0 && B.bar_sel < n) draw_cursor_frame(TBAR_X + TBAR_ICONS_X + (B.bar_sel - first) * 26, TBAR_Y + 2, 26, 26);
+  if (B.mode==M_COMMAND && B.bar_sel >= 0 && B.bar_sel < n) draw_cursor_frame(TBAR_X + TBAR_ICONS_X + (B.bar_sel - first) * cell, TBAR_Y + 2, cell, 26);
 }
 
 /* An item's name (with its stack) and effect, in the message window in place of its usual text: the bar's selected item ("What will X
