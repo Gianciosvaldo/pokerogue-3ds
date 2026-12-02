@@ -210,6 +210,15 @@ int main(void) {
   g_screen->input(g_screen, BTN_CANCEL);
   CHECK(n_back == 1 && n_pop == 2 && n_start == 1, "B goes back");
 
+  /* START (BTN_MENU) is the Start entry: the error sound with nothing chosen, else it starts as A does */
+  open_with(NULL);
+  const int err = n_error;
+  CHECK(g_screen->input(g_screen, BTN_MENU), "START is taken");
+  CHECK(n_error == err + 1 && n_start == 1 && n_pop == 2, "START on None Selected: the error sound, nothing starts");
+  g_screen->input(g_screen, BTN_RIGHT);
+  CHECK(g_screen->input(g_screen, BTN_MENU), "START with a challenge on is taken");
+  CHECK(n_start == 2 && n_pop == 3 && started.value[CHALLENGES_SINGLE_GENERATION] == 1, "START starts with Single Generation on (the first row)");
+
   /* coming back with the values as they were */
   gc_challenge_set prev = {{0}};
   prev.value[CHALLENGES_FRESH_START] = 2;
