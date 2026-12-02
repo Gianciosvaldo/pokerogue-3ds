@@ -524,6 +524,9 @@ int main(int argc, char** argv) {
           {"dioheaven", "dio", "dioheaven", "custom/dioheaven"},/* unless he has a track of his own */
           {"dioheaven", NULL, NULL, want2},
           {"dio", "dioheaven", NULL, want2},                     /* and DIO never plays his */
+          {"akira", NULL, NULL, "battle_star_boss"},             /* Akira plays the game's Team Star boss music (lorenzo 2026-12-02) */
+          {"akira", "akira", NULL, "custom/akira"},              /* unless he has a track of his own */
+          {"jotaro", "akira", NULL, want2},                      /* and nobody else plays it */
           {NULL, "jotaro", "pillar_men", want2},                 /* not a JoJo battle: tracks in the pack change nothing */
       };
       for (unsigned i = 0; i < sizeof theme / sizeof *theme; i++) {
@@ -537,12 +540,13 @@ int main(int argc, char** argv) {
         CHECK(!strcmp(bgm_current(), theme[i].want), "theme case %u (%s): %s, want %s", i, show(theme[i].foe), bgm_current(), theme[i].want);
         starts = SND.starts;
         bgm_on_foe_sent_out(&R);
-        if (theme[i].want[0] == 'c') CHECK(SND.starts == starts && !strcmp(bgm_current(), theme[i].want), "theme case %u: the send-out changed the theme", i);
+        const bool themed = strcmp(theme[i].want, want2) != 0;   /* a character's theme (custom/ or Akira's game track), not the class's music */
+        if (themed) CHECK(SND.starts == starts && !strcmp(bgm_current(), theme[i].want), "theme case %u: the send-out changed the theme", i);
         else CHECK(!strcmp(bgm_current(), enc->mixed), "theme case %u: the send-out gave %s", i, bgm_current());
         /* the win (lorenzo 2026-12-01): a character with a theme keeps it playing until the next wave; one without has the class's victory music */
         starts = SND.starts;
         bgm_on_trainer_defeated(R.trainer_type, theme[i].foe != NULL);
-        if (theme[i].want[0] == 'c') CHECK(SND.starts == starts && !strcmp(bgm_current(), theme[i].want), "theme case %u: the win changed the theme to %s", i, bgm_current());
+        if (themed) CHECK(SND.starts == starts && !strcmp(bgm_current(), theme[i].want), "theme case %u: the win changed the theme to %s", i, bgm_current());
         else CHECK(!strcmp(bgm_current(), bgm_trainer_victory(enc->trainer_type)), "theme case %u: victory music %s", i, bgm_current());
       }
       /* a custom team on a rival wave (DIO Over Heaven, wave 195) with no theme in the pack: the rival's victory music is TrainerConfig's default,

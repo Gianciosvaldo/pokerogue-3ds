@@ -207,7 +207,7 @@ int main(void) {
   snprintf(zero_of, sizeof zero_of, "0/%d", GC_ACHV_COUNT);
   snprintf(four_of, sizeof four_of, "4/%d", GC_ACHV_COUNT);
   CHECK(has_text(1, "Achievements") && has_text(1, zero_of), "title and count");
-  CHECK(has_text(1, "Part 1: Phantom Blood") && !has_text(1, "Part 2: Battle Tendency"), "Part 1 fills the first page (its title and six achievements since Tarkus & Bruford)");
+  CHECK(has_text(1, "Part 1: Phantom Blood") && !has_text(1, "Part 2: Battle Tendency"), "Part 1 fills the first page (its title and six of its nine achievements)");
   CHECK(has_text(1, D(0)->name) && has_text(1, D(5)->name), "the first six achievements fill the other six rows");
   CHECK(text_y(1, D(6)->name) < 0, "the seventh is on the next page");
   CHECK(has_text(1, "1 Egg Voucher"), "the reward of a row");
@@ -324,10 +324,15 @@ int main(void) {
   draw(1);
   sel = n_select;
   CHECK(!g_top->touch(g_top, 100, 30 + 4 + 0 * 26 + 5) && n_select == sel, "a tap on the first title does nothing");
-  press(BTN_RIGHT); /* the next page: Part 1's seven rows (its title, Jonathan's two, Speedwagon's two, Tarkus & Bruford's two) are the first page, the Phantom Blood set the first row of the second */
-  draw(1);
+  /* Part 1 (its title, then Jonathan's, Speedwagon's, Tarkus & Bruford's and Zeppeli's pairs and the Phantom Blood set) is longer than a page: page on
+   * until Part 2's title is shown (at most three pages) */
+  float part2_y = -1;
+  for (int page = 0; page < 3 && part2_y < 0; page++) {
+    press(BTN_RIGHT);
+    draw(1);
+    part2_y = text_y(1, "Part 2: Battle Tendency");
+  }
   sel = n_select;
-  const float part2_y = text_y(1, "Part 2: Battle Tendency");
   CHECK(part2_y >= 0 && !g_top->touch(g_top, 100, part2_y + 2) && n_select == sel, "nor one on the second (on the next page)");
   reopen(&a);
   draw(1);

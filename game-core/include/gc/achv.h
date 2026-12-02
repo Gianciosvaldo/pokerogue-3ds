@@ -35,9 +35,9 @@ typedef struct {
     uint8_t arg, n;
 } gc_achv_def;
 
-#define GC_ACHV_COUNT 197   /* 0..99 as first made, the 17 "Defeat X" of the second batch, Twenty Faces, the 34 "Flawless X", D'Arby's two, then the third
+#define GC_ACHV_COUNT 201   /* 0..99 as first made, the 17 "Defeat X" of the second batch, Twenty Faces, the 34 "Flawless X", D'Arby's two, then the third
                               * batch's "Defeat X" and "Flawless X" in pairs, Jobin's two, the fourth batch's pairs, the JoJolion set, the fifth batch's
-                              * pairs (169..182), the Phantom Blood set, Howler's pair (184, 185), Cioccolata & Secco's (186, 187), The JoJoLands set (188), Oingo & Boingo's (189, 190), DIO Over Heaven's (191, 192), Blackmore's (193, 194), Tarkus & Bruford's (195, 196).
+                              * pairs (169..182), the Phantom Blood set, Howler's pair (184, 185), Cioccolata & Secco's (186, 187), The JoJoLands set (188), Oingo & Boingo's (189, 190), DIO Over Heaven's (191, 192), Blackmore's (193, 194), Tarkus & Bruford's (195, 196), Akira's (197, 198), Zeppeli's (199, 200).
                               * Ids are contiguous; where each is kept in achievement_flags is gc_achv_slot(id) */
 /* The slot of achievement `id` in gc_system.achievement_flags. Ids 0..191 are their own slots, as they always were. Upstream's own achievements take
  * the slots from 192 (seven ported, 76 upstream): GC_ACHV_UPSTREAM_SLOTS of them are kept for those, so our ids from 192 on are kept after them.
@@ -76,7 +76,9 @@ enum { GC_JOJO_KARS, GC_JOJO_GYRO, GC_JOJO_DIAVOLO, GC_JOJO_KIRA, GC_JOJO_PUCCI,
        /* the Bizarre run's wave-195 boss (lorenzo 2026-11-30): listed under Part 3, never in its set */
        GC_JOJO_DIO_HEAVEN,
        /* the eighth (lorenzo 2026-12-01) */
-       GC_JOJO_BLACKMORE, GC_JOJO_TARKUS, GC_JOJO_COUNT };
+       GC_JOJO_BLACKMORE, GC_JOJO_TARKUS,
+       /* lorenzo 2026-12-02 */
+       GC_JOJO_AKIRA, GC_JOJO_ZEPPELI, GC_JOJO_COUNT };
 
 /* The achievement of beating one challenger ("Defeat X"): ids 0..16 for the first 17 (the table index), then GC_ACHV_JOJO2_FIRST + (index - 17)
  * for the second batch, because the ids of the others (the sets, the runs, ...) were taken before it existed and a profile keeps them by id;
@@ -91,7 +93,7 @@ enum { GC_JOJO_KARS, GC_JOJO_GYRO, GC_JOJO_DIAVOLO, GC_JOJO_KIRA, GC_JOJO_PUCCI,
 #define GC_ACHV_JOJO5_FIRST 169
 /* The challengers from Howler on take their pairs from here: 183 is the Phantom Blood set, so Howler's pair is 184, 185, Cioccolata & Secco's 186, 187. */
 #define GC_ACHV_JOJO6_FIRST 184
-/* The challengers from Oingo & Boingo on take their pairs from here: 188 is The JoJoLands set, so Oingo & Boingo's pair is 189, 190, DIO Over Heaven's 191, 192, Blackmore's 193, 194, Tarkus & Bruford's 195, 196. */
+/* The challengers from Oingo & Boingo on take their pairs from here: 188 is The JoJoLands set, so Oingo & Boingo's pair is 189, 190, DIO Over Heaven's 191, 192, Blackmore's 193, 194, Tarkus & Bruford's 195, 196, Akira's 197, 198, Zeppeli's 199, 200. */
 #define GC_ACHV_JOJO7_FIRST 189
 int gc_achv_jojo_id(int jojo);
 

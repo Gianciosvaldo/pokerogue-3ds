@@ -387,6 +387,22 @@ const cc_jojo_char cc_jojo_chars[] = {
         {889, 0, 0, 0, 0, {334, 776, 242, 484}, 2, {{"LEFTOVERS", -1, 1}, {"ATTACK_TYPE_BOOSTER", 1, 1}}, 0, 0},   /* Tarkus: Zamazenta (Dauntless Shield), Leftovers, Black Belt; Iron Defense, Body Press, Crunch, Heavy Slam */
         {888, 0, 0, 0, 0, {583, 533, 706, 14}, 3, {{"WIDE_LENS", -1, 1}, {"ATTACK_TYPE_BOOSTER", 17, 1}, {"BERRY", 1, 1}}, 0, 0},   /* Bruford: Zacian (Intrepid Sword), Wide Lens, Fairy Feather, Lum Berry; Play Rough, Sacred Sword, Psychic Fangs, Swords Dance */
     }, 0, {0}, 1 /* a double battle: Tarkus's members even, Bruford's odd (lorenzo 2026-12-01) */, 0, NULL},
+    /* Akira Otoishi (lorenzo 2026-12-02): the Metropolis, Diamond Is Unbreakable */
+    {"akira", "Akira Otoishi", "See this? The city's energy! It's all mine!", 4 /* Metropolis */, -1, 5, {
+        {849, 0, 0, 0, 0, {786, 586, 188, 521}, 3, {{"ATTACK_TYPE_BOOSTER", 12, 1}, {"ATTACK_TYPE_BOOSTER", 3, 1}, {"SHELL_BELL", -1, 1}}, 0, 0},   /* Toxtricity (Amped) (Punk Rock), Magnet, Poison Barb, Shell Bell; Overdrive, Boomburst, Sludge Bomb, Volt Switch */
+        {405, 0, 2, 0, 0, {528, 263, 242, 423}, 2, {{"FLAME_ORB", -1, 1}, {"BERRY", 0, 1}}, 0, 0},   /* Luxray (Guts), Flame Orb, Sitrus Berry; Wild Charge, Facade, Crunch, Ice Fang */
+        {479, 0, 0, 0, 0, {247, 435, 521, 261}, 2, {{"ATTACK_TYPE_BOOSTER", 7, 1}, {"ATTACK_TYPE_BOOSTER", 12, 1}}, 0, 0},   /* Rotom (Levitate), Spell Tag, Magnet; Shadow Ball, Discharge, Volt Switch, Will-O-Wisp */
+        {807, 0, 0, 0, 0, {721, 370, 282, 299}, 3, {{"ATTACK_TYPE_BOOSTER", 1, 1}, {"FOCUS_BAND", -1, 1}, {"BERRY", 3, 1}}, 0, 0},   /* Zeraora (Volt Absorb), Black Belt, Focus Band, Liechi Berry; Plasma Fists, Close Combat, Knock Off, Blaze Kick */
+        {26, 2, 0, 0, 0, {192, 411, 57, 521}, 1, {{"ATTACK_TYPE_BOOSTER", 12, 1}}, 0, 0},   /* Raichu (Mega Y) (No Guard), Magnet; Zap Cannon, Focus Blast, Surf, Volt Switch */
+    }, 0, {0}, 0, 0, NULL},
+    /* Will A. Zeppeli (lorenzo 2026-12-02): the Grass, Phantom Blood */
+    {"zeppeli", "Will A. Zeppeli", "The Ripple technique is the product of courage! A hymn to humanity is a hymn to courage!", 2 /* Grass */, -1, 5, {
+        {308, 0, 0, 0, 0, {136, 428, 7, 418}, 3, {{"ATTACK_TYPE_BOOSTER", 1, 1}, {"WIDE_LENS", -1, 1}, {"BERRY", 0, 1}}, 0, 0},   /* Medicham (Pure Power), Black Belt, Wide Lens, Sitrus Berry; High Jump Kick, Zen Headbutt, Fire Punch, Bullet Punch */
+        {1013, 0, 2, 0, 0, {902, 247, 503, 668}, 1, {{"BERRY", 1, 1}}, 0, 0},   /* Sinistcha (Heatproof), Lum Berry; Matcha Gotcha, Shadow Ball, Scald, Strength Sap */
+        {637, 0, 0, 0, 0, {552, 405, 202, 234}, 1, {{"ATTACK_TYPE_BOOSTER", 9, 1}}, 0, 0},   /* Volcarona (Flame Body), Charcoal; Fiery Dance, Bug Buzz, Giga Drain, Morning Sun */
+        {923, 0, 2, 0, 0, {9, 370, 183, 863}, 2, {{"ATTACK_TYPE_BOOSTER", 12, 1}, {"BERRY", 3, 1}}, 0, 0},   /* Pawmot (Iron Fist), Magnet, Liechi Berry; Thunder Punch, Close Combat, Mach Punch, Revival Blessing */
+        {448, 2, 0, 0, 0, {396, 430, 399, 410}, 2, {{"ATTACK_TYPE_BOOSTER", 1, 1}, {"ATTACK_TYPE_BOOSTER", 8, 1}}, 0, 0},   /* Lucario (Mega Z) (Aura Guard), Black Belt, Metal Coat; Aura Sphere, Flash Cannon, Dark Pulse, Vacuum Wave */
+    }, 0, {0}, 0, 0, NULL},
 };
 
 const unsigned cc_jojo_count = sizeof cc_jojo_chars / sizeof *cc_jojo_chars;
