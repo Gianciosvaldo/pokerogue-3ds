@@ -1200,6 +1200,14 @@ $(BUILD)/illusion_host_test: tests/illusion_host_test.c $(BUILD)/libgc.a $(REWAR
 	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB) -lm -o $@
 .PHONY: illusion-host-test
 
+all: $(BUILD)/switch_pending_test
+test: switch-pending-test
+switch-pending-test: $(BUILD)/switch_pending_test
+	$(BUILD)/switch_pending_test
+$(BUILD)/switch_pending_test: tests/switch_pending_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB) -lm -o $@
+.PHONY: switch-pending-test
+
 all: $(BUILD)/fusion_abilities_host_test
 test: fusion-abilities-host-test
 fusion-abilities-host-test: $(BUILD)/fusion_abilities_host_test

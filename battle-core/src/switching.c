@@ -453,7 +453,13 @@ static void field_setup(pr_battle *bt, pr_engine *e, pr_pokemon *p, bool reset)
             break;
         }
     /* Commander hiding the Pokemon behind an allied Dondozo: doubles only */
-    if (reset) pr_reset_summon_data(p);
+    if (reset) {
+        /* PR_DEV_ILLUSION: a switch-in is disguised before its send-out text (above, in switchAndSummon), and the
+         * reset would end that disguise again, so a Zoroark coming in from the bench showed its real look */
+        const pr_illusion disguise = p->illusion;
+        pr_reset_summon_data(p);
+        if (bt->deviations & PR_DEV_ILLUSION) p->illusion = disguise;
+    }
 }
 
 /* currentBattle.trainer?.getName(slot): the name the game gave, or "" (i18next's undefined) */
