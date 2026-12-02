@@ -40,6 +40,7 @@ static bool cs_input(ui_screen* s, ui_button b) {
     case BTN_RIGHT:
       if (chm_change(&C.m, b == BTN_RIGHT ? 1 : -1)) ui_play_select();
       return true;
+    case BTN_MENU:   /* START: the screen's own "Start" (A starts from any row too) */
     case BTN_ACTION: {
       if (!chm_can_start(&C.m)) {   /* "None Selected" */
         ui_play_error();
