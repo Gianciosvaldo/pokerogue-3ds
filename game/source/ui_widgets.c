@@ -475,12 +475,14 @@ typedef struct {
   void (*on_done)(int, void*);
   void* arg;
   char yes[32], no[32];
+  bool pass_stats;   /* a confirm box: SELECT goes on to the screen under it (upstream's info button works in Mode.CONFIRM) */
 } opt_screen_data;
 
 static opt_screen_data g_opt_data;
 
 static bool opt_input(ui_screen* s, ui_button b) {
   opt_screen_data* d = s->data;
+  if (d->pass_stats && b == BTN_STATS) return ui_input_below(b);   /* the battle's stat changes, over "Will you switch?" and the like */
   if (!optlist_input(&d->list, b)) return false;
   if (d->list.chosen != -1) {
     int idx = d->list.chosen;
@@ -517,6 +519,7 @@ static ui_screen g_opt_screen = {"option-select", UI_OVERLAY, NULL, NULL, NULL, 
 void ui_push_options(const char* const* labels, int n, bool can_cancel, void (*on_done)(int, void*), void* arg) {
   optlist_init(&g_opt_data.list, labels, n);
   g_opt_data.list.no_cancel = !can_cancel;
+  g_opt_data.pass_stats = false;
   g_opt_data.on_done = on_done;
   g_opt_data.arg = arg;
   ui_push(&g_opt_screen);
@@ -545,5 +548,6 @@ void ui_push_confirm(void (*on_done)(int yes, void* arg), void* arg) {
   g_opt_data.list.y = -48; /* ConfirmUiHandler yOffset 48 */
   g_opt_data.on_done = confirm_route;
   g_opt_data.arg = NULL;
+  g_opt_data.pass_stats = true;
   ui_push(&g_opt_screen);
 }
