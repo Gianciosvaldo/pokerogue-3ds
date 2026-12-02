@@ -96,6 +96,8 @@ typedef struct {
     uint8_t nature;              /* 0 = the ordinary party member's nature (the team's default), n + 1 = Nature n (0..24) */
     uint8_t shields;             /* 0..GC_CUSTOM_MAX_SHIELDS: a boss with that many shields (boss segments = shields + 1; DIO Over Heaven, lorenzo
                                   * 2026-11-30); 0 = not a boss */
+    int16_t passive;             /* 0 = the team's passive; else an AbilityId (1..PR_ABILITY_COUNT-1) this member has as its passive in place of the
+                                  * team's (lorenzo 2026-12-02); refused on a team with Made in Heaven, The World, Perfect Being or Over Heaven */
 } gc_custom_team_member;
 #define GC_CUSTOM_MAX_SHIELDS 4
 

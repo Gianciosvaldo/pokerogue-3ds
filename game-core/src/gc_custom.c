@@ -242,6 +242,8 @@ bool gc_custom_team_check(const gc_custom_team *team, const char **why)
         if (t->variant > 2 || (!t->shiny && t->variant)) { *why = "shiny tier"; return false; }
         if (t->nature > 25) { *why = "unknown nature"; return false; }
         if (t->shields > GC_CUSTOM_MAX_SHIELDS) { *why = "too many shields"; return false; }
+        if (t->passive < 0 || t->passive >= PR_ABILITY_COUNT) { *why = "unknown member passive"; return false; }
+        if (t->passive && team->passive < -1) { *why = "a member passive on a team with a special passive"; return false; }
         int n = 0;
         for (int i = 0; i < GC_CUSTOM_MAX_MOVES; i++) {
             const int m = t->moves[i];
@@ -325,6 +327,7 @@ bool gc_custom_build_trainer(gc_run *run, const gc_custom_team *team)
         else if (team->passive == GC_CUSTOM_PASSIVE_THE_WORLD) m->b.custom_passive = PR_CUSTOM_PASSIVE_THE_WORLD;   /* no passive_flag */
         else if (team->passive == GC_CUSTOM_PASSIVE_PERFECT_BEING) m->b.custom_passive = PR_CUSTOM_PASSIVE_PERFECT_BEING;   /* no passive_flag */
         else if (team->passive == GC_CUSTOM_PASSIVE_OVER_HEAVEN) m->b.custom_passive = PR_CUSTOM_PASSIVE_OVER_HEAVEN;   /* no passive_flag */
+        if (t->passive > 0) { m->b.custom_passive = t->passive; m->b.passive_flag = true; }   /* the member's own, in place of the team's */
         if (t->shields) {   /* a boss of the team (Pokemon.setBoss(true, segments)) */
             m->b.is_boss = true;
             m->b.boss_segments = (uint8_t)(t->shields + 1);

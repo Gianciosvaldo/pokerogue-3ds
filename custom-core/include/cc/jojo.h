@@ -44,6 +44,8 @@ typedef struct {
     uint8_t nature;             /* after the items so a row that leaves it out has 0: 0 = the ordinary party member's nature, n + 1 = Nature n
                                    (lorenzo 2026-11-29: Speedwagon's Obstagoon is Adamant) */
     uint8_t shields;            /* after the nature, 0 when left out: a boss with that many shields, 0..4 (DIO Over Heaven, lorenzo 2026-11-30) */
+    int16_t passive;            /* after the shields, 0 when left out: an AbilityId this member alone has as its passive, in place of the team's
+                                   (lorenzo 2026-12-02: Ringo's Celebi has Psychic Surge); only on a team whose passive is an AbilityId or none */
 } cc_jojo_member;
 
 /* cc_jojo_char.passive: Pucci's Made in Heaven (not an AbilityId; lorenzo, 2026-11-16). No passive at first; his first faint is the
