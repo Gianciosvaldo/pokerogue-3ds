@@ -18,15 +18,15 @@ static const int SEQ[8][12] = {
 };
 static const struct { uint64_t seed; int seq; int want[12]; uint64_t state; } GOLDEN[] = {
     {0x0ULL, 0, {22, -1, 1, 3, -1, -1, -1, 53, -1, -1, -1, -1}, 0X2DC6E5E736F71B91ULL},
-    {0x0ULL, 1, {38, -1, 6, -1, -1, -1, -1, -1, -1, -1, -1, -1}, 0X6164AAEEBEC3C6AAULL},
+    {0x0ULL, 1, {38, -1, 6, 55, -1, -1, -1, -1, -1, -1, -1, -1}, 0X9DD39E61BD58BED4ULL},
     {0x0ULL, 2, {22, -1, 1, 27, -1, -1, -1, 28, -1, -1, -1, -1}, 0XB4E8FF0139CD2B3DULL},
     {0x0ULL, 3, {-1, 44, -1, -1, -1, -1, 39, -1, -1, -1, -1, -1}, 0X6164AAEEBEC3C6AAULL},
     {0x0ULL, 4, {19, -1, 30, 33, -1, -1, -1, 28, -1, -1, -1, -1}, 0X2DC6E5E736F71B91ULL},
     {0x0ULL, 5, {34, -1, -1, -1, 10, 24, -1, -1, -1, -1, -1, 41}, 0XB4E8FF0139CD2B3DULL},
-    {0x0ULL, 6, {40, -1, 42, 43, -1, -1, -1, 41, -1, -1, -1, -1}, 0XF157F27438622367ULL},
+    {0x0ULL, 6, {56, -1, 42, 43, -1, -1, -1, 41, -1, -1, -1, -1}, 0X8F8F6C2DB7AC9F7CULL},
     {0x0ULL, 7, {47, -1, -1, 24, -1, 36, -1, -1, -1, -1, -1, -1}, 0XDA4291D4BBEDB6FEULL},
     {0x1ULL, 0, {-1, -1, -1, 3, 9, -1, 27, -1, -1, -1, -1, -1}, 0X8F8F6C2DB7AC9F7BULL},
-    {0x1ULL, 1, {-1, -1, -1, 6, 38, -1, -1, -1, -1, -1, -1, -1}, 0X9DD39E61BD58BED3ULL},
+    {0x1ULL, 1, {-1, -1, -1, 38, 6, -1, 55, -1, -1, -1, -1, -1}, 0X787A0B8E3B383312ULL},
     {0x1ULL, 2, {-1, -1, -1, 27, 1, -1, 22, -1, -1, -1, -1, -1}, 0X8F8F6C2DB7AC9F7BULL},
     {0x1ULL, 3, {-1, -1, -1, -1, -1, -1, 39, -1, -1, 44, -1, -1}, 0X9DD39E61BD58BED3ULL},
     {0x1ULL, 4, {-1, -1, -1, 33, 23, -1, 21, -1, -1, -1, -1, -1}, 0X8F8F6C2DB7AC9F7BULL},
@@ -34,20 +34,20 @@ static const struct { uint64_t seed; int seq; int want[12]; uint64_t state; } GO
     {0x1ULL, 6, {-1, -1, -1, 43, 44, -1, 46, -1, -1, -1, -1, -1}, 0XF157F27438622366ULL},
     {0x1ULL, 7, {-1, -1, -1, 24, 47, -1, 48, -1, -1, -1, -1, -1}, 0X16B18547BA82AF27ULL},
     {0x12d687ULL, 0, {-1, 53, 22, -1, 9, -1, -1, -1, -1, 32, 17, 20}, 0X6A35D95A359A4640ULL},
-    {0x12d687ULL, 1, {-1, 38, 6, -1, -1, -1, -1, -1, -1, -1, -1, -1}, 0X6164AAEEBED1F92FULL},
+    {0x12d687ULL, 1, {-1, 6, 55, -1, 38, -1, -1, -1, -1, -1, -1, -1}, 0X3C0B181B3CB16D6EULL},
     {0x12d687ULL, 2, {-1, 28, 1, -1, 22, -1, -1, -1, -1, 27, -1, -1}, 0XF157F274387055ECULL},
     {0x12d687ULL, 3, {-1, -1, 39, -1, -1, 44, -1, -1, -1, -1, -1, -1}, 0X6164AAEEBED1F92FULL},
     {0x12d687ULL, 4, {-1, 29, 30, -1, 23, -1, -1, -1, -1, 22, 27, 28}, 0X6A35D95A359A4640ULL},
     {0x12d687ULL, 5, {-1, 34, -1, 36, -1, 24, -1, -1, -1, -1, -1, -1}, 0XB4E8FF0139DB5DC2ULL},
-    {0x12d687ULL, 6, {-1, 41, 42, -1, 44, -1, -1, -1, -1, -1, 40, 46}, 0X2DC6E5E737054E16ULL},
+    {0x12d687ULL, 6, {-1, 41, 42, -1, 44, -1, -1, -1, -1, -1, 56, 46}, 0X2DC6E5E737054E16ULL},
     {0x12d687ULL, 7, {-1, 48, 47, -1, -1, 24, -1, -1, -1, -1, -1, -1}, 0XDA4291D4BBFBE983ULL},
-    {0xdeadbeefcafef00dULL, 0, {28, 53, -1, -1, -1, 35, -1, -1, -1, 32, 14, -1}, 0X169209F1FCA3E7B1ULL},
-    {0xdeadbeefcafef00dULL, 1, {38, 6, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}, 0XDC0DB8685DB9AA0ULL},
+    {0xdeadbeefcafef00dULL, 0, {28, 53, -1, -1, -1, 35, -1, -1, -1, 32, 57, -1}, 0X169209F1FCA3E7B1ULL},
+    {0xdeadbeefcafef00dULL, 1, {55, 38, -1, -1, -1, 6, -1, -1, -1, -1, -1, -1}, 0X24D63C2602500709ULL},
     {0xdeadbeefcafef00dULL, 2, {28, 27, -1, -1, -1, 1, -1, -1, -1, 22, -1, -1}, 0X3BEB9CC57EC47372ULL},
     {0xdeadbeefcafef00dULL, 3, {-1, 44, 39, -1, -1, -1, -1, -1, -1, -1, -1, -1}, 0XDC0DB8685DB9AA0ULL},
     {0xdeadbeefcafef00dULL, 4, {19, 29, -1, -1, -1, 24, -1, -1, -1, 22, 28, -1}, 0X169209F1FCA3E7B1ULL},
     {0xdeadbeefcafef00dULL, 5, {34, -1, -1, 36, -1, -1, -1, -1, -1, 37, -1, -1}, 0X61452F9900E4FF33ULL},
-    {0xdeadbeefcafef00dULL, 6, {40, 41, -1, -1, -1, 45, -1, -1, -1, 42, -1, 46}, 0X785A90387D596B9CULL},
+    {0xdeadbeefcafef00dULL, 6, {56, 41, -1, -1, -1, 45, -1, -1, -1, 42, 40, -1}, 0X169209F1FCA3E7B1ULL},
     {0xdeadbeefcafef00dULL, 7, {47, 48, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}, 0XE86748B303BB0EDFULL},
 };
 static const struct { uint64_t seed; int want[12]; uint64_t state; } GOLDEN_SMALL[] = {
@@ -63,12 +63,13 @@ static const struct { uint64_t seed; int want[12]; uint64_t state; } GOLDEN_SMAL
 
 #define POOL_N 32
 static const int POOL[POOL_N] = {14, 4, 9, 29, 7, 5, 10, 19, 1, 30, 24, 20, 13, 41, 18, 23, 26, 2, 21, 8, 15, 31, 22, 17, 6, 11, 12, 28, 16, 40, 3, 27};   /* the biomes some character is in */
-#define N_CHARS 55
+#define N_CHARS 59
 static const int BIOME_OF[N_CHARS] = {-1, 14, 4, 9, 29, 7, 5, 10, 19, 1, 30, -1, -1, 24, 20, 13, 41,
                                       20, 29, 18, 24, 23, 14, 21, 8, 19, 30, 14, 14, 23, 26, 1, 41, 2,
                                       15, 30, 8, 22, 5, 25,
                                       17, 22, 6, 11, 12, 28, 16,
-                                      40, 3, 27, -1, 9, 19, 4, 2};   /* ... DIO Over Heaven: never dealt in a biome (wave 195); Blackmore: the Lake; Tarkus & Bruford: the Graveyard; Akira: the Metropolis; Zeppeli: the Grass */
+                                      40, 3, 27, -1, 9, 19, 4, 2,
+                                      5, 17, 20, 29};   /* ... DIO Over Heaven: never dealt in a biome (wave 195); Blackmore: the Lake; Tarkus & Bruford: the Graveyard; Akira: the Metropolis; Zeppeli: the Grass; Ringo: the Forest; Johngalli A.: the Power Plant; Lisa Lisa: the Dojo; Pet Shop: the Temple */
 
 static int same(const cc_jojo_state *a, const cc_jojo_state *b) { return a->rng_state == b->rng_state && a->used == b->used && a->fights == b->fights; }
 
@@ -129,9 +130,9 @@ static void test_table(void)
             }
         }
     }
-    CHECK_EQ(pool, 51u);       /* the Pillar Men are not in a biome pool */
+    CHECK_EQ(pool, 55u);       /* the Pillar Men are not in a biome pool */
     CHECK_EQ(passive, 4u);     /* Pucci, DIO, Kars and DIO Over Heaven */
-    CHECK_EQ(members, 269u);   /* Koichi lost Arcanine (lorenzo 2026-11-22); Tooru's six; Okuyasu's six; the fifth batch's 31 (4+4+4+5+4+5+5); Howler's five; Cioccolata & Secco's six; Oingo & Boingo's six; DIO Over Heaven's six; Blackmore's four; Tarkus & Bruford's four; Akira's five; Zeppeli's five */
+    CHECK_EQ(members, 286u);   /* Koichi lost Arcanine (lorenzo 2026-11-22); Tooru's six; Okuyasu's six; the fifth batch's 31 (4+4+4+5+4+5+5); Howler's five; Cioccolata & Secco's six; Oingo & Boingo's six; DIO Over Heaven's six; Blackmore's four; Tarkus & Bruford's four; Akira's five; Zeppeli's five; Ringo's five, Johngalli A.'s four, Lisa Lisa's five, Pet Shop's three */
     CHECK_EQ(more, 1u);        /* Ghiaccio's Snowy Forest */
     CHECK_EQ(doubles, 4u);     /* Prosciutto & Pesci, Cioccolata & Secco, Oingo & Boingo, Tarkus & Bruford */
     CHECK_EQ(weather, 2u);     /* Howler's fog, Blackmore's rain */
@@ -192,6 +193,40 @@ static void test_table(void)
         CHECK(!strcmp(cc_jojo_chars[54].line, "The Ripple technique is the product of courage! A hymn to humanity is a hymn to courage!"));
         CHECK(cc_jojo_chars[54].member[3].moves[3] == 863);   /* Pawmot's Revival Blessing */
     }
+    {   /* the seventh batch (lorenzo 2026-12-02): single battles, no natures; the aces have shields, and three have a passive of their own
+         * (cc_jojo_member.passive: Celebi Psychic Surge 227, Inteleon Super Luck 105, Articuno Snow Warning 117); Pet Shop's Articuno is sent last */
+        static const struct { const char *id; int index, biome, n, sp[5], form[5], slot[5], shiny[5], variant[5], shields[5], passive[5]; } W[4] = {
+            {"ringo", 55, 5, 5, {4080, 949, 692, 806, 251}, {0, 0, 0, 0, 0}, {0, 0, 0, 0, 0}, {0, 1, 1, 0, 1}, {0}, {0, 0, 0, 0, 1}, {0, 0, 0, 0, 227}},
+            {"johngalli", 56, 17, 4, {707, 169, 230, 818}, {0, 0, 0, 1}, {0, 2, 1, 0}, {0}, {0}, {0, 0, 0, 2}, {0, 0, 0, 105}},
+            {"lisalisa", 57, 20, 5, {573, 620, 637, 350, 2658}, {0}, {2, 1, 0, 0, 0}, {0, 0, 0, 0, 1}, {0}, {0, 0, 0, 0, 2}, {0}},
+            {"petshop", 58, 29, 3, {398, 823, 144}, {1, 1, 0}, {0}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 117}},
+        };
+        unsigned own = 0;
+        for (unsigned i = 0; i < cc_jojo_count; i++)
+            for (unsigned m = 0; m < cc_jojo_chars[i].n_members; m++) own += cc_jojo_chars[i].member[m].passive != 0;
+        CHECK_EQ(own, 3u);
+        for (int k = 0; k < 4; k++) {
+            const int i = cc_jojo_find(W[k].id);
+            CHECK_EQ(i, W[k].index);
+            const cc_jojo_char *c = &cc_jojo_chars[i];
+            CHECK(c->biome == W[k].biome && !c->doubles && !c->weather && c->passive == -1 && c->n_members == W[k].n && !c->line2 && !c->n_more_biomes);
+            for (int m = 0; m < W[k].n; m++) {
+                const cc_jojo_member *p = &c->member[m];
+                CHECK(p->species == W[k].sp[m] && p->form == W[k].form[m] && p->ability_slot == W[k].slot[m] && p->shiny == W[k].shiny[m] && p->variant == W[k].variant[m]);
+                CHECK(!p->nature && p->shields == W[k].shields[m] && p->passive == W[k].passive[m]);
+            }
+        }
+        CHECK(!strcmp(cc_jojo_chars[55].name, "Ringo Roadagain") && !strcmp(cc_jojo_chars[56].name, "Johngalli A.") && !strcmp(cc_jojo_chars[57].name, "Lisa Lisa") && !strcmp(cc_jojo_chars[58].name, "Pet Shop"));
+        CHECK(!strcmp(cc_jojo_chars[55].line, "If we were to engage in a shootout, now... If, of course... You wouldn't be able to defeat me."));
+        CHECK(!strcmp(cc_jojo_chars[56].line, "Target identified. Full body confirmed! Locked on the head!"));
+        CHECK(!strcmp(cc_jojo_chars[57].line, "Hey, big guy, I don't like your face. I'm gonna have to hurt you."));
+        CHECK(!strcmp(cc_jojo_chars[58].line, "..."));
+        CHECK(cc_jojo_chars[55].member[0].moves[0] == 801 && cc_jojo_chars[55].member[0].items[0].stack == 2);   /* Shell Side Arm; Quick Claw x2 */
+        CHECK(cc_jojo_chars[55].member[4].n_items == 3 && !strcmp(cc_jojo_chars[55].member[4].items[0].key, "REVIVER_SEED") && cc_jojo_chars[55].member[4].items[2].arg == 5);   /* Petaya */
+        CHECK(cc_jojo_chars[56].member[3].items[0].stack == 1);   /* Scope Lens: upstream holds one */
+        CHECK(cc_jojo_chars[57].member[2].moves[3] == 234);       /* Volcarona's Morning Sun (lorenzo 2026-12-02) */
+        CHECK(cc_jojo_chars[58].member[2].items[0].arg == 14 && cc_jojo_chars[58].member[2].items[0].stack == 2);   /* Never-Melt Ice x2 */
+    }
     const int gh = cc_jojo_find("ghiaccio"), pp = cc_jojo_find("prosciutto");
     CHECK_EQ(gh, 34);
     CHECK_EQ(pp, 35);
@@ -249,7 +284,7 @@ static void test_table(void)
         unsigned all = 0;
         for (unsigned i = 0; i < cc_jojo_count; i++)
             for (unsigned m = 0; m < cc_jojo_chars[i].n_members; m++) all += cc_jojo_chars[i].member[m].shields;
-        CHECK_EQ(all, 9u);
+        CHECK_EQ(all, 15u);   /* DIO Over Heaven's 9, then the seventh batch's aces (lorenzo 2026-12-02): Celebi 1, Inteleon 2, Greninja 2, Articuno 1 */
         cc_jojo_state s;   /* never dealt: no biome deals him, not even the End */
         cc_jojo_start(&s, 3);
         for (int b = -1; b < 60; b++) CHECK(cc_jojo_deal(&s, b) != d);
