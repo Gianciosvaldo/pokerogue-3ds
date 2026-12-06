@@ -941,6 +941,31 @@ static void test_refused(void)
     CHECK(strcmp(run.trainer_names[0] ? run.trainer_names[0] : "", "Gyro Zeppeli") != 0);
 }
 
+/* A member's own passive (lorenzo 2026-12-02: Ringo's Celebi has Psychic Surge, Johngalli A.'s Inteleon Super Luck, Pet Shop's Articuno Snow
+ * Warning): that member has it as its passive in place of the team's; the others keep the team's (here none, then Speed Boost). */
+static void test_member_passive(void)
+{
+    for (int pass = 0; pass < 2; pass++) {
+        make_team();
+        the_team.passive = pass ? ABILITY_ID_SPEED_BOOST : -1;
+        the_team.member[1].passive = ABILITY_ID_PSYCHIC_SURGE;
+        answer_yes = true;
+        calls = accepted_calls = 0;
+        on_event = NULL;
+        new_run_in(&run, &sys, "trainer-team-1", &(gc_custom_hooks){NULL, NULL, NULL, NULL, NULL, h_trainer});
+        int steps = 0;
+        while (!accepted_calls && steps++ < 4000) CHECK(bot_step(&run, false));
+        CHECK(accepted_calls == 1);
+        CHECK(run.n_enemy == 3);
+        CHECK(run.enemy[1].b.custom_passive == ABILITY_ID_PSYCHIC_SURGE && run.enemy[1].b.passive_flag && run.enemy[1].b.passive == ABILITY_ID_PSYCHIC_SURGE);
+        for (int i = 0; i < 3; i += 2) {
+            if (pass) CHECK(run.enemy[i].b.custom_passive == ABILITY_ID_SPEED_BOOST && run.enemy[i].b.passive_flag);
+            else CHECK(run.enemy[i].b.custom_passive == -1 && !run.enemy[i].b.passive_flag);
+        }
+    }
+    make_team();
+}
+
 static void test_check(void)
 {
     const char *why;
@@ -959,6 +984,10 @@ static void test_check(void)
     t = the_team; t.passive = GC_CUSTOM_PASSIVE_OVER_HEAVEN; CHECK(gc_custom_team_check(&t, &why));   /* DIO Over Heaven (2026-11-30) */
     t = the_team; t.member[0].shields = GC_CUSTOM_MAX_SHIELDS; CHECK(gc_custom_team_check(&t, &why));
     t = the_team; t.member[0].shields = GC_CUSTOM_MAX_SHIELDS + 1; CHECK(!gc_custom_team_check(&t, &why));
+    t = the_team; t.member[0].passive = ABILITY_ID_PSYCHIC_SURGE; CHECK(gc_custom_team_check(&t, &why));   /* a member's own passive (2026-12-02) */
+    t = the_team; t.member[0].passive = PR_ABILITY_COUNT; CHECK(!gc_custom_team_check(&t, &why));
+    t = the_team; t.member[0].passive = -1; CHECK(!gc_custom_team_check(&t, &why));
+    t = the_team; t.member[0].passive = ABILITY_ID_PSYCHIC_SURGE; t.passive = GC_CUSTOM_PASSIVE_THE_WORLD; CHECK(!gc_custom_team_check(&t, &why));
     { gc_custom_team d; dio_heaven_team(&d); CHECK(gc_custom_team_check(&d, &why)); }   /* the whole team as specified, its items included */
     t = the_team; t.passive = GC_CUSTOM_PASSIVE_PERFECT_BEING; CHECK(gc_custom_team_check(&t, &why));   /* Kars's Perfect Being */
     t = the_team; t.passive = GC_CUSTOM_PASSIVE_THE_WORLD; CHECK(gc_custom_team_check(&t, &why));   /* DIO's The World */
@@ -1118,6 +1147,7 @@ int main(void)
     test_check();
     test_identical();
     test_team_replaces_party();
+    test_member_passive();
     test_wave_rule();
     test_items_replaced();
     test_name_does_not_leak();

@@ -2105,11 +2105,12 @@ static void jojo_seen(void) {
         nm++;
       }
     if (e->b.n_moves != nm) J.bad++;
-    if (foe->passive >= 0 && (e->b.passive != foe->passive || e->b.custom_passive != foe->passive)) J.bad++;
+    if (m->passive) { if (e->b.passive != m->passive || e->b.custom_passive != m->passive || !e->b.passive_flag) J.bad++; }   /* the member's own (lorenzo 2026-12-02) */
+    else if (foe->passive >= 0 && (e->b.passive != foe->passive || e->b.custom_passive != foe->passive)) J.bad++;
     if (foe->passive == CC_JOJO_PASSIVE_MADE_IN_HEAVEN && (e->b.custom_passive != PR_CUSTOM_PASSIVE_MADE_IN_HEAVEN || e->b.passive_flag || e->b.passive)) J.bad++;
     if (foe->passive == CC_JOJO_PASSIVE_THE_WORLD && (e->b.custom_passive != PR_CUSTOM_PASSIVE_THE_WORLD || e->b.passive_flag || e->b.passive)) J.bad++;
     if (foe->passive == CC_JOJO_PASSIVE_PERFECT_BEING && (e->b.custom_passive != PR_CUSTOM_PASSIVE_PERFECT_BEING || e->b.passive_flag || e->b.passive)) J.bad++;
-    if (foe->passive == -1 && e->b.custom_passive != -1) J.bad++;
+    if (foe->passive == -1 && !m->passive && e->b.custom_passive != -1) J.bad++;
     if (!e->b.has_trainer) J.bad++;
   }
 }
@@ -2361,7 +2362,7 @@ static void test_classic_plain(void) {
 /* a character's team as game-core takes it, and the live roll over a real run */
 static void test_jojo(void) {
   /* 1. every character of the table is a team game-core can build, and the items exist */
-  CHECK(cc_jojo_count == 55, "55 characters");
+  CHECK(cc_jojo_count == 59, "59 characters");
   for (unsigned i = 0; i < cc_jojo_count; i++) {
     gc_custom_team t;
     const char* why = "";
@@ -2524,7 +2525,7 @@ static void jojo_edit_slot(int mode) {
     if (mode == 2) ov[at + JB_USED + 2] = 0x20;   /* a character the table does not have is marked dealt: used bit 21 */
     if (mode == 3) ov[at + JB_LIVE] = 6;          /* a battle against character 5 that was never dealt (live is the index + 1) */
     if (mode == 4) ov[at + JB_LIVE] = 200;        /* a battle against a character the table does not have */
-    if (mode == 6) { ov[at + JB_USED + 6] = 0x80; ov[at + JB_FIGHTS] = 1; }   /* a mask bit in the high half (character 55) the table does not have */
+    if (mode == 6) { ov[at + JB_USED + 7] = 0x08; ov[at + JB_FIGHTS] = 1; }   /* a mask bit in the high half (character 59) the table does not have */
     CHECK(save_write(name, raw, len) == SAVE_OK, "the damaged file is written");
   }
   free(raw);

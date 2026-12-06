@@ -34,15 +34,15 @@ const gc_achv_def gc_achv_defs[GC_ACHV_COUNT] = {
     {"Iron Will, Empty Veins", "Defeat Risotto Nero.", J, V(GC_VOUCHER_REGULAR, 1)},
     {"Science Has Its Limits", "Defeat Rudolf von Stroheim.", J, V(GC_VOUCHER_REGULAR, 1)},
     {"The Pillar Men", "Defeat Kars, Wamuu and Esidisi.", J, V(GC_VOUCHER_PLUS, 1)},
-    {"Battle Tendency", "Defeat Joseph, Caesar, Kars, Wamuu, Esidisi and Stroheim.", J, V(GC_VOUCHER_PLUS, 1)},
-    {"Stardust Crusaders", "Defeat Jotaro, DIO, Polnareff, Kakyoin, Avdol, Vanilla Ice, Hol Horse, Iggy, Oingo & Boingo and D'Arby (at his game or in a fight).", J, V(GC_VOUCHER_PLUS, 1)},
+    {"Battle Tendency", "Defeat Joseph, Caesar, Kars, Wamuu, Esidisi, Stroheim and Lisa Lisa.", J, V(GC_VOUCHER_PLUS, 1)},
+    {"Stardust Crusaders", "Defeat Jotaro, DIO, Polnareff, Kakyoin, Avdol, Vanilla Ice, Hol Horse, Iggy, Oingo & Boingo, Pet Shop and D'Arby (at his game or in a fight).", J, V(GC_VOUCHER_PLUS, 1)},
     {"Diamond Is Unbreakable", "Defeat Koichi, Kira, Josuke, Rohan, Shigechi, Okuyasu and Akira.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Golden Wind", "Defeat Diavolo, Mista, Risotto, Giorno, Bruno, Abbacchio, Narancia, Ghiaccio, Prosciutto & Pesci, Trish and Cioccolata & Secco.", J, V(GC_VOUCHER_PLUS, 1)},
-    {"Stone Ocean", "Defeat Jolyne, Pucci, Weather Report, Hermes, F.F. and Anasui.", J, V(GC_VOUCHER_REGULAR, 2)},
-    {"Steel Ball Run", "Defeat Valentine, Gyro, Johnny, Sandman, Diego, Mountain Tim and Blackmore.", J, V(GC_VOUCHER_REGULAR, 2)},
+    {"Stone Ocean", "Defeat Jolyne, Pucci, Weather Report, Hermes, F.F., Anasui and Johngalli A.", J, V(GC_VOUCHER_REGULAR, 2)},
+    {"Steel Ball Run", "Defeat Valentine, Gyro, Johnny, Sandman, Diego, Mountain Tim, Blackmore and Ringo.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Five Faces", "Defeat 5 different challengers.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Ten Faces", "Defeat 10 different challengers.", J, V(GC_VOUCHER_PLUS, 1)},
-    {"Every Face", "Defeat all 55 different challengers.", J, SHINY(2)},
+    {"Every Face", "Defeat all 59 different challengers.", J, SHINY(2)},
     {"Hat Trick", "Defeat 3 challengers in one run.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Hundred Duels", "Win 100 challenger battles.", J, EGG(3)},
     {"Untouched", "Defeat a challenger without any of your Pokemon fainting.", J, V(GC_VOUCHER_PLUS, 1)},
@@ -242,6 +242,18 @@ const gc_achv_def gc_achv_defs[GC_ACHV_COUNT] = {
     /* 199, 200: Will A. Zeppeli (lorenzo 2026-12-02, his titles; Phantom Blood) */
     {"Deep Pass Overdrive", "Defeat Will A. Zeppeli.", J, V(GC_VOUCHER_REGULAR, 1)},
     {"The Greatness of Courage", "Defeat Will A. Zeppeli without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
+    /* 201, 202: Ringo Roadagain (lorenzo 2026-12-02, his titles; Steel Ball Run; the normal and the Flawless JoJo rewards) */
+    {"Welcome to the True Man's World", "Defeat Ringo Roadagain & Mandom.", J, V(GC_VOUCHER_REGULAR, 1)},
+    {"Outdrew Mandom", "Defeat Ringo Roadagain & Mandom without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
+    /* 203, 204: Johngalli A. (lorenzo 2026-12-02, his titles; Stone Ocean) */
+    {"Enemy Sniper Down!", "Defeat Johngalli A.", J, V(GC_VOUCHER_REGULAR, 1)},
+    {"Dodged Every Ricochet", "Defeat Johngalli A. without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
+    /* 205, 206: Lisa Lisa (lorenzo 2026-12-02, his titles; Battle Tendency) */
+    {"A Masterpiece of the Ripple", "Defeat Lisa Lisa.", J, V(GC_VOUCHER_REGULAR, 1)},
+    {"Final Trial of Air Supplena Island", "Defeat Lisa Lisa without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
+    /* 207, 208: Pet Shop (lorenzo 2026-12-02, his titles; Stardust Crusaders) */
+    {"Past the Gatekeeper of DIO's Mansion", "Defeat Pet Shop.", J, V(GC_VOUCHER_REGULAR, 1)},
+    {"Stray Over Falcon", "Defeat Pet Shop without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
 };
 #undef J
 #undef RUN
@@ -312,15 +324,15 @@ static int jojo_of_id(int id)
 
 static const uint64_t SET_PILLAR = JB(GC_JOJO_KARS) | JB(GC_JOJO_WAMUU) | JB(GC_JOJO_ESIDISI);
 /* The Part sets hold every challenger of the Part, the second batch included (lorenzo's file groups them by Part). */
-static const uint64_t SET_P2 = SET_PILLAR | JB(GC_JOJO_JOSEPH) | JB(GC_JOJO_STROHEIM) | JB(GC_JOJO_CAESAR);
+static const uint64_t SET_P2 = SET_PILLAR | JB(GC_JOJO_JOSEPH) | JB(GC_JOJO_STROHEIM) | JB(GC_JOJO_CAESAR) | JB(GC_JOJO_LISALISA);
 static const uint64_t SET_P3 = JB(GC_JOJO_JOTARO) | JB(GC_JOJO_DIO) | JB(GC_JOJO_POLNAREFF) | JB(GC_JOJO_KAKYOIN) | JB(GC_JOJO_AVDOL) |
-                               JB(GC_JOJO_VANILLAICE) | JB(GC_JOJO_HOLHORSE) | JB(GC_JOJO_IGGY) | JB(GC_JOJO_OINGO);
+                               JB(GC_JOJO_VANILLAICE) | JB(GC_JOJO_HOLHORSE) | JB(GC_JOJO_IGGY) | JB(GC_JOJO_OINGO) | JB(GC_JOJO_PETSHOP);
 static const uint64_t SET_P4 = JB(GC_JOJO_KOICHI) | JB(GC_JOJO_KIRA) | JB(GC_JOJO_JOSUKE) | JB(GC_JOJO_ROHAN) | JB(GC_JOJO_SHIGECHI) | JB(GC_JOJO_OKUYASU) | JB(GC_JOJO_AKIRA);
 static const uint64_t SET_P5 = JB(GC_JOJO_DIAVOLO) | JB(GC_JOJO_MISTA) | JB(GC_JOJO_RISOTTO) | JB(GC_JOJO_GIORNO) | JB(GC_JOJO_BRUNO) |
                                JB(GC_JOJO_ABBACCHIO) | JB(GC_JOJO_NARANCIA) | JB(GC_JOJO_GHIACCIO) | JB(GC_JOJO_PROSCIUTTO) | JB(GC_JOJO_TRISH) | JB(GC_JOJO_CIOCCOLATA);
-static const uint64_t SET_P6 = JB(GC_JOJO_JOLYNE) | JB(GC_JOJO_PUCCI) | JB(GC_JOJO_WEATHER) | JB(GC_JOJO_HERMES) | JB(GC_JOJO_FF) | JB(GC_JOJO_NARCISO);
+static const uint64_t SET_P6 = JB(GC_JOJO_JOLYNE) | JB(GC_JOJO_PUCCI) | JB(GC_JOJO_WEATHER) | JB(GC_JOJO_HERMES) | JB(GC_JOJO_FF) | JB(GC_JOJO_NARCISO) | JB(GC_JOJO_JOHNGALLI);
 static const uint64_t SET_P7 = JB(GC_JOJO_VALENTINE) | JB(GC_JOJO_GYRO) | JB(GC_JOJO_JOHNNY) | JB(GC_JOJO_SANDMAN) | JB(GC_JOJO_DIEGO) | JB(GC_JOJO_MOUNTAINTIM) |
-                               JB(GC_JOJO_BLACKMORE);
+                               JB(GC_JOJO_BLACKMORE) | JB(GC_JOJO_RINGO);
 /* JoJolion: Tooru is a challenger; Jobin and D'Arby are encounters, so they are one extra member each of their Part's set (see set_progress). */
 static const uint64_t SET_P8 = JB(GC_JOJO_TOORU) | JB(GC_JOJO_GAPPY);
 /* Phantom Blood (lorenzo 2026-11-29) */
@@ -621,7 +633,7 @@ bool gc_achv_progress_of(const gc_system *sys, int id, uint32_t *have, uint32_t 
     switch (id) {
     case 17: h = (uint32_t)popcount64(jb & SET_PILLAR); n = 3; break;
     case 18: h = (uint32_t)popcount64(jb & SET_P2); n = (uint32_t)popcount64(SET_P2); break;
-    case 19: h = (uint32_t)popcount64(jb & SET_P3) + darby_beaten(a); n = (uint32_t)popcount64(SET_P3) + 1; break;   /* D'Arby is the ninth */
+    case 19: h = (uint32_t)popcount64(jb & SET_P3) + darby_beaten(a); n = (uint32_t)popcount64(SET_P3) + 1; break;   /* D'Arby is one more member (the eleventh since Pet Shop) */
     case 20: h = (uint32_t)popcount64(jb & SET_P4); n = (uint32_t)popcount64(SET_P4); break;
     case 21: h = (uint32_t)popcount64(jb & SET_P5); n = (uint32_t)popcount64(SET_P5); break;
     case 22: h = (uint32_t)popcount64(jb & SET_P6); n = (uint32_t)popcount64(SET_P6); break;
