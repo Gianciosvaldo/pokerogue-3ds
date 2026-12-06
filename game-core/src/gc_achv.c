@@ -38,8 +38,8 @@ const gc_achv_def gc_achv_defs[GC_ACHV_COUNT] = {
     {"Stardust Crusaders", "Defeat Jotaro, DIO, Polnareff, Kakyoin, Avdol, Vanilla Ice, Hol Horse, Iggy, Oingo & Boingo, Pet Shop and D'Arby (at his game or in a fight).", J, V(GC_VOUCHER_PLUS, 1)},
     {"Diamond Is Unbreakable", "Defeat Koichi, Kira, Josuke, Rohan, Shigechi, Okuyasu and Akira.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Golden Wind", "Defeat Diavolo, Mista, Risotto, Giorno, Bruno, Abbacchio, Narancia, Ghiaccio, Prosciutto & Pesci, Trish and Cioccolata & Secco.", J, V(GC_VOUCHER_PLUS, 1)},
-    {"Stone Ocean", "Defeat Jolyne, Pucci, Weather Report, Hermes, F.F. and Anasui.", J, V(GC_VOUCHER_REGULAR, 2)},
-    {"Steel Ball Run", "Defeat Valentine, Gyro, Johnny, Sandman, Diego, Mountain Tim, Blackmore, Ringo and Johngalli A.", J, V(GC_VOUCHER_REGULAR, 2)},
+    {"Stone Ocean", "Defeat Jolyne, Pucci, Weather Report, Hermes, F.F., Anasui and Johngalli A.", J, V(GC_VOUCHER_REGULAR, 2)},
+    {"Steel Ball Run", "Defeat Valentine, Gyro, Johnny, Sandman, Diego, Mountain Tim, Blackmore and Ringo.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Five Faces", "Defeat 5 different challengers.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Ten Faces", "Defeat 10 different challengers.", J, V(GC_VOUCHER_PLUS, 1)},
     {"Every Face", "Defeat all 59 different challengers.", J, SHINY(2)},
@@ -245,7 +245,7 @@ const gc_achv_def gc_achv_defs[GC_ACHV_COUNT] = {
     /* 201, 202: Ringo Roadagain (lorenzo 2026-12-02, his titles; Steel Ball Run; the normal and the Flawless JoJo rewards) */
     {"Welcome to the True Man's World", "Defeat Ringo Roadagain & Mandom.", J, V(GC_VOUCHER_REGULAR, 1)},
     {"Outdrew Mandom", "Defeat Ringo Roadagain & Mandom without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
-    /* 203, 204: Johngalli A. (lorenzo 2026-12-02, his titles; Steel Ball Run) */
+    /* 203, 204: Johngalli A. (lorenzo 2026-12-02, his titles; Stone Ocean) */
     {"Enemy Sniper Down!", "Defeat Johngalli A.", J, V(GC_VOUCHER_REGULAR, 1)},
     {"Dodged Every Ricochet", "Defeat Johngalli A. without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
     /* 205, 206: Lisa Lisa (lorenzo 2026-12-02, his titles; Battle Tendency) */
@@ -330,9 +330,9 @@ static const uint64_t SET_P3 = JB(GC_JOJO_JOTARO) | JB(GC_JOJO_DIO) | JB(GC_JOJO
 static const uint64_t SET_P4 = JB(GC_JOJO_KOICHI) | JB(GC_JOJO_KIRA) | JB(GC_JOJO_JOSUKE) | JB(GC_JOJO_ROHAN) | JB(GC_JOJO_SHIGECHI) | JB(GC_JOJO_OKUYASU) | JB(GC_JOJO_AKIRA);
 static const uint64_t SET_P5 = JB(GC_JOJO_DIAVOLO) | JB(GC_JOJO_MISTA) | JB(GC_JOJO_RISOTTO) | JB(GC_JOJO_GIORNO) | JB(GC_JOJO_BRUNO) |
                                JB(GC_JOJO_ABBACCHIO) | JB(GC_JOJO_NARANCIA) | JB(GC_JOJO_GHIACCIO) | JB(GC_JOJO_PROSCIUTTO) | JB(GC_JOJO_TRISH) | JB(GC_JOJO_CIOCCOLATA);
-static const uint64_t SET_P6 = JB(GC_JOJO_JOLYNE) | JB(GC_JOJO_PUCCI) | JB(GC_JOJO_WEATHER) | JB(GC_JOJO_HERMES) | JB(GC_JOJO_FF) | JB(GC_JOJO_NARCISO);
+static const uint64_t SET_P6 = JB(GC_JOJO_JOLYNE) | JB(GC_JOJO_PUCCI) | JB(GC_JOJO_WEATHER) | JB(GC_JOJO_HERMES) | JB(GC_JOJO_FF) | JB(GC_JOJO_NARCISO) | JB(GC_JOJO_JOHNGALLI);
 static const uint64_t SET_P7 = JB(GC_JOJO_VALENTINE) | JB(GC_JOJO_GYRO) | JB(GC_JOJO_JOHNNY) | JB(GC_JOJO_SANDMAN) | JB(GC_JOJO_DIEGO) | JB(GC_JOJO_MOUNTAINTIM) |
-                               JB(GC_JOJO_BLACKMORE) | JB(GC_JOJO_RINGO) | JB(GC_JOJO_JOHNGALLI);
+                               JB(GC_JOJO_BLACKMORE) | JB(GC_JOJO_RINGO);
 /* JoJolion: Tooru is a challenger; Jobin and D'Arby are encounters, so they are one extra member each of their Part's set (see set_progress). */
 static const uint64_t SET_P8 = JB(GC_JOJO_TOORU) | JB(GC_JOJO_GAPPY);
 /* Phantom Blood (lorenzo 2026-11-29) */
