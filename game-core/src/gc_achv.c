@@ -35,14 +35,14 @@ const gc_achv_def gc_achv_defs[GC_ACHV_COUNT] = {
     {"Science Has Its Limits", "Defeat Rudolf von Stroheim.", J, V(GC_VOUCHER_REGULAR, 1)},
     {"The Pillar Men", "Defeat Kars, Wamuu and Esidisi.", J, V(GC_VOUCHER_PLUS, 1)},
     {"Battle Tendency", "Defeat Joseph, Caesar, Kars, Wamuu, Esidisi, Stroheim and Lisa Lisa.", J, V(GC_VOUCHER_PLUS, 1)},
-    {"Stardust Crusaders", "Defeat Jotaro, DIO, Polnareff, Kakyoin, Avdol, Vanilla Ice, Hol Horse, Iggy, Oingo & Boingo, Pet Shop and D'Arby (at his game or in a fight).", J, V(GC_VOUCHER_PLUS, 1)},
+    {"Stardust Crusaders", "Defeat Jotaro, DIO, Polnareff, Kakyoin, Avdol, Vanilla Ice, Hol Horse, Iggy, Oingo & Boingo, Pet Shop, Mariah, Old Joseph and D'Arby (at his game or in a fight).", J, V(GC_VOUCHER_PLUS, 1)},
     {"Diamond Is Unbreakable", "Defeat Koichi, Kira, Josuke, Rohan, Shigechi, Okuyasu and Akira.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Golden Wind", "Defeat Diavolo, Mista, Risotto, Giorno, Bruno, Abbacchio, Narancia, Ghiaccio, Prosciutto & Pesci, Trish and Cioccolata & Secco.", J, V(GC_VOUCHER_PLUS, 1)},
-    {"Stone Ocean", "Defeat Jolyne, Pucci, Weather Report, Hermes, F.F., Anasui and Johngalli A.", J, V(GC_VOUCHER_REGULAR, 2)},
-    {"Steel Ball Run", "Defeat Valentine, Gyro, Johnny, Sandman, Diego, Mountain Tim, Blackmore and Ringo.", J, V(GC_VOUCHER_REGULAR, 2)},
+    {"Stone Ocean", "Defeat Jolyne, Pucci, Weather Report, Hermes, F.F., Anasui, Johngalli A., Kenzou and Sports Maxx.", J, V(GC_VOUCHER_REGULAR, 2)},
+    {"Steel Ball Run", "Defeat Valentine, Gyro, Johnny, Sandman, Diego, Mountain Tim, Blackmore, Ringo and Steven & Lucy.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Five Faces", "Defeat 5 different challengers.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Ten Faces", "Defeat 10 different challengers.", J, V(GC_VOUCHER_PLUS, 1)},
-    {"Every Face", "Defeat all 59 different challengers.", J, SHINY(2)},
+    {"Every Face", "Defeat all 68 different challengers.", J, SHINY(2)},
     {"Hat Trick", "Defeat 3 challengers in one run.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Hundred Duels", "Win 100 challenger battles.", J, EGG(3)},
     {"Untouched", "Defeat a challenger without any of your Pokemon fainting.", J, V(GC_VOUCHER_PLUS, 1)},
@@ -198,7 +198,7 @@ const gc_achv_def gc_achv_defs[GC_ACHV_COUNT] = {
     {"He Couldn't Erase a Single Thing", "Defeat Okuyasu Nijimura without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
     /* 168: the JoJolion Part set (lorenzo 2026-11-23: Tooru, Jobin and Josuke "Gappy" Higashikata; Gappy joined with the fifth batch, 2026-11-29).
      * Jobin counts when he is beaten at either of his two, like D'Arby. Name and reward follow the other Part sets; they are the author's. */
-    {"JoJolion", "Defeat Tooru and Gappy, and beat Jobin in the beetle duel or in a fight.", J, V(GC_VOUCHER_PLUS, 1)},
+    {"JoJolion", "Defeat Tooru, Gappy, Tamaki Damo, Joshu and Norisuke, and beat Jobin in the beetle duel or in a fight.", J, V(GC_VOUCHER_PLUS, 1)},
     /* 169..182: the fifth batch (lorenzo 2026-11-29, his titles), "Defeat X" then "Flawless X" in table order (GC_ACHV_JOJO5_FIRST) */
     {"Double or Nothing", "Defeat Hermes Costello.", J, V(GC_VOUCHER_REGULAR, 1)},
     {"Undivided Victory", "Defeat Hermes Costello without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
@@ -223,7 +223,7 @@ const gc_achv_def gc_achv_defs[GC_ACHV_COUNT] = {
     {"Good Boy, Bad Medicine", "Defeat Cioccolata & Secco.", J, V(GC_VOUCHER_REGULAR, 1)},
     {"No One Went Under", "Defeat Cioccolata & Secco without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
     /* 188: The JoJoLands Part set (lorenzo 2026-11-30: Jodio and Howler, Dragona to follow); the reward is the one of the other two-member sets */
-    {"The JoJoLands", "Defeat Jodio and Howler.", J, V(GC_VOUCHER_REGULAR, 2)},
+    {"The JoJoLands", "Defeat Jodio, Howler and Dragona.", J, V(GC_VOUCHER_REGULAR, 2)},
     /* 189, 190: Oingo & Boingo (lorenzo 2026-11-29, his titles), "Defeat X" then "Flawless X" (GC_ACHV_JOJO7_FIRST) */
     {"100% Accurate!", "Defeat Oingo & Boingo.", J, V(GC_VOUCHER_REGULAR, 1)},
     {"Defying the Prophecy", "Defeat Oingo & Boingo without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
@@ -254,6 +254,33 @@ const gc_achv_def gc_achv_defs[GC_ACHV_COUNT] = {
     /* 207, 208: Pet Shop (lorenzo 2026-12-02, his titles; Stardust Crusaders) */
     {"Past the Gatekeeper of DIO's Mansion", "Defeat Pet Shop.", J, V(GC_VOUCHER_REGULAR, 1)},
     {"Stray Over Falcon", "Defeat Pet Shop without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
+    /* 209, 210: Tamaki Damo (lorenzo 2026-12-06, his titles; JoJolion) */
+    {"Vitamin C Deficiency", "Defeat Tamaki Damo.", J, V(GC_VOUCHER_REGULAR, 1)},
+    {"Not one Fingerprint", "Defeat Tamaki Damo without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
+    /* 211, 212: Dragona Joestar (lorenzo 2026-12-06, his titles; The JOJOLands) */
+    {"Not So Smooth Operator", "Defeat Dragona Joestar.", J, V(GC_VOUCHER_REGULAR, 1)},
+    {"Nothing Out of Place", "Defeat Dragona Joestar without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
+    /* 213, 214: Joshu Higashikata (lorenzo 2026-12-06, his titles; JoJolion) */
+    {"A Few Screws Loose", "Defeat Joshu Higashikata.", J, V(GC_VOUCHER_REGULAR, 1)},
+    {"Factory Sealed", "Defeat Joshu Higashikata without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
+    /* 215, 216: Norisuke Higashikata (lorenzo 2026-12-06, his titles; JoJolion) */
+    {"Bitter Harvest", "Defeat Norisuke Higashikata.", J, V(GC_VOUCHER_REGULAR, 1)},
+    {"Freshly Picked", "Defeat Norisuke Higashikata without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
+    /* 217, 218: Mariah (lorenzo 2026-12-06, his titles; Stardust Crusaders) */
+    {"Unplugged", "Defeat Mariah.", J, V(GC_VOUCHER_REGULAR, 1)},
+    {"Perfectly Grounded", "Defeat Mariah without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
+    /* 219, 220: Kenzou (lorenzo 2026-12-06, his titles; Stone Ocean) */
+    {"Broken Compass", "Defeat Kenzou.", J, V(GC_VOUCHER_REGULAR, 1)},
+    {"Death's Blind Spot", "Defeat Kenzou without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
+    /* 221, 222: Steven & Lucy Steel (lorenzo 2026-12-06, his titles; Steel Ball Run) */
+    {"Beyond the Horizon of Steel", "Defeat Steven & Lucy Steel.", J, V(GC_VOUCHER_REGULAR, 1)},
+    {"Unbroken on the Track", "Defeat Steven & Lucy Steel without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
+    /* 223, 224: Sports Maxx (lorenzo 2026-12-06, his titles; Stone Ocean) */
+    {"Putting the Unseen to Rest", "Defeat Sports Maxx.", J, V(GC_VOUCHER_REGULAR, 1)},
+    {"Limp Bizkit goes Hungry", "Defeat Sports Maxx without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
+    /* 225, 226: Old Joseph Joestar (lorenzo 2026-12-06, his titles; Stardust Crusaders) */
+    {"Hermit's Last Snapshot", "Defeat Old Joseph Joestar.", J, V(GC_VOUCHER_REGULAR, 1)},
+    {"OH MY GOD!", "Defeat Old Joseph Joestar without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
 };
 #undef J
 #undef RUN
@@ -262,13 +289,26 @@ const gc_achv_def gc_achv_defs[GC_ACHV_COUNT] = {
 #undef TR
 #undef FB
 
-/* The beaten challengers are a 64-bit mask kept in two 32-bit fields of the profile (jojo_beaten, jojo_beaten_hi); a table longer than 64 cannot be held. */
-typedef char gc_jojo_count_fits_the_mask[GC_JOJO_COUNT <= 64 ? 1 : -1];
-#define JB(i) (1ull << (i))
-/* the characters of the table only: a bit for a character a build does not have (a profile from a later build) counts for nothing */
-#define JOJO_VALID (GC_JOJO_COUNT >= 64 ? ~0ull : (1ull << GC_JOJO_COUNT) - 1)
-static uint64_t beaten_mask(const gc_achv_progress *a) { return ((uint64_t)a->jojo_beaten | (uint64_t)a->jojo_beaten_hi << 32) & JOJO_VALID; }
-static uint64_t clean_mask(const gc_achv_progress *a) { return ((uint64_t)a->jojo_clean_mask | (uint64_t)a->jojo_clean_mask_hi << 32) & JOJO_VALID; }
+/* The beaten challengers are a 128-bit mask kept in four 32-bit fields of the profile (jojo_beaten, jojo_beaten_hi, jojo_beaten_x[0..1]);
+ * a table longer than 128 cannot be held. */
+typedef char gc_jojo_count_fits_the_mask[GC_JOJO_COUNT <= 128 ? 1 : -1];
+typedef struct { uint64_t w[2]; } jmask;
+static jmask jm_words(uint32_t a, uint32_t b, uint32_t c, uint32_t d)
+{
+    jmask m = {{(uint64_t)a | (uint64_t)b << 32, (uint64_t)c | (uint64_t)d << 32}};
+    /* the characters of the table only: a bit for a character a build does not have (a profile from a later build) counts for nothing */
+    for (int i = GC_JOJO_COUNT; i < 128; i++) m.w[i >> 6] &= ~(1ull << (i & 63));
+    return m;
+}
+static bool jm_has(jmask m, int i) { return i >= 0 && i < 128 && (m.w[i >> 6] >> (i & 63) & 1ull) != 0; }
+static jmask beaten_mask(const gc_achv_progress *a) { return jm_words(a->jojo_beaten, a->jojo_beaten_hi, a->jojo_beaten_x[0], a->jojo_beaten_x[1]); }
+static jmask clean_mask(const gc_achv_progress *a) { return jm_words(a->jojo_clean_mask, a->jojo_clean_mask_hi, a->jojo_clean_mask_x[0], a->jojo_clean_mask_x[1]); }
+static void set_bit(uint32_t *w0, uint32_t *w1, uint32_t *x, int i)
+{
+    if (i < 32) *w0 |= 1u << i;
+    else if (i < 64) *w1 |= 1u << (i - 32);
+    else x[(i - 64) >> 5] |= 1u << ((i - 64) & 31);
+}
 
 /* the third, fourth and later batches: a "Defeat X" id and the "Flawless X" after it, per challenger. Jobin's two (164, 165) sit between the third batch
  * and Okuyasu's pair (166, 167), and the JoJolion set (168) between Okuyasu's pair and the challengers after him (from 169). */
@@ -322,23 +362,28 @@ static int jojo_of_id(int id)
     return j >= 0 && id == pair_id(j) ? j : -1;
 }
 
-static const uint64_t SET_PILLAR = JB(GC_JOJO_KARS) | JB(GC_JOJO_WAMUU) | JB(GC_JOJO_ESIDISI);
+#define PILLAR_MEMBERS GC_JOJO_KARS, GC_JOJO_WAMUU, GC_JOJO_ESIDISI
+static const int16_t SET_PILLAR[] = {PILLAR_MEMBERS, -1};
 /* The Part sets hold every challenger of the Part, the second batch included (lorenzo's file groups them by Part). */
-static const uint64_t SET_P2 = SET_PILLAR | JB(GC_JOJO_JOSEPH) | JB(GC_JOJO_STROHEIM) | JB(GC_JOJO_CAESAR) | JB(GC_JOJO_LISALISA);
-static const uint64_t SET_P3 = JB(GC_JOJO_JOTARO) | JB(GC_JOJO_DIO) | JB(GC_JOJO_POLNAREFF) | JB(GC_JOJO_KAKYOIN) | JB(GC_JOJO_AVDOL) |
-                               JB(GC_JOJO_VANILLAICE) | JB(GC_JOJO_HOLHORSE) | JB(GC_JOJO_IGGY) | JB(GC_JOJO_OINGO) | JB(GC_JOJO_PETSHOP);
-static const uint64_t SET_P4 = JB(GC_JOJO_KOICHI) | JB(GC_JOJO_KIRA) | JB(GC_JOJO_JOSUKE) | JB(GC_JOJO_ROHAN) | JB(GC_JOJO_SHIGECHI) | JB(GC_JOJO_OKUYASU) | JB(GC_JOJO_AKIRA);
-static const uint64_t SET_P5 = JB(GC_JOJO_DIAVOLO) | JB(GC_JOJO_MISTA) | JB(GC_JOJO_RISOTTO) | JB(GC_JOJO_GIORNO) | JB(GC_JOJO_BRUNO) |
-                               JB(GC_JOJO_ABBACCHIO) | JB(GC_JOJO_NARANCIA) | JB(GC_JOJO_GHIACCIO) | JB(GC_JOJO_PROSCIUTTO) | JB(GC_JOJO_TRISH) | JB(GC_JOJO_CIOCCOLATA);
-static const uint64_t SET_P6 = JB(GC_JOJO_JOLYNE) | JB(GC_JOJO_PUCCI) | JB(GC_JOJO_WEATHER) | JB(GC_JOJO_HERMES) | JB(GC_JOJO_FF) | JB(GC_JOJO_NARCISO) | JB(GC_JOJO_JOHNGALLI);
-static const uint64_t SET_P7 = JB(GC_JOJO_VALENTINE) | JB(GC_JOJO_GYRO) | JB(GC_JOJO_JOHNNY) | JB(GC_JOJO_SANDMAN) | JB(GC_JOJO_DIEGO) | JB(GC_JOJO_MOUNTAINTIM) |
-                               JB(GC_JOJO_BLACKMORE) | JB(GC_JOJO_RINGO);
+static const int16_t SET_P2[] = {PILLAR_MEMBERS, GC_JOJO_JOSEPH, GC_JOJO_STROHEIM, GC_JOJO_CAESAR, GC_JOJO_LISALISA, -1};
+static const int16_t SET_P3[] = {GC_JOJO_JOTARO, GC_JOJO_DIO, GC_JOJO_POLNAREFF, GC_JOJO_KAKYOIN, GC_JOJO_AVDOL, GC_JOJO_VANILLAICE, GC_JOJO_HOLHORSE, GC_JOJO_IGGY, GC_JOJO_OINGO, GC_JOJO_PETSHOP, GC_JOJO_MARIAH, GC_JOJO_OLDJOSEPH, -1};
+static const int16_t SET_P4[] = {GC_JOJO_KOICHI, GC_JOJO_KIRA, GC_JOJO_JOSUKE, GC_JOJO_ROHAN, GC_JOJO_SHIGECHI, GC_JOJO_OKUYASU, GC_JOJO_AKIRA, -1};
+static const int16_t SET_P5[] = {GC_JOJO_DIAVOLO, GC_JOJO_MISTA, GC_JOJO_RISOTTO, GC_JOJO_GIORNO, GC_JOJO_BRUNO, GC_JOJO_ABBACCHIO, GC_JOJO_NARANCIA, GC_JOJO_GHIACCIO, GC_JOJO_PROSCIUTTO, GC_JOJO_TRISH, GC_JOJO_CIOCCOLATA, -1};
+static const int16_t SET_P6[] = {GC_JOJO_JOLYNE, GC_JOJO_PUCCI, GC_JOJO_WEATHER, GC_JOJO_HERMES, GC_JOJO_FF, GC_JOJO_NARCISO, GC_JOJO_JOHNGALLI, GC_JOJO_KENZOU, GC_JOJO_SPORTSMAXX, -1};
+static const int16_t SET_P7[] = {GC_JOJO_VALENTINE, GC_JOJO_GYRO, GC_JOJO_JOHNNY, GC_JOJO_SANDMAN, GC_JOJO_DIEGO, GC_JOJO_MOUNTAINTIM, GC_JOJO_BLACKMORE, GC_JOJO_RINGO, GC_JOJO_STEVENLUCY, -1};
 /* JoJolion: Tooru is a challenger; Jobin and D'Arby are encounters, so they are one extra member each of their Part's set (see set_progress). */
-static const uint64_t SET_P8 = JB(GC_JOJO_TOORU) | JB(GC_JOJO_GAPPY);
+static const int16_t SET_P8[] = {GC_JOJO_TOORU, GC_JOJO_GAPPY, GC_JOJO_TAMAKIDAMO, GC_JOJO_JOSHU, GC_JOJO_NORISUKE, -1};
 /* Phantom Blood (lorenzo 2026-11-29) */
-static const uint64_t SET_P1 = JB(GC_JOJO_JONATHAN) | JB(GC_JOJO_SPEEDWAGON) | JB(GC_JOJO_TARKUS) | JB(GC_JOJO_ZEPPELI);
+static const int16_t SET_P1[] = {GC_JOJO_JONATHAN, GC_JOJO_SPEEDWAGON, GC_JOJO_TARKUS, GC_JOJO_ZEPPELI, -1};
 /* The JoJoLands (lorenzo 2026-11-30) */
-static const uint64_t SET_P9 = JB(GC_JOJO_JODIO) | JB(GC_JOJO_HOWLER);
+static const int16_t SET_P9[] = {GC_JOJO_JODIO, GC_JOJO_HOWLER, GC_JOJO_DRAGONA, -1};
+
+static jmask set_mask(const int16_t *l)
+{
+    jmask m = {{0, 0}};
+    for (; *l >= 0; l++) m.w[*l >> 6] |= 1ull << (*l & 63);
+    return m;
+}
 
 /* ---- the list: by Part, a title above each (lorenzo, 2026-11-23) ---- */
 
@@ -352,7 +397,7 @@ int gc_achv_character(int id)
 
 uint64_t gc_achv_members(int id)
 {
-    return id == 17 ? SET_PILLAR : 0;
+    return id == 17 ? set_mask(SET_PILLAR).w[0] : 0;   /* the Pillar Men are all below 64 */
 }
 
 typedef char gc_section_groups_follow_each_other[GC_SECTION_FOOTBALL - GC_SECTION_RUNS == GC_ACHV_GROUP_FOOTBALL - GC_ACHV_GROUP_RUNS ? 1 : -1];
@@ -381,7 +426,9 @@ static void put(int *n, bool *placed, int id, int section)
 static void build_order(void)
 {
     /* DIO Over Heaven is listed with Part 3 (the DIO of that Part) but is no member of its set */
-    const uint64_t members[GC_SECTION_PART9 + 1] = {SET_P1, SET_P2, SET_P3 | JB(GC_JOJO_DIO_HEAVEN), SET_P4, SET_P5, SET_P6, SET_P7, SET_P8, SET_P9};
+    jmask members[GC_SECTION_PART9 + 1] = {set_mask(SET_P1), set_mask(SET_P2), set_mask(SET_P3), set_mask(SET_P4), set_mask(SET_P5), set_mask(SET_P6),
+                                           set_mask(SET_P7), set_mask(SET_P8), set_mask(SET_P9)};
+    members[GC_SECTION_PART3].w[GC_JOJO_DIO_HEAVEN >> 6] |= 1ull << (GC_JOJO_DIO_HEAVEN & 63);
     static const int16_t extras[GC_SECTION_PART9 + 1][2] = {{-1, -1}, {-1, -1}, {GC_ACHV_DARBY, GC_ACHV_DARBY_REMATCH}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1},
                                                             {GC_ACHV_JOBIN, GC_ACHV_JOBIN_PUNISH}, {-1, -1}};
     static const int16_t sets[GC_SECTION_PART9 + 1][2] = {{GC_ACHV_PHANTOM_BLOOD, -1}, {17, 18}, {19, -1}, {20, -1}, {21, -1}, {22, -1}, {23, -1}, {GC_ACHV_JOJOLION, -1}, {GC_ACHV_JOJOLANDS, -1}};
@@ -389,7 +436,7 @@ static void build_order(void)
     int n = 0;
     for (int part = GC_SECTION_PART1; part <= GC_SECTION_PART9; part++) {
         for (int j = 0; j < GC_JOJO_COUNT; j++) {
-            if (!(members[part] >> j & 1)) continue;
+            if (!jm_has(members[part], j)) continue;
             put(&n, placed, gc_achv_jojo_id(j), part);
             put(&n, placed, gc_achv_flawless_id(j), part);
         }
@@ -494,18 +541,21 @@ static int popcount64(uint64_t v)
     for (; v; v &= v - 1) n++;
     return n;
 }
+static uint32_t jm_count(jmask m) { return (uint32_t)(popcount64(m.w[0]) + popcount64(m.w[1])); }
+static jmask jm_and(jmask a, jmask b) { return (jmask){{a.w[0] & b.w[0], a.w[1] & b.w[1]}}; }
+/* how many of a set's members are in mask m, and how many members it has */
+static uint32_t in_set(jmask m, const int16_t *set) { return jm_count(jm_and(m, set_mask(set))); }
+static uint32_t set_size(const int16_t *set) { return jm_count(set_mask(set)); }
 
 void gc_achv_jojo_won(gc_system *sys, int jojo, uint32_t run_tag, bool clean)
 {
     if (!sys || jojo < 0 || jojo >= GC_JOJO_COUNT) return;
     gc_achv_progress *a = &sys->achv;
-    if (jojo < 32) a->jojo_beaten |= 1u << jojo;
-    else a->jojo_beaten_hi |= 1u << (jojo - 32);
+    set_bit(&a->jojo_beaten, &a->jojo_beaten_hi, a->jojo_beaten_x, jojo);
     if (a->jojo_battles < UINT32_MAX) a->jojo_battles++;
     if (clean) {
         if (a->jojo_clean < UINT32_MAX) a->jojo_clean++;
-        if (jojo < 32) a->jojo_clean_mask |= 1u << jojo;
-        else a->jojo_clean_mask_hi |= 1u << (jojo - 32);
+        set_bit(&a->jojo_clean_mask, &a->jojo_clean_mask_hi, a->jojo_clean_mask_x, jojo);
     }
     if (a->run_tag != run_tag || a->run_jojo == 0) {
         a->run_tag = run_tag;
@@ -628,23 +678,23 @@ bool gc_achv_progress_of(const gc_system *sys, int id, uint32_t *have, uint32_t 
 {
     if (!sys || id < 0 || id >= GC_ACHV_COUNT) return false;
     const gc_achv_progress *a = &sys->achv;
-    const uint64_t jb = beaten_mask(a);
+    const jmask jb = beaten_mask(a);
     uint32_t h, n;
     switch (id) {
-    case 17: h = (uint32_t)popcount64(jb & SET_PILLAR); n = 3; break;
-    case 18: h = (uint32_t)popcount64(jb & SET_P2); n = (uint32_t)popcount64(SET_P2); break;
-    case 19: h = (uint32_t)popcount64(jb & SET_P3) + darby_beaten(a); n = (uint32_t)popcount64(SET_P3) + 1; break;   /* D'Arby is one more member (the eleventh since Pet Shop) */
-    case 20: h = (uint32_t)popcount64(jb & SET_P4); n = (uint32_t)popcount64(SET_P4); break;
-    case 21: h = (uint32_t)popcount64(jb & SET_P5); n = (uint32_t)popcount64(SET_P5); break;
-    case 22: h = (uint32_t)popcount64(jb & SET_P6); n = (uint32_t)popcount64(SET_P6); break;
-    case 23: h = (uint32_t)popcount64(jb & SET_P7); n = (uint32_t)popcount64(SET_P7); break;
-    case GC_ACHV_PHANTOM_BLOOD: h = (uint32_t)popcount64(jb & SET_P1); n = (uint32_t)popcount64(SET_P1); break;
-    case GC_ACHV_JOJOLANDS: h = (uint32_t)popcount64(jb & SET_P9); n = (uint32_t)popcount64(SET_P9); break;
-    case GC_ACHV_JOJOLION: h = (uint32_t)popcount64(jb & SET_P8) + jobin_beaten(a); n = (uint32_t)popcount64(SET_P8) + 1; break;   /* Jobin is the second */
-    case 24: h = (uint32_t)popcount64(jb); n = 5; break;
-    case 25: h = (uint32_t)popcount64(jb); n = 10; break;
-    case GC_ACHV_TWENTY_FACES: h = (uint32_t)popcount64(jb); n = 20; break;
-    case 26: h = (uint32_t)popcount64(jb); n = GC_JOJO_COUNT; break;
+    case 17: h = in_set(jb, SET_PILLAR); n = 3; break;
+    case 18: h = in_set(jb, SET_P2); n = set_size(SET_P2); break;
+    case 19: h = in_set(jb, SET_P3) + darby_beaten(a); n = set_size(SET_P3) + 1; break;   /* D'Arby is one more member (the eleventh since Pet Shop) */
+    case 20: h = in_set(jb, SET_P4); n = set_size(SET_P4); break;
+    case 21: h = in_set(jb, SET_P5); n = set_size(SET_P5); break;
+    case 22: h = in_set(jb, SET_P6); n = set_size(SET_P6); break;
+    case 23: h = in_set(jb, SET_P7); n = set_size(SET_P7); break;
+    case GC_ACHV_PHANTOM_BLOOD: h = in_set(jb, SET_P1); n = set_size(SET_P1); break;
+    case GC_ACHV_JOJOLANDS: h = in_set(jb, SET_P9); n = set_size(SET_P9); break;
+    case GC_ACHV_JOJOLION: h = in_set(jb, SET_P8) + jobin_beaten(a); n = set_size(SET_P8) + 1; break;   /* Jobin is the second */
+    case 24: h = jm_count(jb); n = 5; break;
+    case 25: h = jm_count(jb); n = 10; break;
+    case GC_ACHV_TWENTY_FACES: h = jm_count(jb); n = 20; break;
+    case 26: h = jm_count(jb); n = GC_JOJO_COUNT; break;
     case 27: h = a->best_run_jojo; n = 3; break;
     case 28: h = a->jojo_battles; n = 100; break;
     case 30: h = sys->stats.classic_wins; n = 1; break;
@@ -739,9 +789,9 @@ static bool met(const gc_system *sys, int id)
 {
     const gc_achv_progress *a = &sys->achv;
     const int jojo = jojo_of_id(id);
-    if (jojo >= 0) return (beaten_mask(a) >> jojo & 1ull) != 0;
+    if (jojo >= 0) return jm_has(beaten_mask(a), jojo);
     const int flawless = flawless_of_id(id);
-    if (flawless >= 0) return (clean_mask(a) >> flawless & 1ull) != 0;
+    if (flawless >= 0) return jm_has(clean_mask(a), flawless);
     if (id == 29) return a->jojo_clean > 0;
     if (id == 65) return (a->hatch_feats & GC_HATCH_EPIC) != 0;
     if (id == 66) return (a->hatch_feats & GC_HATCH_LEGENDARY) != 0;

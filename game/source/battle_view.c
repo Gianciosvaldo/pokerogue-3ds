@@ -842,6 +842,15 @@ static void field_zoom(bool on) {
 
 /* Trainer starts at (-72,80) and slides +300 with the enemy platform. Paired
  * trainers use the native -4/+28 offsets; double-only art is one sprite. */
+/* How many px lower a JoJo sprite a few px taller than 99 is drawn, its feet that much into the platform (lorenzo 2026-12-06: he had already trimmed
+ * these; not a rule for every tall sprite: Kars's hair is cut by the screen on purpose and Gyro is 104 tall as drawn). 0 for everyone else. */
+int jojo_sprite_sink(const char* id) {
+  static const struct { const char* id; int px; } SINK[] = {{"dragona", 4}, {"joshu", 6}, {"norisuke", 6}};
+  for (size_t i = 0; i < sizeof SINK / sizeof SINK[0]; i++)
+    if (!strcmp(id, SINK[i].id)) return SINK[i].px;
+  return 0;
+}
+
 static void draw_trainers(void) {
   if (!B.trainer_visible) return;
   bool pair=B.setup.trainer_keys[1][0]!=0;
@@ -865,8 +874,9 @@ static void draw_trainers(void) {
        * 83 px above the feet and doubled every fifth row and column of the art. The feet go where the zoom puts them, so he still stands
        * on the platform; at 1:1 a sprite up to 99 px tall fits under the top of the screen (field y -30). */
       const float z=field_zoom_cur;
+      const float sink=(float)jojo_sprite_sink(B.setup.trainer_keys[k]+22);
       if (z!=1) rr_set_zoom(1,160,132);
-      rr_draw(frame,160+(x-160)*z,132+(y-132)*z,&o);
+      rr_draw(frame,160+(x-160)*z,132+(y-132)*z+sink,&o);
       if (z!=1) rr_set_zoom(z,160,132);
       continue;
     }

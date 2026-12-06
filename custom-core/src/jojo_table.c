@@ -28,8 +28,8 @@ const cc_jojo_char cc_jojo_chars[] = {
         {760, 0, 0, 1, 0, {38, 359, 14, 409}, 3, {{"ATTACK_TYPE_BOOSTER", 0, 1}, {"SHELL_BELL", -1, 1}, {"LEFTOVERS", -1, 1}}, 0, 0, 0}, /* Bewear; Double-Edge, Hammer Arm, Swords Dance, Drain Punch */
     }, 0, {0}, 0, 0, NULL},
     {"diavolo", "Diavolo", "No one can escape the fate that was chosen for them.", 4 /* Metropolis */, -1, 6, {
-        {483, 0, 0, 0, 0, {459, 430, 414, 396}, 1, {{"ATTACK_TYPE_BOOSTER", 15, 1}}, 0, 0, 0}, /* Dialga; Roar of Time, Flash Cannon, Earth Power, Aura Sphere */
-        {484, 0, 0, 0, 0, {460, 56, 126, 414}, 1, {{"ATTACK_TYPE_BOOSTER", 10, 1}}, 0, 0, 0}, /* Palkia; Spacial Rend, Hydro Pump, Fire Blast, Earth Power */
+        {983, 0, 0, 0, 0, {869, 389, 442, 14}, 1, {{"ATTACK_TYPE_BOOSTER", 15, 1}}, 0, 0, 0}, /* Kingambit (lorenzo 2026-12-06, was Dialga; items kept); Kowtow Cleave, Sucker Punch, Iron Head, Swords Dance */
+        {487, 1, 0, 0, 0, {467, 434, 414, 261}, 1, {{"ATTACK_TYPE_BOOSTER", 10, 1}}, 0, 0, 0}, /* Giratina (origin) (lorenzo 2026-12-06, was Palkia; items kept); Shadow Force, Draco Meteor, Earth Power, Will-O-Wisp */
         {981, 0, 0, 1, 1, {888, 304, 94, 417}, 3, {{"ATTACK_TYPE_BOOSTER", 0, 1}, {"ATTACK_TYPE_BOOSTER", 13, 1}, {"MULTI_LENS", -1, 1}}, 0, 0, 0}, /* Farigiraf; Twin Beam, Hyper Voice, Psychic, Nasty Plot */
         {178, 0, 0, 0, 0, {248, 94, 355, 100}, 3, {{"ATTACK_TYPE_BOOSTER", 13, 1}, {"ATTACK_TYPE_BOOSTER", 2, 1}, {"LEFTOVERS", -1, 1}}, 0, 0, 0}, /* Xatu; Future Sight, Psychic, Roost, Teleport */
         {877, 0, 0, 0, 0, {783, 182, 575, 269}, 3, {{"ATTACK_TYPE_BOOSTER", 12, 1}, {"ATTACK_TYPE_BOOSTER", 16, 1}, {"FOCUS_BAND", -1, 1}}, 0, 0, 0}, /* Morpeko (full-belly); Aura Wheel, Protect, Parting Shot, Taunt */
@@ -51,7 +51,7 @@ const cc_jojo_char cc_jojo_chars[] = {
         {292, 0, 0, 0, 0, {809, 404, 261, 425}, 2, {{"ATTACK_TYPE_BOOSTER", 7, 1}, {"BERRY", 1, 1}}, 0, 0, 0}, /* Shedinja; Poltergeist, X-Scissor, Will-O-Wisp, Shadow Sneak */
         {493, 17, 0, 1, 0, {449, 105, 347, 414}, 1, {{"ATTACK_TYPE_BOOSTER", 0, 1}}, 0, 0, 0}, /* Arceus (fairy); Judgment, Recover, Calm Mind, Earth Power */
     }, 0, {0}, 0, 0, NULL},
-    {"jolyne", "Jolyne Cujoh", "Gimme a break...", 7 /* Swamp */, -1, 6, {
+    {"jolyne", "Jolyne Cujoh", "Gimme a break...", 6 /* Sea */, -1, 6, {
         {918, 0, 0, 1, 0, {852, 564, 369, 884}, 3, {{"ATTACK_TYPE_BOOSTER", 6, 1}, {"FOCUS_BAND", -1, 1}, {"LEFTOVERS", -1, 1}}, 0, 0, 0}, /* Spidops; Silk Trap, Sticky Web, U-turn, Pounce */
         {465, 0, 0, 0, 0, {438, 282, 79, 73}, 2, {{"ATTACK_TYPE_BOOSTER", 11, 1}, {"LEFTOVERS", -1, 1}}, 0, 0, 0}, /* Tangrowth; Power Whip, Knock Off, Sleep Powder, Leech Seed */
         {675, 0, 0, 0, 0, {370, 282, 418, 575}, 2, {{"ATTACK_TYPE_BOOSTER", 1, 1}, {"ATTACK_TYPE_BOOSTER", 16, 1}}, 0, 0, 0}, /* Pangoro; Close Combat, Knock Off, Bullet Punch, Parting Shot */
@@ -72,7 +72,7 @@ const cc_jojo_char cc_jojo_chars[] = {
         {964, 0, 0, 0, 0, {857, 834, 370, 812}, 3, {{"ATTACK_TYPE_BOOSTER", 10, 1}, {"ATTACK_TYPE_BOOSTER", 1, 1}, {"SHELL_BELL", -1, 1}}, 0, 0, 0}, /* Palafin (zero); Jet Punch, Wave Crash, Close Combat, Flip Turn */
         {376, 1, 0, 0, 0, {309, 428, 418, 89}, 2, {{"ATTACK_TYPE_BOOSTER", 8, 1}, {"QUICK_CLAW", -1, 1}}, 0, 0, 0}, /* Metagross (mega); Meteor Mash, Zen Headbutt, Bullet Punch, Earthquake */
         {892, 1, 0, 0, 0, {818, 370, 453, 369}, 3, {{"ATTACK_TYPE_BOOSTER", 10, 1}, {"MULTI_LENS", -1, 1}, {"ATTACK_TYPE_BOOSTER", 1, 1}}, 0, 0, 0}, /* Urshifu (rapid-strike); Surging Strikes, Close Combat, Aqua Jet, U-turn */
-        {212, 1, 0, 0, 0, {418, 14, 369, 370}, 1, {{"ATTACK_TYPE_BOOSTER", 8, 1}}, 0, 0, 0}, /* Scizor (mega); Bullet Punch, Swords Dance, U-turn, Close Combat */
+        {121, 1, 0, 0, 0, {56, 94, 58, 105}, 1, {{"ATTACK_TYPE_BOOSTER", 8, 1}}, 0, 0, 0}, /* Starmie (mega) (lorenzo 2026-12-06, was Mega Scizor; items kept); Hydro Pump, Psychic, Ice Beam, Recover */
         {395, 0, 0, 0, 0, {56, 430, 58, 355}, 3, {{"ATTACK_TYPE_BOOSTER", 10, 1}, {"ATTACK_TYPE_BOOSTER", 8, 1}, {"LEFTOVERS", -1, 1}}, 0, 0, 0}, /* Empoleon; Hydro Pump, Flash Cannon, Ice Beam, Roost */
     }, 0, {0}, 0, 0, NULL},
     {"dio", "DIO", "You thought your first kiss would be JoJo, but it was I, DIO!", 19 /* Graveyard */, CC_JOJO_PASSIVE_THE_WORLD, 6, {
@@ -80,7 +80,7 @@ const cc_jojo_char cc_jojo_chars[] = {
         {534, 0, 0, 0, 0, {409, 183, 282, 263}, 2, {{"FLAME_ORB", -1, 1}, {"ATTACK_TYPE_BOOSTER", 1, 1}}, 0, 0, 0}, /* Conkeldurr; Drain Punch, Mach Punch, Knock Off, Facade */
         {169, 0, 0, 1, 1, {413, 440, 355, 369}, 2, {{"ATTACK_TYPE_BOOSTER", 2, 1}, {"ATTACK_TYPE_BOOSTER", 3, 1}}, 0, 0, 0}, /* Crobat; Brave Bird, Cross Poison, Roost, U-turn */
         {983, 0, 0, 1, 0, {869, 389, 442, 14}, 3, {{"ATTACK_TYPE_BOOSTER", 16, 1}, {"ATTACK_TYPE_BOOSTER", 8, 1}, {"LEFTOVERS", -1, 1}}, 0, 0, 0}, /* Kingambit; Kowtow Cleave, Sucker Punch, Iron Head, Swords Dance */
-        {478, 1, 0, 0, 0, {58, 247, 191, 194}, 2, {{"ATTACK_TYPE_BOOSTER", 14, 1}, {"ATTACK_TYPE_BOOSTER", 7, 1}}, 0, 0, 0}, /* Froslass (mega); Ice Beam, Shadow Ball, Spikes, Destiny Bond */
+        {483, 0, 0, 0, 0, {459, 430, 434, 414}, 2, {{"ATTACK_TYPE_BOOSTER", 14, 1}, {"ATTACK_TYPE_BOOSTER", 7, 1}}, 0, 0, 0}, /* Dialga (lorenzo 2026-12-06, was Mega Froslass; items kept); Roar of Time, Flash Cannon, Draco Meteor, Earth Power */
         {491, 0, 0, 0, 0, {464, 399, 417, 188}, 3, {{"ATTACK_TYPE_BOOSTER", 16, 1}, {"WIDE_LENS", -1, 1}, {"LEFTOVERS", -1, 1}}, 0, 0, 0}, /* Darkrai; Dark Void, Dark Pulse, Nasty Plot, Sludge Bomb */
     }, 0, {0}, 0, 0, NULL},
     {"koichi", "Koichi Hirose", "OK, master! Let's kill da ho! Beeetch!", 1 /* Plains */, -1, 5, {   /* nerfed (lorenzo 2026-11-22): Arcanine gone, only Riolu's Eviolite left */
@@ -149,11 +149,12 @@ const cc_jojo_char cc_jojo_chars[] = {
         {700, 0, 0, 0, 0, {304, 585, 595, 98}, 0, {{0}}, 0, 0, 0}, /* Sylveon; Hyper Voice, Moonblast, Mystical Fire, Quick Attack */
         {448, 0, 0, 1, 2, {396, 370, 418, 245}, 1, {{"ATTACK_TYPE_BOOSTER", 1, 1}}, 0, 0, 0}, /* Lucario; Aura Sphere, Close Combat, Bullet Punch, Extreme Speed */
     }, 0, {0}, 0, 0, NULL},
-    {"kakyoin", "Noriaki Kakyoin", "Rororerorerorerorerorero", 29 /* Temple */, -1, 4, {
+    {"kakyoin", "Noriaki Kakyoin", "Rororerorerorerorerorero", 29 /* Temple */, -1, 5, {
         {254, 1, 0, 0, 0, {437, 406, 411, 202}, 1, {{"ATTACK_TYPE_BOOSTER", 11, 1}}, 0, 0, 0}, /* Sceptile (mega); Leaf Storm, Dragon Pulse, Focus Blast, Giga Drain */
-        {73, 0, 0, 0, 0, {503, 188, 282, 390}, 0, {{0}}, 0, 0, 0}, /* Tentacruel; Scald, Sludge Bomb, Knock Off, Toxic Spikes */
+        {302, 1, 0, 1, 0, {421, 492, 261, 105}, 0, {{0}}, 0, 0, 0}, /* Sableye (mega, shiny tier 1) (lorenzo 2026-12-06, was Tentacruel); Shadow Claw, Foul Play, Will-O-Wisp, Recover */
         {724, 0, 0, 0, 0, {662, 348, 389, 369}, 0, {{0}}, 0, 0, 0}, /* Decidueye; Spirit Shackle, Leaf Blade, Sucker Punch, U-turn */
         {429, 0, 0, 1, 1, {247, 595, 417, 220}, 1, {{"ATTACK_TYPE_BOOSTER", 7, 1}}, 0, 0, 0}, /* Mismagius; Shadow Ball, Mystical Fire, Nasty Plot, Pain Split */
+        {420, 0, 0, 0, 0, {345, 73, 241, 74}, 0, {{0}}, 0, 0, 0}, /* Cherubi (lorenzo 2026-12-06, no item); Magical Leaf, Leech Seed, Sunny Day, Growth */
     }, 0, {0}, 0, 0, NULL},
     {"avdol", "Muhammad Avdol", "I truly did plan to send you to the hospital", 18 /* Volcano */, -1, 4, {
         {257, 0, 0, 0, 0, {394, 370, 182, 14}, 2, {{"ATTACK_TYPE_BOOSTER", 9, 1}, {"ATTACK_TYPE_BOOSTER", 1, 1}}, 0, 0, 0}, /* Blaziken; Flare Blitz, Close Combat, Protect, Swords Dance */
@@ -161,11 +162,12 @@ const cc_jojo_char cc_jojo_chars[] = {
         {663, 0, 0, 0, 0, {413, 394, 355, 369}, 3, {{"ATTACK_TYPE_BOOSTER", 2, 1}, {"ATTACK_TYPE_BOOSTER", 9, 1}, {"SHELL_BELL", -1, 1}}, 0, 0, 0}, /* Talonflame; Brave Bird, Flare Blitz, Roost, U-turn */
         {178, 0, 0, 0, 0, {94, 403, 355, 100}, 3, {{"ATTACK_TYPE_BOOSTER", 13, 1}, {"ATTACK_TYPE_BOOSTER", 2, 1}, {"LEFTOVERS", -1, 1}}, 0, 0, 0}, /* Xatu; Psychic, Air Slash, Roost, Teleport */
     }, 0, {0}, 0, 0, NULL},
-    {"vanillaice", "Vanilla Ice", "Into the void of absolute dark! Cream, devour them!", 24 /* Abyss */, -1, 4, {
+    {"vanillaice", "Vanilla Ice", "Into the void of absolute dark! Cream, devour them!", 24 /* Abyss */, -1, 5, {
         {799, 0, 0, 0, 0, {242, 407, 484, 282}, 2, {{"LEFTOVERS", -1, 1}, {"SHELL_BELL", -1, 1}}, 0, 0, 0}, /* Guzzlord; Crunch, Dragon Rush, Heavy Slam, Knock Off */
         {362, 0, 0, 0, 0, {38, 89, 242, 153}, 2, {{"ATTACK_TYPE_BOOSTER", 0, 1}, {"ATTACK_TYPE_BOOSTER", 5, 1}}, 0, 0, 0}, /* Glalie; Double-Edge, Earthquake, Crunch, Explosion */
         {442, 0, 0, 1, 0, {389, 506, 261, 492}, 0, {{0}}, 0, 0, 0}, /* Spiritomb; Sucker Punch, Hex, Will-O-Wisp, Foul Play */
         {635, 0, 0, 0, 0, {399, 434, 126, 369}, 2, {{"ATTACK_TYPE_BOOSTER", 16, 1}, {"ATTACK_TYPE_BOOSTER", 15, 1}}, 0, 0, 0}, /* Hydreigon; Dark Pulse, Draco Meteor, Fire Blast, U-turn */
+        {94, 2, 0, 0, 0, {247, 188, 411, 417}, 0, {{0}}, 0, 0, 0}, /* Gengar (gigantamax) (lorenzo 2026-12-06, no item); Shadow Ball, Sludge Bomb, Focus Blast, Nasty Plot */
     }, 0, {0}, 0, 0, NULL},
     {"holhorse", "Hol Horse", "I'm strictly a 'Number Two' guy, but I never miss my mark!", 23 /* Wasteland */, -1, 3, {
         {818, 0, 0, 0, 0, {745, 58, 369, 403}, 2, {{"ATTACK_TYPE_BOOSTER", 10, 1}, {"SCOPE_LENS", -1, 1}}, 0, 0, 0}, /* Inteleon; Snipe Shot, Ice Beam, U-turn, Air Slash */
@@ -180,7 +182,7 @@ const cc_jojo_char cc_jojo_chars[] = {
     }, 0, {0}, 0, 0, NULL},
     {"narancia", "Narancia Ghirga", "Aerosmith! Volare Via!", 21 /* Factory */, -1, 4, {
         {886, 0, 0, 0, 0, {751, 566, 369, 389}, 2, {{"ATTACK_TYPE_BOOSTER", 15, 1}, {"ATTACK_TYPE_BOOSTER", 7, 1}}, 0, 0, 0}, /* Drakloak; Dragon Darts, Phantom Force, U-turn, Sucker Punch */
-        {381, 1, 0, 0, 0, {94, 406, 396, 355}, 2, {{"ATTACK_TYPE_BOOSTER", 13, 1}, {"ATTACK_TYPE_BOOSTER", 15, 1}}, 0, 0, 0}, /* Latios (mega); Psychic, Dragon Pulse, Aura Sphere, Roost */
+        {380, 0, 0, 0, 0, {296, 406, 396, 355}, 2, {{"ATTACK_TYPE_BOOSTER", 13, 1}, {"ATTACK_TYPE_BOOSTER", 15, 1}}, 0, 0, 0}, /* Latias (lorenzo 2026-12-06, was Mega Latios); Mist Ball, Dragon Pulse, Aura Sphere, Roost */
         {715, 0, 0, 0, 0, {586, 434, 542, 369}, 2, {{"ATTACK_TYPE_BOOSTER", 0, 1}, {"ATTACK_TYPE_BOOSTER", 15, 1}}, 0, 0, 0}, /* Noivern; Boomburst, Draco Meteor, Hurricane, U-turn */
         {227, 0, 0, 0, 0, {413, 355, 191, 18}, 3, {{"ATTACK_TYPE_BOOSTER", 2, 1}, {"ATTACK_TYPE_BOOSTER", 8, 1}, {"LEFTOVERS", -1, 1}}, 0, 0, 0}, /* Skarmory; Brave Bird, Roost, Spikes, Whirlwind */
     }, 0, {0}, 0, 0, NULL},
@@ -221,10 +223,11 @@ const cc_jojo_char cc_jojo_chars[] = {
         {445, 0, 0, 0, 0, {89, 200, 14, 444}, 1, {{"ATTACK_TYPE_BOOSTER", 4, 1}}, 0, 0, 0}, /* Garchomp; Earthquake, Outrage, Swords Dance, Stone Edge */
         {483, 0, 0, 0, 0, {459, 430, 414, 396}, 0, {{0}}, 0, 0, 0}, /* Dialga; Roar of Time, Flash Cannon, Earth Power, Aura Sphere */
     }, 0, {0}, 0, 0, NULL},
-    {"shigechi", "Shigechi", "You won't get nothing from me! Not a single yen!", 26 /* Construction Site */, -1, 3, {
+    {"shigechi", "Shigechi", "You won't get nothing from me! Not a single yen!", 26 /* Construction Site */, -1, 4, {
         {925, 0, 0, 0, 0, {860, 44, 369, 882}, 1, {{"KINGS_ROCK", -1, 1}}, 0, 0, 0}, /* Maushold (four); Population Bomb, Bite, U-turn, Tidy Up */
         {999, 1, 0, 0, 0, {310, 33, 168, 109}, 0, {{0}}, 0, 0, 0}, /* Gimmighoul (roaming); Astonish, Tackle, Thief, Confuse Ray */
         {820, 0, 0, 0, 0, {34, 242, 89, 747}, 2, {{"ATTACK_TYPE_BOOSTER", 0, 1}, {"BERRY", 0, 1}}, 0, 0, 0}, /* Greedent; Body Slam, Crunch, Earthquake, Stuff Cheeks */
+        {102, 0, 0, 1, 0, {94, 202, 79, 73}, 0, {{0}}, 0, 0, 0}, /* Exeggcute (shiny tier 1, lorenzo 2026-12-06, no item); Psychic, Giga Drain, Sleep Powder, Leech Seed */
     }, 0, {0}, 0, 0, NULL},
     {"josuke", "Josuke Higashikata", "What did you just say about my hair?!", 1 /* Plains */, -1, 5, {
         {719, 0, 0, 1, 0, {591, 585, 215, 776}, 1, {{"LEFTOVERS", -1, 1}}, 0, 0, 0}, /* Diancie; Diamond Storm, Moonblast, Heal Bell, Body Press */
@@ -307,7 +310,7 @@ const cc_jojo_char cc_jojo_chars[] = {
         {862, 0, 0, 0, 0, {792, 282, 263, 575}, 1, {{"SOUL_DEW", -1, 1}}, 4, 0, 0}, /* Obstagoon (Reckless); Obstruct, Knock Off, Facade, Parting Shot, Adamant */
         {18, 0, 0, 0, 0, {403, 257, 369, 98}, 1, {{"ATTACK_TYPE_BOOSTER", 2, 1}}, 0, 0, 0}, /* Pidgeot (Keen Eye); Air Slash, Heat Wave, U-turn, Quick Attack */
     }, 0, {0}, 0, 0, NULL},
-    {"ff", "F.F.", "Hey, you! Don't you even think about going near my water!", 6 /* Sea */, -1, 4, {
+    {"ff", "F.F.", "Hey, you! Don't you even think about going near my water!", 7 /* Swamp */, -1, 4, {
         {746, 0, 0, 0, 0, {56, 58, 812, 392}, 1, {{"LEFTOVERS", -1, 1}}, 0, 0, 0}, /* Wishiwashi (Schooling); Hydro Pump, Ice Beam, Flip Turn, Aqua Ring */
         {442, 0, 0, 0, 0, {247, 399, 389, 220}, 0, {{0}}, 0, 0, 0}, /* Spiritomb (Pressure); Shadow Ball, Dark Pulse, Sucker Punch, Pain Split */
         {693, 0, 0, 0, 0, {352, 396, 399, 406}, 1, {{"MULTI_LENS", -1, 1}}, 0, 0, 0}, /* Clawitzer (Mega Launcher); Water Pulse, Aura Sphere, Dark Pulse, Dragon Pulse */
@@ -428,6 +431,62 @@ const cc_jojo_char cc_jojo_chars[] = {
         {398, 1, 0, 0, 0, {413, 370, 38, 369}, 1, {{"ATTACK_TYPE_BOOSTER", 2, 2}}, 0, 0, 0},   /* Staraptor (mega) (Contrary), Sharp Beak x2; Brave Bird, Close Combat, Double-Edge, U-turn */
         {823, 1, 0, 0, 0, {413, 442, 776, 355}, 1, {{"ATTACK_TYPE_BOOSTER", 8, 2}}, 0, 0, 0},   /* Corviknight (gigantamax) (Mirror Armor), Metal Coat x2; Brave Bird, Iron Head, Body Press, Roost */
         {144, 0, 0, 1, 1, {59, 573, 542, 355}, 2, {{"ATTACK_TYPE_BOOSTER", 14, 2}, {"LEFTOVERS", -1, 1}}, 0, 1, 117},   /* Articuno (Pressure), shiny tier 2, ace (sent last), 1 shield, passive Snow Warning, Never-Melt Ice x2, Leftovers; Blizzard, Freeze-Dry, Hurricane, Roost */
+    }, 0, {0}, 0, 0, NULL},
+    /* the eighth batch (lorenzo 2026-12-06): Tamaki Damo, Dragona, Joshu, Norisuke, Mariah, Kenzou, Steven & Lucy (a double), Sports Maxx, Old Joseph */
+    {"tamakidamo", "Tamaki Damo", "Do not underestimate me.", 10 /* Seabed */, -1, 4, {
+        {563, 0, 0, 1, 2, {247, 776, 334, 261}, 2, {{"LEFTOVERS", -1, 1}, {"ATTACK_TYPE_BOOSTER", 7, 1}}, 0, 0, 0},   /* Cofagrigus (Mummy), shiny tier 3, Leftovers, Spell Tag; Shadow Ball, Body Press, Iron Defense, Will-O-Wisp */
+        {73, 0, 1, 1, 0, {503, 482, 58, 151}, 2, {{"ATTACK_TYPE_BOOSTER", 10, 1}, {"BERRY", 0, 1}}, 0, 0, 0},   /* Tentacruel (Liquid Ooze), shiny tier 1, Mystic Water, Sitrus Berry; Scald, Sludge Wave, Ice Beam, Acid Armor */
+        {2089, 0, 0, 0, 0, {398, 282, 409, 425}, 1, {{"BERRY", 1, 1}}, 0, 0, 0},   /* Alola Muk (Poison Touch), Lum Berry; Poison Jab, Knock Off, Drain Punch, Shadow Sneak */
+        {687, 0, 0, 0, 0, {276, 282, 427, 576}, 1, {{"BERRY", 0, 1}}, 0, 0, 0},   /* Malamar (Contrary), Sitrus Berry; Superpower, Knock Off, Psycho Cut, Topsy-Turvy */
+    }, 0, {0}, 0, 0, NULL},
+    {"dragona", "Dragona Joestar", "We came to this island to make money.", 40 /* Island */, -1, 5, {
+        {870, 0, 2, 0, 0, {748, 370, 442, 660}, 3, {{"ATTACK_TYPE_BOOSTER", 1, 1}, {"WHITE_HERB", -1, 1}, {"LEFTOVERS", -1, 1}}, 0, 0, 0},   /* Falinks (Defiant), Black Belt, White Herb, Leftovers; No Retreat, Close Combat, Iron Head, First Impression */
+        {428, 1, 0, 0, 0, {252, 370, 8, 369}, 2, {{"ATTACK_TYPE_BOOSTER", 1, 1}, {"SHELL_BELL", -1, 1}}, 0, 0, 0},   /* Lopunny (mega) (Scrappy), Black Belt, Shell Bell; Fake Out, Close Combat, Ice Punch, U-turn */
+        {419, 0, 2, 0, 0, {834, 453, 861, 242}, 1, {{"ATTACK_TYPE_BOOSTER", 10, 1}}, 0, 0, 0},   /* Floatzel (Water Veil), Mystic Water; Wave Crash, Aqua Jet, Ice Spinner, Crunch */
+        {741, 3, 0, 0, 0, {686, 542, 483, 355}, 3, {{"ATTACK_TYPE_BOOSTER", 7, 1}, {"LEFTOVERS", -1, 1}, {"BERRY", 1, 1}}, 0, 0, 0},   /* Oricorio (sensu) (Dancer), Spell Tag, Leftovers, Lum Berry; Revelation Dance, Hurricane, Quiver Dance, Roost */
+        {254, 1, 0, 0, 0, {437, 406, 411, 202}, 3, {{"ATTACK_TYPE_BOOSTER", 11, 1}, {"ATTACK_TYPE_BOOSTER", 15, 1}, {"WIDE_LENS", -1, 1}}, 0, 0, 0},   /* Sceptile (mega) (Lightning Rod), Miracle Seed, Dragon Fang, Wide Lens; Leaf Storm, Dragon Pulse, Focus Blast, Giga Drain */
+    }, 0, {0}, 0, 0, NULL},
+    {"joshu", "Joshu Higashikata", "Yasuho is my woman. She even let me kiss heeer...", 26 /* Construction Site */, -1, 4, {
+        {601, 0, 2, 0, 0, {508, 544, 528, 164}, 2, {{"ATTACK_TYPE_BOOSTER", 8, 1}, {"WIDE_LENS", -1, 1}}, 0, 0, 0},   /* Klinklang (Clear Body), Metal Coat, Wide Lens; Shift Gear, Gear Grind, Wild Charge, Substitute */
+        {34, 0, 2, 0, 0, {414, 482, 58, 85}, 3, {{"ATTACK_TYPE_BOOSTER", 3, 1}, {"ATTACK_TYPE_BOOSTER", 4, 1}, {"SHELL_BELL", -1, 1}}, 0, 0, 0},   /* Nidoking (Sheer Force), Poison Barb, Soft Sand, Shell Bell; Earth Power, Sludge Wave, Ice Beam, Thunderbolt */
+        {860, 0, 0, 0, 0, {252, 793, 583, 86}, 3, {{"GRIP_CLAW", -1, 1}, {"BERRY", 1, 1}, {"EVIOLITE", -1, 1}}, 0, 0, 0},   /* Morgrem (Prankster), Grip Claw, Lum Berry, Eviolite; Fake Out, False Surrender, Play Rough, Thunder Wave */
+        {809, 1, 0, 0, 0, {742, 9, 8, 89}, 1, {{"ATTACK_TYPE_BOOSTER", 8, 1}}, 0, 0, 0},   /* Melmetal (gigantamax) (Iron Fist), Metal Coat; Double Iron Bash, Thunder Punch, Ice Punch, Earthquake */
+    }, 0, {0}, 0, 0, NULL},
+    {"norisuke", "Norisuke Higashikata", "My ability is a long-distance Stand. But I'm not saying anything more... this is private too.", 16 /* Meadow */, -1, 4, {
+        {763, 0, 1, 0, 0, {688, 136, 813, 583}, 2, {{"FOCUS_BAND", -1, 1}, {"BERRY", 0, 1}}, 0, 0, 0},   /* Tsareena (Queenly Majesty), Focus Band, Sitrus Berry; Trop Kick, High Jump Kick, Triple Axel, Play Rough */
+        {869, 0, 2, 0, 0, {605, 595, 151, 105}, 2, {{"ATTACK_TYPE_BOOSTER", 17, 1}, {"BERRY", 1, 1}}, 0, 0, 0},   /* Alcremie (vanilla-cream) (Aroma Veil), Fairy Feather, Lum Berry; Dazzling Gleam, Mystical Fire, Acid Armor, Recover */
+        {842, 1, 0, 0, 0, {787, 406, 776, 105}, 3, {{"ATTACK_TYPE_BOOSTER", 11, 1}, {"LEFTOVERS", -1, 1}, {"BERRY", 0, 1}}, 0, 0, 0},   /* Appletun (gigantamax) (Thick Fat), Miracle Seed, Leftovers, Sitrus Berry; Apple Acid, Dragon Pulse, Body Press, Recover */
+        {718, 2, 0, 0, 0, {614, 200, 245, 489}, 2, {{"ATTACK_TYPE_BOOSTER", 15, 1}, {"LEFTOVERS", -1, 1}}, 0, 0, 0},   /* Zygarde (50-pc) (Power Construct), Dragon Fang, Leftovers; Thousand Arrows, Outrage, Extreme Speed, Coil */
+    }, 0, {0}, 0, 0, NULL},
+    {"mariah", "Mariah", "Nowhere to run? Me? You don't get it, do you? You didn't realize I led you here!", 21 /* Factory */, -1, 4, {
+        {476, 0, 1, 0, 0, {446, 334, 776, 435}, 1, {{"LEFTOVERS", -1, 1}}, 0, 0, 0},   /* Probopass (Magnet Pull), Leftovers; Stealth Rock, Iron Defense, Body Press, Discharge */
+        {462, 0, 1, 0, 0, {85, 430, 393, 521}, 2, {{"ATTACK_TYPE_BOOSTER", 12, 1}, {"SHELL_BELL", -1, 1}}, 0, 0, 0},   /* Magnezone (Sturdy), Magnet, Shell Bell; Thunderbolt, Flash Cannon, Magnet Rise, Volt Switch */
+        {510, 0, 2, 1, 0, {252, 86, 282, 492}, 1, {{"WIDE_LENS", -1, 1}}, 0, 0, 0},   /* Liepard (Prankster), shiny tier 1, Wide Lens; Fake Out, Thunder Wave, Knock Off, Foul Play */
+        {758, 0, 0, 1, 0, {53, 482, 92, 417}, 2, {{"ATTACK_TYPE_BOOSTER", 9, 1}, {"ATTACK_TYPE_BOOSTER", 3, 1}}, 0, 0, 0},   /* Salazzle (Corrosion), shiny tier 1, Charcoal, Poison Barb; Flamethrower, Sludge Wave, Toxic, Nasty Plot */
+    }, 0, {0}, 0, 0, NULL},
+    {"kenzou", "Kenzou", "You there! Do you want to drown too?", 10 /* Seabed */, -1, 4, {
+        {106, 0, 2, 0, 0, {136, 299, 444, 282}, 3, {{"BERRY", 3, 1}, {"WIDE_LENS", -1, 1}, {"ATTACK_TYPE_BOOSTER", 1, 1}}, 0, 0, 0},   /* Hitmonlee (Unburden), Liechi Berry, Wide Lens, Black Belt; High Jump Kick, Blaze Kick, Stone Edge, Knock Off */
+        {302, 0, 2, 0, 0, {261, 105, 492, 269}, 2, {{"LEFTOVERS", -1, 1}, {"GRIP_CLAW", -1, 1}}, 0, 0, 0},   /* Sableye (Prankster), Leftovers, Grip Claw; Will-O-Wisp, Recover, Foul Play, Taunt */
+        {780, 1, 0, 0, 0, {304, 406, 53, 347}, 2, {{"BERRY", 0, 1}, {"FOCUS_BAND", -1, 1}}, 0, 0, 0},   /* Drampa (mega) (Berserk), Sitrus Berry, Focus Band; Hyper Voice, Dragon Pulse, Flamethrower, Calm Mind */
+        {384, 0, 0, 0, 0, {620, 349, 245, 89}, 2, {{"ATTACK_TYPE_BOOSTER", 15, 1}, {"BERRY", 1, 1}}, 0, 0, 0},   /* Rayquaza (Air Lock), Dragon Fang, Lum Berry; Dragon Ascent, Dragon Dance, Extreme Speed, Earthquake, ace */
+    }, 0, {0}, 0, 0, NULL},
+    {"stevenlucy", "Steven & Lucy Steel", "Lucy, as long as you’re here beside me… I’m content with leading an ordinary life.", 12 /* Badlands */, -1, 4, {
+        {385, 0, 0, 1, 0, {442, 428, 266, 273}, 2, {{"MULTI_LENS", -1, 1}, {"KINGS_ROCK", -1, 1}}, 0, 0, 0},   /* Lucy: Jirachi (Serene Grace), shiny tier 1, Multi-Lens, King's Rock; Iron Head, Zen Headbutt, Follow Me, Wish */
+        {115, 1, 0, 1, 0, {252, 612, 38, 389}, 2, {{"ATTACK_TYPE_BOOSTER", 0, 1}, {"SHELL_BELL", -1, 1}}, 0, 0, 0},   /* Steven: Kangaskhan (mega) (Parental Bond), shiny tier 1, Silk Scarf, Shell Bell; Fake Out, Power-Up Punch, Double-Edge, Sucker Punch (his file: "Shiny", tier 1 by his rule) */
+        {407, 0, 0, 0, 0, {79, 188, 202, 605}, 2, {{"ATTACK_TYPE_BOOSTER", 11, 1}, {"ATTACK_TYPE_BOOSTER", 3, 1}}, 0, 0, 0},   /* Lucy: Roserade (Natural Cure), Miracle Seed, Poison Barb; Sleep Powder, Sludge Bomb, Giga Drain, Dazzling Gleam */
+        {379, 0, 0, 0, 0, {334, 776, 484, 86}, 3, {{"LEFTOVERS", -1, 1}, {"BASE_STAT_BOOSTER", 2, 3}, {"BERRY", 0, 1}}, 0, 0, 0},   /* Steven: Registeel (Clear Body), Leftovers, Iron (x3), Sitrus Berry; Iron Defense, Body Press, Heavy Slam, Thunder Wave */
+    }, 0, {0}, 1 /* a double battle: Lucy's members even, Steven's odd */, 0, NULL},
+    {"sportsmaxx", "Sports Maxx", "Listen... I'm gonna go ahead and suck your brains out, right now...", 7 /* Swamp */, -1, 4, {
+        {972, 0, 2, 0, 0, {854, 776, 583, 659}, 2, {{"ATTACK_TYPE_BOOSTER", 7, 1}, {"LEFTOVERS", -1, 1}}, 0, 0, 0},   /* Houndstone (Fluffy), Spell Tag, Leftovers; Last Respects, Body Press, Play Rough, Shore Up */
+        {354, 1, 0, 0, 0, {421, 282, 261, 174}, 2, {{"ATTACK_TYPE_BOOSTER", 7, 1}, {"WIDE_LENS", -1, 1}}, 0, 0, 0},   /* Banette (mega) (Prankster), Banettite, Spell Tag, Wide Lens; Shadow Claw, Knock Off, Will-O-Wisp, Curse */
+        {553, 0, 1, 0, 0, {89, 207, 370, 157}, 3, {{"ATTACK_TYPE_BOOSTER", 4, 1}, {"ATTACK_TYPE_BOOSTER", 16, 1}, {"BERRY", 3, 1}}, 0, 0, 0},   /* Krookodile (Moxie), Soft Sand, Black Glasses, Liechi Berry; Earthquake, Swagger, Close Combat, Rock Slide */
+        {94, 1, 0, 0, 0, {247, 188, 195, 417}, 3, {{"ATTACK_TYPE_BOOSTER", 7, 1}, {"ATTACK_TYPE_BOOSTER", 3, 1}, {"BERRY", 2, 1}}, 0, 0, 0},   /* Gengar (mega) (Shadow Tag), Gengarite, Spell Tag, Poison Barb, Enigma Berry; Shadow Ball, Sludge Bomb, Perish Song, Nasty Plot */
+    }, 0, {0}, 0, 0, NULL},
+    {"oldjoseph", "Old Joseph Joestar", "This is the third time I've been in a plane crash! Am I cursed?", 27 /* Jungle */, -1, 4, {
+        {901, 0, 0, 0, 0, {263, 838, 409, 7}, 3, {{"FLAME_ORB", -1, 1}, {"ATTACK_TYPE_BOOSTER", 0, 1}, {"BERRY", 0, 1}}, 0, 0, 0},   /* Ursaluna (Guts), Flame Orb, Silk Scarf, Sitrus Berry; Facade, Headlong Rush, Drain Punch, Fire Punch */
+        {114, 0, 2, 1, 1, {438, 282, 73, 78}, 2, {{"LEFTOVERS", -1, 1}, {"GRIP_CLAW", -1, 1}}, 0, 0, 0},   /* Tangela (Regenerator), shiny tier 2, Leftovers, Grip Claw; Power Whip, Knock Off, Leech Seed, Stun Spore */
+        {479, 2, 0, 0, 0, {56, 521, 261, 220}, 1, {{"ATTACK_TYPE_BOOSTER", 10, 1}}, 0, 0, 0},   /* Rotom (wash) (Levitate), Mystic Water; Hydro Pump, Volt Switch, Will-O-Wisp, Pain Split */
+        {65, 1, 0, 0, 0, {94, 248, 411, 227}, 3, {{"ATTACK_TYPE_BOOSTER", 13, 1}, {"WIDE_LENS", -1, 1}, {"REVIVER_SEED", -1, 1}}, 0, 0, 0},   /* Alakazam (mega) (Trace), Twisted Spoon, Wide Lens, Reviver Seed; Psychic, Future Sight, Focus Blast, Encore */
     }, 0, {0}, 0, 0, NULL},
 };
 

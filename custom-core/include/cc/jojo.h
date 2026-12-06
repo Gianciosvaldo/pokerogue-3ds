@@ -20,7 +20,7 @@
 #include "cc/model.h"
 
 #define CC_JOJO_P_PERCENT 30u   /* chance per eligible wave that has an undealt character in its biome (25 until the Bizarre mode, lorenzo 2026-11-15: "slightly higher") */
-#define CC_JOJO_MAX_CHARS 64   /* the roll state is a 64-bit mask of dealt characters: the table can never have more */
+#define CC_JOJO_MAX_CHARS 128   /* the roll state is a 128-bit mask of dealt characters (used, used_hi): the table can never have more */
 #define CC_JOJO_MAX_MEMBERS 6
 #define CC_JOJO_MAX_ITEMS 5
 #define CC_JOJO_NONE (-1)
@@ -91,9 +91,22 @@ extern const unsigned cc_jojo_count;
 /* The roll state of one run. Small and plain, so the adapter can persist it as is. */
 typedef struct {
     uint64_t rng_state;         /* the JoJo stream (cc_rng_v1: SplitMix64) */
-    uint64_t used;              /* bit i: character i was dealt this run (at most CC_JOJO_MAX_CHARS characters) */
-    uint8_t fights;             /* characters dealt this run (the number of bits in `used`) */
+    uint64_t used;              /* bit i: character i was dealt this run (i = 0..63) */
+    uint64_t used_hi;           /* bit i - 64: the same for the characters 64..127 */
+    uint8_t fights;             /* characters dealt this run (the number of bits in `used` and `used_hi`) */
 } cc_jojo_state;
+
+/* Whether character i is marked dealt in *s, and marking it (out-of-range i: false / nothing). */
+static inline int cc_jojo_is_used(const cc_jojo_state *s, int i)
+{
+    return i >= 0 && i < CC_JOJO_MAX_CHARS && ((i < 64 ? s->used >> i : s->used_hi >> (i - 64)) & 1ull);
+}
+static inline void cc_jojo_mark_used(cc_jojo_state *s, int i)
+{
+    if (i < 0 || i >= CC_JOJO_MAX_CHARS) return;
+    if (i < 64) s->used |= 1ull << i;
+    else s->used_hi |= 1ull << (i - 64);
+}
 
 /* Starts a run's state in *s (every byte is written). The stream is the custom stream of algorithm 1 started from `seed` mixed with a
  * constant of this module, so it never repeats the rematch stream's numbers when both are given the same seed. */

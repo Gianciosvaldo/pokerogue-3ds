@@ -114,7 +114,7 @@ static void want_picture(void)
     add_want(name, false);
     A.want_logo = true;
   } else if (members) {
-    for (int j = 0; j < GC_JOJO_COUNT && (unsigned)j < cc_jojo_count; j++)
+    for (int j = 0; j < GC_JOJO_COUNT && j < 64 && (unsigned)j < cc_jojo_count; j++)   /* the mask holds the first 64 (the Pillar Men's set) */
       if (members >> j & 1) add_want(cc_jojo_chars[j].id, false);
   } else {
     bool battle;

@@ -1208,6 +1208,21 @@ mut(JT, "{483, 552, 405, 234}", "{483, 552, 405, 0}", "Volcarona loses Morning S
 mut(JT, "{144, 0, 0, 1, 1,", "{144, 0, 0, 1, 0,", "Articuno is shiny tier 1")
 mut(JT, "hurt you.\", 20 /* Dojo */", "hurt you.\", 21 /* Dojo */", "Lisa Lisa moves out of the Dojo")
 
+# the eighth batch and lorenzo's roster changes (2026-12-06), and the second word of the dealt mask
+mut(JT, "Do not underestimate me.\", 10 /* Seabed */", "Do not underestimate me.\", 9 /* Seabed */", "Tamaki Damo moves to the Lake")
+mut(JT, "{563, 0, 0, 1, 2,", "{563, 0, 0, 1, 0,", "Cofagrigus is shiny tier 1")
+mut(JT, "{114, 0, 2, 1, 1,", "{114, 0, 2, 1, 0,", "Tangela is shiny tier 1")
+mut(JT, "}, 0, {0}, 1 /* a double battle: Lucy's members even, Steven's odd */, 0, NULL},", "}, 0, {0}, 0 /* a double battle: Lucy's members even, Steven's odd */, 0, NULL},", "Steven & Lucy fight a single battle")
+mut(JT, "{718, 2, 0, 0, 0,", "{718, 0, 0, 0, 0,", "Zygarde loses Power Construct (the 50% form without it)")
+mut(JT, "{380, 0, 0, 0, 0, {296, 406, 396, 355}", "{380, 0, 0, 0, 0, {94, 406, 396, 355}", "Latias keeps Psychic, not Mist Ball")
+mut(JT, "{302, 1, 0, 1, 0, {421, 492, 261, 105}", "{302, 1, 0, 0, 0, {421, 492, 261, 105}", "Kakyoin's Mega Sableye is not shiny")
+mut(JT, "{94, 2, 0, 0, 0, {247, 188, 411, 417}", "{94, 1, 0, 0, 0, {247, 188, 411, 417}", "Vanilla Ice's Gengar is Mega, not G-Max")
+mut(JT, '"Hey, you! Don\'t you even think about going near my water!", 7 /* Swamp */', '"Hey, you! Don\'t you even think about going near my water!", 6 /* Swamp */', "F.F. stays in the Sea")
+mut(J, "    s->used_hi = 0;\n", "", "a new run keeps the second word of the dealt mask")
+mut(J, "count < CC_JOJO_MAX_CHARS && (s->used_hi >> (count - 64)) != 0) return CC_E_RANGE;", "0) return CC_E_RANGE;", "a character past the table in the second word is not refused")
+mut(J, "if (popcount64(s->used) + popcount64(s->used_hi) != s->fights)", "if (popcount64(s->used) != s->fights)", "the second word's characters are not counted")
+mut(JH, "    if (i < 64) s->used |= 1ull << i;\n    else s->used_hi |= 1ull << (i - 64);", "    if (i < 64) s->used |= 1ull << i;", "a character past 63 is never marked dealt")
+
 # ---------------------------------------------------------------- tevents.c and tevents_table.c (the timed events)
 TE, TH, TT = "src/tevents.c", "include/cc/tevents.h", "src/tevents_table.c"
 for old, new in [

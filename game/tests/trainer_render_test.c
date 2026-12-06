@@ -73,6 +73,14 @@ int main(void) {
   B.trainer_show_ms=1;draw_trainers();assert(fabsf(px-244)<.1f&&fabsf(py-64)<.1f);
   B.trainer_show_ms=375;draw_trainers();near(px,228+16*(1-ease(EASE_CUBIC_OUT,.5f)));near(py,80-16*(1-ease(EASE_CUBIC_OUT,.5f)));
   B.trainer_show_ms=0;draw_trainers();near(px,228);near(py,80);
+  /* a JoJo challenger is drawn 1:1; the few a little taller than 99 px sit that many px lower (lorenzo 2026-12-06), nobody else moves */
+  strcpy(B.setup.trainer_keys[0],"images/trainer/custom/kars");draw_trainers();const float kars_y=py;
+  strcpy(B.setup.trainer_keys[0],"images/trainer/custom/joshu");draw_trainers();near(py,kars_y+6);
+  strcpy(B.setup.trainer_keys[0],"images/trainer/custom/dragona");draw_trainers();near(py,kars_y+4);
+  strcpy(B.setup.trainer_keys[0],"images/trainer/custom/norisuke");draw_trainers();near(py,kars_y+6);
+  strcpy(B.setup.trainer_keys[0],"images/trainer/custom/gyro");draw_trainers();near(py,kars_y);
+  assert(jojo_sprite_sink("joshu")==6&&jojo_sprite_sink("dragona")==4&&jojo_sprite_sink("norisuke")==6&&jojo_sprite_sink("kars")==0&&jojo_sprite_sink("")==0);
+  strcpy(B.setup.trainer_keys[0],"images/trainer/rival_m");
   B.trainer_visible=false;before=draws;draw_trainers();assert(draws==before);
   /* a mystery encounter's intro sprites: me_flow's places (320 wide field, feet at y 164, container x 160) land on the platform at (228, 76) and slide in with it */
   {

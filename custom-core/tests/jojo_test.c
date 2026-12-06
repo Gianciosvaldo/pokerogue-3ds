@@ -20,35 +20,35 @@ static const struct { uint64_t seed; int seq; int want[12]; uint64_t state; } GO
     {0x0ULL, 0, {22, -1, 1, 3, -1, -1, -1, 53, -1, -1, -1, -1}, 0X2DC6E5E736F71B91ULL},
     {0x0ULL, 1, {38, -1, 6, 55, -1, -1, -1, -1, -1, -1, -1, -1}, 0X9DD39E61BD58BED4ULL},
     {0x0ULL, 2, {22, -1, 1, 27, -1, -1, -1, 28, -1, -1, -1, -1}, 0XB4E8FF0139CD2B3DULL},
-    {0x0ULL, 3, {-1, 44, -1, -1, -1, -1, 39, -1, -1, -1, -1, -1}, 0X6164AAEEBEC3C6AAULL},
+    {0x0ULL, 3, {-1, 65, -1, -1, -1, 44, 39, -1, -1, -1, -1, -1}, 0X9DD39E61BD58BED4ULL},
     {0x0ULL, 4, {19, -1, 30, 33, -1, -1, -1, 28, -1, -1, -1, -1}, 0X2DC6E5E736F71B91ULL},
     {0x0ULL, 5, {34, -1, -1, -1, 10, 24, -1, -1, -1, -1, -1, 41}, 0XB4E8FF0139CD2B3DULL},
-    {0x0ULL, 6, {56, -1, 42, 43, -1, -1, -1, 41, -1, -1, -1, -1}, 0X8F8F6C2DB7AC9F7CULL},
-    {0x0ULL, 7, {47, -1, -1, 24, -1, 36, -1, -1, -1, -1, -1, -1}, 0XDA4291D4BBEDB6FEULL},
+    {0x0ULL, 6, {56, -1, 5, 43, -1, -1, -1, 41, -1, -1, -1, -1}, 0X8F8F6C2DB7AC9F7CULL},
+    {0x0ULL, 7, {60, -1, 47, 24, -1, -1, -1, -1, -1, -1, -1, -1}, 0X787A0B8E3B383313ULL},
     {0x1ULL, 0, {-1, -1, -1, 3, 9, -1, 27, -1, -1, -1, -1, -1}, 0X8F8F6C2DB7AC9F7BULL},
     {0x1ULL, 1, {-1, -1, -1, 38, 6, -1, 55, -1, -1, -1, -1, -1}, 0X787A0B8E3B383312ULL},
     {0x1ULL, 2, {-1, -1, -1, 27, 1, -1, 22, -1, -1, -1, -1, -1}, 0X8F8F6C2DB7AC9F7BULL},
     {0x1ULL, 3, {-1, -1, -1, -1, -1, -1, 39, -1, -1, 44, -1, -1}, 0X9DD39E61BD58BED3ULL},
     {0x1ULL, 4, {-1, -1, -1, 33, 23, -1, 21, -1, -1, -1, -1, -1}, 0X8F8F6C2DB7AC9F7BULL},
     {0x1ULL, 5, {-1, -1, -1, 24, 10, -1, 26, -1, -1, -1, -1, -1}, 0X8F8F6C2DB7AC9F7BULL},
-    {0x1ULL, 6, {-1, -1, -1, 43, 44, -1, 46, -1, -1, -1, -1, -1}, 0XF157F27438622366ULL},
-    {0x1ULL, 7, {-1, -1, -1, 24, 47, -1, 48, -1, -1, -1, -1, -1}, 0X16B18547BA82AF27ULL},
+    {0x1ULL, 6, {-1, -1, -1, 43, 44, -1, 46, -1, -1, -1, -1, -1}, 0X8F8F6C2DB7AC9F7BULL},
+    {0x1ULL, 7, {-1, -1, -1, 24, 47, -1, 48, -1, -1, -1, -1, -1}, 0XF157F27438622366ULL},
     {0x12d687ULL, 0, {-1, 53, 22, -1, 9, -1, -1, -1, -1, 32, 17, 20}, 0X6A35D95A359A4640ULL},
     {0x12d687ULL, 1, {-1, 6, 55, -1, 38, -1, -1, -1, -1, -1, -1, -1}, 0X3C0B181B3CB16D6EULL},
     {0x12d687ULL, 2, {-1, 28, 1, -1, 22, -1, -1, -1, -1, 27, -1, -1}, 0XF157F274387055ECULL},
-    {0x12d687ULL, 3, {-1, -1, 39, -1, -1, 44, -1, -1, -1, -1, -1, -1}, 0X6164AAEEBED1F92FULL},
-    {0x12d687ULL, 4, {-1, 29, 30, -1, 23, -1, -1, -1, -1, 22, 27, 28}, 0X6A35D95A359A4640ULL},
+    {0x12d687ULL, 3, {-1, -1, 39, -1, -1, 65, -1, -1, -1, -1, -1, -1}, 0XFF9C24A83E1C7544ULL},
+    {0x12d687ULL, 4, {-1, 29, 61, -1, 23, -1, -1, -1, -1, 22, 27, 28}, 0X6A35D95A359A4640ULL},
     {0x12d687ULL, 5, {-1, 34, -1, 36, -1, 24, -1, -1, -1, -1, -1, -1}, 0XB4E8FF0139DB5DC2ULL},
-    {0x12d687ULL, 6, {-1, 41, 42, -1, 44, -1, -1, -1, -1, -1, 56, 46}, 0X2DC6E5E737054E16ULL},
-    {0x12d687ULL, 7, {-1, 48, 47, -1, -1, 24, -1, -1, -1, -1, -1, -1}, 0XDA4291D4BBFBE983ULL},
+    {0x12d687ULL, 6, {-1, 41, 5, -1, 44, -1, -1, -1, -1, -1, 56, 62}, 0X2DC6E5E737054E16ULL},
+    {0x12d687ULL, 7, {-1, 48, 60, -1, 47, -1, -1, -1, -1, -1, -1, -1}, 0X787A0B8E3B466598ULL},
     {0xdeadbeefcafef00dULL, 0, {28, 53, -1, -1, -1, 35, -1, -1, -1, 32, 57, -1}, 0X169209F1FCA3E7B1ULL},
     {0xdeadbeefcafef00dULL, 1, {55, 38, -1, -1, -1, 6, -1, -1, -1, -1, -1, -1}, 0X24D63C2602500709ULL},
     {0xdeadbeefcafef00dULL, 2, {28, 27, -1, -1, -1, 1, -1, -1, -1, 22, -1, -1}, 0X3BEB9CC57EC47372ULL},
-    {0xdeadbeefcafef00dULL, 3, {-1, 44, 39, -1, -1, -1, -1, -1, -1, -1, -1, -1}, 0XDC0DB8685DB9AA0ULL},
+    {0xdeadbeefcafef00dULL, 3, {-1, 65, 39, -1, -1, -1, -1, -1, -1, -1, -1, -1}, 0X4A2FCEF9847092CAULL},
     {0xdeadbeefcafef00dULL, 4, {19, 29, -1, -1, -1, 24, -1, -1, -1, 22, 28, -1}, 0X169209F1FCA3E7B1ULL},
     {0xdeadbeefcafef00dULL, 5, {34, -1, -1, 36, -1, -1, -1, -1, -1, 37, -1, -1}, 0X61452F9900E4FF33ULL},
-    {0xdeadbeefcafef00dULL, 6, {56, 41, -1, -1, -1, 45, -1, -1, -1, 42, 40, -1}, 0X169209F1FCA3E7B1ULL},
-    {0xdeadbeefcafef00dULL, 7, {47, 48, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}, 0XE86748B303BB0EDFULL},
+    {0xdeadbeefcafef00dULL, 6, {56, 41, -1, -1, -1, 45, -1, -1, -1, 5, 40, -1}, 0X169209F1FCA3E7B1ULL},
+    {0xdeadbeefcafef00dULL, 7, {60, 48, -1, -1, -1, 24, -1, -1, -1, -1, -1, 47}, 0X3BEB9CC57EC47372ULL},
 };
 static const struct { uint64_t seed; int want[12]; uint64_t state; } GOLDEN_SMALL[] = {
     {0, {1, -1, 0, 2, -1, -1, -1, -1, -1, -1, -1, -1}, 0XDA4291D4BBEDB6FEULL},
@@ -63,15 +63,16 @@ static const struct { uint64_t seed; int want[12]; uint64_t state; } GOLDEN_SMAL
 
 #define POOL_N 32
 static const int POOL[POOL_N] = {14, 4, 9, 29, 7, 5, 10, 19, 1, 30, 24, 20, 13, 41, 18, 23, 26, 2, 21, 8, 15, 31, 22, 17, 6, 11, 12, 28, 16, 40, 3, 27};   /* the biomes some character is in */
-#define N_CHARS 59
-static const int BIOME_OF[N_CHARS] = {-1, 14, 4, 9, 29, 7, 5, 10, 19, 1, 30, -1, -1, 24, 20, 13, 41,
+#define N_CHARS 68
+static const int BIOME_OF[N_CHARS] = {-1, 14, 4, 9, 29, 6, 5, 10, 19, 1, 30, -1, -1, 24, 20, 13, 41,
                                       20, 29, 18, 24, 23, 14, 21, 8, 19, 30, 14, 14, 23, 26, 1, 41, 2,
                                       15, 30, 8, 22, 5, 25,
-                                      17, 22, 6, 11, 12, 28, 16,
+                                      17, 22, 7, 11, 12, 28, 16,
                                       40, 3, 27, -1, 9, 19, 4, 2,
-                                      5, 17, 20, 29};   /* ... DIO Over Heaven: never dealt in a biome (wave 195); Blackmore: the Lake; Tarkus & Bruford: the Graveyard; Akira: the Metropolis; Zeppeli: the Grass; Ringo: the Forest; Johngalli A.: the Power Plant; Lisa Lisa: the Dojo; Pet Shop: the Temple */
+                                      5, 17, 20, 29,
+                                      10, 40, 26, 16, 21, 10, 12, 7, 27};   /* ... DIO Over Heaven: never dealt in a biome (wave 195); Blackmore: the Lake; Tarkus & Bruford: the Graveyard; Akira: the Metropolis; Zeppeli: the Grass; Ringo: the Forest; Johngalli A.: the Power Plant; Lisa Lisa: the Dojo; Pet Shop: the Temple; the eighth batch (lorenzo 2026-12-06): Tamaki Damo and Kenzou the Seabed, Dragona the Island, Joshu the Construction Site, Norisuke the Meadow, Mariah the Factory, Steven & Lucy the Badlands, Sports Maxx the Swamp, Old Joseph the Jungle */
 
-static int same(const cc_jojo_state *a, const cc_jojo_state *b) { return a->rng_state == b->rng_state && a->used == b->used && a->fights == b->fights; }
+static int same(const cc_jojo_state *a, const cc_jojo_state *b) { return a->rng_state == b->rng_state && a->used == b->used && a->used_hi == b->used_hi && a->fights == b->fights; }
 
 static void test_table(void)
 {
@@ -130,11 +131,11 @@ static void test_table(void)
             }
         }
     }
-    CHECK_EQ(pool, 55u);       /* the Pillar Men are not in a biome pool */
+    CHECK_EQ(pool, 64u);       /* the Pillar Men are not in a biome pool */
     CHECK_EQ(passive, 4u);     /* Pucci, DIO, Kars and DIO Over Heaven */
-    CHECK_EQ(members, 286u);   /* Koichi lost Arcanine (lorenzo 2026-11-22); Tooru's six; Okuyasu's six; the fifth batch's 31 (4+4+4+5+4+5+5); Howler's five; Cioccolata & Secco's six; Oingo & Boingo's six; DIO Over Heaven's six; Blackmore's four; Tarkus & Bruford's four; Akira's five; Zeppeli's five; Ringo's five, Johngalli A.'s four, Lisa Lisa's five, Pet Shop's three */
+    CHECK_EQ(members, 326u);   /* Koichi lost Arcanine (lorenzo 2026-11-22); Tooru's six; Okuyasu's six; the fifth batch's 31 (4+4+4+5+4+5+5); Howler's five; Cioccolata & Secco's six; Oingo & Boingo's six; DIO Over Heaven's six; Blackmore's four; Tarkus & Bruford's four; Akira's five; Zeppeli's five; Ringo's five, Johngalli A.'s four, Lisa Lisa's five, Pet Shop's three; Vanilla Ice's Gengar, Kakyoin's Cherubi and Shigechi's Exeggcute (lorenzo 2026-12-06); the eighth batch's 37 (4+5+4+4+4+4+4+4+4) */
     CHECK_EQ(more, 1u);        /* Ghiaccio's Snowy Forest */
-    CHECK_EQ(doubles, 4u);     /* Prosciutto & Pesci, Cioccolata & Secco, Oingo & Boingo, Tarkus & Bruford */
+    CHECK_EQ(doubles, 5u);     /* Prosciutto & Pesci, Cioccolata & Secco, Oingo & Boingo, Tarkus & Bruford, Steven & Lucy */
     CHECK_EQ(weather, 2u);     /* Howler's fog, Blackmore's rain */
     CHECK_EQ(cc_jojo_chars[47].weather, 6);   /* WeatherType FOG (lorenzo 2026-11-30) */
     {   /* Blackmore (lorenzo 2026-12-01): the Lake, rain for his fight (WeatherType RAIN), no shinies; Inteleon (Sniper), Sneasler (Poison Touch),
@@ -192,6 +193,46 @@ static void test_table(void)
         CHECK(!strcmp(cc_jojo_chars[53].line, "See this? The city's energy! It's all mine!"));
         CHECK(!strcmp(cc_jojo_chars[54].line, "The Ripple technique is the product of courage! A hymn to humanity is a hymn to courage!"));
         CHECK(cc_jojo_chars[54].member[3].moves[3] == 863);   /* Pawmot's Revival Blessing */
+    }
+    {   /* the eighth batch (lorenzo 2026-12-06): no natures, shields or passives; Steven & Lucy a double; his shiny tiers kept (Cofagrigus 3, Tangela 2,
+         * the rest 1), Mega and G-Max forms as forms */
+        static const struct { const char *id; int index, biome, doubles, n, sp[5], form[5], slot[5], shiny[5], variant[5]; } W[9] = {
+            {"tamakidamo", 59, 10, 0, 4, {563, 73, 2089, 687}, {0, 0, 0, 0}, {0, 1, 0, 0}, {1, 1, 0, 0}, {2, 0, 0, 0}},
+            {"dragona", 60, 40, 0, 5, {870, 428, 419, 741, 254}, {0, 1, 0, 3, 1}, {2, 0, 2, 0, 0}, {0, 0, 0, 0, 0}, {0, 0, 0, 0, 0}},
+            {"joshu", 61, 26, 0, 4, {601, 34, 860, 809}, {0, 0, 0, 1}, {2, 2, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+            {"norisuke", 62, 16, 0, 4, {763, 869, 842, 718}, {0, 0, 1, 2}, {1, 2, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+            {"mariah", 63, 21, 0, 4, {476, 462, 510, 758}, {0, 0, 0, 0}, {1, 1, 2, 0}, {0, 0, 1, 1}, {0, 0, 0, 0}},
+            {"kenzou", 64, 10, 0, 4, {106, 302, 780, 384}, {0, 0, 1, 0}, {2, 2, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+            {"stevenlucy", 65, 12, 1, 4, {385, 115, 407, 379}, {0, 1, 0, 0}, {0, 0, 0, 0}, {1, 1, 0, 0}, {0, 0, 0, 0}},
+            {"sportsmaxx", 66, 7, 0, 4, {972, 354, 553, 94}, {0, 1, 0, 1}, {2, 0, 1, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+            {"oldjoseph", 67, 27, 0, 4, {901, 114, 479, 65}, {0, 0, 2, 1}, {0, 2, 0, 0}, {0, 1, 0, 0}, {0, 1, 0, 0}},
+        };
+        for (int k = 0; k < 9; k++) {
+            const int i = cc_jojo_find(W[k].id);
+            CHECK_EQ(i, W[k].index);
+            const cc_jojo_char *c = &cc_jojo_chars[i];
+            CHECK(c->biome == W[k].biome && c->doubles == W[k].doubles && !c->weather && c->passive == -1 && c->n_members == W[k].n && !c->line2 && !c->n_more_biomes);
+            for (int m = 0; m < W[k].n; m++) {
+                const cc_jojo_member *p = &c->member[m];
+                CHECK(p->species == W[k].sp[m] && p->form == W[k].form[m] && p->ability_slot == W[k].slot[m] && p->shiny == W[k].shiny[m] && p->variant == W[k].variant[m]);
+                CHECK(!p->nature && !p->shields && !p->passive);
+            }
+        }
+        CHECK(!strcmp(cc_jojo_chars[65].name, "Steven & Lucy Steel") && !strcmp(cc_jojo_chars[67].name, "Old Joseph Joestar"));
+        CHECK(!strcmp(cc_jojo_chars[67].line, "This is the third time I've been in a plane crash! Am I cursed?"));
+        CHECK(!strcmp(cc_jojo_chars[65].member[3].items[1].key, "BASE_STAT_BOOSTER") && cc_jojo_chars[65].member[3].items[1].arg == 2 && cc_jojo_chars[65].member[3].items[1].stack == 3);   /* Iron x3 */
+        CHECK(cc_jojo_chars[66].member[3].n_items == 3 && cc_jojo_chars[66].member[3].items[2].arg == 2);   /* Mega Gengar: Spell Tag, Poison Barb, Enigma Berry (Gengarite is the form) */
+        /* lorenzo's changes to the earlier ones (2026-12-06) */
+        const cc_jojo_char *na = &cc_jojo_chars[cc_jojo_find("narancia")], *di = &cc_jojo_chars[cc_jojo_find("diavolo")], *dio = &cc_jojo_chars[cc_jojo_find("dio")];
+        CHECK(na->member[1].species == 380 && na->member[1].form == 0 && na->member[1].moves[0] == 296);   /* Latias with Mist Ball */
+        CHECK(di->member[0].species == 983 && di->member[1].species == 487 && di->member[1].form == 1 && di->member[5].shiny && !di->member[5].variant);   /* Kingambit, Giratina-Origin, shiny Honchkrow */
+        CHECK(dio->member[4].species == 483 && dio->member[4].form == 0);   /* Dialga, base form */
+        const cc_jojo_char *ka = &cc_jojo_chars[cc_jojo_find("kakyoin")], *va = &cc_jojo_chars[cc_jojo_find("vanillaice")], *sh = &cc_jojo_chars[cc_jojo_find("shigechi")];
+        CHECK(ka->n_members == 5 && ka->member[1].species == 302 && ka->member[1].form == 1 && ka->member[1].shiny && !ka->member[1].variant && ka->member[4].species == 420);
+        CHECK(va->n_members == 5 && va->member[4].species == 94 && va->member[4].form == 2);   /* G-Max Gengar */
+        CHECK(sh->n_members == 4 && sh->member[3].species == 102 && sh->member[3].shiny);
+        CHECK(cc_jojo_chars[cc_jojo_find("jotaro")].member[4].species == 121 && cc_jojo_chars[cc_jojo_find("jotaro")].member[4].form == 1);   /* Mega Starmie */
+        CHECK(cc_jojo_chars[cc_jojo_find("ff")].biome == 7 && cc_jojo_chars[cc_jojo_find("jolyne")].biome == 6);
     }
     {   /* the seventh batch (lorenzo 2026-12-02): single battles, no natures; the aces have shields, and three have a passive of their own
          * (cc_jojo_member.passive: Celebi Psychic Surge 227, Inteleon Super Luck 105, Articuno Snow Warning 117); Pet Shop's Articuno is sent last */
@@ -358,7 +399,7 @@ static void test_rules(void)
     for (unsigned seed = 0; seed < 4000; seed++) {
         cc_jojo_state s;
         cc_jojo_start(&s, seed * 7919u + 1);
-        uint64_t seen = 0;
+        uint64_t seen[2] = {0, 0};   /* characters 0..63, 64..127 */
         unsigned dealt = 0;
         for (int w = 0; w < 60; w++) {
             const int biome = POOL[(w * 7 + (int)seed) % POOL_N];   /* the stride must be coprime with POOL_N: with 5 and a pool of 20 the walk visits only 4 biomes (3 was, until the 30th biome) */
@@ -366,20 +407,21 @@ static void test_rules(void)
             if (r == CC_JOJO_NONE) continue;
             CHECK(r >= 0 && r < N_CHARS);
             CHECK(cc_jojo_in_biome(&cc_jojo_chars[r], biome));
-            CHECK(!(seen >> r & 1ull));
+            CHECK(!(seen[r >> 6] >> (r & 63) & 1ull));
             CHECK(cc_jojo_chars[r].biome >= 0);
-            seen |= 1ull << r;
+            seen[r >> 6] |= 1ull << (r & 63);
             dealt++;
         }
         CHECK(dealt <= 37);
         CHECK_EQ(s.fights, dealt);
-        CHECK_EQ(s.used, seen);
+        CHECK_EQ(s.used, seen[0]);
+        CHECK_EQ(s.used_hi, seen[1]);
         total += dealt;
         if (dealt > 2) runs_over_two++;
     }
-    /* with 60 eligible waves over the 20 pool biomes a run deals about 15 characters (an independent Python copy of this loop on tools/golden_jojo.py's roll: 15.18 with the 23 pool biomes of the third batch, 16.02 (64094 in all) with the 29 of the fifth, 16.16 (64654 in all, stride 7) with Howler's Island, 16.20 (64786) with Cioccolata & Secco's Tall Grass, 16.22 (64873) with Oingo & Boingo's Jungle); the old cap of 2 is gone */
+    /* with 60 eligible waves over the 20 pool biomes a run deals about 15 characters (an independent Python copy of this loop on tools/golden_jojo.py's roll: 15.18 with the 23 pool biomes of the third batch, 16.02 (64094 in all) with the 29 of the fifth, 16.16 (64654 in all, stride 7) with Howler's Island, 16.20 (64786) with Cioccolata & Secco's Tall Grass, 16.22 (64873) with Oingo & Boingo's Jungle, 17.16 (68658) with the eighth batch (lorenzo 2026-12-06: nine more in pool biomes, the band moved up by one, same width)); the old cap of 2 is gone */
     CHECK(runs_over_two > 3950);
-    CHECK(total > 4000ul * 15 && total < 4000ul * 17);
+    CHECK(total > 4000ul * 16 && total < 4000ul * 18);
 
     /* the chance: a fresh state and one eligible wave in a biome with a character deals one about 30% of the time */
     unsigned deal = 0;
@@ -417,9 +459,10 @@ static void test_validate(void)
     cc_jojo_start(&s, 5);
     CHECK_STATUS(cc_jojo_validate(&s), CC_OK);
     CHECK_STATUS(cc_jojo_validate(NULL), CC_E_NULL);
-    s.used = 1ull << N_CHARS;                            /* a character the table does not have */
+    s.used_hi = 1ull << (N_CHARS - 64);                  /* a character the table does not have */
     s.fights = 1;
     CHECK_STATUS(cc_jojo_validate(&s), CC_E_RANGE);
+    s.used_hi = 0;
     s.used = 1;
     s.fights = 2;                                        /* count disagrees with the mask */
     CHECK_STATUS(cc_jojo_validate(&s), CC_E_CONSISTENCY);
@@ -430,7 +473,7 @@ static void test_validate(void)
     for (unsigned seed = 0; seed < 200; seed++) {
         cc_jojo_state bad, copy;
         cc_jojo_start(&bad, seed);
-        bad.used = 1ull << N_CHARS;
+        bad.used_hi = 1ull << (N_CHARS - 64);
         bad.fights = 1;
         copy = bad;
         CHECK_EQ(cc_jojo_roll(&bad, 14), CC_JOJO_NONE);
@@ -493,22 +536,37 @@ static void test_wide_table(void)
     s.fights = 1;
     CHECK_STATUS(cc_jojo_validate_in(&s, 64), CC_OK);
     CHECK_STATUS(cc_jojo_validate_in(&s, 63), CC_E_RANGE);     /* a character a 63-character table does not have */
-    CHECK_STATUS(cc_jojo_validate_in(&s, 65), CC_E_RANGE);     /* a table the mask cannot hold */
+    CHECK_STATUS(cc_jojo_validate_in(&s, 129), CC_E_RANGE);    /* a table the mask cannot hold */
     CHECK_STATUS(cc_jojo_validate_in(&s, 40), CC_E_RANGE);
     s.used = 1ull << 40;
     CHECK_STATUS(cc_jojo_validate_in(&s, 40), CC_E_RANGE);     /* index 40 of a 40-character table */
     CHECK_STATUS(cc_jojo_validate_in(&s, 41), CC_OK);
     s.fights = 2;
     CHECK_STATUS(cc_jojo_validate_in(&s, 41), CC_E_CONSISTENCY);
-    /* a table of 65 deals nobody and is left alone */
+    /* the second word: characters 64..127 */
+    cc_jojo_start(&s, 3);
+    s.used_hi = 1ull << 5;                               /* character 69 */
+    s.fights = 1;
+    CHECK_STATUS(cc_jojo_validate_in(&s, 69), CC_E_RANGE);     /* a 69-character table has no index 69 */
+    CHECK_STATUS(cc_jojo_validate_in(&s, 64), CC_E_RANGE);     /* nor a 64-character one any of the second word */
+    CHECK_STATUS(cc_jojo_validate_in(&s, 70), CC_OK);
+    CHECK(cc_jojo_is_used(&s, 69) && !cc_jojo_is_used(&s, 5) && !cc_jojo_is_used(&s, 128) && !cc_jojo_is_used(&s, -1));
+    s.fights = 2;
+    CHECK_STATUS(cc_jojo_validate_in(&s, 70), CC_E_CONSISTENCY);   /* the second word's bits are counted */
+    /* a table of 129 deals nobody and is left alone */
     cc_jojo_state c;
     cc_jojo_start(&c, 9);
     cc_jojo_state keep = c;
-    cc_jojo_char huge[65];
+    cc_jojo_char huge[129];
     memset(huge, 0, sizeof huge);
-    for (unsigned i = 0; i < 65; i++) huge[i].biome = 7;
-    for (int i = 0; i < 50; i++) CHECK_EQ(cc_jojo_roll_in(&c, huge, 65, 7), CC_JOJO_NONE);
+    for (unsigned i = 0; i < 129; i++) huge[i].biome = 7;
+    for (int i = 0; i < 50; i++) CHECK_EQ(cc_jojo_roll_in(&c, huge, 129, 7), CC_JOJO_NONE);
     CHECK(same(&c, &keep));
+    /* a table of 128 deals every one of them, the second word included, each once */
+    cc_jojo_start(&c, 9);
+    for (unsigned i = 0; i < 128; i++) CHECK(cc_jojo_deal_in(&c, huge, 128, 7) != CC_JOJO_NONE);
+    CHECK(c.used == ~0ull && c.used_hi == ~0ull && c.fights == 128);
+    CHECK_EQ(cc_jojo_deal_in(&c, huge, 128, 7), CC_JOJO_NONE);
 }
 
 /* The chance is exactly 30 in 100: a character is dealt when the first draw of the stream (0..99) is below 30. Seeds are scanned for the draws

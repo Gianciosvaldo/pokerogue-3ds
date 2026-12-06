@@ -66,6 +66,10 @@ int main(void) {
     sys1.achv.jojo_beaten_hi = 0x40000005u;
     sys1.achv.jojo_clean_mask = 0x00000011u;
     sys1.achv.jojo_clean_mask_hi = 0x00000002u;
+    sys1.achv.jojo_beaten_x[0] = 0x00000009u;          /* the challengers 64..127 (the eighth batch, 2026-12-06) */
+    sys1.achv.jojo_beaten_x[1] = 0x80000000u;
+    sys1.achv.jojo_clean_mask_x[0] = 0x00000008u;
+    sys1.achv.jojo_clean_mask_x[1] = 0x00000001u;
 
     /* 3. Serialize system data */
     size_t len = gc_system_save(&sys1, save_buf, sizeof save_buf);
@@ -92,6 +96,8 @@ int main(void) {
     CHECK(gc_system_has_achievement(&sys2, 42), "reloaded achievement 42 is unlocked");
     CHECK(sys2.achv.jojo_beaten == 0x80000001u && sys2.achv.jojo_beaten_hi == 0x40000005u, "reloaded JoJo beaten mask (both words)");
     CHECK(sys2.achv.jojo_clean_mask == 0x11u && sys2.achv.jojo_clean_mask_hi == 2u, "reloaded JoJo clean mask (both words)");
+    CHECK(sys2.achv.jojo_beaten_x[0] == 9u && sys2.achv.jojo_beaten_x[1] == 0x80000000u && sys2.achv.jojo_clean_mask_x[0] == 8u && sys2.achv.jojo_clean_mask_x[1] == 1u,
+          "reloaded JoJo beaten and clean masks of the challengers 64..127");
     CHECK(!gc_system_has_achievement(&sys2, 99), "reloaded achievement 99 is locked");
 
     CHECK(gc_system_get_ribbons(&sys2, 1) == 2, "reloaded Bulbasaur ribbons == 2");
