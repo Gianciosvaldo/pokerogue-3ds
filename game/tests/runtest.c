@@ -175,6 +175,7 @@ static struct { uint32_t id; int wave, remaining; } safari_keys[4096];
 static bool safari_rng_pending;                 /* a Safari scan question was answered and the four actions have not been reached yet */
 static pr_rng safari_rng_run, safari_rng_battle; /* the run's streams when the question was asked */
 extern bool (*me_fake_before_open)(void);
+static int n_intro_foe0_down;   /* loaded wild doubles that began with only the second foe standing */
 static int n_me_saves, n_me_resumes;   /* save points that were an encounter's first question, and the ones the run was continued from */
 static uint32_t me_types_saved, me_types_resumed;   /* which encounters (a bit each) those were */
 static bool me_cycle;   /* RUNTEST_ME=cycle: every run is given one upstream encounter from wave 3 on, a different one each run */
@@ -793,8 +794,16 @@ void bv_play(const bv_event* ev, int n, void (*on_done)(void*), void* arg) {
         }
         if (e->b == 1 && (e->a != 1 || e->text || i + 1 >= n || ev[i + 1].type != BEV_DIALOGUE)) BAD("a held-back intro message with no talk after it");
         if (e->a == 0) {
-          if (W.mon[1].species <= 0) BAD("wild intro with no enemy");
-          W.present[1] = true;
+          if (W.mon[1].species <= 0) {
+            /* a loaded wild double whose first foe was already down (e.g. fainted to Stealth Rock on entry before the save at the first
+             * command): run_screen.c shows only the foe still standing, in its own column (slot 3). Any other empty intro fails
+             * (lorenzo 2026-12-06, card "Narrow the check") */
+            const gc_run* lr = rs_run();
+            const bool foe0_down = lr->double_battle && lr->bt.field[2] && (!lr->bt.field[2]->on_field || lr->bt.field[2]->hp <= 0);
+            if (!foe0_down || W.mon[3].species <= 0) BAD("wild intro with no enemy");
+            else n_intro_foe0_down++;
+          }
+          W.present[1] = W.mon[1].species > 0;
           W.present[3]=W.mon[3].species>0;
           n_boss_foes += W.mon[1].boss_segments > 0;
           n_boss_foes += W.mon[3].boss_segments > 0;
@@ -2834,6 +2843,7 @@ int main(int argc, char** argv) {
          st->events[GC_EV_MYSTERY]);
   printf("duplicate messages dropped %d; HP/status brought up to date at a command %d; switch-ins not found %d; screen/run mismatches %d; stuck %d; model violations %d\n",
          st->dup_dropped, st->hp_resynced, st->not_found, st->shown_mismatch, st->stuck, violations);
+  if (n_intro_foe0_down) printf("loaded wild doubles begun with only the second foe standing: %d\n", n_intro_foe0_down);
   if (violations) printf("first violation: %s\n", first_violation);
   if (deadlock) printf("DEADLOCK: nothing was pending after %ld steps (run %d, wave %d)\n", steps, st->runs, rs_run()->wave);
   if (no_progress) printf("NO PROGRESS: no new wave in 20000 steps (wave %d)\n", rs_run()->wave);
