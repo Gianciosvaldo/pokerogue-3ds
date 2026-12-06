@@ -29,6 +29,14 @@ build/anim_details_test: $(DETAILS_SRCS)
 anim_details_test: build/anim_details_test
 .PHONY: anim_details_test
 
+# a TurnInitPhase mid-turn keeps the phases still queued (a stale dynamic marker; Commander)
+PENDING_SRCS := pending_phases_test.c battle_setup.c $(wildcard $(BC)/src/*.c $(BC)/gen/out/*.c) $(wildcard $(AI)/src/*.c $(AI)/gen/out/*.c)
+build/pending_phases_test: $(PENDING_SRCS)
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(PENDING_SRCS) -lm -o $@
+pending_phases_test: build/pending_phases_test
+.PHONY: pending_phases_test
+
 # switching through the stand-in battle (a switch turn, a faint switch)
 SW_SRCS := switchtest.c battle_setup.c $(wildcard $(BC)/src/*.c $(BC)/gen/out/*.c) $(wildcard $(AI)/src/*.c $(AI)/gen/out/*.c)
 build/switchtest: $(SW_SRCS)
