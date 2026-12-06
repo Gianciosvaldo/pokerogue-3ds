@@ -272,6 +272,8 @@ bool pr_has_revivable_party(const pr_battle *bt, const pr_pokemon *user);
  * EggLapsePhase, the wave's ModifierRewardPhases, SelectModifierPhase (waves not a multiple
  * of 10), AddEnemyBuffModifierPhase (endless), SelectBiomePhase (new biome), NewBattlePhase. */
 void pr_continue(pr_battle *bt, pr_engine *e);
+bool pr_has_pending_phases(const pr_engine *e);   /* stopped at TurnInitPhase with the turn's phases still queued */
+void pr_continue_pending(pr_battle *bt, pr_engine *e);
 
 /* ---- the command screen's checks (CommandPhase, src/commands.c) ----
  * They read the battle between turns and change nothing. Each says whether the command is

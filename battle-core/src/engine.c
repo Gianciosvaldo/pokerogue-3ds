@@ -1093,6 +1093,28 @@ void pr_answer_check_switch(pr_battle *bt, pr_engine *e, bool yes)
     run_phases(bt, e, e->overflow ? -1 : shift_phase(bt, e));
 }
 
+/* Phases still queued when the engine stopped at TurnInitPhase. PhaseManager.turnStart() makes a TurnInitPhase the current phase without
+ * touching the phase tree, which happens whenever shiftPhase pops a DynamicPhaseMarker whose queue is empty (Commander removes its user's
+ * MovePhase and leaves the marker, as tryRemovePhase does upstream). What is left of the turn (the end-of-turn phases, the SwitchPhases a
+ * faint queued) then runs after that TurnInitPhase, before the commands it pushes. */
+bool pr_has_pending_phases(const pr_engine *e)
+{
+    if (e->stop != PH_TURN_INIT) return false;
+    for (int l = 0; l < e->n_levels; l++) if (e->level_len[l]) return true;
+    return false;
+}
+
+/* Runs what pr_has_pending_phases found, until the engine stops again (a party pick, or the TurnInitPhase that ends the turn for good) */
+void pr_continue_pending(pr_battle *bt, pr_engine *e)
+{
+    if (!pr_has_pending_phases(e)) return;
+    bt->engine = e;
+    e->n_events = e->n_events_acknowledged = 0;
+    e->events_overflow = false;
+    e->stop = 0;
+    run_phases(bt, e, shift_phase(bt, e));
+}
+
 /* VictoryPhase.start without what belongs to the game (the Pokemon defeated count,
  * applyPartyExp) and with the reward phases it pushes after BattleEndPhase left to the game */
 void pr_continue(pr_battle *bt, pr_engine *e)

@@ -527,6 +527,8 @@ void gc_me_win_rewards(gc_run *run);                            /* an encounter'
 void gc_snorlax_execute(gc_run *run, int option);                /* Slumbering Snorlax (src/gc_snorlax.c) */
 void gc_snorlax_tokens(gc_run *run, pr_msg_arg *name);
 void gc_me_add_start_effect(gc_run *run, int source, int target, int move);   /* startOfBattleEffects.push({sourceBattlerIndex, targets: [target], move, useMode: IGNORE_PP}) */
+bool gc_battle_has_pending(const gc_run *run);                  /* stopped at a TurnInitPhase with the turn's phases still queued */
+int gc_battle_continue_pending(gc_run *run);                    /* ... runs them: the stop it ends at */
 int gc_battle_turn_init_challenge(gc_run *run);                 /* TurnInitPhase: a Pokemon the challenges bar leaves the field: -1 = none */
 int gc_battle_start_effects(gc_run *run);                       /* handleMysteryEncounterBattleStartEffects: the engine runs them to its next stop */
 void gc_me_leave(gc_run *run);                                   /* leaveEncounterWithoutBattle(): no heal shop */
