@@ -406,7 +406,7 @@ static void set_one_move(gc_mon* m, int move) {
 static struct { bool on; int n, last, wave[64], idx[64]; int bad; } J;
 static void jojo_seen(void);
 /* a Bizarre run's waves (lorenzo 2026-11-30), seen at each wave's first command */
-static struct { bool on; int last, waves, fixed_trainer, fixed_wild, trainers, jojo, other, share[256], charm[256], orb[256]; bool seen[256]; uint64_t met; } BZ;
+static struct { bool on; int last, waves, fixed_trainer, fixed_wild, trainers, jojo, other, share[256], charm[256], orb[256]; bool seen[256]; uint64_t met, met_hi; } BZ;
 static void bz_seen(void);
 
 static step_t step(void) {
@@ -2131,7 +2131,11 @@ static void bz_seen(void) {
   BZ.orb[R->wave] = orb;
   BZ.seen[R->wave] = true;
   const cc_jojo_char* met = cr_jojo_foe(R);
-  if (met) BZ.met |= 1ull << (met - cc_jojo_chars);   /* the Pillar Men's encounter fights too: they are dealt as well */
+  if (met) {   /* the Pillar Men's encounter fights too: they are dealt as well */
+    const int j = (int)(met - cc_jojo_chars);
+    if (j < 64) BZ.met |= 1ull << j;
+    else BZ.met_hi |= 1ull << (j - 64);
+  }
   const bool trainer = R->battle_type == BATTLE_TYPE_TRAINER && !R->me_battle;
   if (pr_run_is_fixed_battle(&R->run, R->wave)) {
     if (trainer) BZ.fixed_trainer++;
@@ -2362,7 +2366,7 @@ static void test_classic_plain(void) {
 /* a character's team as game-core takes it, and the live roll over a real run */
 static void test_jojo(void) {
   /* 1. every character of the table is a team game-core can build, and the items exist */
-  CHECK(cc_jojo_count == 59, "59 characters");
+  CHECK(cc_jojo_count == 68, "68 characters");
   for (unsigned i = 0; i < cc_jojo_count; i++) {
     gc_custom_team t;
     const char* why = "";
@@ -2460,7 +2464,8 @@ static void test_bizarre_waves(void) {
       if (w != 100 && bz_orb_gain(w) > 0) CHECK(false, "seed %d: wave %d gave a Tera Orb", s, w);
     cr_view v;
     cr_view_get(&v);
-    CHECK(v.jojo.used == BZ.met, "seed %d: every dealt character was fought (dealt %llx, fought %llx)", s, (unsigned long long)v.jojo.used, (unsigned long long)BZ.met);
+    CHECK(v.jojo.used == BZ.met && v.jojo.used_hi == BZ.met_hi, "seed %d: every dealt character was fought (dealt %llx:%llx, fought %llx:%llx)", s,
+          (unsigned long long)v.jojo.used_hi, (unsigned long long)v.jojo.used, (unsigned long long)BZ.met_hi, (unsigned long long)BZ.met);
     fixed_wild += BZ.fixed_wild;
     jojo += BZ.jojo;
     waves += BZ.waves;
@@ -2489,9 +2494,10 @@ static void test_bizarre_waves(void) {
   printf("8c Bizarre waves: %d waves over 3 runs, %d fixed waves wild, %d JoJo fights, %d Exp Share waves checked, %d Super Exp Charm/Tera Orb waves\n", waves, fixed_wild, jojo, gains, ivy_items);
 }
 
-/* the overlay's JoJo block: a file made before it (version 1) still loads, so does a version 2 one (32-bit dealt mask), a damaged block refuses.
- * Version 3's block: rng state 8 | dealt mask 8 | fights 1 | live 1 | wave 2 = 20 bytes. */
-enum { JB_RNG = 0, JB_USED = 8, JB_FIGHTS = 16, JB_LIVE = 17, JB_LEN = 20 };
+/* the overlay's JoJo block: a file made before it (version 1) still loads, so do a version 2 one (32-bit dealt mask) and a version 3 one
+ * (64-bit mask, no characters past 63), a damaged block refuses.
+ * Version 4's block: rng state 8 | dealt mask 8 | dealt mask of characters 64..127 8 | fights 1 | live 1 | wave 2 = 28 bytes. */
+enum { JB_RNG = 0, JB_USED = 8, JB_USED_HI = 16, JB_FIGHTS = 24, JB_LIVE = 25, JB_LEN = 28 };
 static void jojo_edit_slot(int mode) {
   char name[24];
   snprintf(name, sizeof name, CR_FILE_PREFIX "%d", slot_used);
@@ -2503,7 +2509,7 @@ static void jojo_edit_slot(int mode) {
   uint8_t* f = (uint8_t*)raw;
   const uint32_t ov_len = (uint32_t)f[8] | (uint32_t)f[9] << 8 | (uint32_t)f[10] << 16 | (uint32_t)f[11] << 24;
   uint8_t* ov = f + 16;
-  CHECK(ov[0] == 3, "a file is written as version 3 (%d)", ov[0]);
+  CHECK(ov[0] == 4, "a file is written as version 4 (%d)", ov[0]);
   const size_t at = 26 + 32 + 4u * ov[26 + 2] + 4u * ov[26 + 3];   /* after the schedule: n_frozen and n_windows are its 3rd and 4th bytes */
   if (mode == 1) {
     /* version 1: no JoJo block */
@@ -2513,19 +2519,34 @@ static void jojo_edit_slot(int mode) {
     f[8] = (uint8_t)n; f[9] = (uint8_t)(n >> 8); f[10] = (uint8_t)(n >> 16); f[11] = (uint8_t)(n >> 24);
     CHECK(save_write(name, raw, len - JB_LEN) == SAVE_OK, "the version 1 file is written");
   } else if (mode == 5) {
-    /* version 2: a 32-bit dealt mask (characters 0 and 2 dealt, fights 2); the high half of the mask is not there */
+    /* version 2: a 32-bit dealt mask (characters 0 and 2 dealt, fights 2); the high half of the mask and the 64..127 mask are not there */
     ov[at + JB_USED] = 5;
     ov[at + JB_FIGHTS] = 2;
-    memmove(ov + at + JB_USED + 4, ov + at + JB_USED + 8, len - 16 - (at + JB_USED + 8));
+    memmove(ov + at + JB_USED + 4, ov + at + JB_USED + 16, len - 16 - (at + JB_USED + 16));
     ov[0] = 2;
-    const uint32_t n = ov_len - 4;
+    const uint32_t n = ov_len - 12;
     f[8] = (uint8_t)n; f[9] = (uint8_t)(n >> 8); f[10] = (uint8_t)(n >> 16); f[11] = (uint8_t)(n >> 24);
-    CHECK(save_write(name, raw, len - 4) == SAVE_OK, "the version 2 file is written");
+    CHECK(save_write(name, raw, len - 12) == SAVE_OK, "the version 2 file is written");
+  } else if (mode == 7) {
+    /* version 3: a 64-bit dealt mask (characters 0 and 2 dealt, fights 2), no 64..127 mask */
+    ov[at + JB_USED] = 5;
+    ov[at + JB_FIGHTS] = 2;
+    memmove(ov + at + JB_USED_HI, ov + at + JB_USED_HI + 8, len - 16 - (at + JB_USED_HI + 8));
+    ov[0] = 3;
+    const uint32_t n = ov_len - 8;
+    f[8] = (uint8_t)n; f[9] = (uint8_t)(n >> 8); f[10] = (uint8_t)(n >> 16); f[11] = (uint8_t)(n >> 24);
+    CHECK(save_write(name, raw, len - 8) == SAVE_OK, "the version 3 file is written");
+  } else if (mode == 9) {
+    /* version 4 with character 64 (Kenzou) dealt and fought: the second mask is read */
+    ov[at + JB_USED_HI] = 1;
+    ov[at + JB_FIGHTS] = (uint8_t)(ov[at + JB_FIGHTS] + 1);
+    CHECK(save_write(name, raw, len) == SAVE_OK, "the version 4 file is written");
   } else {
     if (mode == 2) ov[at + JB_USED + 2] = 0x20;   /* a character the table does not have is marked dealt: used bit 21 */
     if (mode == 3) ov[at + JB_LIVE] = 6;          /* a battle against character 5 that was never dealt (live is the index + 1) */
     if (mode == 4) ov[at + JB_LIVE] = 200;        /* a battle against a character the table does not have */
-    if (mode == 6) { ov[at + JB_USED + 7] = 0x08; ov[at + JB_FIGHTS] = 1; }   /* a mask bit in the high half (character 59) the table does not have */
+    if (mode == 6) { ov[at + JB_USED_HI] = 0x10; ov[at + JB_FIGHTS] = 1; }       /* character 68, the first the table does not have */
+    if (mode == 8) { ov[at + JB_USED_HI + 7] = 0x80; ov[at + JB_FIGHTS] = 1; }   /* character 127, the last bit of the second mask */
     CHECK(save_write(name, raw, len) == SAVE_OK, "the damaged file is written");
   }
   free(raw);
@@ -2571,8 +2592,48 @@ static void test_jojo_overlay(void) {
   bot.save_every = 1;
   CHECK(run_until(20000) == STEP_STOPPED, "the resumed run goes on");
   end_run(GC_SCREEN_GAME_OVER, true);
-  for (int mode = 2; mode <= 6; mode++) {
-    if (mode == 5) continue;   /* the version 2 file above */
+  /* a version 3 file (64-bit dealt mask) loads with the same characters dealt and none past 63 */
+  sd_new();
+  CHECK(new_run("jojo-overlay", true, 100), "the run starts");
+  bot.heal = true;
+  bot.save_every = 1;
+  bot.stop_wave = 3;
+  CHECK(run_until(20000) == STEP_STOPPED, "wave 3");
+  jojo_edit_slot(7);
+  CHECK(resume_run(slot_used, why) == RSV_OK, "a version 3 file loads: %s", why);
+  {
+    cr_view v;
+    cr_view_get(&v);
+    CHECK(v.jojo.used == 5 && v.jojo.used_hi == 0 && v.jojo.fights == 2 && v.jojo_live == 0, "with the same characters dealt (%llx:%llx, %d)",
+          (unsigned long long)v.jojo.used_hi, (unsigned long long)v.jojo.used, v.jojo.fights);
+  }
+  end_run(GC_SCREEN_GAME_OVER, true);
+  /* a version 4 file with a character past 63 dealt keeps it */
+  sd_new();
+  CHECK(new_run("jojo-overlay", true, 100), "the run starts");
+  bot.heal = true;
+  bot.save_every = 1;
+  bot.stop_wave = 3;
+  CHECK(run_until(20000) == STEP_STOPPED, "wave 3");
+  uint64_t lo_before;
+  int fights_before;
+  {
+    cr_view v;
+    cr_view_get(&v);
+    lo_before = v.jojo.used;
+    fights_before = v.jojo.fights;
+  }
+  jojo_edit_slot(9);
+  CHECK(resume_run(slot_used, why) == RSV_OK, "a version 4 file with character 64 dealt loads: %s", why);
+  {
+    cr_view v;
+    cr_view_get(&v);
+    CHECK(v.jojo.used == lo_before && v.jojo.used_hi == 1 && v.jojo.fights == fights_before + 1, "with character 64 dealt (%llx:%llx, %d)",
+          (unsigned long long)v.jojo.used_hi, (unsigned long long)v.jojo.used, v.jojo.fights);
+  }
+  end_run(GC_SCREEN_GAME_OVER, true);
+  for (int mode = 2; mode <= 8; mode++) {
+    if (mode == 5 || mode == 7) continue;   /* the version 2 and 3 files above */
     sd_new();
     CHECK(new_run("jojo-overlay", true, 100), "the run starts");
     bot.heal = true;

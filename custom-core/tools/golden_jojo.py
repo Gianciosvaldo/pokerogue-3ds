@@ -6,12 +6,13 @@ The table is the one the test uses: character index -> biome (-1 = never dealt),
 of the characters that have them (cc_jojo_char.more_biomes)."""
 M = (1 << 64) - 1
 SALT = 0x4A4F4A4F424F5A41
-BIOMES = [-1, 14, 4, 9, 29, 7, 5, 10, 19, 1, 30, -1, -1, 24, 20, 13, 41,   # kars gyro diavolo kira pucci jolyne joseph jotaro dio koichi mista wamuu esidisi valentine polnareff risotto stroheim
+BIOMES = [-1, 14, 4, 9, 29, 6, 5, 10, 19, 1, 30, -1, -1, 24, 20, 13, 41,   # kars gyro diavolo kira pucci jolyne joseph jotaro dio koichi mista wamuu esidisi valentine polnareff risotto stroheim
           20, 29, 18, 24, 23, 14, 21, 8, 19, 30, 14, 14, 23, 26, 1, 41, 2,   # caesar kakyoin avdol vanillaice holhorse iggy narancia bruno abbacchio weather johnny sandman diego shigechi josuke rohan giorno
           15, 30, 8, 22, 5, 25,   # ghiaccio prosciutto jodio jonathan tooru okuyasu
-          17, 22, 6, 11, 12, 28, 16,   # hermes speedwagon ff narciso mountaintim trish gappy
+          17, 22, 7, 11, 12, 28, 16,   # hermes speedwagon ff narciso mountaintim trish gappy
           40, 3, 27, -1, 9, 19, 4, 2,   # howler cioccolatasecco oingoboingo dioheaven blackmore tarkusbruford akira zeppeli
-          5, 17, 20, 29]   # ringo johngalli lisalisa petshop
+          5, 17, 20, 29,   # ringo johngalli lisalisa petshop
+          10, 40, 26, 16, 21, 10, 12, 7, 27]   # tamakidamo dragona joshu norisuke mariah kenzou stevenlucy sportsmaxx oldjoseph
 MORE = {34: [31]}   # Ghiaccio: Ice Cave and Snowy Forest
 P = 30
 

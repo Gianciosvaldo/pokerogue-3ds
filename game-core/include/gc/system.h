@@ -142,6 +142,8 @@ typedef struct {
     uint32_t darby_rematch_wins;   /* his rematch won (a profile saved before: 0) */
     uint32_t jobin_wins;           /* Jobin's beetle duel won (a profile saved before: 0) */
     uint32_t jobin_punish_wins;    /* Jobin's team beaten after he caught the player cheating (a profile saved before: 0) */
+    uint32_t jojo_beaten_x[2];     /* the beaten bits of the challengers 64..95 and 96..127 (a profile saved before them: 0) */
+    uint32_t jojo_clean_mask_x[2]; /* the clean bits of the challengers 64..95 and 96..127 (a profile saved before them: 0) */
 } gc_achv_progress;
 
 /* Overall system data (upstream GameData) */

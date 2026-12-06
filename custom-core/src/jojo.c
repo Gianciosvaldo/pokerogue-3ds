@@ -9,6 +9,7 @@ void cc_jojo_start(cc_jojo_state *s, uint64_t seed)
     if (!s) return;
     s->rng_state = seed ^ CC_JOJO_SALT;
     s->used = 0;
+    s->used_hi = 0;
     s->fights = 0;
 }
 
@@ -23,8 +24,8 @@ cc_status cc_jojo_validate_in(const cc_jojo_state *s, unsigned count)
 {
     if (!s) return CC_E_NULL;
     if (count > CC_JOJO_MAX_CHARS) return CC_E_RANGE;
-    if (count < CC_JOJO_MAX_CHARS && (s->used >> count) != 0) return CC_E_RANGE;
-    if (popcount64(s->used) != s->fights) return CC_E_CONSISTENCY;
+    if (count < 64 ? (s->used >> count) != 0 || s->used_hi != 0 : count < CC_JOJO_MAX_CHARS && (s->used_hi >> (count - 64)) != 0) return CC_E_RANGE;
+    if (popcount64(s->used) + popcount64(s->used_hi) != s->fights) return CC_E_CONSISTENCY;
     return CC_OK;
 }
 
@@ -45,14 +46,14 @@ static int roll(cc_jojo_state *s, const cc_jojo_char *chars, unsigned count, int
     if (biome < 0) return CC_JOJO_NONE;   /* biome -1 is the Pillar Men's: never dealt here */
     unsigned n = 0;
     for (unsigned i = 0; i < count; i++)
-        if (cc_jojo_in_biome(&chars[i], biome) && !(s->used >> i & 1ull)) n++;
+        if (cc_jojo_in_biome(&chars[i], biome) && !cc_jojo_is_used(s, (int)i)) n++;
     if (!n) return CC_JOJO_NONE;
     if (chance && cc_rng_v1_pick(&s->rng_state, 100) >= CC_JOJO_P_PERCENT) return CC_JOJO_NONE;
     unsigned pick = cc_rng_v1_pick(&s->rng_state, n);
     for (unsigned i = 0; i < count; i++) {
-        if (!cc_jojo_in_biome(&chars[i], biome) || (s->used >> i & 1ull)) continue;
+        if (!cc_jojo_in_biome(&chars[i], biome) || cc_jojo_is_used(s, (int)i)) continue;
         if (pick-- == 0) {
-            s->used |= 1ull << i;
+            cc_jojo_mark_used(s, (int)i);
             s->fights++;
             return (int)i;
         }

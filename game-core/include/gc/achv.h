@@ -35,7 +35,7 @@ typedef struct {
     uint8_t arg, n;
 } gc_achv_def;
 
-#define GC_ACHV_COUNT 209   /* 0..99 as first made, the 17 "Defeat X" of the second batch, Twenty Faces, the 34 "Flawless X", D'Arby's two, then the third
+#define GC_ACHV_COUNT 227   /* 0..99 as first made, the 17 "Defeat X" of the second batch, Twenty Faces, the 34 "Flawless X", D'Arby's two, then the third
                               * batch's "Defeat X" and "Flawless X" in pairs, Jobin's two, the fourth batch's pairs, the JoJolion set, the fifth batch's
                               * pairs (169..182), the Phantom Blood set, Howler's pair (184, 185), Cioccolata & Secco's (186, 187), The JoJoLands set (188), Oingo & Boingo's (189, 190), DIO Over Heaven's (191, 192), Blackmore's (193, 194), Tarkus & Bruford's (195, 196), Akira's (197, 198), Zeppeli's (199, 200), Ringo's (201, 202), Johngalli A.'s (203, 204), Lisa Lisa's (205, 206), Pet Shop's (207, 208).
                               * Ids are contiguous; where each is kept in achievement_flags is gc_achv_slot(id) */
@@ -80,7 +80,9 @@ enum { GC_JOJO_KARS, GC_JOJO_GYRO, GC_JOJO_DIAVOLO, GC_JOJO_KIRA, GC_JOJO_PUCCI,
        /* lorenzo 2026-12-02 */
        GC_JOJO_AKIRA, GC_JOJO_ZEPPELI,
        /* the seventh batch (lorenzo 2026-12-02) */
-       GC_JOJO_RINGO, GC_JOJO_JOHNGALLI, GC_JOJO_LISALISA, GC_JOJO_PETSHOP, GC_JOJO_COUNT };
+       GC_JOJO_RINGO, GC_JOJO_JOHNGALLI, GC_JOJO_LISALISA, GC_JOJO_PETSHOP,
+       GC_JOJO_TAMAKIDAMO, GC_JOJO_DRAGONA, GC_JOJO_JOSHU, GC_JOJO_NORISUKE, GC_JOJO_MARIAH, GC_JOJO_KENZOU, GC_JOJO_STEVENLUCY, GC_JOJO_SPORTSMAXX,
+       GC_JOJO_OLDJOSEPH, GC_JOJO_COUNT };
 
 /* The achievement of beating one challenger ("Defeat X"): ids 0..16 for the first 17 (the table index), then GC_ACHV_JOJO2_FIRST + (index - 17)
  * for the second batch, because the ids of the others (the sets, the runs, ...) were taken before it existed and a profile keeps them by id;

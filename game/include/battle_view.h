@@ -318,6 +318,9 @@ void bv_ask_target(const bv_target_opts* opts, void (*on_target)(int field, void
 /* The screen's current view of a side's Pokemon (after the events played so far). */
 bv_mon* bv_mon_of(int battler);
 
+/* px lower a JoJo trainer sprite (its id) is drawn: a few of lorenzo's sprites are a little taller than 99 px (0 for the rest) */
+int jojo_sprite_sink(const char* id);
+
 #ifdef __cplusplus
 }
 #endif
