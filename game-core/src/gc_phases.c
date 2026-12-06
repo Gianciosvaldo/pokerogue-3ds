@@ -755,6 +755,9 @@ bool gc_phase_start(gc_run *run, gc_rphase *p)
         return true;
     }
     case RP_TURN_INIT: {
+        /* a TurnInitPhase that came up mid-turn (shiftPhase popped a dynamic marker whose MovePhase was removed): the rest of the turn runs
+         * first, then the TurnInitPhase that ends it brings the commands */
+        if (gc_battle_has_pending(run)) { after_stop(run, gc_battle_continue_pending(run)); return true; }
         /* TurnInitPhase.start: first a player Pokemon on the field that the challenges no longer allow is switched out; the turn starts
          * again from here once that is done */
         const int illegal = gc_battle_turn_init_challenge(run);

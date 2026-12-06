@@ -949,6 +949,21 @@ int gc_battle_continue(gc_run *run)
     return engine_returned(run);
 }
 
+/* the engine stopped at a TurnInitPhase with the turn's phases still queued (see pr_has_pending_phases) */
+bool gc_battle_has_pending(const gc_run *run)
+{
+    return pr_has_pending_phases(&run->eng);
+}
+
+int gc_battle_continue_pending(gc_run *run)
+{
+    gc_wallet_to_battle(run);
+    balls_to_battle(run);
+    gc_int(run)->at_save_point = false;
+    pr_continue_pending(&run->bt, &run->eng);
+    return engine_returned(run);
+}
+
 int gc_battle_answer_switch(gc_run *run, bool yes)
 {
     gc_wallet_to_battle(run);
