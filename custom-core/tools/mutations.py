@@ -1236,6 +1236,9 @@ mut(JT, "{869, 9, 0, 0, 0,", "{869, 1, 0, 0, 0,", "Hot Pants's Alcremie is Ruby 
 mut(JT, "{282, 1, 0, 0, 0, {304, 94, 595, 347}", "{282, 0, 0, 0, 0, {304, 94, 595, 347}", "Hot Pants's Gardevoir is not Mega")
 mut(JT, "{979, 0, 2, 1, 0,", "{979, 0, 2, 0, 0,", "Fugo's Annihilape is not shiny")
 mut(JT, "little punk?!\", 6 /* Sea */", "little punk?!\", 7 /* Sea */", "Fugo moves out of the Sea")
+mut(JT, "primitive...\", 13 /* Cave */", "primitive...\", 14 /* Cave */", "Santana moves out of the Cave")
+mut(JT, "{229, 1, 0, 0, 0, {399,", "{229, 0, 0, 0, 0, {399,", "Santana's Houndoom is not Mega")
+mut(JT, "{472, 0, 2, 0, 0, {89, 263", "{472, 0, 0, 0, 0, {89, 263", "Santana's Gliscor loses Poison Heal")
 
 # ---------------------------------------------------------------- tevents.c and tevents_table.c (the timed events)
 TE, TH, TT = "src/tevents.c", "include/cc/tevents.h", "src/tevents_table.c"

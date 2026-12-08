@@ -519,6 +519,12 @@ const cc_jojo_char cc_jojo_chars[] = {
         {110, 0, 0, 0, 0, {188, 53, 261, 220}, 1, {{"ATTACK_TYPE_BOOSTER", 3, 1}}, 0, 0, 0},   /* Weezing (Kanto) (Levitate), Poison Barb; Sludge Bomb, Flamethrower, Will-O-Wisp, Pain Split */
         {454, 0, 2, 0, 0, {398, 370, 389, 14}, 1, {{"SHELL_BELL", -1, 1}}, 0, 0, 0},   /* Toxicroak (Poison Touch), Shell Bell; Poison Jab, Close Combat, Sucker Punch, Swords Dance */
     }, 0, {0}, 0, 0, NULL},
+    {"santana", "Santana", "Cease this foolishness, primitive...", 13 /* Cave */, -1, 4, {
+        {229, 1, 0, 0, 0, {399, 53, 188, 417}, 2, {{"ATTACK_TYPE_BOOSTER", 9, 1}, {"ATTACK_TYPE_BOOSTER", 16, 1}}, 0, 0, 0},   /* Houndoom (mega) (Solar Power), Charcoal, Black Glasses; Dark Pulse, Flamethrower, Sludge Bomb, Nasty Plot */
+        {472, 0, 2, 0, 0, {89, 263, 282, 14}, 2, {{"TOXIC_ORB", -1, 1}, {"LEFTOVERS", -1, 1}}, 0, 0, 0},   /* Gliscor (Poison Heal), Toxic Orb, Leftovers; Earthquake, Facade, Knock Off, Swords Dance */
+        {377, 0, 0, 0, 0, {444, 776, 89, 334}, 1, {{"ATTACK_TYPE_BOOSTER", 5, 1}}, 0, 0, 0},   /* Regirock (Clear Body), Hard Stone; Stone Edge, Body Press, Earthquake, Iron Defense */
+        {477, 0, 0, 0, 0, {809, 425, 8, 220}, 1, {{"BERRY", 0, 1}}, 0, 0, 0},   /* Dusknoir (Pressure), Sitrus Berry; Poltergeist, Shadow Sneak, Ice Punch, Pain Split */
+    }, 0, {0}, 0, 0, NULL},
 };
 
 const unsigned cc_jojo_count = sizeof cc_jojo_chars / sizeof *cc_jojo_chars;

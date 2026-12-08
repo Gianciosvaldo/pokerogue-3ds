@@ -34,7 +34,7 @@ const gc_achv_def gc_achv_defs[GC_ACHV_COUNT] = {
     {"Iron Will, Empty Veins", "Defeat Risotto Nero.", J, V(GC_VOUCHER_REGULAR, 1)},
     {"Science Has Its Limits", "Defeat Rudolf von Stroheim.", J, V(GC_VOUCHER_REGULAR, 1)},
     {"The Pillar Men", "Defeat Kars, Wamuu and Esidisi.", J, V(GC_VOUCHER_PLUS, 1)},
-    {"Battle Tendency", "Defeat Joseph, Caesar, Kars, Wamuu, Esidisi, Stroheim and Lisa Lisa.", J, V(GC_VOUCHER_PLUS, 1)},
+    {"Battle Tendency", "Defeat Joseph, Caesar, Kars, Wamuu, Esidisi, Stroheim, Lisa Lisa and Santana.", J, V(GC_VOUCHER_PLUS, 1)},
     {"Stardust Crusaders", "Defeat Jotaro, DIO, Polnareff, Kakyoin, Avdol, Vanilla Ice, Hol Horse, Iggy, Oingo & Boingo, Pet Shop, Mariah, Old Joseph and D'Arby (at his game or in a fight).", J, V(GC_VOUCHER_PLUS, 1)},
     {"Diamond Is Unbreakable", "Defeat Koichi, Kira, Josuke, Rohan, Shigechi, Okuyasu and Akira.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Golden Wind", "Defeat Diavolo, Mista, Risotto, Giorno, Bruno, Abbacchio, Narancia, Ghiaccio, Prosciutto & Pesci, Trish, Cioccolata & Secco, Mario Zucchero and Fugo.", J, V(GC_VOUCHER_PLUS, 1)},
@@ -42,7 +42,7 @@ const gc_achv_def gc_achv_defs[GC_ACHV_COUNT] = {
     {"Steel Ball Run", "Defeat Valentine, Gyro, Johnny, Sandman, Diego, Mountain Tim, Blackmore, Ringo, Steven & Lucy, Poco Loco and Hot Pants.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Five Faces", "Defeat 5 different challengers.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Ten Faces", "Defeat 10 different challengers.", J, V(GC_VOUCHER_PLUS, 1)},
-    {"Every Face", "Defeat all 73 different challengers.", J, SHINY(2)},
+    {"Every Face", "Defeat all 74 different challengers.", J, SHINY(2)},
     {"Hat Trick", "Defeat 3 challengers in one run.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Hundred Duels", "Win 100 challenger battles.", J, EGG(3)},
     {"Untouched", "Defeat a challenger without any of your Pokemon fainting.", J, V(GC_VOUCHER_PLUS, 1)},
@@ -296,6 +296,9 @@ const gc_achv_def gc_achv_defs[GC_ACHV_COUNT] = {
     /* 235, 236: Pannacotta Fugo (lorenzo 2026-12-08, his titles; Golden Wind) */
     {"Cleared the Haze", "Defeat Pannacotta Fugo.", J, V(GC_VOUCHER_REGULAR, 1)},
     {"Zero Exposure", "Defeat Pannacotta Fugo without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
+    /* 237, 238: Santana (lorenzo 2026-12-08, his titles; Battle Tendency) */
+    {"Back to Stone", "Defeat Santana.", J, V(GC_VOUCHER_REGULAR, 1)},
+    {"Top of the Food Chain", "Defeat Santana without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
 };
 #undef J
 #undef RUN
@@ -380,7 +383,7 @@ static int jojo_of_id(int id)
 #define PILLAR_MEMBERS GC_JOJO_KARS, GC_JOJO_WAMUU, GC_JOJO_ESIDISI
 static const int16_t SET_PILLAR[] = {PILLAR_MEMBERS, -1};
 /* The Part sets hold every challenger of the Part, the second batch included (lorenzo's file groups them by Part). */
-static const int16_t SET_P2[] = {PILLAR_MEMBERS, GC_JOJO_JOSEPH, GC_JOJO_STROHEIM, GC_JOJO_CAESAR, GC_JOJO_LISALISA, -1};
+static const int16_t SET_P2[] = {PILLAR_MEMBERS, GC_JOJO_JOSEPH, GC_JOJO_STROHEIM, GC_JOJO_CAESAR, GC_JOJO_LISALISA, GC_JOJO_SANTANA, -1};
 static const int16_t SET_P3[] = {GC_JOJO_JOTARO, GC_JOJO_DIO, GC_JOJO_POLNAREFF, GC_JOJO_KAKYOIN, GC_JOJO_AVDOL, GC_JOJO_VANILLAICE, GC_JOJO_HOLHORSE, GC_JOJO_IGGY, GC_JOJO_OINGO, GC_JOJO_PETSHOP, GC_JOJO_MARIAH, GC_JOJO_OLDJOSEPH, -1};
 static const int16_t SET_P4[] = {GC_JOJO_KOICHI, GC_JOJO_KIRA, GC_JOJO_JOSUKE, GC_JOJO_ROHAN, GC_JOJO_SHIGECHI, GC_JOJO_OKUYASU, GC_JOJO_AKIRA, -1};
 static const int16_t SET_P5[] = {GC_JOJO_DIAVOLO, GC_JOJO_MISTA, GC_JOJO_RISOTTO, GC_JOJO_GIORNO, GC_JOJO_BRUNO, GC_JOJO_ABBACCHIO, GC_JOJO_NARANCIA, GC_JOJO_GHIACCIO, GC_JOJO_PROSCIUTTO, GC_JOJO_TRISH, GC_JOJO_CIOCCOLATA, GC_JOJO_MARIOZUCCHERO, GC_JOJO_FUGO, -1};

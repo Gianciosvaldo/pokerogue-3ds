@@ -13,7 +13,7 @@ BIOMES = [-1, 14, 4, 9, 29, 6, 5, 10, 19, 1, 30, -1, -1, 24, 20, 13, 41,   # kar
           40, 3, 27, -1, 9, 19, 4, 2,   # howler cioccolatasecco oingoboingo dioheaven blackmore tarkusbruford akira zeppeli
           5, 17, 20, 29,   # ringo johngalli lisalisa petshop
           10, 40, 26, 16, 21, 10, 12, 7, 27,   # tamakidamo dragona joshu norisuke mariah kenzou stevenlucy sportsmaxx oldjoseph
-          28, 6, 3, 31, 6]   # yasuho mariozucchero pocoloco hotpants fugo
+          28, 6, 3, 31, 6, 13]   # yasuho mariozucchero pocoloco hotpants fugo santana
 MORE = {34: [31]}   # Ghiaccio: Ice Cave and Snowy Forest
 P = 30
 
