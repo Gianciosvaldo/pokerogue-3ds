@@ -433,7 +433,7 @@ const cc_jojo_char cc_jojo_chars[] = {
         {144, 0, 0, 1, 1, {59, 573, 542, 355}, 2, {{"ATTACK_TYPE_BOOSTER", 14, 2}, {"LEFTOVERS", -1, 1}}, 0, 1, 117},   /* Articuno (Pressure), shiny tier 2, ace (sent last), 1 shield, passive Snow Warning, Never-Melt Ice x2, Leftovers; Blizzard, Freeze-Dry, Hurricane, Roost */
     }, 0, {0}, 0, 0, NULL},
     /* the eighth batch (lorenzo 2026-12-06): Tamaki Damo, Dragona, Joshu, Norisuke, Mariah, Kenzou, Steven & Lucy (a double), Sports Maxx, Old Joseph */
-    {"tamakidamo", "Tamaki Damo", "Do not underestimate me.", 10 /* Seabed */, -1, 4, {
+    {"tamakidamo", "Tamaki Damo", "Do not underestimate me.", 1 /* Plains */, -1, 4, {
         {563, 0, 0, 1, 2, {247, 776, 334, 261}, 2, {{"LEFTOVERS", -1, 1}, {"ATTACK_TYPE_BOOSTER", 7, 1}}, 0, 0, 0},   /* Cofagrigus (Mummy), shiny tier 3, Leftovers, Spell Tag; Shadow Ball, Body Press, Iron Defense, Will-O-Wisp */
         {73, 0, 1, 1, 0, {503, 482, 58, 151}, 2, {{"ATTACK_TYPE_BOOSTER", 10, 1}, {"BERRY", 0, 1}}, 0, 0, 0},   /* Tentacruel (Liquid Ooze), shiny tier 1, Mystic Water, Sitrus Berry; Scald, Sludge Wave, Ice Beam, Acid Armor */
         {2089, 0, 0, 0, 0, {398, 282, 409, 425}, 1, {{"BERRY", 1, 1}}, 0, 0, 0},   /* Alola Muk (Poison Touch), Lum Berry; Poison Jab, Knock Off, Drain Punch, Shadow Sneak */

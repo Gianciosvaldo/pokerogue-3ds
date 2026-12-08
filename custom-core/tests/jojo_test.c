@@ -33,7 +33,7 @@ static const struct { uint64_t seed; int seq; int want[12]; uint64_t state; } GO
     {0x1ULL, 5, {-1, -1, -1, 24, 10, -1, 26, -1, -1, -1, -1, -1}, 0X8F8F6C2DB7AC9F7BULL},
     {0x1ULL, 6, {-1, -1, -1, 43, 44, -1, 46, -1, -1, -1, -1, -1}, 0X8F8F6C2DB7AC9F7BULL},
     {0x1ULL, 7, {-1, -1, -1, 24, 47, -1, 48, -1, -1, -1, -1, -1}, 0XF157F27438622366ULL},
-    {0x12d687ULL, 0, {-1, 53, 22, -1, 9, -1, -1, -1, -1, 32, 17, 20}, 0X6A35D95A359A4640ULL},
+    {0x12d687ULL, 0, {-1, 53, 22, -1, 31, -1, -1, -1, -1, 32, 17, 20}, 0X6A35D95A359A4640ULL},
     {0x12d687ULL, 1, {-1, 6, 55, -1, 38, -1, -1, -1, -1, -1, -1, -1}, 0X3C0B181B3CB16D6EULL},
     {0x12d687ULL, 2, {-1, 28, 1, -1, 22, -1, -1, -1, -1, 27, -1, -1}, 0XF157F274387055ECULL},
     {0x12d687ULL, 3, {-1, -1, 39, -1, -1, 65, -1, -1, -1, -1, -1, -1}, 0XFF9C24A83E1C7544ULL},
@@ -70,8 +70,8 @@ static const int BIOME_OF[N_CHARS] = {-1, 14, 4, 9, 29, 6, 5, 10, 19, 1, 30, -1,
                                       17, 22, 7, 11, 12, 28, 16,
                                       40, 3, 27, -1, 9, 19, 4, 2,
                                       5, 17, 20, 29,
-                                      10, 40, 26, 16, 21, 10, 12, 7, 27,
-                                      28, 6, 3, 31, 6, 13, 18};   /* ... DIO Over Heaven: never dealt in a biome (wave 195); Blackmore: the Lake; Tarkus & Bruford: the Graveyard; Akira: the Metropolis; Zeppeli: the Grass; Ringo: the Forest; Johngalli A.: the Power Plant; Lisa Lisa: the Dojo; Pet Shop: the Temple; the eighth batch (lorenzo 2026-12-06): Tamaki Damo and Kenzou the Seabed, Dragona the Island, Joshu the Construction Site, Norisuke the Meadow, Mariah the Factory, Steven & Lucy the Badlands, Sports Maxx the Swamp, Old Joseph the Jungle; the ninth (lorenzo 2026-12-08): Yasuho the Fairy Cave, Mario Zucchero the Sea, Poco Loco the Tall Grass, Hot Pants the Snowy Forest, Fugo the Sea, Santana the Cave, Westwood the Volcano */
+                                      1, 40, 26, 16, 21, 10, 12, 7, 27,
+                                      28, 6, 3, 31, 6, 13, 18};   /* ... DIO Over Heaven: never dealt in a biome (wave 195); Blackmore: the Lake; Tarkus & Bruford: the Graveyard; Akira: the Metropolis; Zeppeli: the Grass; Ringo: the Forest; Johngalli A.: the Power Plant; Lisa Lisa: the Dojo; Pet Shop: the Temple; the eighth batch (lorenzo 2026-12-06): Tamaki Damo the Plains (lorenzo 2026-12-08; was the Seabed) and Kenzou the Seabed, Dragona the Island, Joshu the Construction Site, Norisuke the Meadow, Mariah the Factory, Steven & Lucy the Badlands, Sports Maxx the Swamp, Old Joseph the Jungle; the ninth (lorenzo 2026-12-08): Yasuho the Fairy Cave, Mario Zucchero the Sea, Poco Loco the Tall Grass, Hot Pants the Snowy Forest, Fugo the Sea, Santana the Cave, Westwood the Volcano */
 
 static int same(const cc_jojo_state *a, const cc_jojo_state *b) { return a->rng_state == b->rng_state && a->used == b->used && a->used_hi == b->used_hi && a->fights == b->fights; }
 
@@ -228,7 +228,7 @@ static void test_table(void)
     {   /* the eighth batch (lorenzo 2026-12-06): no natures, shields or passives; Steven & Lucy a double; his shiny tiers kept (Cofagrigus 3, Tangela 2,
          * the rest 1), Mega and G-Max forms as forms */
         static const struct { const char *id; int index, biome, doubles, n, sp[5], form[5], slot[5], shiny[5], variant[5]; } W[9] = {
-            {"tamakidamo", 59, 10, 0, 4, {563, 73, 2089, 687}, {0, 0, 0, 0}, {0, 1, 0, 0}, {1, 1, 0, 0}, {2, 0, 0, 0}},
+            {"tamakidamo", 59, 1, 0, 4, {563, 73, 2089, 687}, {0, 0, 0, 0}, {0, 1, 0, 0}, {1, 1, 0, 0}, {2, 0, 0, 0}},
             {"dragona", 60, 40, 0, 5, {870, 428, 419, 741, 254}, {0, 1, 0, 3, 1}, {2, 0, 2, 0, 0}, {0, 0, 0, 0, 0}, {0, 0, 0, 0, 0}},
             {"joshu", 61, 26, 0, 4, {601, 34, 860, 809}, {0, 0, 0, 1}, {2, 2, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
             {"norisuke", 62, 16, 0, 4, {763, 869, 842, 718}, {0, 0, 1, 2}, {1, 2, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},

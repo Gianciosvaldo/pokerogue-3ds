@@ -1209,7 +1209,7 @@ mut(JT, "{144, 0, 0, 1, 1,", "{144, 0, 0, 1, 0,", "Articuno is shiny tier 1")
 mut(JT, "hurt you.\", 20 /* Dojo */", "hurt you.\", 21 /* Dojo */", "Lisa Lisa moves out of the Dojo")
 
 # the eighth batch and lorenzo's roster changes (2026-12-06), and the second word of the dealt mask
-mut(JT, "Do not underestimate me.\", 10 /* Seabed */", "Do not underestimate me.\", 9 /* Seabed */", "Tamaki Damo moves to the Lake")
+mut(JT, "Do not underestimate me.\", 1 /* Plains */", "Do not underestimate me.\", 2 /* Plains */", "Tamaki Damo moves out of the Plains")
 mut(JT, "{563, 0, 0, 1, 2,", "{563, 0, 0, 1, 0,", "Cofagrigus is shiny tier 1")
 mut(JT, "{114, 0, 2, 1, 1,", "{114, 0, 2, 1, 0,", "Tangela is shiny tier 1")
 mut(JT, "}, 0, {0}, 1 /* a double battle: Lucy's members even, Steven's odd */, 0, NULL},", "}, 0, {0}, 0 /* a double battle: Lucy's members even, Steven's odd */, 0, NULL},", "Steven & Lucy fight a single battle")
