@@ -660,12 +660,17 @@ typedef struct pr_battle {
     /* PR_DEV_ILLUSION: a wild Illusion user's disguise (arena.randomSpecies in the source's draft); NULL = none */
     bool (*illusion_species)(struct pr_battle *bt, const pr_pokemon *p, void *ctx, uint16_t *species, uint8_t *form);
     void *illusion_species_ctx;
+    /* PR_DEV_SHELL_SIDE_ARM_CONTACT: the last coin flip of an exact tie between Shell Side Arm's two forecasts (who used it, against whom, and
+     * whether it came out physical), and a guard that is set while a forecast runs. Not saved: a battle starts them cleared. */
+    const pr_pokemon *ssa_user, *ssa_target;
+    bool ssa_physical, ssa_forecasting;
 } pr_battle;
 
 /* pr_battle.deviations */
 #define PR_DEV_ENEMY_ZERO_TO_HERO 0x1u  /* an off-field enemy Palafin still takes its Hero form on switch-out */
 #define PR_DEV_ILLUSION           0x2u  /* Illusion works (the pin leaves it unimplemented): see DEVIATIONS.md */
 #define PR_DEV_FUSION_ABILITIES   0x4u  /* the abilities NoFusionAbilityAbAttr switches off work on a fusion: see DEVIATIONS.md */
+#define PR_DEV_SHELL_SIDE_ARM_CONTACT 0x8u  /* Shell Side Arm makes contact while it is physical (the pin marks it partial): see DEVIATIONS.md */
 
 /* PR_DEV_ILLUSION: on entry, the disguise; after a damaging hit, its end (true when it broke) */
 void pr_illusion_on_summon(pr_battle *bt, pr_pokemon *p);
@@ -808,6 +813,14 @@ bool pr_move_does_flag_effect_apply(pr_battle *bt, int move, unsigned flag, cons
                                     const pr_pokemon *target);
 bool pr_move_does_flag_effect_apply_ex(pr_battle *bt, int move, unsigned flag, const pr_pokemon *user,
                                        const pr_pokemon *target, bool is_follow_up);
+/* doesFlagEffectApply({flag: MAKES_CONTACT, user}) with no target, for the callers that pass none (no substitute check); `vs` is who the move is
+ * aimed at, which only Shell Side Arm under PR_DEV_SHELL_SIDE_ARM_CONTACT reads (its contact follows its category against `vs`) */
+bool pr_move_makes_contact_vs(pr_battle *bt, int move, const pr_pokemon *user, const pr_pokemon *vs);
+/* move.hasFlag(MAKES_CONTACT) as the ability closures ask it (Tough Claws, Gooey): the flag, but Shell Side Arm's follows its category
+ * against `vs` under PR_DEV_SHELL_SIDE_ARM_CONTACT */
+bool pr_move_has_contact_flag(pr_battle *bt, int move, const pr_pokemon *user, const pr_pokemon *vs);
+/* Shell Side Arm's two forecasts (getBaseDamage as physical and as special, abilities ignored), no RNG; *phys and *spec are the damages */
+void pr_shell_side_arm_forecast(pr_battle *bt, const pr_pokemon *user, const pr_pokemon *target, int move, double *phys, double *spec);
 /* Move.hitsSubstitute(user, target): target may be NULL */
 bool pr_move_hits_substitute(pr_battle *bt, int move, const pr_pokemon *user, const pr_pokemon *target);
 bool pr_is_opponent(const pr_battle *bt, const pr_pokemon *a, const pr_pokemon *b);

@@ -97,7 +97,10 @@ HAS_FLAG(flag_punching, MOVE_FLAGS_PUNCHING_MOVE)
 HAS_FLAG(flag_reckless, MOVE_FLAGS_RECKLESS_MOVE)
 HAS_FLAG(flag_biting, MOVE_FLAGS_BITING_MOVE)
 HAS_FLAG(flag_pulse, MOVE_FLAGS_PULSE_MOVE)
-HAS_FLAG(flag_contact, MOVE_FLAGS_MAKES_CONTACT)
+/* move.hasFlag(MAKES_CONTACT): Tough Claws is (user, target, move), Gooey (target, user, move); Shell Side Arm's follows its category under
+ * PR_DEV_SHELL_SIDE_ARM_CONTACT (pr_move_has_contact_flag), every other move is the flag */
+static double flag_contact(ARGS) { UNUSED; return pr_move_has_contact_flag(bt, m, a, b); }
+static double flag_contact_defend(ARGS) { UNUSED; return pr_move_has_contact_flag(bt, m, b, a); }
 HAS_FLAG(flag_sound, MOVE_FLAGS_SOUND_BASED)
 HAS_FLAG(flag_slicing, MOVE_FLAGS_SLICING_MOVE)
 HAS_FLAG(flag_wind, MOVE_FLAGS_WIND_MOVE)
@@ -299,7 +302,7 @@ static double protected_contact(ARGS)
 {
     UNUSED;
     return b && pr_has_battler_tag_class(bt, b, PR_TAGCLASS_PROTECTED)
-           && pr_move_does_flag_effect_apply(bt, m, MOVE_FLAGS_MAKES_CONTACT, a, NULL);
+           && pr_move_makes_contact_vs(bt, m, a, b);
 }
 
 /* Fluffy, Aura Guard: move.doesFlagEffectApply({flag: MAKES_CONTACT, user, target}) */
@@ -631,7 +634,7 @@ const pr_closure_reg pr_ability_closures[] = {
     {"ability:1", "0440d28dc66e", stench_chance}, /* closure 457 */
     {"ability:154", "4663665ae292", justified}, /* closure 534 */
     {"ability:155", "3a028c14a4c8", rattled}, /* closure 535 */
-    {"ability:183", "a74dff334353", flag_contact}, /* closure 563: Gooey, move.hasFlag(MAKES_CONTACT) */
+    {"ability:183", "a74dff334353", flag_contact_defend}, /* closure 563: Gooey, move.hasFlag(MAKES_CONTACT) */
     {"ability:195", "e5afa457a71b", water_compaction}, /* closure 579 */
     {"ability:243", "5ae0daa1e7f9", steam_engine}, /* closure 631 */
     {"ability:270", "18cb24a88a08", thermal_exchange}, /* closure 651 */

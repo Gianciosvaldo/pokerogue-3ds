@@ -421,6 +421,23 @@ void pr_apply_type_chart_override(pr_battle *bt, const pr_pokemon *user, const p
     }
 }
 
+/* ShellSideArmCategoryAttr's two forecasts: target.getBaseDamage({source: user, move, moveCategory, ignoreAbility, ignoreSourceAbility,
+ * ignoreAllyAbility, ignoreSourceAllyAbility, simulated: true}) as physical and as special. The guard makes the contact checks that run inside
+ * (Tough Claws's power) read the pin's flags, so the forecast, and the category it picks, is the pin's with or without
+ * PR_DEV_SHELL_SIDE_ARM_CONTACT; contact never changes which of the two is larger (it scales both powers alike). */
+void pr_shell_side_arm_forecast(pr_battle *bt, const pr_pokemon *user, const pr_pokemon *target, int move, double *phys, double *spec)
+{
+    const bool was = bt->ssa_forecasting;
+    bt->ssa_forecasting = true;
+    pr_base_damage_params bp = {.move = move, .category = MOVE_CATEGORY_PHYSICAL, .ignore_ability = true,
+                                .ignore_source_ability = true, .ignore_ally_ability = true,
+                                .ignore_source_ally_ability = true, .simulated = true};
+    *phys = pr_get_base_damage(bt, target, user, &bp);
+    bp.category = MOVE_CATEGORY_SPECIAL;
+    *spec = pr_get_base_damage(bt, target, user, &bp);
+    bt->ssa_forecasting = was;
+}
+
 /* ---- applyMoveAttrs("VariableMoveCategoryAttr", user, target, move, category) ---- */
 int pr_apply_variable_move_category(pr_battle *bt, const pr_pokemon *user, const pr_pokemon *target, int move,
                                     int category)
@@ -445,14 +462,17 @@ int pr_apply_variable_move_category(pr_battle *bt, const pr_pokemon *user, const
             break;
         }
         case PR_AC_ShellSideArmCategoryAttr: {
-            pr_base_damage_params bp = {.move = move, .category = MOVE_CATEGORY_PHYSICAL, .ignore_ability = true,
-                                        .ignore_source_ability = true, .ignore_ally_ability = true,
-                                        .ignore_source_ally_ability = true, .simulated = true};
-            double phys = pr_get_base_damage(bt, target, user, &bp);
-            bp.category = MOVE_CATEGORY_SPECIAL;
-            double spec = pr_get_base_damage(bt, target, user, &bp);
+            double phys, spec;
+            pr_shell_side_arm_forecast(bt, user, target, move, &phys, &spec);
             if (phys > spec) category = MOVE_CATEGORY_PHYSICAL;
-            else if (phys == spec && pr_battle_rand_seed_int(bt, 2, 0) == 0) category = MOVE_CATEGORY_PHYSICAL;
+            else if (phys == spec) {
+                const bool flip = pr_battle_rand_seed_int(bt, 2, 0) == 0;
+                if (flip) category = MOVE_CATEGORY_PHYSICAL;
+                if (bt->deviations & PR_DEV_SHELL_SIDE_ARM_CONTACT) {
+                    /* PR_DEV_SHELL_SIDE_ARM_CONTACT: the flip is what the contact forecast follows on a tie */
+                    bt->ssa_user = user; bt->ssa_target = target; bt->ssa_physical = flip;
+                }
+            }
             break;
         }
         default:

@@ -1184,6 +1184,14 @@ $(BUILD)/zero_to_hero_host_test: tests/zero_to_hero_host_test.c $(BUILD)/libgc.a
 	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB) -lm -o $@
 .PHONY: zero-to-hero-host-test
 
+all: $(BUILD)/shell_side_arm_contact_host_test
+test: shell-side-arm-contact-host-test
+shell-side-arm-contact-host-test: $(BUILD)/shell_side_arm_contact_host_test
+	$(BUILD)/shell_side_arm_contact_host_test
+$(BUILD)/shell_side_arm_contact_host_test: tests/shell_side_arm_contact_host_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB) -lm -o $@
+.PHONY: shell-side-arm-contact-host-test
+
 all: $(BUILD)/enemy_zero_to_hero_host_test
 test: enemy-zero-to-hero-host-test
 enemy-zero-to-hero-host-test: $(BUILD)/enemy_zero_to_hero_host_test
