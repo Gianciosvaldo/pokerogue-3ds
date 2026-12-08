@@ -79,7 +79,7 @@ int main(void) {
   strcpy(B.setup.trainer_keys[0],"images/trainer/custom/dragona");draw_trainers();near(py,kars_y+4);
   strcpy(B.setup.trainer_keys[0],"images/trainer/custom/norisuke");draw_trainers();near(py,kars_y+6);
   strcpy(B.setup.trainer_keys[0],"images/trainer/custom/gyro");draw_trainers();near(py,kars_y);
-  assert(jojo_sprite_sink("joshu")==6&&jojo_sprite_sink("dragona")==4&&jojo_sprite_sink("tamakidamo")==1&&jojo_sprite_sink("sportsmaxx")==1&&jojo_sprite_sink("norisuke")==6&&jojo_sprite_sink("jotaro")==7&&jojo_sprite_sink("kars")==0&&jojo_sprite_sink("")==0);
+  assert(jojo_sprite_sink("joshu")==6&&jojo_sprite_sink("dragona")==4&&jojo_sprite_sink("tamakidamo")==1&&jojo_sprite_sink("sportsmaxx")==1&&jojo_sprite_sink("yasuho")==1&&jojo_sprite_sink("hotpants")==2&&jojo_sprite_sink("fugo")==2&&jojo_sprite_sink("santana")==2&&jojo_sprite_sink("norisuke")==6&&jojo_sprite_sink("jotaro")==7&&jojo_sprite_sink("kars")==0&&jojo_sprite_sink("")==0);
   strcpy(B.setup.trainer_keys[0],"images/trainer/rival_m");
   B.trainer_visible=false;before=draws;draw_trainers();assert(draws==before);
   /* a mystery encounter's intro sprites: me_flow's places (320 wide field, feet at y 164, container x 160) land on the platform at (228, 76) and slide in with it */

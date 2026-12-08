@@ -845,7 +845,7 @@ static void field_zoom(bool on) {
 /* How many px lower a JoJo sprite a few px taller than 99 is drawn, its feet that much into the platform (lorenzo 2026-12-06: he had already trimmed
  * these; not a rule for every tall sprite: Kars's hair is cut by the screen on purpose and Gyro is 104 tall as drawn). 0 for everyone else. */
 int jojo_sprite_sink(const char* id) {
-  static const struct { const char* id; int px; } SINK[] = {{"dragona", 4}, {"joshu", 6}, {"norisuke", 6}, {"jotaro", 7}, {"tamakidamo", 1}, {"sportsmaxx", 1}};
+  static const struct { const char* id; int px; } SINK[] = {{"dragona", 4}, {"joshu", 6}, {"norisuke", 6}, {"jotaro", 7}, {"tamakidamo", 1}, {"sportsmaxx", 1}, {"yasuho", 1}, {"hotpants", 2}, {"fugo", 2}, {"santana", 2}};
   for (size_t i = 0; i < sizeof SINK / sizeof SINK[0]; i++)
     if (!strcmp(id, SINK[i].id)) return SINK[i].px;
   return 0;
