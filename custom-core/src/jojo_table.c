@@ -525,6 +525,12 @@ const cc_jojo_char cc_jojo_chars[] = {
         {377, 0, 0, 0, 0, {444, 776, 89, 334}, 1, {{"ATTACK_TYPE_BOOSTER", 5, 1}}, 0, 0, 0},   /* Regirock (Clear Body), Hard Stone; Stone Edge, Body Press, Earthquake, Iron Defense */
         {477, 0, 0, 0, 0, {809, 425, 8, 220}, 1, {{"BERRY", 0, 1}}, 0, 0, 0},   /* Dusknoir (Pressure), Sitrus Berry; Poltergeist, Shadow Sneak, Ice Punch, Pain Split */
     }, 0, {0}, 0, 0, NULL},
+    {"westwood", "Viviano Westwood", "You scummy prisoner!", 18 /* Volcano */, -1, 4, {
+        {727, 0, 2, 0, 0, {663, 394, 370, 339}, 4, {{"LEFTOVERS", -1, 1}, {"ATTACK_TYPE_BOOSTER", 9, 1}, {"ATTACK_TYPE_BOOSTER", 16, 1}, {"BERRY", 0, 1}}, 0, 0, 0},   /* Incineroar (Intimidate), Leftovers, Charcoal, Black Glasses, Sitrus Berry; Darkest Lariat, Flare Blitz, Close Combat, Bulk Up */
+        {853, 0, 2, 0, 0, {753, 612, 409, 710}, 2, {{"LEFTOVERS", -1, 1}, {"ATTACK_TYPE_BOOSTER", 1, 1}}, 0, 0, 0},   /* Grapploct (Technician), Leftovers, Black Belt; Octolock, Power-Up Punch, Drain Punch, Liquidation */
+        {68, 0, 1, 0, 0, {223, 444, 282, 418}, 2, {{"SCOPE_LENS", -1, 1}, {"ATTACK_TYPE_BOOSTER", 1, 1}}, 0, 0, 0},   /* Machamp (No Guard), Scope Lens, Black Belt; Dynamic Punch, Stone Edge, Knock Off, Bullet Punch */
+        {774, 7, 0, 0, 0, {504, 444, 89, 153}, 1, {{"BERRY", 1, 1}}, 0, 0, 0},   /* Minior (Red Core) (Shields Down), Lum Berry; Shell Smash, Stone Edge, Earthquake, Explosion */
+    }, 0, {0}, 0, 0, NULL},
 };
 
 const unsigned cc_jojo_count = sizeof cc_jojo_chars / sizeof *cc_jojo_chars;

@@ -38,11 +38,11 @@ const gc_achv_def gc_achv_defs[GC_ACHV_COUNT] = {
     {"Stardust Crusaders", "Defeat Jotaro, DIO, Polnareff, Kakyoin, Avdol, Vanilla Ice, Hol Horse, Iggy, Oingo & Boingo, Pet Shop, Mariah, Old Joseph and D'Arby (at his game or in a fight).", J, V(GC_VOUCHER_PLUS, 1)},
     {"Diamond Is Unbreakable", "Defeat Koichi, Kira, Josuke, Rohan, Shigechi, Okuyasu and Akira.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Golden Wind", "Defeat Diavolo, Mista, Risotto, Giorno, Bruno, Abbacchio, Narancia, Ghiaccio, Prosciutto & Pesci, Trish, Cioccolata & Secco, Mario Zucchero and Fugo.", J, V(GC_VOUCHER_PLUS, 1)},
-    {"Stone Ocean", "Defeat Jolyne, Pucci, Weather Report, Hermes, F.F., Anasui, Johngalli A., Kenzou and Sports Maxx.", J, V(GC_VOUCHER_REGULAR, 2)},
+    {"Stone Ocean", "Defeat Jolyne, Pucci, Weather Report, Hermes, F.F., Anasui, Johngalli A., Kenzou, Sports Maxx and Westwood.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Steel Ball Run", "Defeat Valentine, Gyro, Johnny, Sandman, Diego, Mountain Tim, Blackmore, Ringo, Steven & Lucy, Poco Loco and Hot Pants.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Five Faces", "Defeat 5 different challengers.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Ten Faces", "Defeat 10 different challengers.", J, V(GC_VOUCHER_PLUS, 1)},
-    {"Every Face", "Defeat all 74 different challengers.", J, SHINY(2)},
+    {"Every Face", "Defeat all 75 different challengers.", J, SHINY(2)},
     {"Hat Trick", "Defeat 3 challengers in one run.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Hundred Duels", "Win 100 challenger battles.", J, EGG(3)},
     {"Untouched", "Defeat a challenger without any of your Pokemon fainting.", J, V(GC_VOUCHER_PLUS, 1)},
@@ -299,6 +299,9 @@ const gc_achv_def gc_achv_defs[GC_ACHV_COUNT] = {
     /* 237, 238: Santana (lorenzo 2026-12-08, his titles; Battle Tendency) */
     {"Back to Stone", "Defeat Santana.", J, V(GC_VOUCHER_REGULAR, 1)},
     {"Top of the Food Chain", "Defeat Santana without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
+    /* 239, 240: Viviano Westwood (lorenzo 2026-12-08, his titles; Stone Ocean) */
+    {"Burned Up on Reentry", "Defeat Viviano Westwood.", J, V(GC_VOUCHER_REGULAR, 1)},
+    {"Every Bone Intact", "Defeat Viviano Westwood without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
 };
 #undef J
 #undef RUN
@@ -387,7 +390,7 @@ static const int16_t SET_P2[] = {PILLAR_MEMBERS, GC_JOJO_JOSEPH, GC_JOJO_STROHEI
 static const int16_t SET_P3[] = {GC_JOJO_JOTARO, GC_JOJO_DIO, GC_JOJO_POLNAREFF, GC_JOJO_KAKYOIN, GC_JOJO_AVDOL, GC_JOJO_VANILLAICE, GC_JOJO_HOLHORSE, GC_JOJO_IGGY, GC_JOJO_OINGO, GC_JOJO_PETSHOP, GC_JOJO_MARIAH, GC_JOJO_OLDJOSEPH, -1};
 static const int16_t SET_P4[] = {GC_JOJO_KOICHI, GC_JOJO_KIRA, GC_JOJO_JOSUKE, GC_JOJO_ROHAN, GC_JOJO_SHIGECHI, GC_JOJO_OKUYASU, GC_JOJO_AKIRA, -1};
 static const int16_t SET_P5[] = {GC_JOJO_DIAVOLO, GC_JOJO_MISTA, GC_JOJO_RISOTTO, GC_JOJO_GIORNO, GC_JOJO_BRUNO, GC_JOJO_ABBACCHIO, GC_JOJO_NARANCIA, GC_JOJO_GHIACCIO, GC_JOJO_PROSCIUTTO, GC_JOJO_TRISH, GC_JOJO_CIOCCOLATA, GC_JOJO_MARIOZUCCHERO, GC_JOJO_FUGO, -1};
-static const int16_t SET_P6[] = {GC_JOJO_JOLYNE, GC_JOJO_PUCCI, GC_JOJO_WEATHER, GC_JOJO_HERMES, GC_JOJO_FF, GC_JOJO_NARCISO, GC_JOJO_JOHNGALLI, GC_JOJO_KENZOU, GC_JOJO_SPORTSMAXX, -1};
+static const int16_t SET_P6[] = {GC_JOJO_JOLYNE, GC_JOJO_PUCCI, GC_JOJO_WEATHER, GC_JOJO_HERMES, GC_JOJO_FF, GC_JOJO_NARCISO, GC_JOJO_JOHNGALLI, GC_JOJO_KENZOU, GC_JOJO_SPORTSMAXX, GC_JOJO_WESTWOOD, -1};
 static const int16_t SET_P7[] = {GC_JOJO_VALENTINE, GC_JOJO_GYRO, GC_JOJO_JOHNNY, GC_JOJO_SANDMAN, GC_JOJO_DIEGO, GC_JOJO_MOUNTAINTIM, GC_JOJO_BLACKMORE, GC_JOJO_RINGO, GC_JOJO_STEVENLUCY, GC_JOJO_POCOLOCO, GC_JOJO_HOTPANTS, -1};
 /* JoJolion: Tooru is a challenger; Jobin and D'Arby are encounters, so they are one extra member each of their Part's set (see set_progress). */
 static const int16_t SET_P8[] = {GC_JOJO_TOORU, GC_JOJO_GAPPY, GC_JOJO_TAMAKIDAMO, GC_JOJO_JOSHU, GC_JOJO_NORISUKE, GC_JOJO_YASUHO, -1};

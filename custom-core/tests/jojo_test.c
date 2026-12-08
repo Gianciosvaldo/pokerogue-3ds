@@ -21,7 +21,7 @@ static const struct { uint64_t seed; int seq; int want[12]; uint64_t state; } GO
     {0x0ULL, 1, {38, -1, 6, 55, -1, -1, -1, -1, -1, -1, -1, -1}, 0X9DD39E61BD58BED4ULL},
     {0x0ULL, 2, {22, -1, 1, 27, -1, -1, -1, 28, -1, -1, -1, -1}, 0XB4E8FF0139CD2B3DULL},
     {0x0ULL, 3, {-1, 65, -1, -1, -1, 44, 39, -1, -1, -1, -1, -1}, 0X9DD39E61BD58BED4ULL},
-    {0x0ULL, 4, {19, -1, 30, 33, -1, -1, -1, 28, -1, -1, -1, -1}, 0X2DC6E5E736F71B91ULL},
+    {0x0ULL, 4, {74, -1, 30, 33, -1, -1, -1, 28, -1, -1, -1, -1}, 0X2DC6E5E736F71B91ULL},
     {0x0ULL, 5, {71, -1, 34, 24, -1, -1, -1, -1, -1, 41, -1, -1}, 0XF157F27438622367ULL},
     {0x0ULL, 6, {56, -1, 5, 43, -1, -1, -1, 41, -1, -1, -1, -1}, 0X2DC6E5E736F71B91ULL},
     {0x0ULL, 7, {60, -1, 47, 24, -1, -1, -1, -1, -1, -1, -1, -1}, 0X787A0B8E3B383313ULL},
@@ -45,7 +45,7 @@ static const struct { uint64_t seed; int seq; int want[12]; uint64_t state; } GO
     {0xdeadbeefcafef00dULL, 1, {55, 38, -1, -1, -1, 6, -1, -1, -1, -1, -1, -1}, 0X24D63C2602500709ULL},
     {0xdeadbeefcafef00dULL, 2, {28, 27, -1, -1, -1, 1, -1, -1, -1, 22, -1, -1}, 0X3BEB9CC57EC47372ULL},
     {0xdeadbeefcafef00dULL, 3, {-1, 65, 39, -1, -1, -1, -1, -1, -1, -1, -1, -1}, 0X4A2FCEF9847092CAULL},
-    {0xdeadbeefcafef00dULL, 4, {19, 29, -1, -1, -1, 24, -1, -1, -1, 22, 28, -1}, 0X169209F1FCA3E7B1ULL},
+    {0xdeadbeefcafef00dULL, 4, {74, 29, -1, -1, -1, 24, -1, -1, -1, 22, 28, -1}, 0X169209F1FCA3E7B1ULL},
     {0xdeadbeefcafef00dULL, 5, {71, 34, -1, -1, -1, -1, 35, -1, -1, -1, -1, -1}, 0XFF7CA952802F7B48ULL},
     {0xdeadbeefcafef00dULL, 6, {56, 41, -1, -1, -1, 45, -1, -1, -1, 72, 40, -1}, 0X169209F1FCA3E7B1ULL},
     {0xdeadbeefcafef00dULL, 7, {60, 70, -1, -1, -1, 24, -1, -1, -1, 47, -1, -1}, 0X3BEB9CC57EC47372ULL},
@@ -63,7 +63,7 @@ static const struct { uint64_t seed; int want[12]; uint64_t state; } GOLDEN_SMAL
 
 #define POOL_N 32
 static const int POOL[POOL_N] = {14, 4, 9, 29, 7, 5, 10, 19, 1, 30, 24, 20, 13, 41, 18, 23, 26, 2, 21, 8, 15, 31, 22, 17, 6, 11, 12, 28, 16, 40, 3, 27};   /* the biomes some character is in */
-#define N_CHARS 74
+#define N_CHARS 75
 static const int BIOME_OF[N_CHARS] = {-1, 14, 4, 9, 29, 6, 5, 10, 19, 1, 30, -1, -1, 24, 20, 13, 41,
                                       20, 29, 18, 24, 23, 14, 21, 8, 19, 30, 14, 14, 23, 26, 1, 41, 2,
                                       15, 30, 8, 22, 5, 25,
@@ -71,7 +71,7 @@ static const int BIOME_OF[N_CHARS] = {-1, 14, 4, 9, 29, 6, 5, 10, 19, 1, 30, -1,
                                       40, 3, 27, -1, 9, 19, 4, 2,
                                       5, 17, 20, 29,
                                       10, 40, 26, 16, 21, 10, 12, 7, 27,
-                                      28, 6, 3, 31, 6, 13};   /* ... DIO Over Heaven: never dealt in a biome (wave 195); Blackmore: the Lake; Tarkus & Bruford: the Graveyard; Akira: the Metropolis; Zeppeli: the Grass; Ringo: the Forest; Johngalli A.: the Power Plant; Lisa Lisa: the Dojo; Pet Shop: the Temple; the eighth batch (lorenzo 2026-12-06): Tamaki Damo and Kenzou the Seabed, Dragona the Island, Joshu the Construction Site, Norisuke the Meadow, Mariah the Factory, Steven & Lucy the Badlands, Sports Maxx the Swamp, Old Joseph the Jungle; the ninth (lorenzo 2026-12-08): Yasuho the Fairy Cave, Mario Zucchero the Sea, Poco Loco the Tall Grass, Hot Pants the Snowy Forest, Fugo the Sea, Santana the Cave */
+                                      28, 6, 3, 31, 6, 13, 18};   /* ... DIO Over Heaven: never dealt in a biome (wave 195); Blackmore: the Lake; Tarkus & Bruford: the Graveyard; Akira: the Metropolis; Zeppeli: the Grass; Ringo: the Forest; Johngalli A.: the Power Plant; Lisa Lisa: the Dojo; Pet Shop: the Temple; the eighth batch (lorenzo 2026-12-06): Tamaki Damo and Kenzou the Seabed, Dragona the Island, Joshu the Construction Site, Norisuke the Meadow, Mariah the Factory, Steven & Lucy the Badlands, Sports Maxx the Swamp, Old Joseph the Jungle; the ninth (lorenzo 2026-12-08): Yasuho the Fairy Cave, Mario Zucchero the Sea, Poco Loco the Tall Grass, Hot Pants the Snowy Forest, Fugo the Sea, Santana the Cave, Westwood the Volcano */
 
 static int same(const cc_jojo_state *a, const cc_jojo_state *b) { return a->rng_state == b->rng_state && a->used == b->used && a->used_hi == b->used_hi && a->fights == b->fights; }
 
@@ -132,9 +132,9 @@ static void test_table(void)
             }
         }
     }
-    CHECK_EQ(pool, 70u);       /* the Pillar Men are not in a biome pool */
+    CHECK_EQ(pool, 71u);       /* the Pillar Men are not in a biome pool */
     CHECK_EQ(passive, 4u);     /* Pucci, DIO, Kars and DIO Over Heaven */
-    CHECK_EQ(members, 351u);   /* Koichi lost Arcanine (lorenzo 2026-11-22); Tooru's six; Okuyasu's six; the fifth batch's 31 (4+4+4+5+4+5+5); Howler's five; Cioccolata & Secco's six; Oingo & Boingo's six; DIO Over Heaven's six; Blackmore's four; Tarkus & Bruford's four; Akira's five; Zeppeli's five; Ringo's five, Johngalli A.'s four, Lisa Lisa's five, Pet Shop's three; Vanilla Ice's Gengar, Kakyoin's Cherubi and Shigechi's Exeggcute (lorenzo 2026-12-06); the eighth batch's 37 (4+5+4+4+4+4+4+4+4); the ninth's 25 (5+4+4+4+4+4) */
+    CHECK_EQ(members, 355u);   /* Koichi lost Arcanine (lorenzo 2026-11-22); Tooru's six; Okuyasu's six; the fifth batch's 31 (4+4+4+5+4+5+5); Howler's five; Cioccolata & Secco's six; Oingo & Boingo's six; DIO Over Heaven's six; Blackmore's four; Tarkus & Bruford's four; Akira's five; Zeppeli's five; Ringo's five, Johngalli A.'s four, Lisa Lisa's five, Pet Shop's three; Vanilla Ice's Gengar, Kakyoin's Cherubi and Shigechi's Exeggcute (lorenzo 2026-12-06); the eighth batch's 37 (4+5+4+4+4+4+4+4+4); the ninth's 29 (5+4+4+4+4+4+4) */
     CHECK_EQ(more, 1u);        /* Ghiaccio's Snowy Forest */
     CHECK_EQ(doubles, 5u);     /* Prosciutto & Pesci, Cioccolata & Secco, Oingo & Boingo, Tarkus & Bruford, Steven & Lucy */
     CHECK_EQ(weather, 2u);     /* Howler's fog, Blackmore's rain */
@@ -195,17 +195,18 @@ static void test_table(void)
         CHECK(!strcmp(cc_jojo_chars[54].line, "The Ripple technique is the product of courage! A hymn to humanity is a hymn to courage!"));
         CHECK(cc_jojo_chars[54].member[3].moves[3] == 863);   /* Pawmot's Revival Blessing */
     }
-    {   /* the ninth batch (lorenzo 2026-12-08, Hot Pants, Fugo and Santana the same day): single battles, no natures, shields or passives; his shiny tier kept (Rotom 1); the G-Max
+    {   /* the ninth batch (lorenzo 2026-12-08, Hot Pants, Fugo, Santana and Westwood the same day): single battles, no natures, shields or passives; his shiny tier kept (Rotom 1); the G-Max
          * Hatterene and the Pom-Pom Oricorio as forms (no Max Mushroom: the form is set directly); Trish's Meloetta is now shiny tier 1 */
-        static const struct { const char *id; int index, biome, n, sp[5], form[5], slot[5], shiny[5], n_items[5]; } W[6] = {
+        static const struct { const char *id; int index, biome, n, sp[5], form[5], slot[5], shiny[5], n_items[5]; } W[7] = {
             {"yasuho", 68, 28, 5, {36, 479, 407, 858, 786}, {0, 0, 0, 1, 0}, {1, 0, 0, 0, 0}, {0, 1, 0, 0, 0}, {2, 2, 1, 1, 1}},
             {"mariozucchero", 69, 6, 4, {211, 426, 589, 352}, {0, 0, 0, 0}, {2, 1, 2, 2}, {0, 0, 0, 0}, {1, 2, 2, 1}},
             {"pocoloco", 70, 3, 4, {272, 556, 911, 741}, {0, 0, 0, 1}, {0, 2, 2, 0}, {0, 0, 0, 0}, {4, 4, 4, 5}},
             {"hotpants", 71, 31, 4, {683, 78, 282, 869}, {0, 0, 1, 9}, {2, 1, 0, 0}, {0, 0, 0, 0}, {2, 2, 3, 1}},
             {"fugo", 72, 6, 4, {979, 65, 110, 454}, {0, 1, 0, 0}, {2, 0, 0, 2}, {1, 0, 0, 0}, {2, 1, 1, 1}},
             {"santana", 73, 13, 4, {229, 472, 377, 477}, {1, 0, 0, 0}, {0, 2, 0, 0}, {0, 0, 0, 0}, {2, 2, 1, 1}},
+            {"westwood", 74, 18, 4, {727, 853, 68, 774}, {0, 0, 0, 7}, {2, 2, 1, 0}, {0, 0, 0, 0}, {4, 2, 2, 1}},
         };
-        for (int k = 0; k < 6; k++) {
+        for (int k = 0; k < 7; k++) {
             const int i = cc_jojo_find(W[k].id);
             CHECK_EQ(i, W[k].index);
             const cc_jojo_char *c = &cc_jojo_chars[i];
@@ -449,7 +450,7 @@ static void test_rules(void)
         total += dealt;
         if (dealt > 2) runs_over_two++;
     }
-    /* with 60 eligible waves over the 20 pool biomes a run deals about 15 characters (an independent Python copy of this loop on tools/golden_jojo.py's roll: 15.18 with the 23 pool biomes of the third batch, 16.02 (64094 in all) with the 29 of the fifth, 16.16 (64654 in all, stride 7) with Howler's Island, 16.20 (64786) with Cioccolata & Secco's Tall Grass, 16.22 (64873) with Oingo & Boingo's Jungle, 17.16 (68658) with the eighth batch (lorenzo 2026-12-06: nine more in pool biomes, the band moved up by one, same width), 17.62 (70492) with the ninth, Fugo's Sea included, 17.70 (70805) with Santana's Cave); the old cap of 2 is gone */
+    /* with 60 eligible waves over the 20 pool biomes a run deals about 15 characters (an independent Python copy of this loop on tools/golden_jojo.py's roll: 15.18 with the 23 pool biomes of the third batch, 16.02 (64094 in all) with the 29 of the fifth, 16.16 (64654 in all, stride 7) with Howler's Island, 16.20 (64786) with Cioccolata & Secco's Tall Grass, 16.22 (64873) with Oingo & Boingo's Jungle, 17.16 (68658) with the eighth batch (lorenzo 2026-12-06: nine more in pool biomes, the band moved up by one, same width), 17.62 (70492) with the ninth, Fugo's Sea included, 17.70 (70805) with Santana's Cave, 17.78 (71109) with Westwood's Volcano); the old cap of 2 is gone */
     CHECK(runs_over_two > 3950);
     CHECK(total > 4000ul * 16 && total < 4000ul * 18);
 

@@ -1239,6 +1239,9 @@ mut(JT, "little punk?!\", 6 /* Sea */", "little punk?!\", 7 /* Sea */", "Fugo mo
 mut(JT, "primitive...\", 13 /* Cave */", "primitive...\", 14 /* Cave */", "Santana moves out of the Cave")
 mut(JT, "{229, 1, 0, 0, 0, {399,", "{229, 0, 0, 0, 0, {399,", "Santana's Houndoom is not Mega")
 mut(JT, "{472, 0, 2, 0, 0, {89, 263", "{472, 0, 0, 0, 0, {89, 263", "Santana's Gliscor loses Poison Heal")
+mut(JT, "prisoner!\", 18 /* Volcano */", "prisoner!\", 19 /* Volcano */", "Westwood moves out of the Volcano")
+mut(JT, "{774, 7, 0, 0, 0,", "{774, 0, 0, 0, 0,", "Westwood's Minior is a Meteor, not the Red Core")
+mut(JT, "{68, 0, 1, 0, 0, {223,", "{68, 0, 0, 0, 0, {223,", "Westwood's Machamp loses No Guard")
 
 # ---------------------------------------------------------------- tevents.c and tevents_table.c (the timed events)
 TE, TH, TT = "src/tevents.c", "include/cc/tevents.h", "src/tevents_table.c"
