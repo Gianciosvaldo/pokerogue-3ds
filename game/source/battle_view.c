@@ -1737,11 +1737,15 @@ static void world_key(void) { stand_key(B.world.key, sizeof B.world.key, "_world
 /* BEV_PERFECT's sprite: <id>_perfect (kars -> kars_perfect) if the pack has it, else his own */
 static void perfect_key(void) { stand_key(B.perfect.key, sizeof B.perfect.key, "_perfect"); }
 
-/* BEV_PERFECT's lines (lorenzo picked them, 2026-11-16); "" for no line */
+/* BEV_PERFECT's lines (lorenzo picked them, 2026-11-16; the two hint lines after the first are the 2026-12-08 addition); "" for no line */
 static void perfect_line(int a, int part, int battler, char* out, size_t size) {
   out[0] = 0;
   if (a == 1 && part == 0)
     snprintf(out, size, "%s has become the Ultimate Life Form!", B.setup.trainer_name[0] ? B.setup.trainer_name : "Kars");
+  /* the hint: what his last Pokemon now does, exactly what battle-core implements (physical moves have no effect, special damage is halved),
+   * so the player does not keep using physical moves; one short message each */
+  else if (a == 1 && part == 1) snprintf(out, size, "Physical attacks will have no effect!");
+  else if (a == 1 && part == 2) snprintf(out, size, "Special attacks will do half damage!");
   else if (a == 2 && part == 0) snprintf(out, size, "%s's flesh flowed aside like water!", name_with_affix(battler));
   else if (a == 2 && part == 1) snprintf(out, size, "The attack did nothing!");
   else if (a == 3 && part == 0) snprintf(out, size, "%s's perfect body softened the blow!", name_with_affix(battler));
@@ -2850,8 +2854,9 @@ static void run_event(float dt) {
     }
 
     case BEV_PERFECT: {
-      /* lorenzo 2026-11-16. a = 1: Kars's second sprite slides in beside his Pokemon (750 ms) and stays, then his line; a = 2, 3: the
-       * lines one after the other (stage 1 + n = line n). Each line is a plain message, 1.5 s or a press. */
+      /* lorenzo 2026-11-16. a = 1: Kars's second sprite slides in beside his Pokemon (750 ms) and stays, then his line and the two hint lines
+       * (what physical and special attacks now do); a = 2, 3: the lines one after the other (stage 1 + n = line n). Each line is a plain
+       * message, 1.5 s or a press. */
       if (e->a == 1 && !B.perfect.on) {
         perfect_key();
         B.perfect.on = true;
