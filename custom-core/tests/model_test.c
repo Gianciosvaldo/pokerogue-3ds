@@ -523,14 +523,14 @@ static void test_nemesis_fields(void)
     n = mk_nem(1, 10, 900); n.known &= (uint16_t)~CC_NK_NATURE;
     CHECK_STATUS(cc_nemesis_validate(&n), CC_E_NONCANONICAL);          /* nature 4 left behind */
     n.nature = 0;                                    CHECK_STATUS(cc_nemesis_validate(&n), CC_OK);
-    /* ability: 1..319 */
+    /* ability: 1..320 (Special Order, Mega Tatsugiri's, is the last) */
     n = mk_nem(1, 10, 900); n.ability = 0;           CHECK_STATUS(cc_nemesis_validate(&n), CC_E_RANGE);
-    n = mk_nem(1, 10, 900); n.ability = 319;         CHECK_STATUS(cc_nemesis_validate(&n), CC_OK);
-    n = mk_nem(1, 10, 900); n.ability = 320;         CHECK_STATUS(cc_nemesis_validate(&n), CC_E_RANGE);
+    n = mk_nem(1, 10, 900); n.ability = 320;         CHECK_STATUS(cc_nemesis_validate(&n), CC_OK);
+    n = mk_nem(1, 10, 900); n.ability = 321;         CHECK_STATUS(cc_nemesis_validate(&n), CC_E_RANGE);
     n = mk_nem(1, 10, 900); n.known &= (uint16_t)~CC_NK_ABILITY;
     CHECK_STATUS(cc_nemesis_validate(&n), CC_E_NONCANONICAL);
     /* passive: 0 is "known to have none" */
-    n = mk_nem(1, 10, 900); n.passive = 320;         CHECK_STATUS(cc_nemesis_validate(&n), CC_E_RANGE);
+    n = mk_nem(1, 10, 900); n.passive = 321;         CHECK_STATUS(cc_nemesis_validate(&n), CC_E_RANGE);
     n = mk_nem(1, 10, 900); n.passive = 7;           CHECK_STATUS(cc_nemesis_validate(&n), CC_OK);
     n = mk_nem(1, 10, 900); n.known &= (uint16_t)~CC_NK_PASSIVE; n.passive = 7;
     CHECK_STATUS(cc_nemesis_validate(&n), CC_E_NONCANONICAL);

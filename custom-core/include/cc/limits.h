@@ -27,7 +27,7 @@
 /* ---- ID ceilings (inclusive); 0 means "none" wherever a field allows it ---- */
 #define CC_SPECIES_ID_MAX 8901           /* SPECIES_ID_BLOODMOON_URSALUNA */
 #define CC_MOVE_ID_MAX 920               /* MOVE_ID_NIHIL_LIGHT */
-#define CC_ABILITY_ID_MAX 319            /* ABILITY_ID_AURA_GUARD */
+#define CC_ABILITY_ID_MAX 320            /* ABILITY_ID_SPECIAL_ORDER (not upstream's: Mega Tatsugiri's, battle-core/DEVIATIONS.md); the layout test keeps it equal to the enum */
 #define CC_BIOME_ID_MAX 50               /* BIOME_ID_END */
 #define CC_NATURE_MAX 24                 /* NATURE_QUIRKY */
 #define CC_STATUS_MAX 7                  /* STATUS_EFFECT_FAINT */
