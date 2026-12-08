@@ -148,7 +148,7 @@ typedef enum {
                     * Pokemon, the move animations and the boxes keep their colours */
   BEV_PERFECT,     /* Kars's Perfect Being (lorenzo's JoJo content, PR_EV_PERFECT_BEING): a = 1 the faint that leaves his last Pokemon: his
                     * second sprite (images/trainer/custom/<id>_perfect, else his own) slides in beside his Pokemon like DIO's and stays,
-                    * then "<trainer> has become the Ultimate Life Form!"; a = 2 a physical move did nothing to the Pokemon at battler:
+                    * then "<trainer> has become the Ultimate Life Form!", "Physical attacks will have no effect!", "Special attacks will do half damage!"; a = 2 a physical move did nothing to the Pokemon at battler:
                     * "<it>'s flesh flowed aside like water!", "The attack did nothing!"; a = 3 a special move's damage was halved:
                     * "<it>'s perfect body softened the blow!". When the defeated trainer comes back, it is with that sprite. */
   BEV_OVER_HEAVEN, /* DIO Over Heaven (lorenzo's JoJo content, PR_EV_OVER_HEAVEN): the side's second faint turns the single fight into a double.

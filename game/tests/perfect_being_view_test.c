@@ -1,7 +1,8 @@
 /* Kars's Perfect Being on the battle screen (lorenzo, 2026-11-16: "it would slide in like dio's secondary sprite after his 5th pokemon is koed,
  * with a custom message at the bottom"; the lines are the ones he picked). The real renderer is run with recording stand-ins:
  *   1  BEV_PERFECT a = 1: his second sprite (kars_perfect; his own without the file; nothing for a trainer that is not a JoJo one) slides in
- *      from 140 px right of DIO's place over 750 ms, then "Kars has become the Ultimate Life Form!" as a plain message; it stays drawn after
+ *      from 140 px right of DIO's place over 750 ms, then "Kars has become the Ultimate Life Form!" as a plain message, then the two hint
+ *      lines for the player ("Physical attacks will have no effect!", "Special attacks will do half damage!"); it stays drawn after
  *   2  a = 2: "<the opposing X>'s flesh flowed aside like water!", then "The attack did nothing!" (two messages, so neither runs past the box)
  *   3  a = 3: "<the opposing X>'s perfect body softened the blow!"
  *   4  the defeated trainer comes back with the Perfect Being sprite, and the second one is no longer drawn
@@ -98,14 +99,16 @@ int main(void){
  int frames=1;
  while(B.cur<1&&frames<1000){run_event(10);frames++;if(B.perfect.t<740)CHECK(n_shown==0);}
  CHECK(B.cur==1&&frames>=75&&frames<=77);                          /* 750 ms of slide, then the line */
- CHECK(n_shown==1&&!strcmp(shown[0],"Kars has become the Ultimate Life Form!")&&!shown_prompt);
+ CHECK(n_shown==3&&!strcmp(shown[0],"Kars has become the Ultimate Life Form!")&&!shown_prompt);
+ CHECK(!strcmp(shown[1],"Physical attacks will have no effect!")&&!strcmp(shown[2],"Special attacks will do half damage!"));
+ CHECK(strlen(shown[1])<=40&&strlen(shown[2])<=40);                  /* each is one line of the two-line box */
  CHECK(B.perfect.on&&near(B.perfect.slide,1));
  n_drawn=0;draw_perfect_kars();CHECK(n_drawn==1&&near(drawn_x,place(1)));   /* it stays, beside his Pokemon */
  /* the line waits for the box: 30 polls before it is done */
  B.perfect.on=false;done_after=30;
  start((bv_event){.type=BEV_PERFECT,.battler=2,.a=1});
  frames=0;while(B.cur<1&&frames<1000){run_event(10);frames++;}
- CHECK(B.cur==1&&n_shown==1&&frames>=75+29);
+ CHECK(B.cur==1&&n_shown==3&&frames>=75+29);
  /* without the file his own sprite; another trainer gets none */
  B.perfect.on=false;has_perfect=false;done_after=1;
  start((bv_event){.type=BEV_PERFECT,.battler=2,.a=1});run_event(10);
