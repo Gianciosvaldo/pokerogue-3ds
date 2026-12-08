@@ -513,6 +513,12 @@ const cc_jojo_char cc_jojo_chars[] = {
         {282, 1, 0, 0, 0, {304, 94, 595, 347}, 3, {{"SOUL_DEW", -1, 1}, {"SHELL_BELL", -1, 1}, {"ATTACK_TYPE_BOOSTER", 17, 1}}, 0, 0, 0},   /* Gardevoir (mega) (Pixilate), Soul Dew, Shell Bell, Fairy Feather; Hyper Voice, Psychic, Mystical Fire, Calm Mind */
         {869, 9, 0, 0, 0, {605, 595, 105, 151}, 1, {{"LEFTOVERS", -1, 1}}, 0, 0, 0},   /* Alcremie (gigantamax) (Misty Surge: the G-Max form's only ability; lorenzo asked Ruby Cream + Sweet Veil, then chose this on the card 2026-12-08), Leftovers (no Max Mushroom: the form is set directly); Dazzling Gleam, Mystical Fire, Recover, Acid Armor */
     }, 0, {0}, 0, 0, NULL},
+    {"fugo", "Pannacotta Fugo", "Is this your idea of a joke, you little punk?!", 6 /* Sea */, -1, 4, {
+        {979, 0, 2, 1, 0, {889, 409, 441, 339}, 2, {{"LEFTOVERS", -1, 1}, {"ATTACK_TYPE_BOOSTER", 7, 1}}, 0, 0, 0},   /* Annihilape (Defiant), shiny tier 1, Leftovers, Spell Tag; Rage Fist, Drain Punch, Gunk Shot, Bulk Up */
+        {65, 1, 0, 0, 0, {94, 411, 247, 347}, 1, {{"ATTACK_TYPE_BOOSTER", 13, 1}}, 0, 0, 0},   /* Alakazam (mega) (Trace), Twisted Spoon; Psychic, Focus Blast, Shadow Ball, Calm Mind */
+        {110, 0, 0, 0, 0, {188, 53, 261, 220}, 1, {{"ATTACK_TYPE_BOOSTER", 3, 1}}, 0, 0, 0},   /* Weezing (Kanto) (Levitate), Poison Barb; Sludge Bomb, Flamethrower, Will-O-Wisp, Pain Split */
+        {454, 0, 2, 0, 0, {398, 370, 389, 14}, 1, {{"SHELL_BELL", -1, 1}}, 0, 0, 0},   /* Toxicroak (Poison Touch), Shell Bell; Poison Jab, Close Combat, Sucker Punch, Swords Dance */
+    }, 0, {0}, 0, 0, NULL},
 };
 
 const unsigned cc_jojo_count = sizeof cc_jojo_chars / sizeof *cc_jojo_chars;
