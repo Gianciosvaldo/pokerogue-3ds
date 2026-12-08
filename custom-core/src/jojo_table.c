@@ -330,7 +330,7 @@ const cc_jojo_char cc_jojo_chars[] = {
         {4078, 0, 0, 0, 0, {583, 427, 667, 14}, 0, {{0}}, 0, 0, 0}, /* Rapidash (Galarian) (Run Away); Play Rough, Psycho Cut, High Horsepower, Swords Dance */
     }, 0, {0}, 0, 0, NULL},
     {"trish", "Trish Una", "H..hey you! Where do you think your fingers are going!?", 28 /* Fairy Cave */, -1, 5, {
-        {648, 1, 0, 0, 0, {547, 370, 813, 282}, 0, {{0}}, 0, 0, 0}, /* Meloetta (pirouette forme) (Serene Grace); Relic Song, Close Combat, Triple Axel, Knock Off */
+        {648, 1, 0, 1, 0, {547, 370, 813, 282}, 0, {{0}}, 0, 0, 0}, /* Meloetta (pirouette forme) (Serene Grace), shiny tier 1 (lorenzo 2026-12-08); Relic Song, Close Combat, Triple Axel, Knock Off */
         {282, 0, 0, 0, 0, {585, 94, 595, 347}, 1, {{"ATTACK_TYPE_BOOSTER", 17, 1}}, 0, 0, 0}, /* Gardevoir (Synchronize); Moonblast, Psychic, Mystical Fire, Calm Mind */
         {706, 0, 0, 0, 0, {406, 151, 776, 53}, 0, {{0}}, 0, 0, 0}, /* Goodra (Sap Sipper); Dragon Pulse, Acid Armor, Body Press, Flamethrower */
         {763, 0, 0, 0, 0, {688, 136, 813, 369}, 0, {{0}}, 0, 0, 0}, /* Tsareena (Leaf Guard); Trop Kick, High Jump Kick, Triple Axel, U-turn */
@@ -487,6 +487,25 @@ const cc_jojo_char cc_jojo_chars[] = {
         {114, 0, 2, 1, 1, {438, 282, 73, 78}, 2, {{"LEFTOVERS", -1, 1}, {"GRIP_CLAW", -1, 1}}, 0, 0, 0},   /* Tangela (Regenerator), shiny tier 2, Leftovers, Grip Claw; Power Whip, Knock Off, Leech Seed, Stun Spore */
         {479, 2, 0, 0, 0, {56, 521, 261, 220}, 1, {{"ATTACK_TYPE_BOOSTER", 10, 1}}, 0, 0, 0},   /* Rotom (wash) (Levitate), Mystic Water; Hydro Pump, Volt Switch, Will-O-Wisp, Pain Split */
         {65, 1, 0, 0, 0, {94, 248, 411, 227}, 3, {{"ATTACK_TYPE_BOOSTER", 13, 1}, {"WIDE_LENS", -1, 1}, {"REVIVER_SEED", -1, 1}}, 0, 0, 0},   /* Alakazam (mega) (Trace), Twisted Spoon, Wide Lens, Reviver Seed; Psychic, Future Sight, Focus Blast, Encore */
+    }, 0, {0}, 0, 0, NULL},
+    {"yasuho", "Yasuho Hirose", "There were 4... I'm sure of it, his balls...", 28 /* Fairy Cave */, -1, 5, {
+        {36, 0, 1, 0, 0, {585, 53, 347, 236}, 2, {{"LEFTOVERS", -1, 1}, {"ATTACK_TYPE_BOOSTER", 17, 1}}, 0, 0, 0},   /* Clefable (Magic Guard), Leftovers, Fairy Feather; Moonblast, Flamethrower, Calm Mind, Moonlight */
+        {479, 0, 0, 1, 0, {85, 247, 261, 521}, 2, {{"ATTACK_TYPE_BOOSTER", 12, 1}, {"BERRY", 1, 1}}, 0, 0, 0},   /* Rotom (Levitate), shiny tier 1, Magnet, Lum Berry; Thunderbolt, Shadow Ball, Will-O-Wisp, Volt Switch */
+        {407, 0, 0, 0, 0, {202, 188, 605, 79}, 1, {{"WIDE_LENS", -1, 1}}, 0, 0, 0},   /* Roserade (Natural Cure), Wide Lens; Giga Drain, Sludge Bomb, Dazzling Gleam, Sleep Powder */
+        {858, 1, 0, 0, 0, {797, 605, 595, 347}, 1, {{"SHELL_BELL", -1, 1}}, 0, 0, 0},   /* Hatterene (gigantamax) (Magic Bounce), Shell Bell (the form is set directly: no Max Mushroom); Expanding Force, Dazzling Gleam, Mystical Fire, Calm Mind */
+        {786, 0, 0, 0, 0, {94, 585, 247, 347}, 1, {{"ATTACK_TYPE_BOOSTER", 13, 1}}, 0, 0, 0},   /* Tapu Lele (Psychic Surge), Twisted Spoon; Psychic, Moonblast, Shadow Ball, Calm Mind */
+    }, 0, {0}, 0, 0, NULL},
+    {"mariozucchero", "Mario Zucchero", "I'm the one doin' the talking here! I'm the one in control!", 6 /* Sea */, -1, 4, {
+        {211, 0, 2, 0, 0, {710, 398, 565, 390}, 1, {{"ATTACK_TYPE_BOOSTER", 10, 1}}, 0, 0, 0},   /* Qwilfish (Intimidate), Mystic Water; Liquidation, Poison Jab, Fell Stinger, Toxic Spikes */
+        {426, 0, 1, 0, 0, {247, 403, 261, 668}, 2, {{"BERRY", 0, 1}, {"ATTACK_TYPE_BOOSTER", 7, 1}}, 0, 0, 0},   /* Drifblim (Unburden), Sitrus Berry, Spell Tag; Shadow Ball, Air Slash, Will-O-Wisp, Strength Sap */
+        {589, 0, 2, 0, 0, {224, 442, 529, 14}, 2, {{"LEFTOVERS", -1, 1}, {"ATTACK_TYPE_BOOSTER", 8, 1}}, 0, 0, 0},   /* Escavalier (Overcoat), Leftovers, Metal Coat; Megahorn, Iron Head, Drill Run, Swords Dance */
+        {352, 0, 2, 0, 0, {252, 425, 389, 409}, 1, {{"LEFTOVERS", -1, 1}}, 0, 0, 0},   /* Kecleon (Protean), Leftovers; Fake Out, Shadow Sneak, Sucker Punch, Drain Punch */
+    }, 0, {0}, 0, 0, NULL},
+    {"pocoloco", "Poco Loco", "I'm a one-in-five-billion lucky guy! UH! OHHH!", 3 /* Tall Grass */, -1, 4, {
+        {272, 0, 0, 0, 0, {57, 202, 58, 298}, 4, {{"ATTACK_TYPE_BOOSTER", 10, 1}, {"SCOPE_LENS", -1, 1}, {"QUICK_CLAW", -1, 1}, {"BERRY", 1, 1}}, 0, 0, 0},   /* Ludicolo (Swift Swim), Mystic Water, Scope Lens, Quick Claw, Lum Berry; Surf, Giga Drain, Ice Beam, Teeter Dance */
+        {556, 0, 2, 0, 0, {367, 202, 596, 389}, 4, {{"LEFTOVERS", -1, 1}, {"FOCUS_BAND", -1, 1}, {"BERRY", 9, 1}, {"ATTACK_TYPE_BOOSTER", 11, 1}}, 0, 0, 0},   /* Maractus (Storm Drain), Leftovers, Focus Band, Starf Berry, Miracle Seed; Acupressure, Giga Drain, Spiky Shield, Sucker Punch */
+        {911, 0, 2, 0, 0, {871, 247, 414, 303}, 4, {{"SHELL_BELL", -1, 1}, {"ATTACK_TYPE_BOOSTER", 9, 1}, {"FOCUS_BAND", -1, 1}, {"BERRY", 0, 1}}, 0, 0, 0},   /* Skeledirge (Unaware), Shell Bell, Charcoal, Focus Band, Sitrus Berry; Torch Song, Shadow Ball, Earth Power, Slack Off */
+        {741, 1, 0, 0, 0, {686, 403, 483, 552}, 5, {{"ATTACK_TYPE_BOOSTER", 12, 1}, {"FOCUS_BAND", -1, 1}, {"QUICK_CLAW", -1, 1}, {"SCOPE_LENS", -1, 1}, {"BERRY", 0, 1}}, 0, 0, 0},   /* Oricorio (pom-pom) (Dancer), Magnet, Focus Band, Quick Claw, Scope Lens, Sitrus Berry; Revelation Dance, Air Slash, Quiver Dance, Fiery Dance */
     }, 0, {0}, 0, 0, NULL},
 };
 

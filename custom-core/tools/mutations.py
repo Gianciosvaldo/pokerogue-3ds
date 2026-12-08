@@ -1223,6 +1223,15 @@ mut(J, "count < CC_JOJO_MAX_CHARS && (s->used_hi >> (count - 64)) != 0) return C
 mut(J, "if (popcount64(s->used) + popcount64(s->used_hi) != s->fights)", "if (popcount64(s->used) != s->fights)", "the second word's characters are not counted")
 mut(JH, "    if (i < 64) s->used |= 1ull << i;\n    else s->used_hi |= 1ull << (i - 64);", "    if (i < 64) s->used |= 1ull << i;", "a character past 63 is never marked dealt")
 
+# the ninth batch (lorenzo 2026-12-08)
+mut(JT, "his balls...\", 28 /* Fairy Cave */", "his balls...\", 29 /* Fairy Cave */", "Yasuho moves out of the Fairy Cave")
+mut(JT, "{479, 0, 0, 1, 0, {85, 247, 261, 521}", "{479, 0, 0, 0, 0, {85, 247, 261, 521}", "Yasuho's Rotom is not shiny")
+mut(JT, "{858, 1, 0, 0, 0,", "{858, 0, 0, 0, 0,", "Hatterene is not G-Max")
+mut(JT, "{741, 1, 0, 0, 0,", "{741, 0, 0, 0, 0,", "Oricorio is Baile, not Pom-Pom")
+mut(JT, "{211, 0, 2, 0, 0,", "{211, 0, 0, 0, 0,", "Qwilfish loses Intimidate")
+mut(JT, "{{\"LEFTOVERS\", -1, 1}, {\"FOCUS_BAND\", -1, 1}, {\"BERRY\", 9, 1},", "{{\"LEFTOVERS\", -1, 1}, {\"FOCUS_BAND\", -1, 1}, {\"BERRY\", 0, 1},", "Maractus holds a Sitrus Berry, not a Starf")
+mut(JT, "{648, 1, 0, 1, 0, {547, 370, 813, 282}", "{648, 1, 0, 0, 0, {547, 370, 813, 282}", "Trish's Meloetta is not shiny")
+
 # ---------------------------------------------------------------- tevents.c and tevents_table.c (the timed events)
 TE, TH, TT = "src/tevents.c", "include/cc/tevents.h", "src/tevents_table.c"
 for old, new in [

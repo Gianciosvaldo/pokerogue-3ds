@@ -37,12 +37,12 @@ const gc_achv_def gc_achv_defs[GC_ACHV_COUNT] = {
     {"Battle Tendency", "Defeat Joseph, Caesar, Kars, Wamuu, Esidisi, Stroheim and Lisa Lisa.", J, V(GC_VOUCHER_PLUS, 1)},
     {"Stardust Crusaders", "Defeat Jotaro, DIO, Polnareff, Kakyoin, Avdol, Vanilla Ice, Hol Horse, Iggy, Oingo & Boingo, Pet Shop, Mariah, Old Joseph and D'Arby (at his game or in a fight).", J, V(GC_VOUCHER_PLUS, 1)},
     {"Diamond Is Unbreakable", "Defeat Koichi, Kira, Josuke, Rohan, Shigechi, Okuyasu and Akira.", J, V(GC_VOUCHER_REGULAR, 2)},
-    {"Golden Wind", "Defeat Diavolo, Mista, Risotto, Giorno, Bruno, Abbacchio, Narancia, Ghiaccio, Prosciutto & Pesci, Trish and Cioccolata & Secco.", J, V(GC_VOUCHER_PLUS, 1)},
+    {"Golden Wind", "Defeat Diavolo, Mista, Risotto, Giorno, Bruno, Abbacchio, Narancia, Ghiaccio, Prosciutto & Pesci, Trish, Cioccolata & Secco and Mario Zucchero.", J, V(GC_VOUCHER_PLUS, 1)},
     {"Stone Ocean", "Defeat Jolyne, Pucci, Weather Report, Hermes, F.F., Anasui, Johngalli A., Kenzou and Sports Maxx.", J, V(GC_VOUCHER_REGULAR, 2)},
-    {"Steel Ball Run", "Defeat Valentine, Gyro, Johnny, Sandman, Diego, Mountain Tim, Blackmore, Ringo and Steven & Lucy.", J, V(GC_VOUCHER_REGULAR, 2)},
+    {"Steel Ball Run", "Defeat Valentine, Gyro, Johnny, Sandman, Diego, Mountain Tim, Blackmore, Ringo, Steven & Lucy and Poco Loco.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Five Faces", "Defeat 5 different challengers.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Ten Faces", "Defeat 10 different challengers.", J, V(GC_VOUCHER_PLUS, 1)},
-    {"Every Face", "Defeat all 68 different challengers.", J, SHINY(2)},
+    {"Every Face", "Defeat all 71 different challengers.", J, SHINY(2)},
     {"Hat Trick", "Defeat 3 challengers in one run.", J, V(GC_VOUCHER_REGULAR, 2)},
     {"Hundred Duels", "Win 100 challenger battles.", J, EGG(3)},
     {"Untouched", "Defeat a challenger without any of your Pokemon fainting.", J, V(GC_VOUCHER_PLUS, 1)},
@@ -198,7 +198,7 @@ const gc_achv_def gc_achv_defs[GC_ACHV_COUNT] = {
     {"He Couldn't Erase a Single Thing", "Defeat Okuyasu Nijimura without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
     /* 168: the JoJolion Part set (lorenzo 2026-11-23: Tooru, Jobin and Josuke "Gappy" Higashikata; Gappy joined with the fifth batch, 2026-11-29).
      * Jobin counts when he is beaten at either of his two, like D'Arby. Name and reward follow the other Part sets; they are the author's. */
-    {"JoJolion", "Defeat Tooru, Gappy, Tamaki Damo, Joshu and Norisuke, and beat Jobin in the beetle duel or in a fight.", J, V(GC_VOUCHER_PLUS, 1)},
+    {"JoJolion", "Defeat Tooru, Gappy, Tamaki Damo, Joshu, Norisuke and Yasuho, and beat Jobin in the beetle duel or in a fight.", J, V(GC_VOUCHER_PLUS, 1)},
     /* 169..182: the fifth batch (lorenzo 2026-11-29, his titles), "Defeat X" then "Flawless X" in table order (GC_ACHV_JOJO5_FIRST) */
     {"Double or Nothing", "Defeat Hermes Costello.", J, V(GC_VOUCHER_REGULAR, 1)},
     {"Undivided Victory", "Defeat Hermes Costello without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
@@ -281,6 +281,15 @@ const gc_achv_def gc_achv_defs[GC_ACHV_COUNT] = {
     /* 225, 226: Old Joseph Joestar (lorenzo 2026-12-06, his titles; Stardust Crusaders) */
     {"Hermit's Last Snapshot", "Defeat Old Joseph Joestar.", J, V(GC_VOUCHER_REGULAR, 1)},
     {"OH MY GOD!", "Defeat Old Joseph Joestar without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
+    /* 227, 228: Yasuho Hirose (lorenzo 2026-12-08, his titles; JoJolion) */
+    {"Signal Lost", "Defeat Yasuho Hirose.", J, V(GC_VOUCHER_REGULAR, 1)},
+    {"Optimal Route", "Defeat Yasuho Hirose without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
+    /* 229, 230: Mario Zucchero (lorenzo 2026-12-08, his titles; Golden Wind) */
+    {"Pressure Drop", "Defeat Mario Zucchero.", J, V(GC_VOUCHER_REGULAR, 1)},
+    {"Vocal Percussion", "Defeat Mario Zucchero without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
+    /* 231, 232: Poco Loco (lorenzo 2026-12-08, his titles; Steel Ball Run) */
+    {"Luck Runs Dry", "Defeat Poco Loco.", J, V(GC_VOUCHER_REGULAR, 1)},
+    {"Loaded Dice", "Defeat Poco Loco without any of your Pokemon fainting in the battle.", J, V(GC_VOUCHER_REGULAR, 2)},
 };
 #undef J
 #undef RUN
@@ -368,11 +377,11 @@ static const int16_t SET_PILLAR[] = {PILLAR_MEMBERS, -1};
 static const int16_t SET_P2[] = {PILLAR_MEMBERS, GC_JOJO_JOSEPH, GC_JOJO_STROHEIM, GC_JOJO_CAESAR, GC_JOJO_LISALISA, -1};
 static const int16_t SET_P3[] = {GC_JOJO_JOTARO, GC_JOJO_DIO, GC_JOJO_POLNAREFF, GC_JOJO_KAKYOIN, GC_JOJO_AVDOL, GC_JOJO_VANILLAICE, GC_JOJO_HOLHORSE, GC_JOJO_IGGY, GC_JOJO_OINGO, GC_JOJO_PETSHOP, GC_JOJO_MARIAH, GC_JOJO_OLDJOSEPH, -1};
 static const int16_t SET_P4[] = {GC_JOJO_KOICHI, GC_JOJO_KIRA, GC_JOJO_JOSUKE, GC_JOJO_ROHAN, GC_JOJO_SHIGECHI, GC_JOJO_OKUYASU, GC_JOJO_AKIRA, -1};
-static const int16_t SET_P5[] = {GC_JOJO_DIAVOLO, GC_JOJO_MISTA, GC_JOJO_RISOTTO, GC_JOJO_GIORNO, GC_JOJO_BRUNO, GC_JOJO_ABBACCHIO, GC_JOJO_NARANCIA, GC_JOJO_GHIACCIO, GC_JOJO_PROSCIUTTO, GC_JOJO_TRISH, GC_JOJO_CIOCCOLATA, -1};
+static const int16_t SET_P5[] = {GC_JOJO_DIAVOLO, GC_JOJO_MISTA, GC_JOJO_RISOTTO, GC_JOJO_GIORNO, GC_JOJO_BRUNO, GC_JOJO_ABBACCHIO, GC_JOJO_NARANCIA, GC_JOJO_GHIACCIO, GC_JOJO_PROSCIUTTO, GC_JOJO_TRISH, GC_JOJO_CIOCCOLATA, GC_JOJO_MARIOZUCCHERO, -1};
 static const int16_t SET_P6[] = {GC_JOJO_JOLYNE, GC_JOJO_PUCCI, GC_JOJO_WEATHER, GC_JOJO_HERMES, GC_JOJO_FF, GC_JOJO_NARCISO, GC_JOJO_JOHNGALLI, GC_JOJO_KENZOU, GC_JOJO_SPORTSMAXX, -1};
-static const int16_t SET_P7[] = {GC_JOJO_VALENTINE, GC_JOJO_GYRO, GC_JOJO_JOHNNY, GC_JOJO_SANDMAN, GC_JOJO_DIEGO, GC_JOJO_MOUNTAINTIM, GC_JOJO_BLACKMORE, GC_JOJO_RINGO, GC_JOJO_STEVENLUCY, -1};
+static const int16_t SET_P7[] = {GC_JOJO_VALENTINE, GC_JOJO_GYRO, GC_JOJO_JOHNNY, GC_JOJO_SANDMAN, GC_JOJO_DIEGO, GC_JOJO_MOUNTAINTIM, GC_JOJO_BLACKMORE, GC_JOJO_RINGO, GC_JOJO_STEVENLUCY, GC_JOJO_POCOLOCO, -1};
 /* JoJolion: Tooru is a challenger; Jobin and D'Arby are encounters, so they are one extra member each of their Part's set (see set_progress). */
-static const int16_t SET_P8[] = {GC_JOJO_TOORU, GC_JOJO_GAPPY, GC_JOJO_TAMAKIDAMO, GC_JOJO_JOSHU, GC_JOJO_NORISUKE, -1};
+static const int16_t SET_P8[] = {GC_JOJO_TOORU, GC_JOJO_GAPPY, GC_JOJO_TAMAKIDAMO, GC_JOJO_JOSHU, GC_JOJO_NORISUKE, GC_JOJO_YASUHO, -1};
 /* Phantom Blood (lorenzo 2026-11-29) */
 static const int16_t SET_P1[] = {GC_JOJO_JONATHAN, GC_JOJO_SPEEDWAGON, GC_JOJO_TARKUS, GC_JOJO_ZEPPELI, -1};
 /* The JoJoLands (lorenzo 2026-11-30) */
