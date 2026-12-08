@@ -331,6 +331,7 @@ static const gm_member M_pr_ability_id[] = {
   {317, "ABILITY_317"},
   {318, "SPICY_SPRAY"},
   {319, "AURA_GUARD"},
+  {320, "SPECIAL_ORDER"},
 };
 static const gm_member M_pr_admin_mode[] = {
   {0, "LINK"},
@@ -587,6 +588,9 @@ static const gm_member M_pr_command[] = {
   {2, "POKEMON"},
   {3, "RUN"},
   {4, "TERA"},
+  {5, "MEGA"},
+  {6, "DYNAMAX"},
+  {7, "GIGANTAMAX"},
 };
 static const gm_member M_pr_common_anim[] = {
   {2000, "USE_ITEM"},
@@ -3989,7 +3993,7 @@ static const gm_member M_pr_type_shadow[] = {
 
 static const struct { const gm_member* m; int n; } TABLES[GM_E_COUNT_] = {
   {M_pr_ability_attr, 3},
-  {M_pr_ability_id, 320},
+  {M_pr_ability_id, 321},
   {M_pr_admin_mode, 3},
   {M_pr_ai_type, 3},
   {M_pr_anim_blend_type, 3},
@@ -4011,7 +4015,7 @@ static const struct { const gm_member* m; int n; } TABLES[GM_E_COUNT_] = {
   {M_pr_challenges, 12},
   {M_pr_charge_anim, 21},
   {M_pr_classic_fixed_boss_waves, 21},
-  {M_pr_command, 5},
+  {M_pr_command, 8},
   {M_pr_common_anim, 50},
   {M_pr_damage_numbers_mode, 3},
   {M_pr_device, 2},

@@ -2267,7 +2267,7 @@ typedef struct pr_attr_PostSummonRemoveBattlerTagAbAttr {
     pr_intlist immuneTags; /* BattlerTagType */
 } pr_attr_PostSummonRemoveBattlerTagAbAttr;
 
-/* PostSummonStatStageChangeAbAttr (8 uses) : PostSummonStatStageChangeAbAttr > PostSummonAbAttr > AbAttr */
+/* PostSummonStatStageChangeAbAttr (9 uses) : PostSummonStatStageChangeAbAttr > PostSummonAbAttr > AbAttr */
 typedef struct pr_attr_PostSummonStatStageChangeAbAttr {
     uint32_t nulls; /* bit i set = field i below was null/undefined upstream */
     bool showAbility;

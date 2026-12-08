@@ -11,6 +11,7 @@
 #include <citro2d.h>
 
 #include "img_cache.h"
+#include "own_texts.h"
 #include "pak.h"
 #include "snd.h"
 
@@ -597,6 +598,8 @@ static json_t* ns_get(const char* ns) {
 }
 
 const char* mui_t(const char* key) {
+  const char* own = own_text(key);
+  if (own) return own;
   const char* colon = strchr(key, ':');
   if (!colon) return key;
   char ns[48];

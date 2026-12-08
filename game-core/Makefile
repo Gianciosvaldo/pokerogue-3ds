@@ -1192,6 +1192,14 @@ $(BUILD)/shell_side_arm_contact_host_test: tests/shell_side_arm_contact_host_tes
 	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB) -lm -o $@
 .PHONY: shell-side-arm-contact-host-test
 
+all: $(BUILD)/mega_abilities_host_test
+test: mega-abilities-host-test
+mega-abilities-host-test: $(BUILD)/mega_abilities_host_test
+	$(BUILD)/mega_abilities_host_test
+$(BUILD)/mega_abilities_host_test: tests/mega_abilities_host_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB) -lm -o $@
+.PHONY: mega-abilities-host-test
+
 all: $(BUILD)/enemy_zero_to_hero_host_test
 test: enemy-zero-to-hero-host-test
 enemy-zero-to-hero-host-test: $(BUILD)/enemy_zero_to_hero_host_test

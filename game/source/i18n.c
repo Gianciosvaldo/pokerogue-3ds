@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "gm_enum_names.h"
+#include "own_texts.h"
 #include "pak.h"
 #include "menus.h"
 
@@ -121,6 +122,8 @@ static const char* lookup_in(const char* lang, const char* key) {
 }
 
 static const char* lookup(const char* key) {
+  const char* own = own_text(key);
+  if (own) return own;
   const char* s = lookup_in(g_lang, key);
   if (!s && strcmp(g_lang, "en")) {
     /* upstream fallbackLng: es-419 -> es-ES -> en, everything else -> en */
