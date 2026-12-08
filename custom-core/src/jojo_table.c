@@ -507,6 +507,12 @@ const cc_jojo_char cc_jojo_chars[] = {
         {911, 0, 2, 0, 0, {871, 247, 414, 303}, 4, {{"SHELL_BELL", -1, 1}, {"ATTACK_TYPE_BOOSTER", 9, 1}, {"FOCUS_BAND", -1, 1}, {"BERRY", 0, 1}}, 0, 0, 0},   /* Skeledirge (Unaware), Shell Bell, Charcoal, Focus Band, Sitrus Berry; Torch Song, Shadow Ball, Earth Power, Slack Off */
         {741, 1, 0, 0, 0, {686, 403, 483, 552}, 5, {{"ATTACK_TYPE_BOOSTER", 12, 1}, {"FOCUS_BAND", -1, 1}, {"QUICK_CLAW", -1, 1}, {"SCOPE_LENS", -1, 1}, {"BERRY", 0, 1}}, 0, 0, 0},   /* Oricorio (pom-pom) (Dancer), Magnet, Focus Band, Quick Claw, Scope Lens, Sitrus Berry; Revelation Dance, Air Slash, Quiver Dance, Fiery Dance */
     }, 0, {0}, 0, 0, NULL},
+    {"hotpants", "Hot Pants", "Let's skip the chit-chat and get straight to the point. I will now hang you from this tree", 31 /* Snowy Forest */, -1, 4, {
+        {683, 0, 2, 0, 0, {585, 94, 577, 312}, 2, {{"LEFTOVERS", -1, 1}, {"ATTACK_TYPE_BOOSTER", 17, 1}}, 0, 0, 0},   /* Aromatisse (Aroma Veil), Leftovers, Fairy Feather; Moonblast, Psychic, Draining Kiss, Aromatherapy */
+        {78, 0, 1, 0, 0, {394, 667, 583, 14}, 2, {{"ATTACK_TYPE_BOOSTER", 9, 1}, {"BERRY", 0, 1}}, 0, 0, 0},   /* Rapidash (Flash Fire), Charcoal, Sitrus Berry; Flare Blitz, High Horsepower, Play Rough, Swords Dance */
+        {282, 1, 0, 0, 0, {304, 94, 595, 347}, 3, {{"SOUL_DEW", -1, 1}, {"SHELL_BELL", -1, 1}, {"ATTACK_TYPE_BOOSTER", 17, 1}}, 0, 0, 0},   /* Gardevoir (mega) (Pixilate), Soul Dew, Shell Bell, Fairy Feather; Hyper Voice, Psychic, Mystical Fire, Calm Mind */
+        {869, 9, 0, 0, 0, {605, 595, 105, 151}, 1, {{"LEFTOVERS", -1, 1}}, 0, 0, 0},   /* Alcremie (gigantamax) (Misty Surge: the G-Max form's only ability; lorenzo asked Ruby Cream + Sweet Veil, then chose this on the card 2026-12-08), Leftovers (no Max Mushroom: the form is set directly); Dazzling Gleam, Mystical Fire, Recover, Acid Armor */
+    }, 0, {0}, 0, 0, NULL},
 };
 
 const unsigned cc_jojo_count = sizeof cc_jojo_chars / sizeof *cc_jojo_chars;

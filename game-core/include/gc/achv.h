@@ -35,9 +35,9 @@ typedef struct {
     uint8_t arg, n;
 } gc_achv_def;
 
-#define GC_ACHV_COUNT 233   /* 0..99 as first made, the 17 "Defeat X" of the second batch, Twenty Faces, the 34 "Flawless X", D'Arby's two, then the third
+#define GC_ACHV_COUNT 235   /* 0..99 as first made, the 17 "Defeat X" of the second batch, Twenty Faces, the 34 "Flawless X", D'Arby's two, then the third
                               * batch's "Defeat X" and "Flawless X" in pairs, Jobin's two, the fourth batch's pairs, the JoJolion set, the fifth batch's
-                              * pairs (169..182), the Phantom Blood set, Howler's pair (184, 185), Cioccolata & Secco's (186, 187), The JoJoLands set (188), Oingo & Boingo's (189, 190), DIO Over Heaven's (191, 192), Blackmore's (193, 194), Tarkus & Bruford's (195, 196), Akira's (197, 198), Zeppeli's (199, 200), Ringo's (201, 202), Johngalli A.'s (203, 204), Lisa Lisa's (205, 206), Pet Shop's (207, 208), the eighth batch's (209..226), the ninth's (227..232).
+                              * pairs (169..182), the Phantom Blood set, Howler's pair (184, 185), Cioccolata & Secco's (186, 187), The JoJoLands set (188), Oingo & Boingo's (189, 190), DIO Over Heaven's (191, 192), Blackmore's (193, 194), Tarkus & Bruford's (195, 196), Akira's (197, 198), Zeppeli's (199, 200), Ringo's (201, 202), Johngalli A.'s (203, 204), Lisa Lisa's (205, 206), Pet Shop's (207, 208), the eighth batch's (209..226), the ninth's (227..234).
                               * Ids are contiguous; where each is kept in achievement_flags is gc_achv_slot(id) */
 /* The slot of achievement `id` in gc_system.achievement_flags. Ids 0..191 are their own slots, as they always were. Upstream's own achievements take
  * the slots from 192 (seven ported, 76 upstream): GC_ACHV_UPSTREAM_SLOTS of them are kept for those, so our ids from 192 on are kept after them.
@@ -84,7 +84,7 @@ enum { GC_JOJO_KARS, GC_JOJO_GYRO, GC_JOJO_DIAVOLO, GC_JOJO_KIRA, GC_JOJO_PUCCI,
        GC_JOJO_TAMAKIDAMO, GC_JOJO_DRAGONA, GC_JOJO_JOSHU, GC_JOJO_NORISUKE, GC_JOJO_MARIAH, GC_JOJO_KENZOU, GC_JOJO_STEVENLUCY, GC_JOJO_SPORTSMAXX,
        GC_JOJO_OLDJOSEPH,
        /* the ninth batch (lorenzo 2026-12-08) */
-       GC_JOJO_YASUHO, GC_JOJO_MARIOZUCCHERO, GC_JOJO_POCOLOCO, GC_JOJO_COUNT };
+       GC_JOJO_YASUHO, GC_JOJO_MARIOZUCCHERO, GC_JOJO_POCOLOCO, GC_JOJO_HOTPANTS, GC_JOJO_COUNT };
 
 /* The achievement of beating one challenger ("Defeat X"): ids 0..16 for the first 17 (the table index), then GC_ACHV_JOJO2_FIRST + (index - 17)
  * for the second batch, because the ids of the others (the sets, the runs, ...) were taken before it existed and a profile keeps them by id;

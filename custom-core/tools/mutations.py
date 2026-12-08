@@ -1231,6 +1231,9 @@ mut(JT, "{741, 1, 0, 0, 0,", "{741, 0, 0, 0, 0,", "Oricorio is Baile, not Pom-Po
 mut(JT, "{211, 0, 2, 0, 0,", "{211, 0, 0, 0, 0,", "Qwilfish loses Intimidate")
 mut(JT, "{{\"LEFTOVERS\", -1, 1}, {\"FOCUS_BAND\", -1, 1}, {\"BERRY\", 9, 1},", "{{\"LEFTOVERS\", -1, 1}, {\"FOCUS_BAND\", -1, 1}, {\"BERRY\", 0, 1},", "Maractus holds a Sitrus Berry, not a Starf")
 mut(JT, "{648, 1, 0, 1, 0, {547, 370, 813, 282}", "{648, 1, 0, 0, 0, {547, 370, 813, 282}", "Trish's Meloetta is not shiny")
+mut(JT, "this tree\", 31 /* Snowy Forest */", "this tree\", 30 /* Snowy Forest */", "Hot Pants moves out of the Snowy Forest")
+mut(JT, "{869, 9, 0, 0, 0,", "{869, 1, 0, 0, 0,", "Hot Pants's Alcremie is Ruby Cream, not G-Max")
+mut(JT, "{282, 1, 0, 0, 0, {304, 94, 595, 347}", "{282, 0, 0, 0, 0, {304, 94, 595, 347}", "Hot Pants's Gardevoir is not Mega")
 
 # ---------------------------------------------------------------- tevents.c and tevents_table.c (the timed events)
 TE, TH, TT = "src/tevents.c", "include/cc/tevents.h", "src/tevents_table.c"
