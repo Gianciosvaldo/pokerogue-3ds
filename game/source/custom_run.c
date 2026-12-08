@@ -33,6 +33,7 @@ static struct {
   uint8_t enc_kind, enc_flags;
   bool rematch_enemy;        /* its enemy is a rematch enemy (CC_TR_REMATCH if it ever finishes a run) */
   uint32_t rematch_enemy_id;
+  int built_form;            /* cr_take_built_form: the rematch enemy's form when game-core built it (-1 none) */
   bool rematch_live;         /* the record is CHALLENGED by this run and its result is not written yet */
   bool enemy_down;           /* the rematch enemy fainted */
   int result_pending;        /* a result the roster refused to take yet: 1 won, 2 lost */
@@ -65,6 +66,7 @@ static void forget_run(void) {
   const cr_stats st = R.st;
   memset(&R, 0, sizeof R);
   R.st = st;
+  R.built_form = -1;
 }
 
 static bool is_window(uint16_t wave) {
@@ -340,6 +342,7 @@ static bool hk_encounter(void* user, const struct gc_run* run, const gc_custom_e
 static bool hk_answer(void* user, const struct gc_run* run, bool accepted, gc_custom_enemy* spec) {
   (void)user;
   (void)run;
+  R.built_form = -1;
   if (!R.active || !R.offering) return false;
   R.offering = false;
   txc x;
@@ -368,6 +371,7 @@ static void hk_built(void* user, const struct gc_run* run, bool ok, const char* 
     R.st.built++;
     R.rematch_enemy = true;
     R.rematch_enemy_id = run->enemy[0].b.id;
+    R.built_form = run->enemy[0].b.form;
     return;
   }
   /* an explicit refusal: the enemy stays ordinary, the rematch is not a combat, the record is released at once */
@@ -510,6 +514,12 @@ static const gc_custom_hooks HOOKS = {NULL, hk_encounter, hk_answer, hk_built, h
 const gc_custom_hooks* cr_hooks(void) { return &HOOKS; }
 
 int cr_offer_species(void) { return R.offering ? R.offer_rec.species : 0; }
+
+int cr_take_built_form(void) {
+  const int f = R.built_form;
+  R.built_form = -1;
+  return f;
+}
 
 bool cr_offer_enemy(gc_custom_enemy* spec) {
   if (!R.offering) return false;
@@ -1210,6 +1220,7 @@ rsv_status cr_load(int slot, gc_run* run, char why[RSV_WHY_LEN]) {
   const cr_stats st = R.st;
   memset(&R, 0, sizeof R);
   R.st = st;
+  R.built_form = -1;
   R.carry = carry_in;
   R.have_carry = x.o.has_carry;
   R.active = true;

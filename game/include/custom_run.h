@@ -122,6 +122,9 @@ int cr_offer_species(void);
 /* The identity the offer on screen would give the wave's enemy if it is accepted (the record's own species, form, gender, shininess and
  * ability: what game-core builds). The intro shows it before the answer. False when nothing is on offer. */
 bool cr_offer_enemy(gc_custom_enemy* spec);
+/* The form of the rematch enemy game-core built after a Yes, taken when it was built: before the battle's start, whose summon can change it
+ * (Schooling under level 20 turns a School Wishiwashi Solo, with its own form change event). Once: -1 after that, or when nothing was built. */
+int cr_take_built_form(void);
 /* The driver has a message for the player (the voucher), once; NULL when none. */
 const char* cr_take_message(void);
 
