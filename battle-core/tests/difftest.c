@@ -106,6 +106,9 @@ int main(int argc, char **argv)
     static char line[4096], eline[4096];
     pr_battle bt;
     memset(&bt, 0, sizeof bt);
+    /* DIFF_DEVIATIONS=<mask> turns PR_DEV_* departures on to see exactly what they change against the pin; unset, the default and the only
+     * setting that counts as upstream parity, is 0 */
+    if (getenv("DIFF_DEVIATIONS")) bt.deviations = (uint32_t)strtoul(getenv("DIFF_DEVIATIONS"), NULL, 0);
     int total = 0, covered = 0, pass = 0, fail = 0, stat_fail = 0, state_fail = 0;
     static int uncovered_by[PR_FEAT_COUNT_], deferred_by[PR_FEAT_COUNT_];
     int with_deferred = 0, matters[CF_COUNT_] = {0};

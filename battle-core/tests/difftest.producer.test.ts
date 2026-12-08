@@ -3,7 +3,7 @@
  * test/tests/zz-dump/difftest.producer.test.ts and run with
  *   DIFF_OUT=/abs/cases.txt DIFF_N=5000 npx vitest run test/tests/zz-dump/difftest.producer.test.ts
  * (DIFF_SEED picks the case stream, DIFF_ABILITIES=0 keeps every ability at Ball Fetch,
- * DIFF_FOCUS=1 favours rare item, tag and ability interactions).
+ * DIFF_FOCUS=1 favours rare item, tag and ability interactions, DIFF_ONLY_MOVE=SHELL_SIDE_ARM pins every case to one move).
  * It builds random attacker/defender pairs inside a real upstream battle, asks
  * upstream for stats, crit rolls and damage, and writes cases + expected answers.
  * build/difftest replays each case through the C port and compares.
@@ -51,6 +51,7 @@ it("difftest producer", async () => {
   // for interactions that need several rare picks at once (Unburden's tag + ability + a speed move)
   const FOCUS = process.env.DIFF_FOCUS === "1";
   const OUT = process.env.DIFF_OUT ?? "/tmp/pr-cases.txt";
+  const ONLY_MOVE = process.env.DIFF_ONLY_MOVE ?? "";
   const game = new GameManager(new Phaser.Game({ type: Phaser.HEADLESS }));
   game.override
     .battleStyle("single")
@@ -521,7 +522,8 @@ it("difftest producer", async () => {
   for (let i = 0; i < N; i++) {
     battle.turn = 1 + rnd(30);
     // One case in 8 (1 in 2 with DIFF_FOCUS=1) uses a move with rare item or tag interactions
-    const move = focusOdds(8) ? focus[rnd(focus.length)] : attacks[rnd(attacks.length)];
+    // DIFF_ONLY_MOVE=<MoveId name> pins every case to one move (a focused run of a single move's rules)
+    const move = ONLY_MOVE ? (allMoves[(MoveId as any)[ONLY_MOVE]] as any) : focusOdds(8) ? focus[rnd(focus.length)] : attacks[rnd(attacks.length)];
     caseMove = move;
     scene.modifiers.length = 0;
     scene.enemyModifiers.length = 0;

@@ -147,14 +147,33 @@ bool pr_move_hits_substitute(pr_battle *bt, int move, const pr_pokemon *user, co
     return !bypassed && !(fl & MOVE_FLAGS_SOUND_BASED) && !(fl & MOVE_FLAGS_IGNORE_SUBSTITUTE);
 }
 
-/* Move.doesFlagEffectApply({flag, user, target, isFollowUp}) */
-bool pr_move_does_flag_effect_apply_ex(pr_battle *bt, int move, unsigned flag, const pr_pokemon *user,
-                                       const pr_pokemon *target, bool is_follow_up)
+/* PR_DEV_SHELL_SIDE_ARM_CONTACT (lorenzo, 2026-12-08): Shell Side Arm makes contact while it is a physical move, as in the games; the pin marks it
+ * partial ("Physical version of the move does not make contact"). Whether it is physical against `vs` is the category attribute's own forecast
+ * (no RNG): the physical damage is larger, or the two are equal and the last coin flip for this user and target came out physical. A
+ * contact check that runs inside a forecast (Tough Claws's power) reads the pin's flags, so a forecast never depends on contact. */
+static bool shell_side_arm_physical(pr_battle *bt, const pr_pokemon *user, const pr_pokemon *vs)
+{
+    if (!user || !vs || bt->ssa_forecasting) return false;
+    double phys, spec;
+    pr_shell_side_arm_forecast(bt, user, vs, MOVE_ID_SHELL_SIDE_ARM, &phys, &spec);
+    if (phys != spec) return phys > spec;
+    return bt->ssa_user == user && bt->ssa_target == vs && bt->ssa_physical;
+}
+
+static bool ssa_contact_rule(const pr_battle *bt, int move)
+{
+    return move == MOVE_ID_SHELL_SIDE_ARM && (bt->deviations & PR_DEV_SHELL_SIDE_ARM_CONTACT);
+}
+
+/* Move.doesFlagEffectApply({flag, user, target, isFollowUp}); `vs` only matters to Shell Side Arm's contact (see above) */
+static bool flag_effect_applies(pr_battle *bt, int move, unsigned flag, const pr_pokemon *user, const pr_pokemon *target,
+                                const pr_pokemon *vs, bool is_follow_up)
 {
     switch (flag) {
     case MOVE_FLAGS_MAKES_CONTACT:
         if (pr_has_ability_with_attr(bt, user, PR_AC_IgnoreContactAbAttr) || pr_move_hits_substitute(bt, move, user, target))
             return false;
+        if (ssa_contact_rule(bt, move)) return shell_side_arm_physical(bt, user, vs);
         break;
     case MOVE_FLAGS_IGNORE_ABILITIES:
         if (pr_has_ability_with_attr(bt, user, PR_AC_MoveAbilityBypassAbAttr)) {
@@ -166,17 +185,34 @@ bool pr_move_does_flag_effect_apply_ex(pr_battle *bt, int move, unsigned flag, c
         return (pr_moves[move].flags & flag) && !is_follow_up;
     case MOVE_FLAGS_IGNORE_PROTECT:
         if (pr_has_ability_with_attr(bt, user, PR_AC_IgnoreProtectOnContactAbAttr)
-            && pr_move_does_flag_effect_apply_ex(bt, move, MOVE_FLAGS_MAKES_CONTACT, user, NULL, false))
+            && flag_effect_applies(bt, move, MOVE_FLAGS_MAKES_CONTACT, user, NULL, vs, false))
             return true;
         break;
     }
     return (pr_moves[move].flags & flag) != 0;
 }
 
+bool pr_move_does_flag_effect_apply_ex(pr_battle *bt, int move, unsigned flag, const pr_pokemon *user,
+                                       const pr_pokemon *target, bool is_follow_up)
+{
+    return flag_effect_applies(bt, move, flag, user, target, target, is_follow_up);
+}
+
 bool pr_move_does_flag_effect_apply(pr_battle *bt, int move, unsigned flag, const pr_pokemon *user,
                                     const pr_pokemon *target)
 {
     return pr_move_does_flag_effect_apply_ex(bt, move, flag, user, target, false);
+}
+
+bool pr_move_makes_contact_vs(pr_battle *bt, int move, const pr_pokemon *user, const pr_pokemon *vs)
+{
+    return flag_effect_applies(bt, move, MOVE_FLAGS_MAKES_CONTACT, user, NULL, vs, false);
+}
+
+bool pr_move_has_contact_flag(pr_battle *bt, int move, const pr_pokemon *user, const pr_pokemon *vs)
+{
+    if (ssa_contact_rule(bt, move)) return shell_side_arm_physical(bt, user, vs);
+    return (pr_moves[move].flags & MOVE_FLAGS_MAKES_CONTACT) != 0;
 }
 
 /* Weather.isEffectSuppressed(): reads the first SuppressWeatherEffectAbAttr straight off
