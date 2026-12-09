@@ -439,8 +439,8 @@ static void test_field_rules(void)
     CHECK_STATUS(patched(106, 1, 0), CC_E_RANGE);        /* original level */
     CHECK_STATUS(patched(107, 1, 25), CC_E_RANGE);       /* nature */
     CHECK_STATUS(patched(108, 2, 0), CC_E_RANGE);        /* ability, known */
-    CHECK_STATUS(patched(108, 2, 320), CC_E_RANGE);
-    CHECK_STATUS(patched(110, 2, 320), CC_E_RANGE);      /* passive */
+    CHECK_STATUS(patched(108, 2, 321), CC_E_RANGE);
+    CHECK_STATUS(patched(110, 2, 321), CC_E_RANGE);      /* passive */
     CHECK_STATUS(patched(112, 1, 32), CC_E_RANGE);       /* an IV */
     CHECK_STATUS(patched(118, 1, 0), CC_E_RANGE);        /* n_moves 0 with moves known */
     CHECK_STATUS(patched(118, 1, 5), CC_E_COUNT);

@@ -329,6 +329,7 @@ enum pr_ability_id {
     ABILITY_ID_ABILITY_317 = 317,
     ABILITY_ID_SPICY_SPRAY = 318,
     ABILITY_ID_AURA_GUARD = 319,
+    ABILITY_ID_SPECIAL_ORDER = 320,
 };
 
 enum pr_admin_mode {

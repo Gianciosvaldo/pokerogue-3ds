@@ -10,6 +10,7 @@ Generated:
 
 Nothing here is hand-edited: rerun after dumping a new upstream commit and diff.
 """
+import copy
 import json
 import os
 import re
@@ -73,6 +74,36 @@ assert len(fct_names) <= 32, "form change trigger classes no longer fit a uint32
 for key, number in {"MEGA": 5, "DYNAMAX": 6, "GIGANTAMAX": 7}.items():
     assert key not in enums["Command"] and number not in enums["Command"].values()
     enums["Command"][key] = number
+# ---------------------------------------------------------------- lorenzo's departures from the pin's data (2026-12-08)
+# The pin guessed the abilities of the new Megas: Mega Heatran has Flash Fire and the three Mega Tatsugiri Storm Drain (every ability slot of
+# the form holds the one guess). The real ones came out later: Mega Heatran has Water Compaction, Mega Tatsugiri has Special Order, which
+# raises its Special Attack by one stage whenever it enters battle (and on Mega Evolving), as Intrepid Sword does for Attack. Special Order is not
+# an upstream ability, so it is added after the last one (id 320, locale key specialOrder) as Intrepid Sword's PostSummonStatStageChangeAbAttr
+# with Sp. Atk in place of Atk and nothing else; its name and description are compiled into the app (i18n.c). See DEVIATIONS.md.
+assert len(abilities) == 320 and "SPECIAL_ORDER" not in enums["AbilityId"] and max(enums["AbilityId"].values()) == 319
+SPECIAL_ORDER = len(abilities)
+enums["AbilityId"]["SPECIAL_ORDER"] = SPECIAL_ORDER
+_sword = abilities[enums["AbilityId"]["INTREPID_SWORD"]]
+_sword_attr = copy.deepcopy(_sword["attrs"][0])
+assert _sword_attr["$class"] == "PostSummonStatStageChangeAbAttr" and _sword_attr["changes"] == [{"stat": enums["Stat"]["ATK"], "stages": 1}]
+_sword_attr["changes"] = [{"stat": enums["Stat"]["SPATK"], "stages": 1}]
+abilities.append({"$class": "Ability", "id": SPECIAL_ORDER, "i18nKey": "specialOrder", "attrs": [_sword_attr], "conditions": [],
+                  "generation": 9, "postSummonPriority": 0, "flags": 0})
+
+
+def set_form_ability(species_name, form_key, was, now):
+    forms = species[str(enums["SpeciesId"][species_name])]["species"]["forms"]
+    hits = [f for f in forms if f["formKey"] == form_key]
+    assert len(hits) == 1, (species_name, form_key)
+    f = hits[0]
+    assert f["ability1"] == f["ability2"] == f["abilityHidden"] == enums["AbilityId"][was], (species_name, form_key, "no longer the pin's guess")
+    f["ability1"] = f["ability2"] = f["abilityHidden"] = now
+
+
+set_form_ability("HEATRAN", "mega", "FLASH_FIRE", enums["AbilityId"]["WATER_COMPACTION"])
+for _key in ("mega-curly", "mega-droopy", "mega-stretchy"):
+    set_form_ability("TATSUGIRI", _key, "STORM_DRAIN", SPECIAL_ORDER)
+
 # String enums get 0-based numbers in declaration order.
 str_enum_num = {name: {v: i for i, v in enumerate(vals.values())} for name, vals in str_enums.items()}
 

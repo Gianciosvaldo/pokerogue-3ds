@@ -417,6 +417,13 @@ build/play_time_test: $(PLAYT_OWN) build/ptx_core.a
 play_time_test: build/play_time_test
 .PHONY: play_time_test
 
+# the compiled-in texts of lorenzo's own content (include/own_texts.h: Special Order, the ability of Mega Tatsugiri)
+own_texts_test: build/own_texts_test
+build/own_texts_test: own_texts_test.c ../include/own_texts.h
+	@mkdir -p build
+	$(CC) -I../include $(CFLAGS) $< -o $@
+.PHONY: own_texts_test
+
 # what the Game Stats screen shows (source/gamestats_model.c) against upstream's own handler (fixtures/game-stats-screen.native.txt.gz, made by
 # gamestats-screen.producer.test.ts); make gamestats_model_test && build/gamestats_model_test fixtures/game-stats-screen.native.txt.gz
 GSM_OWN := gamestats_model_test.c ../source/gamestats_model.c

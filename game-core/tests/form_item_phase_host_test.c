@@ -34,14 +34,26 @@ static state read_state(char tag){
     for(int k=0;k<6;k++)s.ivs[k]=bounded(0,31);
     s.tera=bounded(0,1);s.tera_type=bounded(-1,19);s.auto_tag=bounded(0,1);s.on_field=bounded(0,1);s.fusion_species=bounded(0,GC_MAX_SPECIES_ID);s.fusion_form=bounded(0,255);s.fusion_index=bounded(-1,2);finish();return s;
 }
+/* The recorded native states come from the pin, which guessed the abilities of Mega Heatran (Flash Fire) and the three Mega Tatsugiri (Storm Drain);
+ * lorenzo's 2026-12-08 data departure (battle-core/DEVIATIONS.md, "Departures in the generated data") replaced them. This is the only place the
+ * recording is not taken as it is: exactly those forms, exactly the pin's guess, mapped to the replacement, both where a recorded state is loaded and where a result is compared
+ * with it. Anything else still has to match. */
+static int departed(int species,int form,int ability){
+    if(species==SPECIES_ID_HEATRAN&&form==1&&ability==ABILITY_ID_FLASH_FIRE)return ABILITY_ID_WATER_COMPACTION;
+    if(species==SPECIES_ID_TATSUGIRI&&form>=3&&form<=5&&ability==ABILITY_ID_STORM_DRAIN)return ABILITY_ID_SPECIAL_ORDER;
+    return ability;
+}
 static void apply_state(gc_mon *m,const state *s){
     *m=base;pr_pokemon *p=&m->b;p->fusion_species=s->fusion_species;p->fusion_form=s->fusion_form;p->fusion_ability_index=s->fusion_index;p->species=s->species;p->form=s->form;p->level=s->level;p->nature=s->nature;p->gender=s->gender;
-    m->base_nature=s->nature;m->has_custom_nature=false;m->ability_index=s->index;p->ability_index=s->index;p->base_ability=s->base_ability;p->ability=s->ability;p->hp=s->hp;
+    m->base_nature=s->nature;m->has_custom_nature=false;m->ability_index=s->index;p->ability_index=s->index;p->base_ability=departed(s->species,s->form,s->base_ability);p->ability=departed(s->species,s->form,s->ability);p->hp=s->hp;
     p->tera_type=s->tera_type;p->terastallized=s->tera;p->on_field=s->on_field;p->is_player=true;p->passive_flag=false;p->passive=0;
     for(int k=0;k<6;k++){p->stats[k]=s->stats[k];p->ivs[k]=s->ivs[k];}
 }
-static void compare_state(const gc_mon *m,const state *s){
+static void compare_state(const gc_mon *m,const state *recorded){
     const pr_pokemon *p=&m->b;
+    state mapped=*recorded;const state *s=&mapped;
+    mapped.base_ability=departed(recorded->species,recorded->form,recorded->base_ability);
+    mapped.ability=departed(recorded->species,recorded->form,recorded->ability);
     CHECK(p->fusion_species==s->fusion_species&&p->fusion_form==s->fusion_form&&p->fusion_ability_index==s->fusion_index);
     if(p->form!=s->form||p->ability_index!=s->index||p->base_ability!=s->base_ability||p->ability!=s->ability)
         fprintf(stderr,"expected form/index/base/ability %d/%d/%d/%d got %d/%d/%d/%d\n",s->form,s->index,s->base_ability,s->ability,p->form,p->ability_index,p->base_ability,p->ability);
