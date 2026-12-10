@@ -1324,6 +1324,9 @@ static void refresh_item_bars(void){
   static bv_item foes[BV_MAX_FOE_ITEMS],keys[BV_MAX_FOE_ITEMS];
   int nf=foe_items(foes,BV_MAX_FOE_ITEMS),nk=key_items(keys,BV_MAX_FOE_ITEMS);
   bv_set_item_bars(foes,nf,keys,nk,gc_party_luck(&G.run));
+  /* the bottom screen's HUD row: wave, biome and money (upstream's top-right texts) */
+  char biome[48],money[32];
+  bv_set_hud((int)G.run.wave,rt_biome_name(G.run.biome,biome,sizeof biome),rt_money((double)G.run.money,money,sizeof money));
 }
 
 static void ask(void) {

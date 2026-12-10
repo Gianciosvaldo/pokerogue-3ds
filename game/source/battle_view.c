@@ -193,6 +193,8 @@ static struct {
   int n_foe;
   bv_item key[BV_MAX_FOE_ITEMS]; /* the player's own items that no Pokemon holds (Mega Bracelet, Dynamax Band...) */
   int n_key;
+  /* the run's wave, biome and money for the bottom screen's HUD row (bv_set_hud); wave 0 = none (a battle outside a run) */
+  struct { int wave; char biome[48], money[32]; } hud;
   int bar;       /* which item bar is showing: 0 the foe's, 1 the player's (L and R) */
   int bar_sel;   /* the item the cursor is on (Up from the top row or Down from the bottom row of the command menu), -1 = none */
   bool bar_open; /* A opened its description (in the message window) */
@@ -2060,6 +2062,89 @@ static void draw_debug(void) {
 #define BV_KEYS_X 8.0f
 #define BV_KEYS_GAP 18.0f
 static float bv_keys_y(void) { return g_view == BV_VIEW_DEBUG ? 34.0f : 6.0f; }
+/* The HUD row (lorenzo, 2026-12-10: "labels in the bottom screen for wave, biome, money, luck ... at the top of the bottom screen, just above the
+ * target selection ui in doubles"): upstream's top-right stack (battle-scene.ts updateBiomeWaveText, updateMoneyText, the luck text) in one line under
+ * the X / Y line and the Hold SELECT hint (physical y 25..33 in the standard view, the target choice's heading starts at 36) with the same 8 px style
+ * as they have. Left: "Biome - Wave" (a boss wave, every tenth, pink with its dark red shadow as upstream's); right-aligned: Luck, tinted by the
+ * tier upstream's getLuckTextTint gives it, rainbow at 14, and before it the Amulet Coin's icon and the money. */
+#define HUD_X 8.0f
+#define HUD_RIGHT 312.0f
+#define HUD_GAP 12.0f
+#define HUD_COIN "amulet_coin"
+#define HUD_COIN_SCALE 0.5f
+#define HUD_COIN_W 16.0f
+static float bv_hud_y(void) { return bv_keys_y() + 19.0f; }
+/* getLuckTextTint: the tier colours of ModifierTier (ui/text.ts getModifierTierTextTint) by luck value */
+static rr_color hud_luck_tint(int luck) {
+  if (luck > 11) return RR_RGBA(0xe7, 0x4c, 0x18, 255);   /* LUXURY */
+  if (luck > 9) return RR_RGBA(0xe3, 0x31, 0xc5, 255);    /* MASTER */
+  if (luck > 5) return RR_RGBA(0xdb, 0x43, 0x43, 255);    /* ROGUE */
+  if (luck > 2) return RR_RGBA(0xf8, 0xd0, 0x38, 255);    /* ULTRA */
+  if (luck) return RR_RGBA(0x49, 0x98, 0xf8, 255);        /* GREAT */
+  return RR_RGBA(0xf8, 0xf8, 0xf8, 255);                  /* COMMON */
+}
+/* a text tint multiplies the shadow too: upstream's shadow grey (0x707070) under the tint */
+static rr_color hud_shadow_of(rr_color c) {
+  const unsigned r = (((c >> 24) & 0xff) * 0x70) / 0xff, g = (((c >> 16) & 0xff) * 0x70) / 0xff, b = (((c >> 8) & 0xff) * 0x70) / 0xff;
+  return RR_RGBA(r, g, b, 255);
+}
+static void draw_bottom_hud(void) {
+  if (B.hud.wave <= 0 || !ui_space(UI_PHYS_BOTTOM)) return;
+  const float y = bv_hud_y();
+  char t[96];
+  /* the biome and the wave: upstream's updateBiomeWaveText colours (boss every tenth wave) */
+  const bool boss = B.hud.wave % 10 == 0;
+  text_opts o = text_defaults();
+  if (boss) {
+    o.color = RR_RGBA(0xf8, 0x98, 0x90, 255);
+    o.shadow = RR_RGBA(0x98, 0x40, 0x38, 255);
+  }
+  snprintf(t, sizeof t, "%s - %d", B.hud.biome, B.hud.wave);
+  const float wave_right = HUD_X + text_draw(TS_MOVE_LABEL, HUD_X, y, t, &o);
+  /* luck, right-aligned at the edge: upstream's label and getLuckString (the grade alone; the top screen has the number) */
+  const int luck = B.opts.party_luck < 0 ? 0 : B.opts.party_luck > 14 ? 14 : B.opts.party_luck;
+  char label[48];
+  const char* value = luck_grade(luck);
+  i18n_t(label, sizeof label, "common:luckIndicator", NULL);
+  snprintf(label + strlen(label), sizeof label - strlen(label), " ");
+  const float value_w = text_width(TS_MOVE_LABEL, value, NULL), label_w = text_width(TS_MOVE_LABEL, label, NULL);
+  const float luck_x = HUD_RIGHT - value_w - label_w;
+  text_draw(TS_MOVE_LABEL, luck_x, y, label, NULL);
+  text_opts v = text_defaults();
+  if (luck < 14) {
+    v.color = hud_luck_tint(luck);
+    v.shadow = hud_shadow_of(v.color);
+    text_draw(TS_MOVE_LABEL, luck_x + label_w, y, value, &v);
+  } else {
+    /* RAINBOW_TINT: a colour for each corner of the text upstream, one for each character here */
+    static const rr_color RAINBOW[4] = {RR_RGBA(0xff, 0xef, 0x5c, 255), RR_RGBA(0x47, 0xff, 0x69, 255), RR_RGBA(0x6b, 0x6b, 0xff, 255), RR_RGBA(0xff, 0x69, 0x69, 255)};
+    float x = luck_x + label_w;
+    for (int i = 0; value[i]; i++) {
+      char ch[2] = {value[i], 0};
+      v.color = RAINBOW[i & 3];
+      v.shadow = hud_shadow_of(v.color);
+      text_draw(TS_MOVE_LABEL, x, y, ch, &v);
+      x += text_width(TS_MOVE_LABEL, ch, NULL);
+    }
+  }
+  /* the money just before the luck, behind the Amulet Coin's icon (the menus' copy of the items atlas); with no room for the icon the money
+   * is drawn without it, and after the wave's text it never goes */
+  if (B.hud.money[0]) {
+    const float money_w = text_width(TS_MONEY, B.hud.money, NULL);
+    float x = luck_x - HUD_GAP - money_w;
+    const bool coin = x - HUD_COIN_W - 2 >= wave_right + HUD_GAP;
+    if (coin) x -= HUD_COIN_W + 2;
+    if (x < wave_right + HUD_GAP) x = wave_right + HUD_GAP;
+    const rr_frame* f = coin ? mui_frame("items", HUD_COIN) : NULL;
+    if (f) {
+      rr_draw_opts d = RR_DEFAULT_OPTS;
+      d.scale_x = d.scale_y = HUD_COIN_SCALE;
+      rr_draw(f, x, y - 4, &d);   /* the 32 px icon at half size: 16 px, its centre on the line of text */
+    }
+    text_draw(TS_MONEY, x + (coin ? HUD_COIN_W + 2 : 0), y, B.hud.money, NULL);
+  }
+}
+
 static void draw_bottom_extras(void) {
   if (!ui_space(UI_PHYS_BOTTOM)) return;
   if (g_view == BV_VIEW_DEBUG) draw_debug();
@@ -3822,6 +3907,7 @@ static void bv_draw(ui_screen* s, rr_screen which) {
     if((B.mode==M_COMMAND||B.mode==M_FIGHT)&&ui_space(UI_PHYS_BOTTOM))
       text_draw(TS_MOVE_LABEL,BV_KEYS_X,bv_keys_y()+9,"Hold SELECT: Stat changes",NULL); /* under the X / Y line (it sat on the debug rows) */
     draw_bottom_extras();
+    draw_bottom_hud();
   }
 }
 
@@ -3955,6 +4041,12 @@ void bv_set_item_bars(const bv_item *foe,int n_foe,const bv_item *keys,int n_key
   for(int i=0;keys&&i<n_keys&&B.n_key<BV_MAX_FOE_ITEMS;i++)B.key[B.n_key++]=keys[i];
   B.opts.party_luck=luck;
   if(B.bar_sel>=bar_n()){B.bar_sel=-1;B.bar_open=false;}
+}
+
+void bv_set_hud(int wave, const char* biome, const char* money) {
+  B.hud.wave = wave;
+  snprintf(B.hud.biome, sizeof B.hud.biome, "%s", biome ? biome : "");
+  snprintf(B.hud.money, sizeof B.hud.money, "%s", money ? money : "");
 }
 
 void bv_ask_duel_move(const bv_duel_moves* moves, void (*on_pick)(int move, void* arg), void* arg) {

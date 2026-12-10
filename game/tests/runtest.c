@@ -1055,6 +1055,14 @@ void bv_play(const bv_event* ev, int n, void (*on_done)(void*), void* arg) {
 bool bv_playing(void) { return W.playing; }
 
 void bv_set_item_bars(const bv_item *foe,int nf,const bv_item *keys,int nk,int luck){(void)foe;(void)nf;(void)keys;(void)nk;(void)luck;}
+/* the bottom screen's HUD row (wave, biome, money): what the run last gave the view, checked at every command against the run itself */
+static int hud_wave, n_hud_commands;
+static char hud_biome[48], hud_money[32];
+void bv_set_hud(int wave, const char* biome, const char* money) {
+  hud_wave = wave;
+  snprintf(hud_biome, sizeof hud_biome, "%s", biome ? biome : "");
+  snprintf(hud_money, sizeof hud_money, "%s", money ? money : "");
+}
 static bool cfg_ask_switch;
 static int n_switch_yes, n_switch_no, n_switch_second;
 
@@ -1107,6 +1115,9 @@ void bv_ask_command(const bv_command_opts* opts, void (*on_command)(bv_command, 
   n_ask++;
   music_command();
   const gc_run* r = rs_run();
+  /* the HUD row's words are the run's own at the moment the command is asked: the wave, a biome name, the money */
+  if (hud_wave != (int)r->wave || !hud_biome[0] || !hud_money[0]) BAD("HUD row at a command: wave %d (the run's %d), biome \"%s\", money \"%s\"", hud_wave, (int)r->wave, hud_biome, hud_money);
+  n_hud_commands++;
   /* the bottom screen's foe item bar: one icon per enemy item the item table can draw, each with its own stack, for the Pokemon on the field
    * and the tokens (a benched Pokemon's held items are not on the bar: upstream's isIconVisible) */
   {
@@ -2708,6 +2719,7 @@ int main(int argc, char** argv) {
   if (n_dreams || n_dream_pairs) printf("Weird Dream: %d dreams played, %d pairs\n", n_dreams, n_dream_pairs);
   if (dream_pending) BAD("%d dream pairs handed over and never played", dream_pending);
   if (!n_boss_foes && n_scenes > 50) BAD("no boss was shown");
+  printf("commands with the HUD row (wave, biome, money) as the run's: %d\n", n_hud_commands);
   printf("commands with the foe's item bar: %d; enemy items with no icon row: %d; items of a benched Pokemon kept off it: %d; bars that name their holders (doubles): %d\n", n_foe_bars, n_foe_hidden, n_foe_benched, n_foe_named_bars);
   printf("commands with the key item bar: %d; party trays: %d (%d fainted balls, %d in a party order that differs from storage)\n", n_key_bars,
          n_trays, n_fainted_balls, n_reordered_trays);
@@ -2722,6 +2734,7 @@ int main(int argc, char** argv) {
   printf("Manage Items: opened %d, transfers %d (%d copies), refused %d, discards %d\n", n_manage, n_transfers,
          n_transfer_copies, n_transfer_refused, n_discards);
   if (!n_foe_bars && n_scenes > 50) BAD("no command showed the foe's items");
+  if (!n_hud_commands && n_scenes > 50) BAD("no command had the HUD row fed");
   if (!n_key_bars && n_scenes > 50) BAD("no command showed key items");
   if (!n_fainted_balls && n_scenes > 50) BAD("no party tray showed a fainted member");
   if (!n_reordered_trays && n_scenes > 50) BAD("no party tray was checked in a party order that differs from storage");
