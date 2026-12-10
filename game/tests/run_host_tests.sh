@@ -93,7 +93,7 @@ echo "== runtest (custom runs left through Save and Quit and continued from the 
 RUNTEST_CUSTOM=strong RUNTEST_SAVE=quit build/runtest 100 0 || failed="$failed runtest-custom-quit"
 # An encounter's first question is a save point (upstream saves where the encounter starts): every upstream encounter is forced, one per run, and the question is
 # written like a battle's first command (the slot must hold the run before it is answered); every 4th save point the run is dropped and continued from its slot, the
-# question included. Fiery Fallout is left out of the cycle (its double battle begins in a single scene: a finding of its own).
+# question included (Fiery Fallout too: its double battle turns the encounter's single scene into a double before its summons).
 echo "== runtest (every encounter forced, saved at its question and continued from the slot) 300"
 RUNTEST_ME=cycle RUNTEST_SYS=1 RUNTEST_SAVE=resume build/runtest 300 0 || failed="$failed runtest-me-save"
 echo "== runtest (the same with Will you switch?) 300"

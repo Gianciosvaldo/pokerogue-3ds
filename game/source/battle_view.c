@@ -3990,6 +3990,15 @@ void bv_set_music_hook(void (*hook)(int a)) { music_hook = hook; }
 void bv_set_speed_hook(const char* (*hook)(bool step)) { speed_hook = hook; }
 
 bool bv_player_centred(void) { return B.centred; }
+bool bv_doubles(void) { return B.begun && (B.setup.doubles || B.late_double); }
+void bv_make_double(bool player_centred) {
+  if (B.begun && !bv_doubles()) {
+    B.setup.doubles = true;                  /* both sides in two columns from now on: the summons that follow stand in them */
+    B.setup.player_centred = player_centred;
+    B.centred = player_centred;              /* (only a double has a column to leave) */
+    B.centre = player_centred ? 1.0f : 0.0f;
+  }
+}
 
 void bv_play(const bv_event* ev, int n, void (*on_done)(void*), void* arg) {
   B.n_ev = 0;
