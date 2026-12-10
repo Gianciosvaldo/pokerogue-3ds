@@ -1507,7 +1507,8 @@ void rh_open_shop(const shop_ui_args* args, const shop_ui_events* ev) {
   X.shop_args = *args;
   X.shop_args.screen = &X.screen;
   X.shop_ev = *ev;
-  if (!X.screen.n_options && !X.screen.n_shop) BAD("the reward screen opened with nothing on offer");
+  /* a Daily Run has no shop (gameMode.getShopStatus()): after a catch its screen has no options either, and upstream opens it all the same (Transfer, Check Team, Skip) */
+  if (!X.screen.n_options && !X.screen.n_shop && rs_run()->run.mode != GAME_MODES_DAILY) BAD("the reward screen opened with nothing on offer");
 }
 
 void rh_open_biome_map(const biome_map_args* args, const biome_map_events* ev) {
@@ -2456,6 +2457,9 @@ int main(int argc, char** argv) {
   rs_config cfg;
   memset(&cfg, 0, sizeof cfg);
   cfg_ask_switch = cfg.ask_switch = getenv("RUNTEST_ASK_SWITCH") != NULL;
+  /* RUNTEST_DAILY: every run is a Daily Run (no starter select: gc_run_start_daily makes the party from the seed; the first run has the config's seed,
+   * the stand-in's later ones a random one) */
+  if (getenv("RUNTEST_DAILY")) cfg.mode = GAME_MODES_DAILY;
   cfg.entropy = (uint32_t)first * 7919u + 12345u;
   char seed[32];
   snprintf(seed, sizeof seed, "runtest%017d", first);
@@ -2681,9 +2685,12 @@ int main(int argc, char** argv) {
   if (n_talk_win != n_trainer_show) BAD("%d victory talks but %d trainers slid back", n_talk_win, n_trainer_show);
   if (!n_caught_ev || !n_broke_ev) BAD("a throw outcome never came up (held %d, broke free %d)", n_caught_ev, n_broke_ev);
   if (n_throw_ev != st->throws || n_caught_ev != st->catches) BAD("the driver counted %d throws (%d held), the screen saw %d (%d)", st->throws, st->catches, n_throw_ev, n_caught_ev);
-  if (!n_rel_checked) BAD("no full-party release reached");
-  if (!st->kept_out || !n_decl_checked) BAD("no full-party catch was let go");
-  if (!n_list_backs) BAD("backing out of the release list never came up");
+  /* a Daily Run's party is three (its starters are the seed's) and the bot's runs end within a few waves, so none of them fills six: the full-party floors
+   * are the other invocations' (the Classic and Endless runs start with up to six) */
+  const bool daily_only = getenv("RUNTEST_DAILY") != NULL;
+  if (!daily_only && !n_rel_checked) BAD("no full-party release reached");
+  if (!daily_only && (!st->kept_out || !n_decl_checked)) BAD("no full-party catch was let go");
+  if (!daily_only && !n_list_backs) BAD("backing out of the release list never came up");
   if (pf_farewells() != n_real_releases || pf_farewells() != st->releases) BAD("%d farewells for %d releases", pf_farewells(), st->releases);
   if (n_bv_farewell) BAD("game-core's farewell reached the screen %d times (the party screen already said it)", n_bv_farewell);
   if (REL.armed) BAD("a full-party question was left unanswered");

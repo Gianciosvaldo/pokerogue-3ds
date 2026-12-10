@@ -143,6 +143,25 @@ static void known_answers(void)
     }
 }
 
+/* "Will you switch?" is a setting of the player's (run->ask_switch): a Daily Run's first wave never asks it (EncounterPhase: waveIndex > 1 || !isDaily), a Classic run's does */
+static void no_switch_question_on_wave_one(void)
+{
+    const char *why = "";
+    const want *w = &WANT[0];
+    fresh(&run, &sys, w->seed, 11, w);
+    run.ask_switch = true;
+    CHECK(gc_run_start_daily(&run, &why));
+    CHECK(run.wave == 1 && run.screen.kind == GC_SCREEN_COMMAND);
+    gc_run_new(&twin, GAME_MODES_CLASSIC, "ask", 3);
+    twin.ask_switch = true;
+    gc_starter team[3];
+    memset(team, 0, sizeof team);
+    team[0].species = SPECIES_ID_BULBASAUR; team[1].species = SPECIES_ID_CHARMANDER; team[2].species = SPECIES_ID_SQUIRTLE;
+    for (int i = 0; i < 3; i++) { team[i].tera_type = -1; memset(team[i].ivs, 15, 6); }
+    CHECK(gc_run_set_starters(&twin, team, 3, &why));
+    CHECK(twin.screen.kind == GC_SCREEN_CHECK_SWITCH);
+}
+
 static void date_seeds(void)
 {
     char s[17];
@@ -192,6 +211,7 @@ int main(void)
 {
     known_answers();
     date_seeds();
+    no_switch_question_on_wave_one();
     refusals();
     save_and_load();
     printf("daily start host test: %u checks\n", checks);

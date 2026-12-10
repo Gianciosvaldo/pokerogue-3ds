@@ -73,7 +73,7 @@ static void on_run_quit(void* arg);
 static rs_config run_config(int slot, bool fresh) {
   rs_config c;
   memset(&c, 0, sizeof c);
-  if (fresh && !A.first_used && !A.custom) {
+  if (fresh && !A.first_used && !A.custom && A.settings.mode != GAME_MODES_DAILY) {
     c = A.first; /* seed and starters from rundriver.txt (an ordinary run's) */
     A.first_used = true;
   }
@@ -234,6 +234,11 @@ static void new_run_in(int slot) {
   /* the list never offers this: what can't be read is not overwritten */
   if (A.info[slot].status == RSV_INCOMPATIBLE) {
     tell("That slot holds a save this version can't read. It is not overwritten.");
+    return;
+  }
+  /* a Daily Run has no starter select: its three starters come from the date's seed (TitlePhase.initDailyRun), so the slot is taken and the run starts */
+  if (A.settings.mode == GAME_MODES_DAILY) {
+    start_new_run(slot, NULL, 0, false);
     return;
   }
   /* a developer's team (rundriver.txt) starts the run without the starter select, as before it existed */

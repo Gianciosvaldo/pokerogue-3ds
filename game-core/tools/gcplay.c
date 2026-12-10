@@ -507,6 +507,8 @@ typedef struct {
 static int save_test;
 /* --ask-switch: run->ask_switch for every run (a setting: gc_run_new and gc_run_load don't keep it) */
 static bool ask_switch;
+/* --daily: every soak run is a Daily Run (its own start: the three starters come from the seed) */
+static bool daily;
 
 static void soak_one(int index, int verbose, soak_result *r)
 {
@@ -515,17 +517,23 @@ static void soak_one(int index, int verbose, soak_result *r)
     snprintf(seed, sizeof seed, "soak%08d", index);
     rs = 0x9E3779B97F4A7C15ull ^ ((uint64_t)index * 0xD1B54A32D192ED03ull);
     rnd(1);
-    gc_run_new(&run, GAME_MODES_CLASSIC, seed, (uint32_t)index);
+    gc_run_new(&run, daily ? GAME_MODES_DAILY : GAME_MODES_CLASSIC, seed, (uint32_t)index);
     run.ask_switch = ask_switch;
     gc_starter team[6];
-    int n = random_team(team);
+    int n = daily ? 0 : random_team(team);
     const char *why;
     r->team[0] = 0;
     for (int i = 0; i < n; i++) {
         size_t l = strlen(r->team);
         snprintf(r->team + l, sizeof r->team - l, "%s%d", i ? "," : "", team[i].species);
     }
-    if (!gc_run_set_starters(&run, team, n, &why)) { r->status = 1; r->stuck_screen = 'S'; return; }
+    if (daily) {
+        if (!gc_run_start_daily(&run, &why)) { r->status = 1; r->stuck_screen = 'S'; return; }
+        for (int i = 0; i < run.n_party; i++) {
+            size_t l = strlen(r->team);
+            snprintf(r->team + l, sizeof r->team - l, "%s%d", i ? "," : "", run.party[i].b.species);
+        }
+    } else if (!gc_run_set_starters(&run, team, n, &why)) { r->status = 1; r->stuck_screen = 'S'; return; }
     int saved_wave = -1;
     for (int step = 0; step < 200000; step++) {
         gc_event e;
@@ -814,9 +822,10 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--verbose")) verbose = 1;
         else if (!strcmp(argv[i], "--save-test")) save_test = 1;
         else if (!strcmp(argv[i], "--ask-switch")) ask_switch = true;
+        else if (!strcmp(argv[i], "--daily")) daily = true;
         else if (!strcmp(argv[i], "--force-mystery") && i + 1 < argc) gc_debug_force_mystery(atoi(argv[++i]), 3);
         else if (!strcmp(argv[i], "--locales") && i + 1 < argc) locales = argv[++i];
-        else { fprintf(stderr, "usage: %s [--seed S] [--starters A,B,C] | --auto N [--first K] [--jobs J] [--verbose] [--save-test] [--ask-switch] [--force-mystery TYPE] [--locales DIR]\n", argv[0]); return 2; }
+        else { fprintf(stderr, "usage: %s [--seed S] [--starters A,B,C] | --auto N [--first K] [--jobs J] [--verbose] [--save-test] [--ask-switch] [--daily] [--force-mystery TYPE] [--locales DIR]\n", argv[0]); return 2; }
     }
     if (autos > 0) return soak(autos, first, jobs < 1 ? 1 : jobs, verbose, timeout);
     return play(seed, starters);
