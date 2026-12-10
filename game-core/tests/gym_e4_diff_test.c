@@ -89,6 +89,13 @@ static void mismatch(int line, bool fixed, int e, int species, const char *what,
         printf("MISMATCH line %d: %s member %d (species %d): %s differs (got %d expected %d)\n", line, fixed ? "fixed" : "gym", e, species, what, got, expected);
 }
 
+/* the IVs the member ended with (nonzero = a difference) */
+static int memcmp_ivs(const gc_mon *m, const int *x)
+{
+    for (int k = 0; k < 6; k++) if (m->b.ivs[k] != x[k]) return 1;
+    return 0;
+}
+
 static void flush_pending(void)
 {
     if (!pend.open) return;
@@ -205,7 +212,9 @@ int main(int argc, char **argv)
                 case_ok = false;
                 stand_ins++;
             }
-            for (int i = 0; case_ok && i < nlevels; i++) case_ok = run.enemy[i].b.level == exp_levels[i];
+            /* the levels the template gave; a rival's postProcess then sets the slot's fixed level (pokemon.level = n), which the P line compares */
+            const bool rival = exp_type >= TRAINER_TYPE_RIVAL && exp_type <= TRAINER_TYPE_RIVAL_6;
+            for (int i = 0; case_ok && !rival && i < nlevels; i++) case_ok = run.enemy[i].b.level == exp_levels[i];
             if (!case_ok && ++mismatches <= 20)
                 printf("MISMATCH line %d: %s wave %d got type %d (battle %d) expected %d, %d members expected %d\n", line_no,
                        fixed ? "fixed" : "gym", wave, run.trainer_type, run.battle_type, exp_type, run.n_enemy, nlevels);
@@ -288,6 +297,11 @@ int main(int argc, char **argv)
             int x_moves[4];
             for (int k = 0; k < 4; k++) x_moves[k] = (int)num(&save);
             const int x_tera_final = (int)num(&save);
+            /* a later producer adds the final level and the six IVs (rolled on the member's RNG after the moveset, so a moveset that used the wrong number of rolls shows here) */
+            const char *lv_tok = strtok_r(NULL, " \n", &save);
+            const int x_level = lv_tok ? atoi(lv_tok) : -1;
+            int x_ivs[6];
+            for (int k = 0; lv_tok && k < 6; k++) x_ivs[k] = (int)num(&save);
             if (!pend.open) continue;
             pend.open = false;
             if (!case_ok || pend.e >= run.n_enemy) continue;
@@ -305,6 +319,8 @@ int main(int argc, char **argv)
             else if (m->b.friendship != x_friend) mismatch(l, pend.fixed, e, sp, "friendship", m->b.friendship, x_friend);
             /* the config's setRandomTeraModifiers (an Elite Four's, a Champion's, an instant Tera slot) gives its member the specialty type after the party */
             else if (m->b.tera_type != x_tera_final && !m->tera_instant) mismatch(l, pend.fixed, e, sp, "Tera type after postProcess", m->b.tera_type, x_tera_final);
+            else if (x_level >= 0 && m->b.level != x_level) mismatch(l, pend.fixed, e, sp, "level after postProcess", m->b.level, x_level);
+            else if (x_level >= 0 && memcmp_ivs(m, x_ivs)) mismatch(l, pend.fixed, e, sp, "IVs", m->b.ivs[0], x_ivs[0]);
             else if (!moves_ok) {
                 mismatch(l, pend.fixed, e, sp, "moves", m->b.moves[0], x_moves[0]);
                 if (mismatches <= 20)

@@ -497,11 +497,16 @@ static int post_regen(void *user, void *gen, pr_rng *rng)
     p->tera_type = g->tera_type;   /* a postProcess's teraType (Tera Blast, the Tera STAB of the pool) */
     p->is_boss = g->boss_segments > 0;
     p->boss_segments = (uint8_t)(g->boss_segments > 0 ? g->boss_segments : 0);
+    if (g->level_set) p->level = (int32_t)g->level_set;   /* a rival's postProcess sets the slot's level first: the regeneration reads it (the stats stay the constructor's) */
     memset(p->moves, 0, sizeof p->moves);
     memset(p->pp_used, 0, sizeof p->pp_used);
     memset(p->pp_up, 0, sizeof p->pp_up);
     p->n_moves = 0;
-    if (!gc_generate_moveset_stale(st->run, rng, &cur, st->m, st->will_tera)) return -1;
+    /* generateAndPopulateMoveset(forRival): a rival's postProcess asks for its signature moves in some calls and not in others */
+    gc_int(st->run)->rival_sig_off = !g->regen_for_rival;
+    const bool made = gc_generate_moveset_stale(st->run, rng, &cur, st->m, st->will_tera);
+    gc_int(st->run)->rival_sig_off = false;
+    if (!made) return -1;
     gc_mon *m = st->m;
     memset(m->b.moves, 0, sizeof m->b.moves);
     memset(m->b.pp_used, 0, sizeof m->b.pp_used);
@@ -539,8 +544,8 @@ static int finish_trainer_constructor(pr_run *r, const pr_enemy_gen_ctx *ec,
     const bool will_tera = tc && (tc->tera_static & (1u << member));   /* willTerastallize(): the config's setInstantTera slots */
     gc_mon *m = &state->mons[member];
     gc_mon_new_enemy(state->run, m, ec->species, ec->level, g, ec->trainer_slot);
-    /* a closure member's whole constructor and postProcess run on its own RNG (g->evil_rng), the others' on the member RNG installed in r */
-    pr_rng *rng = g->evil_pending ? &g->evil_rng : &r->rng;
+    /* a closure member's whole constructor and postProcess run on its own RNG (g->evil_rng, a rival's g->rival_rng), the others' on the member RNG installed in r */
+    pr_rng *rng = g->rival_pending ? &g->rival_rng : g->evil_pending ? &g->evil_rng : &r->rng;
     gc_int(state->run)->ctor_will_tera = will_tera;
     const bool made = gc_generate_moveset(state->run, rng, m);
     gc_int(state->run)->ctor_will_tera = false;
@@ -553,7 +558,8 @@ static int finish_trainer_constructor(pr_run *r, const pr_enemy_gen_ctx *ec,
     lec.post_regen_user = &regen;
     if (pr_run_enemy_pokemon_finish(r, &lec, g) < 0) return -1;
     post_apply_moves(m, g);   /* what the closure's postProcess did to it */
-    gc_refresh_enemy(state->run, m, ec->species, ec->level, g, ec->trainer_slot);
+    /* a rival's postProcess sets the slot's fixed level (pokemon.level = n) after the constructor made the moveset at the template's */
+    gc_refresh_enemy(state->run, m, ec->species, g->level_set ? g->level_set : ec->level, g, ec->trainer_slot);
     state->ready[member] = true;
     return 1;
 }
@@ -606,7 +612,7 @@ static bool gen_trainer_party(gc_run *run, const pr_party_template *tpl, int tra
         ec.post_regen_user = &regen;
         if (pr_run_enemy_pokemon_finish(&run->run, &ec, &party.mons[e]) < 0) return false;
         post_apply_moves(m, &party.mons[e]);   /* what the closure's postProcess did to it */
-        gc_refresh_enemy(run, m, party.species[e], levels[e], &party.mons[e], ec.trainer_slot);
+        gc_refresh_enemy(run, m, party.species[e], party.mons[e].level_set ? party.mons[e].level_set : levels[e], &party.mons[e], ec.trainer_slot);
         run->n_enemy++;
     }
     return run->n_enemy > 0;

@@ -428,7 +428,7 @@ int pr_run_enemy_pokemon_finish(pr_run *run, const pr_enemy_gen_ctx *ctx, pr_ene
     if (ctx->species == SPECIES_ID_ETERNATUS && pr_run_is_battle_classic_final_boss(run, ctx->wave)) {
         for (int i = 0; i < 6; i++) out->ivs[i] = 31;
     }
-    if (out->rival_pending) pr_run_rival_finish(run, ctx, out);
+    if (out->rival_pending && pr_run_rival_finish(run, ctx, out) < 0) return -1;
     if (out->evil_pending) return pr_run_evil_finish(run, ctx, out);
     return 0;
 }
