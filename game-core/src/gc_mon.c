@@ -94,11 +94,17 @@ bool gc_run_set_nickname(gc_run *run, int idx, const char *text)
 
 void gc_mon_new_player(gc_run *run, gc_mon *m, const gc_starter *s, int level)
 {
+    gc_mon_new_player_id(run, m, s, level, (uint32_t)floor(pr_rng_real_in_range(&run->run.rng, 0, 4294967296.0)));
+}
+
+/* the same with the constructor's id already rolled (a Daily Run's throwaway starters take theirs from run-core's rolls) */
+void gc_mon_new_player_id(gc_run *run, gc_mon *m, const gc_starter *s, int level, uint32_t id)
+{
     memset(m, 0, sizeof *m);
     pr_pokemon *p = &m->b;
     if (gc_nickname_valid(s->nickname)) memcpy(p->nickname, s->nickname, strlen(s->nickname));
     const pr_species *sp = gc_species(s->species);
-    p->id = (uint32_t)floor(pr_rng_real_in_range(&run->run.rng, 0, 4294967296.0));
+    p->id = id;
     p->species = s->species;
     p->form = s->form;
     p->level = level;

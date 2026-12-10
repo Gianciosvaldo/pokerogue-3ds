@@ -298,8 +298,8 @@ int pr_run_enemy_pokemon_base_rng(pr_rng *rng, pr_run *run, const pr_enemy_gen_c
 
     if (ctx->trainer_slot == 0 && ctx->wave < 0) {
         /* Player starter: trySetShiny() check, then nature */
-        const uint32_t f = (out->id >> 16) ^ (out->id & 0xffffu);
-        out->shiny = f < BASE_SHINY_CHANCE;
+        const uint32_t f = (out->id >> 16) ^ (out->id & 0xffffu), e = (uint32_t)(ctx->trainer_id ^ ctx->secret_id);   /* E: gameData.trainerId ^ secretId */
+        out->shiny = (e ^ f) < BASE_SHINY_CHANCE;
         if (out->shiny) {
             const pr_form_gen *fg = form_gen(sp, out->form);
             if (fg && fg->has_variants) {

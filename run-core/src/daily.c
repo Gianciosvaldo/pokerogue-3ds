@@ -16,7 +16,8 @@ static double rand_seed_gauss(pr_rng *rng, double stdev, double mean)
     return z * stdev + mean;
 }
 
-int pr_run_get_daily_starters(const pr_run *run, pr_enemy_gen out_starters[3], int out_species[3])
+int pr_run_get_daily_starters_hooked(const pr_run *run, pr_enemy_gen out_starters[3], int out_species[3], uint16_t trainer_id, uint16_t secret_id,
+                                     pr_daily_starter_hook hook, void *user)
 {
     pr_rng r = pr_run_seed_offset_rng(run, 0, NULL);
 
@@ -36,9 +37,12 @@ int pr_run_get_daily_starters(const pr_run *run, pr_enemy_gen out_starters[3], i
         for (int s = 0; s < pr_species_gen_count; s++) {
             const pr_species_gen *sp = &pr_species_gens[s];
             if (sp->starter_cost != cost) continue;
+            /* "no duplicate starters from the same line": upstream tests `s === st.speciesId || getStarter(s) === st.speciesId`, and s is a
+             * starter (so getStarter(s) is s itself): only the very species already picked is left out. A line whose root was picked and then
+             * evolved (Pansear -> Simisear) stays in the list, whatever the comment says */
             bool dup = false;
             for (int k = 0; k < n_starters; k++) {
-                if (sp->id == out_species[k] || pr_run_species_root(sp->id) == pr_run_species_root(out_species[k])) {
+                if (sp->id == out_species[k]) {
                     dup = true;
                     break;
                 }
@@ -53,7 +57,7 @@ int pr_run_get_daily_starters(const pr_run *run, pr_enemy_gen out_starters[3], i
                 if (!sp->starter_cost) continue;
                 bool dup = false;
                 for (int k = 0; k < n_starters; k++) {
-                    if (sp->id == out_species[k] || pr_run_species_root(sp->id) == pr_run_species_root(out_species[k])) {
+                    if (sp->id == out_species[k]) {
                         dup = true;
                         break;
                     }
@@ -77,17 +81,27 @@ int pr_run_get_daily_starters(const pr_run *run, pr_enemy_gen out_starters[3], i
         ctx.species = starter_species;
         ctx.level = 20;
         ctx.trainer_slot = 0;
+        ctx.trainer_id = trainer_id;   /* trySetShiny(): E = gameData.trainerId ^ secretId */
+        ctx.secret_id = secret_id;
         ctx.wave = -1;
         ctx.biome = -1;
 
         if (pr_run_enemy_pokemon_base_rng(&r, (pr_run *)run, &ctx, &out_starters[n_starters]) < 0) return -1;
+        /* getDailyRunStarter's Pokemon is a Daily Run's, whose constructor also makes its moveset (generateAndPopulateMoveset), on this same RNG: the next
+         * starter's species is rolled after it */
+        if (hook && hook(user, &r, n_starters, starter_species, &out_starters[n_starters]) < 0) return -1;
 
         n_starters++;
     }
     return 0;
 }
 
-int pr_run_get_daily_starting_biome(const pr_run *run)
+int pr_run_get_daily_starters(const pr_run *run, pr_enemy_gen out_starters[3], int out_species[3])
+{
+    return pr_run_get_daily_starters_hooked(run, out_starters, out_species, 0, 0, NULL, NULL);
+}
+
+int pr_run_daily_starting_biome_roll(pr_rng *rng)
 {
     static const uint8_t daily_biome_weights[PR_BIOME_ID_LIMIT] = {
         [BIOME_ID_CAVE] = 3, [BIOME_ID_LAKE] = 3, [BIOME_ID_PLAINS] = 3, [BIOME_ID_SNOWY_FOREST] = 3,
@@ -103,9 +117,6 @@ int pr_run_get_daily_starting_biome(const pr_run *run)
         [BIOME_ID_TOWN] = 0, [BIOME_ID_END] = 0
     };
 
-    pr_run copy = *run;
-    pr_run_reset_seed(&copy, 0);
-
     int total_weight = 0;
     int thresholds[35];
     for (int i = 0; i < pr_biome_count; i++) {
@@ -114,7 +125,7 @@ int pr_run_get_daily_starting_biome(const pr_run *run)
         thresholds[i] = total_weight;
     }
 
-    int rand_int = pr_rng_seed_int(&copy.rng, total_weight, 0);
+    int rand_int = pr_rng_seed_int(rng, total_weight, 0);
 
     for (int i = 0; i < pr_biome_count; i++) {
         if (rand_int < thresholds[i]) {
@@ -122,4 +133,11 @@ int pr_run_get_daily_starting_biome(const pr_run *run)
         }
     }
     return pr_biome_order[0];
+}
+
+int pr_run_get_daily_starting_biome(const pr_run *run)
+{
+    pr_run copy = *run;
+    pr_run_reset_seed(&copy, 0);
+    return pr_run_daily_starting_biome_roll(&copy.rng);
 }

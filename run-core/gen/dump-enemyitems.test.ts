@@ -1,6 +1,7 @@
 /*
  * Dumps what an enemy's held items and endless buffs are rolled from, for run-core, as C: the WILD,
- * TRAINER and ENEMY_BUFF modifier pools (getModifierPoolForType) by tier, each entry's item, its weight (a number in both pools: checked)
+ * TRAINER and ENEMY_BUFF modifier pools (getModifierPoolForType) by tier, and the DAILY_STARTER pool a Daily Run's starters' items come from
+ * (the fourth pool, index 3), each entry's item, its weight (a number in both pools: checked)
  * and whether it is a generator (Berry, base stat booster, attack type booster: they roll when asked for
  * a type); the item names; the buffs' stack limits; and for every trainer type config.isBoss and whether it has a genModifiersFunc
  * (a closure: not ported). Run with tools/redump.sh <upstream dir>; writes gen/out/run_enemyitems.c.
@@ -36,7 +37,7 @@ it("dump enemy items", async () => {
   };
   const entries: string[] = [];
   const pools: string[] = [];
-  for (const poolType of [ModifierPoolType.WILD, ModifierPoolType.TRAINER, ModifierPoolType.ENEMY_BUFF]) {
+  for (const poolType of [ModifierPoolType.WILD, ModifierPoolType.TRAINER, ModifierPoolType.ENEMY_BUFF, ModifierPoolType.DAILY_STARTER]) {
     const pool: any = getModifierPoolForType(poolType);
     const tiers: string[] = [];
     for (let t = 0; t <= ModifierTier.LUXURY; t++) {
@@ -105,7 +106,7 @@ it("dump enemy items", async () => {
     '#include "pr/run.h"',
     "",
     `const pr_pool_entry pr_pool_entries[${entries.length}] = {${entries.join(", ")}};`,
-    "const pr_pool_tier pr_enemy_pools[3][6] = {",
+    "const pr_pool_tier pr_enemy_pools[4][6] = {",
     ...pools,
     "};",
     `const int pr_item_count = ${names.length};`,
