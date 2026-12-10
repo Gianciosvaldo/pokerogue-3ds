@@ -253,3 +253,52 @@ int pr_run_add_enemy_buffs(pr_run *run, int wave, pr_enemy_buffs *buffs)
     }
     return 0;
 }
+
+/* A Daily Run's starting held items (TitlePhase.initDailyRun):
+ *   regenerateModifierPoolThresholds(party, DAILY_STARTER): each generator entry asks for its type (it rolls) before its weight is read;
+ *   getDailyRunStarterModifiers(party): for each party member in order, three times
+ *     tierValue = randSeedInt(64): > 25 COMMON, > 12 GREAT, > 4 ULTRA, > 0 ROGUE, else MASTER;
+ *     getNewModifierTypeOption(party, DAILY_STARTER, tier): no luck upgrade (the pool is not the player's), randSeedInt(the tier's total weight), the
+ *     entry the roll lands on; a generator that gives null (an attack type booster when no member has an attack move) asks again from the same
+ *     tier, and after 100 asks from the tier below. */
+int pr_run_generate_daily_starter_items(pr_run *run, const pr_item_enemy *party, int n_party, pr_daily_item *out)
+{
+    const int pool = PR_POOL_DAILY_STARTER;
+    thresholds th[6];
+    for (int t = 0; t < 6; t++) {
+        th[t].n = 0;
+        const pr_pool_tier *pt = &pr_enemy_pools[pool][t];
+        int total = 0;
+        for (int i = 0; i < pt->n; i++) {
+            const pr_pool_entry *e = &pr_pool_entries[pt->start + i];
+            if (e->kind != PR_POOL_PLAIN) generate(run, e->kind, party, n_party);
+            if (!e->weight) continue;
+            total += e->weight;
+            th[t].total[th[t].n] = total;
+            th[t].index[th[t].n++] = i;
+        }
+    }
+    int n = 0;
+    for (int p = 0; p < n_party; p++) {
+        for (int m = 0; m < PR_DAILY_ITEMS_PER_STARTER; m++) {
+            const int v = seed_int(run, 64);
+            int tier = v > 25 ? 0 : v > 12 ? 1 : v > 4 ? 2 : v ? 3 : 4;
+            int item = -1, arg = -1;
+            for (int retry = 0;; retry++) {
+                if (retry >= 100 && tier) { retry = 0; tier--; }
+                if (!th[tier].n) { run->unported |= PR_RUN_UNDEFINED_UPSTREAM; return -1; }
+                const int value = seed_int(run, th[tier].total[th[tier].n - 1]);
+                int index = -1;
+                for (int i = 0; i < th[tier].n; i++)
+                    if (value < th[tier].total[i]) { index = th[tier].index[i]; break; }
+                if (index < 0) { run->unported |= PR_RUN_UNDEFINED_UPSTREAM; return -1; }
+                const pr_pool_entry *e = &pr_pool_entries[pr_enemy_pools[pool][tier].start + index];
+                if (e->kind == PR_POOL_PLAIN) { item = e->item; break; }
+                arg = generate(run, e->kind, party, n_party);
+                if (arg != -2) { item = e->item; break; }
+            }
+            out[n++] = (pr_daily_item){(uint8_t)item, (int8_t)arg, (uint8_t)p, (uint8_t)tier};
+        }
+    }
+    return n;
+}

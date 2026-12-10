@@ -521,6 +521,13 @@ void gc_challenge_starter_view(const gc_system *sys, const gc_challenge_set *set
  * the list isn't allowed. */
 bool gc_run_set_starters(gc_run *run, const gc_starter *starters, int n, const char **why);
 
+/* A Daily Run (GAME_MODES_DAILY): gc_run_new with the seed from gc_daily_seed, then this instead of gc_run_set_starters. It makes the three starters, their
+ * held items and the starting items from the seed alone (TitlePhase.initDailyRun) and runs to the first screen of wave 1. Needs run->sys set first (the
+ * session counts) and the run's mode GAME_MODES_DAILY. False (with *why) for anything else or when the run cannot be made. */
+bool gc_run_start_daily(gc_run *run, const char **why);
+/* The seed an offline Daily Run uses: btoa(new Date().toISOString().slice(0, 10)), the UTC date as "YYYY-MM-DD" in base 64. out holds 17 bytes. */
+void gc_daily_seed(int year, int month, int day, char out[17]);
+
 /* Pokemon.nickname (upstream: PartyUiHandler.processRenameOption sets pokemon.nickname to the rename form's text; the form's input has maxLength 20 and
  * trims what it submits). `text` is UTF-8 and must be what gc_nickname_valid accepts: at most 20 UTF-16 code units (an emoji counts two, as the input's
  * maxLength does), no control characters, valid UTF-8. The caller trims it, as the form does (a nickname keeps the spaces it is given). "" or NULL clears the

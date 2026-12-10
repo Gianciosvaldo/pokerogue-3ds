@@ -238,6 +238,11 @@ const pr_species *gc_species(int id);
 const pr_form *gc_form(int species, int form);
 int gc_form_ability(int species, const pr_form *f, int ability_index);
 void gc_mon_new_player(gc_run *run, gc_mon *m, const gc_starter *s, int level);
+void gc_mon_new_player_id(gc_run *run, gc_mon *m, const gc_starter *s, int level, uint32_t id);   /* the id given, no roll */
+/* A Daily Run's start in its two halves (src/gc_daily.c): everything up to and including the starting biome's roll, which leaves the run's RNG where upstream's is
+ * when newArena is called (what the differential compares), then the first battle. gc_run_start_daily is the two together. */
+bool gc_daily_make(gc_run *run, const char **why);
+void gc_daily_begin(gc_run *run);
 /* ---- Challenge Mode (src/gc_challenge.c) ---- */
 void gc_challenge_sync(gc_run *run);                     /* run.has_challenges / challenge_flags / ... from run.challenges */
 bool gc_challenge_add_to_party_ok(const gc_run *run);    /* applyChallenges(POKEMON_ADD_TO_PARTY): Limited Catch */

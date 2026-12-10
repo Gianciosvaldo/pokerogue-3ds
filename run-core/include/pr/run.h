@@ -437,6 +437,15 @@ int pr_run_enemy_pokemon_base_rng(pr_rng *rng, pr_run *run, const pr_enemy_gen_c
 /* ---- daily runs (src/daily.c) ---- */
 int pr_run_get_daily_starters(const pr_run *run, pr_enemy_gen out_starters[3], int out_species[3]);
 int pr_run_get_daily_starting_biome(const pr_run *run);
+/* The two above as the Daily Run tests of run-core replay them (each alone, on a fresh seed: a starter's constructor makes no moveset, the biome is the first roll).
+ * The real start (TitlePhase.initDailyRun) differs in both, and game-core's gc_run_start_daily follows it:
+ *   pr_run_get_daily_starters_hooked: hook(user, rng, index, species, starter) runs after each starter's constructor rolls, on the offset-0 RNG, for what the constructor
+ *       does next (the moveset); it returns -1 to fail;
+ *   pr_run_daily_starting_biome_roll: getDailyStartingBiome's one randSeedInt(totalWeight) on `rng`, which is the run's RNG after the starters and their items. */
+typedef int (*pr_daily_starter_hook)(void *user, pr_rng *rng, int index, int species, const pr_enemy_gen *starter);
+int pr_run_get_daily_starters_hooked(const pr_run *run, pr_enemy_gen out_starters[3], int out_species[3], uint16_t trainer_id, uint16_t secret_id,
+                                     pr_daily_starter_hook hook, void *user);
+int pr_run_daily_starting_biome_roll(pr_rng *rng);
 /* the rest of the EnemyPokemon constructor after generateAndPopulateMoveset: shiny, variant (on the
  * wave seed at offset id), luck, a trainer's Pokemon's IVs and friendship; then addEnemyPokemon's
  * second IV roll for a boss (its postProcess callback and dev overrides aren't modelled) */
@@ -614,7 +623,8 @@ enum { PR_POOL_PLAIN, PR_POOL_BERRY, PR_POOL_BASE_STAT, PR_POOL_ATTACK_TYPE };  
 typedef struct { uint8_t kind, item; uint16_t weight; } pr_pool_entry;
 typedef struct { uint16_t start; int16_t n; } pr_pool_tier;   /* n -1: the pool has no such tier */
 extern const pr_pool_entry pr_pool_entries[];
-extern const pr_pool_tier pr_enemy_pools[3][6];   /* [WILD, TRAINER, ENEMY_BUFF][ModifierTier] */
+enum { PR_POOL_WILD, PR_POOL_TRAINER, PR_POOL_ENEMY_BUFF, PR_POOL_DAILY_STARTER };
+extern const pr_pool_tier pr_enemy_pools[4][6];   /* [WILD, TRAINER, ENEMY_BUFF, DAILY_STARTER][ModifierTier] */
 extern const int16_t pr_item_max_stacks[][4];     /* a buff's getMaxStackCount() and getMaxStackCount(true) below wave
                                                    * 2000, then both from wave 2000; -1 for other items */
 extern const char *const pr_item_names[];         /* modifierTypes keys */
@@ -658,6 +668,14 @@ typedef struct {
  * form and Rivals 5 and 6 have one), then each enemy's random items. Assumes no enemy modifiers are left from before. Returns 0, or -1 with
  * PR_RUN_UNPORTED_TRAINER for a trainer whose genModifiersFunc is not one of those. */
 int pr_run_generate_enemy_items(pr_run *run, const pr_enemy_items_ctx *ctx, pr_enemy_items *out);
+
+/* A Daily Run's starting held items on run->rng (TitlePhase.initDailyRun: regenerateModifierPoolThresholds(party, DAILY_STARTER), whose generators roll once
+ * each, then getDailyRunStarterModifiers(party)): PR_DAILY_ITEMS_PER_STARTER items for each of the n_party members, in order, into out. `party` carries the
+ * attack types the Attack Type Booster weighs (the whole party's). Returns how many items (n_party * 3), or -1 with PR_RUN_UNDEFINED_UPSTREAM set. */
+#define PR_DAILY_ITEMS_PER_STARTER 3
+#define PR_MAX_DAILY_STARTERS 6
+typedef struct { uint8_t item; int8_t arg; uint8_t owner; uint8_t tier; } pr_daily_item;   /* item: pr_item_names[], arg: BerryType, Stat or PokemonType, -1; owner: the party index; tier: the ModifierTier of the item's type (the daily pool lists each item in one tier) */
+int pr_run_generate_daily_starter_items(pr_run *run, const pr_item_enemy *party, int n_party, pr_daily_item *out);
 
 /* The endless enemy buffs (AddEnemyBuffModifierPhase, every 50th endless wave): the buffs the enemy side
  * holds, which carry over from wave to wave */
