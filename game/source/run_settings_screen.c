@@ -22,11 +22,12 @@ static struct {
   int cursor; /* 0 Mode, 1 Game Speed, 2 Start */
 } R;
 
-/* The Mode row's values: Classic, then Classic (Bizarre) beside it, then upstream's Challenge and Endless modes, each once unlocked (upstream's
- * title phase lists Challenge with Endless: both come with Unlockables.ENDLESS_MODE) */
-static int available_modes(int out[5]) {
+/* The Mode row's values: Classic, then Classic (Bizarre) beside it, then upstream's Daily Run (its title menu has it from the start, no unlock),
+ * then its Challenge and Endless modes, each once unlocked (upstream's title phase lists Challenge with Endless: both come with Unlockables.ENDLESS_MODE) */
+static int available_modes(int out[6]) {
   int n=0;out[n++]=GAME_MODES_CLASSIC;
   if(R.a.bizarre_unlocked)out[n++]=RSET_MODE_BIZARRE;
+  out[n++]=GAME_MODES_DAILY;
   if(R.a.endless_unlocked)out[n++]=GAME_MODES_CHALLENGE;
   if(R.a.endless_unlocked)out[n++]=GAME_MODES_ENDLESS;
   if(R.a.spliced_endless_unlocked)out[n++]=GAME_MODES_SPLICED_ENDLESS;
@@ -35,7 +36,7 @@ static int available_modes(int out[5]) {
 
 static void change(int row, int dir) {
   if (row == 0) {
-    int modes[5],n=available_modes(modes),current=0;
+    int modes[6],n=available_modes(modes),current=0;
     for(int i=0;i<n;i++)if(modes[i]==R.v.mode)current=i;
     current=(current+dir+n)%n;R.v.mode=modes[current];
   } else if (row == 1) {
@@ -122,6 +123,7 @@ static void rs_draw(ui_screen* s, rr_screen which) {
     : R.v.mode == RSET_MODE_BIZARRE ? "Classic rules, with JoJo trainers and the Pillar Men on top."
     : R.v.mode == GAME_MODES_CLASSIC ? "Classic rules with Nemesis rematches. Left and Right pick the mode."
     : R.v.mode == GAME_MODES_CHALLENGE ? "Classic with challenge modifiers, upstream's rules. No rematches."
+    : R.v.mode == GAME_MODES_DAILY ? "Daily Run: set starters and 50 waves, the same for everyone on the same date."
     : "Endless modes have no Nemesis rematches.",
     "How fast animations and text play.", "Choose a slot and start the run."};
   text_opts help = text_defaults();
@@ -143,7 +145,7 @@ void rset_open(const rset_args* a) {
   memset(&R, 0, sizeof R);
   R.a = *a;
   R.v = a->values;
-  if(R.v.mode< GAME_MODES_CLASSIC || R.v.mode>RSET_MODE_BIZARRE || R.v.mode==GAME_MODES_DAILY)R.v.mode=GAME_MODES_CLASSIC;
+  if(R.v.mode< GAME_MODES_CLASSIC || R.v.mode>RSET_MODE_BIZARRE)R.v.mode=GAME_MODES_CLASSIC;
   if(R.v.mode==RSET_MODE_BIZARRE&&!a->bizarre_unlocked)R.v.mode=GAME_MODES_CLASSIC;
   if((R.v.mode==GAME_MODES_ENDLESS||R.v.mode==GAME_MODES_CHALLENGE)&&!a->endless_unlocked)R.v.mode=GAME_MODES_CLASSIC;
   if(R.v.mode==GAME_MODES_SPLICED_ENDLESS&&!a->spliced_endless_unlocked)R.v.mode=a->endless_unlocked?GAME_MODES_ENDLESS:GAME_MODES_CLASSIC;

@@ -84,6 +84,12 @@ echo "== runtest (Will you switch? with saves: every save point written, resumed
 RUNTEST_ASK_SWITCH=1 RUNTEST_SYS=1 RUNTEST_SAVE=resume build/runtest 300 0 || failed="$failed runtest-ask-switch-save"
 echo "== runtest (Will you switch? with Save and Quit from the in-run menu, continued from the slot) 500"
 RUNTEST_ASK_SWITCH=1 RUNTEST_SYS=1 RUNTEST_SAVE=quit build/runtest 500 0 || failed="$failed runtest-ask-switch-quit"
+# A Daily Run has no starter select (its three starters are the seed's: gc_run_start_daily) and no shop; its first wave never asks "Will you switch?".
+# The full-party floors are not checked in these (a Daily party is three and the bot's runs end within a few waves): the lines above hold them.
+echo "== runtest (Daily Runs: started from the seed, no starter select, saved and resumed from the slot) 400+300+400"
+RUNTEST_DAILY=1 build/runtest 400 0 || failed="$failed runtest-daily"
+RUNTEST_DAILY=1 RUNTEST_SYS=1 RUNTEST_SAVE=resume build/runtest 300 0 || failed="$failed runtest-daily-resume"
+RUNTEST_DAILY=1 RUNTEST_ASK_SWITCH=1 build/runtest 400 0 || failed="$failed runtest-daily-ask-switch"
 echo "== runtest (custom runs: the rematch offers, wins and vouchers through run_screen) 200"
 RUNTEST_CUSTOM=strong build/runtest 200 0 || failed="$failed runtest-custom"
 RUNTEST_THEMES=1 RUNTEST_CUSTOM=strong build/runtest 200 0 || failed="$failed runtest-custom-themes"

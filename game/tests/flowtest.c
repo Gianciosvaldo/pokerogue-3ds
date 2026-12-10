@@ -378,6 +378,18 @@ bool rs_start(const rs_config* c) {
     gc_event e;
     while (gc_run_next_event(&RUN, &e)) {
     }
+  } else if (c->mode == GAME_MODES_DAILY && !c->custom) {
+    /* run_screen.c's new_run: a Daily Run takes no team, its starters come from the seed (a NULL seed is the date's, which the fake does not make) */
+    gc_run_new(&RUN, GAME_MODES_DAILY, c->seed ? c->seed : "RGFpbHk=", 99);
+    RUN.sys = c->sys;
+    const char* why = NULL;
+    if (!gc_run_start_daily(&RUN, &why)) {
+      printf("game-core refused the Daily Run: %s\n", why ? why : "?");
+      exit(1);
+    }
+    gc_event e;
+    while (gc_run_next_event(&RUN, &e)) {
+    }
   } else {
     new_run_mode(&RUN,c->seed,c->custom?GAME_MODES_CLASSIC:c->mode);
   }
@@ -1054,6 +1066,33 @@ int main(void) {
     driver_end(GC_SCREEN_GAME_OVER);
     CHECK(!R.note || !strstr(R.note, "No enemy remembered"), "an ordinary run's defeat has no 'not remembered' line: it never remembers anyone");
     R.on_done(R.arg);
+
+    /* a Daily Run: no starter select, an ordinary run (no custom flag, no rematch controller), saved in the ordinary file; its first wave is the date's */
+    {
+      rset_pick_mode = GAME_MODES_DAILY;
+      const int sh1 = n_sh, start1 = n_start;
+      T.on_choose(TITLE_NEW_GAME, T.arg);
+      CHECK(n_rset > rset0 && S.mode == SLOTS_NEW, "a Daily Run lists the slots like the others");
+      S.on_pick(1, S.arg);
+      CHECK(n_sh == sh1 && n_start == start1 + 1, "a Daily Run opens no starter select: the run starts at once");
+      CHECK(!CFG.custom && !CFG.bizarre && CFG.mode == GAME_MODES_DAILY && CFG.slot == 1 && CFG.n_team == 0 && CFG.n_starters == 0 && CFG.save &&
+            CFG.on_end && CFG.sys == sysd_get() && !cr_active(), "a Daily Run: ordinary, no team, saving, with the player's system data");
+      CHECK(RUN.run.mode == GAME_MODES_DAILY && RUN.n_party == 3, "its party is the three starters of the seed");
+      CHECK(status_of(1) == RSV_OK && cr_inspect(1, &inf) == RSV_EMPTY, "it is saved in the ordinary file, slot 1");
+      /* Load Game labels it by its mode and resumes it as an ordinary run */
+      app_start(&plain);
+      T.on_choose(TITLE_LOAD_GAME, T.arg);
+      CHECK(S_info[1].status == RSV_OK && !S_info[1].custom && S_info[1].mode == GAME_MODES_DAILY, "Load Game lists it as a Daily Run");
+      const int res02 = n_resume;
+      S.on_pick(1, S.arg);
+      CHECK(n_resume == res02 + 1 && !CFG.custom && RUN.run.mode == GAME_MODES_DAILY, "it resumes as the Daily Run it is");
+      /* a win: no ending card, no Classic gains, straight to the result */
+      driver_end(GC_SCREEN_CLEAR);
+      CHECK(R.victory && !R.ending && !R.endless_ending && !R.gains, "a Daily win goes straight to the result (no Ivy, no unlocks)");
+      R.on_done(R.arg);
+      CHECK(status_of(1) == RSV_EMPTY, "a finished Daily Run clears its slot");
+      rset_pick_mode = GAME_MODES_ENDLESS;
+    }
 
     /* a slot is one place for either kind: an Endless New Game over a Bizarre run replaces it */
     rset_pick_mode = RSET_MODE_BIZARRE;

@@ -6,6 +6,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 #include "ball_menu.h"
 #include "bgm.h"
@@ -2243,6 +2244,20 @@ static int random_team(gc_starter* out) {
   return n;
 }
 
+/* The seed of a Daily Run today: the console's date (its clock reads as the wall-clock fields: the 3DS keeps local time, so this is the date the
+ * player sees, where upstream's is the UTC date), through game-core's gc_daily_seed. */
+static void daily_today(char out[17]) {
+  const time_t t = time(NULL);
+  struct tm tm;
+  memset(&tm, 0, sizeof tm);
+  if (t == (time_t)-1 || !localtime_r(&t, &tm)) {
+    tm.tm_year = 70;
+    tm.tm_mon = 0;
+    tm.tm_mday = 1;
+  }
+  gc_daily_seed(tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, out);
+}
+
 /* from_black: a fade is at black now (the wave comes up without fading again) */
 static bool new_run(bool from_black) {
   G.st.runs++;
@@ -2252,8 +2267,16 @@ static bool new_run(bool from_black) {
   G.rng = 0x9E3779B97F4A7C15ull ^ ((uint64_t)G.cfg.entropy * 0xD1B54A32D192ED03ull) ^ ((uint64_t)G.st.runs * 0x2545F4914F6CDD1Dull);
   rnd(1);
   const int mode=G.cfg.custom?GAME_MODES_CLASSIC:(G.cfg.mode>=GAME_MODES_CLASSIC&&G.cfg.mode<=GAME_MODES_SPLICED_ENDLESS?G.cfg.mode:
-                 G.cfg.mode==GAME_MODES_CHALLENGE?GAME_MODES_CHALLENGE:GAME_MODES_CLASSIC);
-  gc_run_new(&G.run, mode, G.st.runs == 1 ? G.cfg.seed : NULL, G.cfg.entropy + (uint32_t)G.st.runs);
+                 G.cfg.mode==GAME_MODES_CHALLENGE||G.cfg.mode==GAME_MODES_DAILY?G.cfg.mode:GAME_MODES_CLASSIC);
+  /* a Daily Run's seed is its date's (TitlePhase.initDailyRun offline: btoa of the day); a config's own seed (the host test's) wins, and only the first run
+   * of a session has one: the runs the driver makes by itself with no app around (rs_config.on_end NULL) take a random seed like the other modes */
+  char daily_seed[17];
+  const char* seed = G.st.runs == 1 ? G.cfg.seed : NULL;
+  if (mode == GAME_MODES_DAILY && !seed && G.st.runs == 1) {
+    daily_today(daily_seed);
+    seed = daily_seed;
+  }
+  gc_run_new(&G.run, mode, seed, G.cfg.entropy + (uint32_t)G.st.runs);
   G.run.sys = G.cfg.sys;
   if (mode == GAME_MODES_CHALLENGE) {
     /* the challenges before the starters: they decide which starters are allowed and what they become */
@@ -2279,6 +2302,17 @@ static bool new_run(bool from_black) {
   bes_bind(&G.run);
   gc_starter team[6];
   int n = 0;
+  if (mode == GAME_MODES_DAILY) {
+    /* no starter select: the three starters, their held items and the starting biome come from the seed (game-core's gc_run_start_daily) */
+    const char* dwhy = NULL;
+    if (!gc_run_start_daily(&G.run, &dwhy)) {
+      G.st.stuck++;
+      return false;
+    }
+    drain();
+    pump(NULL);
+    return true;
+  }
   if (G.st.runs == 1 && G.cfg.n_team > 0) {
     for (; n < G.cfg.n_team && n < 6; n++) team[n] = G.cfg.team[n];
   } else if (G.st.runs == 1 && G.cfg.n_starters > 0) {

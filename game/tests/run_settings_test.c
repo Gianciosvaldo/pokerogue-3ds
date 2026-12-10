@@ -58,7 +58,7 @@ int main(void) {
   const char bizarre[] = {RSET_SPEED_NORMAL, 1, RSET_MODE_BIZARRE};
   load_case(bizarre, sizeof bizarre, (rset_values){.speed=RSET_SPEED_NORMAL,.mode=RSET_MODE_BIZARRE}, "Bizarre mode persists");
   const char daily[] = {RSET_SPEED_NORMAL, 0, GAME_MODES_DAILY};
-  load_case(daily, sizeof daily, defaults, "a stored Daily Run (never offered) falls back to Classic");
+  load_case(daily, sizeof daily, (rset_values){.speed=RSET_SPEED_NORMAL,.mode=GAME_MODES_DAILY}, "Daily Run persists");
   const char endless[] = {RSET_SPEED_SLOW, 0, GAME_MODES_ENDLESS};
   load_case(endless, sizeof endless, (rset_values){.speed=RSET_SPEED_SLOW,.mode=GAME_MODES_ENDLESS},
             "Endless mode persists");
@@ -78,7 +78,9 @@ int main(void) {
   const rset_values write_challenge = {.speed=RSET_SPEED_NORMAL,.mode=GAME_MODES_CHALLENGE};
   CHECK(rset_save(&write_challenge) && saved_len == 3 && saved[1] == 0 && saved[2] == GAME_MODES_CHALLENGE, "Challenge mode is saved as the mode, Bizarre off");
   CHECK(!rset_save(&(rset_values){.speed=RSET_SPEED_NORMAL,.mode=99}), "invalid modes are not saved");
-  CHECK(!rset_save(&(rset_values){.speed=RSET_SPEED_NORMAL,.mode=GAME_MODES_DAILY}), "a Daily Run is not saved");
+  const rset_values write_daily = {.speed=RSET_SPEED_SLOW,.mode=GAME_MODES_DAILY};
+  CHECK(rset_save(&write_daily) && saved_len == 3 && saved[0] == RSET_SPEED_SLOW && saved[1] == 0 && saved[2] == GAME_MODES_DAILY,
+        "a Daily Run is saved as the mode, Bizarre off");
   read_result = SAVE_NOT_FOUND;
   CHECK(rset_load().mode == GAME_MODES_CLASSIC, "missing settings default to Classic");
   /* the in-battle Y button: Slow -> Normal -> Fast -> Turbo -> Slow; a speed that is no preset goes to Normal */
