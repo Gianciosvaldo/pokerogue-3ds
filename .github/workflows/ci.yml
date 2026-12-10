@@ -154,6 +154,8 @@ jobs:
         run: |
           make -C custom-core unit-test san-test
           python3 custom-core/tools/mutations.py -j 2 -k "reject attributed doubles killer"
+      - name: Check the football sounds are the ones lorenzo's recipes make (and that the check catches planted faults)
+        run: python3 tools/football-sfx/check.py --guards
       - name: Run football module tests
         run: make -C football-core test
       - name: Sanitize football match rules and replay tests

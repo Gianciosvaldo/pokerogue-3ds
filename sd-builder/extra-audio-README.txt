@@ -19,3 +19,6 @@ DIO's time stop has two sounds of its own, which go in the OTHER folder, files\e
 
 Then run BUILD-SD-CARD again: it redoes only the music (or the sounds) and the game file.
 A character with no file here keeps the usual music; with no sound files the time stop is silent.
+
+The Football mode's own sounds (tackles, kicks, catches, the menu clicks...) are already in extra-audio\se\football; they come with the
+builder and need nothing from you. A card built without them still plays the old Pokemon sounds in Football.

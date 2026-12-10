@@ -471,14 +471,31 @@ What it hears: the snap of a scrimmage play; the ball leaving a hand (`pb_throw`
 tackle `hit`, sack `hit_strong`, fumble, catch, incomplete, interception, touchdown); and at each new dead ball a field goal, try, two-point
 play or safety (a rising sound when HOME scored, a falling one when AWAY did), a kick that is no good (the error sound), a blocked kick, a muff, a
 fair catch, a first down for HOME, a ball lost on downs or to a fumble (told by who holds it now), the end of a quarter, and the final whistle
-(`achv` for a win, `faint` for a loss). The human is always HOME, so "for" and "against" are told from HOME's side. Menus click on every move
+(`achv` for a win, `faint` for a loss; those are the upstream stand-ins, see below). The human is always HOME, so "for" and "against" are told from HOME's side. Menus click on every move
 and choice and give the error sound when the game refuses one (a pick that does not fit, no cash, a kick out of range).
 
-Every key is one the app already plays from upstream's pack (battle hits, `pb_*`, level-up, stat up and down, achievement, faint), so none is a
-sound the pack is not known to hold. The pack has no crowd or whistle, so there are none: the stand-ins are in `football_sound_key`, one table, and
-each can be changed there. `tests/sound_test.c` (in `make test` and the sanitizer list) checks every change by hand, that sacks, interceptions and
-touchdowns heard over 60 whole games match the engine's own credits, that frames six times as long hear the same sounds, and which side a sound
-is told for; `live_screen_test` checks the clicks, the error sound and the snap and kick sounds through the real screen.
+### lorenzo's own football sounds
+
+Most of those sounds are now his own (2026-12-10), rendered from the synth recipes of his ALL-22 BOWL audio team by `tools/football-sfx`
+(see its README) into `sd-builder/extra-audio/se/football/*.wav`, which the SD builder packs as `audio/se/football/<name>`. `football_sound_key`
+is one table: for each sound the key of his file and, in `football_sound_fallback_key`, the upstream sound that played before it. The screen
+plays his when the pack holds it (`ui_sound_seconds(key) > 0`) and the old one when not, so an SD card built before these files still clicks and
+thuds as it did (a pack without them is not silent). The snap is his `snapPop` and `lineCrash`; a pass is one of three `throwZip` lengths told
+by its flight time (under 0.6 s, under 0.9 s, longer: the engine's passes fly 0.25 to 1.33 s); a field goal or try, a punt and a kickoff are his
+`kick` plus `ballFlight` at the engine's mean hang time for that kind; catch `catchThump`; interception `catchThump` hard; incomplete pass and
+loose ball (fumble, muff) `bounce`; juke `juke`; dive `whoosh`; tackle `hit` at power 60; sack and blocked kick `hit` at power 100; first down
+`chime`; a good kick `goodDing`; no good `noGood`. The menus: cursor and paging `blip`, a choice `select`, back `back`, a refusal `error`, a
+draft pick `lock`, the pause menu `pauseIn` and `pauseOut`.
+
+Still the old upstream stand-ins, because his sound for them needs his sample bank (whistle, horn, crowd) or his music stings: touchdowns
+(both sides), a score against HOME, turnovers, the end of a quarter, the final whistle. His crowd loops, voices (`hut`, `oof`), `step`, `blockThud`,
+`handoff` and the type `flair` are not used: the match has no event for them yet.
+
+`tests/sound_test.c` (in `make test` and the sanitizer list) checks every change by hand, that sacks, interceptions and
+touchdowns heard over 60 whole games match the engine's own credits, that frames six times as long hear the same sounds, which side a sound
+is told for, that every key of his is a valid WAV in the builder's folder (audible, short, not clipping, 32 kHz) and that the folder holds no
+other file; `live_screen_test` checks the clicks, the error sound and the snap and kick sounds through the real screen, with a pack that has
+his sounds and one that has not. `python3 tools/football-sfx/check.py --guards` (CI) checks the files against their recipes.
 
 ## Menus
 

@@ -32,6 +32,10 @@ void bgm_on_title(void){++title_music;}
 /* every sound the screen asks for, by key */
 static char sounds[256][40];static unsigned sound_total;
 void ui_play_sound(const char *key){if(key && sound_total<256){snprintf(sounds[sound_total],sizeof sounds[0],"%s",key);++sound_total;}}
+/* The stub pack: built with lorenzo's football sounds (se/football/..) or, like a card built before them, without. */
+static bool pack_has_football;
+float ui_sound_seconds(const char *key){return pack_has_football && key && !strncmp(key,"se/football/",12)?1.0f:0.0f;}
+#define SND(own,old) (pack_has_football?(own):(old))
 void ui_play_select(void){ui_play_sound("ui/select");}void ui_play_error(void){ui_play_sound("ui/error");}
 static void sounds_clear(void){sound_total=0;}
 static unsigned heard(const char *key){unsigned n=0;for(unsigned i=0;i<sound_total;++i)n+=!strcmp(sounds[i],key);return n;}
@@ -117,14 +121,17 @@ int main(void)
         for(unsigned i=0;i<22;++i){
             char want[64];snprintf(want,sizeof want,"Pick your %s",football_slot_titles[i]);tick();assert(on_bottom(want));
             snprintf(want,sizeof want,"%s  %u/22",football_slot_names[i],i);assert(on_top(want));
+            pack_has_football=i>=11; /* the first picks are heard on a card built before the football sounds (the upstream ones), the rest on one built with them */
             sounds_clear();press(BTN_ACTION);assert(career()->roster.count==i+1 && career()->roster.lineup[i]==i);
-            assert(last_sound_is("ui/select") && sound_total==1); /* a pick clicks */
+            assert(last_sound_is(SND("se/football/ui_lock","ui/select")) && sound_total==1); /* a pick clicks (a draft pick locks in) */
             if(i==0){sounds_clear();press(BTN_ACTION);assert(career()->roster.count==1 && last_sound_is("ui/error") && sound_total==1);} /* the same species twice is refused */
+            if(i==11){sounds_clear();press(BTN_ACTION);assert(career()->roster.count==12 && last_sound_is("se/football/ui_error") && sound_total==1);}
             for(unsigned j=0;j<i;++j)assert(career()->roster.mon[j].b.species!=career()->roster.mon[i].b.species);
             if(i==2){ /* take the Wide receiver 1 back, then pick it again */
-                press(BTN_CANCEL);assert(career()->roster.count==2);tick();assert(on_bottom("Pick your Wide receiver 1"));press(BTN_ACTION);assert(career()->roster.count==3);
+                sounds_clear();press(BTN_CANCEL);assert(career()->roster.count==2 && last_sound_is("ui/select") && sound_total==1);tick();assert(on_bottom("Pick your Wide receiver 1"));press(BTN_ACTION);assert(career()->roster.count==3);
             }
-            if(i<21){sounds_clear();press(BTN_DOWN);assert(last_sound_is("ui/select") && sound_total==1);} /* the cursor clicks */
+            if(i==14){sounds_clear();press(BTN_CANCEL);assert(career()->roster.count==14 && last_sound_is("se/football/ui_back") && sound_total==1);press(BTN_ACTION);assert(career()->roster.count==15);}
+            if(i<21){sounds_clear();press(BTN_DOWN);assert(last_sound_is(SND("se/football/ui_move","ui/select")) && sound_total==1);} /* the cursor clicks */
         }
     }
     assert(career()->phase==FB_CAREER_READY && career()->roster.count==22 && career()->roster.cost<=55);tick();assert(writes==1);
@@ -168,14 +175,15 @@ int main(void)
     for(unsigned i=0;i<30;++i){tick();}
     sounds_clear();
     game_screen->touch(game_screen,260,FM_FOOT_Y+10);tick();assert(career()->live.phase==FB_LIVE_PLAY); /* the right button snaps */
-    assert(heard("se/hit_weak")==1 && sound_total==1); /* the snap is heard once, and nothing else yet */
+    assert(heard("se/football/snap")==1 && sound_total==1); /* the snap is heard once, and nothing else yet */
     assert(on_bottom("B: Juke") && !on_bottom("B: Change play"));
     /* A run starts with the ball on the QB: the human gets the runner when the handoff is done. */
     for(unsigned i=0;i<90 && career()->live.hand_to<22;++i){tick();}
     float y=career()->live.actors[career()->live.controlled].y;circle.dy=156;
     for(unsigned i=0;i<10;++i){tick();}
     assert(career()->live.actors[career()->live.controlled].y<y);circle.dy=0;
-    unsigned steps=career()->live.steps;press(BTN_MENU);tick();assert(career()->live.steps==steps);answer(0);
+    unsigned steps=career()->live.steps;sounds_clear();press(BTN_MENU);tick();assert(career()->live.steps==steps);
+    assert(heard("se/football/ui_pause")==1);sounds_clear();answer(0);assert(heard("se/football/ui_resume")==1 && sound_total==1);
     /* Returning mid-play preserves the last safe checkpoint; resume opens a playcall. */
     press(BTN_MENU);answer(4);assert(top==&title && speed==2);
     assert(football_screen_open(&args));game_screen=top;assert(career()->phase==FB_CAREER_MATCH && career()->live.phase==FB_LIVE_CALL);tick();assert(draws>0);
@@ -205,7 +213,7 @@ int main(void)
     assert(football_screen_open(&args));game_screen=top;assert(career()->live.phase==FB_LIVE_CALL && career()->live.rules.offense==FB_HOME);
     tick();for(unsigned p=0;p<(FB_PLAY_COUNT+3)/4;++p)press(BTN_RIGHT);tick();assert(special_cards==2);
     sounds_clear();press(BTN_DOWN);press(BTN_ACTION);tick();assert(career()->live.phase==FB_LIVE_CALL && !career()->live.special); /* out of range from the 25 */
-    assert(sound_total==2 && !strcmp(sounds[0],"ui/select") && !strcmp(sounds[1],"ui/error")); /* the cursor clicks, the kick out of range is refused */
+    assert(sound_total==2 && !strcmp(sounds[0],"se/football/ui_move") && !strcmp(sounds[1],"se/football/ui_error")); /* the cursor clicks, the kick out of range is refused */
     press(BTN_UP);down=KEY_A;press(BTN_ACTION);tick();
     assert(career()->live.phase==FB_LIVE_SET && career()->live.special==FB_SPECIAL_PUNT && career()->live.controlled==0); /* the same press does not also snap */
     for(unsigned i=0;i<30;++i){tick();}
@@ -213,7 +221,7 @@ int main(void)
     sounds_clear();down=KEY_A;tick();assert(career()->live.phase==FB_LIVE_PLAY);
     for(unsigned i=0;i<3000 && career()->live.phase==FB_LIVE_PLAY;++i)tick();
     assert(career()->live.phase==FB_LIVE_DEAD && career()->live.rules.offense==FB_AWAY && career()->live.event!=FB_EVENT_NONE);
-    assert(heard("se/hit_strong")>=1 && !heard("se/hit_weak")); /* the punt is heard leaving the foot, and a kick has no snap sound */
+    assert(heard("se/football/kick_punt")==1 && !heard("se/football/snap")); /* the punt is heard leaving the foot, and a kick has no snap sound */
     /* The try after a touchdown: two cards, no page flipping, and either choice leaves the call without also snapping. */
     {
         FootballCareer *w=(FootballCareer *)career();

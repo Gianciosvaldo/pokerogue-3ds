@@ -49,3 +49,5 @@ __pycache__/
 !sd-builder/extra-images/**/*.png
 # lorenzo's own audio for the JoJo themes and DIO's time stop (2026-11-16, repo private): packed by the SD builder
 !sd-builder/extra-audio/**/*.mp3
+# lorenzo's football sounds, rendered from his own synth recipes (tools/football-sfx): lossless WAV, so the encoder's start padding cannot delay a hit
+!sd-builder/extra-audio/**/*.wav

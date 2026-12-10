@@ -1,4 +1,6 @@
+#define _POSIX_C_SOURCE 200809L
 #include "football_sound.h"
+#include <dirent.h>
 #include "football_live_systems.h"
 #include <assert.h>
 #include <stdio.h>
@@ -18,6 +20,44 @@ static void fresh(uint32_t seed)
     assert(football_live_begin(&m,&roster,seed,1));m.autoplay=1;look();
 }
 static bool has(const FootballSound *s,unsigned n,FootballSound want){for(unsigned i=0;i<n;++i)if(s[i]==want)return true;return false;}
+/* lorenzo's own football sounds: every key the table calls "own" is a rendered WAV in the folder the SD builder packs (sd-builder/extra-audio/se/), a
+ * sound with an own key still has the upstream sound it replaced to fall back on (so an SD card built before them is not silent), and the
+ * folder holds no sound the table does not use. tools/football-sfx/check.py checks the same files against their recipes. */
+#define PACK_DIR "../sd-builder/extra-audio/se/"
+#define OWN "se/football/"
+static bool is_own(const char *key){return key && !strncmp(key,OWN,strlen(OWN));}
+static void wav_checked(const char *key,double *seconds,unsigned *peak_out)
+{
+    char path[256];snprintf(path,sizeof path,PACK_DIR "%s.wav",key+3);
+    FILE *f=fopen(path,"rb");CHECK(f);
+    static unsigned char b[1<<20];size_t n=fread(b,1,sizeof b,f);fclose(f);
+    CHECK(n>44 && n<sizeof b && !memcmp(b,"RIFF",4) && !memcmp(b+8,"WAVEfmt ",8) && !memcmp(b+36,"data",4));
+    unsigned fmt=b[20]|b[21]<<8,ch=b[22]|b[23]<<8,rate=b[24]|b[25]<<8|b[26]<<16|(unsigned)b[27]<<24,bits=b[34]|b[35]<<8;
+    unsigned data=b[40]|b[41]<<8|b[42]<<16|(unsigned)b[43]<<24;
+    CHECK(fmt==1 && bits==16 && (ch==1 || ch==2) && rate==32000 && data==n-44 && data%(2*ch)==0);
+    unsigned peak=0;for(size_t i=44;i+1<n;i+=2){int v=(int16_t)(b[i]|b[i+1]<<8);unsigned a=(unsigned)(v<0?-v:v);if(a>peak)peak=a;}
+    *seconds=(double)data/(2*ch*rate);*peak_out=peak;
+}
+static void own_files(void)
+{
+    const char *seen[FB_SND_COUNT];unsigned distinct=0;
+    for(unsigned k=1;k<FB_SND_COUNT;++k){
+        const char *key=football_sound_key((FootballSound)k),*old=football_sound_fallback_key((FootballSound)k);
+        CHECK(key && !is_own(old));
+        if(!is_own(key)){CHECK(!old);continue;} /* no recipe of his for this one yet */
+        if(k<FB_SND_UI_PAUSE || k>FB_SND_UI_RESUME)CHECK(old); /* only the pause cues are new sounds with nothing before them */
+        bool again=false;for(unsigned i=0;i<distinct;++i)again|=!strcmp(seen[i],key);
+        if(again)continue;
+        seen[distinct++]=key;
+        double seconds;unsigned peak;wav_checked(key,&seconds,&peak);
+        CHECK(seconds>0.05 && seconds<6.0 && peak>=500 && peak<=29000); /* audible, short, not clipping */
+    }
+    CHECK(distinct>=20);
+    unsigned files=0;DIR *d=opendir(PACK_DIR "football");CHECK(d);
+    for(struct dirent *e;(e=readdir(d));){size_t l=strlen(e->d_name);if(l>4 && !strcmp(e->d_name+l-4,".wav"))++files;else CHECK(e->d_name[0]=='.');}
+    closedir(d);
+    CHECK(files==distinct); /* a rendered sound nothing plays, or a key with no file, is a mistake */
+}
 static void table(void)
 {
     CHECK(!football_sound_key(FB_SND_NONE) && !football_sound_key(FB_SND_COUNT) && !football_sound_key((FootballSound)200));
@@ -27,6 +67,7 @@ static void table(void)
     CHECK(strcmp(football_sound_key(FB_SND_TURNOVER_GAIN),football_sound_key(FB_SND_TURNOVER_LOSS)));
     CHECK(strcmp(football_sound_key(FB_SND_WIN),football_sound_key(FB_SND_LOSS)));
     CHECK(strcmp(football_sound_key(FB_SND_SCORE_FOR),football_sound_key(FB_SND_SCORE_AGAINST)));
+    own_files();
 }
 /* Hand-made changes, one at a time. */
 static void single_changes(void)
@@ -44,8 +85,19 @@ static void single_changes(void)
     m.phase=FB_LIVE_SET;look();m.phase=FB_LIVE_PLAY;m.special=FB_SPECIAL_PUNT;CHECK(scan(s)==0); /* a kick has no snap sound of its own */
     m.special=FB_SPECIAL_NONE;
     /* the ball leaves a hand, or a foot */
-    m.phase=FB_LIVE_PLAY;look();m.flying=true;n=scan(s);CHECK(n==1 && s[0]==FB_SND_THROW);CHECK(scan(s)==0);
-    m.flying=false;look();m.special=FB_SPECIAL_FIELD_GOAL;m.flying=true;n=scan(s);CHECK(n==1 && s[0]==FB_SND_KICK);
+    m.phase=FB_LIVE_PLAY;
+    /* a pass is told by its flight time: the engine's passes fly .25 to 1.33 s, and the sounds are the 0.45, 0.75 and 1.1 s ones */
+    static const struct{float time;FootballSound want;}throws[]={{.25f,FB_SND_THROW_SHORT},{.45f,FB_SND_THROW_SHORT},{.5999f,FB_SND_THROW_SHORT},
+        {.6f,FB_SND_THROW},{.75f,FB_SND_THROW},{.8999f,FB_SND_THROW},{.9f,FB_SND_THROW_LONG},{1.1f,FB_SND_THROW_LONG},{2.4f,FB_SND_THROW_LONG}};
+    for(unsigned i=0;i<sizeof throws/sizeof *throws;++i){
+        m.flying=false;look();m.flight_time=throws[i].time;m.flying=true;n=scan(s);CHECK(n==1 && s[0]==throws[i].want);CHECK(scan(s)==0);
+    }
+    /* a kick is told by its kind, whatever the flight time */
+    static const struct{FootballSpecial kind;FootballSound want;}kicks[]={{FB_SPECIAL_FIELD_GOAL,FB_SND_KICK},{FB_SPECIAL_EXTRA_POINT,FB_SND_KICK},
+        {FB_SPECIAL_PUNT,FB_SND_PUNT},{FB_SPECIAL_KICKOFF,FB_SND_KICKOFF}};
+    for(unsigned i=0;i<sizeof kicks/sizeof *kicks;++i){
+        m.flying=false;look();m.special=(uint8_t)kicks[i].kind;m.flight_time=i%2?.5f:3.2f;m.flying=true;n=scan(s);CHECK(n==1 && s[0]==kicks[i].want);CHECK(scan(s)==0);
+    }
     m.special=FB_SPECIAL_NONE;m.flying=false;look();
     /* every fx kind has its sound, once, and the side decides the touchdown and the interception */
     static const struct{FootballFxKind kind;unsigned actor;FootballSound first,second;}fx[]={
@@ -162,14 +214,17 @@ int main(void)
         wins+=fine.count[FB_SND_WIN];losses+=fine.count[FB_SND_LOSS];++games;
         silent_plays+=fine.n==0;
     }
-    /* Across sixty games every kind of sound is heard but two: a dive is a human defender's press (the CPU plays both sides here) and a blocked
-     * kick is rare; both are covered by the hand-made changes above. */
-    for(unsigned k=1;k<FB_SND_COUNT;++k)if(k!=FB_SND_DIVE && k!=FB_SND_BLOCKED)CHECK(totals[k]>0);
+    /* Across sixty games every kind of sound is heard but three: a dive is a human defender's press (the CPU plays both sides here), a blocked
+     * kick is rare, and the driver here calls only short routes, so no pass flies the 0.9 s of a long one; all three are covered by the hand-made
+     * changes above (and the flight times of every pass play were measured when the sounds were made: 0.25 to 1.33 s). */
+    for(unsigned k=1;k<FB_SND_UI_MOVE;++k)if(k!=FB_SND_DIVE && k!=FB_SND_BLOCKED && k!=FB_SND_THROW_LONG)CHECK(totals[k]>0); /* (the menu sounds are the screen's, not the watcher's) */
+    for(unsigned k=FB_SND_UI_MOVE;k<FB_SND_COUNT;++k)CHECK(totals[k]==0);
+    unsigned throws_heard=totals[FB_SND_THROW_SHORT]+totals[FB_SND_THROW]+totals[FB_SND_THROW_LONG],kicks_heard=totals[FB_SND_KICK]+totals[FB_SND_PUNT]+totals[FB_SND_KICKOFF];
     CHECK(!silent_plays);
-    CHECK(totals[FB_SND_SNAP]>1000 && totals[FB_SND_TACKLE]>300 && totals[FB_SND_THROW]>200 && totals[FB_SND_KICK]>100 && totals[FB_SND_CATCH]>100);
+    CHECK(totals[FB_SND_SNAP]>1000 && totals[FB_SND_TACKLE]>300 && throws_heard>200 && kicks_heard>100 && totals[FB_SND_CATCH]>100);
     CHECK(totals[FB_SND_TOUCHDOWN_FOR]>10 && totals[FB_SND_TOUCHDOWN_AGAINST]>10 && wins>5 && losses>5);
     printf("sound: %u games, %u sounds heard in the first, snaps %u, tackles %u, throws %u, kicks %u, touchdowns %u/%u, wins %u losses %u, %u checks\n",
-        games,fine.n,totals[FB_SND_SNAP],totals[FB_SND_TACKLE],totals[FB_SND_THROW],totals[FB_SND_KICK],totals[FB_SND_TOUCHDOWN_FOR],totals[FB_SND_TOUCHDOWN_AGAINST],wins,losses,checks);
+        games,fine.n,totals[FB_SND_SNAP],totals[FB_SND_TACKLE],throws_heard,kicks_heard,totals[FB_SND_TOUCHDOWN_FOR],totals[FB_SND_TOUCHDOWN_AGAINST],wins,losses,checks);
     puts("football sound tests passed");
     return 0;
 }

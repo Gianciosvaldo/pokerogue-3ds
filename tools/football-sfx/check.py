@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""Checks that the football sounds in sd-builder/extra-audio/se/football/ are the ones the recipes make.
+
+    python3 tools/football-sfx/check.py            the check
+    python3 tools/football-sfx/check.py --guards   the check, then proof that it fails on a changed recipe, an edited sound, a missing sound,
+                                                   a sound nobody listed and a clipping one
+
+Standard library only (render.mjs, which makes the sounds, needs Chromium and ffmpeg and is not run here: its output is reproducible only to
+within 1 LSB, so CI compares what is committed with what was recorded when it was rendered, not with a fresh render):
+  - rendered.json records a hash of the inputs (manifest.mjs, the two recipe files, render.mjs): any edit to them without a new render fails;
+  - the sounds listed in manifest.mjs, in rendered.json and on disk are the same set, and each file's hash is the recorded one;
+  - each file is a 16-bit PCM WAV at 32 kHz, mono or stereo, short, audible and not clipping.
+"""
+import hashlib
+import json
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+INPUTS = ["manifest.mjs", "recipes/audio-sfx.js", "recipes/audio-synth.js", "render.mjs"]
+RATE = 32000
+MAX_SECONDS = 6.0
+MIN_PEAK, MAX_PEAK = 500, 29000  # of 32768: -36 dBFS (audible) .. -1 dBFS (no clipping)
+
+
+def inputs_hash(root):
+    h = hashlib.sha256()
+    for f in sorted(INPUTS):
+        h.update((f + "\0").encode())
+        h.update(open(os.path.join(root, f), "rb").read())
+    return h.hexdigest()
+
+
+def wav_info(path):
+    b = open(path, "rb").read()
+    if b[:4] != b"RIFF" or b[8:12] != b"WAVE" or b[12:16] != b"fmt " or b[36:40] != b"data":
+        raise ValueError("not a plain 44-byte-header WAV")
+    fmt, ch, rate, _, _, bits = struct.unpack_from("<HHIIHH", b, 20)
+    n = struct.unpack_from("<I", b, 40)[0]
+    if fmt != 1 or bits != 16 or ch not in (1, 2) or rate != RATE:
+        raise ValueError(f"format {fmt}, {bits} bit, {ch} ch, {rate} Hz (want 16-bit PCM, 1 or 2 ch, {RATE} Hz)")
+    if n != len(b) - 44 or n % (2 * ch):
+        raise ValueError("data size does not match the file")
+    peak = max((abs(v) for v in struct.unpack_from(f"<{n // 2}h", b, 44)), default=0)
+    return {"seconds": n / (2 * ch) / rate, "peak": peak, "sha256": hashlib.sha256(b).hexdigest()}
+
+
+def check(root, sounds_dir):
+    """The list of problems (empty when all is well)."""
+    bad = []
+    rec = json.load(open(os.path.join(root, "rendered.json")))
+    if rec["inputs_sha256"] != inputs_hash(root):
+        bad.append("manifest.mjs, the recipes or render.mjs changed since the sounds were rendered: run node tools/football-sfx/render.mjs")
+    listed = re.findall(r'\bname:\s*"([a-z0-9_]+)"', open(os.path.join(root, "manifest.mjs")).read())
+    if len(set(listed)) != len(listed):
+        bad.append("manifest.mjs names a sound twice")
+    on_disk = sorted(f[:-4] for f in os.listdir(sounds_dir) if f.endswith(".wav")) if os.path.isdir(sounds_dir) else []
+    other = [f for f in (os.listdir(sounds_dir) if os.path.isdir(sounds_dir) else []) if not f.endswith(".wav")]
+    if other:
+        bad.append(f"files in {sounds_dir} that are not rendered sounds: {other}")
+    for name in sorted(set(listed) | set(rec["sounds"]) | set(on_disk)):
+        where = [n for n, s in (("manifest.mjs", listed), ("rendered.json", rec["sounds"]), ("the folder", on_disk)) if name in s]
+        if len(where) != 3:
+            bad.append(f"{name}: only in {', '.join(where)}")
+            continue
+        try:
+            info = wav_info(os.path.join(sounds_dir, name + ".wav"))
+        except (ValueError, struct.error) as e:
+            bad.append(f"{name}.wav: {e}")
+            continue
+        if info["sha256"] != rec["sounds"][name]["sha256"]:
+            bad.append(f"{name}.wav is not the file that was rendered (edited by hand? render again)")
+        if info["seconds"] > MAX_SECONDS:
+            bad.append(f"{name}.wav is {info['seconds']:.1f} s long (the cap is {MAX_SECONDS} s)")
+        if not MIN_PEAK <= info["peak"] <= MAX_PEAK:
+            bad.append(f"{name}.wav peaks at {info['peak']} of 32768 (want {MIN_PEAK}..{MAX_PEAK}: audible, not clipping)")
+    return bad
+
+
+def guards(root, sounds_dir):
+    """Each planted fault must be reported; returns the faults that were NOT caught."""
+    missed = []
+    base = check(root, sounds_dir)
+    if base:
+        return [f"the real check already fails: {base[0]}"]
+
+    def trial(label, plant):
+        with tempfile.TemporaryDirectory() as t:
+            r, s = os.path.join(t, "tool"), os.path.join(t, "sounds")
+            shutil.copytree(root, r, ignore=shutil.ignore_patterns("__pycache__"))
+            shutil.copytree(sounds_dir, s)
+            plant(r, s)
+            if not check(r, s):
+                missed.append(label)
+
+    def edit(path, old, new):
+        s = open(path).read()
+        assert old in s, (path, old)
+        open(path, "w").write(s.replace(old, new, 1))
+
+    trial("a recipe changed without a new render", lambda r, s: edit(os.path.join(r, "recipes/audio-sfx.js"), "vol: 0.17", "vol: 0.18"))
+    trial("the manifest changed without a new render", lambda r, s: edit(os.path.join(r, "manifest.mjs"), "dur: 1.1", "dur: 1.2"))
+    trial("render.mjs changed without a new render", lambda r, s: edit(os.path.join(r, "render.mjs"), "MAKEUP_DB = 6", "MAKEUP_DB = 7"))
+
+    def flip(r, s):
+        p = os.path.join(s, "tackle.wav")
+        b = bytearray(open(p, "rb").read())
+        b[200] ^= 0x40
+        open(p, "wb").write(bytes(b))
+    trial("a sound edited by hand", flip)
+    trial("a sound missing", lambda r, s: os.remove(os.path.join(s, "tackle.wav")))
+    trial("a sound nobody listed", lambda r, s: shutil.copy(os.path.join(s, "tackle.wav"), os.path.join(s, "extra.wav")))
+
+    def clip(r, s):  # a clipping file, with its hash recorded so only the level check can catch it
+        p = os.path.join(s, "tackle.wav")
+        b = bytearray(open(p, "rb").read())
+        struct.pack_into("<h", b, 44 + 2 * 100, 32767)
+        open(p, "wb").write(bytes(b))
+        rec = json.load(open(os.path.join(r, "rendered.json")))
+        rec["sounds"]["tackle"]["sha256"] = hashlib.sha256(bytes(b)).hexdigest()
+        json.dump(rec, open(os.path.join(r, "rendered.json"), "w"))
+    trial("a clipping sound", clip)
+    trial("a wrong sample rate", lambda r, s: _rate(os.path.join(s, "tackle.wav"), r))
+    return missed
+
+
+def _rate(path, root):
+    b = bytearray(open(path, "rb").read())
+    struct.pack_into("<I", b, 24, 44100)
+    open(path, "wb").write(bytes(b))
+    rec = json.load(open(os.path.join(root, "rendered.json")))
+    rec["sounds"]["tackle"]["sha256"] = hashlib.sha256(bytes(b)).hexdigest()
+    json.dump(rec, open(os.path.join(root, "rendered.json"), "w"))
+
+
+def main():
+    sounds = os.path.join(HERE, "..", "..", "sd-builder", "extra-audio", "se", "football")
+    bad = check(HERE, sounds)
+    for line in bad:
+        print("FAIL:", line)
+    if bad:
+        return 1
+    n = len(json.load(open(os.path.join(HERE, "rendered.json")))["sounds"])
+    print(f"football sounds: {n} files match their recipes")
+    if "--guards" in sys.argv:
+        missed = guards(HERE, sounds)
+        for m in missed:
+            print("NOT CAUGHT:", m)
+        if missed:
+            return 1
+        print("football sound check: all 8 planted faults caught")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
