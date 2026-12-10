@@ -616,10 +616,14 @@ extern const uint8_t pr_trainer_item_flags[];     /* by TrainerType: bit 0 confi
 extern const int pr_trainer_item_flag_count;
 
 #define PR_MAX_ENEMY_ITEMS 1024   /* ceil(wave / 10) chances, x2.5 at a final wave, plus the Mini Black Hole */
+/* hasAbility(id, false, true) of the abilities a trainer's genModifiersFunc asks about: the species' own ability (override ignored) or its passive */
+enum { PR_IE_ABILITY_GUTS = 1, PR_IE_ABILITY_POISON_HEAL = 2, PR_IE_ABILITY_MARVEL_SCALE = 4 };
 typedef struct {
     bool boss;                    /* isBoss() */
     int n_attack_types;           /* the attack type booster's input: for each attack move in the moveset, in */
     int8_t attack_types[16];      /* order, getTypesForItemSpawn / getMoveTypeForItemSpawn */
+    int species;                  /* species.speciesId: a genModifiersFunc reads it (Rival 5 and 6's Swellow) */
+    uint8_t abilities;            /* PR_IE_ABILITY_*: hasAbility(.., false, true) for the abilities a genModifiersFunc asks about */
 } pr_item_enemy;
 typedef struct {
     int wave;
@@ -629,15 +633,23 @@ typedef struct {
     pr_item_enemy party[6];       /* getEnemyParty(); the field is the first one, or two in a double */
 } pr_enemy_items_ctx;
 typedef struct { uint8_t item; int8_t arg; } pr_enemy_item;   /* arg: BerryType, Stat or PokemonType, -1 */
+/* What a trainer config's genModifiersFunc hands to its party (Trainer.genModifiers): held items that generateEnemyModifiers adds BEFORE the random ones,
+ * in the order the closure returns them. None of them rolls (generateType with its argument given, newModifier(pokemon)). Light Ball is the RARE_SPECIES_STAT_BOOSTER
+ * of key LIGHT_BALL (item argument 0 in the order of SpeciesStatBoosterModifierTypeGenerator.items). */
+enum { PR_CLOSURE_LIGHT_BALL = 1, PR_CLOSURE_MYSTICAL_ROCK, PR_CLOSURE_TOXIC_ORB, PR_CLOSURE_FLAME_ORB };
+#define PR_MAX_CLOSURE_ITEMS 4
 typedef struct {
     int n[6];
     pr_enemy_item items[6][PR_MAX_ENEMY_ITEMS];   /* each enemy's items in the order they're added */
+    int n_closure;                /* the genModifiersFunc's items, which come before every enemy's own list above */
+    struct { uint8_t member, item; } closure[PR_MAX_CLOSURE_ITEMS];   /* the party index that holds it, a PR_CLOSURE_* */
     bool overflow;                /* an enemy got more than PR_MAX_ENEMY_ITEMS (past endless wave ~4,000) */
 } pr_enemy_items;
 /* The EncounterPhase's item step on run->rng: regenerateModifierPoolThresholds(enemy field, WILD or
  * TRAINER), whose generators roll once each, then generateEnemyModifiers() without held-item configs
- * (those are mystery encounters'). Assumes no enemy modifiers are left from before. Returns 0, or -1 with
- * PR_RUN_UNPORTED_TRAINER for a trainer with a genModifiersFunc. */
+ * (those are mystery encounters'): the trainer config's genModifiersFunc first (out->closure; Red, Steven, Wallace, Kieran, Guzma's second
+ * form and Rivals 5 and 6 have one), then each enemy's random items. Assumes no enemy modifiers are left from before. Returns 0, or -1 with
+ * PR_RUN_UNPORTED_TRAINER for a trainer whose genModifiersFunc is not one of those. */
 int pr_run_generate_enemy_items(pr_run *run, const pr_enemy_items_ctx *ctx, pr_enemy_items *out);
 
 /* The endless enemy buffs (AddEnemyBuffModifierPhase, every 50th endless wave): the buffs the enemy side

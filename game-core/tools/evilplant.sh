@@ -164,5 +164,15 @@ plant rnd-tms-count         's/^            n_tms = gc_moveset_randomizer_tms(c-
 # constructor's generator reads and the passives the Passives challenge gives the trainers' Pokemon
 plant rules-flip-stat-ignored 's/^    pr_calculate_stats(&c->bt, &c->p);$/    { const uint32_t f = c->bt.challenge_flags; c->bt.challenge_flags \&= ~(1u << CHALLENGES_FLIP_STAT); pr_calculate_stats(\&c->bt, \&c->p); c->bt.challenge_flags = f; }/' $M
 plant rules-passives-ignored 's/c->passive = pr_has_passive(&c->bt, &c->p) ? c->p.passive : 0;/c->passive = 0;/' $M
+# The trainers' own held items (genModifiersFunc: Red, Steven, Wallace, Kieran, Guzma's second form), against a trace made of an evil trace followed by one made with DIFF_MODE=gym (cat both;
+# EVIL_PLANT_FROM=closure-wrong-member): the glue that hands run-core each member's species and ability bits and puts the closure's items on the run before the random ones.
+# run-core's own choice of slot and ability is planted by run-core/tools/enemyitemsplant.sh. Rivals 5 and 6 (Flame Orb) are not in these traces until their movesets are real.
+plant closure-wrong-member 's/it->pokemon_id = run->enemy\[member\].b.id;/it->pokemon_id = run->enemy[0].b.id;/'
+plant closure-light-ball-arg 's/it->arg = kind == PR_CLOSURE_LIGHT_BALL ? 0 : -1;/it->arg = -1;/'
+plant closure-reversed 's/for (int c = 0; c < out.n_closure \&\& run->n_enemy_items < GC_MAX_ITEMS; c++) {/for (int c = out.n_closure - 1; c >= 0 \&\& run->n_enemy_items < GC_MAX_ITEMS; c--) {/'
+plant closure-dropped 's/for (int c = 0; c < out.n_closure \&\& run->n_enemy_items < GC_MAX_ITEMS; c++) {/for (int c = 0; c < 0 \&\& run->n_enemy_items < GC_MAX_ITEMS; c++) {/'
+plant closure-abilities-unread 's/ic.party\[i\].abilities = item_ability_flags(p);/ic.party[i].abilities = 0;/'
+plant closure-ability-slot-ignored 's/const uint16_t own = pr_get_ability(p, true);/const uint16_t own = 0;/'
+plant closure-orb-key 's/{NULL, "RARE_SPECIES_STAT_BOOSTER", "MYSTICAL_ROCK", "TOXIC_ORB", "FLAME_ORB"}/{NULL, "RARE_SPECIES_STAT_BOOSTER", "MYSTICAL_ROCK", "FLAME_ORB", "TOXIC_ORB"}/'
 [ "$fails" = 0 ] || { echo "$fails of $total planted bug(s) not caught"; exit 1; }
 echo "all $total planted bugs caught"

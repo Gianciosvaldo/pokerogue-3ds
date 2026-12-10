@@ -56,6 +56,52 @@ static int generate(pr_run *run, int kind, const pr_item_enemy *party, int n_par
 /* the tier's thresholds: the running totals of its non-zero weights, each with its entry's index */
 typedef struct { int n; int total[8], index[8]; } thresholds;
 
+static void closure_add(pr_enemy_items *out, int member, int item)
+{
+    if (out->n_closure < PR_MAX_CLOSURE_ITEMS) {
+        out->closure[out->n_closure].member = (uint8_t)member;
+        out->closure[out->n_closure++].item = (uint8_t)item;
+    }
+}
+
+/* The seven trainer configs with a genModifiersFunc (trainer-config.ts); party[i] is the enemy party in the order addEnemyPokemon made it, and a member past
+ * the party's end is undefined (`?.hasAbility` is false, `party[0]` always exists). hasAbility(id, false, true) is the caller's `abilities` bits.
+ *   RED:      party[0] (Pikachu): RARE_SPECIES_STAT_BOOSTER generateType([], ["LIGHT_BALL"]).newModifier(party[0])
+ *   STEVEN:   party[0] (Gigalith): MYSTICAL_ROCK
+ *   WALLACE:  party[0] (Pelipper) MYSTICAL_ROCK, then party[5] (Milotic) TOXIC_ORB if it has Marvel Scale
+ *   KIERAN:   party[2] (Gliscor) TOXIC_ORB if it has Poison Heal
+ *   GUZMA_2:  party[4] (Gliscor) TOXIC_ORB if it has Poison Heal
+ *   RIVAL_5, RIVAL_6: party[1] (the bird): FLAME_ORB if its species is Swellow and it has Guts
+ * Returns false for a trainer type this does not know (its closure is unported). */
+static bool trainer_closure_items(const pr_enemy_items_ctx *ctx, pr_enemy_items *out)
+{
+    const pr_item_enemy *p = ctx->party;
+    const int n = ctx->n_party;
+    switch (ctx->trainer_type) {
+    case TRAINER_TYPE_RED:
+        if (n > 0) closure_add(out, 0, PR_CLOSURE_LIGHT_BALL);
+        return true;
+    case TRAINER_TYPE_STEVEN:
+        if (n > 0) closure_add(out, 0, PR_CLOSURE_MYSTICAL_ROCK);
+        return true;
+    case TRAINER_TYPE_WALLACE:
+        if (n > 0) closure_add(out, 0, PR_CLOSURE_MYSTICAL_ROCK);
+        if (n > 5 && (p[5].abilities & PR_IE_ABILITY_MARVEL_SCALE)) closure_add(out, 5, PR_CLOSURE_TOXIC_ORB);
+        return true;
+    case TRAINER_TYPE_KIERAN:
+        if (n > 2 && (p[2].abilities & PR_IE_ABILITY_POISON_HEAL)) closure_add(out, 2, PR_CLOSURE_TOXIC_ORB);
+        return true;
+    case TRAINER_TYPE_GUZMA_2:
+        if (n > 4 && (p[4].abilities & PR_IE_ABILITY_POISON_HEAL)) closure_add(out, 4, PR_CLOSURE_TOXIC_ORB);
+        return true;
+    case TRAINER_TYPE_RIVAL_5:
+    case TRAINER_TYPE_RIVAL_6:
+        if (n > 1 && p[1].species == SPECIES_ID_SWELLOW && (p[1].abilities & PR_IE_ABILITY_GUTS)) closure_add(out, 1, PR_CLOSURE_FLAME_ORB);
+        return true;
+    }
+    return false;
+}
+
 int pr_run_generate_enemy_items(pr_run *run, const pr_enemy_items_ctx *ctx, pr_enemy_items *out)
 {
     memset(out, 0, sizeof *out);
@@ -89,8 +135,10 @@ int pr_run_generate_enemy_items(pr_run *run, const pr_enemy_items_ctx *ctx, pr_e
     uint8_t tflags = 0;
     if (ctx->trainer_battle && ctx->trainer_type >= 0 && ctx->trainer_type < pr_trainer_item_flag_count)
         tflags = pr_trainer_item_flags[ctx->trainer_type];
-    /* trainer.genModifiers(party): config.genModifiersFunc (a closure) */
-    if (tflags & 2) { run->unported |= PR_RUN_UNPORTED_TRAINER; return -1; }
+    /* trainer.genModifiers(party): config.genModifiersFunc (a closure), each of whose items goes through addEnemyModifier before any enemy rolls */
+    if (tflags & 2) {
+        if (!trainer_closure_items(ctx, out)) { run->unported |= PR_RUN_UNPORTED_TRAINER; return -1; }
+    }
 
     for (int p = 0; p < ctx->n_party && p < 6; p++) {
         /* isBoss = enemyPokemon.isBoss() || (TRAINER && trainer.config.isBoss) */

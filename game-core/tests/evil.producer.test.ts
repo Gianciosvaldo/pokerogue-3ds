@@ -204,6 +204,15 @@ it("evil team producer", async () => {
     ].join(" "));
     lines.push(`T ${trainer.nameKey ?? "-"} ${trainer.partnerNameKey ?? "-"}`);
     lines.push(...members);
+    // Trainer.genModifiers (a config's genModifiersFunc: Red, Steven, Wallace, Kieran, Guzma's second form, Rivals 5 and 6) on the finished party: which member
+    // gets which item, in the order the closure builds them; it draws no RNG
+    const closureMods: any[] = trainer.genModifiers(battle.enemyParty) ?? [];
+    lines.push(
+      [
+        "K", closureMods.length,
+        ...closureMods.flatMap(m => [battle.enemyParty.findIndex((q: any) => q.id === m.pokemonId), m.type.id, m.type.key ?? "-"]),
+      ].join(" "),
+    );
 
     // Release this configuration's display objects as Phaser would (see the rival producer): the
     // mock containers neither destroy their children nor leave their parents, and the field, the
