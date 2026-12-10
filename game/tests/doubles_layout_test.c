@@ -174,6 +174,32 @@ int main(void){
   /* the boxes of one column do not overlap on the screen: the art of the left box ends above where the right box's begins */
   CHECK(player_info_y(side_of(0))-21+24<player_info_y(side_of(1))-21+2+4);
  }
+ /* ---- 6: an encounter's fight that turns out a double (Fiery Fallout) begins in the encounter's single scene: bv_make_double puts both sides
+  *      in two columns before the summons (the two Volcarona stood on one mark, the player's partner on the lead's, and the converter's centre move
+  *      was a single scene's) */
+ foe_raise_px=FOE_RAISE;
+ memset(&B,0,sizeof B);B.field_scale=1;B.begun=true;snprintf(B.biome,sizeof B.biome,"plains");
+ {float x2,y2,x3,y3,px,py,ax,ay;
+  CHECK(!bv_doubles()&&!B.setup.doubles);
+  field_pos(side_of(2),false,&x2,&y2);field_pos(side_of(3),false,&x3,&y3);CHECK(near(x2,x3)&&near(y2,y3));   /* a single scene: both foes on one mark */
+  bv_make_double(false);
+  CHECK(bv_doubles()&&B.setup.doubles&&!bv_player_centred()&&!B.setup.player_centred&&near(B.centre,0));
+  field_pos(side_of(2),false,&x2,&y2);field_pos(side_of(3),false,&x3,&y3);
+  CHECK(near(x3-x2,64)&&near(y2,84-8-foe_raise())&&near(y3,84-foe_raise()));                               /* LEFT (-32, -8) and RIGHT (+32, 0) */
+  field_pos(side_of(0),true,&px,&py);field_pos(side_of(1),true,&ax,&ay);CHECK(near(ax-px,64)&&player_doubles()&&near(player_split(),1));
+  CHECK(foe_doubles()&&near(foe_raise(),FOE_RAISE));
+  /* once is enough: a screen that is a double already is not touched again (a centred lead stays where the fight put it) */
+  B.centred=true;B.centre=1;bv_make_double(false);CHECK(bv_player_centred()&&near(B.centre,1));
+ }
+ /* only one of the player's Pokemon can fight: it starts in the centre column, as bv_setup.player_centred says of a scene begun as a double */
+ memset(&B,0,sizeof B);B.field_scale=1;B.begun=true;snprintf(B.biome,sizeof B.biome,"plains");
+ bv_make_double(true);
+ CHECK(bv_doubles()&&bv_player_centred()&&B.setup.player_centred&&near(B.centre,1)&&!player_doubles());
+ {float x,y;field_pos(side_of(0),true,&x,&y);CHECK(near(x,106)&&near(y,PLAYER_Y));}
+ /* a screen that was never begun is left alone */
+ memset(&B,0,sizeof B);bv_make_double(false);CHECK(!bv_doubles()&&!B.setup.doubles);
+ /* the final boss' second phase is a double too (late), and is not made one again */
+ memset(&B,0,sizeof B);B.begun=true;B.late_double=true;CHECK(bv_doubles());bv_make_double(false);CHECK(near(B.split,0)&&B.late_double);
  printf("Doubles layout: %d checks (single battle unchanged; foe platform raised with the foes, not lowered; trainer and doll on their marks; no zoom-out; upstream's mini boxes)\n",checks);
  return 0;
 }

@@ -211,6 +211,12 @@ typedef struct {
 int bv_biome(void);
 /* Whether the player's side stands in the centre column, the single battle's layout, in a double (bv_setup.player_centred, BEV_PLAYER_CENTRE). */
 bool bv_player_centred(void);
+/* Whether the screen is a double battle's now (begun as one, or turned into one by the final boss' second phase). */
+bool bv_doubles(void);
+/* A wild fight an encounter turns into a double (Fiery Fallout's two Volcarona) begins in the scene the encounter was shown in, which was made
+ * single: both sides go to two columns before the summons that follow (player_centred: only one of the player's Pokemon can fight, as
+ * bv_setup.player_centred says). A screen that is a double already, or not begun, is left as it is. */
+void bv_make_double(bool player_centred);
 
 /* One of the foe's items as the bottom screen's item bar shows it: a frame of the "items" atlas and the stack count. */
 /* Who holds a foe item in a double battle (lorenzo, 2026-12-02: "the smallest pokemon sprite available"): that Pokemon's party icon, beside the

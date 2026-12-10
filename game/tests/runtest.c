@@ -687,6 +687,21 @@ void bv_begin(const bv_setup* setup) {
 bv_mon* bv_mon_of(int battler) { return &W.mon[screen_slot(battler)]; }
 int bv_biome(void) { return W.begun ? W.biome : -1; }
 bool bv_player_centred(void) { return W.centred; }
+/* an encounter's fight that is a double (Fiery Fallout), begun in the encounter's single scene: the view goes to two columns before the summons */
+static int n_me_doubles;
+bool bv_doubles(void) { return W.begun && W.doubles; }
+void bv_make_double(bool player_centred) {
+  if (!W.begun || W.doubles) return;
+  const gc_run* r = rs_run();
+  int able = 0;
+  for (int i = 0; i < r->n_party; i++) able += r->party[i].b.hp > 0;
+  if (!r->me_battle || !r->double_battle) BAD("the scene was made a double outside an encounter's double fight (me %d, double %d)", r->me_battle, r->double_battle);
+  if (player_centred != (able < 2)) BAD("a scene made a double with %d Pokemon able to fight has player_centred %d", able, player_centred);
+  W.doubles = true;
+  W.centred = player_centred;
+  n_centred_scenes += W.centred;
+  n_me_doubles++;
+}
 
 void bv_set_music_hook(void (*hook)(int a)) { (void)hook; }
 
@@ -816,6 +831,7 @@ void bv_play(const bv_event* ev, int n, void (*on_done)(void*), void* arg) {
           break;
         }
         if (e->mon->hp <= 0) BAD("summon of a fainted Pokemon (side %d, species %d)", s, e->mon->species);
+        if ((e->battler == 1 || e->battler == 3) && !W.doubles) BAD("a partner (battler %d, species %d) summoned in a single scene", e->battler, e->mon->species);
         if (e->mon->max_hp <= 0 || e->mon->hp > e->mon->max_hp) BAD("summon with HP %d/%d", e->mon->hp, e->mon->max_hp);
         W.mon[s] = *e->mon;
         W.present[s] = true;
@@ -2529,11 +2545,7 @@ int main(int argc, char** argv) {
   while (ended < runs) {
     if ((me_cycle || me_fixed >= 0) && me_cycle_run != ended) {
       me_cycle_run = ended;
-      /* Fiery Fallout is left out of the cycle: its fight is a double battle that begins in a single scene (the converter says a centre move with no
-       * doubles switch before it), which is its own finding and fails this driver whatever is saved (RUNTEST_ME=11 shows it) */
-      int t = ended % (GC_ME_UPSTREAM_COUNT - 1);
-      if (t >= GC_ME_FIERY_FALLOUT) t++;
-      gc_debug_force_mystery(me_cycle ? t : me_fixed, 3);
+      gc_debug_force_mystery(me_cycle ? ended % GC_ME_UPSTREAM_COUNT : me_fixed, 3);
     }
     if (W.quit_now) {
       /* Save and Quit, answered Yes: nothing may go on, and Continue must bring back what the slot holds (the save of the battle's start,
@@ -2719,6 +2731,7 @@ int main(int argc, char** argv) {
   if (n_dreams || n_dream_pairs) printf("Weird Dream: %d dreams played, %d pairs\n", n_dreams, n_dream_pairs);
   if (dream_pending) BAD("%d dream pairs handed over and never played", dream_pending);
   if (!n_boss_foes && n_scenes > 50) BAD("no boss was shown");
+  printf("encounter fights that began as doubles in the encounter's single scene (Fiery Fallout): %d\n", n_me_doubles);
   printf("commands with the HUD row (wave, biome, money) as the run's: %d\n", n_hud_commands);
   printf("commands with the foe's item bar: %d; enemy items with no icon row: %d; items of a benched Pokemon kept off it: %d; bars that name their holders (doubles): %d\n", n_foe_bars, n_foe_hidden, n_foe_benched, n_foe_named_bars);
   printf("commands with the key item bar: %d; party trays: %d (%d fainted balls, %d in a party order that differs from storage)\n", n_key_bars,
@@ -2735,6 +2748,7 @@ int main(int argc, char** argv) {
          n_transfer_copies, n_transfer_refused, n_discards);
   if (!n_foe_bars && n_scenes > 50) BAD("no command showed the foe's items");
   if (!n_hud_commands && n_scenes > 50) BAD("no command had the HUD row fed");
+  if (me_fixed == GC_ME_FIERY_FALLOUT && runs >= 20 && !n_me_doubles) BAD("Fiery Fallout forced %d times and its double fight never began in two columns", runs);
   if (!n_key_bars && n_scenes > 50) BAD("no command showed key items");
   if (!n_fainted_balls && n_scenes > 50) BAD("no party tray showed a fainted member");
   if (!n_reordered_trays && n_scenes > 50) BAD("no party tray was checked in a party order that differs from storage");

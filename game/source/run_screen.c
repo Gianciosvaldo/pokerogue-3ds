@@ -744,6 +744,16 @@ static void sync_shown(void){
     memcpy(shown->stat_stages,live.stat_stages,sizeof shown->stat_stages);shown->n_types=live.n_types;memcpy(shown->types,live.types,sizeof shown->types);}
 }
 
+/* An encounter's fight that is a double (Fiery Fallout) starts in the encounter's single scene: two columns before its summons (its foes' first,
+ * so this is asked at every summon and battle event: once the scene is a double nothing more happens) */
+static void me_fight_double(void) {
+  if (!G.run.me_battle || !G.run.double_battle || bv_doubles()) return;
+  int able = 0;
+  for (int k = 0; k < G.run.n_party; k++)
+    if (G.run.party[k].b.hp > 0) able++;
+  bv_make_double(able < 2);
+}
+
 /* Converts and starts the events of one game-core event. True when something is playing (the driver
  * goes on when it ends), false to go straight on to the next event. */
 static bool handle_event(int i) {
@@ -812,6 +822,7 @@ static bool handle_event(int i) {
       return true;
 
     case GC_EV_BATTLE: {
+      me_fight_double();
       be_view v;
       memset(&v, 0, sizeof v);
       v.mon[0] = *bv_mon_of(BV_PLAYER);
@@ -871,6 +882,7 @@ static bool handle_event(int i) {
 
     case GC_EV_SUMMON:
     case GC_EV_RECALL: {
+      me_fight_double();
       const int side=e->a,field=side*2+(e->c==1?1:0),index=displayed_slot(field);
       int *shown=field==1?&G.shown_ally:&G.shown;
       const bool recall=e->kind==GC_EV_RECALL;
