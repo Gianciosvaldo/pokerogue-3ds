@@ -11,7 +11,8 @@
  * Known differences from upstream's state right after the option, all of them things upstream does later: the stats of a boss with forms
  * are made for form 0 (upstream assigns formIndex = 0 and leaves the stats of the form it was made with until something recalculates
  * them), the dex sighting and Terapagos' Tera Shift come with this port's battle start.
- * Not ported: the Single Type challenge's override of the boss types (this port has no challenges). */
+ * In Challenge Mode with a Single Type challenge the boss is drawn from that type alone, whatever the removed Pokemon was
+ * (bossTypes = [value - 1] for every Single Type challenge with a value; the run has one, so the one type). */
 #include "internal.h"
 #include <math.h>
 #include <string.h>
@@ -84,17 +85,23 @@ int gc_species_by_starter_cost(pr_rng *r, int min, int max, const uint16_t *excl
     return list[index];
 }
 
-/* getRandomPlayerPokemon(true, false, true) on `r`: the party index (in party order) of the Pokemon it returns. isAllowed false: the
- * challenges are not asked */
+/* getRandomPlayerPokemon(true, false, true) on `r`: the party index (in party order) of the Pokemon it returns. isAllowed true: only
+ * Pokemon isAllowedInChallenge() (a Single Type or Single Generation run can hold one that is not: a Pokemon that changed type, a
+ * trade...); the fainted are left out (isFainted false) unless it is the last able one: then a fainted legal one, if there is any.
+ * Past that: any allowed one, even fainted, and last of all any Pokemon of the party. */
 static int random_player_pokemon(gc_run *run, pr_rng *r)
 {
-    int able[6], n_able = 0, fainted[6], n_fainted = 0;
+    int legal[6], n_legal = 0, fainted_legal[6], n_fainted_legal = 0, allowed[6], n_allowed = 0;
     for (int k = 0; k < run->n_party; k++) {
-        if (run->party[run->party_order[k]].b.hp > 0) able[n_able++] = k;
-        else fainted[n_fainted++] = k;
+        const pr_pokemon *p = &run->party[run->party_order[k]].b;
+        if (!pr_challenge_allowed(&run->bt, p)) continue;
+        allowed[n_allowed++] = k;
+        if (p->hp > 0) legal[n_legal++] = k;
+        else fainted_legal[n_fainted_legal++] = k;
     }
-    if (n_able == 1 && n_fainted > 0) return fainted[pr_rng_seed_int(r, n_fainted, 0)];
-    if (n_able > 0) return able[pr_rng_seed_int(r, n_able, 0)];
+    if (n_legal == 1 && n_fainted_legal > 0) return fainted_legal[pr_rng_seed_int(r, n_fainted_legal, 0)];
+    if (n_legal > 0) return legal[pr_rng_seed_int(r, n_legal, 0)];
+    if (n_allowed > 0) return allowed[pr_rng_seed_int(r, n_allowed, 0)];
     return pr_rng_seed_int(r, run->n_party, 0);
 }
 
@@ -173,8 +180,14 @@ void gc_dark_deal_execute(gc_run *run, int option)
     const int roll = pr_rng_seed_int(&r, 100, 0);
     const int lo = roll >= 65 ? 6 : roll >= 15 ? 7 : roll >= 5 ? 8 : 9;
     const int hi = roll >= 5 ? lo : 10;
+    /* "If this is a mono-type challenge, always ensure the required type is filtered for": gameMode.isChallenge and a Single Type value */
+    int n_boss_types = n_types > 0 ? n_types : 0;
+    if (run->run.mode == GAME_MODES_CHALLENGE && run->run.challenge_type) {
+        types[0] = (int8_t)(run->run.challenge_type - 1);
+        n_boss_types = 1;
+    }
     const int species = gc_species_by_starter_cost(&r, lo, hi, excluded_bosses, (int)(sizeof excluded_bosses / sizeof excluded_bosses[0]), types,
-                                                   n_types > 0 ? n_types : 0, true, true, true);
+                                                   n_boss_types, true, true, true);
     /* initBattleWithEnemyConfig: battle.enemyLevels = [getLevelForWave()], rolled on the same stream */
     const int level = pr_run_get_level_for_wave(&run->run, &r, run->wave);
     gc_mon *boss = &run->enemy[0];

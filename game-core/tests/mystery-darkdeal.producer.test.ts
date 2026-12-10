@@ -8,11 +8,16 @@
  * count, then the boss: species, form, level, boss segments, IVs, nature, ability index, passive, shininess, variant, gender,
  * friendship, moves in order, stats, HP, its items in order, the dex entry; the battle (encounter mode, double, enemy levels);
  * the Phaser RNG around each step and the party and items after, in order.
+ * Every fourth case (every other deal) runs in Challenge Mode with a Single Type challenge (the 18 values in turn): the
+ * encounter then picks its boss from that type and not from the removed Pokemon's (the `G` line says which).
  * GC_DD_N=400 GC_MYS_SEED=777 GC_MYS_OUT=/abs/mystery.txt, Node22. */
+import { getGameMode } from "#app/game-mode";
 import { speciesDataRegistry } from "#app/global-species-data-registry";
 import { modifierTypes } from "#data/data-lists";
 import { allMoves } from "#data/data-lists";
 import { BiomeId } from "#enums/biome-id";
+import { Challenges } from "#enums/challenges";
+import { GameModes } from "#enums/game-modes";
 import { MoveId } from "#enums/move-id";
 import { MysteryEncounterType } from "#enums/mystery-encounter-type";
 import { SpeciesId } from "#enums/species-id";
@@ -53,7 +58,7 @@ const argOf = (t: any): number => {
   return -1;
 };
 const lines: string[] = [`V 1 ${N}`];
-const cover = { options: [0, 0], fainted: 0, last: 0, boss: new Set<number>(), forms: 0, items: 0, tiers: [0, 0, 0, 0], formItems: 0, mono: 0, segments: new Set<number>(), shiny: 0 };
+const cover = { challengeDeals: 0, singleTypes: new Set<number>(), options: [0, 0], fainted: 0, last: 0, boss: new Set<number>(), forms: 0, items: 0, tiers: [0, 0, 0, 0], formItems: 0, mono: 0, segments: new Set<number>(), shiny: 0 };
 
 it("starts on Node 22", () => {
   expect(process.versions.node.split(".")[0]).toBe("22");
@@ -94,8 +99,13 @@ for (let ci = 0; ci < configs.length; ci++) {
       return `${id} ${d.seenAttr} ${d.seenCount} ${d.caughtAttr} ${d.caughtCount}`;
     };
     const pm = scene.phaseManager;
+    const classicMode = scene.gameMode, challengeMode: any = getGameMode(GameModes.CHALLENGE);
     for (let i = 0; i < share; i++) {
       const k = i % 2, wave = 30 + rnd(151), runSeed = word(), waveSeed = word();
+      // no rnd() here: the other cases keep the draws they had. A deal (k = 0) is a Challenge Mode deal on every other one
+      const challenge = i % 4 === 2, singleType = challenge ? 1 + (((i >> 2) * 7 + ci * 5) % 18) : 0;
+      scene.gameMode = challenge ? challengeMode : classicMode;
+      if (challenge) challengeMode.setChallengeValue(Challenges.SINGLE_TYPE, singleType);
       scene.seed = runSeed; scene.waveSeed = waveSeed;
       scene.currentBattle.waveIndex = wave;
       scene.arena.biomeId = BIOMES[rnd(BIOMES.length)];
@@ -151,7 +161,7 @@ for (let ci = 0; ci < configs.length; ci++) {
       const hpAfter = party.map((p: any) => p.hp);
       const meets = encounter.options.map((o: any) => (o.meetsRequirements() ? 1 : 0));
       const before0 = list();
-      lines.push(`C ${ci * share + i} ${runSeed} ${waveSeed} ${wave} ${k} ${scene.arena.biomeId} ${scene.gameData.trainerId} ${scene.gameData.secretId}`, `U ${mons.join(" ; ")}`, `H ${hpAfter.join(" ")}`,
+      lines.push(`C ${ci * share + i} ${runSeed} ${waveSeed} ${wave} ${k} ${scene.arena.biomeId} ${scene.gameData.trainerId} ${scene.gameData.secretId}`, `G ${challenge ? 1 : 0} ${singleType}`, `U ${mons.join(" ; ")}`, `H ${hpAfter.join(" ")}`,
         `B ${scene.pokeballCounts[0]} ${scene.pokeballCounts[1]} ${scene.pokeballCounts[2]} ${scene.pokeballCounts[3]} ${scene.pokeballCounts[4]}`,
         `L ${before0.length} ${before0.join(" ")}`, `A ${meets.join(" ")}`);
       const option = encounter.options[k];
@@ -201,6 +211,7 @@ for (let ci = 0; ci < configs.length; ci++) {
         `M ${scene.pokeballCounts[3]} ${rogue0}`, `P ${party.length} ${party.map((p: any) => original.indexOf(p)).join(" ")}`,
         `V ${list().length} ${list().join(" ")}`, "E");
       cover.options[0]++;
+      if (challenge) { cover.challengeDeals++; cover.singleTypes.add(singleType); }
       cover.boss.add(e.species.speciesId);
       cover.segments.add(e.bossSegments ?? 0);
       cover.items += items.length > 0 ? 1 : 0;
@@ -215,6 +226,7 @@ for (let ci = 0; ci < configs.length; ci++) {
 it("writes the dark deal trace", () => {
   lines.push(`Z ${Math.floor(N / configs.length) * configs.length}`);
   fs.writeFileSync((process.env.GC_MYS_OUT ?? "/tmp/mystery.txt").replace(/\.txt$/, "") + "-darkdeal.txt", lines.join("\n") + "\n");
-  console.log(`DARK DEAL ${SEED}: options=${cover.options} last-able=${cover.last} bosses=${cover.boss.size} segments=${[...cover.segments].join(",")} with items=${cover.items} shiny=${cover.shiny}`);
+  console.log(`DARK DEAL ${SEED}: options=${cover.options} last-able=${cover.last} bosses=${cover.boss.size} segments=${[...cover.segments].join(",")} with items=${cover.items} shiny=${cover.shiny} challenge deals=${cover.challengeDeals} single types=${cover.singleTypes.size}`);
   expect(cover.options.every(n => n > 0)).toBe(true);
+  expect(cover.challengeDeals > 0).toBe(true);
 });
