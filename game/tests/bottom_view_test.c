@@ -10,6 +10,8 @@ const rr_draw_opts RR_DEFAULT_OPTS={0,0,1,1,0,0xffffffff};
 const pr_move pr_moves[PR_MOVE_COUNT]={{0}};
 static int selects,errors,debug_rows;static bool space_ok=true;
 static char drawn[16][96];static int n_drawn;static float drawn_origin[16],drawn_x[16],drawn_y[16];
+static unsigned drawn_color[16],drawn_shadow[16];static int drawn_style[16];
+static rr_frame coin_frame;static bool coin_ok=true;static int coin_draws,coin_lookups;static float coin_x,coin_y,coin_scale;
 int ui_window_style(void){return 1;}
 void ui_window(float x,float y,float w,float h,win_variant v){}
 void ui_cursor(float x,float y){}
@@ -17,24 +19,25 @@ void ui_play_select(void){selects++;}
 void ui_play_error(void){errors++;}
 bool ui_space(ui_space_id sp){return space_ok;}
 const rr_frame* img_frame(const char* key,const char* frame){return NULL;}
-const rr_frame* mui_frame(const char* key,const char* frame){return NULL;}
+const rr_frame* mui_frame(const char* key,const char* frame){if(!strcmp(key,"items")&&!strcmp(frame,"amulet_coin")){coin_lookups++;return coin_ok?&coin_frame:NULL;}return NULL;}
 void img_draw(const char* key,const char* frame,float x,float y,float ox,float oy){}
 void rr_rect(float x,float y,float w,float h,rr_color color){}
 float ui_now(void){return 0;}
 void rr_set_blend(rr_blend b){(void)b;}
-void rr_draw(const rr_frame* frame,float x,float y,const rr_draw_opts* opts){}
+void rr_draw(const rr_frame* frame,float x,float y,const rr_draw_opts* opts){if(frame==&coin_frame){coin_draws++;coin_x=x;coin_y=y;coin_scale=opts->scale_x;}}
 rr_stats rr_get_stats(void){rr_stats s;memset(&s,0,sizeof s);return s;}
 void rr_text_sys(float x,float y,float scale,const char* text,rr_color color){debug_rows++;}
 text_opts text_defaults(void){return (text_opts){0};}
 rr_color text_color(text_style style,bool shadow){return 0;}
 float text_width(text_style style,const char* text,const text_opts* opts){return 8*strlen(text);}
 float text_draw(text_style style,float x,float y,const char* text,const text_opts* opts){
-    if(n_drawn<16){snprintf(drawn[n_drawn],sizeof drawn[0],"%s",text);drawn_origin[n_drawn]=opts?opts->origin_x:0;drawn_x[n_drawn]=x;drawn_y[n_drawn]=y;n_drawn++;}
-    return 0;
+    if(n_drawn<16){snprintf(drawn[n_drawn],sizeof drawn[0],"%s",text);drawn_origin[n_drawn]=opts?opts->origin_x:0;drawn_x[n_drawn]=x;drawn_y[n_drawn]=y;
+        drawn_color[n_drawn]=opts?opts->color:0;drawn_shadow[n_drawn]=opts?opts->shadow:0;drawn_style[n_drawn]=style;n_drawn++;}
+    return 8*strlen(text);
 }
 void msgbox_draw(const msgbox* box,float x,float y){}
 void dv_namebox_at(rr_screen s,int ox,int oy,float x,float y,const char* name,int style){}
-const char* i18n_t(char* out,int n,const char* key,...){snprintf(out,n,"%s",key);return out;}
+const char* i18n_t(char* out,int n,const char* key,...){snprintf(out,n,"%s",!strcmp(key,"common:luckIndicator")?"Luck:":key);return out;}
 const char* i18n_move_name(int move){return "Move";}
 const char* i18n_stat_name(int stat){return "Stat";}
 const char* gm_enum_lower(gm_enum e,int value,char* out,int n){snprintf(out,n,"type%d",value);return out;}
@@ -145,6 +148,67 @@ int main(void){
     g_view=BV_VIEW_DEBUG;draw_extras();assert(debug_rows==3&&n_drawn==1&&has_drawn("X  Screen: Debug"));
     /* drawn only where the bottom screen is */
     space_ok=false;speed_hook=hook;draw_extras();assert(!debug_rows&&!n_drawn);space_ok=true;
+
+    /* ---- the HUD row (lorenzo, 2026-12-10): wave, biome, money and luck at the top of the bottom screen, above the target choice */
+    #define HUD_FRESH(luck) do{fresh(M_COMMAND);B.opts.party_luck=(luck);n_drawn=0;coin_draws=0;coin_lookups=0;coin_ok=true;}while(0)
+    #define HUD_DRAW() do{n_drawn=0;coin_draws=0;draw_bottom_hud();}while(0)
+    /* a run's battle: "Biome - Wave" at the left, the money, the luck at the right edge, all on one line under the X / Y line and the Hold SELECT hint */
+    HUD_FRESH(9);g_view=BV_VIEW_STANDARD;bv_set_hud(25,"Grassy Field","P1,234");HUD_DRAW();
+    assert(n_drawn==4);
+    assert(!strcmp(drawn[0],"Grassy Field - 25")&&drawn_x[0]==8&&drawn_style[0]==TS_MOVE_LABEL&&drawn_color[0]==0&&drawn_shadow[0]==0);
+    assert(!strcmp(drawn[1],"Luck: ")&&!strcmp(drawn[2],"A++")&&drawn_style[1]==TS_MOVE_LABEL);   /* luck 9 is A++ */
+    assert(!strcmp(drawn[3],"P1,234")&&drawn_style[3]==TS_MONEY);
+    for(int i=0;i<4;i++)assert(drawn_y[i]==25&&drawn_origin[i]==0);
+    /* below the X / Y line (y 6) and the Hold SELECT hint (y 15, 8 px), above the target choice's heading (physical y 36) in the standard view */
+    assert(drawn_y[0]>=6+9+8&&drawn_y[0]+8<=240+TG_FOE_Y-12);
+    /* the luck ends at the right edge (8 px a character in this test), the money before it behind the coin, the wave before both, nothing over another */
+    assert(drawn_x[2]+8*strlen(drawn[2])==312&&drawn_x[1]+8*strlen(drawn[1])==drawn_x[2]);
+    assert(coin_draws==1&&coin_scale==0.5f&&coin_y==drawn_y[3]-4&&coin_x+16+2==drawn_x[3]&&drawn_x[3]+8*strlen(drawn[3])+12==drawn_x[1]);
+    assert(drawn_x[0]+8*strlen(drawn[0])+12<=coin_x);
+    /* the debug view: the same row, 19 px under its X / Y line (physical y 34, the debug rows above) */
+    g_view=BV_VIEW_DEBUG;HUD_DRAW();assert(n_drawn==4);
+    for(int i=0;i<4;i++)assert(drawn_y[i]==34+19);
+    g_view=BV_VIEW_STANDARD;
+    /* a boss wave, every tenth, is upstream's pink with its dark red shadow; the others keep the style's colours */
+    HUD_FRESH(0);bv_set_hud(30,"Cave","P5");HUD_DRAW();
+    assert(drawn_color[0]==0xf89890ffu&&drawn_shadow[0]==0x984038ffu);
+    for(int w=1;w<=200;w++){bv_set_hud(w,"Cave","P5");HUD_DRAW();assert((drawn_color[0]!=0)==(w%10==0)&&(drawn_shadow[0]!=0)==(w%10==0));}
+    /* no wave (a battle outside a run, or after bv_begin cleared B): no row at all, and nothing from the debug or X / Y labels either way */
+    bv_set_hud(0,"Cave","P5");HUD_DRAW();assert(!n_drawn&&!coin_draws);
+    HUD_FRESH(3);memset(&B,0,sizeof B);HUD_DRAW();assert(!n_drawn);
+    /* the row is for the bottom screen only */
+    HUD_FRESH(3);bv_set_hud(7,"Cave","P5");space_ok=false;HUD_DRAW();assert(!n_drawn&&!coin_draws);space_ok=true;
+    /* it is not in draw_bottom_extras (that keeps the X / Y labels alone) */
+    n_drawn=0;draw_bottom_extras();for(int i=0;i<n_drawn;i++)assert(strncmp(drawn[i],"Cave",4)&&strncmp(drawn[i],"Luck",4));
+    /* the luck's colours: getLuckTextTint's tiers, the shadow the same colour under upstream's 0x707070 grey; rainbow at 14, a colour per character */
+    static const struct{int luck;unsigned colour,shadow;}TIERS[]={
+        {0,0xf8f8f8ffu,0x6c6c6cffu},{1,0x4998f8ffu,0x20426cffu},{2,0x4998f8ffu,0x20426cffu},{3,0xf8d038ffu,0x6c5b18ffu},{5,0xf8d038ffu,0x6c5b18ffu},
+        {6,0xdb4343ffu,0x601d1dffu},{9,0xdb4343ffu,0x601d1dffu},{10,0xe331c5ffu,0x631556ffu},{11,0xe331c5ffu,0x631556ffu},{12,0xe74c18ffu,0x65210affu},{13,0xe74c18ffu,0x65210affu}};
+    for(unsigned i=0;i<sizeof TIERS/sizeof TIERS[0];i++){
+        HUD_FRESH(TIERS[i].luck);bv_set_hud(5,"Cave","P5");HUD_DRAW();
+        assert(n_drawn==4&&!strcmp(drawn[2],luck_grade(TIERS[i].luck))&&drawn_color[2]==TIERS[i].colour&&drawn_shadow[2]==TIERS[i].shadow);
+        assert(drawn_color[1]==0&&drawn_color[3]==0);   /* only the grade is tinted, not the label or the money */
+    }
+    HUD_FRESH(14);bv_set_hud(5,"Cave","P5");HUD_DRAW();
+    assert(n_drawn==6&&!strcmp(drawn[1],"Luck: ")&&!strcmp(drawn[2],"S")&&!strcmp(drawn[3],"S")&&!strcmp(drawn[4],"S")&&!strcmp(drawn[5],"P5"));   /* 14 is SSS */
+    assert(drawn_color[2]==0xffef5cffu&&drawn_color[3]==0x47ff69ffu&&drawn_color[4]==0x6b6bffffu&&drawn_x[3]==drawn_x[2]+8&&drawn_x[4]==drawn_x[3]+8&&drawn_x[4]+8==312);
+    assert(drawn_y[2]==drawn_y[3]&&drawn_y[3]==drawn_y[4]);
+    /* the luck is clamped as the top bar's is */
+    HUD_FRESH(99);bv_set_hud(5,"Cave","P5");HUD_DRAW();assert(n_drawn==6);
+    HUD_FRESH(-4);bv_set_hud(5,"Cave","P5");HUD_DRAW();assert(n_drawn==4&&!strcmp(drawn[2],"D")&&drawn_color[2]==0xf8f8f8ffu);
+    /* no money text (a run that has none to show): no money, no coin; the luck and the wave stay */
+    HUD_FRESH(2);bv_set_hud(5,"Cave","");HUD_DRAW();assert(n_drawn==3&&!coin_draws&&!coin_lookups);
+    /* the coin's icon missing from the pack: the money is drawn without it, where it would have been */
+    HUD_FRESH(2);coin_ok=false;bv_set_hud(5,"Cave","P5");HUD_DRAW();
+    assert(n_drawn==4&&!coin_draws&&coin_lookups==1&&drawn_x[3]+8*strlen(drawn[3])+12==drawn_x[1]);   /* the money keeps its place, the icon's room blank */
+    coin_ok=true;
+    /* a biome name so long that the icon would not fit before the money: the money is still drawn after the wave's text, without the icon */
+    HUD_FRESH(9);bv_set_hud(25,"Construction Site Of The Old Quarter","P12,345,678");HUD_DRAW();
+    assert(n_drawn==4&&!coin_draws&&drawn_x[3]>=drawn_x[0]+8*strlen(drawn[0])+12);
+    /* bv_set_hud copies its strings and cuts what is too long for the row (its buffers) */
+    {char biome[120];memset(biome,'b',sizeof biome);biome[119]=0;HUD_FRESH(9);bv_set_hud(5,biome,"P1");biome[0]='x';
+     assert(B.hud.biome[0]=='b'&&strlen(B.hud.biome)==sizeof B.hud.biome-1&&B.hud.wave==5&&!strcmp(B.hud.money,"P1"));}
+    HUD_FRESH(9);bv_set_hud(5,NULL,NULL);assert(!B.hud.biome[0]&&!B.hud.money[0]&&B.hud.wave==5);
 
     puts("Battle hotkeys: X cycles the bottom screen's views and Y the game speed in every mode, repeats swallowed, the view outlives the battle, labels and debug rows drawn by view");
     return 0;

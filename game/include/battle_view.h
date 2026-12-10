@@ -290,6 +290,9 @@ void bv_set_speed_hook(const char* (*hook)(bool step));
 bool bv_playing(void);
 /* opts NULL = everything allowed. */
 void bv_set_item_bars(const bv_item *foe,int n_foe,const bv_item *keys,int n_keys,int luck);
+/* The run's wave, biome name and money, already in words ("Grassy Field", "₽1,234"), for the HUD row at the top of the bottom screen (it also
+ * shows the luck bv_set_item_bars was given). wave 0 hides the row: a battle outside a run, which is what bv_begin starts from. Copied. */
+void bv_set_hud(int wave, const char* biome, const char* money);
 void bv_ask_command(const bv_command_opts* opts, void (*on_command)(bv_command c, void* arg), void* arg);
 
 /* Jobin's duel (lorenzo 2026-11-23: "the standard battle screen, where horn lock dig in flank and stand trick substitute the 4 moves of the pokemon"):

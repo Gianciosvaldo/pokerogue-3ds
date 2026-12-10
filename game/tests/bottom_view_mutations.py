@@ -8,7 +8,8 @@ once, or the build failed (nothing was shown either way). Exit 1 on any SURVIVED
   python3 game/tests/bottom_view_mutations.py            # every mutation
   python3 game/tests/bottom_view_mutations.py 3 7        # only these numbers
 
-Not covered (bv_begin cannot be built in a host test): the held-key flags being cleared when a battle begins.
+Not covered (bv_begin cannot be built in a host test): the held-key flags being cleared when a battle begins. The HUD row's draw call in bv_draw
+is not reached by the host test either (it calls draw_bottom_hud itself), so there is no mutation for a missing call; a look at the screen is what covers it.
 """
 import os
 import subprocess
@@ -18,11 +19,13 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 TESTS = os.path.join(ROOT, "game", "tests")
 
 BV = "game/source/battle_view.c"
+RSC = "game/source/run_screen.c"
 RS = "game/source/run_settings.c"
 AF = "game/source/app_flow.c"
 VT = (TESTS, "bottom_view_test", ["build/bottom_view_test"])
 ST = (TESTS, "run_settings_test", ["build/run_settings_test"])
 FT = (TESTS, "flowtest", ["build/flowtest"])
+RT = (TESTS, "build/runtest", ["build/runtest", "200", "0"])
 
 # Not a mutation that can be seen: with two views, stepping backwards (g_view + BV_VIEW_COUNT - 1) is stepping forwards. A third view
 # makes it one worth a mutation.
@@ -62,6 +65,44 @@ M = [
     (BV, "  text_draw(TS_MOVE_LABEL, BV_KEYS_X, bv_keys_y(), x_label, NULL);", "  text_opts o = text_defaults();\n  o.origin_x = 1;\n  text_draw(TS_MOVE_LABEL, BV_KEYS_X, bv_keys_y(), x_label, &o);", VT, "X's label is right-aligned again"),
     (BV, "static void draw_bottom_extras(void) {\n  if (!ui_space(UI_PHYS_BOTTOM)) return;", "static void draw_bottom_extras(void) {", VT, "the labels are drawn on the top screen too"),
     (BV, "static bottom_view g_view = BV_VIEW_DEBUG;", "static bottom_view g_view = BV_VIEW_STANDARD;", VT, "the screen starts in the other view"),
+    # ---- the HUD row: wave, biome, money and luck at the top of the bottom screen (lorenzo, 2026-12-10)
+    (BV, "static float bv_hud_y(void) { return bv_keys_y() + 19.0f; }", "static float bv_hud_y(void) { return bv_keys_y() + 9.0f; }", VT, "the HUD row sits on the Hold SELECT hint"),
+    (BV, "static float bv_hud_y(void) { return bv_keys_y() + 19.0f; }", "static float bv_hud_y(void) { return bv_keys_y() + 31.0f; }", VT, "the HUD row sits on the target choice's heading"),
+    (BV, "static float bv_hud_y(void) { return bv_keys_y() + 19.0f; }", "static float bv_hud_y(void) { return 25.0f; }", VT, "the debug view's HUD row is on its debug rows"),
+    (BV, "  if (B.hud.wave <= 0 || !ui_space(UI_PHYS_BOTTOM)) return;", "  if (B.hud.wave < 0 || !ui_space(UI_PHYS_BOTTOM)) return;", VT, "a battle with no run draws the HUD row"),
+    (BV, "  if (B.hud.wave <= 0 || !ui_space(UI_PHYS_BOTTOM)) return;", "  if (B.hud.wave <= 0) return;", VT, "the HUD row is drawn on the top screen too"),
+    (BV, "  const bool boss = B.hud.wave % 10 == 0;", "  const bool boss = B.hud.wave % 5 == 0;", VT, "every fifth wave is a boss wave"),
+    (BV, "  const bool boss = B.hud.wave % 10 == 0;", "  const bool boss = B.hud.wave % 10 == 1;", VT, "the wave after a boss wave is pink"),
+    (BV, "    o.color = RR_RGBA(0xf8, 0x98, 0x90, 255);", "    o.color = RR_RGBA(0xf8, 0x98, 0x91, 255);", VT, "the boss wave's pink is off"),
+    (BV, "    o.shadow = RR_RGBA(0x98, 0x40, 0x38, 255);", "    o.shadow = RR_RGBA(0x63, 0x63, 0x63, 255);", VT, "the boss wave keeps the ordinary shadow"),
+    (BV, '  snprintf(t, sizeof t, "%s - %d", B.hud.biome, B.hud.wave);', '  snprintf(t, sizeof t, "%d - %s", B.hud.wave, B.hud.biome);', VT, "the wave comes before the biome"),
+    (BV, "  const float luck_x = HUD_RIGHT - value_w - label_w;", "  const float luck_x = HUD_RIGHT - label_w;", VT, "the luck's grade runs past the right edge"),
+    (BV, "#define HUD_RIGHT 312.0f", "#define HUD_RIGHT 316.0f", VT, "the luck is closer to the edge than the wave is"),
+    (BV, "  if (luck > 11) return RR_RGBA(0xe7, 0x4c, 0x18, 255);", "  if (luck > 12) return RR_RGBA(0xe7, 0x4c, 0x18, 255);", VT, "luck 12 is not the top tier's colour"),
+    (BV, "  if (luck > 9) return RR_RGBA(0xe3, 0x31, 0xc5, 255);", "  if (luck > 10) return RR_RGBA(0xe3, 0x31, 0xc5, 255);", VT, "luck 10 is not Master's colour"),
+    (BV, "  if (luck > 5) return RR_RGBA(0xdb, 0x43, 0x43, 255);", "  if (luck > 6) return RR_RGBA(0xdb, 0x43, 0x43, 255);", VT, "luck 6 is not Rogue's colour"),
+    (BV, "  if (luck > 2) return RR_RGBA(0xf8, 0xd0, 0x38, 255);", "  if (luck > 3) return RR_RGBA(0xf8, 0xd0, 0x38, 255);", VT, "luck 3 is not Ultra's colour"),
+    (BV, "  if (luck) return RR_RGBA(0x49, 0x98, 0xf8, 255);", "  if (luck > 1) return RR_RGBA(0x49, 0x98, 0xf8, 255);", VT, "luck 1 is not Great's colour"),
+    (BV, "  if (luck < 14) {\n    v.color = hud_luck_tint(luck);", "  if (luck < 13) {\n    v.color = hud_luck_tint(luck);", VT, "luck 13 is rainbow"),
+    (BV, "  if (luck < 14) {\n    v.color = hud_luck_tint(luck);", "  if (luck < 15) {\n    v.color = hud_luck_tint(luck);", VT, "luck 14 is one flat colour"),
+    (BV, "      v.color = RAINBOW[i & 3];", "      v.color = RAINBOW[0];", VT, "the rainbow luck is one colour"),
+    (BV, "(((c >> 24) & 0xff) * 0x70) / 0xff", "(((c >> 24) & 0xff) * 0x80) / 0xff", VT, "the tinted shadow is too light"),
+    (BV, "  const int luck = B.opts.party_luck < 0 ? 0 : B.opts.party_luck > 14 ? 14 : B.opts.party_luck;\n  char label[48];", "  const int luck = B.opts.party_luck < 0 ? 0 : B.opts.party_luck > 14 ? 13 : B.opts.party_luck;\n  char label[48];", VT, "a luck past 14 is cut to 13"),
+    (BV, "  const int luck = B.opts.party_luck < 0 ? 0 : B.opts.party_luck > 14 ? 14 : B.opts.party_luck;\n  char label[48];", "  const int luck = B.opts.party_luck > 14 ? 14 : B.opts.party_luck;\n  char label[48];", VT, "a negative luck is not clamped"),
+    (BV, "  if (B.hud.money[0]) {", "  if (0) {", VT, "the money is never drawn"),
+    (BV, "  if (B.hud.money[0]) {", "  if (1) {", VT, "an empty money is drawn with its coin"),
+    (BV, "    const bool coin = x - HUD_COIN_W - 2 >= wave_right + HUD_GAP;", "    const bool coin = true;", VT, "the coin is drawn over a long biome name"),
+    (BV, "    if (x < wave_right + HUD_GAP) x = wave_right + HUD_GAP;", "", VT, "the money can go over the wave's text"),
+    (BV, '    const rr_frame* f = coin ? mui_frame("items", HUD_COIN) : NULL;', '    const rr_frame* f = NULL;', VT, "the coin is never drawn"),
+    (BV, "      d.scale_x = d.scale_y = HUD_COIN_SCALE;\n      rr_draw(f, x, y - 4, &d);", "      d.scale_x = d.scale_y = 0.75f;\n      rr_draw(f, x, y - 4, &d);", VT, "the coin is drawn at the bar's size"),
+    (BV, "      rr_draw(f, x, y - 4, &d);", "      rr_draw(f, x, y, &d);", VT, "the coin sits under the line of text"),
+    (BV, "    text_draw(TS_MONEY, x + (coin ? HUD_COIN_W + 2 : 0), y, B.hud.money, NULL);", "    text_draw(TS_MOVE_LABEL, x + (coin ? HUD_COIN_W + 2 : 0), y, B.hud.money, NULL);", VT, "the money is not in the money style"),
+    (BV, "    text_draw(TS_MONEY, x + (coin ? HUD_COIN_W + 2 : 0), y, B.hud.money, NULL);", "    text_draw(TS_MONEY, x, y, B.hud.money, NULL);", VT, "the money's text is under the coin"),
+    (BV, "  B.hud.wave = wave;\n", "", VT, "bv_set_hud keeps no wave"),
+    (BV, '  snprintf(B.hud.biome, sizeof B.hud.biome, "%s", biome ? biome : "");', '  B.hud.biome[0] = 0;\n  if (biome) strcpy(B.hud.biome, biome);', VT, "bv_set_hud copies a long biome name without a limit"),
+    (RSC, "  bv_set_hud((int)G.run.wave,rt_biome_name(G.run.biome,biome,sizeof biome),rt_money((double)G.run.money,money,sizeof money));", "  (void)biome;(void)money;", RT, "the run never feeds the HUD row"),
+    (RSC, "  bv_set_hud((int)G.run.wave,rt_biome_name", "  bv_set_hud((int)G.run.wave+1,rt_biome_name", RT, "the HUD row's wave is the next one"),
+    (RSC, "rt_money((double)G.run.money,money,sizeof money));", "\"\");(void)money;", RT, "the HUD row's money is empty"),
     # ---- the speeds
     (RS, "return speed == RSET_SPEED_TURBO ? RSET_SPEED_SLOW : speed + 1;", "return speed == RSET_SPEED_TURBO ? RSET_SPEED_TURBO : speed + 1;", ST, "Turbo does not wrap to Slow"),
     (RS, "return speed == RSET_SPEED_TURBO ? RSET_SPEED_SLOW : speed + 1;", "return speed == RSET_SPEED_TURBO ? RSET_SPEED_SLOW : speed - 1;", ST, "the speeds go down"),
