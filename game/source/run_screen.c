@@ -2300,6 +2300,8 @@ static bool new_run(bool from_black) {
     cr_end();
   }
   bes_bind(&G.run);
+  gc_starter team[6];
+  int n = 0;
   if (mode == GAME_MODES_DAILY) {
     /* no starter select: the three starters, their held items and the starting biome come from the seed (game-core's gc_run_start_daily) */
     const char* dwhy = NULL;
@@ -2311,8 +2313,6 @@ static bool new_run(bool from_black) {
     pump(NULL);
     return true;
   }
-  gc_starter team[6];
-  int n = 0;
   if (G.st.runs == 1 && G.cfg.n_team > 0) {
     for (; n < G.cfg.n_team && n < 6; n++) team[n] = G.cfg.team[n];
   } else if (G.st.runs == 1 && G.cfg.n_starters > 0) {
