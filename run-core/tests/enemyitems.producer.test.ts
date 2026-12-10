@@ -1,7 +1,8 @@
 /*
  * Upstream half of run-core's enemy item test (tools/difftest.sh copies it into the upstream checkout).
  * Each case sets a random game mode, run seed and wave, a wild or trainer battle (a real Trainer of a
- * random type without a genModifiersFunc), single or double, and makes an enemy party of real Pokemon (with their real movesets)
+ * random type, one in four of the seven with a genModifiersFunc, whose party then often carries the species and abilities
+ * the closure asks about), single or double, and makes an enemy party of real Pokemon (with their real movesets)
  * through upstream's own addEnemyPokemon. It records what the item step reads from them: whether each
  * is a boss, and the attack type booster's input, each attack move's types in moveset order, asked with
  * the booster generator's own calls (its six lines are transcribed below). Then, on a freshly sown
@@ -19,6 +20,7 @@ import { MoveId } from "#enums/move-id";
 import { SpeciesId } from "#enums/species-id";
 import { TrainerType } from "#enums/trainer-type";
 import { TrainerVariant } from "#enums/trainer-variant";
+import { AbilityId } from "#enums/ability-id";
 import { Trainer } from "#field/trainer";
 import { PersistentModifier } from "#modifiers/modifier";
 import { regenerateModifierPoolThresholds } from "#modifiers/modifier-type";
@@ -58,6 +60,17 @@ it("enemyitems producer", async () => {
   const modes = [GameModes.CLASSIC, GameModes.ENDLESS, GameModes.SPLICED_ENDLESS, GameModes.DAILY, GameModes.CHALLENGE];
   const types = Object.values(TrainerType).filter(v => typeof v === "number" && (trainerConfigs as any)[v]) as number[];
   const plain = types.filter(t => !(trainerConfigs as any)[t].genModifiersFunc);
+  const closures = types.filter(t => (trainerConfigs as any)[t].genModifiersFunc);
+  // the party slot and species each closure looks at (a party that has them exercises the closure's branches)
+  const closureSlots: Record<number, [number, SpeciesId][]> = {
+    [TrainerType.WALLACE]: [[5, SpeciesId.MILOTIC]],
+    [TrainerType.KIERAN]: [[2, SpeciesId.GLISCOR]],
+    [TrainerType.GUZMA_2]: [[4, SpeciesId.GLISCOR]],
+    [TrainerType.RIVAL_5]: [[1, SpeciesId.SWELLOW]],
+    [TrainerType.RIVAL_6]: [[1, SpeciesId.SWELLOW]],
+  };
+  const gutsDecoys = [SpeciesId.MACHAMP, SpeciesId.URSARING, SpeciesId.CONKELDURR, SpeciesId.THROH];
+  const speciesBoosterKeys = ["LIGHT_BALL", "THICK_CLUB", "METAL_POWDER", "QUICK_POWDER", "DEEP_SEA_SCALE", "DEEP_SEA_TOOTH"];
   const speciesIds = Object.keys(speciesDataRegistry.data).map(Number);
   // The attack type booster generator's input, asked as it asks it
   const attackTypes = (p: any): number[] => {
@@ -95,16 +108,30 @@ it("enemyitems producer", async () => {
     battle.trainer = null;
     try {
       if (trainerBattle) {
-        // trainers with a genModifiersFunc (a closure the port reports as unported) are left out
-        trainerType = plain[rnd(plain.length)];
+        // one trainer in four has a genModifiersFunc: Red, Steven, Wallace, Kieran, Guzma's second form, Rivals 5 and 6
+        trainerType = rnd(4) === 0 ? closures[rnd(closures.length)] : plain[rnd(plain.length)];
         battle.trainer = new Trainer(trainerType, TrainerVariant.DEFAULT);
       }
       const party: any[] = [];
       battle.enemyParty = party;
-      const size = trainerBattle ? 1 + rnd(6) : battle.double ? 2 : 1;
+      const closureParty = trainerBattle && closures.includes(trainerType);
+      const size = closureParty && rnd(4) !== 0 ? 6 : trainerBattle ? 1 + rnd(6) : battle.double ? 2 : 1;
       for (let k = 0; k < size; k++) {
-        const sp = speciesDataRegistry.getSpecies(speciesIds[rnd(speciesIds.length)]);
-        party.push(scene.addEnemyPokemon(sp, 1 + rnd(100), trainerBattle ? 1 : 0, rnd(4) === 0));
+        const wanted = closureParty ? closureSlots[trainerType]?.find(([slot]) => slot === k) : undefined;
+        const forced = wanted !== undefined && rnd(3) !== 0;
+        // a decoy for the rivals' slot: another species with Guts as its first ability (the closure asks for a Swellow with Guts, not just Guts)
+        const decoy = !forced && wanted !== undefined && wanted[1] === SpeciesId.SWELLOW && rnd(2) === 0;
+        const sp = speciesDataRegistry.getSpecies(
+          forced ? wanted![1] : decoy ? gutsDecoys[rnd(gutsDecoys.length)] : speciesIds[rnd(speciesIds.length)],
+        );
+        const mon = scene.addEnemyPokemon(sp, 1 + rnd(100), trainerBattle ? 1 : 0, rnd(4) === 0);
+        if (forced) {
+          // the ability the closure asks about is one of the species' three: pick the slot too, so both branches show
+          mon.abilityIndex = rnd(3);
+        } else if (decoy) {
+          mon.abilityIndex = 0;
+        }
+        party.push(mon);
       }
       scene.enemyModifiers.length = 0;
       added = [];
@@ -121,12 +148,17 @@ it("enemyitems producer", async () => {
       ];
       for (const p of party) {
         const t = attackTypes(p);
-        head.push(p.isBoss() ? 1 : 0, t.length, ...t);
+        const abil =
+          (p.hasAbility(AbilityId.GUTS, false, true) ? 1 : 0)
+          | (p.hasAbility(AbilityId.POISON_HEAL, false, true) ? 2 : 0)
+          | (p.hasAbility(AbilityId.MARVEL_SCALE, false, true) ? 4 : 0);
+        head.push(p.species.speciesId, abil, p.isBoss() ? 1 : 0, t.length, ...t);
       }
       lines.push([...head, before, after].join(" "));
       for (const p of party) {
         const items = added.filter(m => m.pokemonId === p.id);
-        const arg = (m: any) => m.berryType ?? m.stat ?? m.moveType ?? -1;
+        // a species stat booster's argument is its key's place in the generator's list (Light Ball 0)
+        const arg = (m: any) => m.berryType ?? m.stat ?? m.moveType ?? (m.type.key ? speciesBoosterKeys.indexOf(m.type.key) : -1);
         lines.push(["M", items.length, ...items.flatMap(m => [m.type.id, arg(m)])].join(" "));
       }
       for (const p of party) {

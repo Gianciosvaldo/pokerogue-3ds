@@ -28,7 +28,7 @@ static gc_system sys;
 static int roll_gender, roll_double;
 static int case_mode = GAME_MODES_CLASSIC, case_gen, case_rnd, case_inverse, case_flip, case_passives, probe_expected = -1, challenge_cases, randomizer_cases, inverse_cases, flip_cases, passive_cases, probes_checked;
 static bool case_ok = true, case_admin_or_boss;
-static int mismatches, members, school_forms, post_checked, declined;
+static int mismatches, members, school_forms, post_checked, declined, closure_cases, closure_items;
 
 static char *tok(char **save)
 {
@@ -111,7 +111,7 @@ int main(int argc, char **argv)
     if (!f) { perror("cases"); return 2; }
 
     char line[4096];
-    int line_no = 0, cases = 0, matched = 0, gyms = 0, fixed_fights = 0, stand_ins = 0, no_items = 0;
+    int line_no = 0, cases = 0, matched = 0, gyms = 0, fixed_fights = 0, stand_ins = 0;
     int member = 0, expected_members = 0;
     bool case_fixed = false;
 
@@ -199,15 +199,12 @@ int main(int argc, char **argv)
 
             case_ok = probe_ok && run.battle_type == BATTLE_TYPE_TRAINER && run.trainer_type == exp_type && run.trainer_variant == exp_variant
                 && run.double_battle == exp_double && run.n_enemy == nlevels && run.wave == wave;
-            /* none of the stand-ins game-core falls back to: a fixed battle or a trainer config run-core could not make. The one stand-in left is the
-             * held items of the trainers whose config has a genModifiersFunc (Red, Steven, Wallace and Kieran among the Champions): run-core's item
-             * generation reports PR_RUN_UNPORTED_TRAINER for them and they hold nothing; their teams are the real ones */
-            const bool gen_modifiers = exp_type >= 0 && exp_type < pr_trainer_item_flag_count && (pr_trainer_item_flags[exp_type] & 2);
-            if (run.stubs[GC_STUB_UNPORTED_ENEMY] != (gen_modifiers ? 1u : 0u) || run.run_core_unported[4] || run.run_core_unported[5]) {
+            /* none of the stand-ins game-core falls back to: a fixed battle or a trainer config run-core could not make, or a held item step it could not do
+             * (the trainers with a genModifiersFunc, Red, Steven, Wallace, Kieran, Guzma 2 and the last two rivals, give their items from run-core too) */
+            if (run.stubs[GC_STUB_UNPORTED_ENEMY] || run.run_core_unported[4] || run.run_core_unported[5]) {
                 case_ok = false;
                 stand_ins++;
             }
-            if (gen_modifiers) no_items++;
             for (int i = 0; case_ok && i < nlevels; i++) case_ok = run.enemy[i].b.level == exp_levels[i];
             if (!case_ok && ++mismatches <= 20)
                 printf("MISMATCH line %d: %s wave %d got type %d (battle %d) expected %d, %d members expected %d\n", line_no,
@@ -258,6 +255,33 @@ int main(int argc, char **argv)
                 pend.gender = x_gender;
                 pend.form = x_form;
             }
+        } else if (!strcmp(t, "K")) {
+            /* Trainer.genModifiers: the items of the config's own closure, in the order it builds them: (member, item id, species booster key) each */
+            const int n = (int)num(&save);
+            if (n > 0) closure_cases++;
+            if (!case_ok) {
+                for (int i = 0; i < 3 * n; i++) tok(&save);
+                continue;
+            }
+            int found = 0;
+            for (int i = 0; i < GC_MAX_ITEMS && i < run.n_enemy_items; i++) {
+                const char *k = run.enemy_items[i].key;
+                found += !strcmp(k, "RARE_SPECIES_STAT_BOOSTER") || !strcmp(k, "MYSTICAL_ROCK") || !strcmp(k, "TOXIC_ORB") || !strcmp(k, "FLAME_ORB");
+            }
+            bool ok = found == n && run.n_enemy_items >= n;
+            for (int i = 0; i < n; i++) {
+                const int idx = (int)num(&save);
+                const char *id = tok(&save), *key = tok(&save);
+                if (!ok || idx < 0 || idx >= run.n_enemy) { ok = false; continue; }
+                const gc_item *it = &run.enemy_items[i];
+                ok = !strcmp(it->key, id) && it->pokemon_id == run.enemy[idx].b.id && it->stack == 1
+                    && (strcmp(key, "-") ? !strcmp(key, "LIGHT_BALL") && it->arg == 0 : it->arg == -1);
+                closure_items += ok;
+            }
+            if (!ok) {
+                case_ok = false;
+                if (++mismatches <= 20) printf("MISMATCH line %d: trainer %d wave %d: the closure's %d items differ from the run's (%d of those kinds held)\n", line_no, run.trainer_type, run.wave, n, found);
+            }
         } else if (!strcmp(t, "P")) {
             /* what the post-process left: ability slot, gender, form, boss segments, friendship, the four moves */
             const int x_ability = (int)num(&save), x_gender = (int)num(&save), x_form = (int)num(&save), x_boss = (int)num(&save), x_friend = (int)num(&save);
@@ -295,9 +319,9 @@ int main(int argc, char **argv)
     fclose(f);
     (void)expected_members;
 
-    printf("gym/e4/evil in game-core: %d cases (%d gym waves, %d fixed fights), %d fully matched, %d members, %d stand-ins, %d without held items "
-           "(genModifiersFunc champions), %d Wishiwashi already in School form, %d mismatches\n",
-           cases, gyms, fixed_fights, matched, members, stand_ins, no_items, school_forms, mismatches);
+    printf("gym/e4/evil in game-core: %d cases (%d gym waves, %d fixed fights), %d fully matched, %d members, %d stand-ins, %d Wishiwashi already in School form, %d mismatches\n",
+           cases, gyms, fixed_fights, matched, members, stand_ins, school_forms, mismatches);
+    printf("%d cases whose trainer config has a genModifiersFunc, %d of its items compared (member, item, order)\n", closure_cases, closure_items);
     printf("%d members whose constructor moveset the generator declines kept the stand-in moveset (none expected: Keldeo of the Elite Four and Champions is generated too)\n", declined);
     printf("%d members compared after their postProcess (ability slot, gender, form, boss segments, friendship, moves)\n", post_checked);
     printf("%d cases in Challenge Mode (Single Generation), %d of them with the Moveset Randomizer on, %d with Inverse Battle, %d with Flip Stat, %d with Passives; %d RNG draws after newBattle compared\n",

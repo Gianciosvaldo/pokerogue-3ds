@@ -8,7 +8,7 @@
  *  - a battle saved at its start and loaded back is the same gym leader with the same team;
  *  - the Town Youngster (wave 5) and the evil team grunt fights (35, 62, 64, 112) are trainer battles too: the same team at all four waves of a run,
  *    a team of 2, 3, 3 and 6, a pair of grunts when the (unseeded upstream) double roll says so, no stand-in, the grunts' rewards and no boss AI;
- *  - so are the admins (66, 114, 164) and the two bosses (115, 165): a full team, no stand-in apart from the held items of a trainer with a genModifiersFunc,
+ *  - so are the admins (66, 114, 164) and the two bosses (115, 165): a full team, no stand-in (the held items of a trainer with a genModifiersFunc, Guzma's second form, come from run-core),
  *    the boss AI for the bosses, the second boss the same team's second form of the first (the fights share one seed offset), the bosses' reward screen.
  * Each fixture fails on game-core as it was (the wave would be a wild battle). */
 #include "../src/internal.h"
@@ -25,7 +25,7 @@ static int checks;
 #define CHECK(x) do { checks++; if (!(x)) { fprintf(stderr, "gym/e4 FAIL line %d (wave %d, trainer %d): %s\n", __LINE__, run.wave, run.trainer_type, #x); exit(1); } } while (0)
 
 static int pin_roll[2] = {-1, -1};   /* the unseeded evil-team rolls (gender, double) a fight pins, -1 = drawn */
-static int n_gym, n_e4, n_champion, n_ordinary, n_defeated, n_saved, n_ai_boss, n_ai_plain, n_turns, n_talk, n_talk_moved_on, n_defeated_moved_on;
+static int n_closure_items, n_gym, n_e4, n_champion, n_ordinary, n_defeated, n_saved, n_ai_boss, n_ai_plain, n_turns, n_talk, n_talk_moved_on, n_defeated_moved_on;
 
 /* a run that has just won wave - 1, with a party of three (all the waves' levels are far above theirs, so the stats are made up in play) */
 static void start(const char *seed, int wave, int biome)
@@ -171,10 +171,8 @@ static void fight(const char *seed, int wave, int biome, int kind)
     const gc_trainer_config *cfg = gc_trainer_config_of(run.trainer_type);
     CHECK(run.battle_type == BATTLE_TYPE_TRAINER);   /* and not the wild stand-in */
     CHECK(cfg && cfg->is_boss);
-    /* the one stand-in left: the held items of a trainer with a genModifiersFunc (Red, Steven, Wallace, Kieran), which run-core cannot make yet */
-    const int t = run.trainer_type;
-    const bool no_items = t >= 0 && t < pr_trainer_item_flag_count && (pr_trainer_item_flags[t] & 2);
-    CHECK(run.stubs[GC_STUB_UNPORTED_ENEMY] == (no_items ? 1u : 0u) && !run.run_core_unported[4] && !run.run_core_unported[5]);
+    /* no stand-in at all: the held items of a trainer with a genModifiersFunc (Red, Steven, Wallace, Kieran) come from run-core too */
+    CHECK(run.stubs[GC_STUB_UNPORTED_ENEMY] == 0 && !run.run_core_unported[4] && !run.run_core_unported[5]);
     const int e4 = pr_run_fixed_e4_trainer(&run.run, wave);
     if (kind == 0) {
         CHECK(e4 < 0 && run.n_enemy >= 2 && run.n_enemy <= 6);
@@ -230,11 +228,8 @@ static int evil_fight(const char *seed, int wave, int team)
     const bool boss_wave = wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_BOSS_1 || wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_BOSS_2;
     const bool admin_wave = wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_ADMIN_1 || wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_ADMIN_2 || wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_ADMIN_3;
     CHECK(cfg && cfg->is_boss == (boss_wave || admin_wave));   /* admins are setBoss() too */
-    /* the held items of a trainer with a genModifiersFunc (Guzma's second form) are the one stand-in left */
-    const int ty = run.trainer_type;
-    const bool no_items = ty >= 0 && ty < pr_trainer_item_flag_count && (pr_trainer_item_flags[ty] & 2);
     if (boss_wave || admin_wave) {
-        CHECK(run.stubs[GC_STUB_UNPORTED_ENEMY] == (no_items ? 1u : 0u) && !run.run_core_unported[4] && !run.run_core_unported[5]);
+        CHECK(run.stubs[GC_STUB_UNPORTED_ENEMY] == 0 && !run.run_core_unported[4] && !run.run_core_unported[5]);
         CHECK(run.n_enemy >= 5 && run.n_enemy <= 6 && !run.double_battle);
         if (boss_wave) {
             const int idx = boss_index(wave == CLASSIC_FIXED_BOSS_WAVES_EVIL_BOSS_1 ? evil_bosses_1 : evil_bosses_2, run.trainer_type);
@@ -298,6 +293,44 @@ static void ordinary(const char *seed, int first)
     }
 }
 
+/* The Elite Four and Champions whose config has a genModifiersFunc (the fixed seeds above never meet Red, Steven or Wallace): seeds searched until each has been met,
+ * and the closure's items checked against the party and the battle: Red's Light Ball and Steven's Mystical Rock are always on the first member, Wallace has a Mystical
+ * Rock on the first and a Toxic Orb on the sixth only when that one has Marvel Scale; they come first among the trainer's items, and are in the battle's enemy modifiers */
+static void closure_fights(void)
+{
+    int met[3] = {0, 0, 0}, orbs = 0, no_orbs = 0;
+    for (int n = 0; n < 600 && !(met[0] > 2 && met[1] > 2 && met[2] > 4 && orbs); n++) {
+        char seed[24];
+        snprintf(seed, sizeof seed, "closure-%d", n);
+        for (int wave = 182; wave <= 190; wave += 2) {
+            start(seed, wave, 1 + (n * 3 + wave) % 31);
+            const int t = run.trainer_type;
+            if (t != TRAINER_TYPE_RED && t != TRAINER_TYPE_STEVEN && t != TRAINER_TYPE_WALLACE) continue;
+            met[t == TRAINER_TYPE_RED ? 0 : t == TRAINER_TYPE_STEVEN ? 1 : 2]++;
+            CHECK(run.n_enemy == 6 && run.stubs[GC_STUB_UNPORTED_ENEMY] == 0);
+            const bool red = t == TRAINER_TYPE_RED;
+            CHECK(run.n_enemy_items >= 1 && !strcmp(run.enemy_items[0].key, red ? "RARE_SPECIES_STAT_BOOSTER" : "MYSTICAL_ROCK") && run.enemy_items[0].pokemon_id == run.enemy[0].b.id);
+            CHECK(run.enemy_items[0].arg == (red ? 0 : -1) && run.enemy_items[0].stack == 1);
+            bool in_battle = false, orb_in_battle = false;
+            for (int i = 0; i < run.bt.n_mods[1]; i++) {
+                in_battle |= run.bt.mods[1][i].pokemon_id == run.enemy[0].b.id && run.bt.mods[1][i].cls == (red ? PR_MOD_SPECIES_STAT_BOOSTER : PR_MOD_FIELD_EFFECT);
+                orb_in_battle |= run.bt.mods[1][i].pokemon_id == run.enemy[5].b.id && run.bt.mods[1][i].status_effect == STATUS_EFFECT_TOXIC;
+            }
+            CHECK(in_battle);
+            if (t == TRAINER_TYPE_WALLACE) {
+                const bool scale = pr_get_ability(&run.enemy[5].b, true) == ABILITY_ID_MARVEL_SCALE || run.enemy[5].b.passive == ABILITY_ID_MARVEL_SCALE;
+                const bool has_orb = run.n_enemy_items >= 2 && !strcmp(run.enemy_items[1].key, "TOXIC_ORB") && run.enemy_items[1].pokemon_id == run.enemy[5].b.id;
+                CHECK(has_orb == scale && orb_in_battle == scale);
+                orbs += scale;
+                no_orbs += !scale;
+            }
+        }
+    }
+    if (!(met[0] > 2 && met[1] > 2 && met[2] > 4 && orbs)) printf("met Red %d Steven %d Wallace %d, orbs %d, none %d\n", met[0], met[1], met[2], orbs, no_orbs);
+    CHECK(met[0] > 2 && met[1] > 2 && met[2] > 4 && orbs);
+    n_closure_items = met[0] + met[1] + met[2];
+}
+
 int main(void)
 {
     const char *seeds[] = {"gym-e4-a", "gym-e4-b", "gym-e4-c", "gym-e4-d", "gym-e4-e", "gym-e4-f", "gym-e4-g", "gym-e4-h"};
@@ -331,6 +364,7 @@ int main(void)
             CHECK(run.trainer_variant == (d == 0 ? TRAINER_VARIANT_DOUBLE : g == 0 ? TRAINER_VARIANT_FEMALE : TRAINER_VARIANT_DEFAULT) && run.double_battle == (d == 0));
         }
     pin_roll[0] = pin_roll[1] = -1;
+    closure_fights();
     CHECK(n_gym == 6 * runs);
     CHECK(n_e4 == 4 * runs);
     CHECK(n_champion == runs);

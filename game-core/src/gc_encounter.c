@@ -286,6 +286,19 @@ static int enemy_item_max_stack(const gc_run *run, const gc_item *it)
     return 999;
 }
 
+/* PR_IE_ABILITY_*: Pokemon.hasAbility(id, false, true) for the abilities a trainer's genModifiersFunc asks about: its ability with no override applied, or its passive
+ * (pokemon.passive is what hasPassive() lets through) */
+static uint8_t item_ability_flags(const pr_pokemon *p)
+{
+    static const struct { uint16_t ability; uint8_t bit; } ask[] = {
+        {ABILITY_ID_GUTS, PR_IE_ABILITY_GUTS}, {ABILITY_ID_POISON_HEAL, PR_IE_ABILITY_POISON_HEAL}, {ABILITY_ID_MARVEL_SCALE, PR_IE_ABILITY_MARVEL_SCALE}};
+    const uint16_t own = pr_get_ability(p, true);
+    uint8_t f = 0;
+    for (size_t i = 0; i < sizeof ask / sizeof *ask; i++)
+        if (own == ask[i].ability || p->passive == ask[i].ability) f |= ask[i].bit;
+    return f;
+}
+
 /* The enemy's held items: regenerateModifierPoolThresholds + generateEnemyModifiers */
 static void enemy_items(gc_run *run)
 {
@@ -309,6 +322,8 @@ static void enemy_items(gc_run *run)
     for (int i = 0; i < run->n_enemy; i++) {
         const pr_pokemon *p = &run->enemy[i].b;
         ic.party[i].boss = p->is_boss;
+        ic.party[i].species = p->species;
+        ic.party[i].abilities = item_ability_flags(p);
         /* getTypesForItemSpawn: each attack move's types (Hidden Power's, Aura Wheel's, a type-changing ability's), in moveset order */
         for (int k = 0; k < p->n_moves; k++) {
             int8_t ty[2];
@@ -320,6 +335,19 @@ static void enemy_items(gc_run *run)
     static pr_enemy_items out;
     run->n_enemy_items = 0;
     if (pr_run_generate_enemy_items(&run->run, &ic, &out) < 0) { gc_stub(run, GC_STUB_UNPORTED_ENEMY); gc_custom_team_items(run); return; }
+    /* Trainer.genModifiers: the config's own items go on before any enemy rolls (they never merge with a rolled one: the pools hold none of them) */
+    for (int c = 0; c < out.n_closure && run->n_enemy_items < GC_MAX_ITEMS; c++) {
+        static const char *const KEY[] = {NULL, "RARE_SPECIES_STAT_BOOSTER", "MYSTICAL_ROCK", "TOXIC_ORB", "FLAME_ORB"};
+        const int member = out.closure[c].member, kind = out.closure[c].item;
+        if (member >= run->n_enemy || kind <= 0 || kind >= (int)(sizeof KEY / sizeof *KEY)) continue;
+        gc_item *it = &run->enemy_items[run->n_enemy_items++];
+        memset(it, 0, sizeof *it);
+        it->key = KEY[kind];
+        it->non_transferable = gc_item_key_locked(it->key);
+        it->arg = kind == PR_CLOSURE_LIGHT_BALL ? 0 : -1;   /* LIGHT_BALL: the first of SpeciesStatBoosterModifierTypeGenerator.items */
+        it->stack = 1;
+        it->pokemon_id = run->enemy[member].b.id;
+    }
     for (int i = 0; i < run->n_enemy; i++)
         for (int k = 0; k < out.n[i] && run->n_enemy_items < GC_MAX_ITEMS; k++) {
             gc_item *it = &run->enemy_items[run->n_enemy_items++];

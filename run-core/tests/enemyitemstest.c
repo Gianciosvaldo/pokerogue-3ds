@@ -24,13 +24,22 @@ static int item_index(const char *name)
         if (!strcmp(pr_item_names[i], name)) return i;
     return -1;
 }
+/* the held items a trainer's genModifiersFunc gives (the closure's own list, not the random pools'): the producer's item id */
+static int closure_kind(const char *name)
+{
+    if (!strcmp(name, "RARE_SPECIES_STAT_BOOSTER")) return PR_CLOSURE_LIGHT_BALL;
+    if (!strcmp(name, "MYSTICAL_ROCK")) return PR_CLOSURE_MYSTICAL_ROCK;
+    if (!strcmp(name, "TOXIC_ORB")) return PR_CLOSURE_TOXIC_ORB;
+    if (!strcmp(name, "FLAME_ORB")) return PR_CLOSURE_FLAME_ORB;
+    return 0;
+}
 
 int main(int argc, char **argv)
 {
     FILE *f = fopen(argc > 1 ? argv[1] : "enemyitems-cases.txt", "r");
     if (!f) { perror("cases"); return 2; }
     static char line[8192];
-    int line_no = 0, cases = 0, pass = 0, fail = 0, uncovered = 0, threw = 0, items = 0, boosters = 0, retried = 0;
+    int line_no = 0, cases = 0, pass = 0, fail = 0, uncovered = 0, threw = 0, items = 0, boosters = 0, retried = 0, closure_cases = 0, closure_items = 0;
     pr_run run;
     pr_enemy_items_ctx ctx;
     pr_enemy_items mine;
@@ -55,6 +64,8 @@ int main(int argc, char **argv)
             ctx.trainer_type = (int)num(&save);
             ctx.n_party = (int)num(&save);
             for (int p = 0; p < ctx.n_party; p++) {
+                ctx.party[p].species = (int)num(&save);
+                ctx.party[p].abilities = (uint8_t)num(&save);
                 ctx.party[p].boss = num(&save) != 0;
                 ctx.party[p].n_attack_types = (int)num(&save);
                 for (int k = 0; k < ctx.party[p].n_attack_types; k++) {
@@ -75,12 +86,24 @@ int main(int argc, char **argv)
         if (strcmp(t, "M")) continue;
         const int p = member++;
         const int n = (int)num(&save);
-        bool same = n == mine.n[p];
+        /* this member's closure items come first (genModifiers runs before the random loop), then its random ones */
+        int mine_closure[PR_MAX_CLOSURE_ITEMS], n_mine_closure = 0;
+        for (int k = 0; rc == 0 && k < mine.n_closure; k++)
+            if (mine.closure[k].member == p) mine_closure[n_mine_closure++] = mine.closure[k].item;
+        bool same = n == n_mine_closure + mine.n[p];
+        closure_cases += p == 0 && mine.n_closure > 0;
         for (int k = 0; k < n; k++) {
-            const int item = item_index(tok(&save)), arg = (int)num(&save);
+            const char *name = tok(&save);
+            const int item = item_index(name), arg = (int)num(&save), kind = closure_kind(name);
             items++;
             boosters += item == 2;
-            if (same) same = item == mine.items[p][k].item && arg == mine.items[p][k].arg;
+            if (!same) continue;
+            if (k < n_mine_closure) {
+                same = kind == mine_closure[k] && arg == (kind == PR_CLOSURE_LIGHT_BALL ? 0 : -1);
+                closure_items++;
+            } else {
+                same = item >= 0 && item == mine.items[p][k - n_mine_closure].item && arg == mine.items[p][k - n_mine_closure].arg;
+            }
         }
         ok = ok && same;
         if (member == ctx.n_party) {
@@ -92,5 +115,7 @@ int main(int argc, char **argv)
     printf("cases %d (upstream threw: %d); %d items, %d attack type boosters; %d enemies without attack moves\n",
            cases, threw, items, boosters, retried);
     printf("  %-36s pass %6d  fail %d  not covered %d\n", "enemy items (+ RNG)", pass, fail, uncovered);
-    return fail ? 1 : 0;
+    printf("  genModifiersFunc items: %d given in %d cases (compared with the rest)\n", closure_items, closure_cases);
+    /* every case the producer makes is one run-core must make: a trainer it reports as unported (a closure it doesn't know) is a failure, not a skipped case */
+    return fail || uncovered ? 1 : 0;
 }
