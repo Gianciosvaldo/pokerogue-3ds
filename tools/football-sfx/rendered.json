@@ -1,0 +1,232 @@
+{
+ "inputs_sha256": "133303aad3d0dc6a508af91c94e680b90efb90bbe3d06bd84013803f7a829089",
+ "rate": 32000,
+ "makeup_db": 6,
+ "sounds": {
+  "snap": {
+   "sha256": "d7954c976c94823acb1912dada5482fb4ae140535be9bff2706464768a1c7d6c",
+   "bytes": 19484,
+   "seconds": 0.152,
+   "channels": 2,
+   "peak_db": -13.4,
+   "rms_db": -25.6,
+   "voices": 13
+  },
+  "throw_short": {
+   "sha256": "4ff6590e0a23a9057944274ba4066f52deeebb4a956a9ed5a0ae2ef142c98fca",
+   "bytes": 25316,
+   "seconds": 0.395,
+   "channels": 1,
+   "peak_db": -11.2,
+   "rms_db": -26.9,
+   "voices": 2
+  },
+  "throw_medium": {
+   "sha256": "37fc8eebfa1b09ce81de54cdae5dfaa837db5b47ee8547af1bbea0111fa49229",
+   "bytes": 42048,
+   "seconds": 0.656,
+   "channels": 1,
+   "peak_db": -11.2,
+   "rms_db": -26.7,
+   "voices": 2
+  },
+  "throw_long": {
+   "sha256": "3021b5ad4e782fba6295dca1745c4fa0301689f614c79ea46047e441a1ee951c",
+   "bytes": 61636,
+   "seconds": 0.962,
+   "channels": 1,
+   "peak_db": -10.3,
+   "rms_db": -26.8,
+   "voices": 2
+  },
+  "kick_field_goal": {
+   "sha256": "5b6548abd515b8031c584cfffbb87f7571b126fa7545a45cf98a13da39d719c4",
+   "bytes": 95478,
+   "seconds": 1.491,
+   "channels": 1,
+   "peak_db": -9.4,
+   "rms_db": -29.2,
+   "voices": 5
+  },
+  "kick_punt": {
+   "sha256": "0cb36d9e206363c26831afc0d33ec8cf0a442d7aa342b6a8fd160f49d7c8a2e4",
+   "bytes": 173518,
+   "seconds": 2.711,
+   "channels": 1,
+   "peak_db": -10.7,
+   "rms_db": -30.9,
+   "voices": 5
+  },
+  "kick_off": {
+   "sha256": "f9d7173a2ae3f5fc8be3b03f1fa2431216266407d6a86463eee5bde1ce821f2a",
+   "bytes": 211870,
+   "seconds": 3.31,
+   "channels": 1,
+   "peak_db": -9.4,
+   "rms_db": -31.5,
+   "voices": 5
+  },
+  "catch": {
+   "sha256": "b25f29bf91881b9f1ce4efe57cde4a11ef081d237954b5f1f19c9d1ea73014a4",
+   "bytes": 6568,
+   "seconds": 0.102,
+   "channels": 1,
+   "peak_db": -15.4,
+   "rms_db": -28.8,
+   "voices": 3
+  },
+  "interception": {
+   "sha256": "41998a59d3d857b3a95b15cb4c5e7c829be5c1994ada2dd28826c93044d9de93",
+   "bytes": 6568,
+   "seconds": 0.102,
+   "channels": 1,
+   "peak_db": -13.4,
+   "rms_db": -26.9,
+   "voices": 3
+  },
+  "incomplete": {
+   "sha256": "bc573e419fd9fdc4338d2dbcd0367c95496849990abb14271007814d73c442ce",
+   "bytes": 19584,
+   "seconds": 0.305,
+   "channels": 1,
+   "peak_db": -8.1,
+   "rms_db": -29.5,
+   "voices": 4
+  },
+  "loose_ball": {
+   "sha256": "dfc6aa92edbd47835a2daaac65f64cadc28d8ca339fa6f30aedf919fc0ec8a89",
+   "bytes": 41914,
+   "seconds": 0.654,
+   "channels": 1,
+   "peak_db": -8.1,
+   "rms_db": -30.9,
+   "voices": 8
+  },
+  "juke": {
+   "sha256": "2779112d61b4401ae557af3785316ff0be0655dd428ab44dcb25923b8065f286",
+   "bytes": 10888,
+   "seconds": 0.169,
+   "channels": 1,
+   "peak_db": -16.6,
+   "rms_db": -33.3,
+   "voices": 3
+  },
+  "dive": {
+   "sha256": "30b82d54ed564113b09b0452eea95f4bc3f66b79d362fcaec5c10d76089c75f8",
+   "bytes": 15828,
+   "seconds": 0.247,
+   "channels": 1,
+   "peak_db": -20.8,
+   "rms_db": -36.5,
+   "voices": 1
+  },
+  "tackle": {
+   "sha256": "8aba366b88558a4c006f35cb9c4088d76884fc5158acb859fd0eef5035c8a684",
+   "bytes": 15804,
+   "seconds": 0.246,
+   "channels": 1,
+   "peak_db": -9.3,
+   "rms_db": -21.3,
+   "voices": 3
+  },
+  "hit_big": {
+   "sha256": "4518cf2511f90da6717cb197ac6c75049882e6562b2d83ca51f2a16c6e706d7d",
+   "bytes": 42446,
+   "seconds": 0.663,
+   "channels": 1,
+   "peak_db": -6,
+   "rms_db": -21.6,
+   "voices": 6
+  },
+  "first_down": {
+   "sha256": "87aee208369da167fe97ca1c9321969bcb3e7dd138bb886553c12be34aaab986",
+   "bytes": 72488,
+   "seconds": 1.132,
+   "channels": 1,
+   "peak_db": -3.4,
+   "rms_db": -20.5,
+   "voices": 5
+  },
+  "score": {
+   "sha256": "fef946fcc0725fb0e24b9eab825a4868a0cc0339eb2f2cbb0ecca7aa4964ce2c",
+   "bytes": 104488,
+   "seconds": 1.632,
+   "channels": 1,
+   "peak_db": -3,
+   "rms_db": -19,
+   "voices": 6
+  },
+  "no_good": {
+   "sha256": "1ce8a3f94cf13c902276819a6fee473e4d4f21eaabb54e3b9c8bff8a1f6de916",
+   "bytes": 76296,
+   "seconds": 1.191,
+   "channels": 1,
+   "peak_db": -8.4,
+   "rms_db": -19.6,
+   "voices": 2
+  },
+  "ui_move": {
+   "sha256": "65ecdad38a3349f4ee39199ca6bd7799d7aaec2c6a5af6dd556546c85464a765",
+   "bytes": 31948,
+   "seconds": 0.498,
+   "channels": 1,
+   "peak_db": -24.1,
+   "rms_db": -48.9,
+   "voices": 1
+  },
+  "ui_choose": {
+   "sha256": "64e169082977c67e44a8668b5cdf01630b842dc098f9095a1279ab93d9898eeb",
+   "bytes": 48670,
+   "seconds": 0.76,
+   "channels": 1,
+   "peak_db": -9.3,
+   "rms_db": -27.6,
+   "voices": 3
+  },
+  "ui_back": {
+   "sha256": "13156c7fc9a57d2e9ee261e55085287f3187bbd55773f3e55d6e23c555cef20f",
+   "bytes": 46640,
+   "seconds": 0.728,
+   "channels": 1,
+   "peak_db": -11.5,
+   "rms_db": -31.7,
+   "voices": 2
+  },
+  "ui_error": {
+   "sha256": "7146b1991f5b6d3748968fc5bda18a9e0ff592697a30debe5092fdb2e4787134",
+   "bytes": 13282,
+   "seconds": 0.207,
+   "channels": 1,
+   "peak_db": -11.3,
+   "rms_db": -20.8,
+   "voices": 2
+  },
+  "ui_lock": {
+   "sha256": "83875557a89d9ebd694e133592b58a9ec02bc77b719e6353e5c02967cb5bf853",
+   "bytes": 50638,
+   "seconds": 0.791,
+   "channels": 1,
+   "peak_db": -13.5,
+   "rms_db": -33.2,
+   "voices": 5
+  },
+  "ui_pause": {
+   "sha256": "fb527fe584ac55cc1f403cda129c0222a56571fead851ab8eb6ca05cba1dc170",
+   "bytes": 37648,
+   "seconds": 0.588,
+   "channels": 1,
+   "peak_db": -14.6,
+   "rms_db": -41.8,
+   "voices": 3
+  },
+  "ui_resume": {
+   "sha256": "b172c883e8f65061d6e23198b83b50d04594f40d5d77e5c9ca997c3c330e994a",
+   "bytes": 37228,
+   "seconds": 0.581,
+   "channels": 1,
+   "peak_db": -13.8,
+   "rms_db": -41.8,
+   "voices": 3
+  }
+ }
+}

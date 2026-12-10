@@ -143,9 +143,18 @@ static bool end_checkpoint_saved(void)
 {
     return L.args.persistence && !L.save_bad && L.career.phase==FB_CAREER_END && !L.save_failed && L.checkpoint==token();
 }
+/* A football sound: lorenzo's own when the pack has it (sd-builder/extra-audio/se/football/, packed by the SD builder), else the upstream sound it
+ * replaced, so a card built before them still clicks as it did. */
+static void sound(FootballSound s)
+{
+    const char *key=football_sound_key(s),*old=football_sound_fallback_key(s);
+    if(key && old && ui_sound_seconds(key)<=0)key=old;
+    ui_play_sound(key);
+}
 static void pause_done(int selected,void *arg)
 {
     (void)arg;L.ignore_keys=true;
+    if(selected==0 || selected==-2)sound(FB_SND_UI_RESUME); /* Resume, or B */
     if(selected==1){
         if(L.career.phase==FB_CAREER_END){leave_playoff();return;}
         if(football_career_save_ready(&L.career)){if(!save_checkpoint()){L.save_failed=true;return;}}exit_game();
@@ -162,6 +171,7 @@ static void pause_menu(void)
 {
     L.pending=0;L.receiver=-1;
     static const char *const options[]={"Resume live playoff","Return (save at safe checkpoint)","Open legacy six-player playoff","Delete live playoff save","Return without saving latest changes"};
+    sound(FB_SND_UI_PAUSE);
     ui_push_options(options,5,true,pause_done,NULL);
 }
 static void catalog(void)
@@ -299,8 +309,9 @@ static bool choose_current(void)
     }
     return true;
 }
-/* A choice that went through clicks like any menu; one the game refuses (no cash, a full roster, a kick out of range) gives the error sound. */
-static bool choose_sound(void){bool ok=choose_current();if(ok)ui_play_select();else ui_play_error();return ok;}
+/* A choice that went through clicks like any menu (a draft pick locks in); one the game refuses (no cash, a full roster, a kick out of range)
+ * gives the error sound. */
+static bool choose_sound(void){bool draft=L.career.phase==FB_CAREER_DRAFT,ok=choose_current();sound(ok?(draft?FB_SND_UI_LOCK:FB_SND_UI_CHOOSE):FB_SND_UI_ERROR);return ok;}
 static bool input(ui_screen *s,ui_button button)
 {
     (void)s;if(ui_input_repeating() && (button==BTN_ACTION || button==BTN_SUBMIT))return true;
@@ -309,19 +320,19 @@ static bool input(ui_screen *s,ui_button button)
     if(c->phase==FB_CAREER_MATCH && c->live.phase!=FB_LIVE_CALL)return true; /* hardware held/edge state owns live controls */
     unsigned count=option_count();if(!count)return true;
     if(button==BTN_UP || button==BTN_DOWN)c->message[0]=0; /* the shop's note on the last purchase goes when the cursor moves */
-    if(button==BTN_UP){L.cursor=(L.cursor+count-1)%count;ui_play_select();}
-    else if(button==BTN_DOWN){L.cursor=(L.cursor+1)%count;ui_play_select();}
-    else if(button==BTN_LEFT || button==BTN_RIGHT){int delta=button==BTN_RIGHT?1:-1;ui_play_select();
+    if(button==BTN_UP){L.cursor=(L.cursor+count-1)%count;sound(FB_SND_UI_MOVE);}
+    else if(button==BTN_DOWN){L.cursor=(L.cursor+1)%count;sound(FB_SND_UI_MOVE);}
+    else if(button==BTN_LEFT || button==BTN_RIGHT){int delta=button==BTN_RIGHT?1:-1;sound(FB_SND_UI_MOVE);
         if(c->phase==FB_CAREER_DRAFT || c->phase==FB_CAREER_LINEUP)L.cursor=(L.cursor+count+(delta>0?FM_ROWS:count-FM_ROWS%count))%count;
         else if(c->phase==FB_CAREER_READY)cycle_mega(delta);
         else if(c->phase==FB_CAREER_SHOP)L.member=(L.member+22+delta)%22;
         else if(c->phase==FB_CAREER_MATCH && (c->live.rules.offense!=FB_HOME || c->live.conversion!=1)){L.play_page=(L.play_page+pages()+(unsigned)delta)%pages();L.cursor=0;}
     }else if(button==BTN_ACTION || button==BTN_SUBMIT)choose_sound();
     else if(button==BTN_CANCEL){
-        if(c->phase==FB_CAREER_DRAFT && c->roster.count){unsigned i=--c->roster.count;c->roster.cost-=gc_starter_value(L.args.profile,c->roster.mon[i].b.species);ui_play_select();}
-        else if(c->phase==FB_CAREER_LINEUP){if(L.editing)L.editing=false;else {c->phase=FB_CAREER_READY;L.cursor=0;}ui_play_select();}
-        else if(c->phase==FB_CAREER_READY){c->phase=FB_CAREER_LINEUP;L.cursor=0;ui_play_select();}
-        else if(c->phase==FB_CAREER_EVOLVE){football_career_evolve(c,-1);L.cursor=0;ui_play_select();}
+        if(c->phase==FB_CAREER_DRAFT && c->roster.count){unsigned i=--c->roster.count;c->roster.cost-=gc_starter_value(L.args.profile,c->roster.mon[i].b.species);sound(FB_SND_UI_BACK);}
+        else if(c->phase==FB_CAREER_LINEUP){if(L.editing)L.editing=false;else {c->phase=FB_CAREER_READY;L.cursor=0;}sound(FB_SND_UI_BACK);}
+        else if(c->phase==FB_CAREER_READY){c->phase=FB_CAREER_LINEUP;L.cursor=0;sound(FB_SND_UI_BACK);}
+        else if(c->phase==FB_CAREER_EVOLVE){football_career_evolve(c,-1);L.cursor=0;sound(FB_SND_UI_BACK);}
     }
     return true;
 }
@@ -344,10 +355,10 @@ static bool touch(ui_screen *s,float x,float y)
         else if(y>=FM_FOOT_Y-4){if(x<160)L.pending|=FB_LIVE_JUKE|FB_LIVE_SWITCH;else L.pending|=FB_LIVE_ACTION;}
         return true;
     }
-    if(c->phase==FB_CAREER_MATCH){if(y>=38 && y<FM_FOOT_Y-2){L.cursor=(x>=160?1:0)+(y>=127?2:0);if(L.cursor<option_count())choose_sound();}else if(y>=FM_FOOT_Y-2 && (c->live.rules.offense!=FB_HOME || c->live.conversion!=1)){L.play_page=(L.play_page+1)%pages();L.cursor=0;ui_play_select();}return true;}
-    if(c->phase==FB_CAREER_READY){if(y>=124 && y<FM_FOOT_Y-4){cycle_mega(1);ui_play_select();}else if(y>=FM_FOOT_Y-4){if(x<160){c->phase=FB_CAREER_LINEUP;L.cursor=0;ui_play_select();}else choose_sound();}return true;}
-    if(c->phase==FB_CAREER_LINEUP && y>=FM_FOOT_Y-4){ui_play_select();if(x<160){if(L.editing)L.editing=false;else football_roster_autofill(&c->roster);}else {c->phase=FB_CAREER_READY;L.editing=false;L.cursor=0;}return true;}
-    if(c->phase==FB_CAREER_SHOP && y>=FM_FOOT_Y-4){L.member=(L.member+1)%22;ui_play_select();return true;}
+    if(c->phase==FB_CAREER_MATCH){if(y>=38 && y<FM_FOOT_Y-2){L.cursor=(x>=160?1:0)+(y>=127?2:0);if(L.cursor<option_count())choose_sound();}else if(y>=FM_FOOT_Y-2 && (c->live.rules.offense!=FB_HOME || c->live.conversion!=1)){L.play_page=(L.play_page+1)%pages();L.cursor=0;sound(FB_SND_UI_MOVE);}return true;}
+    if(c->phase==FB_CAREER_READY){if(y>=124 && y<FM_FOOT_Y-4){cycle_mega(1);sound(FB_SND_UI_MOVE);}else if(y>=FM_FOOT_Y-4){if(x<160){c->phase=FB_CAREER_LINEUP;L.cursor=0;sound(FB_SND_UI_CHOOSE);}else choose_sound();}return true;}
+    if(c->phase==FB_CAREER_LINEUP && y>=FM_FOOT_Y-4){sound(FB_SND_UI_CHOOSE);if(x<160){if(L.editing)L.editing=false;else football_roster_autofill(&c->roster);}else {c->phase=FB_CAREER_READY;L.editing=false;L.cursor=0;}return true;}
+    if(c->phase==FB_CAREER_SHOP && y>=FM_FOOT_Y-4){L.member=(L.member+1)%22;sound(FB_SND_UI_MOVE);return true;}
     int row=football_menu_row_at(x,y);
     if(row>=0){unsigned option=L.cursor/FM_ROWS*FM_ROWS+(unsigned)row;if(option<option_count()){L.cursor=option;if(c->phase==FB_CAREER_SHOP)c->message[0]=0;choose_sound();}}
     return true;
@@ -386,7 +397,7 @@ static void update(ui_screen *s,float dt)
     if(c->phase==FB_CAREER_MATCH && !L.sound_armed){football_sound_reset(&L.sound,&c->live);L.sound_armed=true;}
     else if(c->phase==FB_CAREER_MATCH || (c->phase==FB_CAREER_RESULT && L.sound_armed)){
         FootballSound heard[FB_SOUND_MAX];unsigned n=football_sound_scan(&L.sound,&c->live,heard);
-        for(unsigned i=0;i<n;++i)ui_play_sound(football_sound_key(heard[i]));
+        for(unsigned i=0;i<n;++i)sound(heard[i]);
     }else L.sound_armed=false;
     if(c->phase!=L.old_phase){L.cursor=0;L.editing=false;if(c->phase==FB_CAREER_SHOP)shop_assets();
         /* A match plays an upbeat battle track (a new one each round); the title music returns once it is over. */

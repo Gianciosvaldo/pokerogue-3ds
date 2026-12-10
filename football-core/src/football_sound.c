@@ -6,6 +6,9 @@
  *    new when its slot holds another kind or step than last look; the ring is cleared with the next play);
  *  - a new dead ball (`snaps` counts them): what the rules and the event say it was. */
 static bool home_actor(unsigned actor){return actor<11;}
+/* A recording has one length, so a pass is told by which of three it is nearest: the engine's passes fly 0.25 to 1.33 s (median 0.70, measured over
+ * 1,212 passes of every pass play), and the sounds are rendered for 0.45, 0.75 and 1.1 s. */
+static FootballSound throw_sound(float flight_time){return flight_time<.6f?FB_SND_THROW_SHORT:flight_time<.9f?FB_SND_THROW:FB_SND_THROW_LONG;}
 void football_sound_reset(FootballSoundWatch *w,const FootballLive *m)
 {
     if(!w)return;
@@ -41,7 +44,14 @@ unsigned football_sound_scan(FootballSoundWatch *w,const FootballLive *m,Footbal
     /* The snap of a scrimmage play (a kick makes its own sound when the ball leaves the foot). */
     if(w->phase!=FB_LIVE_PLAY && m->phase==FB_LIVE_PLAY && !m->special && !m->turnover)PUSH(FB_SND_SNAP);
     /* The ball leaves the passer's hand or the kicker's foot. */
-    if(!w->flying && m->flying)PUSH(m->special?FB_SND_KICK:FB_SND_THROW);
+    if(!w->flying && m->flying){
+        switch(m->special){
+        case FB_SPECIAL_NONE:PUSH(throw_sound(m->flight_time));break;
+        case FB_SPECIAL_PUNT:PUSH(FB_SND_PUNT);break;
+        case FB_SPECIAL_KICKOFF:PUSH(FB_SND_KICKOFF);break;
+        default:PUSH(FB_SND_KICK);break; /* a field goal or an extra point */
+        }
+    }
     /* New fx records, oldest first (ring order breaks a tie within one step). */
     unsigned fresh[FB_FX_COUNT],count=0;
     for(unsigned i=0;i<FB_FX_COUNT;++i){
@@ -75,34 +85,54 @@ unsigned football_sound_scan(FootballSoundWatch *w,const FootballLive *m,Footbal
     w->score[0]=m->rules.score[0];w->score[1]=m->rules.score[1];
     return n;
 }
+/* own: lorenzo's sound (sd-builder/extra-audio/se/football/<name>.wav, packed by the SD builder as audio/se/football/<name>); upstream: the pack's
+ * sound each one used before he had his own, still played when the card was built without them. A sound with no recipe of his yet has no own. */
+typedef struct{const char *own,*upstream;}SoundKeys;
+static const SoundKeys KEYS[FB_SND_COUNT]={
+    [FB_SND_SNAP]={"se/football/snap","se/hit_weak"},
+    [FB_SND_THROW_SHORT]={"se/football/throw_short","se/pb_throw"},
+    [FB_SND_THROW]={"se/football/throw_medium","se/pb_throw"},
+    [FB_SND_THROW_LONG]={"se/football/throw_long","se/pb_throw"},
+    [FB_SND_KICK]={"se/football/kick_field_goal","se/hit_strong"},
+    [FB_SND_PUNT]={"se/football/kick_punt","se/hit_strong"},
+    [FB_SND_KICKOFF]={"se/football/kick_off","se/hit_strong"},
+    [FB_SND_CATCH]={"se/football/catch","se/pb_catch"},
+    [FB_SND_INCOMPLETE]={"se/football/incomplete","se/pb_bounce_1"},
+    [FB_SND_JUKE]={"se/football/juke","se/pb_move"},
+    [FB_SND_DIVE]={"se/football/dive","se/pb_move"},
+    [FB_SND_TACKLE]={"se/football/tackle","se/hit"},
+    [FB_SND_SACK]={"se/football/hit_big","se/hit_strong"},
+    [FB_SND_FUMBLE]={"se/football/loose_ball","se/hit_strong"},
+    [FB_SND_INTERCEPTION]={"se/football/interception","se/pb_lock"},
+    [FB_SND_BLOCKED]={"se/football/hit_big","se/hit_strong"},
+    [FB_SND_MUFF]={"se/football/loose_ball","se/pb_bounce_1"},
+    /* no recipe of his yet (the touchdown, turnover and final-whistle sounds are his music stings and sampled whistle/crowd, which need his sample bank) */
+    [FB_SND_TOUCHDOWN_FOR]={NULL,"se/level_up_fanfare"},
+    [FB_SND_TOUCHDOWN_AGAINST]={NULL,"se/stat_down"},
+    [FB_SND_SCORE_FOR]={"se/football/score","se/level_up"},
+    [FB_SND_SCORE_AGAINST]={NULL,"se/stat_down"},
+    [FB_SND_NO_GOOD]={"se/football/no_good","ui/error"},
+    [FB_SND_FIRST_DOWN]={"se/football/first_down","se/stat_up"},
+    [FB_SND_TURNOVER_GAIN]={NULL,"se/stat_up"},
+    [FB_SND_TURNOVER_LOSS]={NULL,"se/stat_down"},
+    [FB_SND_PERIOD_END]={NULL,"ui/menu_open"},
+    [FB_SND_WIN]={NULL,"se/achv"},
+    [FB_SND_LOSS]={NULL,"se/faint"},
+    [FB_SND_UI_MOVE]={"se/football/ui_move","ui/select"},
+    [FB_SND_UI_CHOOSE]={"se/football/ui_choose","ui/select"},
+    [FB_SND_UI_BACK]={"se/football/ui_back","ui/select"},
+    [FB_SND_UI_ERROR]={"se/football/ui_error","ui/error"},
+    [FB_SND_UI_LOCK]={"se/football/ui_lock","ui/select"},
+    [FB_SND_UI_PAUSE]={"se/football/ui_pause",NULL},
+    [FB_SND_UI_RESUME]={"se/football/ui_resume",NULL},
+};
 const char *football_sound_key(FootballSound s)
 {
-    /* Only keys the app already plays from upstream's pack (battle, hatching, results), so every one is a sound the pack is known to hold. */
-    switch(s){
-    case FB_SND_SNAP:return "se/hit_weak";
-    case FB_SND_THROW:return "se/pb_throw";
-    case FB_SND_KICK:return "se/hit_strong";
-    case FB_SND_CATCH:return "se/pb_catch";
-    case FB_SND_INCOMPLETE:return "se/pb_bounce_1";
-    case FB_SND_JUKE:return "se/pb_move";
-    case FB_SND_DIVE:return "se/pb_move";
-    case FB_SND_TACKLE:return "se/hit";
-    case FB_SND_SACK:return "se/hit_strong";
-    case FB_SND_FUMBLE:return "se/hit_strong";
-    case FB_SND_INTERCEPTION:return "se/pb_lock";
-    case FB_SND_BLOCKED:return "se/hit_strong";
-    case FB_SND_MUFF:return "se/pb_bounce_1";
-    case FB_SND_TOUCHDOWN_FOR:return "se/level_up_fanfare";
-    case FB_SND_TOUCHDOWN_AGAINST:return "se/stat_down";
-    case FB_SND_SCORE_FOR:return "se/level_up";
-    case FB_SND_SCORE_AGAINST:return "se/stat_down";
-    case FB_SND_NO_GOOD:return "ui/error";
-    case FB_SND_FIRST_DOWN:return "se/stat_up";
-    case FB_SND_TURNOVER_GAIN:return "se/stat_up";
-    case FB_SND_TURNOVER_LOSS:return "se/stat_down";
-    case FB_SND_PERIOD_END:return "ui/menu_open";
-    case FB_SND_WIN:return "se/achv";
-    case FB_SND_LOSS:return "se/faint";
-    default:return NULL;
-    }
+    if((unsigned)s>=FB_SND_COUNT)return NULL;
+    return KEYS[s].own?KEYS[s].own:KEYS[s].upstream;
+}
+const char *football_sound_fallback_key(FootballSound s)
+{
+    if((unsigned)s>=FB_SND_COUNT)return NULL;
+    return KEYS[s].own?KEYS[s].upstream:NULL;
 }
