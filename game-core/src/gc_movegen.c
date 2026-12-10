@@ -8,7 +8,7 @@
  * Gorilla Tactics (and when that leaves nothing, the unfiltered pool again without the soft blocklists); its weights are raised
  * to 2 instead of 1.6; and a boss has its passive, whose attributes act after its ability's wherever the generator reads
  * abilities. Classic trainers also use their ordered TM pool and caps, egg moves where the trainer's config allows them (bosses), trainer
- * blocklists, weight adjustments and remaining-slot type diversity. Instant Tera (the config's own slots) is handled; trainer-specific rival signatures remain guarded. Power-table queries
+ * blocklists, weight adjustments and remaining-slot type diversity. Instant Tera (the config's own slots) is handled; so are the rivals' own signature moves (FORCED_RIVAL_SIGNATURE_MOVES). Power-table queries
  * include the resolved move type so an active type-changing
  * ability can affect a type-conditional passive. Explicit passive overrides on fusions remain outside this owner.
  *
@@ -68,6 +68,7 @@ typedef struct {
     int tm_count, egg_count; /* include selected moves later removed as useless */
     bool eggs_allowed;       /* currentBattle.trainer.config.allowEggMoves (setBoss or setEggMovesAllowed) */
     bool will_tera;          /* hasTrainer() && willTerastallize(): the party slot is in the config's instantTeras */
+    bool for_rival;          /* a rival's member (getRandomRivalPartyMemberFunc: addEnemyPokemon(..., forRival)): forceSignatureMove reads FORCED_RIVAL_SIGNATURE_MOVES first */
     unsigned char source_of[PR_MOVE_COUNT];   /* 1 = the TM pool, 2 = the egg pool */
 } mg_ctx;
 
@@ -253,16 +254,22 @@ static bool in_moveset(const mg_ctx *c, int move)
 static int force_signature(mg_ctx *c, pr_rng *rng, mg_pool *base)
 {
     const gc_mg_signature *sig = NULL;
-    for (int i = 0; i < gc_mg_sig_count; i++) if (gc_mg_signatures[i].species == c->p.species) sig = &gc_mg_signatures[i];
+    const uint16_t *sig_moves = gc_mg_sig_moves;
+    /* forRival: FORCED_RIVAL_SIGNATURE_MOVES[species] ?? FORCED_SIGNATURE_MOVES[species] */
+    if (c->for_rival) {
+        for (int i = 0; i < gc_mg_rival_sig_count; i++) if (gc_mg_rival_signatures[i].species == c->p.species) sig = &gc_mg_rival_signatures[i];
+        if (sig) sig_moves = gc_mg_rival_sig_moves;
+    }
+    if (!sig) for (int i = 0; i < gc_mg_sig_count; i++) if (gc_mg_signatures[i].species == c->p.species) sig = &gc_mg_signatures[i];
     if (!sig) return -1;
     int forced;
     if (!sig->is_list) {
-        forced = gc_mg_sig_moves[sig->first];
+        forced = sig_moves[sig->first];
         if (pool_find(base, forced) < 0) return -1;
         if (pr_rng_seed_int(rng, 100, 0) >= gc_mg_const.forced_signature_move_chance) return -1;
     } else {
         int avail[16], n = 0;
-        for (int i = 0; i < sig->n && n < 16; i++) if (pool_find(base, gc_mg_sig_moves[sig->first + i]) >= 0) avail[n++] = gc_mg_sig_moves[sig->first + i];
+        for (int i = 0; i < sig->n && n < 16; i++) if (pool_find(base, sig_moves[sig->first + i]) >= 0) avail[n++] = sig_moves[sig->first + i];
         if (!n) return -1;
         if (pr_rng_seed_int(rng, 100, 0) >= gc_mg_const.forced_signature_move_chance) return -1;
         /* randSeedItem: no roll for a single item */
@@ -777,7 +784,7 @@ static bool generate_moveset(gc_run *run, pr_rng *rng, gc_mon *m, const gc_mon *
     /* Classic trainer pools: ordinary trainers, and the egg-enabled ones (gym leaders, Elite Four, champions, evil team admins and bosses:
      * setBoss / setEggMovesAllowed). A trainer's Pokemon is a boss in its constructor only when a mystery encounter's config says so (run->me_battle; Clowning Around's
      * Mr. Mime and Blacephalon: addEnemyPokemon(.., TRAINER, isBoss), checked in its differential), or after a postProcess's setBoss(true, n) (stats_of). Instant Tera (the caller checks the
-     * party slot), rivals (their own signature moves), challenges, fusions and post-moveset form callbacks need separate owners. */
+     * party slot), challenges, fusions and post-moveset form callbacks need separate owners. */
     if (trainer && (!m->b.has_trainer || !m->trainer_slot
         || m->trainer_slot != m->b.trainer_slot || m->trainer_slot > TRAINER_SLOT_TRAINER_PARTNER
         || m->b.level < 1 || m->b.n_moves || run->battle_type != BATTLE_TYPE_TRAINER
@@ -785,8 +792,7 @@ static bool generate_moveset(gc_run *run, pr_rng *rng, gc_mon *m, const gc_mon *
             && run->trainer_type != TRAINER_TYPE_LIZA)
         || m->b.fusion_species || (m->b.is_boss && !stats_of && !run->me_battle) || m->b.passive_flag || m->b.terastallized
         || m->b.n_tags || m->b.on_field || !gc_is_classic_mode(run->run.mode)
-        || run->trainer_type <= 0 || run->trainer_type >= gc_mg_trainer_egg_count
-        || (run->trainer_type >= TRAINER_TYPE_RIVAL && run->trainer_type <= TRAINER_TYPE_RIVAL_6))) return false;
+        || run->trainer_type <= 0 || run->trainer_type >= gc_mg_trainer_egg_count)) return false;
     const pr_species *sp = gc_species(m->b.species);
     /* A form change on learning a move (Keldeo's Secret Sword): upstream queues a QuietFormChangePhase after the generation, which this does not
      * run (a wild Keldeo's is, in gc_moveset.c); only the Elite Four's and Champions' scripted teams (Alder's Keldeo) have such a member, so their trainer types are let through
@@ -808,6 +814,7 @@ static bool generate_moveset(gc_run *run, pr_rng *rng, gc_mon *m, const gc_mon *
     } else {
         c.eggs_allowed = trainer && gc_mg_trainer_egg[run->trainer_type];
         c.will_tera = trainer && will_tera;
+        c.for_rival = trainer && !gc_int(run)->rival_sig_off && run->trainer_type >= TRAINER_TYPE_RIVAL && run->trainer_type <= TRAINER_TYPE_RIVAL_6;
     }
     if (m->b.fusion_species && (m->b.passive_flag || (!c.boss && c.passive)
         || c.boss != (m->b.boss_segments > 0))) return false;

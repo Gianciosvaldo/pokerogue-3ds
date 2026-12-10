@@ -25,7 +25,7 @@ static int checks;
 #define CHECK(x) do { checks++; if (!(x)) { fprintf(stderr, "gym/e4 FAIL line %d (wave %d, trainer %d): %s\n", __LINE__, run.wave, run.trainer_type, #x); exit(1); } } while (0)
 
 static int pin_roll[2] = {-1, -1};   /* the unseeded evil-team rolls (gender, double) a fight pins, -1 = drawn */
-static int n_closure_items, n_gym, n_e4, n_champion, n_ordinary, n_defeated, n_saved, n_ai_boss, n_ai_plain, n_turns, n_talk, n_talk_moved_on, n_defeated_moved_on;
+static int n_rival, n_closure_items, n_gym, n_e4, n_champion, n_ordinary, n_defeated, n_saved, n_ai_boss, n_ai_plain, n_turns, n_talk, n_talk_moved_on, n_defeated_moved_on;
 
 /* a run that has just won wave - 1, with a party of three (all the waves' levels are far above theirs, so the stats are made up in play) */
 static void start(const char *seed, int wave, int biome)
@@ -293,6 +293,35 @@ static void ordinary(const char *seed, int first)
     }
 }
 
+/* The six rival fights (waves 8, 25, 55, 95, 145, 195): real teams with real movesets (no stand-in), at the levels the rival postProcess fixes: slot 3 of the second
+ * fight 16, slot 3 and 4 of the third 36 and 38, ... the sixth's last member 200; the fifth and sixth fights' starter and bird are bosses (setBoss in the postProcess) */
+static void rival_fights(void)
+{
+    static const int waves[6] = {8, 25, 55, 95, 145, 195};
+    static const int size[6] = {2, 3, 4, 5, 6, 6};
+    /* the fixed levels by fight and slot (0 = the template's) */
+    static const int fixed[6][6] = {{0, 0, 0, 0, 0, 0}, {0, 0, 16, 0, 0, 0}, {0, 0, 36, 38, 0, 0}, {0, 0, 71, 71, 69, 0}, {0, 0, 125, 125, 127, 129}, {0, 0, 189, 189, 189, 200}};
+    static const char *const seeds[] = {"rival-a", "rival-b", "rival-c"};
+    for (int i = 0; i < 3; i++)
+        for (int f = 0; f < 6; f++) {
+            start(seeds[i], waves[f], BIOME_ID_PLAINS);
+            CHECK(run.battle_type == BATTLE_TYPE_TRAINER && run.trainer_type == TRAINER_TYPE_RIVAL + f && run.n_enemy == size[f]);
+            CHECK(run.stubs[GC_STUB_ENEMY_MOVESET] == 0 && run.stubs[GC_STUB_UNPORTED_ENEMY] == 0 && !run.run_core_unported[4] && !run.run_core_unported[5]);
+            for (int e = 0; e < run.n_enemy; e++) {
+                const gc_mon *m = &run.enemy[e];
+                CHECK(m->b.n_moves >= 1 && m->b.moves[0]);
+                if (fixed[f][e]) CHECK(m->b.level == fixed[f][e]);
+                else CHECK(m->b.level > 0);
+                CHECK(m->b.stats[STAT_HP] > 0);
+                /* the starter of the fifth and sixth fights is a boss of two or three bars; the sixth's bird of two; the last member of the fifth and sixth a shiny boss */
+                if (e == 0 && f >= 4) CHECK(m->b.boss_segments == (f == 4 ? 2 : 3));
+                if (e == 1 && f == 5) CHECK(m->b.boss_segments == 2);
+                if (e == 5 && f >= 4) CHECK(m->b.boss_segments >= 3 && m->b.shiny);
+            }
+            n_rival++;
+        }
+}
+
 /* The Elite Four and Champions whose config has a genModifiersFunc (the fixed seeds above never meet Red, Steven or Wallace): seeds searched until each has been met,
  * and the closure's items checked against the party and the battle: Red's Light Ball and Steven's Mystical Rock are always on the first member, Wallace has a Mystical
  * Rock on the first and a Toxic Orb on the sixth only when that one has Marvel Scale; they come first among the trainer's items, and are in the battle's enemy modifiers */
@@ -365,6 +394,8 @@ int main(void)
         }
     pin_roll[0] = pin_roll[1] = -1;
     closure_fights();
+    rival_fights();
+    CHECK(n_rival == 18);
     CHECK(n_gym == 6 * runs);
     CHECK(n_e4 == 4 * runs);
     CHECK(n_champion == runs);

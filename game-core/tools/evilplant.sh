@@ -174,5 +174,22 @@ plant closure-dropped 's/for (int c = 0; c < out.n_closure \&\& run->n_enemy_ite
 plant closure-abilities-unread 's/ic.party\[i\].abilities = item_ability_flags(p);/ic.party[i].abilities = 0;/'
 plant closure-ability-slot-ignored 's/const uint16_t own = pr_get_ability(p, true);/const uint16_t own = 0;/'
 plant closure-orb-key 's/{NULL, "RARE_SPECIES_STAT_BOOSTER", "MYSTICAL_ROCK", "TOXIC_ORB", "FLAME_ORB"}/{NULL, "RARE_SPECIES_STAT_BOOSTER", "MYSTICAL_ROCK", "FLAME_ORB", "TOXIC_ORB"}/'
+# The rival fights (waves 8, 25, 55, 95, 145, 195: a trace made with DIFF_WAVES=8,25,55,95,145,195; EVIL_PLANT_FROM=rival-owner-not-called): the constructor's moveset on the
+# member's own RNG with the rival signature moves, the postProcess's level and regenerations, and the finish's IVs after them. Not planted (equivalent): the regeneration's
+# `rival_sig_off`, and a form change regenerating with the signatures (only slot 3's form changes regenerate without them, and no Rotom, Paldean Tauros or Basculegion
+# has a rival signature move: the plant `rival-form-regen-signed` was caught by nothing in 9,000 cases).
+R=run-core:rival.c
+plant rival-owner-not-called  's/        if(owner){/        if(0\&\&owner){/' $R
+plant rival-level-unset       's/    m->level_set=level;/    m->level_set=0;/' $R
+plant rival-starter-no-regen  '/    if(slot==0){/,/    } else if(slot==1){/s/        if(fight>=5)return regen(ctx,m,rng,true);/        (void)0;/' $R
+plant rival-bird-no-regen     '/    } else if(slot==1){/,/    } else if(slot==3/s/        if(fight>=5)return regen(ctx,m,rng,true);/        (void)0;/' $R
+plant rival-bird-regen-late   '/    } else if(slot==1){/,/    } else if(slot==3/s/        if(fight>=5)return regen(ctx,m,rng,true);/        if(fight>=6)return regen(ctx,m,rng,true);/' $R
+plant rival-form-always-regen 's/    return old!=form?regen(ctx,m,rng,false):0;/    return regen(ctx,m,rng,false);/' $R
+plant rival-form-never-regen  's/    return old!=form?regen(ctx,m,rng,false):0;/    return (void)old,0;/' $R
+plant rival-signatures-unused 's/    if (c->for_rival) {/    if (0 \&\& c->for_rival) {/' gc_movegen.c
+plant rival-common-signature-dropped 's/    if (!sig) for (int i = 0; i < gc_mg_sig_count; i++)/    if (!sig \&\& !c->for_rival) for (int i = 0; i < gc_mg_sig_count; i++)/' gc_movegen.c
+plant rival-rng-ambient       's/pr_rng \*rng = g->rival_pending ? \&g->rival_rng : g->evil_pending/pr_rng *rng = g->evil_pending/' gc_encounter.c
+plant rival-final-level-ignored 's/gc_refresh_enemy(state->run, m, ec->species, g->level_set ? g->level_set : ec->level, g, ec->trainer_slot);/gc_refresh_enemy(state->run, m, ec->species, ec->level, g, ec->trainer_slot);/' gc_encounter.c
+plant rival-regen-level-stale 's/    if (g->level_set) p->level = (int32_t)g->level_set;.*$/    (void)0;/' gc_encounter.c
 [ "$fails" = 0 ] || { echo "$fails of $total planted bug(s) not caught"; exit 1; }
 echo "all $total planted bugs caught"

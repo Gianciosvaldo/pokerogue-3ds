@@ -193,7 +193,7 @@ it("evil team producer", async () => {
       const p: any = trainer.genPartyMember(e);
       battle.enemyParty[e] = p;
       members.push(`M ${p.species.speciesId} ${p.__task49Snapshot ? `${p.__task49Snapshot} ${p.__ctorMoves}` : "none"}`);
-      members.push(`P ${p.abilityIndex} ${p.gender} ${p.formIndex} ${p.bossSegments ?? 0} ${p.friendship} ${[0, 1, 2, 3].map(k => p.moveset[k]?.moveId ?? 0).join(" ")} ${p.__postTera ?? p.teraType}`);
+      members.push(`P ${p.abilityIndex} ${p.gender} ${p.formIndex} ${p.bossSegments ?? 0} ${p.friendship} ${[0, 1, 2, 3].map(k => p.moveset[k]?.moveId ?? 0).join(" ")} ${p.__postTera ?? p.teraType} ${p.level} ${p.ivs.join(" ")}`);
     }
 
     lines.push([

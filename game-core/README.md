@@ -824,8 +824,12 @@ which `setBoss` and `setEggMovesAllowed` do, from level 80 gets its root species
 0.85), 60)`, the rare fourth from level 170 at 5/6 of that and never for a boss; the pool order is TMs, egg moves, level moves; the fill caps count TMs and egg
 moves together, and the egg caps rise at 80/121/161/201); `gen/dump-movegen.test.ts` dumps the egg policy of every trainer type and the egg constants. Instant
 Tera: a party slot in the config's `setInstantTera` list (`tera_static`; Penny's Sylveon, the Paldean gym leaders) generates with `willTerastallize()`, which
-changes the type of Tera Blast, Tera Starstorm and Revelation Dance, the STAB and type-diversity rules and the Hail and Sandstorm checks. Rivals (their own
-signature moves) stay on the stand-in; Keldeo (Alder's, whose form changes when it learns Secret Sword: upstream queues a form change phase that is not run here) is
+changes the type of Tera Blast, Tera Starstorm and Revelation Dance, the STAB and type-diversity rules and the Hail and Sandstorm checks. Rivals: the six
+fights' members (run-core's `pr_run_gen_rival_party_with_constructor`) make their constructor moveset like a closure member, on their own seed (`rival_rng`) with
+`FORCED_RIVAL_SIGNATURE_MOVES` (the seven birds, `gc_mg_rival_signatures`) tried before the common signature table (`forRival`); then the constructor's finish and the
+rival `postProcess`: the slot's fixed level (`pokemon.level = n`, which the app used to leave at the template's), and the regenerations (`generateAndPopulateMoveset`)
+of the fifth and sixth fights' starter and bird (with the rival signatures), and of a Rotom, Paldean Tauros or Basculegion whose form the postProcess changed (without).
+Compared with upstream in every member's constructor moves, final moves, level, IVs, form, ability, boss segments and Tera type (`tools/evildiff.sh` with `DIFF_WAVES=8,25,55,95,145,195`). Keldeo (Alder's, whose form changes when it learns Secret Sword: upstream queues a form change phase that is not run here) is
 generated like any member of the Elite Four and Champions, and every other trainer still declines it.
 A wild Keldeo (always a boss) is generated natively, and the form change its constructor queues runs after the "appeared" text (`gc_enemy_apply_learned_forms`); the encounter's save holds the form it was made with, as upstream saves first (`tests/keldeo_wild_diff_test.c`, `tools/keldeowilddiff.sh`, `tools/keldeowildplant.sh`). Mystery-encounter, fused, Challenge and Spliced Endless Keldeo, and Weird Dream's, still keep the stand-in.
 A member made by a closure runs its constructor moveset first (on its own seed, `evil_rng`), then the constructor's finish, then the ops; a `generateAndPopulateMoveset()`

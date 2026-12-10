@@ -108,6 +108,7 @@ typedef struct {
     bool evil_roll_pinned;
     uint8_t evil_roll[2];
     bool ctor_will_tera;        /* the party member being made is in its trainer config's setInstantTera list: gc_generate_moveset generates for a Pokemon that will Terastallize */
+    bool rival_sig_off;         /* a postProcess's regeneration of a rival's member without the rival signature moves (generateAndPopulateMoveset() with its default false) */
     uint16_t ctor_moves[6][4];  /* tests: the moveset each party member's constructor made (a postProcess's regeneration replaces it) */
     int reroll_count;
     int battle_item_count[2];   /* represented inventory prefix; rebuilt on load/setup */

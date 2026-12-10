@@ -72,6 +72,10 @@ typedef struct { uint16_t species, first; uint8_t n, is_list; } gc_mg_signature;
 extern const uint16_t gc_mg_sig_moves[];
 extern const int gc_mg_sig_count;
 extern const gc_mg_signature gc_mg_signatures[];
+/* FORCED_RIVAL_SIGNATURE_MOVES: the rival's own list (forceSignatureMove tries it first for a Pokemon made by getRandomRivalPartyMemberFunc, then the common one) */
+extern const uint16_t gc_mg_rival_sig_moves[];
+extern const int gc_mg_rival_sig_count;
+extern const gc_mg_signature gc_mg_rival_signatures[];
 extern const int gc_mg_stab_blacklist_count;
 extern const uint16_t gc_mg_stab_blacklist[];
 

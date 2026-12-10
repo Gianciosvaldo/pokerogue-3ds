@@ -416,6 +416,8 @@ typedef struct {
     bool rival_pending;
     int8_t rival_fight, rival_slot;
     pr_rng rival_rng;
+    bool regen_for_rival;         /* set before a postProcess's call to ctx->post_regen: generateAndPopulateMoveset(true) with the rival signature moves, or (false) without */
+    int level_set;                /* a rival postProcess's `pokemon.level = n` (set once pr_run_rival_finish has run): the Pokemon's level from then on; 0 = unchanged */
     int moveset[4];               /* moveset (0 = none) */
     /* an evil team admin's or boss's member: its closure's postProcess runs at the end of pr_run_enemy_pokemon_finish, on the member's own RNG
      * (executeWithSeedOffset spans the constructor and the postProcess) */
@@ -537,8 +539,9 @@ int pr_run_gen_trainer_party(pr_run *run, const pr_trainer_party_ctx *ctx, pr_tr
 /* Optional constructor continuation, called after base rolls while the member's
  * executeWithSeedOffset stream is active. Return 1 after moveset + finish, 0 for
  * an unowned constructor, or -1 on error. A 0 restores both rolls and RNG; every
- * path restores the ambient RNG before returning to the caller. Rivals retain
- * their dedicated deferred constructor owner and do not call this continuation.
+ * path restores the ambient RNG before returning to the caller. Rival members
+ * call it too (pr_run_gen_rival_party_with_constructor), with the member's own
+ * RNG in rival_rng instead of run->rng.
  * The callback must not retain ctx/out pointers or mutate other run state. */
 typedef int (*pr_trainer_constructor_owner)(pr_run *run, const pr_enemy_gen_ctx *ctx,
                                             int member, pr_enemy_gen *out, void *user);
@@ -547,8 +550,12 @@ int pr_run_gen_trainer_party_with_constructor(pr_run *run, const pr_trainer_part
                                               pr_trainer_constructor_owner owner, void *user);
 /* Rival partyMemberFuncs for Classic waves 8/25/55/95/145/195. fight is 1..6. */
 int pr_run_gen_rival_party(pr_run *run, const pr_trainer_party_ctx *ctx, int fight, pr_trainer_party *out);
+/* the same with the caller's owner of each member's constructor (see pr_run_gen_trainer_party_with_constructor): called after the member's base, with the
+ * member's own RNG in rival_rng (rival_pending set); the owner runs the moveset (forRival), then pr_run_enemy_pokemon_finish, which runs the postProcess */
+int pr_run_gen_rival_party_with_constructor(pr_run *run, const pr_trainer_party_ctx *ctx, int fight, pr_trainer_party *out,
+                                            pr_trainer_constructor_owner owner, void *user);
 /* Called by pr_run_enemy_pokemon_finish after the rival member's constructor state is complete. */
-void pr_run_rival_finish(pr_run *run, const pr_enemy_gen_ctx *ctx, pr_enemy_gen *out);
+int pr_run_rival_finish(pr_run *run, const pr_enemy_gen_ctx *ctx, pr_enemy_gen *out);   /* the postProcess; its regenerations (ctx->post_regen) can fail: -1 */
 
 /* Ordinary Twins/Mysterious Sisters/Young Couple random-pool factories: observe constructor
  * inputs, then run the base constructor. Same 1/0/-1 ownership convention. */

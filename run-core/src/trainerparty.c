@@ -99,7 +99,7 @@ int pr_run_gen_trainer_party_with_constructor(pr_run *run, const pr_trainer_part
     const pr_trainer_species *ts = trainer_species(ctx->enemy.trainer_type);
     if (!ts) { run->unported |= PR_RUN_UNPORTED_TRAINER; return -1; }
     const int rf = rival_fight(ctx->enemy.trainer_type);
-    if (rf) return pr_run_gen_rival_party(run, ctx, rf, out);
+    if (rf) return pr_run_gen_rival_party_with_constructor(run, ctx, rf, out, owner, user);
     const pr_party_template *tpl = ctx->template_;
     pr_party_species_ctx sc;
     memset(&sc, 0, sizeof sc);

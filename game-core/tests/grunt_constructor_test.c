@@ -166,7 +166,7 @@ static void unsupported(void)
         case 1:m.trainer_slot=0;break;
         case 2:m.b.trainer_slot=0;break;
         case 3:m.trainer_slot=TRAINER_SLOT_TRAINER_PARTNER;break;
-        case 4:run.trainer_type=TRAINER_TYPE_RIVAL;break;
+        case 4:run.trainer_type=gc_mg_trainer_egg_count;break;   /* a type the egg table does not know (the rivals are generated now: tools/evildiff.sh compares them) */
         case 5:run.trainer_type=TRAINER_TYPE_UNKNOWN;break;
         case 6:m.b.fusion_species=SPECIES_ID_DITTO;break;
         case 7:m.b.is_boss=true;break;
@@ -182,7 +182,7 @@ static void unsupported(void)
         case 17:m.b.level=0;break;
         case 18:m.trainer_slot=m.b.trainer_slot=3;break;
         case 19:inject_stats_failure=true;break;
-        case 20:run.trainer_type=TRAINER_TYPE_RIVAL_3;break;
+        case 20:run.trainer_type=-1;break;
         case 21:run.trainer_variant=-1;break;
         case 22:run.trainer_variant=3;break;
         case 23:run.double_battle=true;break;

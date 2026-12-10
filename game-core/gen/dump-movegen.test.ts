@@ -1,6 +1,6 @@
 /*
  * Dumps what game-core's port of src/ai/ai-moveset-gen.ts (a wild, non-boss Pokemon's generateMoveset) reads and
- * battle-core's tables do not carry, as C: the balance constants, FORCED_SIGNATURE_MOVES and STAB_BLACKLIST, a word of
+ * battle-core's tables do not carry, as C: the balance constants, FORCED_SIGNATURE_MOVES, FORCED_RIVAL_SIGNATURE_MOVES and STAB_BLACKLIST, a word of
  * move facts per move (the attribute and condition checks the generator makes), a record per ability (the weather,
  * contact and poison attributes the generator asks for) and, per ability that has an AiMovegenMoveStatsAbAttr or a
  * VariableMovePowerAbAttr, what Move.effectivePowerAbilityCheck gives for each damaging move: the neutral result
@@ -13,7 +13,7 @@ import { globalScene } from "#app/global-scene";
 import * as MG from "#balance/moveset-generation";
 import { FORBIDDEN_SINGLES_MOVES, FORBIDDEN_TM_MOVES, LEVEL_BASED_DENYLIST } from "#balance/forbidden-moves";
 import { EXCLUDED_MOVES_FOR_WORSE_OFFENSIVE_STAT, getSpeciesDeniedOffensiveStat } from "#balance/off-stat-denylist";
-import { FORCED_SIGNATURE_MOVES } from "#balance/signature-moves";
+import { FORCED_RIVAL_SIGNATURE_MOVES, FORCED_SIGNATURE_MOVES } from "#balance/signature-moves";
 import { SUPERCEDED_MOVES } from "#balance/superceded-moves";
 import { allAbilities, allMoves } from "#data/data-lists";
 import { BattlerTagType } from "#enums/battler-tag-type";
@@ -252,6 +252,13 @@ it("dump movegen", async () => {
     sigRows.push(`{${sp}, ${sigMoves.length}, ${list.length}, ${Array.isArray(v) ? 1 : 0}}`);
     sigMoves.push(...list);
   }
+  const rivalSigRows: string[] = [];
+  const rivalSigMoves: number[] = [];
+  for (const [sp, v] of Object.entries(FORCED_RIVAL_SIGNATURE_MOVES)) {
+    const list = Array.isArray(v) ? v : [v as number];
+    rivalSigRows.push(`{${sp}, ${rivalSigMoves.length}, ${list.length}, ${Array.isArray(v) ? 1 : 0}}`);
+    rivalSigMoves.push(...list);
+  }
   const stab = [...MG.STAB_BLACKLIST].sort((a, b) => a - b);
   const sorted = (set: ReadonlySet<number>) => [...set].sort((a, b) => a - b);
   const singles = sorted(FORBIDDEN_SINGLES_MOVES);
@@ -328,6 +335,12 @@ it("dump movegen", async () => {
     `const int gc_mg_sig_count = ${sigRows.length};`,
     `const gc_mg_signature gc_mg_signatures[${Math.max(sigRows.length, 1)}] = {`,
     ...sigRows.map(r => `    ${r},`),
+    "};",
+    "",
+    `const uint16_t gc_mg_rival_sig_moves[${Math.max(rivalSigMoves.length, 1)}] = {${rivalSigMoves.join(", ") || "0"}};`,
+    `const int gc_mg_rival_sig_count = ${rivalSigRows.length};`,
+    `const gc_mg_signature gc_mg_rival_signatures[${Math.max(rivalSigRows.length, 1)}] = {`,
+    ...rivalSigRows.map(r => `    ${r},`),
     "};",
     "",
     `const int gc_mg_stab_blacklist_count = ${stab.length};`,

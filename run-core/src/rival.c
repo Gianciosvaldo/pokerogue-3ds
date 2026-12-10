@@ -237,31 +237,52 @@ static int forced_level(int fight,int slot,int level)
     if(slot==5){return fight==5?129:fight==6?200:level;}
     return level;
 }
-static void postprocess(pr_run *run,int fight,int slot,int species,pr_rng *rng,pr_enemy_gen *m,int level)
+/* p.generateAndPopulateMoveset(forRival) from a postProcess: the caller's regeneration, on the member's RNG, with the form, ability, boss segments, Tera type and level the
+ * postProcess has set so far. The differential's stub (no post_regen) leaves the moveset as it is */
+static int regen(const pr_enemy_gen_ctx *ctx,pr_enemy_gen *m,pr_rng *rng,bool for_rival)
 {
+    if(!ctx->post_regen)return 0;
+    m->regen_for_rival=for_rival;
+    return ctx->post_regen(ctx->post_regen_user,m,rng);
+}
+/* the form a postProcess picks with randSeedItem; the moveset is regenerated (generateAndPopulateMoveset(), no rival signatures) only when the form changed */
+static int set_form(const pr_enemy_gen_ctx *ctx,pr_enemy_gen *m,pr_rng *rng,int form)
+{
+    const int old=m->form;
+    m->form=form;
+    return old!=form?regen(ctx,m,rng,false):0;
+}
+static int postprocess(pr_run *run,const pr_enemy_gen_ctx *ctx,int fight,int slot,int species,pr_rng *rng,pr_enemy_gen *m,int level)
+{
+    /* every slot's `pokemon.level = n` comes first (the slots that don't set one keep the constructor's) */
+    m->level_set=level;
     if(slot==0){
         m->ability_index=0;
         const pr_form *f=base_form(species); if(f)m->tera_type=f->type1;
         if(fight==5)m->boss_segments=2; else if(fight==6)m->boss_segments=3;
+        /* forceRivalStarterTraits(p, bars, useRivalSignature): bars and the signature flag are given in the fifth and sixth fights; either regenerates the moveset */
+        if(fight>=5)return regen(ctx,m,rng,true);
     } else if(slot==1){
         bird_ability(species,m);
         if(fight==6)m->boss_segments=2;
+        if(fight>=5)return regen(ctx,m,rng,true);
     } else if(slot==3 && fight>=3){
         if(species==SPECIES_ID_ROTOM){
-            static const int f[]={1,2,5}; m->form=f[pr_rng_integer_in_range(rng,0,2)];
+            static const int f[]={1,2,5}; return set_form(ctx,m,rng,f[pr_rng_integer_in_range(rng,0,2)]);
         } else if(species==SPECIES_ID_PALDEA_TAUROS){
-            m->form=pr_rng_integer_in_range(rng,1,2);
+            return set_form(ctx,m,rng,pr_rng_integer_in_range(rng,1,2));
         } else if(fight>=4 && species==SPECIES_ID_BASCULEGION){
-            m->form=pr_rng_integer_in_range(rng,0,1);
+            return set_form(ctx,m,rng,pr_rng_integer_in_range(rng,0,1));
         }
     } else if(slot==5 && fight>=5){
         if(fight==6)m->form=1;
         m->shiny=true; m->variant=1;
         m->boss_segments=fight==5?3:pr_run_get_encounter_boss_segments(run,195,level,species,true);
     }
+    return 0;
 }
 
-int pr_run_gen_rival_party(pr_run *run,const pr_trainer_party_ctx *ctx,int fight,pr_trainer_party *out)
+int pr_run_gen_rival_party_with_constructor(pr_run *run,const pr_trainer_party_ctx *ctx,int fight,pr_trainer_party *out,pr_trainer_constructor_owner owner,void *user)
 {
     memset(out,0,sizeof *out);
     if(fight<1||fight>6)return -1;
@@ -299,16 +320,34 @@ int pr_run_gen_rival_party(pr_run *run,const pr_trainer_party_ctx *ctx,int fight
         out->species[slot]=(uint16_t)species;
         out->levels[slot]=forced_level(fight,slot,initial_level);
         out->n=slot+1;
+
+        /* the caller's owner of the constructor (game-core: generateAndPopulateMoveset(forRival) on rival_rng, then the rest of the constructor and the postProcess,
+         * at the level the constructor was called with). Refused (0): the member is as it was, with its RNG, for the caller's stand-in */
+        if(owner){
+            pr_enemy_gen_ctx oc=ctx->enemy;
+            oc.species=species;oc.level=initial_level;oc.trainer_slot=1;oc.boss=false;oc.shiny_lock=false;
+            const pr_rng base_rng=run->rng;
+            const pr_enemy_gen base=out->mons[slot];
+            const int handled=owner(run,&oc,slot,&out->mons[slot],user);
+            if(handled<0){run->rng=saved;return -1;}
+            if(!handled){run->rng=base_rng;out->mons[slot]=base;}
+        }
     }
     run->rng=saved;
     return 0;
 }
 
-void pr_run_rival_finish(pr_run *run,const pr_enemy_gen_ctx *ctx,pr_enemy_gen *out)
+int pr_run_gen_rival_party(pr_run *run,const pr_trainer_party_ctx *ctx,int fight,pr_trainer_party *out)
 {
-    if(!out||!out->rival_pending)return;
+    return pr_run_gen_rival_party_with_constructor(run,ctx,fight,out,NULL,NULL);
+}
+
+int pr_run_rival_finish(pr_run *run,const pr_enemy_gen_ctx *ctx,pr_enemy_gen *out)
+{
+    if(!out||!out->rival_pending)return 0;
     const int fight=out->rival_fight,slot=out->rival_slot;
     const int level=forced_level(fight,slot,ctx->level);
-    postprocess(run,fight,slot,ctx->species,&out->rival_rng,out,level);
+    const int rc=postprocess(run,ctx,fight,slot,ctx->species,&out->rival_rng,out,level);
     out->rival_pending=false;
+    return rc;
 }
