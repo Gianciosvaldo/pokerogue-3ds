@@ -72,7 +72,7 @@ int main(int argc, char **argv)
     integer();
     integer();
     int n_mons = 0;
-    int cases = 0, mismatches = 0, by_option[2] = {0}, items_checked = 0, boss_items = 0, bosses_with_forms = 0, order_checked = 0, last_able = 0, fainted_removed = 0, moves_checked = 0;
+    int cases = 0, mismatches = 0, by_option[2] = {0}, items_checked = 0, boss_items = 0, bosses_with_forms = 0, order_checked = 0, last_able = 0, fainted_removed = 0, moves_checked = 0, challenge_deals = 0, override_seen = 0;
     char c;
     while (fscanf(f, " %c", &c) == 1) {
         if (c == 'Z') break;
@@ -89,6 +89,8 @@ int main(int argc, char **argv)
         const int wave = (int)integer(), option = (int)integer(), biome = (int)integer();
         const int trainer_id = (int)integer(), secret_id = (int)integer();
         case_option = option; case_wave = wave;
+        tag('G');
+        const int challenge = (int)integer(), single_type = (int)integer();   /* Challenge Mode with a Single Type challenge of this value (type + 1), or a Classic run */
         struct { int species, form, level, nature, ivs[6], hp, max, stats[6], n_moves, moves[4]; } setup[6];
         tag('U');
         for (int m = 0; m < n_mons; m++) {
@@ -154,7 +156,7 @@ int main(int argc, char **argv)
         int st[6], at[6];
         for (int m = 0; m < n_mons; m++) { st[m] = (m + case_no % n_mons) % n_mons; at[st[m]] = m; }
         memset(&run, 0, sizeof run);
-        gc_run_new(&run, GAME_MODES_CLASSIC, run_seed, 42);
+        gc_run_new(&run, challenge ? GAME_MODES_CHALLENGE : GAME_MODES_CLASSIC, run_seed, 42);
         gc_starter team[1];
         memset(team, 0, sizeof team);
         team[0].species = SPECIES_ID_BULBASAUR;
@@ -164,6 +166,10 @@ int main(int argc, char **argv)
         if (!gc_run_set_starters(&run, team, 1, &why)) { fprintf(stderr, "starters: %s\n", why); return 2; }
         gc_system_init_defaults(&sys);
         run.sys = &sys;
+        if (challenge) {   /* after the starters (Bulbasaur is not of every type): the challenge a deal is made under */
+            run.challenges.value[CHALLENGES_SINGLE_TYPE] = (uint8_t)single_type;
+            gc_challenge_sync(&run);
+        }
         const gc_mon tmpl = run.party[0];
         run.n_items = 0;
         memset(run.items, 0, sizeof run.items);
@@ -198,6 +204,7 @@ int main(int argc, char **argv)
         }
         gc_items_to_battle(&run);
         bad = 0;
+        bool legal[6];   /* hp > 0 and isAllowedInChallenge(): who the battle's start (SummonPhase.preSummon) may put at the lead */
         for (int m = 0; m < n_mons; m++) {
             gc_mon *mon = &run.party[st[m]];
             pr_calculate_stats(&run.bt, &mon->b);
@@ -205,6 +212,7 @@ int main(int argc, char **argv)
             for (int k = 0; k < 6; k++) same = same && mon->b.stats[k] == setup[m].stats[k];
             CHECK(same && mon->b.stats[0] == setup[m].max, "starting stats of Pokemon %d differ (C max %d, upstream %d)", m, mon->b.stats[0], setup[m].max);
             mon->b.hp = hps[m];
+            legal[m] = hps[m] > 0 && pr_challenge_allowed(&run.bt, &mon->b);
         }
         run.trainer_id = trainer_id;
         run.secret_id = secret_id;
@@ -244,15 +252,16 @@ int main(int argc, char **argv)
             if (getenv("DD_VERBOSE")) { fprintf(stderr, "case %d: n_mons %d removed %d hps", case_no, n_mons, removed); for (int m = 0; m < n_mons; m++) fprintf(stderr, " %d", hps[m]); fprintf(stderr, " | upstream order"); for (int k = 0; k < n_order; k++) fprintf(stderr, " %d", order[k]); fprintf(stderr, " | ours"); for (int k = 0; k < run.n_party; k++) fprintf(stderr, " %d", (int)run.party[run.party_order[k]].b.id - 0x4000); fputc('\n', stderr); }
             /* who is left, in party order */
             EQ("party size", run.n_party, n_order);
-            /* the battle's start moves a fainted lead behind (EncounterPhase, which the producer does not run): compare who is left
-             * as a set and, among the Pokemon able to fight, the order (the fainted ones as a set) */
+            /* the battle's start moves a lead that cannot fight (fainted, or illegal under the challenge) behind the first one that can
+             * (SummonPhase.preSummon, which the producer does not run): compare who is left as a set and, among the Pokemon that can
+             * fight, the order (the others as a set) */
             for (int pass = 0; pass < 2; pass++) {
                 int mine[6], theirs[6], nm = 0, nt = 0;
                 for (int k = 0; k < run.n_party; k++) {
                     const int id = (int)run.party[run.party_order[k]].b.id - 0x4000;
-                    if ((hps[id] > 0) == (pass == 0)) mine[nm++] = id;
+                    if (legal[id] == (pass == 0)) mine[nm++] = id;
                 }
-                for (int k = 0; k < n_order; k++) if ((hps[order[k]] > 0) == (pass == 0)) theirs[nt++] = order[k];
+                for (int k = 0; k < n_order; k++) if (legal[order[k]] == (pass == 0)) theirs[nt++] = order[k];
                 if (pass == 1) {   /* the battle's start may shuffle the fainted ones: a set */
                     for (int i = 1; i < nm; i++) for (int j = i; j > 0 && mine[j - 1] > mine[j]; j--) { const int t = mine[j]; mine[j] = mine[j - 1]; mine[j - 1] = t; }
                     for (int i = 1; i < nt; i++) for (int j = i; j > 0 && theirs[j - 1] > theirs[j]; j--) { const int t = theirs[j]; theirs[j] = theirs[j - 1]; theirs[j - 1] = t; }
@@ -298,6 +307,18 @@ int main(int argc, char **argv)
             EQ("boss move count", e->b.n_moves, up.n_moves);
             for (int k = 0; k < up.n_moves && k < 4; k++) { char n[32]; snprintf(n, sizeof n, "boss move %d", k); EQ(n, e->b.moves[k], up.moves[k]); moves_checked++; }
             bosses_with_forms += sg && sg->n_forms > 0;
+            if (challenge) {
+                /* the Single Type override: the boss shares the challenge's type (a pool that was empty falls to Bulbasaur, which this one is not)
+                 * and, in the deals where it matters, shares none with the Pokemon that left (the removed Pokemon's types would have drawn another) */
+                const pr_form_gen *fg = sg ? &pr_form_gens[sg->form_start] : NULL;
+                const int t = single_type - 1;
+                const bool has_challenge_type = fg && (fg->type1 == t || (fg->type2 != -2 && fg->type2 == t));
+                bool has_removed_type = false;
+                for (int k = 0; fg && k < n_up_types && k < 4; k++) has_removed_type |= up_types[k] == fg->type1 || (fg->type2 != -2 && up_types[k] == fg->type2);
+                EQ("boss has the challenge's type", has_challenge_type, 1);
+                challenge_deals++;
+                override_seen += !has_removed_type;
+            }
             /* its items, in order */
             EQ("boss item count", run.n_enemy_items, n_boss_items);
             for (int k = 0; k < run.n_enemy_items && k < n_boss_items; k++) {
@@ -326,7 +347,9 @@ int main(int argc, char **argv)
         cases++; by_option[option]++;
     }
     printf("Mystery encounter Dark Deal: %d cases run (deal %d, leave %d), %d with only one able Pokemon, %d that removed a fainted one, %d bosses with forms, %d bosses with items, "
-           "%d party slots, %d items and %d moves compared, %d fields. TOTAL mismatches %d\n",
-           cases, by_option[0], by_option[1], last_able, fainted_removed, bosses_with_forms, boss_items, order_checked, items_checked, moves_checked, fields_checked, mismatches);
+           "%d party slots, %d items and %d moves compared, %d fields; %d Challenge Mode deals under Single Type, %d of them with a boss sharing no type with the Pokemon that left. TOTAL mismatches %d\n",
+           cases, by_option[0], by_option[1], last_able, fainted_removed, bosses_with_forms, boss_items, order_checked, items_checked, moves_checked, fields_checked,
+           challenge_deals, override_seen, mismatches);
+    if (!mismatches && challenge_deals && !override_seen) { fputs("no Challenge Mode deal differed from the removed Pokemon's types: the override was not exercised\n", stderr); return 1; }
     return mismatches ? 1 : 0;
 }
