@@ -449,6 +449,9 @@ typedef struct gc_run {
                                  * more when the save comes from a build whose battle structs differ) */
     bool finished;
     uint8_t terminal_result; /* 0 unprocessed, 1 defeat, 2 awarded Classic clear */
+    /* A Daily Run whose seed was cleared before (upstream offlineNewClear's localStorage list of cleared seeds, which the app keeps): its win is not a new clear and
+     * counts for nothing. Not saved: the app sets it after it starts or loads the run. */
+    bool daily_cleared_before;
     /* settings.general.battleStyle: false = SET (the default here), the wild battle's start doesn't ask "Will
      * you switch Pokemon?"; true = SWITCH (upstream's own default), it opens GC_SCREEN_CHECK_SWITCH. A setting
      * of the app's, not run state: it isn't saved and the app sets it again after gc_run_load. Off until the
@@ -525,6 +528,9 @@ bool gc_run_set_starters(gc_run *run, const gc_starter *starters, int n, const c
  * held items and the starting items from the seed alone (TitlePhase.initDailyRun) and runs to the first screen of wave 1. Needs run->sys set first (the
  * session counts) and the run's mode GAME_MODES_DAILY. False (with *why) for anything else or when the run cannot be made. */
 bool gc_run_start_daily(gc_run *run, const char **why);
+/* GameOverPhase.handleGameOver for a Daily Run, at the end of one: a WIN that is the seed's first clear counts gameStats.dailyRunSessionsWon and unlocks DAILY_VICTORY (a Daily win
+ * gives no unlocks, ribbons or vouchers). `run->daily_cleared_before` says it was not the first. True when something was counted. */
+bool gc_daily_finish(gc_run *run, bool victory);
 /* The seed an offline Daily Run uses: btoa(new Date().toISOString().slice(0, 10)), the UTC date as "YYYY-MM-DD" in base 64. out holds 17 bytes. */
 void gc_daily_seed(int year, int month, int day, char out[17]);
 

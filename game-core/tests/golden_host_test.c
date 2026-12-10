@@ -1,6 +1,7 @@
 /* Inventory mapping, non-consumption and real command/save/load boundaries.
  * Full upstream turn/state/message answers are in golden_diff_test. */
 #include "../src/internal.h"
+#include "gc/up_achv.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -45,6 +46,9 @@ static void command_wallet(void) {
   /* the Game Stats record the hit (Dragon Rage, 40) in the profile; nothing else in it moves */
   CHECK(sys.stats.highest_damage==40);
   old.stats.highest_damage=sys.stats.highest_damage;
+  /* money past 10M also earns the upstream money achievements (MoneyAchv on addMoney), only in the capped case */
+  if(capped){for(int i=0;i<4;i++)CHECK(gc_up_achv_unlocked(&sys,GC_UACHV_10K_MONEY+i));
+   memcpy(old.achievement_flags,sys.achievement_flags,sizeof old.achievement_flags);}
   CHECK(!memcmp(&sys,&old,sizeof sys));CHECK(!memcmp(&run.run.rng,&loaded.run.rng,sizeof run.run.rng));
   gc_wallet_to_battle(&run);CHECK(run.bt.money==run.money);
  }

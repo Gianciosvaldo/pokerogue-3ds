@@ -498,7 +498,8 @@ struct pr_event;
 typedef void (*pr_event_sink_fn)(const struct pr_event *events, int count, void *ctx);
 typedef void (*pr_faint_observer_fn)(const struct pr_battle *bt, const pr_faint_note *note, void *ctx);
 
-enum { PR_ACHV_CHECK_TERASTALLIZE, PR_ACHV_CHECK_STELLAR_TERASTALLIZE };
+enum { PR_ACHV_CHECK_TERASTALLIZE, PR_ACHV_CHECK_STELLAR_TERASTALLIZE,
+       PR_ACHV_CHECK_TRANSFER_MAX_STAT_STAGE };   /* Pokemon.transferSummon: a player's Pokemon takes a stat at +6 (Baton Pass); told once per such stat */
 typedef void (*pr_achievement_check_fn)(const struct pr_battle *bt, int check, void *ctx);
 
 /* Optional (NULL = none, the default; every differential leaves it): told of the two amounts upstream's player-side checks read, at the line where

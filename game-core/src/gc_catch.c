@@ -8,6 +8,7 @@
  * Not ported, and said so in the README: the achievements catch() validates, Pokemon.addToParty's form change
  * trigger, and the Limited Catch challenge (the one rule applyChallenges(POKEMON_ADD_TO_PARTY) has). */
 #include "internal.h"
+#include "gc/up_achv.h"
 
 static bool classic_mode(int mode) { return mode == GAME_MODES_CLASSIC || mode == GAME_MODES_CHALLENGE; }
 static bool endless_mode(int mode) { return mode == GAME_MODES_ENDLESS || mode == GAME_MODES_SPLICED_ENDLESS; }
@@ -151,6 +152,7 @@ static void add_to_party(gc_run *run, int enemy_idx, int ball, int released)
     bt->n_party[0] = (uint8_t)run->n_party;
     for (int k = 0; k < run->n_party; k++) bt->party[0][k] = &run->party[run->party_order[k]].b;
 
+    gc_up_achv_party(run->sys, run);   /* addToParty: getPlayerParty().filter(isShiny).length === 6 -> validateAchv(SHINY_PARTY) */
     gc_items_take_enemy_held(run);
     remove_pokemon(run, e);
 }
@@ -164,6 +166,7 @@ bool gc_catch_start(gc_run *run, gc_rphase *p)
     p->b = in->thrown_ball;
 
     if (run->sys) {
+        gc_up_achv_caught(run->sys, e);   /* catch(): validateAchv(HIDDEN_ABILITY, CATCH_SUB_LEGENDARY, CATCH_LEGENDARY, CATCH_MYTHICAL) first */
         /* catch(): updateSpeciesDexIvs(species.getRootSpeciesId(true), ivs), then (after the text) setPokemonCaught */
         gc_system_update_species_dex_ivs(run->sys, gc_species_root_for_starter(e->b.species), e->b.ivs);
     }

@@ -1,5 +1,6 @@
 /* Real party toggle -> shared form owner, against native state/profile/text. */
 #include "../src/internal.h"
+#include "gc/up_achv.h"
 #include "pr_item_forms.h"
 #include <errno.h>
 #include <stdio.h>
@@ -131,7 +132,11 @@ int main(int argc,char **argv){
             pr_rng global=r.bt.rng,battle=r.bt.battle_rng,run_rng=r.run.rng;
             const char *why=NULL;CHECK(gc_form_item_toggle(&r,owner,0,&why)&&!why);compare_state(&r.party[owner],&after);
             CHECK(r.items[0].form_inactive==!active&&!memcmp(&kept_queue,&gc_int(&r)->rq,sizeof kept_queue)&&r.screen.kind==GC_SCREEN_REWARD);
-            if(memcmp(&profile,&expected_profile,sizeof profile)){for(int k=1;k<=GC_MAX_SPECIES_ID;k++)if(memcmp(&profile.dex[k],&expected_profile.dex[k],sizeof profile.dex[k])||memcmp(&profile.starters[k],&expected_profile.starters[k],sizeof profile.starters[k])){fprintf(stderr,"profile mismatch species%d\n",k);break;}CHECK(false);}
+            /* upstream's FormChangePhase validates MEGA_EVOLVE / GIGANTAMAX as its animation ends; the native trace has no animation, so those two flags are the one difference allowed */
+            static gc_system seen;seen=profile;
+            seen.achievement_flags[gc_up_achv_slot(GC_UACHV_MEGA_EVOLVE)]=expected_profile.achievement_flags[gc_up_achv_slot(GC_UACHV_MEGA_EVOLVE)];
+            seen.achievement_flags[gc_up_achv_slot(GC_UACHV_GIGANTAMAX)]=expected_profile.achievement_flags[gc_up_achv_slot(GC_UACHV_GIGANTAMAX)];
+            if(memcmp(&seen,&expected_profile,sizeof seen)){for(int k=1;k<=GC_MAX_SPECIES_ID;k++)if(memcmp(&profile.dex[k],&expected_profile.dex[k],sizeof profile.dex[k])||memcmp(&profile.starters[k],&expected_profile.starters[k],sizeof profile.starters[k])){fprintf(stderr,"profile mismatch species%d\n",k);break;}CHECK(false);}
             int messages=0,events=0;gc_event ev;while(gc_run_next_event(&r,&ev)){
                 if(ev.kind==GC_EV_MESSAGE){messages++;char message[2048],encoded[4096];pr_text_source src={locale,NULL,"en"};size_t length=pr_msg_format(&ev.msg,&src,message,sizeof message);CHECK(length<sizeof message);for(size_t k=0;k<length;k++)sprintf(encoded+2*k,"%02x",(unsigned char)message[k]);if(!length)strcpy(encoded,"-");CHECK(!strcmp(encoded,expected_text));}
                 else {CHECK(ev.kind==GC_EV_EVOLVED&&ev.a==owner&&ev.b==before.species&&ev.c==before.species);events++;}

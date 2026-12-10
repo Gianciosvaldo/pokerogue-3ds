@@ -7,6 +7,7 @@
  * command restrictions and trapping come from ai-core, and so does the trainer's pick of its next Pokemon
  * (next_summon_cb), which battle-core's own SwitchSummonPhase asks for. */
 #include "internal.h"
+#include "gc/up_achv.h"
 
 static void sync_ability_indices(gc_run *run);
 static void battle_event_chunk(const pr_event *events, int count, void *ctx);
@@ -14,7 +15,12 @@ static void battle_event_chunk(const pr_event *events, int count, void *ctx);
 static int next_summon_cb(pr_battle *bt, int trainer_slot, void *ctx);
 
 void gc_wallet_to_battle(gc_run *run) { run->bt.money = run->money; }
-void gc_wallet_from_battle(gc_run *run) { run->money = run->bt.money; }
+void gc_wallet_from_battle(gc_run *run)
+{
+    const bool gained = run->bt.money > run->money;
+    run->money = run->bt.money;
+    if (gained) gc_up_achv_money(run->sys, run->money);   /* DamageMoneyRewardModifier.apply: addMoney -> validateAchvs(MoneyAchv) */
+}
 
 static void balls_to_battle(gc_run *run)
 {
@@ -243,8 +249,24 @@ static void battle_game_stat(const pr_battle *bt, int stat, int32_t value, void 
 {
     (void)bt;
     gc_run *run = ctx;
-    if (stat == PR_GAME_STAT_DAMAGE) gc_stats_damage(run->sys, value);
-    else if (stat == PR_GAME_STAT_HEAL) gc_stats_heal(run->sys, value);
+    if (stat == PR_GAME_STAT_DAMAGE) {
+        gc_stats_damage(run->sys, value);
+        gc_up_achv_damage(run->sys, value);   /* validateAchvs(DamageAchv, new NumberHolder(finalDmg)) */
+    } else if (stat == PR_GAME_STAT_HEAL) {
+        gc_stats_heal(run->sys, value);
+        gc_up_achv_heal(run->sys, value);     /* validateAchvs(HealAchv, healAmount) */
+    }
+}
+
+/* battle-core's pr_achievement_check_fn: TeraPhase.end and Pokemon.transferSummon onto a player's Pokemon (a form change to a Mega or Gigantamax form is the reward screen's:
+ * gc_reward_change_form; battle-core's FormChangePhase is only reached for Keldeo, no item form change is triggered in a battle) */
+static void battle_achievement_check(const pr_battle *bt, int check, void *ctx)
+{
+    (void)bt;
+    gc_run *run = ctx;
+    if (check == PR_ACHV_CHECK_TERASTALLIZE) gc_up_achv_unlock(run->sys, GC_UACHV_TERASTALLIZE);
+    else if (check == PR_ACHV_CHECK_STELLAR_TERASTALLIZE) gc_up_achv_unlock(run->sys, GC_UACHV_STELLAR_TERASTALLIZE);
+    else if (check == PR_ACHV_CHECK_TRANSFER_MAX_STAT_STAGE) gc_up_achv_unlock(run->sys, GC_UACHV_TRANSFER_MAX_STAT_STAGE);
 }
 
 static bool setup_field(gc_run *run, bool reset_arena, bool restoring)
@@ -276,6 +298,7 @@ static bool setup_field(gc_run *run, bool reset_arena, bool restoring)
     memset(bt, 0, sizeof *bt);
     bt->event_sink = battle_event_chunk; bt->event_sink_ctx = run;
     bt->game_stat = battle_game_stat; bt->game_stat_ctx = run;
+    bt->achievement_check = battle_achievement_check; bt->achievement_check_ctx = run;
     bt->deviations = PR_DEV_ENEMY_ZERO_TO_HERO | PR_DEV_ILLUSION | PR_DEV_FUSION_ABILITIES | PR_DEV_SHELL_SIDE_ARM_CONTACT;   /* lorenzo's departures from the pin */
     bt->player_teras_used_known = true;
     bt->player_teras_used = player_teras_used;

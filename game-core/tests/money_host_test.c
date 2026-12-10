@@ -1,5 +1,6 @@
 /* Public shop/free behavior, complete preservation and legal money saves. */
 #include "../src/internal.h"
+#include "gc/up_achv.h"
 #include <stdio.h>
 #include <stdlib.h>
 static gc_run run,loaded;
@@ -22,6 +23,9 @@ int main(void){const char *why;const char *keys[]={"NUGGET","BIG_NUGGET","RELIC_
   setup();run.money=cap?9007199254740991.0:1000.25;double before=run.money;
   gc_mon old=run.party[0];gc_system oldsys=sys;pr_rng rng=run.run.rng;gc_offer o=offer(keys[k],0);
   CHECK(gc_port_apply_reward(&run,&o,-1,-1,&why));CHECK(cap?run.money==before:run.money>before);
+  /* at the cap the wallet is past 10,000,000: addMoney validates the money achievements whether or not anything was added, and they are the only change */
+  if(cap){for(int i=0;i<4;i++)CHECK(gc_up_achv_unlocked(&sys,GC_UACHV_10K_MONEY+i));memcpy(oldsys.achievement_flags,sys.achievement_flags,sizeof oldsys.achievement_flags);}
+  else CHECK(!gc_up_achv_unlocked(&sys,GC_UACHV_10K_MONEY));
   CHECK(!memcmp(&old,&run.party[0],sizeof old)&&!memcmp(&oldsys,&sys,sizeof sys)&&!memcmp(&rng,&run.run.rng,sizeof rng));
   CHECK(run.n_items==0&&run.stubs[GC_STUB_REWARD_APPLY]==0);
   size_t n=gc_run_save(&run,saved,sizeof saved);CHECK(n&&gc_run_load(&loaded,saved,n,&why));CHECK(loaded.money==run.money&&loaded.n_items==0);

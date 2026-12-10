@@ -3,6 +3,7 @@
  * and returns true when it is done, false when it waits on a screen; gc_phase_choose takes the answer
  * to that screen (returns true when the phase is done, *ok = false when the answer isn't legal). */
 #include "internal.h"
+#include "gc/up_achv.h"
 #include "gc/football.h"
 
 static gc_mon *pm(gc_run *run, int idx) { return &run->party[idx]; }
@@ -320,6 +321,7 @@ static void level_up(gc_run *run, gc_rphase *p)
 {
     gc_mon *m = pm(run, p->a);
     gc_stats_level_up(run->sys, p->c);   /* LevelUpPhase.start: gameStats.highestLevel */
+    gc_up_achv_level(run->sys, p->c);    /* ... and validateAchvs(LevelAchv, new NumberHolder(this.level)) */
     gc_mon_recalc(run, m);
     gc_event *ev = gc_ev_new(run, GC_EV_LEVEL_UP);
     if (ev) { ev->a = p->a; ev->b = p->c; ev->c = p->b; ev->hp = (int32_t)m->b.hp; }
@@ -558,6 +560,8 @@ static void trainer_victory(gc_run *run)
             gc_rq_unshift(run, vp);
         }
     }
+    /* a custom team on a Breeder's wave is not a Breeder */
+    if (!gc_custom_trainer_named(run)) gc_up_achv_trainer_won(run->sys, run->biome, run->trainer_type);   /* Breeders in Space */
     gc_event *defeated = gc_ev_msg(run, "battle:trainerDefeated", 1, gc_m_trainer(run, "trainerName", GC_TNAME_TITLED));
     if (defeated) {
         defeated->a = run->trainer_type;   /* for the victory music: the next wave may have started by the time the app plays this */
@@ -960,6 +964,7 @@ bool gc_phase_start(gc_run *run, gc_rphase *p)
         bool clear = p->a || (gc_is_classic_mode(run->run.mode) && run->wave > 200);
         if (run->terminal_result) clear = run->terminal_result == 2;
         if (gc_is_classic_mode(run->run.mode) && !gc_classic_finish(run,clear,NULL)) gc_stub(run,GC_STUB_REWARD_INPUT);
+        if (run->run.mode == GAME_MODES_DAILY) gc_daily_finish(run, clear);
         s->kind = clear ? GC_SCREEN_CLEAR : GC_SCREEN_GAME_OVER;
         if (run->in_battle) gc_battle_end_cleanup(run);
         run->finished = true;

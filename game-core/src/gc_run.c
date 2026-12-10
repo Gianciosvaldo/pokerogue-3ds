@@ -1,6 +1,7 @@
 /* The run: a new run and its starters, the event queue, the screen/choice loop, and the run-level
  * phase queue (upstream's PhaseTree, src/phase-tree.ts, for the phases between battle-core's turns). */
 #include "internal.h"
+#include "gc/up_achv.h"
 #include <stdarg.h>
 #include <limits.h>
 #include <stdio.h>
@@ -53,6 +54,7 @@ gc_event *gc_ev_new(gc_run *run, int kind)
 /* Wallet and rewards can exceed int32 well before the Endless cap. */
 void gc_ev_money(gc_run *run, double change)
 {
+    if (change > 0) gc_up_achv_money(run->sys, run->money);   /* addMoney: validateAchvs(MoneyAchv) (the wallet is already raised) */
     gc_event *ev = gc_ev_new(run, GC_EV_MONEY);
     if (!ev) return;
     ev->money_change = change;
