@@ -464,6 +464,24 @@ $(UAT_OUT): up_achv_text_test.c $(UAT_SRC) build/ptx_core.a
 up_achv_text_test: build/up_achv_text_test
 .PHONY: up_achv_text_test
 
+# the words and art of upstream's vouchers (source/voucher_text.c) over game-core's real table; make voucher_text_test && build/voucher_text_test
+VTX_SRC ?= ../source/voucher_text.c
+VTX_OUT ?= build/voucher_text_test
+$(VTX_OUT): voucher_text_test.c $(VTX_SRC) build/ptx_core.a
+	@mkdir -p $(dir $@)
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined voucher_text_test.c $(VTX_SRC) build/ptx_core.a -lm -o $@
+voucher_text_test: build/voucher_text_test
+.PHONY: voucher_text_test
+
+# the Vouchers page (source/vouchers_screen.c) over game-core's real table and the real words, with a fake drawing layer; make vouchers_screen_test && build/vouchers_screen_test
+VSC_SRC ?= ../source/vouchers_screen.c
+VSC_OUT ?= build/vouchers_screen_test
+$(VSC_OUT): vouchers_screen_test.c $(VSC_SRC) ../source/voucher_text.c build/ptx_core.a
+	@mkdir -p $(dir $@)
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined vouchers_screen_test.c $(VSC_SRC) ../source/voucher_text.c build/ptx_core.a -lm -o $@
+vouchers_screen_test: build/vouchers_screen_test
+.PHONY: vouchers_screen_test
+
 # the play-time counter of Game Stats (system_data.c: sysd_play_tick, folded into the profile at sysd_save); make play_time_test && build/play_time_test
 PLAYT_OWN := play_time_test.c ../source/system_data.c $(APP)/source/save.c
 build/play_time_test: $(PLAYT_OWN) build/ptx_core.a
