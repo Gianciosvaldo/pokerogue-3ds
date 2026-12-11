@@ -8,7 +8,7 @@
 #include "../source/battle_view.c"
 const rr_draw_opts RR_DEFAULT_OPTS={0,0,1,1,0,0xffffffff};
 const pr_move pr_moves[PR_MOVE_COUNT]={{0}};
-static int selects,errors,debug_rows;static bool space_ok=true;
+static int selects,errors,debug_rows,field_calls;static bool space_ok=true;
 static char drawn[16][96];static int n_drawn;static float drawn_origin[16],drawn_x[16],drawn_y[16];
 static unsigned drawn_color[16],drawn_shadow[16];static int drawn_style[16];
 static rr_frame coin_frame;static bool coin_ok=true;static int coin_draws,coin_lookups;static float coin_x,coin_y,coin_scale;
@@ -64,6 +64,7 @@ static void fresh(mode m){
     memset(&got,0,sizeof got);answers=0;selects=0;
     g_view_held=g_speed_held=false;
 }
+static void field_probe(void){field_calls++;}
 static bool tap(ui_button b){bool r=bv_input(NULL,b);bv_release(NULL,b);return r;}
 static bool has_drawn(const char* text){for(int i=0;i<n_drawn;i++)if(!strcmp(drawn[i],text))return true;return false;}
 static void draw_extras(void){n_drawn=0;debug_rows=0;draw_bottom_extras();}
@@ -77,7 +78,8 @@ int main(void){
     for(int m=0;m<5;m++){
         fresh(MODES[m]);g_view=BV_VIEW_DEBUG;B.cmd_cursor=2;B.move_cursor=1;
         assert(tap(BTN_CYCLE_TERA)&&g_view==BV_VIEW_STANDARD&&selects==1);
-        assert(tap(BTN_CYCLE_TERA)&&g_view==BV_VIEW_DEBUG&&selects==2);
+        assert(tap(BTN_CYCLE_TERA)&&g_view==BV_VIEW_FIELD&&selects==2);   /* Debug, Standard, Field, and round again */
+        assert(tap(BTN_CYCLE_TERA)&&g_view==BV_VIEW_DEBUG&&selects==3);
         assert(B.mode==MODES[m]&&B.cmd_cursor==2&&B.move_cursor==1&&!answers);
     }
     /* the level-up window (inside the events) does not keep X */
@@ -94,7 +96,7 @@ int main(void){
     bv_release(NULL,BTN_CYCLE_NATURE); /* another key's release does not free it */
     assert(bv_input(NULL,BTN_CYCLE_TERA)&&g_view==BV_VIEW_STANDARD&&selects==1);
     bv_release(NULL,BTN_CYCLE_TERA);
-    assert(bv_input(NULL,BTN_CYCLE_TERA)&&g_view==BV_VIEW_DEBUG&&selects==2);
+    assert(bv_input(NULL,BTN_CYCLE_TERA)&&g_view==BV_VIEW_FIELD&&selects==2);
     bv_release(NULL,BTN_CYCLE_TERA);
 
     /* the view is kept when B is cleared for the next battle */
@@ -148,6 +150,22 @@ int main(void){
     g_view=BV_VIEW_DEBUG;draw_extras();assert(debug_rows==3&&n_drawn==1&&has_drawn("X  Screen: Debug"));
     /* drawn only where the bottom screen is */
     space_ok=false;speed_hook=hook;draw_extras();assert(!debug_rows&&!n_drawn);space_ok=true;
+
+    /* the Field view (the arena flyout's panel, field_panel.c): the third view, labelled, with the keys' line at the top like the standard one; the app's hook
+     * draws the panel there and only there, not over the doubles target choice's tiles, not off the bottom screen, and a view with no hook is just the labels */
+    speed=2;speed_hook=hook;fresh(M_COMMAND);field_calls=0;bv_set_field_view(field_probe);assert(field_view_hook==field_probe);
+    g_view=BV_VIEW_FIELD;draw_extras();
+    assert(field_calls==1&&debug_rows==0&&n_drawn==2&&!strcmp(drawn[0],"X  Screen: Field")&&drawn_x[0]==8&&drawn_y[0]==6&&drawn_y[1]==6&&has_drawn("Y  Speed: settings:gameSpeedFast"));
+    assert(bv_keys_y()==6);
+    draw_extras();assert(field_calls==2);
+    g_view=BV_VIEW_STANDARD;draw_extras();assert(field_calls==2&&has_drawn("X  Screen: Standard"));
+    g_view=BV_VIEW_DEBUG;draw_extras();assert(field_calls==2&&has_drawn("X  Screen: Debug"));
+    g_view=BV_VIEW_FIELD;fresh(M_TARGET);draw_extras();assert(field_calls==2&&has_drawn("X  Screen: Field"));   /* the tiles need the room */
+    const mode OTHERS[4]={M_IDLE,M_EVENTS,M_COMMAND,M_FIGHT};
+    for(int m=0;m<4;m++){fresh(OTHERS[m]);const int before=field_calls;draw_extras();assert(field_calls==before+1);}   /* every other mode shows it (the events play on) */
+    fresh(M_COMMAND);space_ok=false;draw_extras();assert(field_calls==6&&!n_drawn);space_ok=true;   /* off the bottom screen: nothing */
+    bv_set_field_view(NULL);draw_extras();assert(field_calls==6&&has_drawn("X  Screen: Field"));      /* no hook: the labels alone */
+    bv_set_field_view(field_probe);g_view=BV_VIEW_DEBUG;
 
     /* ---- the HUD row (lorenzo, 2026-12-10): wave, biome, money and luck at the top of the bottom screen, above the target choice */
     #define HUD_FRESH(luck) do{fresh(M_COMMAND);B.opts.party_luck=(luck);n_drawn=0;coin_draws=0;coin_lookups=0;coin_ok=true;}while(0)
@@ -210,6 +228,6 @@ int main(void){
      assert(B.hud.biome[0]=='b'&&strlen(B.hud.biome)==sizeof B.hud.biome-1&&B.hud.wave==5&&!strcmp(B.hud.money,"P1"));}
     HUD_FRESH(9);bv_set_hud(5,NULL,NULL);assert(!B.hud.biome[0]&&!B.hud.money[0]&&B.hud.wave==5);
 
-    puts("Battle hotkeys: X cycles the bottom screen's views and Y the game speed in every mode, repeats swallowed, the view outlives the battle, labels and debug rows drawn by view");
+    puts("Battle hotkeys: X cycles the bottom screen's three views and Y the game speed in every mode, repeats swallowed, the view outlives the battle, labels and debug rows drawn by view");
     return 0;
 }

@@ -26,6 +26,7 @@
 #include "achv_hooks.h"
 #include "achv_toast.h"
 #include "daily_clears.h"
+#include "field_panel.h"
 #include "up_achv_text.h"
 #include "me_flow.h"
 #include "gm_item_ui.h"
@@ -1343,6 +1344,9 @@ static void refresh_item_bars(void){
   /* the bottom screen's HUD row: wave, biome and money (upstream's top-right texts) */
   char biome[48],money[32];
   bv_set_hud((int)G.run.wave,rt_biome_name(G.run.biome,biome,sizeof biome),rt_money((double)G.run.money,money,sizeof money));
+  /* the Field view's panel: the arena as it stands now (weather, terrain, tags; the events of a turn have not all played when this runs mid-turn: the panel
+   * is a copy taken each time the screen settles, field_panel.h) */
+  fp_snapshot(&G.run.bt);
 }
 
 static void ask(void) {

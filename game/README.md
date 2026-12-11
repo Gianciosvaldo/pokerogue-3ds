@@ -207,7 +207,7 @@ ZL = CYCLE_GENDER, ZR = CYCLE_ABILITY. START + SELECT together quits.
 
 On the battle screen (`battle_view.c`) X and Y are the port's own hotkeys (lorenzo, 2026-11-16), taken before the screen's other keys, in every mode:
 **X** changes what the bottom screen shows (the debug view, which is the screen as it was, with the strip and the debug rows; the standard one, the
-strip alone until its larger "what will you do" design is made), **Y** steps the game speed Slow, Normal, Fast, Turbo and round (`bv_set_speed_hook`,
+strip alone until its larger "what will you do" design is made; the **Field** one, upstream's arena flyout as a panel: [`field_panel.c`](source/field_panel.c) lists "Active Battle Effects" in three columns, Player / Field / Enemy, the weather and terrain with their turns left, then the tags of each side, `fp_snapshot` taking a copy of the arena each time `run_screen.c`'s screen settles and `bv_set_field_view(fp_draw)` in `main.c` drawing it; hidden over the doubles target choice), **Y** steps the game speed Slow, Normal, Fast, Turbo and round (`bv_set_speed_hook`,
 wired in `main.c`). The speed lasts for the session and the run settings screen opens on it. Both labels are on the bottom screen, right side;
 a held key changes once. L and R switch the item bar there, as before. Name entry and the football game keep their own use of X and Y.
 

@@ -487,8 +487,10 @@ static void (*music_hook)(int a);   /* where BEV_MUSIC goes */
  * The view and the held keys are statics, not B, which bv_begin clears: the view stays through the waves. The debug view is the screen as it
  * was (the strip and the debug rows); the standard one is meant to become the larger "what will you do" design and is the strip alone until
  * then. A held key repeats: the repeats are swallowed until its release. */
-typedef enum { BV_VIEW_DEBUG, BV_VIEW_STANDARD, BV_VIEW_COUNT } bottom_view;
+typedef enum { BV_VIEW_DEBUG, BV_VIEW_STANDARD, BV_VIEW_FIELD, BV_VIEW_COUNT } bottom_view;
 static bottom_view g_view = BV_VIEW_DEBUG;
+/* the Field view's panel (field_panel.c, arena effects), drawn by the app's hook: none = the view shows nothing but the key labels */
+static void (*field_view_hook)(void);
 static bool g_view_held, g_speed_held;
 static const char* (*speed_hook)(bool step);
 static bool step_doubles(float dt) {
@@ -2149,7 +2151,9 @@ static void draw_bottom_extras(void) {
   if (!ui_space(UI_PHYS_BOTTOM)) return;
   if (g_view == BV_VIEW_DEBUG) draw_debug();
   char x_label[48], y_label[80], name[40];
-  snprintf(x_label, sizeof x_label, "X  Screen: %s", g_view == BV_VIEW_DEBUG ? "Debug" : "Standard");
+  snprintf(x_label, sizeof x_label, "X  Screen: %s", g_view == BV_VIEW_DEBUG ? "Debug" : g_view == BV_VIEW_FIELD ? "Field" : "Standard");
+  /* the Field view's panel fills the space under the rows; the doubles target choice's tiles need it for themselves */
+  if (g_view == BV_VIEW_FIELD && field_view_hook && B.mode != M_TARGET) field_view_hook();
   text_draw(TS_MOVE_LABEL, BV_KEYS_X, bv_keys_y(), x_label, NULL);
   if (speed_hook) {
     i18n_t(name, sizeof name, speed_hook(false), NULL);
@@ -4067,6 +4071,8 @@ void bv_set_item_bars(const bv_item *foe,int n_foe,const bv_item *keys,int n_key
   B.opts.party_luck=luck;
   if(B.bar_sel>=bar_n()){B.bar_sel=-1;B.bar_open=false;}
 }
+
+void bv_set_field_view(void (*draw)(void)) { field_view_hook = draw; }
 
 void bv_set_hud(int wave, const char* biome, const char* money) {
   B.hud.wave = wave;

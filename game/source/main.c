@@ -27,6 +27,7 @@
 #include "battle_event_store.h"
 #include "battle_view.h"
 #include "bgm.h"
+#include "field_panel.h"
 #include "game_settings.h"
 #include "i18n.h"
 #include "me_flow.h"
@@ -135,6 +136,7 @@ int main(void) {
   srand((unsigned)osGetTime());
   ui_init();
   bv_set_speed_hook(speed_key);
+  bv_set_field_view(fp_draw);
   mui_set_window_style(ui_window_style());
   ps_init();
   rs_config cfg;
