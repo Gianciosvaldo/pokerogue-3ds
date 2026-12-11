@@ -128,7 +128,7 @@ RW := ../../reward-core
 CCORE := ../../custom-core
 OBS_SRCS := ../source/combat_observer.c ../source/custom_core_build.c
 RUN_CPPFLAGS := $(CPPFLAGS) -I$(CCORE)/include -I../menus -I../gen -I$(GC)/include -I$(GC)/gen/out -I$(RC)/include -I$(RC)/gen/out -I$(RW)/include -I$(RW)/gen/out -I$(APP)/include
-RUN_SRCS := me_fake.c ../source/game_settings.c ../source/achv_hooks.c ../source/achv_toast_text.c ../source/up_achv_text.c ../source/daily_clears.c ../gen/gm_trainer_art.c runtest.c snd_fake.c ../menus/item_ui.c ../gen/gm_item_ui.c ../source/bgm.c ../source/bgm_choose.c ../source/bgm_player.c ../gen/gm_bgm_data.c party_fake.c ../menus/party.c ../menus/menus_names.c ../menus/move_names.c ../menus/menus_data.c ../source/starter_data.c ../source/run_screen.c ../source/events_host.c ../source/battle_event_store.c ../source/battle_events.c ../source/run_saves.c ../source/run_history.c ../source/history_record.c ../source/run_text.c ../source/custom_run.c ../source/custom_store.c ../source/profile_tx.c ../source/system_data.c $(OBS_SRCS) $(APP)/source/save.c ../gen/gm_enum_names.c $(wildcard $(GC)/src/*.c) $(wildcard $(GC)/gen/out/*.c) $(wildcard $(RC)/src/*.c) $(wildcard $(RC)/gen/out/*.c) $(wildcard $(RW)/src/*.c) $(RW)/gen/out/reward_data.c $(wildcard $(BC)/src/*.c $(BC)/gen/out/*.c) $(wildcard $(AI)/src/*.c $(AI)/gen/out/*.c)
+RUN_SRCS := me_fake.c ../source/field_panel_state.c ../source/game_settings.c ../source/achv_hooks.c ../source/achv_toast_text.c ../source/up_achv_text.c ../source/daily_clears.c ../gen/gm_trainer_art.c runtest.c snd_fake.c ../menus/item_ui.c ../gen/gm_item_ui.c ../source/bgm.c ../source/bgm_choose.c ../source/bgm_player.c ../gen/gm_bgm_data.c party_fake.c ../menus/party.c ../menus/menus_names.c ../menus/move_names.c ../menus/menus_data.c ../source/starter_data.c ../source/run_screen.c ../source/events_host.c ../source/battle_event_store.c ../source/battle_events.c ../source/run_saves.c ../source/run_history.c ../source/history_record.c ../source/run_text.c ../source/custom_run.c ../source/custom_store.c ../source/profile_tx.c ../source/system_data.c $(OBS_SRCS) $(APP)/source/save.c ../gen/gm_enum_names.c $(wildcard $(GC)/src/*.c) $(wildcard $(GC)/gen/out/*.c) $(wildcard $(RC)/src/*.c) $(wildcard $(RC)/gen/out/*.c) $(wildcard $(RW)/src/*.c) $(RW)/gen/out/reward_data.c $(wildcard $(BC)/src/*.c $(BC)/gen/out/*.c) $(wildcard $(AI)/src/*.c $(AI)/gen/out/*.c)
 build/runtest: $(RUN_SRCS)
 	@mkdir -p build
 	$(CC) $(RUN_CPPFLAGS) -I$(GC)/src $(CFLAGS) $(RUN_SRCS) -Wl,--wrap=gc_ev_battle -Wl,--wrap=gc_ev_battle_chunk -Wl,--wrap=bgm_on_mystery -Wl,--wrap=bgm_on_trainer_defeated -lm -o $@
@@ -472,6 +472,16 @@ $(VTX_OUT): voucher_text_test.c $(VTX_SRC) build/ptx_core.a
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined voucher_text_test.c $(VTX_SRC) build/ptx_core.a -lm -o $@
 voucher_text_test: build/voucher_text_test
 .PHONY: voucher_text_test
+
+# the Field view's panel (source/field_panel.c + field_panel_state.c, upstream's arena flyout) with a fake text and window layer; make field_panel_test && build/field_panel_test
+FPN_SRC ?= ../source/field_panel.c
+FPN_OUT ?= build/field_panel_test
+FPN_STATE ?= ../source/field_panel_state.c
+$(FPN_OUT): field_panel_test.c $(FPN_SRC) $(FPN_STATE) ../gen/gm_enum_names.c
+	@mkdir -p $(dir $@)
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined field_panel_test.c $(FPN_SRC) $(FPN_STATE) ../gen/gm_enum_names.c -lm -o $@
+field_panel_test: build/field_panel_test
+.PHONY: field_panel_test
 
 # the Vouchers page (source/vouchers_screen.c) over game-core's real table and the real words, with a fake drawing layer; make vouchers_screen_test && build/vouchers_screen_test
 VSC_SRC ?= ../source/vouchers_screen.c

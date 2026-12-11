@@ -299,6 +299,8 @@ void bv_set_item_bars(const bv_item *foe,int n_foe,const bv_item *keys,int n_key
 /* The run's wave, biome name and money, already in words ("Grassy Field", "₽1,234"), for the HUD row at the top of the bottom screen (it also
  * shows the luck bv_set_item_bars was given). wave 0 hides the row: a battle outside a run, which is what bv_begin starts from. Copied. */
 void bv_set_hud(int wave, const char* biome, const char* money);
+/* The panel the bottom screen's Field view draws (field_panel.c's fp_draw: the arena's weather, terrain and tags); NULL = nothing. */
+void bv_set_field_view(void (*draw)(void));
 /* Settings' options (game_settings.h): the HP bar's and the EXP bar's tween lengths in ms (each function takes the length upstream would use and returns
  * the one at the chosen speed: 0 at Skip) and whether a move's animation plays (false: none does). NULL = upstream's defaults. */
 void bv_set_options(float (*hp_ms)(float), float (*exp_ms)(float), bool (*move_anims)(void));
