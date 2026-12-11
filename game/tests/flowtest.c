@@ -39,6 +39,8 @@
 #include "run_history.h"
 #include "run_saves.h"
 #include "run_settings.h"
+#include "game_settings.h"
+#include "settings_screen.h"
 #include "challenge_select.h"
 #include "save.h"
 #include "slot_screen.h"
@@ -214,6 +216,12 @@ static int n_pokedex;
 void pokedex_screen_open(const pokedex_args* a) {
   PV = *a;
   n_pokedex++;
+}
+static settings_args SETV;
+static int n_settings;
+void settings_screen_open(const settings_args* a) {
+  SETV = *a;
+  n_settings++;
 }
 static gamestats_args GV;
 static int n_gamestats;
@@ -1338,6 +1346,43 @@ int main(void) {
     football_available=false;
     T.on_choose(TITLE_FOOTBALL,T.arg);
     CHECK(n_football==2 && n_football_notice==1,"football startup refusal stays reviewable on the title");
+  }
+
+  /* Settings: the title's entry opens the screen, and the Battle Style in force is the run's "Will you switch?": new run and loaded run */
+  {
+    const int titles = n_title;
+    const int before = n_settings;
+    T.on_choose(TITLE_SETTINGS, T.arg);
+    CHECK(n_settings == before + 1 && n_title == titles, "Settings opens over the title (no new title)");
+    gset_values g;
+    gset_defaults(&g);
+    gset_set(&g);
+    rset_pick_mode = GAME_MODES_ENDLESS;
+    T.on_choose(TITLE_NEW_GAME, T.arg);
+    S.on_pick(3, S.arg);
+    sh_confirm(1);
+    CHECK(CFG.ask_switch, "Battle Style Switch (the default): the new run asks");
+    driver_end(GC_SCREEN_GAME_OVER);
+    R.on_done(R.arg);
+    g.battle_style = GSET_BATTLE_SET;
+    gset_set(&g);
+    T.on_choose(TITLE_NEW_GAME, T.arg);
+    S.on_pick(3, S.arg);
+    sh_confirm(1);
+    CHECK(!CFG.ask_switch, "Battle Style Set: the new run does not ask");
+    /* a run loaded later takes the setting in force then, not the one it was started with */
+    g.battle_style = GSET_BATTLE_SWITCH;
+    gset_set(&g);
+    app_start(&plain);
+    T.on_choose(TITLE_CONTINUE, T.arg);
+    CHECK(CFG.ask_switch, "Continue with Switch in force: the loaded run asks");
+    g.battle_style = GSET_BATTLE_SET;
+    gset_set(&g);
+    app_start(&plain);
+    T.on_choose(TITLE_CONTINUE, T.arg);
+    CHECK(!CFG.ask_switch, "Continue with Set in force: the loaded run does not ask");
+    gset_defaults(&g);
+    gset_set(&g);
   }
 
   printf("%d checks, %d failed\n", checks, failed);

@@ -58,8 +58,21 @@ void field_border_draw(const char* k) { (void)k; }
 void bgm_on_title(void) {}
 const char* i18n_t(char* out, int n, const char* key, ...) { snprintf(out, (size_t)n, "%s", key); return out; }
 const char* gm_enum_lower(gm_enum e, int value, char* out, int n) { (void)e, (void)value; snprintf(out, (size_t)n, "plains"); return out; }
-void optlist_init(optlist* l, const char* const* labels, int n) { memset(l, 0, sizeof *l); l->n = n; (void)labels; l->chosen = -1; }
-bool optlist_input(optlist* l, ui_button b) { (void)l, (void)b; return false; }
+/* the option list: the labels it was given (a test can read the entries) and, with g_pick >= 0, A chooses that entry */
+static char g_labels[24][64];
+static int g_nlabels, g_pick = -1;
+void optlist_init(optlist* l, const char* const* labels, int n) {
+    memset(l, 0, sizeof *l);
+    l->n = n;
+    l->chosen = -1;
+    g_nlabels = n < 24 ? n : 24;
+    for (int i = 0; i < g_nlabels; i++) snprintf(g_labels[i], sizeof g_labels[i], "%s", labels[i]);
+}
+bool optlist_input(optlist* l, ui_button b) {
+    if (g_pick < 0 || b != BTN_ACTION) return false;
+    l->chosen = g_pick;
+    return true;
+}
 bool optlist_touch(optlist* l, float x, float y) { (void)l, (void)x, (void)y; return false; }
 void optlist_draw(const optlist* l) { (void)l; }
 
@@ -104,10 +117,31 @@ static void check_panel_geometry(void) {
     }
 }
 
+static int n_chosen = -1, g_choice;
+static void on_choose(title_choice c, void* arg) { (void)arg; g_choice = (int)c; n_chosen++; }
+
 int main(void) {
-    title_args a = {true, -1, NULL, NULL};
+    title_args a = {true, -1, on_choose, NULL};
     title_screen_open(&a);
     CHECK(g_top != NULL);
+
+    /* the entries: Settings (upstream's own "Game Settings" string) follows the Pokedex and comes before the Football Playoff; choosing it says TITLE_SETTINGS */
+    {
+        int dex = -1, set = -1, foot = -1;
+        for (int i = 0; i < g_nlabels; i++) {
+            if (!strcmp(g_labels[i], "menuUiHandler:pokedex")) dex = i;
+            if (!strcmp(g_labels[i], "menuUiHandler:gameSettings")) set = i;
+            if (!strcmp(g_labels[i], "Football Playoff")) foot = i;
+        }
+        CHECK(dex >= 0 && set == dex + 1 && foot == set + 1);
+        int n_set = 0;
+        for (int i = 0; i < g_nlabels; i++) n_set += !strcmp(g_labels[i], "menuUiHandler:gameSettings");
+        CHECK(n_set == 1);
+        g_pick = set;
+        CHECK(g_top->input(g_top, BTN_ACTION));
+        CHECK(n_chosen == 0 && g_choice == TITLE_SETTINGS);
+        g_pick = -1;
+    }
 
     /* day 20773, 12:00: six open (all closing at midnight), six coming; the pages hold seven rows each at most */
     eh_use_fixed_clock(T(20773, 12, 0, 0));

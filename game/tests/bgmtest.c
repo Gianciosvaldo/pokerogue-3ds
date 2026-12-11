@@ -23,6 +23,7 @@
 #include "bgm.h"
 #include "bgm_choose.h"
 #include "bgm_expected.h"
+#include "game_settings.h"
 #include "gm_enum_names.h"
 #include "pr_data.h"
 #include "pr_enums.h"
@@ -280,6 +281,57 @@ int main(int argc, char** argv) {
     bgm_play("menu");
     bgm_play("");
     CHECK(!SND.key[0] && !bgm_current()[0], "play(\"\") did not stop the music");
+
+    /* the Settings' volumes (game_settings.h): the music plays at Master x Music, a fade is that share of it, and a change while it plays is heard at once */
+    {
+      gset_set_sound_hook(NULL);
+      gset_values v;
+      gset_defaults(&v);
+      v.master = 5;
+      v.music = 4;  /* 0.5 x 0.4 = 0.2 */
+      gset_set(&v);
+      snd_fake_reset();
+      bgm_play("a");
+      CHECK(SND.volume > 0.199f && SND.volume < 0.201f, "play at Master 5 x Music 4: volume %f", SND.volume);
+      bgm_fade_out(100);
+      bgm_tick(50);
+      CHECK(SND.volume > 0.099f && SND.volume < 0.101f, "half way through a fade at gain 0.2: volume %f", SND.volume);
+      bgm_refresh_volume();
+      CHECK(SND.volume > 0.099f && SND.volume < 0.101f, "refresh during a fade changed its share: volume %f", SND.volume);
+      v.music = 10;  /* 0.5 */
+      gset_set(&v);
+      bgm_refresh_volume();
+      CHECK(SND.volume > 0.249f && SND.volume < 0.251f, "refresh at gain 0.5 half way through a fade: volume %f", SND.volume);
+      bgm_play("a");  /* asked for again while it fades: it stays, at the full gain */
+      CHECK(SND.volume > 0.499f && SND.volume < 0.501f, "the fading track asked for again: volume %f", SND.volume);
+      bgm_refresh_volume();
+      CHECK(SND.volume > 0.499f && SND.volume < 0.501f, "refresh with no fade: volume %f", SND.volume);
+      v.music = 0;
+      gset_set(&v);
+      bgm_refresh_volume();
+      CHECK(SND.volume == 0.0f && !strcmp(bgm_current(), "a"), "Music 0: volume %f, track %s", SND.volume, bgm_current());
+      bgm_stop();
+      CHECK(SND.volume == 0.0f, "the volume after a stop at Music 0: %f", SND.volume);
+      /* a quarter of the way through a fade (the share is not symmetric as at half way): the refresh keeps it */
+      v.master = 5;
+      v.music = 10;
+      gset_set(&v);
+      bgm_play("c");
+      bgm_fade_out(100);
+      bgm_tick(25);
+      CHECK(SND.volume > 0.374f && SND.volume < 0.376f, "a quarter of the way through a fade at gain 0.5: volume %f", SND.volume);
+      v.music = 6;   /* 0.5 x 0.6 = 0.3 */
+      gset_set(&v);
+      bgm_refresh_volume();
+      CHECK(SND.volume > 0.224f && SND.volume < 0.226f, "refreshed a quarter of the way through a fade at gain 0.3: volume %f", SND.volume);
+      bgm_stop();
+      v.music = 10;
+      v.master = 10;
+      gset_set(&v);
+      bgm_play("b");
+      CHECK(SND.volume == 1.0f, "default volumes: %f", SND.volume);
+      bgm_stop();
+    }
 
     /* a fade: the volume falls linearly, then the track is dropped and the volume is back for the next one */
     bgm_play("a");

@@ -2166,9 +2166,25 @@ static void finish_event(void) {
   B.t = 0;
 }
 
+/* Settings' options as the view reads them (game_settings.h gives the functions; none = upstream's defaults) */
+static struct {
+  float (*hp_ms)(float);
+  float (*exp_ms)(float);
+  bool (*move_anims)(void);
+} OPT;
+
+void bv_set_options(float (*hp_ms)(float), float (*exp_ms)(float), bool (*move_anims)(void)) {
+  OPT.hp_ms = hp_ms;
+  OPT.exp_ms = exp_ms;
+  OPT.move_anims = move_anims;
+}
+
+static float exp_tween_ms(float ms) { return OPT.exp_ms ? OPT.exp_ms(ms) : ms; }
+
 static float hp_tween_ms(float from, float to) {
   float d = fabsf(from - to) * 5; /* Phaser.Math.Clamp(|lastHp - hp| * 5, 250, 5000) */
-  return d < 250 ? 250 : d > 5000 ? 5000 : d;
+  d = d < 250 ? 250 : d > 5000 ? 5000 : d;
+  return OPT.hp_ms ? OPT.hp_ms(d) : d; /* then Settings' HP Bar Speed (halved per step, 0 at Skip) */
 }
 
 /* 0..1 through a tween that starts at `delay` ms and runs `ms` ms, eased */
@@ -3257,7 +3273,7 @@ static void run_event(float dt) {
       anim_field(field);
       if (B.step == 0) {
         B.step = 1;
-        if (!ba_play((ba_kind)e->b, e->a, e->battler, e->target, field)) {
+        if ((OPT.move_anims && !OPT.move_anims()) || !ba_play((ba_kind)e->b, e->a, e->battler, e->target, field)) { /* Move Animations off: none is played */
           finish_event();
           break;
         }
@@ -3401,7 +3417,7 @@ static void run_event(float dt) {
       if (B.step == 0) {
         float to = e->a / 1000.0f;
         if (e->b > 0) to = 1;
-        tween_start(&B.tw, sd->exp_shown, to, 1650 * fabsf(to - sd->exp_shown), EASE_SINE_IN);
+        tween_start(&B.tw, sd->exp_shown, to, exp_tween_ms(1650 * fabsf(to - sd->exp_shown)), EASE_SINE_IN);
         if (B.tw.active) ui_play_sound("se/exp");
         B.step = 1;
       }
@@ -3419,7 +3435,7 @@ static void run_event(float dt) {
               sd->hp_shown = (float)e->mon->hp;
             }
             sd->exp_shown = 0;
-            tween_start(&B.tw, 0, e->a / 1000.0f, 1650 * (e->a / 1000.0f), EASE_SINE_IN);
+            tween_start(&B.tw, 0, e->a / 1000.0f, exp_tween_ms(1650 * (e->a / 1000.0f)), EASE_SINE_IN);
             B.step = 2;
           } else {
             sd->mon.exp_ratio = sd->exp_shown;
