@@ -8,7 +8,14 @@
  * both sides; the Player and Enemy columns hold their side's tags; "(left/max)" follows an effect with a duration and nothing follows one without
  * (upstream's maxDuration 0); a hazard says "(layers)" from two layers on; tags are sorted by turns left, stable among equals, hazards (no turns) first; a tag
  * with no name (PENDING_HEAL) or none (NONE) is left out; a column keeps FP_MAX_LINES lines; the state is a copy (fp_snapshot of a battle, fp_set_state, NULL
- * clears); the drawing: the two windows, the header, the three headings in upstream's colours, every line at its column's edge, nothing past the window. */
+ * clears); the drawing: the two windows, the header, the three headings in upstream's colours, every line at its column's edge, nothing past the window.
+ *
+ * The foes' flyouts (battle-flyout.ts), over battle-core's real move table (the PP of each move): a foe's moves are listed once its PP used is above 0 at a
+ * settle, first use first, up to four, and stay listed when the PP comes back (Leppa Berry); the PP used follows the move's slot, or stays at the last seen
+ * once the Pokemon no longer has the move; a loaded run's foe is read the same way; each foe has its own list (Pokemon.id), the list of the newest 16 is
+ * kept; a Pokemon that is not on the field, has fainted, or is not there is not shown; a transformed foe's own moves are read; the cells say "Move  left/PP"
+ * and "???" (left never below 0); the drawing: one foe has the screen's width, two have half each, the name above the 2 x 2 cells, a text wider than its
+ * cell is drawn a step smaller, to a floor. */
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -50,6 +57,24 @@ typedef struct {
 } drawn_window;
 static drawn_window W[8];
 static int n_win;
+
+const char* i18n_move_name(int move_id) {
+  static char buf[4][24];
+  static int k;
+  char* b = buf[k++ & 3];
+  if (move_id == 900) return "Light That Burns the Sky";   /* the longest English name: 24 characters */
+  if (move_id == 902) return "Bbbbbbbbbbbbbbbbbbbbb";       /* 21 */
+  if (move_id == 903) return "Ccccccc";                      /* 7: with "  5/5" 12 characters, 72 px: the width of a cell in half a window */
+  if (move_id == 904) return "Dddddddddddddddddddd";         /* 20: with "  5/5" 25 characters, 150.5 px: half a pixel over a cell in a whole window */
+  snprintf(b, 24, "M%d", move_id);
+  return b;
+}
+/* 6 px a character at the usual 48 (a text's width grows with its font size, as the real one's does), and half a pixel more for a text of an odd length, so that
+ * a width can fall between two whole numbers and the room a text is given is tested to the pixel */
+float text_width(text_style st, const char* s, const text_opts* o) {
+  (void)st;
+  return (float)strlen(s) * (float)(o && o->font_px ? o->font_px : 48) / 8.0f + (strlen(s) % 2 ? 0.5f : 0.0f);
+}
 
 text_opts text_defaults(void) {
   text_opts o;
@@ -99,6 +124,19 @@ static void tag(int type, int side, int left, int max, int layers) {
   t->turns_left = (int16_t)left;
   t->max_duration = (int16_t)max;
   t->layers = (int8_t)layers;
+}
+
+/* a Pokemon on the field with four moves and no PP used */
+static void foe(pr_pokemon* p, uint32_t id, int a, int b, int c, int d) {
+  memset(p, 0, sizeof *p);
+  p->id = id;
+  p->on_field = true;
+  p->hp = 10;
+  p->n_moves = 4;
+  p->moves[0] = (uint16_t)a;
+  p->moves[1] = (uint16_t)b;
+  p->moves[2] = (uint16_t)c;
+  p->moves[3] = (uint16_t)d;
 }
 
 int main(void) {
@@ -254,15 +292,15 @@ int main(void) {
   CHECK(st.tags[2].type == TRICK_ROOM && st.tags[2].side == BOTH && st.tags[2].turns_left == 5 && st.tags[2].max_duration == 5, "tag 2");
   fp_state_of(NULL, &st);
   CHECK(st.weather == 0 && st.terrain == 0 && st.n_tags == 0, "state_of NULL");
-  fp_snapshot(&bt);
+  fp_snapshot(&bt, NULL, NULL);
   CHECK(fp_current()->weather == 2 && fp_current()->n_tags == 3 && fp_current()->tags[2].type == TRICK_ROOM, "snapshot");
   bt.weather = 7;   /* the copy does not follow the battle */
   bt.arena_tags[0].turn_count = 1;
   bt.n_arena_tags = 0;
   CHECK(fp_current()->weather == 2 && fp_current()->n_tags == 3 && fp_current()->tags[0].turns_left == 4, "a copy");
-  fp_snapshot(&bt);
+  fp_snapshot(&bt, NULL, NULL);
   CHECK(fp_current()->weather == 7 && fp_current()->n_tags == 0, "snapshot again");
-  fp_snapshot(NULL);
+  fp_snapshot(NULL, NULL, NULL);
   CHECK(fp_current()->weather == 0 && fp_current()->n_tags == 0, "snapshot NULL");
   clear();
   S.weather = 5;
@@ -278,14 +316,14 @@ int main(void) {
   fp_set_state(NULL);
   n_text = n_win = 0;
   fp_draw();
-  CHECK(n_win == 2 && W[0].variant == WIN_THIN && W[0].x == 6 && W[0].y == 40 && W[0].w == 308 && W[0].h == 148, "body window");
+  CHECK(n_win == 2 && W[0].variant == WIN_THIN && W[0].x == 6 && W[0].y == 40 && W[0].w == 308 && W[0].h == 90, "body window");
   CHECK(W[1].variant == WIN_XTHIN && W[1].x == 6 + 308 / 4 && W[1].y == 40 && W[1].w == 154 && W[1].h == 14, "header window");
   CHECK(n_text == 4, "empty: %d texts", n_text);
   CHECK(!strcmp(T[0].text, "arenaFlyout:activeBattleEffects") && T[0].x == 160 && T[0].y == 43 && T[0].origin_x == 0.5f && T[0].style == TS_BATTLE_INFO && T[0].font_px == 54, "header");
-  CHECK(!strcmp(T[1].text, "arenaFlyout:player") && T[1].x == 16 && T[1].y == 58 && T[1].origin_x == 0 && T[1].style == TS_SUMMARY_BLUE && T[1].font_px == 54, "player heading");
-  CHECK(!strcmp(T[2].text, "arenaFlyout:field") && T[2].x == 160 && T[2].y == 58 && T[2].origin_x == 0.5f && T[2].style == TS_SUMMARY_GREEN, "field heading");
-  CHECK(!strcmp(T[3].text, "arenaFlyout:enemy") && T[3].x == 304 && T[3].y == 58 && T[3].origin_x == 1.0f && T[3].style == TS_SUMMARY_RED, "enemy heading");
-  /* with effects: each column's lines at its edge, 11 px apart from y 70, in the battle-info style at 48 */
+  CHECK(!strcmp(T[1].text, "arenaFlyout:player") && T[1].x == 16 && T[1].y == 57 && T[1].origin_x == 0 && T[1].style == TS_SUMMARY_BLUE && T[1].font_px == 54, "player heading");
+  CHECK(!strcmp(T[2].text, "arenaFlyout:field") && T[2].x == 160 && T[2].y == 57 && T[2].origin_x == 0.5f && T[2].style == TS_SUMMARY_GREEN, "field heading");
+  CHECK(!strcmp(T[3].text, "arenaFlyout:enemy") && T[3].x == 304 && T[3].y == 57 && T[3].origin_x == 1.0f && T[3].style == TS_SUMMARY_RED, "enemy heading");
+  /* with effects: each column's lines at its edge, 10 px apart from y 68, in the battle-info style at 48 */
   clear();
   S.weather = 1;
   S.weather_left = 3;
@@ -301,10 +339,10 @@ int main(void) {
   for (int i = 4; i < n_text; i++) {
     const drawn_text* d = &T[i];
     CHECK(d->style == TS_BATTLE_INFO && d->font_px == 48, "line style");
-    if (!strcmp(d->text, "arenaFlyout:tailwind  (3/4)")) { seen |= 1; CHECK(d->x == 16 && d->y == 70 && d->origin_x == 0, "tailwind at %g,%g", d->x, d->y); }
-    else if (!strcmp(d->text, "arenaFlyout:reflect  (4/5)")) { seen |= 2; CHECK(d->x == 16 && d->y == 81 && d->origin_x == 0, "reflect at %g,%g", d->x, d->y); }
-    else if (!strcmp(d->text, "arenaFlyout:sunny  (3/5)")) { seen |= 4; CHECK(d->x == 160 && d->y == 70 && d->origin_x == 0.5f, "sunny at %g,%g", d->x, d->y); }
-    else if (!strcmp(d->text, "arenaFlyout:lightScreen  (2/5)")) { seen |= 8; CHECK(d->x == 304 && d->y == 70 && d->origin_x == 1.0f, "light screen at %g,%g", d->x, d->y); }
+    if (!strcmp(d->text, "arenaFlyout:tailwind  (3/4)")) { seen |= 1; CHECK(d->x == 16 && d->y == 68 && d->origin_x == 0, "tailwind at %g,%g", d->x, d->y); }
+    else if (!strcmp(d->text, "arenaFlyout:reflect  (4/5)")) { seen |= 2; CHECK(d->x == 16 && d->y == 78 && d->origin_x == 0, "reflect at %g,%g", d->x, d->y); }
+    else if (!strcmp(d->text, "arenaFlyout:sunny  (3/5)")) { seen |= 4; CHECK(d->x == 160 && d->y == 68 && d->origin_x == 0.5f, "sunny at %g,%g", d->x, d->y); }
+    else if (!strcmp(d->text, "arenaFlyout:lightScreen  (2/5)")) { seen |= 8; CHECK(d->x == 304 && d->y == 68 && d->origin_x == 1.0f, "light screen at %g,%g", d->x, d->y); }
   }
   CHECK(seen == 15, "all four lines drawn: %d", seen);
   /* the fullest column ends inside the window (a line is 8 px tall) */
@@ -314,8 +352,288 @@ int main(void) {
   n_text = n_win = 0;
   fp_draw();
   CHECK(n_text == 4 + FP_MAX_LINES, "a full column: %d texts", n_text);
-  for (int i = 0; i < n_text; i++) CHECK(T[i].y + 8 <= 40 + 148 && T[i].y >= 40, "inside the window: %g", T[i].y);
-  CHECK(T[n_text - 1].y == 70 + 9 * 11, "last line at %g", T[n_text - 1].y);
+  for (int i = 0; i < n_text; i++) CHECK(T[i].y + 8 <= 40 + 90 && T[i].y >= 40, "inside the window: %g", T[i].y);
+  CHECK(T[n_text - 1].y == 118, "last line at %g", T[n_text - 1].y);
+  fp_set_state(NULL);
+
+
+  /* ---- the foes' flyouts: the tracker over battle-core's real move table (Tackle 35 PP, Flamethrower 15, Splash 40, Protect 5, Quick Attack 30, Thunderbolt 15) */
+  enum { TACKLE = 33, FLAMETHROWER = 53, THUNDERBOLT = 85, AGILITY = 97, QUICK_ATTACK = 98, SPLASH = 150, PROTECT = 182 };
+  static pr_pokemon F[24];
+  memset(&bt, 0, sizeof bt);
+  fp_new_battle();
+  fp_snapshot(&bt, "A", "B");
+  CHECK(!fp_current()->foes[0].present && !fp_current()->foes[1].present, "no foes on the field");
+  foe(&F[0], 7, TACKLE, FLAMETHROWER, SPLASH, PROTECT);
+  bt.field[2] = &F[0];
+  fp_snapshot(&bt, "Rattata", "Pidgey");
+  CHECK(fp_current()->foes[0].present && fp_current()->foes[0].id == 7 && !strcmp(fp_current()->foes[0].name, "Rattata") && fp_current()->foes[0].n_moves == 0 && !fp_current()->foes[1].present,
+        "a foe with no PP used: %d moves", fp_current()->foes[0].n_moves);
+  char cells[FP_FOE_MOVES][FP_LINE_CHARS];
+  fp_foe_cells(&fp_current()->foes[0], cells);
+  CHECK(!strcmp(cells[0], "???") && !strcmp(cells[1], "???") && !strcmp(cells[2], "???") && !strcmp(cells[3], "???"), "four ???");
+  /* a first use: listed with the PP used and the move's own PP */
+  F[0].pp_used[1] = 3;
+  fp_snapshot(&bt, "Rattata", "Pidgey");
+  CHECK(fp_current()->foes[0].n_moves == 1 && fp_current()->foes[0].moves[0].move == FLAMETHROWER && fp_current()->foes[0].moves[0].used == 3 && fp_current()->foes[0].moves[0].pp == 15, "first use");
+  fp_foe_cells(&fp_current()->foes[0], cells);
+  CHECK(!strcmp(cells[0], "M53  12/15") && !strcmp(cells[1], "???") && !strcmp(cells[3], "???"), "cells: %s | %s", cells[0], cells[1]);
+  /* a second move, the first used again: first use first, each with the PP used now */
+  F[0].pp_used[0] = 1;
+  F[0].pp_used[1] = 4;
+  fp_snapshot(&bt, "Rattata", "Pidgey");
+  CHECK(fp_current()->foes[0].n_moves == 2 && fp_current()->foes[0].moves[0].move == FLAMETHROWER && fp_current()->foes[0].moves[0].used == 4 &&
+            fp_current()->foes[0].moves[1].move == TACKLE && fp_current()->foes[0].moves[1].used == 1 && fp_current()->foes[0].moves[1].pp == 35, "second move");
+  fp_foe_cells(&fp_current()->foes[0], cells);
+  CHECK(!strcmp(cells[0], "M53  11/15") && !strcmp(cells[1], "M33  34/35") && !strcmp(cells[2], "???"), "cells 2: %s | %s | %s", cells[0], cells[1], cells[2]);
+  /* a Leppa Berry brings the PP back: the move stays listed, with the PP it has now; a move never seen is not listed because its PP is 0 */
+  F[0].pp_used[1] = 0;
+  fp_snapshot(&bt, "Rattata", "Pidgey");
+  CHECK(fp_current()->foes[0].n_moves == 2 && fp_current()->foes[0].moves[0].move == FLAMETHROWER && fp_current()->foes[0].moves[0].used == 0, "Leppa: stays");
+  fp_foe_cells(&fp_current()->foes[0], cells);
+  CHECK(!strcmp(cells[0], "M53  15/15"), "Leppa cell %s", cells[0]);
+  /* two first uses in one settle: slot order (the order they were used in is not known to a settle) */
+  F[0].pp_used[3] = 1;
+  F[0].pp_used[2] = 2;
+  fp_snapshot(&bt, "Rattata", "Pidgey");
+  CHECK(fp_current()->foes[0].n_moves == 4 && fp_current()->foes[0].moves[2].move == SPLASH && fp_current()->foes[0].moves[2].used == 2 && fp_current()->foes[0].moves[2].pp == 40 &&
+            fp_current()->foes[0].moves[3].move == PROTECT && fp_current()->foes[0].moves[3].used == 1 && fp_current()->foes[0].moves[3].pp == 5, "slot order");
+  fp_foe_cells(&fp_current()->foes[0], cells);
+  CHECK(!strcmp(cells[2], "M150  38/40") && !strcmp(cells[3], "M182  4/5"), "cells 4: %s | %s", cells[2], cells[3]);
+  /* a fifth move (Mimic, Transform) is not listed: four cells, and the old slot's move keeps the PP it was last seen with */
+  F[0].moves[0] = AGILITY;
+  F[0].pp_used[0] = 2;
+  fp_snapshot(&bt, "Rattata", "Pidgey");
+  CHECK(fp_current()->foes[0].n_moves == 4 && fp_current()->foes[0].moves[1].move == TACKLE && fp_current()->foes[0].moves[1].used == 1 && fp_current()->foes[0].moves[0].move == FLAMETHROWER,
+        "a fifth move: %d, tackle used %d", fp_current()->foes[0].n_moves, fp_current()->foes[0].moves[1].used);
+  /* two first uses at once come in slot order, not in the order of the table */
+  fp_new_battle();
+  foe(&F[1], 8, TACKLE, FLAMETHROWER, SPLASH, PROTECT);
+  F[1].pp_used[2] = 1;
+  F[1].pp_used[0] = 2;
+  bt.field[2] = &F[1];
+  fp_snapshot(&bt, "x", "y");
+  CHECK(fp_current()->foes[0].n_moves == 2 && fp_current()->foes[0].moves[0].move == TACKLE && fp_current()->foes[0].moves[1].move == SPLASH, "slot order 2");
+  /* a move not in the table (id 0, one past the end) is not a move */
+  fp_new_battle();
+  foe(&F[1], 8, 0, PR_MOVE_COUNT, TACKLE, 0);
+  F[1].pp_used[0] = 3;
+  F[1].pp_used[1] = 3;
+  fp_snapshot(&bt, "x", "y");
+  CHECK(fp_current()->foes[0].n_moves == 0, "bad move ids listed: %d", fp_current()->foes[0].n_moves);
+  /* ... the last one in the table is */
+  F[1].moves[3] = PR_MOVE_COUNT - 1;
+  F[1].pp_used[3] = 1;
+  fp_snapshot(&bt, "x", "y");
+  CHECK(fp_current()->foes[0].n_moves == 1 && fp_current()->foes[0].moves[0].move == PR_MOVE_COUNT - 1 && fp_current()->foes[0].moves[0].used == 1 &&
+            fp_current()->foes[0].moves[0].pp == pr_moves[PR_MOVE_COUNT - 1].pp, "the last move of the table");
+  /* only the moves the Pokemon has: n_moves = 2 leaves slots 2 and 3 alone */
+  fp_new_battle();
+  foe(&F[1], 8, TACKLE, FLAMETHROWER, SPLASH, PROTECT);
+  F[1].n_moves = 2;
+  F[1].pp_used[3] = 5;
+  F[1].pp_used[1] = 1;
+  fp_snapshot(&bt, "x", "y");
+  CHECK(fp_current()->foes[0].n_moves == 1 && fp_current()->foes[0].moves[0].move == FLAMETHROWER, "past n_moves: %d", fp_current()->foes[0].n_moves);
+  /* a transformed foe: its own moves and PP, not the permanent ones */
+  fp_new_battle();
+  foe(&F[2], 21, TACKLE, FLAMETHROWER, SPLASH, PROTECT);
+  F[2].pp_used[0] = 9;
+  F[2].transformed = true;
+  F[2].transform_n_moves = 2;
+  F[2].transform_moves[0] = QUICK_ATTACK;
+  F[2].transform_moves[1] = THUNDERBOLT;
+  F[2].transform_pp_used[1] = 2;
+  F[2].transform_moves[2] = AGILITY;   /* past transform_n_moves: not one of its moves */
+  F[2].transform_pp_used[2] = 4;
+  bt.field[2] = &F[2];
+  fp_snapshot(&bt, "Ditto", "");
+  CHECK(fp_current()->foes[0].n_moves == 1 && fp_current()->foes[0].moves[0].move == THUNDERBOLT && fp_current()->foes[0].moves[0].used == 2 && fp_current()->foes[0].moves[0].pp == 15, "transformed");
+  /* a Pokemon borrowing a move without transforming (summon moves) reads the borrowed set too */
+  fp_new_battle();
+  foe(&F[2], 21, TACKLE, FLAMETHROWER, SPLASH, PROTECT);
+  F[2].summon_moves_active = true;
+  F[2].transform_moves[0] = QUICK_ATTACK;
+  F[2].transform_pp_used[0] = 3;
+  F[2].pp_used[1] = 4;
+  fp_snapshot(&bt, "Smeargle", "");
+  CHECK(fp_current()->foes[0].n_moves == 1 && fp_current()->foes[0].moves[0].move == QUICK_ATTACK && fp_current()->foes[0].moves[0].used == 3 && fp_current()->foes[0].moves[0].pp == 30, "summon moves");
+  /* each foe has its own list, kept while it is away; a double battle's two foes */
+  fp_new_battle();
+  foe(&F[2], 31, TACKLE, FLAMETHROWER, SPLASH, PROTECT);
+  foe(&F[3], 32, TACKLE, FLAMETHROWER, SPLASH, PROTECT);
+  F[2].pp_used[0] = 2;
+  F[3].pp_used[2] = 1;
+  bt.field[2] = &F[2];
+  bt.field[3] = &F[3];
+  fp_snapshot(&bt, "One", "Two");
+  CHECK(fp_current()->foes[0].present && fp_current()->foes[0].id == 31 && !strcmp(fp_current()->foes[0].name, "One") && fp_current()->foes[0].n_moves == 1 && fp_current()->foes[0].moves[0].move == TACKLE &&
+            fp_current()->foes[0].moves[0].used == 2, "double: first");
+  CHECK(fp_current()->foes[1].present && fp_current()->foes[1].id == 32 && !strcmp(fp_current()->foes[1].name, "Two") && fp_current()->foes[1].n_moves == 1 && fp_current()->foes[1].moves[0].move == SPLASH &&
+            fp_current()->foes[1].moves[0].used == 1, "double: second");
+  bt.field[2] = &F[3];
+  bt.field[3] = NULL;
+  fp_snapshot(&bt, "Two", "");
+  CHECK(fp_current()->foes[0].id == 32 && fp_current()->foes[0].n_moves == 1 && fp_current()->foes[0].moves[0].move == SPLASH && !fp_current()->foes[1].present, "the other foe alone");
+  F[2].pp_used[0] = 0;   /* its PP came back while it was away */
+  bt.field[2] = &F[2];
+  fp_snapshot(&bt, "One", "");
+  CHECK(fp_current()->foes[0].id == 31 && fp_current()->foes[0].n_moves == 1 && fp_current()->foes[0].moves[0].move == TACKLE && fp_current()->foes[0].moves[0].used == 0, "kept while away");
+  /* a new battle forgets; a foe whose PP is already down (a loaded run) is listed from it */
+  fp_new_battle();
+  fp_snapshot(&bt, "One", "");
+  CHECK(fp_current()->foes[0].n_moves == 0, "forgotten by a new battle: %d", fp_current()->foes[0].n_moves);
+  F[2].pp_used[0] = 7;
+  fp_snapshot(&bt, "One", "");
+  CHECK(fp_current()->foes[0].n_moves == 1 && fp_current()->foes[0].moves[0].used == 7, "read from a loaded run");
+  /* not on the field, fainted: not shown; the second battler alone */
+  foe(&F[4], 41, TACKLE, FLAMETHROWER, SPLASH, PROTECT);
+  F[4].pp_used[0] = 1;
+  F[4].on_field = false;
+  bt.field[2] = &F[4];
+  bt.field[3] = NULL;
+  fp_snapshot(&bt, "x", "y");
+  CHECK(!fp_current()->foes[0].present && !fp_current()->foes[1].present, "off the field");
+  F[4].on_field = true;
+  F[4].hp = 0;
+  fp_snapshot(&bt, "x", "y");
+  CHECK(!fp_current()->foes[0].present, "fainted");
+  F[4].hp = 1;
+  bt.field[2] = NULL;
+  bt.field[3] = &F[4];
+  fp_snapshot(&bt, "x", "y");
+  CHECK(!fp_current()->foes[0].present && fp_current()->foes[1].present && !strcmp(fp_current()->foes[1].name, "y") && fp_current()->foes[1].id == 41, "second battler alone");
+  /* the names: cut to what fits, none = empty */
+  char longname[FP_NAME_CHARS * 2];
+  memset(longname, 'n', sizeof longname);
+  longname[sizeof longname - 1] = 0;
+  fp_snapshot(&bt, "x", longname);
+  CHECK(strlen(fp_current()->foes[1].name) == FP_NAME_CHARS - 1, "long name: %d", (int)strlen(fp_current()->foes[1].name));
+  fp_snapshot(&bt, "x", NULL);
+  CHECK(fp_current()->foes[1].present && fp_current()->foes[1].name[0] == 0, "no name");
+  /* the newest 16 foes are kept: the 17th pushes the first out */
+  fp_new_battle();
+  bt.field[3] = NULL;
+  for (int k = 1; k <= 17; k++) {
+    foe(&F[k], 100 + (uint32_t)k, TACKLE, FLAMETHROWER, SPLASH, PROTECT);
+    F[k].pp_used[0] = 1;
+    bt.field[2] = &F[k];
+    fp_snapshot(&bt, "x", "y");
+  }
+  foe(&F[20], 102, TACKLE, FLAMETHROWER, SPLASH, PROTECT);   /* the oldest still kept, its PP down in the record only */
+  bt.field[2] = &F[20];
+  fp_snapshot(&bt, "x", "y");
+  CHECK(fp_current()->foes[0].n_moves == 1, "the 16th newest is kept: %d", fp_current()->foes[0].n_moves);
+  foe(&F[21], 101, TACKLE, FLAMETHROWER, SPLASH, PROTECT);
+  bt.field[2] = &F[21];
+  fp_snapshot(&bt, "x", "y");
+  CHECK(fp_current()->foes[0].n_moves == 0, "the 17th newest is forgotten: %d", fp_current()->foes[0].n_moves);
+  foe(&F[22], 117, TACKLE, FLAMETHROWER, SPLASH, PROTECT);
+  bt.field[2] = &F[22];
+  fp_snapshot(&bt, "x", "y");
+  CHECK(fp_current()->foes[0].n_moves == 1, "the newest is kept: %d", fp_current()->foes[0].n_moves);
+  /* a snapshot of no battle leaves the record and shows no foes */
+  fp_snapshot(NULL, "x", "y");
+  CHECK(!fp_current()->foes[0].present && !fp_current()->foes[1].present, "no battle, no foes");
+
+  /* ---- the cells by hand: left never below 0, four moves fill the four cells, a foe of nobody has none */
+  fp_foe hand;
+  memset(&hand, 0, sizeof hand);
+  hand.present = true;
+  hand.n_moves = 2;
+  hand.moves[0] = (fp_foe_move){FLAMETHROWER, 15, 15};
+  hand.moves[1] = (fp_foe_move){TACKLE, 200, 35};
+  fp_foe_cells(&hand, cells);
+  CHECK(!strcmp(cells[0], "M53  0/15") && !strcmp(cells[1], "M33  0/35") && !strcmp(cells[2], "???") && !strcmp(cells[3], "???"), "hand cells: %s | %s", cells[0], cells[1]);
+  hand.n_moves = 4;
+  hand.moves[2] = (fp_foe_move){SPLASH, 1, 40};
+  hand.moves[3] = (fp_foe_move){PROTECT, 4, 5};
+  fp_foe_cells(&hand, cells);
+  CHECK(!strcmp(cells[2], "M150  39/40") && !strcmp(cells[3], "M182  1/5"), "four moves: %s | %s", cells[2], cells[3]);
+  fp_foe_cells(NULL, cells);
+  CHECK(!strcmp(cells[0], "???") && !strcmp(cells[3], "???"), "NULL foe");
+
+  /* ---- the drawing of the foes: the arena's four texts and two windows come first and do not change; no foe, nothing more */
+  fp_state fs;
+  memset(&fs, 0, sizeof fs);
+  fp_set_state(&fs);
+  n_text = n_win = 0;
+  fp_draw();
+  CHECK(n_win == 2 && n_text == 4, "no foe: %d windows, %d texts", n_win, n_text);
+  /* one foe: the screen's width, the name, the four cells at the quarters' centres */
+  fs.foes[0].present = true;
+  fs.foes[0].id = 1;
+  snprintf(fs.foes[0].name, sizeof fs.foes[0].name, "Rattata");
+  fs.foes[0].n_moves = 1;
+  fs.foes[0].moves[0] = (fp_foe_move){FLAMETHROWER, 3, 15};
+  fp_set_state(&fs);
+  n_text = n_win = 0;
+  fp_draw();
+  CHECK(n_win == 3 && W[2].variant == WIN_THIN && W[2].x == 6 && W[2].y == 133 && W[2].w == 308 && W[2].h == 55, "one foe's window %g,%g %gx%g", W[2].x, W[2].y, W[2].w, W[2].h);
+  CHECK(W[0].y + W[0].h < W[2].y && W[2].y + W[2].h == 188, "arena above the foes, the foes end at 188");
+  CHECK(n_text == 4 + 5, "one foe: %d texts", n_text);
+  CHECK(!strcmp(T[4].text, "Rattata") && T[4].x == 160 && T[4].y == 136 && T[4].origin_x == 0.5f && T[4].font_px == 54 && T[4].style == TS_BATTLE_INFO, "name at %g,%g", T[4].x, T[4].y);
+  CHECK(!strcmp(T[5].text, "M53  12/15") && T[5].x == 83 && T[5].y == 154 && T[5].origin_x == 0.5f && T[5].font_px == 48 && T[5].style == TS_BATTLE_INFO, "cell 0 at %g,%g", T[5].x, T[5].y);
+  CHECK(!strcmp(T[6].text, "???") && T[6].x == 237 && T[6].y == 154 && T[6].font_px == 48, "cell 1 at %g,%g", T[6].x, T[6].y);
+  CHECK(!strcmp(T[7].text, "???") && T[7].x == 83 && T[7].y == 172 && T[7].font_px == 48, "cell 2 at %g,%g", T[7].x, T[7].y);
+  CHECK(!strcmp(T[8].text, "???") && T[8].x == 237 && T[8].y == 172 && T[8].font_px == 48, "cell 3 at %g,%g", T[8].x, T[8].y);
+  CHECK(!strcmp(T[0].text, "arenaFlyout:activeBattleEffects") && T[3].y == 57, "the arena's texts are where they were");
+  /* the second battler alone takes the whole width too, with its own name */
+  memset(&fs, 0, sizeof fs);
+  fs.foes[1].present = true;
+  snprintf(fs.foes[1].name, sizeof fs.foes[1].name, "Pidgey");
+  fp_set_state(&fs);
+  n_text = n_win = 0;
+  fp_draw();
+  CHECK(n_win == 3 && W[2].x == 6 && W[2].w == 308 && n_text == 4 + 5 && !strcmp(T[4].text, "Pidgey") && T[4].x == 160, "the second alone");
+  /* two foes: half each, a gap of 4 between them, each with its own name and cells */
+  fs.foes[0].present = true;
+  snprintf(fs.foes[0].name, sizeof fs.foes[0].name, "Rattata");
+  fs.foes[0].n_moves = 1;
+  fs.foes[0].moves[0] = (fp_foe_move){FLAMETHROWER, 3, 15};
+  fp_set_state(&fs);
+  n_text = n_win = 0;
+  fp_draw();
+  CHECK(n_win == 4 && W[2].x == 6 && W[2].y == 133 && W[2].w == 152 && W[2].h == 55 && W[3].x == 162 && W[3].y == 133 && W[3].w == 152 && W[3].h == 55 && W[3].variant == WIN_THIN, "two windows");
+  CHECK(n_text == 4 + 10, "two foes: %d texts", n_text);
+  CHECK(!strcmp(T[4].text, "Rattata") && T[4].x == 82 && T[4].y == 136, "first name at %g,%g", T[4].x, T[4].y);
+  CHECK(!strcmp(T[5].text, "M53  12/15") && T[5].x == 44 && T[5].y == 154 && !strcmp(T[6].text, "???") && T[6].x == 120 && T[7].x == 44 && T[7].y == 172 && T[8].x == 120 && T[8].y == 172, "first cells");
+  CHECK(!strcmp(T[9].text, "Pidgey") && T[9].x == 238 && T[9].y == 136, "second name at %g,%g", T[9].x, T[9].y);
+  CHECK(T[10].x == 200 && T[10].y == 154 && T[11].x == 276 && T[11].y == 154 && T[12].x == 200 && T[12].y == 172 && T[13].x == 276 && T[13].y == 172, "second cells");
+  for (int i = 4; i < n_text; i++) CHECK(T[i].y >= 133 && T[i].y + 8 <= 188 && T[i].x > 6 && T[i].x < 314, "inside the foes' windows: %g,%g", T[i].x, T[i].y);
+  /* a text wider than its cell is drawn a step smaller, to a floor of 36: the name in one foe's window (288 wide at most) ... */
+  memset(&fs, 0, sizeof fs);
+  fs.foes[0].present = true;
+  const int name_chars[6] = {40, 45, 49, 60, FP_NAME_CHARS - 1, 0};
+  const int name_font[6] = {54, 48, 42, 36, 36, 54};
+  for (int k = 0; k < 6; k++) {
+    memset(fs.foes[0].name, 'W', (size_t)name_chars[k]);
+    fs.foes[0].name[name_chars[k]] = 0;
+    fp_set_state(&fs);
+    n_text = n_win = 0;
+    fp_draw();
+    CHECK(T[4].font_px == name_font[k], "%d characters of name at %d", name_chars[k], T[4].font_px);
+  }
+  /* ... and a cell (150 px in a whole window): 29 characters go to 36, 26 and 25 (half a pixel over) to 42, 12 (72 px) stay at 48; in half a window (72 px) the
+   * long ones stay at the floor and the 12 characters, exactly as wide as the cell, still fit */
+  fs.foes[0].name[0] = 0;
+  fs.foes[0].n_moves = 4;
+  fs.foes[0].moves[0] = (fp_foe_move){900, 0, 5};
+  fs.foes[0].moves[1] = (fp_foe_move){904, 0, 5};
+  fs.foes[0].moves[2] = (fp_foe_move){902, 0, 5};
+  fs.foes[0].moves[3] = (fp_foe_move){903, 0, 5};
+  fp_set_state(&fs);
+  n_text = n_win = 0;
+  fp_draw();
+  CHECK(!strcmp(T[5].text, "Light That Burns the Sky  5/5") && T[5].font_px == 36, "29 characters at %d", T[5].font_px);
+  CHECK(!strcmp(T[6].text, "Dddddddddddddddddddd  5/5") && T[6].font_px == 42, "25 characters at %d", T[6].font_px);
+  CHECK(!strcmp(T[7].text, "Bbbbbbbbbbbbbbbbbbbbb  5/5") && T[7].font_px == 42, "26 characters at %d", T[7].font_px);
+  CHECK(!strcmp(T[8].text, "Ccccccc  5/5") && T[8].font_px == 48, "12 characters at %d", T[8].font_px);
+  fs.foes[1].present = true;
+  fp_set_state(&fs);
+  n_text = n_win = 0;
+  fp_draw();
+  CHECK(T[5].font_px == 36 && T[6].font_px == 36 && T[7].font_px == 36 && T[8].font_px == 48, "in half a window: %d %d %d %d", T[5].font_px, T[6].font_px, T[7].font_px, T[8].font_px);
   fp_set_state(NULL);
 
   printf("field_panel_test: %d checks, %d failed\n", checks, failed);
