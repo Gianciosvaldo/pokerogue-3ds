@@ -11,6 +11,7 @@
 #include "combat_observer.h"
 #include "custom_run.h"
 #include "custom_store.h"
+#include "game_settings.h"
 #include "gc/run.h"
 #include "history_screen.h"
 #include "i18n.h"
@@ -25,6 +26,7 @@
 #include "achv_toast.h"
 #include "run_saves.h"
 #include "run_settings.h"
+#include "settings_screen.h"
 #include "slot_screen.h"
 #include "starter_data.h"
 #include "starter_host.h"
@@ -61,6 +63,7 @@ static void show_achievements(void);
 static void show_gamestats(void);
 static void show_egglist(void);
 static void show_pokedex(void);
+static void show_settings(void);
 static void show_capsule_preview(int n);
 static int g_capsule_preview; /* the debug preview's result count, 0 = none (survives app_start's reset) */
 static void show_slots(slots_mode mode, int cursor);
@@ -79,7 +82,7 @@ static rs_config run_config(int slot, bool fresh) {
   }
   c.custom = A.custom;
   c.bizarre = A.custom && A.bizarre;
-  c.ask_switch = true; /* upstream's default battle style (SWITCH): "Will you switch?" at a wild battle's start */
+  c.ask_switch = gset_ask_switch(); /* Settings' Battle Style: SWITCH (upstream's default) asks "Will you switch?" at a wild battle's start, SET does not */
   c.mode = A.settings.mode;
   if (c.mode == GAME_MODES_CHALLENGE) c.challenges = A.challenges;
   /* each run has its own randomness: the session's base, and when the player got here (frames since boot) */
@@ -483,6 +486,9 @@ static void on_title(title_choice c, void* arg) {
     case TITLE_POKEDEX:
       show_pokedex();
       break;
+    case TITLE_SETTINGS:
+      show_settings();
+      break;
   }
 }
 
@@ -562,6 +568,14 @@ static void on_pokedex_exit(void* arg) {
 static void show_pokedex(void) {
   const pokedex_args a = {sysd_get(), ss_has_pokerus, on_pokedex_exit, NULL};
   pokedex_screen_open(&a);
+}
+
+/* ------------------------------------------------------------------ Settings */
+
+/* It opens over the title (an overlay), so leaving it is the title again: nothing to do on exit. */
+static void show_settings(void) {
+  const settings_args a = {NULL, NULL};
+  settings_screen_open(&a);
 }
 
 /* ------------------------------------------------------------------ the Nemesis Radar */

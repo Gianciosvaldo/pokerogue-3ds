@@ -26,6 +26,8 @@
 #include "app_flow.h"
 #include "battle_event_store.h"
 #include "battle_view.h"
+#include "bgm.h"
+#include "game_settings.h"
 #include "i18n.h"
 #include "me_flow.h"
 #include "mui.h"
@@ -105,6 +107,13 @@ static const char* speed_key(bool step) {
   return rset_speed_key(speed);
 }
 
+/* Settings' volumes (game_settings.h) reach the sound layer: the music (the player multiplies it with its fade) and the effects */
+static void on_gain(float music, float sound) {
+  (void)music;
+  bgm_refresh_volume();
+  snd_sfx_volume(sound);
+}
+
 int main(void) {
   osSetSpeedupEnable(true); /* no-op on Old 3DS */
   if (!rr_init()) return 1;
@@ -115,6 +124,14 @@ int main(void) {
   }
   snd_init();
   save_init();
+  {
+    /* the options of the Settings screen, kept on the card: in force from the start (a missing or unreadable file is the defaults) */
+    gset_values gv;
+    gset_load(&gv);
+    gset_set_sound_hook(on_gain);
+    gset_set(&gv);
+    bv_set_options(gset_hp_ms, gset_exp_ms, gset_move_anims);
+  }
   srand((unsigned)osGetTime());
   ui_init();
   bv_set_speed_hook(speed_key);

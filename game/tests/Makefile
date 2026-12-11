@@ -128,7 +128,7 @@ RW := ../../reward-core
 CCORE := ../../custom-core
 OBS_SRCS := ../source/combat_observer.c ../source/custom_core_build.c
 RUN_CPPFLAGS := $(CPPFLAGS) -I$(CCORE)/include -I../menus -I../gen -I$(GC)/include -I$(GC)/gen/out -I$(RC)/include -I$(RC)/gen/out -I$(RW)/include -I$(RW)/gen/out -I$(APP)/include
-RUN_SRCS := me_fake.c ../source/achv_hooks.c ../source/achv_toast_text.c ../source/up_achv_text.c ../source/daily_clears.c ../gen/gm_trainer_art.c runtest.c snd_fake.c ../menus/item_ui.c ../gen/gm_item_ui.c ../source/bgm.c ../source/bgm_choose.c ../source/bgm_player.c ../gen/gm_bgm_data.c party_fake.c ../menus/party.c ../menus/menus_names.c ../menus/move_names.c ../menus/menus_data.c ../source/starter_data.c ../source/run_screen.c ../source/events_host.c ../source/battle_event_store.c ../source/battle_events.c ../source/run_saves.c ../source/run_history.c ../source/history_record.c ../source/run_text.c ../source/custom_run.c ../source/custom_store.c ../source/profile_tx.c ../source/system_data.c $(OBS_SRCS) $(APP)/source/save.c ../gen/gm_enum_names.c $(wildcard $(GC)/src/*.c) $(wildcard $(GC)/gen/out/*.c) $(wildcard $(RC)/src/*.c) $(wildcard $(RC)/gen/out/*.c) $(wildcard $(RW)/src/*.c) $(RW)/gen/out/reward_data.c $(wildcard $(BC)/src/*.c $(BC)/gen/out/*.c) $(wildcard $(AI)/src/*.c $(AI)/gen/out/*.c)
+RUN_SRCS := me_fake.c ../source/game_settings.c ../source/achv_hooks.c ../source/achv_toast_text.c ../source/up_achv_text.c ../source/daily_clears.c ../gen/gm_trainer_art.c runtest.c snd_fake.c ../menus/item_ui.c ../gen/gm_item_ui.c ../source/bgm.c ../source/bgm_choose.c ../source/bgm_player.c ../gen/gm_bgm_data.c party_fake.c ../menus/party.c ../menus/menus_names.c ../menus/move_names.c ../menus/menus_data.c ../source/starter_data.c ../source/run_screen.c ../source/events_host.c ../source/battle_event_store.c ../source/battle_events.c ../source/run_saves.c ../source/run_history.c ../source/history_record.c ../source/run_text.c ../source/custom_run.c ../source/custom_store.c ../source/profile_tx.c ../source/system_data.c $(OBS_SRCS) $(APP)/source/save.c ../gen/gm_enum_names.c $(wildcard $(GC)/src/*.c) $(wildcard $(GC)/gen/out/*.c) $(wildcard $(RC)/src/*.c) $(wildcard $(RC)/gen/out/*.c) $(wildcard $(RW)/src/*.c) $(RW)/gen/out/reward_data.c $(wildcard $(BC)/src/*.c $(BC)/gen/out/*.c) $(wildcard $(AI)/src/*.c $(AI)/gen/out/*.c)
 build/runtest: $(RUN_SRCS)
 	@mkdir -p build
 	$(CC) $(RUN_CPPFLAGS) -I$(GC)/src $(CFLAGS) $(RUN_SRCS) -Wl,--wrap=gc_ev_battle -Wl,--wrap=gc_ev_battle_chunk -Wl,--wrap=bgm_on_mystery -Wl,--wrap=bgm_on_trainer_defeated -lm -o $@
@@ -168,7 +168,7 @@ runtest-save: build/runtest
 .PHONY: runtest-save
 
 # the app's screen flow (app_flow.c) with fake screens and a fake run driver, over the real save slots; make flowtest && build/flowtest
-FLOW_SRCS := flowtest.c ../source/app_flow.c ../source/achv_toast_text.c ../source/run_settings.c ../source/win_gains.c ../source/run_history.c ../source/history_record.c ../source/custom_run.c ../source/profile_tx.c ../source/custom_store.c $(OBS_SRCS) ../source/run_saves.c ../source/system_data.c ../source/starter_data.c ../menus/menus_data.c $(APP)/source/save.c $(wildcard $(GC)/src/*.c) $(wildcard $(GC)/gen/out/*.c) $(wildcard $(RC)/src/*.c) $(wildcard $(RC)/gen/out/*.c) $(wildcard $(RW)/src/*.c) $(RW)/gen/out/reward_data.c $(wildcard $(BC)/src/*.c $(BC)/gen/out/*.c) $(wildcard $(AI)/src/*.c $(AI)/gen/out/*.c)
+FLOW_SRCS := flowtest.c ../source/app_flow.c ../source/game_settings.c ../source/achv_toast_text.c ../source/run_settings.c ../source/win_gains.c ../source/run_history.c ../source/history_record.c ../source/custom_run.c ../source/profile_tx.c ../source/custom_store.c $(OBS_SRCS) ../source/run_saves.c ../source/system_data.c ../source/starter_data.c ../menus/menus_data.c $(APP)/source/save.c $(wildcard $(GC)/src/*.c) $(wildcard $(GC)/gen/out/*.c) $(wildcard $(RC)/src/*.c) $(wildcard $(RC)/gen/out/*.c) $(wildcard $(RW)/src/*.c) $(RW)/gen/out/reward_data.c $(wildcard $(BC)/src/*.c $(BC)/gen/out/*.c) $(wildcard $(AI)/src/*.c $(AI)/gen/out/*.c)
 build/flowtest: $(FLOW_SRCS)
 	@mkdir -p build
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) $(FLOW_SRCS) -lm -o $@
@@ -393,9 +393,11 @@ mksystem: build/mksystem
 # the music: the chooser (source/bgm_choose.c) against upstream's own Battle.getBgmOverride (bgm_expected.c, dumped by tools/dump-bgm.test.ts:
 # every wave, every species and form, every trainer), then the player (bgm_player.c) and the scene calls (bgm.c) over a fake DSP (snd_fake.c);
 # make bgmtest && build/bgmtest [BGM_TRACKS=<one track name per line>]
-BGM_SRCS := bgmtest.c snd_fake.c bgm_expected.c ../source/bgm_choose.c ../source/bgm.c ../source/bgm_player.c ../gen/gm_bgm_data.c ../gen/gm_enum_names.c $(wildcard $(RC)/src/*.c) $(wildcard $(RC)/gen/out/*.c) $(wildcard $(BC)/src/*.c $(BC)/gen/out/*.c)
-build/bgmtest: $(BGM_SRCS)
-	@mkdir -p build
+BGM_PLAYER ?= ../source/bgm_player.c
+BGM_OUT ?= build/bgmtest
+BGM_SRCS := bgmtest.c snd_fake.c bgm_expected.c ../source/game_settings.c $(APP)/source/save.c ../source/bgm_choose.c ../source/bgm.c $(BGM_PLAYER) ../gen/gm_bgm_data.c ../gen/gm_enum_names.c $(wildcard $(RC)/src/*.c) $(wildcard $(RC)/gen/out/*.c) $(wildcard $(BC)/src/*.c $(BC)/gen/out/*.c)
+$(BGM_OUT): $(BGM_SRCS)
+	@mkdir -p $(dir $@)
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined $(BGM_SRCS) -lm -o $@
 bgmtest: build/bgmtest
 .PHONY: bgmtest
@@ -424,6 +426,24 @@ build/daily_clears_test: $(DCL_OWN) build/ptx_core.a
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(DCL_OWN) build/ptx_core.a -lm -o $@
 daily_clears_test: build/daily_clears_test
 .PHONY: daily_clears_test
+
+# the Settings screen (source/settings_screen.c) over the real options and run settings, a fake card and drawing layer; make settings_screen_test && build/settings_screen_test
+SSC_SRC ?= ../source/settings_screen.c
+SSC_OUT ?= build/settings_screen_test
+$(SSC_OUT): settings_screen_test.c $(SSC_SRC) ../source/game_settings.c ../source/run_settings.c
+	@mkdir -p $(dir $@)
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined settings_screen_test.c $(SSC_SRC) ../source/game_settings.c ../source/run_settings.c -lm -o $@
+settings_screen_test: build/settings_screen_test
+.PHONY: settings_screen_test
+
+# the options the port obeys (source/game_settings.c); make game_settings_test && build/game_settings_test
+GSET_SRC ?= ../source/game_settings.c
+GSET_OUT ?= build/game_settings_test
+$(GSET_OUT): game_settings_test.c $(GSET_SRC) $(APP)/source/save.c
+	@mkdir -p $(dir $@)
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined game_settings_test.c $(GSET_SRC) $(APP)/source/save.c -o $@
+game_settings_test: build/game_settings_test
+.PHONY: game_settings_test
 
 # the words and art of upstream's own achievements (source/up_achv_text.c); make up_achv_text_test && build/up_achv_text_test
 UAT_SRC ?= ../source/up_achv_text.c
@@ -754,6 +774,16 @@ build/the_world_sound_test: the_world_sound_test.c ../source/battle_view.c ../so
 	$(CC) $(MAP_CPPFLAGS) -I../gen $(CFLAGS) -ffunction-sections -fdata-sections the_world_sound_test.c ../source/tween.c ../gen/gm_enum_names.c $(BC)/gen/out/pr_data.c -Wl,--gc-sections -lm -o $@
 the_world_sound_test: build/the_world_sound_test
 .PHONY: the_world_sound_test
+
+# Settings' options in the battle view (bv_set_options): HP and EXP bar speeds, move animations. A plant runs it over a changed copy of the view:
+# make BO_SRC=<battle_view.c> BO_OUT=<exe> <exe> (tests/battle_options_plant.sh)
+BO_SRC ?= ../source/battle_view.c
+BO_OUT ?= build/battle_options_test
+$(BO_OUT): battle_options_test.c $(BO_SRC) ../source/tween.c ../gen/gm_enum_names.c
+	@mkdir -p $(dir $@)
+	$(CC) $(MAP_CPPFLAGS) -I../gen $(CFLAGS) -DBV_FILE='"$(BO_SRC)"' -ffunction-sections -fdata-sections battle_options_test.c ../source/tween.c ../gen/gm_enum_names.c $(BC)/gen/out/pr_data.c -Wl,--gc-sections -lm -o $@
+battle_options_test: build/battle_options_test
+.PHONY: battle_options_test
 
 # the final boss' Eternamax change on the battle screen: the white tween and the field zoom that keeps the 1.5x sprite inside the screen
 build/final_boss_form_anim_test: final_boss_form_anim_test.c ../source/battle_view.c ../source/tween.c ../gen/gm_enum_names.c

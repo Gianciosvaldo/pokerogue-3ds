@@ -1,0 +1,194 @@
+/* The Settings screen (see settings_screen.h). */
+#include "settings_screen.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "game_settings.h"
+#include "i18n.h"
+#include "run_settings.h"
+#include "ui.h"
+#include "ui_text.h"
+#include "ui_widgets.h"
+
+#define ROW_H 16.0f
+#define WIN_W 296.0f
+
+typedef enum { ROW_SPEED, ROW_BATTLE_STYLE, ROW_HP, ROW_EXP, ROW_ANIMS, ROW_MASTER, ROW_MUSIC, ROW_SOUND, ROWS } row_id;
+
+static struct {
+  settings_args a;
+  gset_values v, opened_v;
+  int speed, opened_speed; /* RSET_SPEED_* */
+  int cursor;
+} S;
+
+/* how many values a row has, and the one it is on */
+static int count_of(int row) {
+  switch (row) {
+    case ROW_SPEED: return RSET_SPEED_TURBO - RSET_SPEED_SLOW + 1;
+    case ROW_BATTLE_STYLE: return 2;
+    case ROW_HP:
+    case ROW_EXP: return GSET_BAR_SKIP + 1;
+    case ROW_ANIMS: return 2;
+    default: return GSET_VOLUME_MAX + 1;
+  }
+}
+
+static int* int_of(int row) {
+  switch (row) {
+    case ROW_SPEED: return NULL;
+    case ROW_BATTLE_STYLE: return &S.v.battle_style;
+    case ROW_HP: return &S.v.hp_bar_speed;
+    case ROW_EXP: return &S.v.exp_speed;
+    case ROW_MASTER: return &S.v.master;
+    case ROW_MUSIC: return &S.v.music;
+    case ROW_SOUND: return &S.v.sound;
+    default: return NULL;
+  }
+}
+
+static int value_of(int row) {
+  if (row == ROW_SPEED) return S.speed - RSET_SPEED_SLOW;
+  if (row == ROW_ANIMS) return S.v.move_anims ? 0 : 1; /* On first, as upstream lists it */
+  return *int_of(row);
+}
+
+static void set_value(int row, int idx) {
+  if (row == ROW_SPEED) {
+    S.speed = RSET_SPEED_SLOW + idx;
+    ui_set_game_speed(rset_time_scale(S.speed));
+    return;
+  }
+  if (row == ROW_ANIMS) S.v.move_anims = idx == 0;
+  else *int_of(row) = idx;
+  gset_set(&S.v);
+}
+
+/* dir +1 / -1: the ends stay. wrap: A, which goes on past the last value to the first */
+static bool step(int row, int dir, bool wrap) {
+  const int n = count_of(row), cur = value_of(row);
+  int next = cur + dir;
+  if (next < 0 || next >= n) {
+    if (!wrap) return false;
+    next = (next + n) % n;
+  }
+  set_value(row, next);
+  return true;
+}
+
+static bool same_values(const gset_values* a, const gset_values* b) {
+  return a->battle_style == b->battle_style && a->hp_bar_speed == b->hp_bar_speed && a->exp_speed == b->exp_speed && a->move_anims == b->move_anims &&
+         a->master == b->master && a->music == b->music && a->sound == b->sound;
+}
+
+static bool ss_input(ui_screen* s, ui_button b) {
+  (void)s;
+  switch (b) {
+    case BTN_UP:
+      S.cursor = (S.cursor + ROWS - 1) % ROWS;
+      ui_play_select();
+      return true;
+    case BTN_DOWN:
+      S.cursor = (S.cursor + 1) % ROWS;
+      ui_play_select();
+      return true;
+    case BTN_LEFT:
+    case BTN_RIGHT:
+      if (step(S.cursor, b == BTN_RIGHT ? 1 : -1, false)) ui_play_select(); /* after the change: the effects volume is heard at its new level */
+      return true;
+    case BTN_ACTION:
+      step(S.cursor, 1, true);
+      ui_play_select();
+      return true;
+    case BTN_CANCEL: {
+      ui_play_select();
+      /* only what changed is written: the card is slow, and a file that could not be read stays as it is when nothing was touched */
+      if (!same_values(&S.v, &S.opened_v)) gset_save(&S.v);
+      if (S.speed != S.opened_speed) {
+        rset_values r = rset_load();
+        r.speed = S.speed;
+        rset_save(&r); /* a card that refuses only loses the remembered speed */
+      }
+      const settings_args a = S.a;
+      ui_pop();
+      if (a.on_exit) a.on_exit(a.arg);
+      return true;
+    }
+    default:
+      return false;
+  }
+}
+
+static const char* const ROW_KEYS[ROWS] = {"settings:gameSpeed", "settings:battleStyle", "settings:hpBarSpeed", "settings:expGainsSpeed",
+                                           "settings:moveAnimations", "settings:masterVolume", "settings:bgmVolume", "settings:seVolume"};
+static const char* const BAR_KEYS[4] = {"settings:normal", "settings:fast", "settings:faster", "settings:skip"};
+
+static void value_text(int row, char* out, int n) {
+  const int v = value_of(row);
+  switch (row) {
+    case ROW_SPEED: i18n_t(out, n, rset_speed_key(RSET_SPEED_SLOW + v), NULL); break;
+    case ROW_BATTLE_STYLE: i18n_t(out, n, v == GSET_BATTLE_SWITCH ? "settings:switch" : "settings:set", NULL); break;
+    case ROW_HP:
+    case ROW_EXP: i18n_t(out, n, BAR_KEYS[v], NULL); break;
+    case ROW_ANIMS: i18n_t(out, n, v == 0 ? "settings:on" : "settings:off", NULL); break;
+    default:
+      if (v == 0) i18n_t(out, n, "settings:mute", NULL);
+      else snprintf(out, (size_t)n, "%d", v * 10);
+  }
+}
+
+/* what the highlighted row does, in the message strip (this port's own words: upstream's menu has no descriptions) */
+static const char* const HELP[ROWS] = {
+    "How fast animations and text play.",
+    "Switch: asked whether to switch before a wild battle. Set: not asked.",
+    "How fast the HP bar moves. Skip: it jumps.",
+    "How fast the EXP bar fills. Skip: it jumps.",
+    "Off: a move's animation is not played.",
+    "The volume of everything.",
+    "The volume of the music.",
+    "The volume of the sound effects.",
+};
+
+static void ss_draw(ui_screen* s, rr_screen which) {
+  (void)s;
+  if (which != RR_BOTTOM) return;
+  if (ui_space(UI_PHYS_BOTTOM)) rr_rect(0, 0, 320, 240, RR_RGBA(0x10, 0x10, 0x18, 255));
+  if (!ui_space(UI_BOTTOM_UI)) return;
+  const float w = WIN_W, h = 16 + ROWS * ROW_H, x = 160 - w / 2, y = -48 - h - 8;
+  ui_window(x, y, w, h, WIN_NORMAL);
+  text_opts right = text_defaults();
+  right.origin_x = 1;
+  for (int i = 0; i < ROWS; i++) {
+    char label[48], value[48];
+    i18n_t(label, sizeof label, ROW_KEYS[i], NULL);
+    value_text(i, value, sizeof value);
+    const float ry = y + 8 + i * ROW_H;
+    text_draw(TS_WINDOW, x + 18, ry, label, NULL);
+    text_draw(TS_WINDOW, x + w - 10, ry, value, &right);
+  }
+  ui_cursor(x + 12, y + 8 + S.cursor * ROW_H + 8);
+  ui_window(0, -48, 320, 48, WIN_NORMAL);
+  text_opts help = text_defaults();
+  help.wrap_w = 296;
+  text_draw(TS_WINDOW, 12, -39, HELP[S.cursor], &help);
+}
+
+/* A tap on a row is the cursor on it and A */
+static bool ss_touch(ui_screen* s, float x, float y) {
+  const float w = WIN_W, h = 16 + ROWS * ROW_H, left = 160 - w / 2, top = -48 - h - 8, uy = ui_bottom_ui_y(y);
+  if (x < left || x >= left + w || uy < top + 8 || uy >= top + 8 + ROWS * ROW_H) return false;
+  S.cursor = (int)((uy - top - 8) / ROW_H);
+  return ss_input(s, BTN_ACTION);
+}
+
+static ui_screen g_screen = {"settings", UI_OVERLAY, NULL, NULL, NULL, ss_input, NULL, ss_draw, NULL, ss_touch};
+
+void settings_screen_open(const settings_args* a) {
+  memset(&S, 0, sizeof S);
+  S.a = *a;
+  S.v = *gset_get();
+  S.opened_v = S.v;
+  S.speed = S.opened_speed = rset_speed_from_scale(ui_game_speed());
+  ui_push(&g_screen);
+}

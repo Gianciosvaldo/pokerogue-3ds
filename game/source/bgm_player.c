@@ -4,6 +4,7 @@
 
 #include "bgm.h"
 #include "bgm_choose.h"
+#include "game_settings.h"
 #include "snd.h"
 
 static struct {
@@ -16,6 +17,11 @@ static struct {
 
 const char* bgm_current(void) { return P.name; }
 
+/* the music's volume: the fade's share (1 when none) times the Settings' Master x Music volume (game_settings.h) */
+static void set_volume(float fade) { snd_bgm_volume(fade * gset_music_gain()); }
+
+void bgm_refresh_volume(void) { set_volume(P.fading && P.fade_ms > 0 ? 1.0f - P.fade_t / P.fade_ms : 1.0f); }
+
 bool bgm_has(const char* name) {
   if (!name || !*name) return false;
   char key[BGM_NAME_LEN + 16];
@@ -27,7 +33,7 @@ static void stop_player(void) {
   P.fading = false;
   P.name[0] = 0;
   snd_bgm_stop();
-  snd_bgm_volume(1.0f);
+  set_volume(1.0f);
 }
 
 void bgm_stop(void) {
@@ -44,13 +50,13 @@ void bgm_play(const char* name) {
   if (!strcmp(P.name, name)) {
     if (P.fading) { /* asked for again while it fades out: it stays */
       P.fading = false;
-      snd_bgm_volume(1.0f);
+      set_volume(1.0f);
     }
     return;
   }
   P.fading = false;
   P.name[0] = 0;
-  snd_bgm_volume(1.0f);
+  set_volume(1.0f);
   if (!snd_ready()) return;
   char key[BGM_NAME_LEN + 16];
   snprintf(key, sizeof key, "audio/bgm/%s", name);
@@ -100,5 +106,5 @@ void bgm_tick(float dt_ms) {
     stop_player();   /* a track waiting behind this fade (bgm_play_faded) still starts */
     return;
   }
-  snd_bgm_volume(1.0f - P.fade_t / P.fade_ms);
+  set_volume(1.0f - P.fade_t / P.fade_ms);
 }

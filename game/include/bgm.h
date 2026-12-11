@@ -34,6 +34,8 @@ void bgm_tick(float dt_ms);    /* once per frame (ui_tick): runs the fade and a 
  * bgm_play, bgm_stop or fade cancels the wait. */
 void bgm_play_faded(const char* name, float fade_ms, float delay_ms);
 const char* bgm_current(void); /* the track playing ("" = none) */
+/* The Settings' volume changed: puts the music at the fade's share (1 when none) times the new Master x Music volume */
+void bgm_refresh_volume(void);
 /* The pack has the track `name` (audio/bgm/<name>). The project's own tracks (the JoJo themes, "custom/<id>") come from the builder's
  * extra-audio folder, which the user fills; a scene asks for one only after this says yes, and otherwise plays what it always did. */
 bool bgm_has(const char* name);

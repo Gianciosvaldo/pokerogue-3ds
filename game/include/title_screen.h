@@ -9,7 +9,9 @@
  * with Save and Quit so far), plus the session-only "Football Playoff" mode (football_screen.h). A custom run (custom_run.h) is started from New Game's run settings (run_settings.h) and loaded from Load
  * Game, where it is labelled Custom.
  *
- * Not on it, on purpose: Daily Run and Settings (no such screens yet), the player count and the account line (the
+ * "Settings" (settings_screen.h: the options of upstream's menu that the port obeys) comes after the Pokedex.
+ *
+ * Not on it, on purpose: Daily Run (it is a New Game's Mode row value), the player count and the account line (the
  * game is fully offline), the splash message and the version text.
  */
 #ifndef GM_TITLE_SCREEN_H
@@ -21,7 +23,7 @@
 extern "C" {
 #endif
 
-typedef enum { TITLE_CONTINUE, TITLE_NEW_GAME, TITLE_LOAD_GAME, TITLE_HISTORY, TITLE_RADAR, TITLE_CAPSULE, TITLE_FOOTBALL, TITLE_ACHIEVEMENTS, TITLE_STATS, TITLE_EGGLIST, TITLE_POKEDEX } title_choice;
+typedef enum { TITLE_CONTINUE, TITLE_NEW_GAME, TITLE_LOAD_GAME, TITLE_HISTORY, TITLE_RADAR, TITLE_CAPSULE, TITLE_FOOTBALL, TITLE_ACHIEVEMENTS, TITLE_STATS, TITLE_EGGLIST, TITLE_POKEDEX, TITLE_SETTINGS } title_choice;
 
 typedef struct {
   bool can_continue;   /* shows the Continue entry */
