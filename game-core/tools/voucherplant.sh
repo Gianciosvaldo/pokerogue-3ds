@@ -1,5 +1,5 @@
 #!/bin/sh
-# The vouchers list: show tests/vouchers_test.c can fail. Each plant changes one line of a copy of gen/out/gc_vouchers.c or src/gc_vouchers.c, compiles it,
+# The vouchers list: show tests/vouchers_test.c can fail. Each plant changes one line of a copy of gen/out/gc_vouchers.c or src/gc_voucher_query.c, compiles it,
 # links it ahead of the library (build/libgc.a, built by `make vouchers-host-test`) and runs the test; every copy must fail (a non-zero exit).
 # Usage: tools/voucherplant.sh   (from any folder; build first with `make -C game-core vouchers-host-test`)
 set -e
@@ -15,7 +15,7 @@ rm -rf "$WORK"; mkdir -p "$WORK"
 plant() {
   NAME=$1; EXPR=$2; FILE=$3
   cp "$HERE/gen/out/gc_vouchers.c" "$WORK/gc_vouchers_data.c"
-  cp "$HERE/src/gc_vouchers.c" "$WORK/gc_vouchers_logic.c"
+  cp "$HERE/src/gc_voucher_query.c" "$WORK/gc_vouchers_logic.c"
   case "$FILE" in gen/*) T=$WORK/gc_vouchers_data.c;; *) T=$WORK/gc_vouchers_logic.c;; esac
   sed -i "$EXPR" "$T"
   n=$(diff "$HERE/$FILE" "$T" | grep -c '^>' || true)
@@ -30,7 +30,7 @@ plant() {
   [ "$st" != 0 ] || fails=$((fails + 1))
 }
 D=gen/out/gc_vouchers.c
-L=src/gc_vouchers.c
+L=src/gc_voucher_query.c
 plant count-dropped-one           's/^const int gc_voucher_def_count = 153;/const int gc_voucher_def_count = 152;/' $D
 plant count-one-more              's/^const int gc_voucher_def_count = 153;/const int gc_voucher_def_count = 154;/' $D
 plant classic-not-golden          's/{"CLASSIC_VICTORY", -1, 3,/{"CLASSIC_VICTORY", -1, 2,/' $D
