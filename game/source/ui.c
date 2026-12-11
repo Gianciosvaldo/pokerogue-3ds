@@ -7,6 +7,7 @@
 
 #include "achv_toast.h"
 #include "bgm.h"
+#include "bgm_bar.h"
 #include "screen_clip.h"
 #include "snd.h"
 #include "tween.h"
@@ -410,6 +411,7 @@ bool ui_tick(void) {
   for (int i = from; i < g_depth; i++)
     if (g_stack[i]->update) g_stack[i]->update(g_stack[i], dt);
   atoast_update(dt); /* the achievement bar (upstream's ui.achvBar) is the UI's, not a screen's */
+  bgmbar_update(dt); /* and so is the "Music:" bar (ui.bgmBar) */
   bgm_tick(real_dt); /* music plays at its own pace (upstream scales only its fades) */
   snd_update();
 
@@ -425,13 +427,14 @@ bool ui_tick(void) {
       int a = (int)(g_fade.alpha * 255 + 0.5f);
       rr_rect(0, 0, 400, 240, RR_RGBA(0, 0, 0, a > 255 ? 255 : a));
     }
-    if (atoast_active()) {
+    if (atoast_active() || bgmbar_active()) {
       /* whatever state the last screen left (a tint, a zoom, a scissor), the bar is drawn plain */
       rr_set_blend(RR_BLEND_NORMAL);
       rr_set_grey(0);
       rr_set_tone(0, 0, 0);
       rr_set_zoom(1, 0, 0);
       clip_off();
+      bgmbar_draw();
       atoast_draw(); /* over the screens and over the fade, as the bars were over the scene */
     }
   }

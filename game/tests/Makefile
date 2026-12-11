@@ -942,3 +942,13 @@ ifneq ($(PXS_OUT),build/pokedex_screen_test)
 $(PXS_OUT): pokedex_screen_test.c $(PXS_SCREEN) $(PXS_MENU) ../source/pokedex_model.c build/ptx_core.a
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined pokedex_screen_test.c $(PXS_SCREEN) $(PXS_MENU) ../source/pokedex_model.c build/ptx_core.a -lm -o $@
 endif
+
+# the "Music: <track>" bar (source/bgm_bar.c, upstream's BgmBar) over a fake locale, music player and drawing layer, and upstream's own string functions' output
+# (fixtures/bgm-bar-reference.txt, from tools/bgm-bar-reference.mjs); make bgm_bar_test && build/bgm_bar_test
+BGMBAR_SRC ?= ../source/bgm_bar.c
+BGMBAR_OUT ?= build/bgm_bar_test
+$(BGMBAR_OUT): bgm_bar_test.c $(BGMBAR_SRC)
+	@mkdir -p $(dir $@)
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined bgm_bar_test.c $(BGMBAR_SRC) -lm -o $@
+bgm_bar_test: build/bgm_bar_test
+.PHONY: bgm_bar_test

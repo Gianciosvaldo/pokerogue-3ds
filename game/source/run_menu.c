@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "bgm_bar.h"
 #include "i18n.h"
 #include "ui.h"
 #include "ui_text.h"
@@ -37,6 +38,7 @@ static void close_menu(bool quit) {
   void* arg = M.a.arg;
   M.open = false;
   ui_pop();
+  bgmbar_show(false);   /* MenuUiHandler.clear: the "Music:" bar slides out */
   if (fn) fn(arg);
 }
 
@@ -173,5 +175,6 @@ bool run_menu_open(const runmenu_args* a) {
   msgbox_init(&M.msg, TS_WINDOW, 204, 2);
   ui_play_sound("ui/menu_open");
   ui_push(&g_screen);
+  bgmbar_show(true);   /* the "Music:" bar slides in (upstream's after the first-menu tutorial, which this app has not) */
   return true;
 }

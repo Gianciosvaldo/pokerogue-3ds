@@ -25,7 +25,7 @@ It is never written during an animation: `run_screen.c` waits until the screen i
 if the card refuses. Game over and a win clear the slot, as upstream's `tryClearSession` does.
 
 START opens the **in-run menu** ([`run_menu.c`](source/run_menu.c), upstream's `MenuUiHandler`) on the command menu and on the reward screen,
-over the bottom screen: the option window along the right edge and the message box at the bottom left, as upstream lays them out. It lists
+over the bottom screen: the option window along the right edge and the message box at the bottom left, as upstream lays them out; on the top screen upstream's **"Music: <track>" bar** ([`bgm_bar.c`](source/bgm_bar.c), `BgmBar`) slides in from the left edge while it is open and out when it closes (the track's name from the locale's `bgmName`, or the track in Title Case when the locale has none, as upstream; the project's own tracks, "custom/dio", have no name yet; no "show BGM bar" setting). It lists
 **Save and Quit** only: upstream's other entries (settings, achievements, stats, egg list, Pokedex, manage data, community, log out) have no screen
 here or are online features. Past the battle's first turn it asks the upstream warning ("You will lose any progress since the beginning of the
 battle. Proceed?") and Yes / No first; Yes fades to the title. Upstream's `saveAll(true, true, true, true)` writes the *cached* session and system
