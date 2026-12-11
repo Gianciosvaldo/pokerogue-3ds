@@ -19,6 +19,7 @@
 #include <stdbool.h>
 
 #include "gc/run.h"
+#include "gc/system.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -35,7 +36,13 @@ void ach_on_ball(void);
  * whole run (Lone Hero, Ball-Free). */
 void ach_reset_loaded(void);
 
-/* The id (GC_ACHV_*, an index of gc_achv_defs) of the next achievement unlocked and not yet taken, or -1 when there is none. */
+/* Notes which of upstream's own achievements (gc/up_achv.h) the profile has: ach_on_screen tells, as an unlock, each one it has after this (they have no
+ * reward; game-core sets their flag where upstream's validateAchv is called). Call it when a run starts or is resumed, after ach_reset. The seven the Classic
+ * win tells itself (win_gains.c) are never told here. Without a call the first screen notes them. */
+void ach_watch(const gc_system* sys);
+
+/* The id of the next achievement unlocked and not yet taken, or -1 when there is none: an index of gc_achv_defs (the custom ones, < GC_ACHV_COUNT), or
+ * GC_ACHV_COUNT + the index of an upstream one (gc_up_achv_defs). */
 int ach_take_unlock(void);
 
 /* Forgets the battle being tracked and the queued unlocks (a new run starts or loads). */

@@ -6,8 +6,10 @@
 
 #include "gc/achv.h"
 #include "gc/data.h"
+#include "gc/up_achv.h"
 
-#define QUEUE GC_ACHV_COUNT /* an unlock is told once, so the queue holds at most every achievement of the table */
+/* an unlock is told once, so the queue holds at most every achievement of both tables (the custom ones by their id, upstream's as GC_ACHV_COUNT + its index) */
+#define QUEUE (GC_ACHV_COUNT + GC_UACHV_COUNT)
 
 static struct {
   bool tracking;
@@ -22,6 +24,8 @@ static struct {
   uint32_t darby_seen; /* the profile's D'Arby wins as of the last screen: a change is evaluated at once */
   uint32_t rematch_seen; /* the same for his rematch */
   uint32_t jobin_seen, jobin_punish_seen; /* the same for Jobin's duel and for the fight after he catches the player cheating */
+  bool watching;       /* ach_watch was called: `up_seen` holds the upstream achievements the profile had */
+  uint8_t up_seen[GC_UACHV_COUNT];
   uint16_t q[QUEUE]; /* the ids unlocked and not yet taken */
   int nq, qi;
 } H;
@@ -60,6 +64,34 @@ static int bits(unsigned v)
 
 void ach_on_ball(void) { H.balls++; }
 
+/* upstream's achievements have no reward and no condition kept by the app: game-core sets their flag where upstream's validateAchv is called, so the
+ * toast is told by what changed in the profile since the last screen. The seven that the Classic win already tells (win_gains.c: the victory, the unevolved
+ * one, the ribbons) are only noted. */
+void ach_watch(const gc_system* sys)
+{
+  if (!sys) return;
+  H.watching = true;
+  for (int i = 0; i < GC_UACHV_COUNT; i++) H.up_seen[i] = gc_up_achv_unlocked(sys, i);
+}
+
+static bool watch_upstream(const gc_system* sys)
+{
+  if (!H.watching) {
+    ach_watch(sys); /* no start was told (a test driving screens): what the profile has is not news */
+    return false;
+  }
+  bool fresh = false;
+  for (int i = 0; i < GC_UACHV_COUNT; i++) {
+    const bool now = gc_up_achv_unlocked(sys, i);
+    if (now && !H.up_seen[i] && gc_up_achv_slot(i) > GC_ACHV_100_RIBBONS && H.nq < QUEUE) {
+      H.q[H.nq++] = (uint16_t)(GC_ACHV_COUNT + i);
+      fresh = true;
+    }
+    H.up_seen[i] = now;
+  }
+  return fresh;
+}
+
 void ach_reset_loaded(void)
 {
   ach_reset();
@@ -82,7 +114,7 @@ bool ach_on_screen(const gc_run* run, int kind, int jojo, bool bizarre)
 {
   if (!run || !run->sys) return false;
   gc_system* sys = run->sys;
-  bool changed = false;
+  bool changed = watch_upstream(sys); /* what game-core unlocked since the last screen: told before this screen's own */
   if (kind == GC_SCREEN_COMMAND) {
     for (int i = 0; i < run->n_party && i < 6; i++)
       if (run->party[i].b.on_field && run->party[i].b.hp > 0) H.fielded |= 1u << i;

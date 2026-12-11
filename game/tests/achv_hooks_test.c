@@ -11,6 +11,7 @@
 
 #include "achv_hooks.h"
 #include "gc/achv.h"
+#include "gc/up_achv.h"
 
 static int checks, failed;
 #define CHECK(cond, ...)                                  \
@@ -267,6 +268,84 @@ int main(void)
   CHECK(ach_on_screen(&R, GC_SCREEN_CLEAR, -1, true), "the end of the run reads them too");
   CHECK(gc_achv_unlocked(&S, 73) && gc_achv_unlocked(&S, 77), "Elite Challenger and Champion Slayer");
   CHECK(drain() >= 2, "and both are told");
+
+  /* group F: upstream's own achievements (gc/up_achv.h): game-core sets their flag where upstream validates them, the hook tells what changed in the profile
+   * since the run began (ach_watch) or since the screen before, as GC_ACHV_COUNT + the table's index */
+  gc_system_init_defaults(&S);
+  ach_reset();
+  new_run(5, 'u');
+  ach_watch(&S);
+  CHECK(!ach_on_screen(&R, GC_SCREEN_COMMAND, -1, false) && ach_take_unlock() == -1, "nothing unlocked, nothing told");
+  CHECK(gc_up_achv_unlock(&S, GC_UACHV_SEE_SHINY), "game-core unlocks See Shiny");
+  CHECK(ach_on_screen(&R, GC_SCREEN_COMMAND, -1, false), "the next screen asks for a write");
+  CHECK(ach_take_unlock() == GC_ACHV_COUNT + GC_UACHV_SEE_SHINY, "and queues it as GC_ACHV_COUNT + its index");
+  CHECK(ach_take_unlock() == -1 && !ach_on_screen(&R, GC_SCREEN_REWARD, -1, false) && ach_take_unlock() == -1, "told once");
+  /* two at once come in the table's order, on a screen that is not a command one too */
+  gc_up_achv_unlock(&S, GC_UACHV_MAX_FRIENDSHIP);
+  gc_up_achv_unlock(&S, GC_UACHV_HIDDEN_ABILITY);
+  CHECK(ach_on_screen(&R, GC_SCREEN_REWARD, -1, false), "a reward screen tells them");
+  CHECK(ach_take_unlock() == GC_ACHV_COUNT + GC_UACHV_MAX_FRIENDSHIP && ach_take_unlock() == GC_ACHV_COUNT + GC_UACHV_HIDDEN_ABILITY && ach_take_unlock() == -1,
+        "both, in the table's order");
+  /* the seven the Classic win tells itself (win_gains.c) are never told here, and do not hide the others */
+  gc_up_achv_unlock(&S, GC_UACHV_CLASSIC_VICTORY);
+  gc_up_achv_unlock(&S, GC_UACHV_UNEVOLVED_CLASSIC_VICTORY);
+  for (int r = GC_UACHV_10_RIBBONS; r <= GC_UACHV_100_RIBBONS; r++) gc_up_achv_unlock(&S, r);
+  CHECK(!ach_on_screen(&R, GC_SCREEN_REWARD, -1, false) && ach_take_unlock() == -1, "the victory, the unevolved one and the ribbons are not told by the hook");
+  gc_up_achv_unlock(&S, GC_UACHV_10K_MONEY);
+  CHECK(ach_on_screen(&R, GC_SCREEN_REWARD, -1, false) && ach_take_unlock() == GC_ACHV_COUNT + GC_UACHV_10K_MONEY && ach_take_unlock() == -1, "a money one beside them is");
+  /* what the profile had before the watch began is not news, and a run begun without one notes it on its first screen */
+  gc_system_init_defaults(&S);
+  gc_up_achv_unlock(&S, GC_UACHV_MEGA_EVOLVE);
+  ach_reset();
+  new_run(5, 'v');
+  ach_watch(&S);
+  CHECK(!ach_on_screen(&R, GC_SCREEN_COMMAND, -1, false) && ach_take_unlock() == -1, "an achievement from before the run is not told");
+  gc_up_achv_unlock(&S, GC_UACHV_GIGANTAMAX);
+  ach_reset();            /* a new run: the watch is forgotten, the first screen only notes */
+  CHECK(!ach_on_screen(&R, GC_SCREEN_COMMAND, -1, false) && ach_take_unlock() == -1, "without a watch the first screen notes the profile, tells nothing");
+  gc_up_achv_unlock(&S, GC_UACHV_TERASTALLIZE);
+  CHECK(ach_on_screen(&R, GC_SCREEN_COMMAND, -1, false) && ach_take_unlock() == GC_ACHV_COUNT + GC_UACHV_TERASTALLIZE && ach_take_unlock() == -1, "and the next one is told");
+  ach_reset_loaded();     /* a resumed run: the same */
+  ach_watch(&S);
+  gc_up_achv_unlock(&S, GC_UACHV_STELLAR_TERASTALLIZE);
+  CHECK(ach_on_screen(&R, GC_SCREEN_COMMAND, -1, false) && ach_take_unlock() == GC_ACHV_COUNT + GC_UACHV_STELLAR_TERASTALLIZE, "a resumed run tells too");
+  drain();
+  CHECK(ach_on_screen(&R, GC_SCREEN_COMMAND, -1, false) == false, "nothing left");
+  ach_watch(NULL);        /* no profile: ignored */
+  /* every one of them at once: the queue holds all (the seven are not among them), custom unlocks included */
+  gc_system_init_defaults(&S);
+  ach_reset();
+  new_run(5, 'w');
+  ach_watch(&S);
+  int expect = 0;
+  for (int i = 0; i < GC_UACHV_COUNT; i++) {
+    gc_up_achv_unlock(&S, i);
+    if (gc_up_achv_slot(i) > GC_ACHV_100_RIBBONS) expect++;
+  }
+  CHECK(expect == GC_UACHV_COUNT - 7, "seven of the table are the win's own (%d)", expect);
+  CHECK(ach_on_screen(&R, GC_SCREEN_COMMAND, -1, false), "all at once");
+  int got = 0, last = -1;
+  bool ordered = true, inside = true;
+  for (int id = ach_take_unlock(); id >= 0; id = ach_take_unlock()) {
+    got++;
+    ordered &= id > last;
+    inside &= id >= GC_ACHV_COUNT && id < GC_ACHV_COUNT + GC_UACHV_COUNT;
+    last = id;
+  }
+  CHECK(got == expect && ordered && inside, "every one told once, in order (%d of %d)", got, expect);
+  CHECK(!ach_on_screen(&R, GC_SCREEN_COMMAND, -1, false) && ach_take_unlock() == -1, "and no more");
+  /* a custom unlock and an upstream one on the same screen: both are told */
+  gc_system_init_defaults(&S);
+  ach_reset();
+  new_run(49, 'x');
+  ach_watch(&S);
+  ach_on_screen(&R, GC_SCREEN_COMMAND, -1, false);
+  drain();
+  R.wave = 50;
+  gc_up_achv_unlock(&S, GC_UACHV_250_DMG);
+  CHECK(ach_on_screen(&R, GC_SCREEN_COMMAND, -1, false), "Wave 50 and 250 damage on one screen");
+  const int first = ach_take_unlock(), second = ach_take_unlock();
+  CHECK(first == GC_ACHV_COUNT + GC_UACHV_250_DMG && second == 37 && ach_take_unlock() == -1, "the upstream one first, then the custom one: %d %d", first, second);
 
   printf("achv_hooks_test: %d checks, %d failed\n", checks, failed);
   return failed ? 1 : 0;

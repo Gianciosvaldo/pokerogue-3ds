@@ -6,9 +6,12 @@
 #include <string.h>
 
 #include "cc/jojo.h"
+#include "gc/up_achv.h"
+#include "mui.h"
 #include "ui.h"
 #include "ui_text.h"
 #include "ui_widgets.h"
+#include "up_achv_text.h"
 
 #define ROW_H 26
 #define VISIBLE 7
@@ -27,7 +30,10 @@
 
 static const char* const HINTS[3] = {"B: back", "^/v: choose", "</>: page"};
 
-#define MAX_ROWS (GC_ACHV_COUNT + GC_SECTION_COUNT)
+/* The positions: the custom achievements in game-core's order, then upstream's own (gc_up_achv_defs, in its table's order) as one more section. */
+#define N_POS (GC_ACHV_COUNT + GC_UACHV_COUNT)
+#define UP_SECTION GC_SECTION_COUNT
+#define MAX_ROWS (N_POS + GC_SECTION_COUNT + 1)
 #define MAX_PICS 3 /* the most members of a set shown side by side (The Pillar Men are three) */
 
 /* The list is in gc_achv_order, a title row above the first achievement of each section: `sel` is a position in the order, `scroll` the first row shown,
@@ -38,7 +44,7 @@ static struct {
   bool left;
   int n_rows;
   int16_t row_pos[MAX_ROWS];
-  int16_t pos_row[GC_ACHV_COUNT];
+  int16_t pos_row[N_POS];
   /* the pictures of the selected achievement, when it has any (a character's, or the members of a small set): what is wanted, how long it has been
    * wanted, what is loaded */
   int n_want;
@@ -51,6 +57,10 @@ static struct {
   char shown_key[MAX_PICS][64];
   bool shown_ok[MAX_PICS];
 } A;
+
+static bool is_up(int pos) { return pos >= GC_ACHV_COUNT; }
+static int section_of(int pos) { return is_up(pos) ? UP_SECTION : gc_achv_section(pos); }
+static const char* section_name(int sec) { return sec == UP_SECTION ? "PokeRogue" : gc_achv_section_name(sec); }
 
 /* the file name of the character an achievement is about, in images/trainer/custom/, or NULL: the "Defeat X" and "Flawless X" of a challenger, and D'Arby's
  * and Jobin's own */
@@ -103,9 +113,10 @@ static void add_want(const char* name, bool battle)
 
 static void want_picture(void)
 {
-  const int id = gc_achv_order(A.sel);
   A.n_want = 0;
   A.want_logo = false;
+  if (is_up(A.sel)) return;   /* upstream's own have an icon, no picture */
+  const int id = gc_achv_order(A.sel);
   const uint64_t members = gc_achv_members(id);
   const int logo = achv_set_part(id);
   if (logo) {
@@ -136,7 +147,7 @@ static bool pictures_loaded(void)
 static void select_to(int i)
 {
   if (i < 0) i = 0;
-  if (i >= GC_ACHV_COUNT) i = GC_ACHV_COUNT - 1;
+  if (i >= N_POS) i = N_POS - 1;
   if (i == A.sel) return;
   A.sel = i;
   /* the title above the first achievement of a section comes into view with it */
@@ -165,8 +176,8 @@ static bool as_input(ui_screen* s, ui_button b)
   if (A.left) return true;
   switch (b) {
     /* UP from the first goes round to the last, and DOWN from the last to the first (lorenzo, 2026-11-23) */
-    case BTN_UP: select_to(A.sel == 0 ? GC_ACHV_COUNT - 1 : A.sel - 1); return true;
-    case BTN_DOWN: select_to(A.sel == GC_ACHV_COUNT - 1 ? 0 : A.sel + 1); return true;
+    case BTN_UP: select_to(A.sel == 0 ? N_POS - 1 : A.sel - 1); return true;
+    case BTN_DOWN: select_to(A.sel == N_POS - 1 ? 0 : A.sel + 1); return true;
     case BTN_LEFT: page(-1); return true;
     case BTN_RIGHT: page(1); return true;
     case BTN_CANCEL:
@@ -209,6 +220,7 @@ static void drop_picture(void)
 static void as_update(ui_screen* s, float dt)
 {
   (void)s;
+  mui_tick(dt);   /* the icons of upstream's achievements are the menus layer's: its image clock runs while the screen is up (menus/img_cache.c) */
   if (A.left || !A.n_want || pictures_loaded()) return;
   A.wait += dt;
   if (A.wait < SPRITE_DELAY_MS) return;
@@ -256,6 +268,7 @@ static int unlocked_count(void)
 {
   int c = 0;
   for (int i = 0; i < GC_ACHV_COUNT; i++) c += gc_achv_unlocked(A.args.sys, i);
+  for (int i = 0; i < GC_UACHV_COUNT; i++) c += gc_up_achv_unlocked(A.args.sys, i);
   return c;
 }
 
@@ -292,11 +305,51 @@ static void draw_pictures(void)
   }
 }
 
+/* An upstream achievement's icon (a frame of the "items" atlas, 32 px) at `scale`, as upstream's list draws it (achvs-ui-handler.updateIcons): a locked one is a
+ * black shape, a secret one whose parent is locked too the atlas's "unknown". */
+static void draw_up_icon(int idx, float x, float y, float scale)
+{
+  upachv_text t;
+  if (!upachv_text_of(idx, &t)) return;
+  const bool done = gc_up_achv_unlocked(A.args.sys, idx), hidden = gc_up_achv_hidden(A.args.sys, idx);
+  rr_draw_opts io = RR_DEFAULT_OPTS;
+  io.scale_x = io.scale_y = scale;
+  if (!done && !hidden) io.tint = RR_RGBA(0, 0, 0, 255);
+  mui_image_ex("items", hidden ? "unknown" : t.icon, x, y, &io);
+}
+
+/* The top screen for one of upstream's own: its icon beside the words, in a window of the whole width. As upstream's list shows it: the name is "???" until it is
+ * unlocked, the description empty for a secret one whose parent is locked too, the points as "250pt". */
+static void draw_top_up(void)
+{
+  const int idx = A.sel - GC_ACHV_COUNT;
+  upachv_text t;
+  if (!upachv_text_of(idx, &t)) return;
+  const bool done = gc_up_achv_unlocked(A.args.sys, idx), hidden = gc_up_achv_hidden(A.args.sys, idx);
+  ui_window(TOP_PAD, TOP_PAD, 400 - 2 * TOP_PAD, TOP_H, WIN_NORMAL);
+  const float x = TOP_PAD + 12, icon = 64.0f, w = 400 - 2 * TOP_PAD - 24 - icon - 8;
+  draw_up_icon(idx, 400 - TOP_PAD - 12 - icon, 30, 2.0f);
+  text_opts g = text_defaults();
+  g.color = RR_RGBA(0xa8, 0xa8, 0xa8, 255);
+  text_draw(TS_INSTRUCTIONS_TEXT, x, 18, section_name(UP_SECTION), &g);
+  float y = paragraph(TS_WINDOW, done ? t.title : "???", x, 36, w, 0) + 10;
+  if (!hidden) y = paragraph(TS_INSTRUCTIONS_TEXT, t.desc, x, y, w, 0);
+  y += 14;
+  char pts[24];
+  snprintf(pts, sizeof pts, "%s", t.score + 1);   /* the list's "250pt", not the bar's "+250pt" */
+  y = paragraph(TS_INSTRUCTIONS_TEXT, pts, x, y, w, 0) + 8;
+  paragraph(TS_INSTRUCTIONS_TEXT, done ? "Done" : "Not done yet", x, y, w, done ? GOLD : 0);
+}
+
 /* The top screen is the whole 400 x 240: the selected achievement in full, with the picture of its character beside the words when it has one. */
 static void draw_top(void)
 {
   if (!ui_space(UI_PHYS_TOP)) return;
   rr_rect(0, 0, 400, 240, BG);
+  if (is_up(A.sel)) {
+    draw_top_up();
+    return;
+  }
   const int pos = A.sel, id = gc_achv_order(pos);
   const gc_achv_def* d = &gc_achv_defs[id];
   float tx = TOP_PAD, tw = 400 - 2 * TOP_PAD;
@@ -308,7 +361,7 @@ static void draw_top(void)
   }
   ui_window(tx, TOP_PAD, tw, TOP_H, WIN_NORMAL);
   const float x = tx + 12, w = tw - 24;
-  const char* part = gc_achv_section_name(gc_achv_section(pos));
+  const char* part = section_name(gc_achv_section(pos));
   if (part) {
     text_opts g = text_defaults();
     g.color = RR_RGBA(0xa8, 0xa8, 0xa8, 255);
@@ -331,16 +384,48 @@ static void draw_top(void)
   paragraph(TS_INSTRUCTIONS_TEXT, t, x, y, w, done ? GOLD : 0);
 }
 
+/* a row of upstream's own: its icon (half size, as upstream's list), its name ("???" until it is unlocked), its points, "Done" when it is */
+static void draw_row_up(int pos, float y)
+{
+  const int idx = pos - GC_ACHV_COUNT;
+  upachv_text t;
+  if (!upachv_text_of(idx, &t)) return;
+  const bool sel = pos == A.sel, done = gc_up_achv_unlocked(A.args.sys, idx);
+  if (sel) {
+    rr_rect(4, y - 2, 312, ROW_H - 2, RR_RGBA(255, 255, 255, 30));
+    ui_cursor(11, y + 10);
+  }
+  draw_up_icon(idx, 22, y + 2, 0.5f);
+  text_opts o = text_defaults();
+  if (done) o.color = RR_RGBA(0x90, 0x90, 0x90, 255);
+  text_draw(TS_WINDOW, 44, y - 1, done ? t.title : "???", &o);
+  char pts[24];
+  snprintf(pts, sizeof pts, "%s", t.score + 1);
+  text_opts r = text_defaults();
+  r.color = RR_RGBA(0xa8, 0xa8, 0xa8, 255);
+  text_draw(TS_INSTRUCTIONS_TEXT, 44, y + 11, pts, &r);
+  if (done) {
+    text_opts e = text_defaults();
+    e.origin_x = 1.0f;
+    e.color = GOLD;
+    text_draw(TS_WINDOW, 308, y + 4, "Done", &e);
+  }
+}
+
 static void draw_row(int row, float y)
 {
   if (A.row_pos[row] < 0) { /* a section's title */
     rr_rect(4, y - 2, 312, ROW_H - 2, TITLE_BAND);
     text_opts g = text_defaults();
     g.color = GOLD;
-    text_draw(TS_WINDOW, 12, y + 5, gc_achv_section_name(-1 - A.row_pos[row]), &g);
+    text_draw(TS_WINDOW, 12, y + 5, section_name(-1 - A.row_pos[row]), &g);
     return;
   }
   const int pos = A.row_pos[row];
+  if (is_up(pos)) {
+    draw_row_up(pos, y);
+    return;
+  }
   const int id = gc_achv_order(pos);
   const bool sel = pos == A.sel, done = gc_achv_unlocked(A.args.sys, id);
   if (sel) {
@@ -368,7 +453,7 @@ static void draw_bottom(void)
   char t[64];
   ui_window(1, 1, 318, 24, WIN_NORMAL);
   text_draw(TS_WINDOW, 10, 5, "Achievements", NULL);
-  snprintf(t, sizeof t, "%d/%d", unlocked_count(), GC_ACHV_COUNT);
+  snprintf(t, sizeof t, "%d/%d", unlocked_count(), N_POS);
   text_opts o = text_defaults();
   o.origin_x = 1.0f;
   text_draw(TS_WINDOW, 310, 5, t, &o);
@@ -397,8 +482,8 @@ void achv_screen_open(const achv_args* a)
   A.args = *a;
   /* the rows: a title before the first achievement of each section */
   int last = -1;
-  for (int pos = 0; pos < GC_ACHV_COUNT; pos++) {
-    const int sec = gc_achv_section(pos);
+  for (int pos = 0; pos < N_POS; pos++) {
+    const int sec = section_of(pos);
     if (sec != last && A.n_rows < MAX_ROWS) {
       A.row_pos[A.n_rows++] = (int16_t)(-1 - sec);
       last = sec;

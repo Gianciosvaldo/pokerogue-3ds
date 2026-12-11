@@ -7,6 +7,11 @@
  * in full: its section, name, what it asks for, its reward and its state, and, for an achievement about a character (a "Defeat X", a "Flawless X",
  * D'Arby's or Jobin's), his sprite from the SD card (images/trainer/custom/<id>) beside the words, for the Pillar Men set (gc_achv_members), its three
  * members side by side, and for a Part's set (Phantom Blood .. JoJolion), that Part's logo (images/achv/part<n>). It only reads the profile.
+ *
+ * After the custom ones, as one more section "PokeRogue", come upstream's own 76 (game-core's gc/up_achv.h; no reward, they have points): each row has the icon
+ * (a frame of the "items" atlas at half size, a black shape while locked, "unknown" for a secret one whose parent is locked too), the name ("???" until it is
+ * unlocked), its points ("250pt") and "Done". The top screen shows the icon at double size, the name, what it asks (empty for a secret one still hidden: upstream's
+ * achvs-ui-handler) and its points.
  */
 #ifndef GM_ACHV_SCREEN_H
 #define GM_ACHV_SCREEN_H

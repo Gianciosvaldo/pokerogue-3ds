@@ -6,7 +6,10 @@
  * included) and by taps; UP from the first goes to the last and DOWN from the last to the first, paging stops at the ends; a finished one says "Done", a
  * counting one how far it is, a plain one nothing; the top screen has the highlighted one in full (section, name, what it asks, reward, state) and fills
  * all 400 x 240; an achievement about a character shows his sprite (read only once the selection has rested, one at a time, freed on leaving, D'Arby's
- * and Jobin's battle sprite first; the Pillar Men set shows its three members side by side; a Part's set shows its logo); the screen changes nothing of the profile; B leaves once. Exit 1 on a failed check. */
+ * and Jobin's battle sprite first; the Pillar Men set shows its three members side by side; a Part's set shows its logo); upstream's own 76 follow as one more
+ * section ("PokeRogue"): a row has its icon (a black shape while locked, "unknown" for a hidden secret one), its name ("???" until unlocked) and points, the top screen
+ * its description (empty while hidden) and points, the count of the header includes them; the menus' image clock runs; the screen changes nothing of the profile; B leaves
+ * once. Exit 1 on a failed check. */
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,9 +17,11 @@
 
 #include "achv_screen.h"
 #include "cc/jojo.h"
+#include "gc/up_achv.h"
 #include "ui.h"
 #include "ui_text.h"
 #include "ui_widgets.h"
+#include "up_achv_text.h"
 
 static int checks, failed;
 #define CHECK(cond, ...)                                  \
@@ -40,6 +45,7 @@ typedef struct {
   char text[400];
 } drawn_t;
 #define DRAWN_MAX 512
+#define DRAWN_MAX_ICONS 64
 static drawn_t g_drawn[DRAWN_MAX];
 static int n_drawn, g_which;
 typedef struct { float x, y, w, h; int screen; } rect_t;
@@ -49,6 +55,38 @@ static ui_screen* g_top;
 static int n_select, n_exit;
 
 const rr_draw_opts RR_DEFAULT_OPTS = {0, 0, 1, 1, 0, 0xFFFFFFFFu};
+
+/* the menus layer: what was drawn from the "items" atlas (upstream's achievement icons) and how often its clock ran */
+typedef struct { char key[16], frame[40]; float x, y, scale; rr_color tint; int screen; } icon_t;
+static icon_t g_icons[DRAWN_MAX_ICONS];
+static int n_icons, n_mui_tick;
+bool mui_image_ex(const char* key, const char* frame, float x, float y, const rr_draw_opts* o) {
+  if (n_icons < DRAWN_MAX_ICONS) {
+    icon_t* i = &g_icons[n_icons++];
+    snprintf(i->key, sizeof i->key, "%s", key);
+    snprintf(i->frame, sizeof i->frame, "%s", frame ? frame : "");
+    i->x = x, i->y = y, i->scale = o->scale_x, i->tint = o->tint, i->screen = g_which;
+  }
+  return true;
+}
+void mui_tick(float dt) { (void)dt, n_mui_tick++; }
+/* i18n: the key and the arguments in one string, so a test can tell what the text was made of */
+const char* i18n_t(char* out, int n, const char* key, ...) {
+  int len = snprintf(out, (size_t)n, "%s", key);
+  va_list ap;
+  va_start(ap, key);
+  for (const char* k = va_arg(ap, const char*); k; k = va_arg(ap, const char*)) {
+    const char* v = va_arg(ap, const char*);
+    if (len < n) len += snprintf(out + len, (size_t)(n - len), "|%s=%s", k, v);
+  }
+  va_end(ap);
+  return out;
+}
+const char* i18n_type_name(int type) {
+  static char name[16];
+  snprintf(name, sizeof name, "Type%d", type);
+  return name;
+}
 
 /* the sprites: which keys the SD card has, what was asked of the image layer */
 static char g_exists[8][64];
@@ -141,18 +179,21 @@ float text_draw(text_style st, float x, float y, const char* s, const text_opts*
   }
   return 6.0f * (float)strlen(s);
 }
+static float g_wrap_max;   /* the widest column asked of text_wrap since the last draw */
 void text_wrap(text_style st, const char* s, const text_opts* o, char* out, int n) {
-  (void)st, (void)o;
+  (void)st;
+  if (o && o->wrap_w > g_wrap_max) g_wrap_max = o->wrap_w;
   snprintf(out, (size_t)n, "%s", s);
 }
 
 /* ------------------------------------------------------------------ helpers */
 
-static gc_system S;
+static gc_system S, SU;   /* the profile of the test (nothing unlocked at first) and one with all of upstream's unlocked */
 static void exited(void* arg) { n_exit += *(int*)arg; }
 
 static void draw(int which) {
-  n_drawn = n_rects = n_windows = n_pics = 0;
+  n_drawn = n_rects = n_windows = n_pics = n_icons = 0;
+  g_wrap_max = 0;
   g_which = which;
   g_top->draw(g_top, which ? RR_BOTTOM : RR_TOP);
 }
@@ -176,8 +217,30 @@ static int pos_of_id(int id) {
     if (gc_achv_order(p) == id) return p;
   return -1;
 }
+/* every position of the list: the custom achievements, then upstream's own, whose section is one more */
+#define TOTAL (GC_ACHV_COUNT + GC_UACHV_COUNT)
+static int sec_of(int pos) { return pos < GC_ACHV_COUNT ? gc_achv_section(pos) : GC_SECTION_COUNT; }
 /* the row of a position: a title row comes before the first position of every section, and the sections are all there */
-static int row_of(int pos) { return pos + gc_achv_section(pos) + 1; }
+static int row_of(int pos) { return pos + sec_of(pos) + 1; }
+/* the words of upstream's achievement at a position: its name and what it asks */
+static const char* up_title(int pos) {
+  static upachv_text t[4];
+  static int k;
+  k = (k + 1) & 3;
+  return upachv_text_of(pos - GC_ACHV_COUNT, &t[k]) ? t[k].title : "";
+}
+static const char* up_desc(int pos) {
+  static upachv_text t[4];
+  static int k;
+  k = (k + 1) & 3;
+  return upachv_text_of(pos - GC_ACHV_COUNT, &t[k]) ? t[k].desc : "";
+}
+/* the name of the achievement at any position, as the list shows it once it is unlocked */
+static const char* name_at(int pos) { return pos < GC_ACHV_COUNT ? D(pos)->name : up_title(pos); }
+/* the top screen shows the achievement at `pos` (its name and what it asks) */
+static bool top_shows(int pos) {
+  return pos < GC_ACHV_COUNT ? has_text(0, D(pos)->name) && has_text(0, D(pos)->desc) : has_text(0, up_title(pos)) && has_text(0, up_desc(pos));
+}
 static int cur; /* the selected position, followed by the helpers below */
 static void step_to(int pos) {
   while (cur < pos) press(BTN_DOWN), cur++;
@@ -195,8 +258,11 @@ static const char* key_of(const char* name) {
 
 int main(void) {
   gc_system_init_defaults(&S);
+  gc_system_init_defaults(&SU);
+  for (int i = 0; i < GC_UACHV_COUNT; i++) CHECK(gc_up_achv_unlock(&SU, i), "upstream's achievement %d unlocks in the full profile", i);
   int one = 1;
   const achv_args a = {&S, exited, &one};
+  const achv_args au = {&SU, exited, &one};
   reopen(&a);
   CHECK(g_top != NULL, "the screen is up");
   CHECK(cc_jojo_count >= (unsigned)GC_JOJO_COUNT, "the character table covers every challenger");
@@ -204,8 +270,8 @@ int main(void) {
   /* the first page: a title, Jonathan's two, the next Part's title and its first achievements */
   draw(1);
   char zero_of[16], four_of[16]; /* the total is the table's own: the list grows with each batch of characters */
-  snprintf(zero_of, sizeof zero_of, "0/%d", GC_ACHV_COUNT);
-  snprintf(four_of, sizeof four_of, "4/%d", GC_ACHV_COUNT);
+  snprintf(zero_of, sizeof zero_of, "0/%d", TOTAL);
+  snprintf(four_of, sizeof four_of, "4/%d", TOTAL);
   CHECK(has_text(1, "Achievements") && has_text(1, zero_of), "title and count");
   CHECK(has_text(1, "Part 1: Phantom Blood") && !has_text(1, "Part 2: Battle Tendency"), "Part 1 fills the first page (its title and six of its nine achievements)");
   CHECK(has_text(1, D(0)->name) && has_text(1, D(5)->name), "the first six achievements fill the other six rows");
@@ -229,7 +295,21 @@ int main(void) {
   }
   cur = GC_ACHV_COUNT - 1;
 
+  /* the last custom achievement is followed by upstream's own, in a section of its own */
+  press(BTN_DOWN);
+  cur = GC_ACHV_COUNT;
+  draw(0);
+  CHECK(has_text(0, "PokeRogue") && has_text(0, "???"), "DOWN from the last custom one is upstream's first, locked: its section and \"???\"");
+  draw(1);
+  CHECK(has_text(1, "PokeRogue"), "and the title of its section comes with it");
+  press(BTN_UP);
+  cur = GC_ACHV_COUNT - 1;
+  draw(0);
+  CHECK(has_text(0, D(GC_ACHV_COUNT - 1)->name), "UP goes back to the last custom one");
+
   /* DOWN from the last goes to the first, UP from the first to the last (lorenzo, 2026-11-23) */
+  reopen(&au);
+  step_to(TOTAL - 1);
   int sel = n_select;
   press(BTN_DOWN);
   cur = 0;
@@ -239,60 +319,61 @@ int main(void) {
   draw(1);
   CHECK(has_text(1, "Part 1: Phantom Blood") && has_text(1, D(0)->name), "and the list is at its top, with the first title");
   press(BTN_UP);
-  cur = GC_ACHV_COUNT - 1;
+  cur = TOTAL - 1;
   draw(0);
-  CHECK(has_text(0, D(GC_ACHV_COUNT - 1)->name), "UP from the first is the last");
+  CHECK(has_text(0, up_title(TOTAL - 1)) && has_text(0, "PokeRogue"), "UP from the first is the last (one of upstream's)");
   draw(1);
-  CHECK(has_text(1, D(GC_ACHV_COUNT - 1)->name) && has_text(1, D(GC_ACHV_COUNT - 7)->name), "and the list shows its end (the last rows)");
+  CHECK(has_text(1, up_title(TOTAL - 1)) && has_text(1, up_title(TOTAL - 7)) && has_text(1, "PokeRogue") == false, "and the list shows its end (the last rows)");
   for (int i = 0; i < 3; i++) press(BTN_UP), cur--;
   draw(0);
-  CHECK(has_text(0, D(GC_ACHV_COUNT - 4)->name), "and walks back up from there");
-  for (int i = 0; i < GC_ACHV_COUNT + 40; i++) press(BTN_UP), cur = (cur + GC_ACHV_COUNT - 1) % GC_ACHV_COUNT;
+  CHECK(has_text(0, up_title(TOTAL - 4)), "and walks back up from there");
+  for (int i = 0; i < TOTAL + 40; i++) press(BTN_UP), cur = (cur + TOTAL - 1) % TOTAL;
   draw(0);
-  CHECK(has_text(0, D(cur)->name), "many presses of UP go round and round (at %d)", cur);
+  CHECK(has_text(0, name_at(cur)), "many presses of UP go round and round (at %d)", cur);
 
-  /* paging: seven rows, a title row counts as one and is stepped over; no wrapping at the ends. From every position, against the rule written out here. */
-  for (int p = 0; p < GC_ACHV_COUNT; p++) {
+  /* paging: seven rows, a title row counts as one and is stepped over; no wrapping at the ends. From every position, against the rule written out here
+   * (upstream's own unlocked, so each is told by its name). */
+  for (int p = 0; p < TOTAL; p++) {
     for (int dir = -1; dir <= 1; dir += 2) {
-      reopen(&a);
+      reopen(&au);
       step_to(p);
       press(dir > 0 ? BTN_RIGHT : BTN_LEFT);
       int row = row_of(p) + dir * 7;
-      const int last_row = row_of(GC_ACHV_COUNT - 1);
+      const int last_row = row_of(TOTAL - 1);
       if (row < 0) row = 0;
       if (row > last_row) row = last_row;
       int want = -1;
-      for (int q = 0; q < GC_ACHV_COUNT; q++)
+      for (int q = 0; q < TOTAL; q++)
         if (row_of(q) == row) want = q;
       if (want < 0) { /* a title: going on, the first achievement after it; going back, the last one before it, or the first of the list at the very top */
-        for (int q = 0; q < GC_ACHV_COUNT && want < 0; q++)
+        for (int q = 0; q < TOTAL && want < 0; q++)
           if (dir > 0 ? row_of(q) > row : row_of(q) > row) want = q;
         if (dir < 0) {
           want = -1;
-          for (int q = 0; q < GC_ACHV_COUNT; q++)
+          for (int q = 0; q < TOTAL; q++)
             if (row_of(q) < row) want = q;
           if (want < 0) want = 0;
         }
       }
       int found = -1, n_found = 0;
       draw(0);
-      for (int q = 0; q < GC_ACHV_COUNT; q++)
-        if (has_text(0, D(q)->name) && has_text(0, D(q)->desc)) found = q, n_found++;
+      for (int q = 0; q < TOTAL; q++)
+        if (top_shows(q)) found = q, n_found++;
       CHECK(n_found == 1 && found == want, "%s from position %d (row %d): at %d, expected %d", dir > 0 ? "RIGHT" : "LEFT", p, row_of(p), found, want);
     }
   }
-  reopen(&a);
+  reopen(&au);
   press(BTN_LEFT);
   draw(0);
   CHECK(has_text(0, D(0)->name), "LEFT at the start stays at the first");
-  step_to(GC_ACHV_COUNT - 1);
+  step_to(TOTAL - 1);
   press(BTN_RIGHT);
   draw(0);
-  CHECK(has_text(0, D(GC_ACHV_COUNT - 1)->name), "RIGHT at the end stays at the last");
+  CHECK(has_text(0, up_title(TOTAL - 1)), "RIGHT at the end stays at the last");
   press(BTN_RIGHT);
   press(BTN_RIGHT);
   draw(0);
-  CHECK(has_text(0, D(GC_ACHV_COUNT - 1)->name), "and keeps staying");
+  CHECK(has_text(0, up_title(TOTAL - 1)), "and keeps staying");
 
   /* states: a plain one says nothing on its row, a counting one how far it is, a finished one "Done" */
   reopen(&a);
@@ -404,7 +485,7 @@ int main(void) {
     press(BTN_DOWN);
     update(50);
   }
-  cur = (cur + 40) % GC_ACHV_COUNT;
+  cur = (cur + 40) % TOTAL;
   CHECK(n_has == has0, "a held button reads nothing (%d reads)", n_has - has0);
   /* a wide sprite is not doubled when two of it would not fit; one taller than the window is shrunk */
   step_to(pos_of_id(gc_achv_jojo_id(GC_JOJO_KIRA)));
@@ -674,6 +755,106 @@ int main(void) {
   CHECK(n_has == 0, "a screen that was left reads no sprite");
   press(BTN_DOWN);
   CHECK(n_exit == 1, "B leaves once and the screen is closed to presses after that");
+
+  /* ---- upstream's own achievements: one more section after the custom ones ---- */
+  {
+    static gc_system SP;
+    gc_system_init_defaults(&SP);
+    const achv_args ap = {&SP, exited, &one};
+    const rr_color BLACK = 0x000000FFu, WHITE = 0xFFFFFFFFu;
+    CHECK(GC_UACHV_COUNT == 76 && gc_up_achv_defs[GC_UACHV_10K_MONEY].secret == 0 && gc_up_achv_defs[GC_UACHV_100K_MONEY].secret == 1 &&
+          gc_up_achv_defs[GC_UACHV_100K_MONEY].parent == GC_UACHV_10K_MONEY && gc_up_achv_defs[GC_UACHV_LV_100].secret == 1 && gc_up_achv_defs[GC_UACHV_LV_100].parent < 0,
+          "the table has the secret ones the tests below use");
+    /* the first page of the section, reached from below so its title is the top row: the title, then six rows, each with an icon at half size, "???", its
+     * points; none done */
+    reopen(&ap);
+    press(BTN_UP);
+    cur = TOTAL - 1;
+    step_to(GC_ACHV_COUNT);
+    draw(1);
+    CHECK(text_y(1, "PokeRogue") >= 0 && text_y(1, "250pt") >= 0 && text_y(1, "50pt") >= 0 && text_y(1, "150pt") >= 0, "the section's title and the points of its first rows (250pt, 50pt, 150pt)");
+    CHECK(!has_text(1, "Done") && !has_text(1, "+250pt"), "nothing is done, and the list's points have no plus (the bar's have)");
+    int rows = 0;
+    for (int i = 0; i < n_icons; i++) rows += g_icons[i].screen == 1;
+    CHECK(rows == 6 && n_icons == 6, "six rows, six icons (%d)", n_icons);
+    bool icons_ok = true;
+    for (int i = 0; i < n_icons && i < 6; i++) {
+      upachv_text t;
+      upachv_text_of(i, &t);
+      icons_ok &= !strcmp(g_icons[i].key, "items") && !strcmp(g_icons[i].frame, t.icon) && g_icons[i].scale == 0.5f && g_icons[i].tint == BLACK && g_icons[i].x == 22;
+    }
+    CHECK(icons_ok, "each in the items atlas, at half size, a black shape while locked");
+    int qs = 0;
+    for (int i = 0; i < n_drawn; i++) qs += g_drawn[i].screen == 1 && !strcmp(g_drawn[i].text, "???");
+    CHECK(qs == 6, "and each name is ??? (%d)", qs);
+    draw(0);
+    CHECK(has_text(0, "PokeRogue") && has_text(0, "???") && has_text(0, up_desc(GC_ACHV_COUNT)) && text_y(0, "250pt") >= 0 && text_y(0, "Not done yet") >= 0, "the top screen: section, ???, what it asks, points, not done");
+    CHECK(!has_text(0, up_title(GC_ACHV_COUNT)), "and not its name");
+    CHECK(n_windows == 1 && g_windows[0].x == 8 && g_windows[0].y == 8 && g_windows[0].w == 384 && g_windows[0].h == 224 && n_pics == 0, "one window over the screen, no picture");
+    CHECK(g_wrap_max > 0 && g_wrap_max <= g_icons[0].x - 20 - 4, "the words are wrapped to stay left of the icon (%.0f of %.0f)", g_wrap_max, g_icons[0].x - 24);
+    CHECK(n_icons == 1 && g_icons[0].screen == 0 && g_icons[0].scale == 2.0f && g_icons[0].tint == BLACK && !strcmp(g_icons[0].frame, "classic_ribbon_default") && g_icons[0].x + 64 <= 392 && g_icons[0].y >= 8,
+          "and its icon at double size inside the window, black (%s)", n_icons ? g_icons[0].frame : "none");
+    const int has0 = n_has;
+    n_drops = 0;
+    update(500);
+    CHECK(n_has == has0 && n_drops == 0, "an achievement of upstream's reads no picture");
+    /* a secret one whose parent is locked: the "unknown" icon, untinted, and nothing it asks */
+    step_to(GC_ACHV_COUNT + GC_UACHV_100K_MONEY);
+    draw(0);
+    CHECK(n_icons == 1 && !strcmp(g_icons[0].frame, "unknown") && g_icons[0].tint == WHITE, "a secret one with its parent locked shows the unknown icon, untinted");
+    CHECK(!has_text(0, up_desc(GC_ACHV_COUNT + GC_UACHV_100K_MONEY)) && text_y(0, "???") >= 0 && text_y(0, "25pt") >= 0, "and says nothing of what it asks, but its points");
+    draw(1);
+    bool unknown_row = false;
+    for (int i = 0; i < n_icons; i++) unknown_row |= !strcmp(g_icons[i].frame, "unknown") && g_icons[i].screen == 1 && g_icons[i].scale == 0.5f && g_icons[i].tint == WHITE;
+    CHECK(unknown_row, "its row has the unknown icon too");
+    step_to(GC_ACHV_COUNT + GC_UACHV_LV_100);
+    draw(0);
+    CHECK(!has_text(0, up_desc(GC_ACHV_COUNT + GC_UACHV_LV_100)) && n_icons == 1 && !strcmp(g_icons[0].frame, "unknown"), "a secret one with no parent stays hidden");
+    /* the parent unlocked: what it asks is shown, the icon is its own, still a shape */
+    gc_up_achv_unlock(&SP, GC_UACHV_10K_MONEY);
+    step_to(GC_ACHV_COUNT + GC_UACHV_10K_MONEY);
+    draw(0);
+    CHECK(has_text(0, up_title(GC_ACHV_COUNT + GC_UACHV_10K_MONEY)) && has_text(0, up_desc(GC_ACHV_COUNT + GC_UACHV_10K_MONEY)) && has_text(0, "Done") && !has_text(0, "???"),
+          "an unlocked one: its name, what it asks, Done");
+    CHECK(n_icons == 1 && !strcmp(g_icons[0].frame, "nugget") && g_icons[0].tint == WHITE, "its own icon, in colour (%s)", n_icons ? g_icons[0].frame : "none");
+    step_to(GC_ACHV_COUNT + GC_UACHV_100K_MONEY);
+    draw(0);
+    CHECK(has_text(0, up_desc(GC_ACHV_COUNT + GC_UACHV_100K_MONEY)) && has_text(0, "???") && n_icons == 1 && !strcmp(g_icons[0].frame, "big_nugget") && g_icons[0].tint == BLACK,
+          "the secret one whose parent is unlocked says what it asks and shows its icon as a shape");
+    draw(1);
+    CHECK(has_text(1, up_title(GC_ACHV_COUNT + GC_UACHV_10K_MONEY)) && has_text(1, "Done"), "the unlocked one's row has its name and Done");
+    /* the header counts them with the custom ones */
+    char count[24];
+    snprintf(count, sizeof count, "1/%d", TOTAL);
+    CHECK(has_text(1, count), "the header counts upstream's too (%s)", count);
+    /* a tap on one of upstream's rows points at it; the title row does nothing */
+    reopen(&ap);
+    press(BTN_UP);
+    cur = TOTAL - 1;
+    step_to(GC_ACHV_COUNT);
+    draw(1);
+    sel = n_select;
+    CHECK(!g_top->touch(g_top, 100, 30 + 4 + 5) && n_select == sel, "a tap on the title row does nothing");
+    CHECK(g_top->touch(g_top, 100, 30 + 4 + 3 * 26 + 5) && n_select == sel + 1, "a tap on a row of upstream's points at it");
+    draw(0);
+    CHECK(has_text(0, "75pt") && has_text(0, "???"), "the top screen follows it (the third of the section, 25 Ribbons: 75pt)");
+    /* the menus' image clock runs with the screen */
+    const int ticks = n_mui_tick;
+    update(16);
+    update(16);
+    CHECK(n_mui_tick == ticks + 2, "mui_tick runs on every update (%d)", n_mui_tick - ticks);
+    /* every one of the 76 draws its icon and its points on both screens, whatever its state */
+    for (int i = 0; i < GC_UACHV_COUNT; i++) {
+      reopen(&ap);
+      step_to(GC_ACHV_COUNT + i);
+      draw(0);
+      char pts[16];
+      snprintf(pts, sizeof pts, "%dpt", gc_up_achv_defs[i].score);
+      CHECK(text_y(0, pts) >= 0 && n_icons == 1 && g_icons[0].screen == 0, "achievement %d: its points %s and its icon on the top screen", i, pts);
+      draw(1);
+      CHECK(n_icons >= 1 && has_text(1, "PokeRogue") + 1 >= 1, "achievement %d: icons in the list", i);
+    }
+  }
 
   /* the profile is only read */
   CHECK(!memcmp(&before, &S, sizeof S), "the screen changes nothing of the profile");

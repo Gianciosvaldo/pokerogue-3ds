@@ -48,7 +48,7 @@ save has none). `tools/challengehostplant.sh`: 9 plants, all exit 1.
 ## Gaps (stated, not hidden)
 
 * The ribbon table follows upstream's `awardRibbons` as read, **not** replayed against upstream; the host test pins that reading.
-* `ChallengeAchv` achievements on a challenge win are not ported.
+* (Done since: the `ChallengeAchv` achievements of a won challenge run are `gc_up_achv_challenge_win`, `gc/up_achv.h`, compared with upstream over every challenge value combination by `tools/upachvdiff.sh`.)
 * `checkStarterValidForChallenge`'s soft step (a species' item-triggered form change to a valid form) is not done; no challenge played so far
   looks at the form. The evolution walk of the soft path is only exercisable with Single Type/Generation (later PRs): `softOnly=0` here.
 * Single Generation, Single Type, Inverse, Flip Stat, Passives, Hardcore, Limited Catch/Support and Moveset Randomizer are refused until their PRs.

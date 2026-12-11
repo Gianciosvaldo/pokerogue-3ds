@@ -325,6 +325,11 @@ const char* i18n_t(char* out, int n, const char* key, ...) {
   snprintf(out, (size_t)n, "%s", key);
   return out;
 }
+const char* i18n_type_name(int type) {
+  static char name[32];
+  snprintf(name, sizeof name, "Type_%d", type);
+  return name;
+}
 const char* i18n_resolve(char* out, int n, const char* text) {
   snprintf(out, (size_t)n, "%s", text);
   return out;
