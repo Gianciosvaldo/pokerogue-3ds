@@ -17,7 +17,7 @@
  * (updateModifiers prunes its items), the received one, built from the enemy as it is (Poke Ball randInt(4), unseeded: gc_stub_rand;
  * the traded Pokemon's passive flag), joins the end of the party, the traded Pokemon's held items but form change items and
  * species stat boosters follow it, the dex takes the species (addPokemonDataToDexAndValidateAchievements: IVs and
- * setPokemonCaught without a message; its achievements are not ported) and the encounter leaves with the heal-only shop.
+ * setPokemonCaught without a message; its achievements are gc_up_achv_caught) and the encounter leaves with the heal-only shop.
  *
  * Trade an Item (option 2): any Pokemon holding something transferable. Its tier (withTierFromPool in the player pool; Lucky
  * Egg, Golden Egg and White Herb are not in it) plus one, a guaranteed item of that tier from a fresh pool (never a TM; no

@@ -11,6 +11,7 @@
 #include "ball_menu.h"
 #include "bgm.h"
 #include "gm_enum_names.h"
+#include "gc/achv.h"
 #include "gc/data.h"
 #include "trainer_art.h"
 #include "pr_data.h"
@@ -24,6 +25,8 @@
 #include "events_host.h"
 #include "achv_hooks.h"
 #include "achv_toast.h"
+#include "daily_clears.h"
+#include "up_achv_text.h"
 #include "me_flow.h"
 #include "gm_item_ui.h"
 #include "i18n.h"
@@ -2132,6 +2135,19 @@ static void ask_target(void){
   bv_ask_target(&o,on_target,NULL);
 }
 
+
+/* the bar of an unlock the hooks queued (achv_hooks.h): a custom achievement by its id, one of upstream's as GC_ACHV_COUNT + its index, with its points as upstream's
+ * AchvBar shows them, for the full 10 s (only the custom ones are brisk) */
+static void push_achv_toast(int id) {
+  if (id < GC_ACHV_COUNT) {
+    atoast_push_achv(id);
+    return;
+  }
+  upachv_text t;
+  if (!upachv_text_of(id - GC_ACHV_COUNT, &t)) return;
+  const tv_info info = {t.title, t.desc, t.score, t.icon, t.tier};
+  atoast_push(&info, false);
+}
 static void screen_step(void) {
   refresh_item_bars();
   const gc_screen* s = gc_run_screen(&G.run);
@@ -2149,8 +2165,9 @@ static void screen_step(void) {
    * over the screen, with no text box and no input), and the screen is handled as it was */
   {
     const cc_jojo_char* foe = G.cfg.custom ? cr_jojo_foe(&G.run) : NULL;
+    if (s->kind == GC_SCREEN_CLEAR) dc_won(&G.run);   /* a Daily Run won: its seed is on the list of the ones that count (upstream's offlineNewClear) */
     if (ach_on_screen(&G.run, s->kind, foe ? (int)(foe - cc_jojo_chars) : -1, G.cfg.custom && cr_bizarre()) && G.cfg.save_sys) G.cfg.save_sys();
-    for (int id = ach_take_unlock(); id >= 0; id = ach_take_unlock()) atoast_push_achv(id);
+    for (int id = ach_take_unlock(); id >= 0; id = ach_take_unlock()) push_achv_toast(id);
   }
   if (s->kind == GC_SCREEN_CHECK_SWITCH && G.switch_question[0] && !G.question_last) {
     /* other text (the weather the biome set) came after the question: say it again, so the Yes / No is not under another line */
@@ -2289,6 +2306,8 @@ static bool new_run(bool from_black) {
   eh_install(&G.run);   /* timed events: before the starters, the first wave's shiny roll asks the clock */
   G.run.ask_switch = G.cfg.ask_switch;   /* before the starters: the first wave's start is what asks */
   ach_reset();
+  ach_watch(G.run.sys);   /* upstream's achievements the profile has now: what the run unlocks is told */
+  dc_begin(&G.run);       /* a Daily Run's seed already on the list of the ones won: its win counts for nothing again */
   G.have_defeat = false;
   if (G.cfg.custom) {
     /* the run's identity, its schedule and the hooks, before the starters (the first wave is reported to them) */
@@ -2364,6 +2383,8 @@ rsv_status rs_resume(const rs_config* cfg, char why[RSV_WHY_LEN]) {
   eh_install(&G.run);   /* timed events: game-core does not save the source */
   G.run.ask_switch = cfg->ask_switch;
   ach_reset_loaded();
+  ach_watch(G.run.sys);
+  dc_begin(&G.run);
   /* observation starts here: the battles before the save were not seen (a custom run's save carries the turns it had kept) */
   if (cfg->custom)
     cr_begin_observer();

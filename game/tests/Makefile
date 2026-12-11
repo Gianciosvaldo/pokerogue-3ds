@@ -128,7 +128,7 @@ RW := ../../reward-core
 CCORE := ../../custom-core
 OBS_SRCS := ../source/combat_observer.c ../source/custom_core_build.c
 RUN_CPPFLAGS := $(CPPFLAGS) -I$(CCORE)/include -I../menus -I../gen -I$(GC)/include -I$(GC)/gen/out -I$(RC)/include -I$(RC)/gen/out -I$(RW)/include -I$(RW)/gen/out -I$(APP)/include
-RUN_SRCS := me_fake.c ../source/achv_hooks.c ../source/achv_toast_text.c ../gen/gm_trainer_art.c runtest.c snd_fake.c ../menus/item_ui.c ../gen/gm_item_ui.c ../source/bgm.c ../source/bgm_choose.c ../source/bgm_player.c ../gen/gm_bgm_data.c party_fake.c ../menus/party.c ../menus/menus_names.c ../menus/move_names.c ../menus/menus_data.c ../source/starter_data.c ../source/run_screen.c ../source/events_host.c ../source/battle_event_store.c ../source/battle_events.c ../source/run_saves.c ../source/run_history.c ../source/history_record.c ../source/run_text.c ../source/custom_run.c ../source/custom_store.c ../source/profile_tx.c ../source/system_data.c $(OBS_SRCS) $(APP)/source/save.c ../gen/gm_enum_names.c $(wildcard $(GC)/src/*.c) $(wildcard $(GC)/gen/out/*.c) $(wildcard $(RC)/src/*.c) $(wildcard $(RC)/gen/out/*.c) $(wildcard $(RW)/src/*.c) $(RW)/gen/out/reward_data.c $(wildcard $(BC)/src/*.c $(BC)/gen/out/*.c) $(wildcard $(AI)/src/*.c $(AI)/gen/out/*.c)
+RUN_SRCS := me_fake.c ../source/achv_hooks.c ../source/achv_toast_text.c ../source/up_achv_text.c ../source/daily_clears.c ../gen/gm_trainer_art.c runtest.c snd_fake.c ../menus/item_ui.c ../gen/gm_item_ui.c ../source/bgm.c ../source/bgm_choose.c ../source/bgm_player.c ../gen/gm_bgm_data.c party_fake.c ../menus/party.c ../menus/menus_names.c ../menus/move_names.c ../menus/menus_data.c ../source/starter_data.c ../source/run_screen.c ../source/events_host.c ../source/battle_event_store.c ../source/battle_events.c ../source/run_saves.c ../source/run_history.c ../source/history_record.c ../source/run_text.c ../source/custom_run.c ../source/custom_store.c ../source/profile_tx.c ../source/system_data.c $(OBS_SRCS) $(APP)/source/save.c ../gen/gm_enum_names.c $(wildcard $(GC)/src/*.c) $(wildcard $(GC)/gen/out/*.c) $(wildcard $(RC)/src/*.c) $(wildcard $(RC)/gen/out/*.c) $(wildcard $(RW)/src/*.c) $(RW)/gen/out/reward_data.c $(wildcard $(BC)/src/*.c $(BC)/gen/out/*.c) $(wildcard $(AI)/src/*.c $(AI)/gen/out/*.c)
 build/runtest: $(RUN_SRCS)
 	@mkdir -p build
 	$(CC) $(RUN_CPPFLAGS) -I$(GC)/src $(CFLAGS) $(RUN_SRCS) -Wl,--wrap=gc_ev_battle -Wl,--wrap=gc_ev_battle_chunk -Wl,--wrap=bgm_on_mystery -Wl,--wrap=bgm_on_trainer_defeated -lm -o $@
@@ -321,7 +321,7 @@ radar_test: build/radar_test
 .PHONY: radar_test
 
 # the Achievements list (source/achv_screen.c) over game-core's real achievement table, with a fake drawing layer; make achv_screen_test && build/achv_screen_test
-ACHV_SRCS := achv_screen_test.c ../source/achv_screen.c ../source/custom_core_build.c $(CORE_SRCS)
+ACHV_SRCS := achv_screen_test.c ../source/achv_screen.c ../source/up_achv_text.c ../source/custom_core_build.c $(CORE_SRCS)
 build/achv_screen_test: $(ACHV_SRCS)
 	@mkdir -p build
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(ACHV_SRCS) -lm -o $@
@@ -332,8 +332,8 @@ achv_screen_test: build/achv_screen_test
 ACS_SCREEN ?= ../source/achv_screen.c
 ACS_OUT ?= build/achv_screen_test
 ifneq ($(ACS_OUT),build/achv_screen_test)
-$(ACS_OUT): achv_screen_test.c $(ACS_SCREEN) ../source/custom_core_build.c build/ptx_core.a
-	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined achv_screen_test.c $(ACS_SCREEN) ../source/custom_core_build.c build/ptx_core.a -lm -o $@
+$(ACS_OUT): achv_screen_test.c $(ACS_SCREEN) ../source/up_achv_text.c ../source/custom_core_build.c build/ptx_core.a
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined achv_screen_test.c $(ACS_SCREEN) ../source/up_achv_text.c ../source/custom_core_build.c build/ptx_core.a -lm -o $@
 endif
 
 # a Mystery Encounter's question and picks (source/me_screen.c, source/me_flow.c) over game-core's real option checks and battle-core's formatter, with a fake drawing layer; make me_screen_test && build/me_screen_test
@@ -351,6 +351,14 @@ build/achv_hooks_test: $(HOOK_SRCS)
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(HOOK_SRCS) -lm -o $@
 achv_hooks_test: build/achv_hooks_test
 .PHONY: achv_hooks_test
+# the same test over another copy of the hooks, linked against the prebuilt core library so a planted bug builds in seconds (achv_hooks_plant.sh):
+# make AHK_SRC=<hooks.c> AHK_OUT=<exe> <exe>
+AHK_SRC ?= ../source/achv_hooks.c
+AHK_OUT ?= build/achv_hooks_test
+ifneq ($(AHK_OUT),build/achv_hooks_test)
+$(AHK_OUT): achv_hooks_test.c $(AHK_SRC) build/ptx_core.a
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined achv_hooks_test.c $(AHK_SRC) build/ptx_core.a -lm -o $@
+endif
 
 # the achievement bar (source/achv_toast.c, achv_toast_text.c): its queue and timing, and the words and art of the custom achievements' bars; make achv_toast_test && build/achv_toast_test
 TOAST_SRCS := achv_toast_test.c ../source/achv_toast.c ../source/achv_toast_text.c $(CORE_SRCS)
@@ -408,6 +416,23 @@ build/profile_tx_test: $(PTX_SRCS)
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined $(PTX_SRCS) -lm -o $@
 profile_tx_test: build/profile_tx_test
 .PHONY: profile_tx_test
+
+# the list of Daily Runs won (source/daily_clears.c); make daily_clears_test && build/daily_clears_test
+DCL_OWN := daily_clears_test.c ../source/daily_clears.c $(APP)/source/save.c
+build/daily_clears_test: $(DCL_OWN) build/ptx_core.a
+	@mkdir -p build
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(DCL_OWN) build/ptx_core.a -lm -o $@
+daily_clears_test: build/daily_clears_test
+.PHONY: daily_clears_test
+
+# the words and art of upstream's own achievements (source/up_achv_text.c); make up_achv_text_test && build/up_achv_text_test
+UAT_SRC ?= ../source/up_achv_text.c
+UAT_OUT ?= build/up_achv_text_test
+$(UAT_OUT): up_achv_text_test.c $(UAT_SRC) build/ptx_core.a
+	@mkdir -p $(dir $@)
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined up_achv_text_test.c $(UAT_SRC) build/ptx_core.a -lm -o $@
+up_achv_text_test: build/up_achv_text_test
+.PHONY: up_achv_text_test
 
 # the play-time counter of Game Stats (system_data.c: sysd_play_tick, folded into the profile at sysd_save); make play_time_test && build/play_time_test
 PLAYT_OWN := play_time_test.c ../source/system_data.c $(APP)/source/save.c
