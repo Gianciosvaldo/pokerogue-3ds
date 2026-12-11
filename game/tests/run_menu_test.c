@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "bgm_bar.h"
 #include "i18n.h"
 #include "run_menu.h"
 #include "ui.h"
@@ -210,22 +211,38 @@ void optlist_draw(const optlist* l) {
   for (int i = 0; i < l->n && i < 2; i++) snprintf(g_yn_labels[i], sizeof g_yn_labels[i], "%s", l->labels[i]);
 }
 
+/* the "Music:" bar (bgm_bar.h): how often it was told to slide in and out, and where the menu stood */
+static int n_bar_on, n_bar_off, depth_at_bar_on = -1, depth_at_bar_off = -1;
+void bgmbar_show(bool visible) {
+  if (visible) {
+    n_bar_on++;
+    depth_at_bar_on = g_depth;
+  } else {
+    n_bar_off++;
+    depth_at_bar_off = g_depth;
+  }
+}
+
 /* ------------------------------------------------------------------ helpers */
 
-static int n_quit, n_close, depth_at_quit = -1, depth_at_close = -1;
+static int n_quit, n_close, depth_at_quit = -1, depth_at_close = -1, bar_off_at_quit = -1, bar_off_at_close = -1;
 static void on_quit(void* arg) {
   (void)arg;
   n_quit++;
   depth_at_quit = g_depth;
+  bar_off_at_quit = n_bar_off;
 }
 static void on_close(void* arg) {
   (void)arg;
   n_close++;
   depth_at_close = g_depth;
+  bar_off_at_close = n_bar_off;
 }
 
 static void reset_counts(void) {
   n_push = n_pop = n_select = n_error = n_menu_open_sound = n_quit = n_close = 0;
+  n_bar_on = n_bar_off = 0;
+  depth_at_bar_on = depth_at_bar_off = bar_off_at_quit = bar_off_at_close = -1;
   last_sound[0] = 0;
   g_depth = 0;
 }
@@ -416,6 +433,20 @@ int main(void) {
   type_out();
   CHECK(tap(200, 160), "a tap on Yes (physical y 153..169)");
   CHECK(n_quit == 1 && g_depth == 0 && !run_menu_is_open(), "quits: quit %d depth %d", n_quit, g_depth);
+
+  /* ---- the "Music:" bar (upstream: MenuUiHandler.show's bgmBar.toggleBgmBar(true), clear's toggleBgmBar(false)): in when the menu is up, out however it closes */
+  CHECK(open_menu(1, false), "opens");
+  CHECK(n_bar_on == 1 && n_bar_off == 0 && depth_at_bar_on == 1, "opening slides it in once, with the menu on the stack: on %d off %d depth %d", n_bar_on, n_bar_off, depth_at_bar_on);
+  CHECK(!run_menu_open(&(runmenu_args){.turn = 1}) && n_bar_on == 1, "a refused second open does not touch it");
+  CHECK(!press(BTN_UP) && n_bar_off == 0, "keys the menu leaves alone do not either");
+  CHECK(press(BTN_CANCEL) && n_bar_on == 1 && n_bar_off == 1 && depth_at_bar_off == 0 && bar_off_at_close == 1, "B slides it out, before on_close: off %d, menu depth %d, at close %d", n_bar_off, depth_at_bar_off, bar_off_at_close);
+  CHECK(open_menu(5, false) && n_bar_on == 1, "reopens");
+  CHECK(press(BTN_MENU) && n_bar_off == 1 && bar_off_at_close == 1, "START slides it out");
+  CHECK(open_menu(1, false) && press(BTN_ACTION) && n_quit == 1 && n_bar_off == 1 && bar_off_at_quit == 1, "Save and Quit slides it out, before on_quit: off %d at quit %d", n_bar_off, bar_off_at_quit);
+  CHECK(open_menu(2, false) && press(BTN_ACTION) && n_bar_off == 0, "the warning keeps it in");
+  type_out();
+  CHECK(n_bar_off == 0, "and so does the Yes / No box");
+  CHECK(press(BTN_ACTION) && n_quit == 1 && n_bar_off == 1 && bar_off_at_quit == 1, "Yes slides it out: off %d", n_bar_off);
 
   printf("%d checks, %d failed\n", checks, failed);
   return failed ? 1 : 0;
