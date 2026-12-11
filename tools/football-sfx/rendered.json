@@ -1,8 +1,44 @@
 {
- "inputs_sha256": "6e8605810eba00cbf2b3f5df33ebcb5372fd63608f0e7476ada59c1a7bf292bf",
+ "inputs_sha256": "97d66edc2db34b3d101046db6b24724766cd03da7a52149a1b4dbc52ff58fd51",
  "rate": 32000,
  "makeup_db": 6,
  "sounds": {
+  "crowd_murmur": {
+   "sha256": "fbe09648df848519d3aab84a3d1fd912bc81e75a39e9d34e5dbd56617693a309",
+   "bytes": 388124,
+   "rate": 22050,
+   "seconds": 4.4,
+   "channels": 2,
+   "peak_db": -2.2,
+   "rms_db": -16.6,
+   "bank": true,
+   "loop": true,
+   "lowered_db": 0
+  },
+  "crowd_roar": {
+   "sha256": "e9ac2e0058632ad986a44a2a52ba8de0475dd809f5f1c6084e4e9ed636ab2959",
+   "bytes": 388124,
+   "rate": 22050,
+   "seconds": 4.4,
+   "channels": 2,
+   "peak_db": -1.4,
+   "rms_db": -14,
+   "bank": true,
+   "loop": true,
+   "lowered_db": 0
+  },
+  "crowd_claps": {
+   "sha256": "f8b5f720b3aed6b9f3e94ececa9991871488717ea7b1f2df3add37aa7c991008",
+   "bytes": 264644,
+   "rate": 22050,
+   "seconds": 3,
+   "channels": 2,
+   "peak_db": -2.7,
+   "rms_db": -22,
+   "bank": true,
+   "loop": true,
+   "lowered_db": 0
+  },
   "crowd_cheer": {
    "sha256": "801d97b1c45a5e696e4a6d564c7e5840c3028ad09e0b776c9de6e76eb1fd0e8f",
    "bytes": 114704,

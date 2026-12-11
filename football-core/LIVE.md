@@ -499,15 +499,37 @@ sound and how loud is the choice of whoever wrote the table in `football_sound.c
 sent (listed in the PR). The crowd has no upstream sound to fall back on, so a card built before these files has no crowd; its horn, whistle and aww
 are the old stand-ins.
 
-Not used: his crowd's looping layers (they need a looping effect voice in `snd.c`, which has none: a later change), his chant, the fan whistles, the
+### The crowd bed (looping)
+
+While a match is on, three looping sounds play under everything (his bank's `babble`, `roar` and `claps`, written as `crowd_murmur`, `crowd_roar` and `crowd_claps`:
+stereo, 22.05 kHz, 4.4, 4.4 and 3.0 s, each as his "wide" layer: two copies half a loop apart panned to -0.6 and +0.6, silent at both ends so the loop's wrap has nothing to
+click on). `snd.c` has a looping voice for them now (`snd_loop_start/volume/stop`, DSP channels 16 to 21, the cache keeps a playing loop), and `football_crowd.c`
+is a C port of his `Crowd` class (`tools/football-sfx/recipes/audio-crowd.js`): the excitement `ex` that rises in 0.12 s and falls in 0.7 s toward
+base + drive + a decaying impulse, the three layers' level curves in 1 dB steps and how fast each follows a step, the three breathing waves, the 0.4 s fade-in.
+`tests/crowd_test.c` runs his own class over five scripted scenarios (`tools/football-sfx/crowd-reference.mjs` writes `tests/crowd_reference.txt`, CI regenerates it)
+and the port matches it tick by tick (1,380 ticks, to 2e-6; the layer steps exactly).
+
+**What is mine, not his** (the code that tells his model what happens in the game was not among the files he sent): `football_crowd_situation` (the base: 0.20, +0.05 with the
+ball for the home side, +0.05 on third or fourth down, +0.06 in a fourth quarter within 8 points; the drive, during a play only: +0.12 with the ball in the air, +0.18 inside the
+opponent's 20 or the home side's own, either side's), `football_crowd_hear` (the push each sound gives: 1.2 for the big cheer of a touchdown or a win, 0.7 a turnover won, 0.45 a score,
+0.35 a small cheer, 0.25 an "ooh" or a loose ball, 0.2 a first down or the end of a quarter, 0.15 a score against, 0.4 the final whistle; every other sound none), the pause menu (a third of the level
+instead of his 520 Hz low-pass), a 0.8 s fade-out when the match ends, the breathing waves' fixed starting moments (his are random), and the level: his layer gains x1.48 (as the
+reactions) x `FB_CROWD_HEADROOM` 0.6. Mixed with the real files at a touchdown (horn, big and low cheer, loops at their loudest), 5 s, 200 random alignments: the median peak is 1.08 of full
+scale and 0.004% of the samples go over 1.0, where the horn and the cheers alone are at 0.92 and 0.000%; the DSP has no limiter. **Left out**: his pink-noise bed and brown-noise
+rumble layers, the roar's moving low-pass (the roar loop is as his bank has it), the fan whistles, the chant. **Nothing here has been heard on a console.**
+
+The screen starts the three voices when a match begins (all or none; a pack built before them has no crowd bed), hands them the model's volumes each frame, goes distant under the
+pause menu, fades them out when the match is over and stops them on every way out (leaving, the legacy screen).
+
+Not used: his chant, the fan whistles, the
 referee's whistle at every play (his `whistle` recipe exists; the match has no whistle event), his voices (`hut`, `oof`, `hah`: the players are Pokemon),
 his drums and music (the original soundtrack stays), `step`, `blockThud`, `handoff` and the type `flair` (the match has no event for them yet).
 
 `tests/sound_test.c` (in `make test` and the sanitizer list) checks every change by hand, that sacks, interceptions and
 touchdowns heard over 60 whole games match the engine's own credits, that frames six times as long hear the same sounds, which side a sound
 is told for, that every key of his is a valid WAV in the builder's folder (audible, short, not clipping, 32 kHz, or 22.05 kHz for his crowd) and that the folder holds no
-other file, that the crowd's hush works to the step and the volume and pitch tables hold; `live_screen_test` checks the clicks, the error sound and the snap and kick sounds through the real screen, with a pack that has
-his sounds and one that has not. `python3 tools/football-sfx/check.py --guards` (CI) checks the files against their recipes.
+other file, that the crowd's hush works to the step and the volume and pitch tables hold; `live_screen_test` checks the clicks, the error sound, the snap and kick sounds and the crowd bed (start, volumes, pause, result, every way out, a pack without the beds, no free voice) through the real screen, with a pack that has
+his sounds and one that has not; `tests/crowd_plant.sh` (CI) changes 52 things in the crowd model and the screen, one at a time, and every one must fail a test. `python3 tools/football-sfx/check.py --guards` (CI) checks the files against their recipes.
 
 ## Menus
 

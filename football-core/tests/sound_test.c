@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "football_sound.h"
+#include "football_crowd.h"
 #include <dirent.h>
 #include "football_live_systems.h"
 #include <assert.h>
@@ -42,7 +43,7 @@ static void wav_checked(const char *key,double *seconds,unsigned *peak_out)
 }
 static void own_files(void)
 {
-    const char *seen[FB_SND_COUNT];unsigned distinct=0;
+    const char *seen[FB_SND_COUNT+FB_CROWD_LAYERS];unsigned distinct=0;
     for(unsigned k=1;k<FB_SND_COUNT;++k){
         const char *key=football_sound_key((FootballSound)k),*old=football_sound_fallback_key((FootballSound)k);
         CHECK(key && !is_own(old));
@@ -56,7 +57,15 @@ static void own_files(void)
         double seconds;unsigned peak;wav_checked(key,&seconds,&peak);
         CHECK(seconds>0.05 && seconds<6.0 && peak>=500 && peak<=29000); /* audible, short, not clipping */
     }
-    CHECK(distinct>=28);
+    /* the crowd's three looping beds (football_crowd.c) are used by the stadium, not by an event: each is a file of its own */
+    for(unsigned layer=0;layer<FB_CROWD_LAYERS;++layer){
+        const char *key=football_crowd_key(layer);CHECK(is_own(key));
+        for(unsigned i=0;i<distinct;++i)CHECK(strcmp(seen[i],key));
+        seen[distinct++]=key;
+        double seconds;unsigned peak;wav_checked(key,&seconds,&peak);
+        CHECK(seconds>2.0 && seconds<6.0 && peak>=500 && peak<=29000);
+    }
+    CHECK(distinct>=31);
     unsigned files=0;DIR *d=opendir(PACK_DIR "football");CHECK(d);
     for(struct dirent *e;(e=readdir(d));){size_t l=strlen(e->d_name);if(l>4 && !strcmp(e->d_name+l-4,".wav"))++files;else CHECK(e->d_name[0]=='.');}
     closedir(d);
