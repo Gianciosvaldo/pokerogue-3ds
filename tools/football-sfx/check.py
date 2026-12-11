@@ -7,9 +7,10 @@
 
 Standard library only (render.mjs, which makes the sounds, needs Chromium and ffmpeg and is not run here: its output is reproducible only to
 within 1 LSB, so CI compares what is committed with what was recorded when it was rendered, not with a fresh render):
-  - rendered.json records a hash of the inputs (manifest.mjs, the two recipe files, render.mjs): any edit to them without a new render fails;
+  - rendered.json records a hash of the inputs (manifest.mjs, the three recipe files, render.mjs): any edit to them without a new render fails;
   - the sounds listed in manifest.mjs, in rendered.json and on disk are the same set, and each file's hash is the recorded one;
-  - each file is a 16-bit PCM WAV at 32 kHz, mono or stereo, short, audible and not clipping.
+  - each file is a 16-bit PCM WAV, mono or stereo, at 32 kHz (a recipe) or at its bank sample's own rate (the crowd, recorded in rendered.json),
+    short, audible and not clipping.
 """
 import hashlib
 import json
@@ -22,7 +23,7 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-INPUTS = ["manifest.mjs", "recipes/audio-sfx.js", "recipes/audio-synth.js", "render.mjs"]
+INPUTS = ["manifest.mjs", "recipes/audio-bank.js", "recipes/audio-sfx.js", "recipes/audio-synth.js", "render.mjs"]
 RATE = 32000
 MAX_SECONDS = 6.0
 MIN_PEAK, MAX_PEAK = 500, 29000  # of 32768: -36 dBFS (audible) .. -1 dBFS (no clipping)
@@ -36,18 +37,18 @@ def inputs_hash(root):
     return h.hexdigest()
 
 
-def wav_info(path):
+def wav_info(path, rate=RATE):
     b = open(path, "rb").read()
     if b[:4] != b"RIFF" or b[8:12] != b"WAVE" or b[12:16] != b"fmt " or b[36:40] != b"data":
         raise ValueError("not a plain 44-byte-header WAV")
-    fmt, ch, rate, _, _, bits = struct.unpack_from("<HHIIHH", b, 20)
+    fmt, ch, got, _, _, bits = struct.unpack_from("<HHIIHH", b, 20)
     n = struct.unpack_from("<I", b, 40)[0]
-    if fmt != 1 or bits != 16 or ch not in (1, 2) or rate != RATE:
-        raise ValueError(f"format {fmt}, {bits} bit, {ch} ch, {rate} Hz (want 16-bit PCM, 1 or 2 ch, {RATE} Hz)")
+    if fmt != 1 or bits != 16 or ch not in (1, 2) or got != rate:
+        raise ValueError(f"format {fmt}, {bits} bit, {ch} ch, {got} Hz (want 16-bit PCM, 1 or 2 ch, {rate} Hz)")
     if n != len(b) - 44 or n % (2 * ch):
         raise ValueError("data size does not match the file")
     peak = max((abs(v) for v in struct.unpack_from(f"<{n // 2}h", b, 44)), default=0)
-    return {"seconds": n / (2 * ch) / rate, "peak": peak, "sha256": hashlib.sha256(b).hexdigest()}
+    return {"seconds": n / (2 * ch) / got, "peak": peak, "sha256": hashlib.sha256(b).hexdigest()}
 
 
 def check(root, sounds_dir):
@@ -69,7 +70,7 @@ def check(root, sounds_dir):
             bad.append(f"{name}: only in {', '.join(where)}")
             continue
         try:
-            info = wav_info(os.path.join(sounds_dir, name + ".wav"))
+            info = wav_info(os.path.join(sounds_dir, name + ".wav"), rec["sounds"][name].get("rate", RATE))
         except (ValueError, struct.error) as e:
             bad.append(f"{name}.wav: {e}")
             continue
@@ -85,11 +86,13 @@ def check(root, sounds_dir):
 def guards(root, sounds_dir):
     """Each planted fault must be reported; returns the faults that were NOT caught."""
     missed = []
+    guards.planted = 0
     base = check(root, sounds_dir)
     if base:
         return [f"the real check already fails: {base[0]}"]
 
     def trial(label, plant):
+        guards.planted += 1
         with tempfile.TemporaryDirectory() as t:
             r, s = os.path.join(t, "tool"), os.path.join(t, "sounds")
             shutil.copytree(root, r, ignore=shutil.ignore_patterns("__pycache__"))
@@ -126,15 +129,24 @@ def guards(root, sounds_dir):
         json.dump(rec, open(os.path.join(r, "rendered.json"), "w"))
     trial("a clipping sound", clip)
     trial("a wrong sample rate", lambda r, s: _rate(os.path.join(s, "tackle.wav"), r))
+    trial("the sample bank changed without a new render", lambda r, s: edit(os.path.join(r, "recipes/audio-bank.js"), "g.gain.value = 0.26", "g.gain.value = 0.27"))
+    trial("a crowd sound edited by hand", lambda r, s: _flip(os.path.join(s, "crowd_cheer.wav")))
+    trial("a crowd sound at the wrong rate", lambda r, s: _rate(os.path.join(s, "crowd_cheer.wav"), r, "crowd_cheer"))
     return missed
 
 
-def _rate(path, root):
+def _flip(path):
+    b = bytearray(open(path, "rb").read())
+    b[300] ^= 0x40
+    open(path, "wb").write(bytes(b))
+
+
+def _rate(path, root, name="tackle"):
     b = bytearray(open(path, "rb").read())
     struct.pack_into("<I", b, 24, 44100)
     open(path, "wb").write(bytes(b))
     rec = json.load(open(os.path.join(root, "rendered.json")))
-    rec["sounds"]["tackle"]["sha256"] = hashlib.sha256(bytes(b)).hexdigest()
+    rec["sounds"][name]["sha256"] = hashlib.sha256(bytes(b)).hexdigest()
     json.dump(rec, open(os.path.join(root, "rendered.json"), "w"))
 
 
@@ -153,7 +165,7 @@ def main():
             print("NOT CAUGHT:", m)
         if missed:
             return 1
-        print("football sound check: all 8 planted faults caught")
+        print(f"football sound check: all {guards.planted} planted faults caught")
     return 0
 
 

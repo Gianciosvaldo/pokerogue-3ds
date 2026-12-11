@@ -16,12 +16,15 @@ typedef enum {
     FB_SND_FUMBLE,FB_SND_INTERCEPTION,FB_SND_BLOCKED,FB_SND_MUFF,
     FB_SND_TOUCHDOWN_FOR,FB_SND_TOUCHDOWN_AGAINST,FB_SND_SCORE_FOR,FB_SND_SCORE_AGAINST,FB_SND_NO_GOOD,
     FB_SND_FIRST_DOWN,FB_SND_TURNOVER_GAIN,FB_SND_TURNOVER_LOSS,FB_SND_PERIOD_END,FB_SND_WIN,FB_SND_LOSS,
+    /* The crowd's reactions (his sample bank's cheer, ooh and aww), told on top of the sound of the play that earned them: a small cheer, a big one
+     * with a deeper cheer under it, an "oooh" and an "aww". */
+    FB_SND_CROWD_CHEER,FB_SND_CROWD_CHEER_BIG,FB_SND_CROWD_CHEER_LOW,FB_SND_CROWD_OOH,FB_SND_CROWD_AWW,
     /* The football menus. The watcher never lists these; the screen asks for them by name. */
     FB_SND_UI_MOVE,FB_SND_UI_CHOOSE,FB_SND_UI_BACK,FB_SND_UI_ERROR,FB_SND_UI_LOCK,FB_SND_UI_PAUSE,FB_SND_UI_RESUME,
     FB_SND_COUNT
 } FootballSound;
 /* A frame is at most 100 ms of the match, so a handful of sounds is all it can hold. */
-#define FB_SOUND_MAX 12
+#define FB_SOUND_MAX 16
 typedef struct {
     bool seen;                 /* a first look has been taken (football_sound_reset) */
     bool flying,ended;
@@ -29,6 +32,7 @@ typedef struct {
     uint32_t snaps;
     uint16_t score[2];
     uint8_t fx_kind[FB_FX_COUNT];uint32_t fx_step[FB_FX_COUNT];
+    uint32_t react_at[3]; /* the match step + 1 of the crowd's last cheer, ooh and aww (0: none yet), so one moment is not answered twice */
 } FootballSoundWatch;
 /* Takes the first look without making a sound: call it when a match begins, or when the watcher starts looking at a match already going. */
 void football_sound_reset(FootballSoundWatch *w,const FootballLive *m);
@@ -37,6 +41,11 @@ unsigned football_sound_scan(FootballSoundWatch *w,const FootballLive *m,Footbal
 /* The sound pack's key for a sound, NULL for FB_SND_NONE: lorenzo's own football sound when there is one ("se/football/tackle", rendered from his
  * recipes by tools/football-sfx into sd-builder/extra-audio/se/football/), else upstream's ("se/hit", "ui/select", ...). */
 const char *football_sound_key(FootballSound sound);
+/* How loud and at what pitch the pack's sound is played: a volume (0..1 of the recording, as the 3DS mixes it; the recipes' own levels are in their
+ * files, so 1.0) and a playback rate picked between two bounds by r in [0,1) (the crowd is never the same twice: his bank varies each reaction by a few
+ * percent). Sounds the table does not shape are 1.0 and 1.0. */
+float football_sound_volume(FootballSound sound);
+float football_sound_rate(FootballSound sound,float r);
 /* What to play when the pack has no football sounds (an SD card built before they existed): the upstream sound this one replaced. NULL when
  * the sound has no own file (football_sound_key already is upstream's) or nothing played here before. */
 const char *football_sound_fallback_key(FootballSound sound);

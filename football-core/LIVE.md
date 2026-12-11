@@ -471,7 +471,7 @@ What it hears: the snap of a scrimmage play; the ball leaving a hand (`pb_throw`
 tackle `hit`, sack `hit_strong`, fumble, catch, incomplete, interception, touchdown); and at each new dead ball a field goal, try, two-point
 play or safety (a rising sound when HOME scored, a falling one when AWAY did), a kick that is no good (the error sound), a blocked kick, a muff, a
 fair catch, a first down for HOME, a ball lost on downs or to a fumble (told by who holds it now), the end of a quarter, and the final whistle
-(`achv` for a win, `faint` for a loss; those are the upstream stand-ins, see below). The human is always HOME, so "for" and "against" are told from HOME's side. Menus click on every move
+(his whistle; upstream's `achv` and `faint` on a card without his sounds). The human is always HOME, so "for" and "against" are told from HOME's side. Menus click on every move
 and choice and give the error sound when the game refuses one (a pick that does not fit, no cash, a kick out of range).
 
 ### lorenzo's own football sounds
@@ -487,14 +487,26 @@ loose ball (fumble, muff) `bounce`; juke `juke`; dive `whoosh`; tackle `hit` at 
 `chime`; a good kick `goodDing`; no good `noGood`. The menus: cursor and paging `blip`, a choice `select`, back `back`, a refusal `error`, a
 draft pick `lock`, the pause menu `pauseIn` and `pauseOut`.
 
-Still the old upstream stand-ins, because his sound for them needs his sample bank (whistle, horn, crowd) or his music stings: touchdowns
-(both sides), a score against HOME, turnovers, the end of a quarter, the final whistle. His crowd loops, voices (`hut`, `oof`), `step`, `blockThud`,
-`handoff` and the type `flair` are not used: the match has no event for them yet.
+His stadium and crowd (2026-12-11, from his sample bank, `tools/football-sfx/recipes/audio-bank.js`): a touchdown for HOME is his stadium `horn`, the
+end of a quarter his `quarterHorn`, the end of the game three blasts of his `whistle` (the last long), and the crowd answers with the bank's `cheer`,
+`ooh` and `aww`, played at his react volumes (a small cheer, a big one with a deeper cheer under it, an "oooh", an "aww") and with his few percent of
+pitch variation. A touchdown or a score against HOME, and a ball lost, are the crowd's "aww"; a ball won is its cheer. On top of the plays' own
+sounds the watcher tells the crowd's reaction for: a good kick or a first down for HOME (cheer), a sack by HOME (cheer) or against it (aww), a pass
+of HOME's that fell short (oooh) or one it broke up (cheer), a loose ball or muff (oooh), a kick that is no good (oooh), the whole-team win (big
+cheer) or loss (aww). Like his crowd, a kind that just sounded is quiet for a moment (1.1 s of match time for cheers, 0.8 s for the rest), counted from
+the step the play happened on so the frame length never changes it; a big cheer and the end of the game are always heard. **Which event gets which
+sound and how loud is the choice of whoever wrote the table in `football_sound.c`, not his**: the calls that drive his crowd are not in the files he
+sent (listed in the PR). The crowd has no upstream sound to fall back on, so a card built before these files has no crowd; its horn, whistle and aww
+are the old stand-ins.
+
+Not used: his crowd's looping layers (they need a looping effect voice in `snd.c`, which has none: a later change), his chant, the fan whistles, the
+referee's whistle at every play (his `whistle` recipe exists; the match has no whistle event), his voices (`hut`, `oof`, `hah`: the players are Pokemon),
+his drums and music (the original soundtrack stays), `step`, `blockThud`, `handoff` and the type `flair` (the match has no event for them yet).
 
 `tests/sound_test.c` (in `make test` and the sanitizer list) checks every change by hand, that sacks, interceptions and
 touchdowns heard over 60 whole games match the engine's own credits, that frames six times as long hear the same sounds, which side a sound
-is told for, that every key of his is a valid WAV in the builder's folder (audible, short, not clipping, 32 kHz) and that the folder holds no
-other file; `live_screen_test` checks the clicks, the error sound and the snap and kick sounds through the real screen, with a pack that has
+is told for, that every key of his is a valid WAV in the builder's folder (audible, short, not clipping, 32 kHz, or 22.05 kHz for his crowd) and that the folder holds no
+other file, that the crowd's hush works to the step and the volume and pitch tables hold; `live_screen_test` checks the clicks, the error sound and the snap and kick sounds through the real screen, with a pack that has
 his sounds and one that has not. `python3 tools/football-sfx/check.py --guards` (CI) checks the files against their recipes.
 
 ## Menus

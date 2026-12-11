@@ -1,4 +1,6 @@
 #include "football_screen.h"
+#include "football_live_systems.h"
+#include "football_sound.h"
 #include "football_live_art.h"
 #include "football_menu.h"
 #include "football_shop_render.h"
@@ -31,7 +33,9 @@ void bgm_on_football_match(unsigned seed,unsigned round){assert(seed);++match_mu
 void bgm_on_title(void){++title_music;}
 /* every sound the screen asks for, by key */
 static char sounds[256][40];static unsigned sound_total;
-void ui_play_sound(const char *key){if(key && sound_total<256){snprintf(sounds[sound_total],sizeof sounds[0],"%s",key);++sound_total;}}
+static float sound_volume[256],sound_rate[256];
+void ui_play_sound(const char *key){if(key && sound_total<256){snprintf(sounds[sound_total],sizeof sounds[0],"%s",key);sound_volume[sound_total]=1;sound_rate[sound_total]=1;++sound_total;}}
+void ui_play_sound_ex(const char *key,float volume,float rate){if(key && sound_total<256){snprintf(sounds[sound_total],sizeof sounds[0],"%s",key);sound_volume[sound_total]=volume;sound_rate[sound_total]=rate;++sound_total;}}
 /* The stub pack: built with lorenzo's football sounds (se/football/..) or, like a card built before them, without. */
 static bool pack_has_football;
 float ui_sound_seconds(const char *key){return pack_has_football && key && !strncmp(key,"se/football/",12)?1.0f:0.0f;}
@@ -184,6 +188,24 @@ int main(void)
     assert(career()->live.actors[career()->live.controlled].y<y);circle.dy=0;
     unsigned steps=career()->live.steps;sounds_clear();press(BTN_MENU);tick();assert(career()->live.steps==steps);
     assert(heard("se/football/ui_pause")==1);sounds_clear();answer(0);assert(heard("se/football/ui_resume")==1 && sound_total==1);
+    /* The crowd. A touchdown for the human is his horn and two cheers (a big one and a deeper one under it), each at the volume and pitch the table gives it,
+     * and the same touchdown on a card built before them is the old fanfare alone (the crowd has nothing upstream to fall back on). */
+    for(unsigned pack=0;pack<2;++pack){
+        pack_has_football=pack;FootballLive *lv=&((FootballCareer *)career())->live;
+        sounds_clear();lv->steps+=500;football_live_fx(lv,FB_FX_TOUCHDOWN,1,22,1);tick();
+        assert(heard(SND("se/football/horn","se/level_up_fanfare"))==1 && heard("se/football/crowd_cheer")==2 && sound_total==3);
+        unsigned big=0,low=0;for(unsigned i=0;i<sound_total;++i)if(!strcmp(sounds[i],"se/football/crowd_cheer")){if(sound_volume[i]==football_sound_volume(FB_SND_CROWD_CHEER_BIG))big=i+1;if(sound_volume[i]==football_sound_volume(FB_SND_CROWD_CHEER_LOW))low=i+1;}
+        assert(big && low && big<low); /* the big cheer, then the deeper one */
+        assert(sound_rate[big-1]>=football_sound_rate(FB_SND_CROWD_CHEER_BIG,0) && sound_rate[big-1]<=football_sound_rate(FB_SND_CROWD_CHEER_BIG,1));
+        assert(sound_rate[low-1]>=football_sound_rate(FB_SND_CROWD_CHEER_LOW,0) && sound_rate[low-1]<=football_sound_rate(FB_SND_CROWD_CHEER_LOW,1));
+        assert(sound_rate[low-1]<sound_rate[big-1] || football_sound_rate(FB_SND_CROWD_CHEER_LOW,1)<=football_sound_rate(FB_SND_CROWD_CHEER_BIG,0));
+        assert(sound_volume[low-1]<sound_volume[big-1]);
+        for(unsigned i=0;i<sound_total;++i)if(strstr(sounds[i],"horn") || strstr(sounds[i],"fanfare"))assert(sound_volume[i]==1.0f && sound_rate[i]==1.0f); /* the recipes are played as recorded */
+        /* the pitch wanders: five more touchdowns are not all at one pitch */
+        float lo=9,hi=0;for(unsigned t=0;t<5;++t){sounds_clear();lv->steps+=500;football_live_fx(lv,FB_FX_TOUCHDOWN,1,22,1);tick();for(unsigned i=0;i<sound_total;++i)if(sound_volume[i]==football_sound_volume(FB_SND_CROWD_CHEER_BIG)){if(sound_rate[i]<lo)lo=sound_rate[i];if(sound_rate[i]>hi)hi=sound_rate[i];}}
+        assert(hi>lo);
+    }
+    pack_has_football=true;
     /* Returning mid-play preserves the last safe checkpoint; resume opens a playcall. */
     press(BTN_MENU);answer(4);assert(top==&title && speed==2);
     assert(football_screen_open(&args));game_screen=top;assert(career()->phase==FB_CAREER_MATCH && career()->live.phase==FB_LIVE_CALL);tick();assert(draws>0);
