@@ -45,6 +45,16 @@ bool snd_sfx_play_ex(const char* key, float volume, float rate);
 /* The sound's length in seconds at rate 1 (loads it into the cache), 0 when missing. */
 float snd_sfx_seconds(const char* key);
 
+/* Looping sounds: a bed that plays until stopped (the football crowd). At most SND_LOOPS at a time,
+ * each on its own DSP channels, apart from the 14 one-shot voices and the music. snd_loop_start
+ * returns a handle (0..SND_LOOPS-1) or -1 when the sound is missing or
+ * all are busy; it keeps the sound in the cache until snd_loop_stop. The volume (0..1, times the
+ * sfx volume) can change while it plays. A stopped or invalid handle is ignored. */
+#define SND_LOOPS 3
+int snd_loop_start(const char* key, float volume);
+void snd_loop_volume(int handle, float volume);
+void snd_loop_stop(int handle);
+
 /* Optional per-frame housekeeping (frees finished voices). Music does not depend on it. */
 void snd_update(void);
 

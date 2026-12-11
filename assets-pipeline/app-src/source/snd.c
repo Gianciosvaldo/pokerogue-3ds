@@ -13,6 +13,7 @@
 #define BGM_CH0 0 /* ndsp channels 0,1: music L/R; 2..: sound effects */
 #define SFX_CH0 2
 #define SFX_VOICES 14
+#define LOOP_CH0 (SFX_CH0 + SFX_VOICES) /* ndsp channels 16..21: two per looping sound (ndsp has 24) */
 #define SFX_CACHE 48
 #define SFX_CACHE_BYTES (1024 * 1024)
 
@@ -395,7 +396,88 @@ bool snd_sfx_play_ex(const char* key, float volume, float rate) {
   return true;
 }
 
-void snd_sfx_volume(float v) { g_sfx_vol = v; }
+/* ---- looping sounds (a bed that plays until stopped, e.g. a stadium crowd) ----
+ * Each one holds its cache entry (so the cache never evicts it) and plays it on the ndsp channels
+ * from LOOP_CH0 with the wave buffer's looping flag, so the DSP restarts it at the end by itself.
+ * The volume can change while it plays. A DSP-ADPCM stream keeps its decoder history across the
+ * wrap (the 3DS does not reset it), which leaves at most a tiny step there: the sound's last
+ * sample should be close to its first. */
+typedef struct {
+  ndspWaveBuf wb[2];
+  ndspAdpcmData ctx[2];
+  sfx_entry* src;
+  float vol;
+} loop_voice;
+
+static loop_voice g_loops[SND_LOOPS];
+
+static void loop_mix(int h) {
+  loop_voice* lv = &g_loops[h];
+  if (!lv->src) return;
+  for (int c = 0; c < lv->src->channels; c++) {
+    float mix[12] = {0};
+    if (lv->src->channels == 1)
+      mix[0] = mix[1] = g_sfx_vol * lv->vol;
+    else
+      mix[c] = g_sfx_vol * lv->vol;
+    ndspChnSetMix(LOOP_CH0 + 2 * h + c, mix);
+  }
+}
+
+int snd_loop_start(const char* key, float volume) {
+  if (!g_ready) return -1;
+  int h = -1;
+  for (int i = 0; i < SND_LOOPS; i++)
+    if (!g_loops[i].src) {
+      h = i;
+      break;
+    }
+  if (h < 0) return -1;
+  sfx_entry* e = sfx_get(key);
+  if (!e) return -1;
+  loop_voice* lv = &g_loops[h];
+  memset(lv, 0, sizeof *lv);
+  lv->src = e;
+  lv->vol = volume < 0 ? 0 : volume;
+  e->playing++; /* held: the cache must not evict a sound that is playing */
+  for (int c = 0; c < e->channels; c++) {
+    int ch = LOOP_CH0 + 2 * h + c;
+    ndspChnReset(ch);
+    ndspChnSetInterp(ch, NDSP_INTERP_LINEAR);
+    ndspChnSetRate(ch, (float)e->rate);
+    ndspChnSetFormat(ch, NDSP_FORMAT_MONO_ADPCM);
+    ndspChnSetAdpcmCoefs(ch, (u16*)e->ch[c].coefs);
+    lv->ctx[c].index = e->mem[c * e->per_chan];
+    lv->ctx[c].history0 = lv->ctx[c].history1 = 0;
+    lv->wb[c].data_adpcm = e->mem + c * e->per_chan;
+    lv->wb[c].nsamples = e->samples;
+    lv->wb[c].adpcm_data = &lv->ctx[c];
+    lv->wb[c].looping = true;
+  }
+  loop_mix(h);
+  for (int c = 0; c < e->channels; c++) ndspChnWaveBufAdd(LOOP_CH0 + 2 * h + c, &lv->wb[c]);
+  return h;
+}
+
+void snd_loop_volume(int h, float volume) {
+  if (!g_ready || h < 0 || h >= SND_LOOPS || !g_loops[h].src) return;
+  g_loops[h].vol = volume < 0 ? 0 : volume;
+  loop_mix(h);
+}
+
+void snd_loop_stop(int h) {
+  if (!g_ready || h < 0 || h >= SND_LOOPS || !g_loops[h].src) return;
+  loop_voice* lv = &g_loops[h];
+  for (int c = 0; c < lv->src->channels; c++) ndspChnWaveBufClear(LOOP_CH0 + 2 * h + c);
+  lv->src->playing--;
+  memset(lv, 0, sizeof *lv);
+}
+
+void snd_sfx_volume(float v) {
+  g_sfx_vol = v;
+  if (!g_ready) return;
+  for (int h = 0; h < SND_LOOPS; h++) loop_mix(h);
+}
 
 void snd_update(void) {
   if (g_ready) voices_reap();
@@ -433,10 +515,12 @@ void snd_exit(void) {
   threadFree(g_bgm_thread);
   snd_bgm_stop();
   for (int v = 0; v < SFX_VOICES; v++) ndspChnWaveBufClear(SFX_CH0 + v);
+  for (int c = 0; c < 2 * SND_LOOPS; c++) ndspChnWaveBufClear(LOOP_CH0 + c);
   for (int i = 0; i < SFX_CACHE; i++)
     if (g_cache[i].mem) linearFree(g_cache[i].mem);
   memset(g_cache, 0, sizeof g_cache);
   memset(g_voices, 0, sizeof g_voices);
+  memset(g_loops, 0, sizeof g_loops);
   g_cache_bytes = 0;
   ndspExit();
   g_ready = false;
