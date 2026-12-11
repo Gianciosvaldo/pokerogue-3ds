@@ -41,6 +41,7 @@ static struct {
     uint64_t checkpoint;
     FootballCareerPhase old_phase;
     FootballSoundWatch sound;bool sound_armed; /* the match sounds: armed while a match is being watched */
+    uint32_t audio_rng; /* varies the pitch of the crowd; never the match's own random numbers */
 } L;
 static void achv_toast_step(unsigned ms);
 static unsigned char checkpoint_bytes[FB_CAREER_SAVE_MAX];
@@ -148,8 +149,10 @@ static bool end_checkpoint_saved(void)
 static void sound(FootballSound s)
 {
     const char *key=football_sound_key(s),*old=football_sound_fallback_key(s);
-    if(key && old && ui_sound_seconds(key)<=0)key=old;
-    ui_play_sound(key);
+    if(key && old && ui_sound_seconds(key)<=0){ui_play_sound(old);return;} /* a card built before: the sound it had, as it was */
+    /* The table says how loud (his crowd sits under the effects) and how far the pitch may wander (he never plays one reaction twice the same). */
+    L.audio_rng=L.audio_rng*1664525u+1013904223u;
+    ui_play_sound_ex(key,football_sound_volume(s),football_sound_rate(s,(float)(L.audio_rng>>8)/16777216.0f));
 }
 static void pause_done(int selected,void *arg)
 {

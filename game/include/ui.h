@@ -116,6 +116,7 @@ void ui_timer_cancel(int id);
 void ui_play_select(void); /* upstream ui.playSelect: "ui/select" */
 void ui_play_error(void);  /* "ui/error" */
 void ui_play_sound(const char* key); /* upstream playSound keys, e.g. "se/hit", "ui/menu_open"; NULL = none */
+void ui_play_sound_ex(const char* key, float volume, float rate); /* the same with a volume (0..1, times the sound volume) and a playback rate (1 = as recorded; changes the pitch) */
 float ui_sound_seconds(const char* key); /* that sound's length at rate 1 (loads it), 0 when the pack lacks it or there is no DSP */
 
 /* ---- drawing spaces ----

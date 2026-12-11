@@ -314,6 +314,12 @@ void ui_play_sound(const char* key) {
   snprintf(k, sizeof k, "audio/%s", key);
   snd_sfx_play(k);
 }
+void ui_play_sound_ex(const char* key, float volume, float rate) {
+  if (!key || !snd_ready()) return;
+  char k[96];
+  snprintf(k, sizeof k, "audio/%s", key);
+  snd_sfx_play_ex(k, volume, rate);
+}
 float ui_sound_seconds(const char* key) {
   if (!key || !snd_ready()) return 0;
   char k[96];
