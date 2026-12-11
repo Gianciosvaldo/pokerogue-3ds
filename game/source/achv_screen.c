@@ -12,6 +12,7 @@
 #include "ui_text.h"
 #include "ui_widgets.h"
 #include "up_achv_text.h"
+#include "vouchers_screen.h"
 
 #define ROW_H 26
 #define VISIBLE 7
@@ -28,7 +29,7 @@
 #define PIC_W 176
 #define SPRITE_DELAY_MS 140.0f /* the selection has to rest this long before a picture is read from the SD card */
 
-static const char* const HINTS[3] = {"B: back", "^/v: choose", "</>: page"};
+static const char* const HINTS[4] = {"B: back", "^/v: choose", "</>: page", "A: vouchers"};
 
 /* The positions: the custom achievements in game-core's order, then upstream's own (gc_up_achv_defs, in its table's order) as one more section. */
 #define N_POS (GC_ACHV_COUNT + GC_UACHV_COUNT)
@@ -180,6 +181,12 @@ static bool as_input(ui_screen* s, ui_button b)
     case BTN_DOWN: select_to(A.sel == N_POS - 1 ? 0 : A.sel + 1); return true;
     case BTN_LEFT: page(-1); return true;
     case BTN_RIGHT: page(1); return true;
+    case BTN_ACTION: {   /* upstream's second page of this menu: the Vouchers, a screen on top of the list */
+      ui_play_select();
+      const vouchers_args v = {A.args.sys, NULL, NULL};
+      vouchers_screen_open(&v);
+      return true;
+    }
     case BTN_CANCEL:
       ui_play_select();
       A.left = true;
@@ -193,7 +200,10 @@ static bool as_input(ui_screen* s, ui_button b)
 static bool as_touch(ui_screen* s, float x, float y)
 {
   if (A.left) return true;
-  if (y >= HINT_Y - 8) return hint_at(TS_INSTRUCTIONS_TEXT, HINT_X, HINTS, 3, x) == 0 ? as_input(s, BTN_CANCEL) : false;
+  if (y >= HINT_Y - 8) {
+    const int h = hint_at(TS_INSTRUCTIONS_TEXT, HINT_X, HINTS, 4, x);
+    return h == 0 ? as_input(s, BTN_CANCEL) : h == 3 ? as_input(s, BTN_ACTION) : false;
+  }
   for (int i = 0; i < VISIBLE && A.scroll + i < A.n_rows; i++) {
     const float top = LIST_Y + 4 + i * ROW_H;
     if (x < 4 || x >= 316 || y < top || y >= top + ROW_H) continue;
@@ -459,7 +469,7 @@ static void draw_bottom(void)
   text_draw(TS_WINDOW, 310, 5, t, &o);
   ui_window(1, LIST_Y, 318, VISIBLE * ROW_H + 10, WIN_NORMAL);
   for (int i = 0; i < VISIBLE && A.scroll + i < A.n_rows; i++) draw_row(A.scroll + i, (float)(LIST_Y + 6 + i * ROW_H));
-  for (int i = 0; i < 3; i++) text_draw(TS_INSTRUCTIONS_TEXT, hint_x(TS_INSTRUCTIONS_TEXT, HINT_X, HINTS, i), HINT_Y, HINTS[i], NULL);
+  for (int i = 0; i < 4; i++) text_draw(TS_INSTRUCTIONS_TEXT, hint_x(TS_INSTRUCTIONS_TEXT, HINT_X, HINTS, i), HINT_Y, HINTS[i], NULL);
 }
 
 static void as_draw(ui_screen* s, rr_screen which)

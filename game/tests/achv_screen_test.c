@@ -22,6 +22,7 @@
 #include "ui_text.h"
 #include "ui_widgets.h"
 #include "up_achv_text.h"
+#include "vouchers_screen.h"
 
 static int checks, failed;
 #define CHECK(cond, ...)                                  \
@@ -125,6 +126,11 @@ void img_draw_opts(const char* key, const char* frame, float x, float y, const r
   if (n_pics < 4) g_pics[n_pics] = g_pic;
   n_pics++;
 }
+
+/* the Vouchers page: how it was opened */
+static vouchers_args g_vouch;
+static int n_vouch;
+void vouchers_screen_open(const vouchers_args* a) { g_vouch = *a; n_vouch++; }
 
 void ui_set(ui_screen* s) { g_top = s; }
 void ui_play_select(void) { n_select++; }
@@ -432,7 +438,7 @@ int main(void) {
   CHECK(has_text(0, D(2)->name), "is the third");
   CHECK(!g_top->touch(g_top, 330, 100) && !g_top->touch(g_top, 2, 100), "a tap beside the list is not taken");
   CHECK(!g_top->touch(g_top, 100, 224), "a tap on a hint that is not B does nothing");
-  CHECK(n_exit == 0, "not left yet");
+  CHECK(n_exit == 0 && n_vouch == 0, "not left yet, no Vouchers page");
 
   /* ---- the top screen: all of its 400 x 240 ---- */
   reopen(&a);
@@ -867,6 +873,30 @@ int main(void) {
   CHECK(n_exit == 1, "and only once");
   reopen(&a);
   CHECK(g_top->touch(g_top, 12, 224) && n_exit == 2, "the B hint leaves");
+
+  /* ---- A opens upstream's second page, the Vouchers, over the profile; its hint does the same; neither leaves the list ---- */
+  reopen(&a);
+  n_vouch = 0;
+  n_exit = 0;
+  const int selects_before = n_select;
+  press(BTN_ACTION);
+  CHECK(n_vouch == 1 && g_vouch.sys == &S && n_exit == 0 && n_select == selects_before + 1, "A opens the Vouchers (%d)", n_vouch);
+  draw(1);
+  CHECK(has_text(1, "A: vouchers") && has_text(1, "B: back"), "the hints are drawn: B and A");
+  {
+    /* the A hint is the fourth: a tap on it opens the page, the B hint (the first) still leaves */
+    const char* const hs[4] = {"B: back", "^/v: choose", "</>: page", "A: vouchers"};
+    const float x_a = hint_x(TS_INSTRUCTIONS_TEXT, 10, hs, 3) + 2;
+    n_vouch = 0;
+    CHECK(g_top->touch(g_top, x_a, 224) && n_vouch == 1 && n_exit == 0, "a tap on the A hint opens the Vouchers");
+    const float x_mid = hint_x(TS_INSTRUCTIONS_TEXT, 10, hs, 1) + 2;
+    CHECK(!g_top->touch(g_top, x_mid, 224) && n_vouch == 1, "the hints between do nothing");
+  }
+  reopen(&a);
+  n_vouch = 0;
+  press(BTN_CANCEL);
+  press(BTN_ACTION);
+  CHECK(n_vouch == 0, "once left, A does nothing");
 
   printf("achv_screen_test: %d checks, %d failed\n", checks, failed);
   return failed ? 1 : 0;
