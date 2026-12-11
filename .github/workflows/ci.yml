@@ -156,10 +156,14 @@ jobs:
           python3 custom-core/tools/mutations.py -j 2 -k "reject attributed doubles killer"
       - name: Check the football sounds are the ones lorenzo's recipes make (and that the check catches planted faults)
         run: python3 tools/football-sfx/check.py --guards
+      - name: Check the crowd reference is what lorenzo's Crowd class makes
+        run: node tools/football-sfx/crowd-reference.mjs --check
       - name: Run football module tests
         run: make -C football-core test
+      - name: Check the crowd tests catch their planted faults
+        run: football-core/tests/crowd_plant.sh
       - name: Sanitize football match rules and replay tests
-        run: make -C football-core BUILD="$RUNNER_TEMP/football-sanitize" CFLAGS="-O1 -g -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer" rules-test match-test contact-test defense-test pass-test tactics-test live-test career-test shop-evo-test live-screen-test live-systems-test expanded-playbook-test movement-regression-test mega-career-test mega-split-test ai-test run-game-test pass-game-test route-line-test undo-test turnover-test stadium-test defense-goal-line-test defense-squat-test defense-overload-test special-test kickoff-test return-camera-test candy-test voucher-test opponent-test vitamin-test friendship-test pace-test evolve-all-test fx-test live-art-test menu-test menu-abi-test form-item-shop-test sound-test
+        run: make -C football-core BUILD="$RUNNER_TEMP/football-sanitize" CFLAGS="-O1 -g -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer" rules-test match-test contact-test defense-test pass-test tactics-test live-test career-test shop-evo-test live-screen-test live-systems-test expanded-playbook-test movement-regression-test mega-career-test mega-split-test ai-test run-game-test pass-game-test route-line-test undo-test turnover-test stadium-test defense-goal-line-test defense-squat-test defense-overload-test special-test kickoff-test return-camera-test candy-test voucher-test opponent-test vitamin-test friendship-test pace-test evolve-all-test fx-test live-art-test menu-test menu-abi-test form-item-shop-test sound-test crowd-test
       - name: Build encounter and money native comparison runners
         run: make -C game-core build/sync_nature_test build/wide_money_test build/endless_terminal_test build/tm_compat_diff_test build/egg_hatch_diff_test
 
@@ -169,6 +173,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Run game/ host tests
         run: game/tests/run_host_tests.sh
+      - name: Check the sound code's looping-voice test catches its planted faults
+        run: game/tests/snd_loop_plant.sh
       - name: Animation player host test (needs libjansson; every move's animation file loads, not Tackle's)
         run: |
           sd-builder/tests/apt_install.sh libjansson-dev

@@ -4,6 +4,7 @@
 #include "football_live_art.h"
 #include "football_menu.h"
 #include "football_sound.h"
+#include "football_crowd.h"
 #include "football_shop_render.h"
 #include "gm_item_ui.h"
 #include "mui.h"
@@ -42,6 +43,7 @@ static struct {
     FootballCareerPhase old_phase;
     FootballSoundWatch sound;bool sound_armed; /* the match sounds: armed while a match is being watched */
     uint32_t audio_rng; /* varies the pitch of the crowd; never the match's own random numbers */
+    FootballCrowd crowd;int loop[FB_CROWD_LAYERS];float loop_volume[FB_CROWD_LAYERS];bool crowd_on,crowd_tried; /* the stadium's looping beds: the model, the voices it drives and the volume each was last given */
 } L;
 static void achv_toast_step(unsigned ms);
 static unsigned char checkpoint_bytes[FB_CAREER_SAVE_MAX];
@@ -109,9 +111,43 @@ static int load_checkpoint(void)
     bool ok=football_career_load(&L.career,L.scratch,L.args.profile,bytes,size);free(bytes);
     return ok?1:-1;
 }
+/* The stadium's three looping beds play while a match is on (football_crowd.h): the model runs on the screen's own clock and hands each layer's volume to a looping voice.
+ * A pack built before them has none of the three, and then there is no crowd bed (the reactions still play); a bed that cannot start (no free voice) takes the others with it. */
+static void crowd_stop_now(void)
+{
+    if(!L.crowd_on)return;
+    for(unsigned i=0;i<FB_CROWD_LAYERS;++i)if(L.loop[i]>=0)ui_loop_stop(L.loop[i]);
+    L.crowd_on=false;
+}
+static void crowd_begin(void)
+{
+    crowd_stop_now();
+    for(unsigned i=0;i<FB_CROWD_LAYERS;++i)if(ui_sound_seconds(football_crowd_key(i))<=0)return;
+    football_crowd_start(&L.crowd);
+    for(unsigned i=0;i<FB_CROWD_LAYERS;++i){
+        L.loop_volume[i]=0;L.loop[i]=ui_loop_start(football_crowd_key(i),0);
+        if(L.loop[i]<0){for(unsigned j=0;j<i;++j)ui_loop_stop(L.loop[j]);return;}
+    }
+    L.crowd_on=true;
+}
+/* One frame of the beds: dt in milliseconds; paused is the pause menu being up (the stadium goes distant). The match ending, or the screen being left, fades them out. */
+static void crowd_frame(float dt,bool paused)
+{
+    if(!L.crowd_on)return;
+    const FootballCareer *c=&L.career;
+    bool playing=c->phase==FB_CAREER_MATCH && !L.leaving;
+    if(playing)football_crowd_situation(&L.crowd,&c->live);else football_crowd_stop(&L.crowd);
+    football_crowd_muffle(&L.crowd,paused);
+    football_crowd_step(&L.crowd,dt/1000.0);
+    if(football_crowd_done(&L.crowd)){crowd_stop_now();return;}
+    for(unsigned i=0;i<FB_CROWD_LAYERS;++i){ /* a voice's volume is changed when the level has moved a hair, not on every frame */
+        float v=L.crowd.volume[i];
+        if(fabsf(v-L.loop_volume[i])>0.004f || ((v==0)!=(L.loop_volume[i]==0))){ui_loop_volume(L.loop[i],v);L.loop_volume[i]=v;}
+    }
+}
 static void leave(ui_screen *s)
 {
-    (void)s;C3D_FrameSync();football_render_free(&L.renderer);free(L.scratch);L.scratch=NULL;ui_set_game_speed(L.old_speed);
+    (void)s;crowd_stop_now();C3D_FrameSync();football_render_free(&L.renderer);free(L.scratch);L.scratch=NULL;ui_set_game_speed(L.old_speed);
 }
 static void exit_game(void){L.leaving=true;if(L.args.on_exit)L.args.on_exit(L.args.arg);}
 /* Removes the live playoff's checkpoint files; false when one could not be removed. */
@@ -163,6 +199,7 @@ static void pause_done(int selected,void *arg)
         if(football_career_save_ready(&L.career)){if(!save_checkpoint()){L.save_failed=true;return;}}exit_game();
     }
     if(selected==2){football_screen_args args=L.args;/* Old six-player saves are preserved and remain explicitly accessible. */
+        crowd_stop_now();L.crowd_tried=false; /* the beds end with this screen's match; if it is left on the stack, they start again when it is back */
         ui_set_game_speed(L.old_speed);
         if(!football_legacy_screen_open(&args))L.save_failed=true;
         ui_set_game_speed(1);
@@ -368,9 +405,11 @@ static bool touch(ui_screen *s,float x,float y)
 }
 static void update(ui_screen *s,float dt)
 {
-    (void)s;if(ui_top()!=&live_screen || ui_busy() || L.leaving)return;
+    (void)s;
     if(!isfinite(dt) || dt<0)dt=0;
     if(dt>100)dt=100;
+    if(L.leaving){crowd_stop_now();return;}
+    if(ui_top()!=&live_screen || ui_busy()){crowd_frame(dt,ui_top()!=&live_screen);return;} /* the pause menu is up: the match waits, the stadium goes on, distant */
     L.remainder+=dt;unsigned ms=(unsigned)L.remainder;L.remainder-=ms;L.ms+=ms;
     FootballCareer *c=&L.career;
     achv_toast_step(ms);
@@ -400,8 +439,10 @@ static void update(ui_screen *s,float dt)
     if(c->phase==FB_CAREER_MATCH && !L.sound_armed){football_sound_reset(&L.sound,&c->live);L.sound_armed=true;}
     else if(c->phase==FB_CAREER_MATCH || (c->phase==FB_CAREER_RESULT && L.sound_armed)){
         FootballSound heard[FB_SOUND_MAX];unsigned n=football_sound_scan(&L.sound,&c->live,heard);
-        for(unsigned i=0;i<n;++i)sound(heard[i]);
+        for(unsigned i=0;i<n;++i){sound(heard[i]);if(L.crowd_on)football_crowd_hear(&L.crowd,heard[i]);}
     }else L.sound_armed=false;
+    if(c->phase==FB_CAREER_MATCH){if(!L.crowd_on && !L.crowd_tried){L.crowd_tried=true;crowd_begin();}}else L.crowd_tried=false;
+    crowd_frame(dt,false);
     if(c->phase!=L.old_phase){L.cursor=0;L.editing=false;if(c->phase==FB_CAREER_SHOP)shop_assets();
         /* A match plays an upbeat battle track (a new one each round); the title music returns once it is over. */
         if(c->phase==FB_CAREER_MATCH)bgm_on_football_match(c->seed,c->round);else if(L.old_phase==FB_CAREER_MATCH)bgm_on_title();
