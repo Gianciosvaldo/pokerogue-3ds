@@ -1775,7 +1775,11 @@ static bool push_tag(pr_battle *bt, pr_pokemon *p, const pr_battler_tag *t)
  * copy acts the same. */
 void pr_transfer_summon(pr_battle *bt, pr_pokemon *to, const pr_pokemon *from)
 {
-    for (int s = 0; s < 7; s++) to->stat_stages[s] = from->stat_stages[s];   /* setStatStage: already in -6..6 */
+    for (int s = 0; s < 7; s++) {
+        if (to->is_player && from->stat_stages[s] == 6 && bt->achievement_check)   /* validateAchv(TRANSFER_MAX_STAT_STAGE), before the stage is set */
+            bt->achievement_check(bt, PR_ACHV_CHECK_TRANSFER_MAX_STAT_STAGE, bt->achievement_check_ctx);
+        to->stat_stages[s] = from->stat_stages[s];   /* setStatStage: already in -6..6 */
+    }
     for (int i = 0; i < from->n_tags; i++) {
         const pr_battler_tag *t = &from->tags[i];
         bool pass = pr_battler_tags_info[t->type].baton;

@@ -24,9 +24,10 @@
  * luck upgrades) rolled on the offset stream, then the item is lost (updateModifiers), the trader's name comes from the run's
  * RNG (the code after the first await runs outside the offset) and the encounter leaves with a shop of that one item.
  *
- * Not ported: the achievements the dex update validates; a " & " trader name shows its whole entry (the RNG draw that
+ * Not ported: a " & " trader name shows its whole entry (the RNG draw that
  * picks one half is made); the `selected` text of an option, which the app shows. */
 #include "internal.h"
+#include "gc/up_achv.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -388,6 +389,7 @@ static bool do_trade(gc_run *run, int traded_idx, const gc_mon *received, pr_rng
 
     /* addPokemonDataToDexAndValidateAchievements */
     if (run->sys) {
+        gc_up_achv_caught(run->sys, &run->party[slot]);
         gc_system_update_species_dex_ivs(run->sys, gc_species_root_for_starter(nm.b.species), nm.b.ivs);
         gc_system_set_pokemon_caught_ex(run->sys, &run->party[slot], true, false, false, run->run.mode == GAME_MODES_DAILY, NULL);
     }

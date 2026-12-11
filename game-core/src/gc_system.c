@@ -4,6 +4,7 @@
 #include "gc/data.h"
 #include "gc/run.h"
 #include "internal.h"
+#include "gc/up_achv.h"
 #include <stdio.h>
 
 int gc_system_starter_unlock_cost(uint16_t species) {
@@ -259,6 +260,9 @@ void gc_system_update_species_dex_ivs(gc_system *sys, uint16_t species_id, const
         for (int i = 0; i < 6; i++) {
             if (ivs[i] > entry->ivs[i]) entry->ivs[i] = ivs[i];
         }
+        /* dexIvs.every(iv => iv === 31) -> validateAchv(PERFECT_IVS), for each species of the line */
+        if (entry->ivs[0] == 31 && entry->ivs[1] == 31 && entry->ivs[2] == 31 && entry->ivs[3] == 31 && entry->ivs[4] == 31 && entry->ivs[5] == 31)
+            gc_up_achv_unlock(sys, GC_UACHV_PERFECT_IVS);
         int16_t pre = gc_species_prevolution(id);
         if (pre <= 0) break;
         id = (uint16_t)pre;
@@ -422,6 +426,7 @@ void gc_system_add_friendship(gc_system *sys, const gc_run *run, gc_mon *m, int 
     int new_f = (int)m->b.friendship + friendship;
     int final_f = (capped && new_f > 200) ? (m->b.friendship > 200 ? m->b.friendship : 200) : new_f;
     m->b.friendship = (uint8_t)(final_f > 255 ? 255 : final_f);
+    if (sys && m->b.friendship >= 255) gc_up_achv_unlock(sys, GC_UACHV_MAX_FRIENDSHIP);   /* addFriendship: friendship >= 255 -> validateAchv(MAX_FRIENDSHIP) */
 
     if (sys) {
         int mode = run ? run->run.mode : 0;
@@ -490,12 +495,12 @@ void gc_system_add_voucher_count(gc_system *sys, int voucher_type, int count) {
 }
 
 bool gc_system_has_achievement(const gc_system *sys, int achievement_id) {
-    if (!sys || achievement_id < 0 || achievement_id >= 256) return false;
+    if (!sys || achievement_id < 0 || achievement_id >= 512) return false;   /* achievement_flags holds 512: upstream's own sit at 192..271 and ours from id 192 at 272.., past the 256 this once was */
     return sys->achievement_flags[achievement_id] != 0;
 }
 
 bool gc_system_unlock_achievement(gc_system *sys, int achievement_id) {
-    if (!sys || achievement_id < 0 || achievement_id >= 256) return false;
+    if (!sys || achievement_id < 0 || achievement_id >= 512) return false;
     if (sys->achievement_flags[achievement_id]) return false;
     sys->achievement_flags[achievement_id] = 1;
     return true;

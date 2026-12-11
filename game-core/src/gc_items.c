@@ -3,6 +3,7 @@
  * modifier entries (bt->mods) covers the classes battle-core knows, and an item it doesn't know goes in
  * as a plain held item or persistent modifier, which battle-core reports where it would matter. */
 #include "internal.h"
+#include "gc/up_achv.h"
 #include "pr_item_forms.h"
 
 /* Constructor properties survive native ModifierData reconstruction even when
@@ -36,6 +37,7 @@ void gc_item_add(gc_run *run, const char *key, int16_t arg, uint32_t pokemon_id,
         if (!strcmp(it->key, key) && it->arg == arg && it->pokemon_id == pokemon_id && !it->eviolite_base) { it->stack += stack; it->non_transferable |= gc_item_key_locked(key); return; }
     }
     if (run->n_items >= PR_MAX_MODIFIERS) {pr_note_unported(&run->bt,PR_FEAT_ENGINE_LIMIT);return;}
+    gc_up_achv_modifier(run->sys, key);   /* addModifier: validateAchvs(ModifierAchv, modifier) (the Mini Black Hole) */
     gc_item *it = &run->items[run->n_items++];
     it->key = key;
     it->arg = arg;

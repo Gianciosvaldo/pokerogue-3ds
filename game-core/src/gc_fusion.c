@@ -24,6 +24,7 @@
 #include <string.h>
 
 #include "internal.h"
+#include "gc/up_achv.h"
 
 static bool has_status(int status) { return status != STATUS_EFFECT_NONE && status != STATUS_EFFECT_FAINT; }
 
@@ -114,7 +115,8 @@ int gc_fusion_scene_apply(gc_run *run, const gc_offer *o, int primary, int donor
     int n_donor_moves = 0;
     for (int i = 0; i < q->n_moves && i < 4; i++) if (q->moves[i]) donor_moves[n_donor_moves++] = q->moves[i];
 
-    gc_stats_pokemon_fused(run->sys);   /* PlayerPokemon.fuse: gameStats.pokemonFused++ */
+    gc_up_achv_unlock(run->sys, GC_UACHV_SPLICE);   /* PlayerPokemon.fuse: validateAchv(achvs.SPLICE), then gameStats.pokemonFused++ */
+    gc_stats_pokemon_fused(run->sys);
     p->fusion_species = (uint16_t)r->fusion_species;
     p->fusion_form = r->fusion_form;
     p->fusion_gender = r->fusion_gender;

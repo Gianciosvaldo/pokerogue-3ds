@@ -14,6 +14,7 @@
  * What a Daily Run does not do: SelectStarterPhase's work (no starter was picked: no dex entry, candy or Tera type from the dex) and the event dailies
  * (timedEventManager.getEventDailyStartingItems, a custom daily seed's config), which stay unported. */
 #include "internal.h"
+#include "gc/up_achv.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -165,6 +166,14 @@ bool gc_run_start_daily(gc_run *run, const char **why)
 {
     if (!gc_daily_make(run, why)) return false;
     gc_daily_begin(run);
+    return true;
+}
+
+bool gc_daily_finish(gc_run *run, bool victory)
+{
+    if (!run || !run->sys || run->run.mode != GAME_MODES_DAILY || !victory || run->daily_cleared_before) return false;
+    if (run->sys->gstats.daily_run_sessions_won < UINT32_MAX) run->sys->gstats.daily_run_sessions_won++;   /* gameStats.dailyRunSessionsWon++ */
+    gc_up_achv_unlock(run->sys, GC_UACHV_DAILY_VICTORY);                                                      /* validateAchv(DAILY_VICTORY) */
     return true;
 }
 

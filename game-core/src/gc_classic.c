@@ -1,6 +1,7 @@
 /* Bounded pinned GameOverPhase bookkeeping. Legacy per-species storage helper
  * keeps its established contract; this caller increments session totals once. */
 #include "internal.h"
+#include "gc/up_achv.h"
 static bool evolves(int species) {
  for(int i=0;i<gc_species_evo_count;i++)if(gc_species_evos[i].id==species)return gc_species_evos[i].n!=0;
  return false;
@@ -12,8 +13,7 @@ static bool count_root(gc_system *s,int root) {
   s->stats.ribbons_owned++;s->voucher_counts[GC_VOUCHER_PLUS]++;
  }
  s->starters[root].classic_win_count++;
- static const int thresholds[]={10,25,50,75,100};
- for(int i=0;i<5;i++)if(s->stats.ribbons_owned>=(unsigned)thresholds[i])s->achievement_flags[GC_ACHV_10_RIBBONS+i]=1;
+ gc_up_achv_ribbons(s,s->stats.ribbons_owned);   /* incrementRibbonCount: validateAchv(_100_RIBBONS .. _10_RIBBONS) */
  return true;
 }
 bool gc_classic_finish(gc_run *run,bool victory,const char **why) {
@@ -41,6 +41,8 @@ bool gc_classic_finish(gc_run *run,bool victory,const char **why) {
  }
  if(unevolved)next.achievement_flags[GC_ACHV_UNEVOLVED_CLASSIC]=1;
  next.stats.classic_wins++;
+ /* a won Challenge run: globalScene.gameMode.challenges.forEach(c => validateAchvs(ChallengeAchv, c)) */
+ if(run->run.mode==GAME_MODES_CHALLENGE)gc_up_achv_challenge_win(&next,run->challenges.value,NULL);
  for(int k=0;k<run->n_party;k++){
   int species=run->party[run->party_order[k]].b.species;
   int root=gc_species_root_id(species),starter=gc_species_root_for_starter(species);

@@ -1,6 +1,7 @@
 /* Caller lifecycle at upstream 8555c08: evolution items and held form items.
  * Evolution targets preserve primary-first fusion selection; form items use scene selection. */
 #include "internal.h"
+#include "gc/up_achv.h"
 #include "pr_item_forms.h"
 
 int gc_reward_lifecycle_apply(gc_run *run, const gc_offer *o, int party, const char **why)
@@ -127,12 +128,16 @@ void gc_reward_change_form(gc_run *run, int party, int form, int half)
     }
     pr_change_half_form_state(&run->bt, &m->b, half, form);
     if (m->b.ability_lookup_known && !half) m->ability_index = (uint8_t)m->b.ability_index;
-    if (strstr(f->form_key, "mega"))
+    if (strstr(f->form_key, "mega")) {
+        gc_up_achv_unlock(run->sys, GC_UACHV_MEGA_EVOLVE);   /* FormChangePhase: formKey includes "mega" -> validateAchv(MEGA_EVOLVE) */
         gc_ev_msg(run,"battlePokemonForm:megaChange",2,pre_name,gc_m_mon(run,"pokemonName",0,party));
-    else if (strstr(f->form_key, "gigantamax"))
+    } else if (strstr(f->form_key, "gigantamax")) {
+        gc_up_achv_unlock(run->sys, GC_UACHV_GIGANTAMAX);    /* ... "gigantamax" or "eternamax" -> validateAchv(GIGANTAMAX) */
         gc_ev_msg(run,"battlePokemonForm:gigantamaxChange",2,pre_name,gc_m_mon(run,"pokemonName",0,party));
-    else if (strstr(f->form_key, "eternamax"))
+    } else if (strstr(f->form_key, "eternamax")) {
+        gc_up_achv_unlock(run->sys, GC_UACHV_GIGANTAMAX);
         gc_ev_msg(run,"battlePokemonForm:eternamaxChange",2,pre_name,gc_m_mon(run,"pokemonName",0,party));
+    }
     else if (form == 0) gc_ev_msg(run,"battlePokemonForm:revertChange",1,gc_m_mon(run,"pokemonName",0,party));
     else if (m->b.ability == ABILITY_ID_DISGUISE) gc_ev_msg(run,"battlePokemonForm:disguiseChange",0);
     else gc_ev_msg(run,"battlePokemonForm:formChange",1,pre_name);

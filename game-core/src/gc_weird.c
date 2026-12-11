@@ -19,9 +19,10 @@
  *
  * Option 3 (refuse): every level drops by a tenth (rounded up, at least 1), the experience goes back to the level's start, and the heal-only shop follows.
  *
- * Not ported: the achievements the transformation validates (hidden ability, catching a sub-legendary, legendary or mythical); a species whose form changes on learning
+ * Not ported: a species whose form changes on learning
  * a move (Keldeo with Secret Sword) keeps its form instead of changing it in a phase of its own. */
 #include "internal.h"
+#include "gc/up_achv.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -325,6 +326,7 @@ static bool post_process(gc_run *run, const gc_mon *prev, gc_mon *m, bool for_ba
     }
     /* at or below 570, or shiny: unlocked as if caught */
     if (!for_battle && run->sys && (gc_form(p->species, p->form)->base_total <= NON_LEGENDARY_BST || p->shiny)) {
+        gc_up_achv_caught(run->sys, m);   /* validateAchv(HIDDEN_ABILITY, CATCH_SUB_LEGENDARY, CATCH_LEGENDARY, CATCH_MYTHICAL) before the dex */
         gc_system_update_species_dex_ivs(run->sys, gc_species_root_for_starter(p->species), p->ivs);
         is_new_starter = unlocks_new_starter(run, p->species);
         gc_system_set_pokemon_caught_ex(run->sys, m, true, false, false, run->run.mode == GAME_MODES_DAILY, NULL);

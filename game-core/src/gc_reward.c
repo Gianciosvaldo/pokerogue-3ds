@@ -6,6 +6,7 @@
  * rolls on run->run.rng; this file rolls nothing itself. What the player does with an option: the application
  * of healing, revive, PP and PP Up rewards is at the end of this file (Task 60); the rest is gc_stubs.c. */
 #include "internal.h"
+#include "gc/up_achv.h"
 #include "gc/reward.h"
 
 /* ---- the items by key ---- */
@@ -734,6 +735,7 @@ static int apply_money_item(gc_run *run, int item)
         return GC_APPLY_UNHANDLED;
     }
     run->money = balance;
+    gc_up_achv_money(run->sys, run->money);   /* MoneyRewardModifier.apply: addMoney -> validateAchvs(MoneyAchv) */
     for (int k = 0; k < c->n_party; k++) if (result.tracker_stacks[k]) {
         const uint32_t id = run->party[run->party_order[k]].b.id;
         int found = -1;

@@ -3,6 +3,7 @@
  * through run-core. What run-core can't generate yet gets a stand-in that is counted in run->stubs:
  * unsupported fixed classic battles and mystery encounters become counted wild stand-ins. */
 #include "internal.h"
+#include "gc/up_achv.h"
 #include <stdio.h>
 
 /* run-core's trainer entry for a TrainerType (the table skips the unused numbers), NULL = none */
@@ -678,6 +679,7 @@ static void finish_party_ex(gc_run *run, const gc_item *given, int n_given, bool
             gc_system_set_pokemon_seen(run->sys, &run->enemy[i], true, is_trainer);
         }
     }
+    gc_up_achv_encounter(run->sys, run);   /* EncounterPhase: a shiny wild Pokemon in view (SEE_SHINY), a party of six shiny ones (SHINY_PARTY), whatever the encounter does with the stats */
     if (n_given < 0) {
         enemy_items(run);
         if (n_given == GC_ME_RANDOM_ITEMS) {
