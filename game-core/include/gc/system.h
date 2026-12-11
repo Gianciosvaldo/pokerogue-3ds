@@ -230,6 +230,11 @@ void gc_system_update_species_dex_ivs(gc_system *sys, uint16_t species_id, const
  * exact species and every prevolution, without caught counts or candy. */
 void gc_system_unlock_species_nature(gc_system *sys, uint16_t species_id, uint8_t nature);
 bool gc_system_add_starter_candy(gc_system *sys, uint16_t species_id, int32_t count);
+/* Told of every candy gain, as upstream's GameData.addStarterCandy tells the candy bar (candyBar.showStarterSpeciesCandy): the starter, the count it was asked
+ * to add (not the clamped one: the bar shows "+count") and the count it has now. Called after the add, for each add that happened (one at the 9999 cap
+ * adds nothing and tells nothing). One hook for the process, NULL = none (the default: the simulations and the differential tests never set it). */
+typedef void (*gc_candy_hook)(uint16_t species_id, int32_t added, int32_t now);
+void gc_system_set_candy_hook(gc_candy_hook hook);
 void gc_system_add_friendship(gc_system *sys, const gc_run *run, gc_mon *m, int friendship, bool capped);
 /* The starter's candy bar (its friendship toward the species' friendship cap, set by its starter cost): adds points and gives a candy for every full
  * bar, returning how many. gc_system_add_friendship feeds it the Pokemon's gain; the football mode feeds it the points its plays earn. */

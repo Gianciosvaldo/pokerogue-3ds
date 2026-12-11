@@ -25,6 +25,7 @@
 #include "events_host.h"
 #include "achv_hooks.h"
 #include "achv_toast.h"
+#include "candy_bar.h"
 #include "daily_clears.h"
 #include "field_panel.h"
 #include "up_achv_text.h"
@@ -2162,6 +2163,7 @@ static void push_achv_toast(int id) {
   atoast_push(&info, false);
 }
 static void screen_step(void) {
+  candybar_release();   /* the events of the step have played: the candy it gave slides in (candy_bar.h) */
   refresh_item_bars();
   const gc_screen* s = gc_run_screen(&G.run);
   if (G.cfg.custom) {
@@ -2291,6 +2293,7 @@ static void daily_today(char out[17]) {
 /* from_black: a fade is at black now (the wave comes up without fading again) */
 static bool new_run(bool from_black) {
   G.st.runs++;
+  candybar_reset();   /* the candy bar and the candies held (candy_bar.h): the last run's are forgotten */
   reset_driver();
   co_begin_run(false);
   G.fade_done = from_black;
@@ -2404,6 +2407,7 @@ rsv_status rs_resume(const rs_config* cfg, char why[RSV_WHY_LEN]) {
   else
     co_begin_run(true);
   G.st.runs++;
+  candybar_reset();
   G.st.loads++;
   G.resume_wave = G.resume_foe = true;
   G.rng = 0x9E3779B97F4A7C15ull ^ ((uint64_t)G.cfg.entropy * 0xD1B54A32D192ED03ull);

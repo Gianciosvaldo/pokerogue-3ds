@@ -27,6 +27,7 @@
 #include "battle_event_store.h"
 #include "battle_view.h"
 #include "bgm.h"
+#include "candy_bar.h"
 #include "field_panel.h"
 #include "game_settings.h"
 #include "i18n.h"
@@ -135,6 +136,7 @@ int main(void) {
   }
   srand((unsigned)osGetTime());
   ui_init();
+  gc_system_set_candy_hook(candybar_note);   /* a starter's candy slides the candy bar in once the run's screen settles (candy_bar.h) */
   bv_set_speed_hook(speed_key);
   bv_set_field_view(fp_draw);
   mui_set_window_style(ui_window_style());

@@ -952,3 +952,22 @@ $(BGMBAR_OUT): bgm_bar_test.c $(BGMBAR_SRC)
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined bgm_bar_test.c $(BGMBAR_SRC) -lm -o $@
 bgm_bar_test: build/bgm_bar_test
 .PHONY: bgm_bar_test
+
+# the candy bar (source/candy_bar.c, upstream's CandyBar) over fakes of the sound, the starters' tints and the drawing layer; make candy_bar_test && build/candy_bar_test
+CANDYBAR_SRC ?= ../source/candy_bar.c
+CANDYBAR_OUT ?= build/candy_bar_test
+$(CANDYBAR_OUT): candy_bar_test.c $(CANDYBAR_SRC)
+	@mkdir -p $(dir $@)
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined candy_bar_test.c $(CANDYBAR_SRC) -lm -o $@
+candy_bar_test: build/candy_bar_test
+.PHONY: candy_bar_test
+
+# the starters' candy tints (source/starter_colors.c, upstream's getStarterColors over starter-colors.json); make starter_colors_test && build/starter_colors_test
+# (given the file and a list made from it, as the comment in the test says, it checks every starter too)
+STARTERCOLORS_SRC ?= ../source/starter_colors.c
+STARTERCOLORS_OUT ?= build/starter_colors_test
+$(STARTERCOLORS_OUT): starter_colors_test.c $(STARTERCOLORS_SRC)
+	@mkdir -p $(dir $@)
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined starter_colors_test.c $(STARTERCOLORS_SRC) -o $@
+starter_colors_test: build/starter_colors_test
+.PHONY: starter_colors_test
