@@ -346,6 +346,10 @@ bool img_has(const char* key) { return !strncmp(key, "images/trainer/custom/", 2
 /* the achievement bar (achv_toast.h): the run driver gives it the unlocks; the test counts them (what each says is achv_toast_test's) */
 static unsigned n_toast_pushes;
 void atoast_push(const tv_info* t, bool brisk) { (void)t, (void)brisk; n_toast_pushes++; }
+/* the candy bar (candy_bar.h): the driver forgets it when a run starts or loads and lets what was held in when a screen settles */
+static unsigned n_candy_resets, n_candy_releases;
+void candybar_reset(void) { n_candy_resets++; }
+void candybar_release(void) { n_candy_releases++; }
 
 int ui_depth(void) { return W.begun ? 1 : 0; }
 bool ui_busy(void) { return false; }
@@ -2888,6 +2892,13 @@ int main(int argc, char** argv) {
   if (no_progress) printf("NO PROGRESS: no new wave in 20000 steps (wave %d)\n", rs_run()->wave);
   if(cfg_ask_switch){printf("will-you-switch answers: yes %d no %d, second Pokemon of a double battle %d\n",n_switch_yes,n_switch_no,n_switch_second);if(!n_switch_second)BAD("no double battle asked the second Pokemon");if(!n_switch_yes||!n_switch_no)BAD("the Will you switch? question was not answered both ways");}
   if(getenv("RUNTEST_EVENT_STORE")){printf("external event storage promotions %d\n",event_store_promotions);if(!event_store_promotions)BAD("external event storage was not exercised");}
+  {
+    int handled = 0;
+    for (int i = 0; i < 16; i++) handled += st->screens[i];
+    printf("candy bar: %u resets for %d runs started or loaded, %u releases for %d screens handled\n", n_candy_resets, st->runs, n_candy_releases, handled);
+    if (n_candy_resets != (unsigned)st->runs) BAD("%u candy bar resets for %d runs started or loaded", n_candy_resets, st->runs);
+    if (!handled || n_candy_releases < (unsigned)handled) BAD("%u candy bar releases for %d screens handled", n_candy_releases, handled);
+  }
   const bool fail = violations || st->not_found || st->shown_mismatch || st->stuck || deadlock || no_progress || ended < runs;
   printf(fail ? "FAILED\n" : "OK\n");
   if (save_dir[0]) {

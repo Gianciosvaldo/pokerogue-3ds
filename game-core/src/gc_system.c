@@ -269,12 +269,17 @@ void gc_system_update_species_dex_ivs(gc_system *sys, uint16_t species_id, const
     }
 }
 
+static gc_candy_hook g_candy_hook;
+
+void gc_system_set_candy_hook(gc_candy_hook hook) { g_candy_hook = hook; }
+
 bool gc_system_add_starter_candy(gc_system *sys, uint16_t species_id, int32_t count) {
     if (!sys || species_id == 0 || species_id > GC_MAX_SPECIES_ID) return false;
     gc_starter_entry *s = &sys->starters[species_id];
     if (s->candy_count >= 9999) return false;
     s->candy_count += count;
     if (s->candy_count > 9999) s->candy_count = 9999;
+    if (g_candy_hook) g_candy_hook(species_id, count, s->candy_count);
     return true;
 }
 
