@@ -19,7 +19,7 @@
 import * as fx from "./recipes/audio-sfx.js";
 
 // The bank samples the entries below need (audio-bank.js renders them once, as his game does at start-up).
-export const BANK_NAMES = ["whistle", "whistleLong", "horn", "cheer", "ooh", "aww"];
+export const BANK_NAMES = ["whistle", "whistleLong", "horn", "cheer", "ooh", "aww", "babble", "roar", "claps"];
 export const RENDER_RATE = 48000; // rendered at a normal browser rate, then resampled to the game's 32 kHz
 export const SOUNDS = [
   // ---- the match ----
@@ -58,8 +58,14 @@ export const SOUNDS = [
   { name: "ui_resume", len: 0.8, build: (s) => fx.pauseOut(s) },
 ];
 
-// The crowd's one-shots, as his bank makes them (name = the WAV, bank = his sample).
+// The crowd's samples, as his bank makes them (name = the WAV, bank = his sample). A `loop` entry is one of his three seamless crowd loops (murmur,
+// roar, claps): his game plays each as two copies half a loop apart, panned left and right (a "wide" layer); a WAV has no two voices, so the two
+// copies are mixed into one stereo file the same way (copy A at pan -0.6, copy B, half a loop later, at +0.6, equal-power), and the game plays it
+// in a loop. Nothing is cut: the loop is his, sample for sample, and a stereo file is as long as the loop.
 export const BANK_SOUNDS = [
+  { name: "crowd_murmur", bank: "babble", loop: true },
+  { name: "crowd_roar", bank: "roar", loop: true },
+  { name: "crowd_claps", bank: "claps", loop: true },
   { name: "crowd_cheer", bank: "cheer" },
   { name: "crowd_ooh", bank: "ooh" },
   { name: "crowd_aww", bank: "aww" },

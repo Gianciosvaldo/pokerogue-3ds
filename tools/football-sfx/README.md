@@ -27,6 +27,11 @@ python3 tools/football-sfx/check.py         # stdlib only; CI runs it with --gua
   `football-core/src/football_sound.c`, see the comment there). `trim_db` in an entry lowers one sound after the uniform +6 dB (the whistle and
   the horns would clip otherwise: their loudest peaks would be -0.2 and 0 dBFS); a render matching a committed file to within 1 LSB keeps the
   committed file, so rendering again changes only what an edit changed.
-- Not rendered: the bank's drums and voices (`hut`, `set`, `oof`, `hah`: the players are Pokemon), the crowd's loops and chant (they need a looping
-  effect voice in the game's sound code), `swell`. His music (`audio-music.js`) and crowd model (`audio-crowd.js`) are not in the repo: the original
-  soundtrack stays, and the crowd needs the looping voice.
+- The crowd's three loops (`BANK_SOUNDS` with `loop: true`: `crowd_murmur`, `crowd_roar`, `crowd_claps`) are his `babble`, `roar` and `claps` as his "wide" layer: two copies half a loop
+  apart, panned to -0.6 and +0.6 with equal power (0.951 and 0.309), written as one stereo 22.05 kHz file; the first and last 48 frames fade (sin^2) from and to exactly 0 so the loop wraps from silence to silence
+  (the DSP's ADPCM decoder may or may not carry its history over the wrap, and with both ends at 0 it does not matter). `check.py` checks that a loop is stereo and that its last sample runs into
+  its first without a jump. They are played by `snd_loop_*` in the game's sound code, driven by `football-core/src/football_crowd.c`, a C port of his `recipes/audio-crowd.js` (unchanged, as he sent it).
+- `node tools/football-sfx/crowd-reference.mjs` runs his real `Crowd` class (its audio graph replaced by recorders) over five scripted scenarios and writes
+  `football-core/tests/crowd_reference.txt`; `--check` (CI) fails when the committed file is not what his class makes. `football-core/tests/crowd_test.c` compares the C port with it tick by tick.
+- Not rendered: the bank's drums and voices (`hut`, `set`, `oof`, `hah`: the players are Pokemon), the chant and `swell`, his pink-noise bed and brown-noise rumble layers (the crowd model leaves them out).
+  His music (`audio-music.js`) is not in the repo: the original soundtrack stays.

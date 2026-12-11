@@ -402,6 +402,16 @@ $(BGM_OUT): $(BGM_SRCS)
 bgmtest: build/bgmtest
 .PHONY: bgmtest
 
+# the 3DS sound code's looping voices: the real assets-pipeline/app-src/source/snd.c over a fake DSP (ndsp_fake/3ds.h); make snd_loop_test && build/snd_loop_test
+# (snd_loop_plant.sh changes one thing in a copy of snd.c at a time: every copy must fail)
+SND_LOOP_C ?= $(APP)/source/snd.c
+SND_LOOP_OUT ?= build/snd_loop_test
+$(SND_LOOP_OUT): snd_loop_test.c $(SND_LOOP_C) ndsp_fake/3ds.h $(APP)/include/snd.h
+	@mkdir -p $(dir $@)
+	$(CC) -I ndsp_fake -I$(APP)/include -O1 -g -std=gnu11 -Wall -Wextra -Wno-unused-parameter -fsanitize=address,undefined -fno-sanitize-recover=undefined snd_loop_test.c $(SND_LOOP_C) -lm -o $@
+snd_loop_test: build/snd_loop_test
+.PHONY: snd_loop_test
+
 # the menus' image cache rules (menus/img_cache.c) against fake loads: a failed load is not "missing", idle icon sheets are given back
 # make img_cache_test && build/img_cache_test
 build/img_cache_test: img_cache_test.c ../menus/img_cache.c ../menus/img_cache.h

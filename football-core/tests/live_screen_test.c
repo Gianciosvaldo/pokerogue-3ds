@@ -40,6 +40,18 @@ void ui_play_sound_ex(const char *key,float volume,float rate){if(key && sound_t
 static bool pack_has_football;
 float ui_sound_seconds(const char *key){return pack_has_football && key && !strncmp(key,"se/football/",12)?1.0f:0.0f;}
 #define SND(own,old) (pack_has_football?(own):(old))
+/* The looping beds: three voices, each with the sound it plays and the last volume it was given. A voice that was stopped must not be touched again. */
+static struct{bool on;char key[40];float volume;unsigned volume_calls;}loops[3];
+static unsigned loop_starts,loop_stops;static int loop_allow=3;
+static unsigned loops_on(void){unsigned n=0;for(unsigned i=0;i<3;++i)n+=loops[i].on;return n;}
+int ui_loop_start(const char *key,float volume){
+    assert(key && volume>=0 && volume<=1);
+    if((int)loops_on()>=loop_allow)return -1;
+    for(int i=0;i<3;++i)if(!loops[i].on){loops[i].on=true;snprintf(loops[i].key,sizeof loops[i].key,"%s",key);loops[i].volume=volume;loops[i].volume_calls=0;++loop_starts;return i;}
+    return -1;
+}
+void ui_loop_volume(int h,float v){assert(h>=0 && h<3 && loops[h].on && v>=0 && v<=1);loops[h].volume=v;++loops[h].volume_calls;}
+void ui_loop_stop(int h){assert(h>=0 && h<3 && loops[h].on);loops[h].on=false;++loop_stops;}
 void ui_play_select(void){ui_play_sound("ui/select");}void ui_play_error(void){ui_play_sound("ui/error");}
 static void sounds_clear(void){sound_total=0;}
 static unsigned heard(const char *key){unsigned n=0;for(unsigned i=0;i<sound_total;++i)n+=!strcmp(sounds[i],key);return n;}
@@ -73,7 +85,8 @@ void football_live_art_defense_card(FootballRenderer *r,FootballDefenseId d,floa
 static unsigned icon_loads;static const rr_frame icon={.src_w=16,.src_h=16};
 const rr_frame *mui_frame(const char *key,const char *frame){assert(!strcmp(key,"items") && frame && frame[0]);++icon_loads;return &icon;}
 bool football_shop_prepare(FootballShopView *v,const FootballSeason *s){assert(s->phase==FB_SEASON_SHOP);memset(v,0,sizeof *v);const gm_item_ui *item=gm_item_ui_find("RARE_FORM_CHANGE_ITEM",s->shop[2].classic_arg);if(item)v->names[2]=item->name;return true;}
-bool football_legacy_screen_open(const football_screen_args *args){(void)args;return false;}
+static bool legacy_ok;
+bool football_legacy_screen_open(const football_screen_args *args){(void)args;if(!legacy_ok)return false;ui_set(&title);return true;} /* the real one replaces this screen with the six-player one */
 save_result save_write(const char *file,const void *b,size_t n){assert(!strcmp(file,"football_live"));++writes;if(!write_ok)return SAVE_IO_ERROR;assert(n<sizeof bytes);memcpy(bytes,b,n);length=n;return SAVE_OK;}
 save_result save_read(const char *file,char **b,size_t *n,bool *backup){assert(!strcmp(file,"football_live"));*backup=false;if(!length)return SAVE_NOT_FOUND;*b=malloc(length);assert(*b);memcpy(*b,bytes,length);*n=length;return SAVE_OK;}
 /* The checkpoint files are the fake store here: removing the live save empties it (the other two names are never there). */
@@ -169,6 +182,10 @@ int main(void)
     down=KEY_A;press(BTN_ACTION);tick();assert(career()->live.phase==FB_LIVE_SET); /* play selection must not also snap */
     for(unsigned i=0;i<30;++i){tick();}
     assert(career()->live.phase==FB_LIVE_SET);
+    /* The stadium's beds: three looping voices began with the match (murmur, roar and claps, his sound keys), silent at first and fading in as the screen ticks;
+     * the calm crowd is a murmur, the roar and the clapping wait for excitement. */
+    assert(loop_starts==3 && loops_on()==3 && !strcmp(loops[0].key,"se/football/crowd_murmur") && !strcmp(loops[1].key,"se/football/crowd_roar") && !strcmp(loops[2].key,"se/football/crowd_claps"));
+    assert(loops[0].volume>0 && loops[0].volume<0.3f && loops[1].volume==0 && loops[2].volume==0);
     /* Before the snap the play can be taken back: B (or the left button) returns to the playcall, the screen says so, and the same A does not snap it. */
     assert(on_bottom("B: Change play") && on_bottom("A: snap the ball") && !on_bottom("B: Juke"));
     const unsigned snaps_before=career()->live.snaps;const uint32_t rng_before=career()->live.undo_rng;
@@ -186,8 +203,15 @@ int main(void)
     float y=career()->live.actors[career()->live.controlled].y;circle.dy=156;
     for(unsigned i=0;i<10;++i){tick();}
     assert(career()->live.actors[career()->live.controlled].y<y);circle.dy=0;
+    for(unsigned i=0;i<60;++i)tick();
+    const float unpaused=loops[0].volume;assert(unpaused>0.05f);
     unsigned steps=career()->live.steps;sounds_clear();press(BTN_MENU);tick();assert(career()->live.steps==steps);
-    assert(heard("se/football/ui_pause")==1);sounds_clear();answer(0);assert(heard("se/football/ui_resume")==1 && sound_total==1);
+    assert(heard("se/football/ui_pause")==1);
+    /* The pause menu: the match waits, the stadium goes on and goes distant (a third of its level), and comes back when the match does. */
+    {const unsigned calls=loops[0].volume_calls;for(unsigned i=0;i<60;++i)tick();assert(career()->live.steps==steps && loops_on()==3 && loops[0].volume_calls>calls && loops[0].volume<unpaused*0.5f);}
+    sounds_clear();answer(0);assert(heard("se/football/ui_resume")==1 && sound_total==1);
+    for(unsigned i=0;i<60;++i)tick();
+    assert(loops[0].volume>unpaused*0.6f && loops_on()==3);
     /* The crowd. A touchdown for the human is his horn and two cheers (a big one and a deeper one under it), each at the volume and pitch the table gives it,
      * and the same touchdown on a card built before them is the old fanfare alone (the crowd has nothing upstream to fall back on). */
     for(unsigned pack=0;pack<2;++pack){
@@ -206,9 +230,14 @@ int main(void)
         assert(hi>lo);
     }
     pack_has_football=true;
+    /* The touchdowns drove the excitement up: half a second on, the roar is above the murmur and the clapping is in. */
+    for(unsigned i=0;i<30;++i)tick();
+    assert(loops[1].volume>loops[0].volume && loops[2].volume>0 && loops_on()==3);
     /* Returning mid-play preserves the last safe checkpoint; resume opens a playcall. */
     press(BTN_MENU);answer(4);assert(top==&title && speed==2);
+    assert(loops_on()==0 && loop_stops==loop_starts); /* leaving the screen stops every bed */
     assert(football_screen_open(&args));game_screen=top;assert(career()->phase==FB_CAREER_MATCH && career()->live.phase==FB_LIVE_CALL);tick();assert(draws>0);
+    assert(loops_on()==3 && loop_starts==6); /* a match picked up again from its checkpoint has its crowd */
     /* Species candy waits for a checkpoint: a failed write leaves it pending, the saved one hands it to the profile. */
     {
         FootballCareer *w=(FootballCareer *)career();uint16_t root=gc_species_root_for_starter(w->roster.mon[3].b.species);int32_t had=profile.starters[root].candy_count;
@@ -218,7 +247,41 @@ int main(void)
         assert(earned>=1);
         w->candy_pending[3]=100;
         write_ok=false;press(BTN_MENU);answer(1);assert(top==game_screen && w->candy_pending[3]==100 && profile.starters[root].candy_count==had);
+        assert(loops_on()==3); /* a Return that did not go through leaves the match, and its crowd, as they were */
         write_ok=true;press(BTN_MENU);answer(1);assert(top==&title && !w->candy_pending[3] && profile.starters[root].candy_count==had+earned && profile.starters[root].friendship==left);
+        assert(loops_on()==0 && loop_stops==loop_starts);
+    }
+    /* Pack without the beds (a card built before them): the match plays with no crowd bed and nothing else changes; and a bed that cannot start (no free voice)
+     * takes the ones that did start with it, so there is never a murmur without its roar. */
+    {
+        const unsigned started=loop_starts,stopped=loop_stops;
+        pack_has_football=false;assert(football_screen_open(&args));game_screen=top;tick();tick();assert(career()->phase==FB_CAREER_MATCH && loops_on()==0 && loop_starts==started);
+        press(BTN_MENU);answer(4);assert(top==&title);
+        pack_has_football=true;loop_allow=2;assert(football_screen_open(&args));game_screen=top;tick();tick();
+        assert(loops_on()==0 && loop_starts==started+2 && loop_stops==stopped+2);
+        for(unsigned i=0;i<20;++i)tick();
+        assert(loop_starts==started+2); /* no retry on every frame */
+        press(BTN_MENU);answer(4);assert(top==&title && loops_on()==0);
+        loop_allow=3;
+        /* the legacy six-player screen: its match is not this one's, so the beds are gone with this screen (when it opens), or, if it refuses to open and this screen stays, they start again */
+        assert(football_screen_open(&args));game_screen=top;tick();assert(loops_on()==3);
+        legacy_ok=true;press(BTN_MENU);answer(2);assert(loops_on()==0 && top==&title && loop_stops==loop_starts);
+        legacy_ok=false;assert(football_screen_open(&args));game_screen=top;tick();assert(loops_on()==3);
+        /* the crowd reads the match: a close fourth quarter, third down, the ball with the home side is a bigger moment than the start of a match, and the roar (silent in a calm crowd) stirs */
+        assert(loops[1].volume==0);
+        {FootballLive *lv=&((FootballCareer *)career())->live;lv->rules.quarter=4;lv->rules.score[0]=lv->rules.score[1]=7;lv->rules.down=3;lv->rules.offense=FB_HOME;
+         for(unsigned i=0;i<120;++i)game_screen->update(game_screen,17);
+         assert(loops[1].volume>0);}
+        press(BTN_MENU);answer(2);assert(loops_on()==0 && top==game_screen);
+        game_screen->update(game_screen,17);assert(loops_on()==3); /* (this screen now shows a failure note that is not the crowd's business: no drawing here) */
+        /* the end of the match: the beds fade out over a few seconds and are stopped, never before the match is over */
+        for(unsigned i=0;i<240;++i)game_screen->update(game_screen,17);
+        assert(loops_on()==3);const float last=loops[0].volume;assert(last>0.05f);
+        ((FootballCareer *)career())->phase=FB_CAREER_RESULT;
+        unsigned frames=0;while(loops_on()){game_screen->update(game_screen,17);assert(++frames<60*20);if(frames==30)assert(loops[0].volume<last*0.8f);}
+        assert(frames>60*2 && loop_stops==loop_starts);
+        press(BTN_MENU);answer(4);assert(top==&title);
+        pack_has_football=true;
     }
     /* Egg vouchers wait the same way: a failed write leaves them due, the saved checkpoint hands them to the profile (once). */
     {

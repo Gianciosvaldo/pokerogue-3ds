@@ -47,7 +47,7 @@ window.renderAll = async () => {
   if (failed.length || BANK_NAMES.some((n) => !bank.has(n))) throw new Error("the sample bank failed: " + failed.join("; "));
   for (const b of BANK_SOUNDS) {
     const buf = bank.get(b.bank);
-    out.push({ name: b.name, raw: true, rate: buf.sampleRate, l: b64(buf.getChannelData(0)) });
+    out.push({ name: b.name, raw: true, loop: !!b.loop, rate: buf.sampleRate, l: b64(buf.getChannelData(0)) });
   }
   for (const snd of SOUNDS) {
     const oc = new OfflineAudioContext(2, Math.ceil(snd.len * RENDER_RATE), RENDER_RATE);
@@ -91,15 +91,36 @@ function toGame(l64, r64, rate, trim_db) {
   return new Int16Array(p.stdout.buffer.slice(p.stdout.byteOffset, p.stdout.byteOffset + p.stdout.length));
 }
 
-// A bank sample as it is: his buffer (mono, his rate, his normalization) to 16-bit.
-function rawPcm(l64) {
-  const f = new Float32Array(Buffer.from(l64, "base64").buffer.slice(0)), pcm = new Int16Array(f.length);
+// A bank sample as it is: his buffer (mono, his rate, his normalization) to 16-bit. A loop becomes his "wide" layer: two copies of it, the second half a
+// loop later, panned to -0.6 and +0.6 (equal power: 0.951 to the near side, 0.309 to the far one), as one stereo file. The pair is as loud as one copy
+// (0.951^2 + 0.309^2 = 1); if its peak would pass 0.95 of full scale it is lowered to that, whole, and the lowering is recorded.
+// The first and last 48 frames (2.2 ms) fade through sin^2 from and to exactly 0, so the loop wraps from silence to silence: the 3DS DSP's ADPCM
+// decoder may keep its history across the wrap or restart it from zero (not known), and with both ends at 0 the two are the same sound.
+const LOOP_FADE = 48;
+const WIDE_NEAR = Math.cos(0.2 * Math.PI / 2), WIDE_FAR = Math.sin(0.2 * Math.PI / 2);
+function rawPcm(l64, loop) {
+  const f = new Float32Array(Buffer.from(l64, "base64").buffer.slice(0)), n = f.length, channels = loop ? 2 : 1;
+  const v = new Float32Array(n * channels);
+  if (loop) {
+    for (let i = 0; i < n; i++) {
+      const a = f[i], b = f[(i + (n >> 1)) % n];
+      v[2 * i] = WIDE_NEAR * a + WIDE_FAR * b;
+      v[2 * i + 1] = WIDE_FAR * a + WIDE_NEAR * b;
+    }
+    for (let j = 0; j < LOOP_FADE; j++) {
+      const w = Math.sin(Math.PI / 2 * j / LOOP_FADE) ** 2;
+      for (const i of [j, n - 1 - j]) { v[2 * i] *= w; v[2 * i + 1] *= w; }
+    }
+  } else v.set(f);
+  let top = 0;
+  for (let i = 0; i < v.length; i++) top = Math.max(top, Math.abs(v[i]));
+  const k = top > 0.95 ? 0.95 / top : 1, pcm = new Int16Array(v.length);
   let peak = 0, sum = 0;
-  for (let i = 0; i < f.length; i++) {
-    const v = Math.max(-32768, Math.min(32767, Math.round(f[i] * 32768)));
-    pcm[i] = v; peak = Math.max(peak, Math.abs(v)); sum += v * v;
+  for (let i = 0; i < v.length; i++) {
+    const s = Math.max(-32768, Math.min(32767, Math.round(v[i] * k * 32768)));
+    pcm[i] = s; peak = Math.max(peak, Math.abs(s)); sum += s * s;
   }
-  return { pcm, channels: 1, frames: f.length, peak_db: +(20 * Math.log10(peak / 32768)).toFixed(1), rms_db: +(10 * Math.log10(sum / f.length) - 90.3).toFixed(1) };
+  return { pcm, channels, frames: n, lowered_db: k < 1 ? +(20 * Math.log10(k)).toFixed(2) : 0, peak_db: +(20 * Math.log10(peak / 32768)).toFixed(1), rms_db: +(10 * Math.log10(sum / v.length) - 90.3).toFixed(1) };
 }
 
 function finish(full) {
@@ -144,7 +165,7 @@ async function main() {
   for (const r of rendered) {
     if (r.dropped) throw new Error(`${r.name}: the synth dropped ${r.dropped} voices (cap)`);
     const rate = r.raw ? r.rate : OUT_RATE;
-    const f = r.raw ? rawPcm(r.l) : finish(toGame(r.l, r.r, r.rate, r.trim_db));
+    const f = r.raw ? rawPcm(r.l, r.loop) : finish(toGame(r.l, r.r, r.rate, r.trim_db));
     if (f.peak_db > (r.raw ? -1 : -2)) throw new Error(`${r.name}: peak ${f.peak_db} dBFS (would clip)`); // his bank samples are normalized to 0.7..0.9
     let file = wav(f.pcm, f.channels, rate);
     // The browser's float arithmetic differs between runs by one step in a few samples: a committed file that this render matches to within 1 LSB stays,
@@ -160,7 +181,7 @@ async function main() {
     }
     writeFileSync(old, file);
     sounds[r.name] = { sha256: createHash("sha256").update(file).digest("hex"), bytes: file.length, rate, seconds: +(f.frames / rate).toFixed(3),
-      channels: f.channels, peak_db: f.peak_db, rms_db: f.rms_db, ...(r.raw ? { bank: true } : { voices: r.voices }) };
+      channels: f.channels, peak_db: f.peak_db, rms_db: f.rms_db, ...(r.raw ? { bank: true, ...(r.loop ? { loop: true, lowered_db: f.lowered_db } : {}) } : { voices: r.voices }) };
     console.log(r.name.padEnd(16), `${(f.frames / rate).toFixed(2)} s`, `${f.channels}ch`, `${rate} Hz`, `peak ${f.peak_db} dB`, `rms ${f.rms_db} dB`, `${file.length} B`);
   }
   writeFileSync(join(HERE, "rendered.json"), JSON.stringify({ inputs_sha256: inputsHash(), rate: OUT_RATE, makeup_db: MAKEUP_DB, sounds }, null, 1) + "\n");
