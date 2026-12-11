@@ -618,6 +618,7 @@ static void wave_black(void* arg) {
   }
   if(!trainer&&!mystery&&!offer&&G.run.double_battle&&G.run.n_enemy>1&&(!loaded||(G.run.bt.field[3]&&G.run.bt.field[3]->on_field&&G.run.bt.field[3]->hp>0)))s.enemy_ally=make_mon(&G.run.enemy[1],false);
   bv_begin(&s);
+  fp_new_battle();   /* the Field view forgets which moves the last foes were seen to use */
   if (mystery && G.run.battle_type == BATTLE_TYPE_MYSTERY_ENCOUNTER && !G.run.me_battle) field_sprites();   /* the encounter's own sprites on the platform */
   /* after the Pokemon's sprites, which need texture memory in big pieces: the preload is only a guess at what will play */
   preload_moves();
@@ -1345,8 +1346,16 @@ static void refresh_item_bars(void){
   char biome[48],money[32];
   bv_set_hud((int)G.run.wave,rt_biome_name(G.run.biome,biome,sizeof biome),rt_money((double)G.run.money,money,sizeof money));
   /* the Field view's panel: the arena as it stands now (weather, terrain, tags; the events of a turn have not all played when this runs mid-turn: the panel
-   * is a copy taken each time the screen settles, field_panel.h) */
-  fp_snapshot(&G.run.bt);
+   * is a copy taken each time the screen settles, field_panel.h), and the foes on the field, named as the player sees them (a disguise shows its disguise's name) */
+  char foe_name[2][BV_NAME_BYTES]={"",""};
+  for(int i=0;i<2;i++){
+    const pr_pokemon* p=G.run.bt.field[2+i];
+    if(!p||!p->on_field||p->hp<=0)continue;
+    bv_mon look;
+    be_mon(&G.run.bt,p,&look);
+    snprintf(foe_name[i],sizeof foe_name[i],"%s",look.name);
+  }
+  fp_snapshot(&G.run.bt,foe_name[0],foe_name[1]);
 }
 
 static void ask(void) {

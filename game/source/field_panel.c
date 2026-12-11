@@ -67,16 +67,65 @@ void fp_build(const fp_state* st, fp_view* out) {
 
 /* ---------------------------------------------------------------- drawing */
 
-/* the layout: the flyout's 170 x 51 window scaled up to the bottom screen's width (upstream's own text sizes: header 54, columns 54, lines 48 canvas px) */
+/* the layout: the flyout's 170 x 51 window scaled up to the bottom screen's width (upstream's own text sizes: header 54, columns 54, lines 48 canvas px).
+ * The arena window ends at y 130 and the foes' windows fill the rest down to 188, above the message strip the bottom screen keeps. */
 #define WIN_X 6.0f
 #define WIN_Y 40.0f
 #define WIN_W 308.0f
-#define WIN_H 148.0f
+#define WIN_H 90.0f
 #define HEAD_H 14.0f
-#define COL_Y 58.0f
-#define LINE_Y 70.0f
-#define LINE_H 11.0f
+#define COL_Y 57.0f
+#define LINE_Y 68.0f
+#define LINE_H 10.0f
 #define PAD 10.0f
+/* a foe's window: its name, then the 2 x 2 cells (upstream's flyoutText: the centre of each quarter, text 45 canvas px, here 48) */
+#define FOE_Y 133.0f
+#define FOE_H 55.0f
+#define FOE_GAP 4.0f
+#define FOE_NAME_Y 3.0f
+#define FOE_GRID_Y 16.0f
+#define FOE_ROW_H 18.0f
+#define FOE_CELL_Y 5.0f
+#define FIT_STEP 6
+#define FIT_MIN_PX 36
+
+/* a text drawn smaller, a step at a time, until it is no wider than max_w: the font's widths are not measured and a long move name would run into the next cell */
+static void draw_fit(text_style st, float x, float y, const char* s, int font_px, float origin_x, float max_w) {
+  text_opts o = text_defaults();
+  o.origin_x = origin_x;
+  o.font_px = font_px;
+  while (o.font_px - FIT_STEP >= FIT_MIN_PX && text_width(st, s, &o) > max_w) o.font_px -= FIT_STEP;
+  text_draw(st, x, y, s, &o);
+}
+
+void fp_foe_cells(const fp_foe* foe, char cells[FP_FOE_MOVES][FP_LINE_CHARS]) {
+  for (int i = 0; i < FP_FOE_MOVES; i++) {
+    if (foe && i < foe->n_moves && i < FP_FOE_MOVES) {
+      const fp_foe_move* m = &foe->moves[i];
+      snprintf(cells[i], FP_LINE_CHARS, "%s  %d/%d", i18n_move_name(m->move), m->pp > m->used ? m->pp - m->used : 0, m->pp);
+    } else {
+      snprintf(cells[i], FP_LINE_CHARS, "???");
+    }
+  }
+}
+
+static void draw_foes(void) {
+  const fp_state* st = fp_current();
+  int shown[FP_FOES], n = 0;
+  for (int i = 0; i < FP_FOES; i++)
+    if (st->foes[i].present) shown[n++] = i;
+  const float w = n == 1 ? WIN_W : (WIN_W - FOE_GAP) / 2;
+  for (int k = 0; k < n; k++) {
+    const fp_foe* foe = &st->foes[shown[k]];
+    const float x = WIN_X + k * (w + FOE_GAP);
+    ui_window(x, FOE_Y, w, FOE_H, WIN_THIN);
+    draw_fit(TS_BATTLE_INFO, x + w / 2, FOE_Y + FOE_NAME_Y, foe->name, 54, 0.5f, w - 2 * PAD);
+    char cells[FP_FOE_MOVES][FP_LINE_CHARS];
+    fp_foe_cells(foe, cells);
+    for (int c = 0; c < FP_FOE_MOVES; c++)
+      draw_fit(TS_BATTLE_INFO, x + w / 4 + (w / 2) * (float)(c % 2), FOE_Y + FOE_GRID_Y + FOE_ROW_H * (float)(c / 2) + FOE_CELL_Y, cells[c], 48, 0.5f, w / 2 - 4);
+  }
+}
 
 void fp_draw(void) {
   fp_view v;
@@ -107,4 +156,5 @@ void fp_draw(void) {
     const float x = col == FP_COL_PLAYER ? WIN_X + PAD : col == FP_COL_FIELD ? WIN_X + WIN_W / 2 : WIN_X + WIN_W - PAD;
     for (int i = 0; i < v.n[col]; i++) text_draw(TS_BATTLE_INFO, x, LINE_Y + i * LINE_H, v.line[col][i], &o);
   }
+  draw_foes();
 }

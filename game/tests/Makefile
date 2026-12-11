@@ -477,9 +477,13 @@ voucher_text_test: build/voucher_text_test
 FPN_SRC ?= ../source/field_panel.c
 FPN_OUT ?= build/field_panel_test
 FPN_STATE ?= ../source/field_panel_state.c
-$(FPN_OUT): field_panel_test.c $(FPN_SRC) $(FPN_STATE) ../gen/gm_enum_names.c
+# the tracker reads the move table's PP: battle-core's real data (1 MB of C), built once and without the sanitizers, not again for each of the plants
+build/fpn_pr_data.o: $(BC)/gen/out/pr_data.c
+	@mkdir -p build
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -c $< -o $@
+$(FPN_OUT): field_panel_test.c $(FPN_SRC) $(FPN_STATE) ../gen/gm_enum_names.c build/fpn_pr_data.o
 	@mkdir -p $(dir $@)
-	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined field_panel_test.c $(FPN_SRC) $(FPN_STATE) ../gen/gm_enum_names.c -lm -o $@
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined field_panel_test.c $(FPN_SRC) $(FPN_STATE) ../gen/gm_enum_names.c build/fpn_pr_data.o -lm -o $@
 field_panel_test: build/field_panel_test
 .PHONY: field_panel_test
 
