@@ -10,7 +10,8 @@ within 1 LSB, so CI compares what is committed with what was recorded when it wa
   - rendered.json records a hash of the inputs (manifest.mjs, the three recipe files, render.mjs): any edit to them without a new render fails;
   - the sounds listed in manifest.mjs, in rendered.json and on disk are the same set, and each file's hash is the recorded one;
   - each file is a 16-bit PCM WAV, mono or stereo, at 32 kHz (a recipe) or at its bank sample's own rate (the crowd, recorded in rendered.json),
-    short, audible and not clipping.
+    short, audible and not clipping;
+  - a looped crowd bed (loop: true in rendered.json) is stereo and its last sample runs into its first without a click.
 """
 import hashlib
 import json
@@ -47,8 +48,15 @@ def wav_info(path, rate=RATE):
         raise ValueError(f"format {fmt}, {bits} bit, {ch} ch, {got} Hz (want 16-bit PCM, 1 or 2 ch, {rate} Hz)")
     if n != len(b) - 44 or n % (2 * ch):
         raise ValueError("data size does not match the file")
-    peak = max((abs(v) for v in struct.unpack_from(f"<{n // 2}h", b, 44)), default=0)
-    return {"seconds": n / (2 * ch) / got, "peak": peak, "sha256": hashlib.sha256(b).hexdigest()}
+    v = struct.unpack_from(f"<{n // 2}h", b, 44)
+    peak = max((abs(x) for x in v), default=0)
+    seam, steps = 0, 1
+    for c in range(ch):  # the jump from the last sample back to the first (a loop plays that), against the file's own usual step
+        x = v[c::ch]
+        d = sorted(abs(x[i + 1] - x[i]) for i in range(len(x) - 1))
+        seam = max(seam, abs(x[0] - x[-1]))
+        steps = max(steps, d[int(len(d) * 0.99)] if d else 1)
+    return {"seconds": n / (2 * ch) / got, "peak": peak, "sha256": hashlib.sha256(b).hexdigest(), "channels": ch, "seam": seam, "step99": steps}
 
 
 def check(root, sounds_dir):
@@ -80,6 +88,11 @@ def check(root, sounds_dir):
             bad.append(f"{name}.wav is {info['seconds']:.1f} s long (the cap is {MAX_SECONDS} s)")
         if not MIN_PEAK <= info["peak"] <= MAX_PEAK:
             bad.append(f"{name}.wav peaks at {info['peak']} of 32768 (want {MIN_PEAK}..{MAX_PEAK}: audible, not clipping)")
+        if rec["sounds"][name].get("loop"):  # a looped bed: stereo, and no click where the end meets the start
+            if info["channels"] != 2:
+                bad.append(f"{name}.wav is a loop but not stereo")
+            if info["seam"] > info["step99"]:
+                bad.append(f"{name}.wav clicks at its loop point (jump {info['seam']}, its usual step {info['step99']})")
     return bad
 
 
@@ -132,6 +145,8 @@ def guards(root, sounds_dir):
     trial("the sample bank changed without a new render", lambda r, s: edit(os.path.join(r, "recipes/audio-bank.js"), "g.gain.value = 0.26", "g.gain.value = 0.27"))
     trial("a crowd sound edited by hand", lambda r, s: _flip(os.path.join(s, "crowd_cheer.wav")))
     trial("a crowd sound at the wrong rate", lambda r, s: _rate(os.path.join(s, "crowd_cheer.wav"), r, "crowd_cheer"))
+    trial("a crowd loop with a click at its loop point", lambda r, s: _seam(os.path.join(s, "crowd_roar.wav"), r, "crowd_roar"))
+    trial("a crowd loop turned mono", lambda r, s: _mono(os.path.join(s, "crowd_murmur.wav"), r, "crowd_murmur"))
     return missed
 
 
@@ -148,6 +163,29 @@ def _rate(path, root, name="tackle"):
     rec = json.load(open(os.path.join(root, "rendered.json")))
     rec["sounds"][name]["sha256"] = hashlib.sha256(bytes(b)).hexdigest()
     json.dump(rec, open(os.path.join(root, "rendered.json"), "w"))
+
+
+def _record(path, root, name, b):
+    open(path, "wb").write(bytes(b))
+    rec = json.load(open(os.path.join(root, "rendered.json")))
+    rec["sounds"][name]["sha256"] = hashlib.sha256(bytes(b)).hexdigest()
+    json.dump(rec, open(os.path.join(root, "rendered.json"), "w"))
+
+
+def _seam(path, root, name):  # the last frame jumps far from the first
+    b = bytearray(open(path, "rb").read())
+    n = len(b) - 44
+    first = struct.unpack_from("<h", b, 44)[0]
+    struct.pack_into("<h", b, 44 + n - 4, max(-32000, min(32000, first + 20000)))
+    _record(path, root, name, b)
+
+
+def _mono(path, root, name):  # a stereo loop rewritten as two equal channels in a 1-channel header
+    b = bytearray(open(path, "rb").read())
+    struct.pack_into("<H", b, 22, 1)
+    struct.pack_into("<I", b, 28, struct.unpack_from("<I", b, 24)[0] * 2)
+    struct.pack_into("<H", b, 32, 2)
+    _record(path, root, name, b)
 
 
 def main():
