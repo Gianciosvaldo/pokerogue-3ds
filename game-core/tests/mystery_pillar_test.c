@@ -31,7 +31,13 @@ static bool pillar(void *user, const struct gc_run *r, int which, gc_custom_team
     }
     return true;
 }
+static bool is_bizarre(void *user, const struct gc_run *r)
+{
+    (void)user; (void)r;
+    return true;
+}
 static const gc_custom_hooks hooks = {.pillar = pillar};
+static const gc_custom_hooks hooks_bizarre = {.pillar = pillar, .bizarre = is_bizarre};   /* what the app installs in a Bizarre run */
 
 static void start(const char *seed, bool with_hook)
 {
@@ -104,6 +110,69 @@ static void test_offer(void)
     printf("ok offer (picked %d of 300 with the hook, none without)\n", with);
 }
 
+/* lorenzo 2026-12-13: a Bizarre run never draws Mysterious Challengers (the Pillar Men are its challengers); a plain run and a run with only the pillar hook still do,
+ * and upstream's last resort (nothing on offer down to Common = Challengers) goes up a tier in a Bizarre run instead */
+static void test_no_challengers_in_bizarre(void)
+{
+    int plain = 0, bizarre = 0, bizarre_pillar = 0;
+    for (int i = 0; i < 600; i++) {
+        char seed[16];
+        snprintf(seed, sizeof seed, "nc-%d", i);
+        int t, tier;
+        start(seed, false);
+        run.wave = 10 + i % 150;
+        pr_run_reset_seed(&run.run, run.wave);
+        assert(gc_mystery_select(&run, &t, &tier));
+        plain += t == GC_ME_MYSTERIOUS_CHALLENGERS;
+        start(seed, true);   /* the pillar hook alone: the Challengers stay */
+        gc_run_set_custom(&run, &hooks);
+        run.wave = 10 + i % 150;
+        pr_run_reset_seed(&run.run, run.wave);
+        assert(gc_mystery_select(&run, &t, &tier));
+        start(seed, true);
+        gc_run_set_custom(&run, &hooks_bizarre);
+        run.wave = 10 + i % 150;
+        pr_run_reset_seed(&run.run, run.wave);
+        assert(gc_mystery_select(&run, &t, &tier));
+        bizarre += t == GC_ME_MYSTERIOUS_CHALLENGERS;
+        bizarre_pillar += t == GC_ME_PILLAR_MEN;
+    }
+    assert(plain > 0 && bizarre == 0 && bizarre_pillar > 0);
+    /* the last resort: Common draws with every Common encounter that can be offered here already seen (weights stay positive after six of them) */
+    static const int seen[] = {GC_ME_FIGHT_OR_FLIGHT, GC_ME_FIERY_FALLOUT, GC_ME_LOST_AT_SEA, GC_ME_BERRIES_ABOUND, GC_ME_PART_TIMER, GC_ME_UNCOMMON_BREED, GC_ME_GLOBAL_TRADE_SYSTEM};
+    int upstream_last_resort = 0, bizarre_up = 0;
+    for (int i = 0; i < 1500; i++) {
+        char seed[16];
+        snprintf(seed, sizeof seed, "nl-%d", i);
+        bool last_resort = false;
+        for (int b = 0; b < 2; b++) {   /* the same seed and wave: the tier roll is the same, so a draw that is upstream's last resort is the Bizarre run's too */
+            start(seed, true);
+            if (b) gc_run_set_custom(&run, &hooks_bizarre);
+            run.wave = 105 + (i % 7) * 10 + 5 * (i % 2 == 0);   /* past wave 100 (Department Store, Field Trip) */
+            if (run.wave % 10 >= 2 && run.wave % 10 <= 4) run.wave += 5;   /* never Teleporting Hijinks' waves */
+            run.n_party = 1;      /* no Chest, no Strong Stuff */
+            run.money = 0;        /* no Shady Vitamin Dealer */
+            run.n_mystery_history = 0;
+            for (unsigned k = 0; k < sizeof seen / sizeof *seen; k++) run.mystery_history[run.n_mystery_history++] = (gc_mystery_seen){.type = (int8_t)seen[k], .tier = GC_ME_COMMON, .wave = 12};
+            pr_run_reset_seed(&run.run, run.wave);
+            int t, tier;
+            assert(gc_mystery_select(&run, &t, &tier));
+            if (!b) {
+                last_resort = t == GC_ME_MYSTERIOUS_CHALLENGERS && tier == GC_ME_COMMON;
+                upstream_last_resort += last_resort;
+            } else {
+                assert(t != GC_ME_MYSTERIOUS_CHALLENGERS);
+                if (last_resort) {
+                    assert(tier > GC_ME_COMMON);
+                    bizarre_up++;
+                }
+            }
+        }
+    }
+    assert(upstream_last_resort > 100 && bizarre_up == upstream_last_resort);
+    printf("ok no Challengers in Bizarre (plain %d of 600 draws, Bizarre 0 and Pillar Men %d; last resort in %d of 1500 draws: upstream Challengers, Bizarre %d times another tier)\n", plain, bizarre_pillar, upstream_last_resort, bizarre_up);
+}
+
 static void test_screen_and_fights(void)
 {
     int levels[3], sizes[3];
@@ -173,6 +242,7 @@ static void test_victory(void)
 int main(void)
 {
     test_offer();
+    test_no_challengers_in_bizarre();
     test_screen_and_fights();
     test_refusals();
     test_victory();
