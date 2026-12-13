@@ -6,7 +6,7 @@
  *
  * Differences from upstream, all on purpose: the flyout counts turns itself from the events it saw, this reads the engine's own counts (the same numbers,
  * and right after a saved run is loaded too, when upstream's flyout starts empty); a tag with no name in the locale (PENDING_HEAL) is left out instead of
- * showing its key; the time-of-day widget on its header is not drawn; the positional tags (Future Sight, Doom Desire, Wish) are not listed, as upstream's
+ * showing its key; the time-of-day widget on its header (tod_widget.h) is the app's, set at each wave's start by run_screen.c's wave_black; the positional tags (Future Sight, Doom Desire, Wish) are not listed, as upstream's
  * own TODO says. A column holds FP_MAX_LINES lines.
  *
  * Under the arena window, the foes' flyouts (src/ui/containers/battle-flyout.ts): for each Pokemon on the enemy side of the field, a window with its name (mine:

@@ -971,3 +971,21 @@ $(STARTERCOLORS_OUT): starter_colors_test.c $(STARTERCOLORS_SRC)
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined starter_colors_test.c $(STARTERCOLORS_SRC) -o $@
 starter_colors_test: build/starter_colors_test
 .PHONY: starter_colors_test
+
+# Phaser's Bounce.Out in source/tween.c against Phaser's own (fixtures/bounce-reference.txt, from tools/bounce-reference.mjs); make tween_test && build/tween_test
+TWEEN_SRC ?= ../source/tween.c
+TWEEN_OUT ?= build/tween_test
+$(TWEEN_OUT): tween_test.c $(TWEEN_SRC)
+	@mkdir -p $(dir $@)
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined tween_test.c $(TWEEN_SRC) -lm -o $@
+tween_test: build/tween_test
+.PHONY: tween_test
+
+# the time-of-day widget (source/tod_widget.c, upstream's TimeOfDayWidget) over a fake clock and drawing layer, and the real tween.c; make tod_widget_test && build/tod_widget_test
+TODWIDGET_SRC ?= ../source/tod_widget.c
+TODWIDGET_OUT ?= build/tod_widget_test
+$(TODWIDGET_OUT): tod_widget_test.c $(TODWIDGET_SRC) ../source/tween.c
+	@mkdir -p $(dir $@)
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined tod_widget_test.c $(TODWIDGET_SRC) ../source/tween.c -lm -o $@
+tod_widget_test: build/tod_widget_test
+.PHONY: tod_widget_test

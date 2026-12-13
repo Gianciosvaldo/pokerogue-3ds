@@ -26,6 +26,7 @@
 #include "achv_hooks.h"
 #include "achv_toast.h"
 #include "candy_bar.h"
+#include "tod_widget.h"
 #include "daily_clears.h"
 #include "field_panel.h"
 #include "up_achv_text.h"
@@ -620,6 +621,7 @@ static void wave_black(void* arg) {
   if(!trainer&&!mystery&&!offer&&G.run.double_battle&&G.run.n_enemy>1&&(!loaded||(G.run.bt.field[3]&&G.run.bt.field[3]->on_field&&G.run.bt.field[3]->hp>0)))s.enemy_ally=make_mon(&G.run.enemy[1],false);
   bv_begin(&s);
   fp_new_battle();   /* the Field view forgets which moves the last foes were seen to use */
+  tod_set(pr_run_get_time_of_day((int)w->b,(int)w->a,G.run.wave_cycle_offset));   /* EncounterPhase: the time of day of the wave that begins, for the Field view's widget */
   if (mystery && G.run.battle_type == BATTLE_TYPE_MYSTERY_ENCOUNTER && !G.run.me_battle) field_sprites();   /* the encounter's own sprites on the platform */
   /* after the Pokemon's sprites, which need texture memory in big pieces: the preload is only a guess at what will play */
   preload_moves();

@@ -8,7 +8,8 @@
  * both sides; the Player and Enemy columns hold their side's tags; "(left/max)" follows an effect with a duration and nothing follows one without
  * (upstream's maxDuration 0); a hazard says "(layers)" from two layers on; tags are sorted by turns left, stable among equals, hazards (no turns) first; a tag
  * with no name (PENDING_HEAL) or none (NONE) is left out; a column keeps FP_MAX_LINES lines; the state is a copy (fp_snapshot of a battle, fp_set_state, NULL
- * clears); the drawing: the two windows, the header, the three headings in upstream's colours, every line at its column's edge, nothing past the window.
+ * clears); the drawing: the two windows, the header, the time-of-day widget (once, at the header's right edge and middle, after the header's text and before the headings;
+ * a fake of tod_draw, the widget has its own test), the three headings in upstream's colours, every line at its column's edge, nothing past the window.
  *
  * The foes' flyouts (battle-flyout.ts), over battle-core's real move table (the PP of each move): a foe's moves are listed once its PP used is above 0 at a
  * settle, first use first, up to four, and stay listed when the PP comes back (Leppa Berry); the PP used follows the move's slot, or stays at the last seen
@@ -21,6 +22,7 @@
 #include <string.h>
 
 #include "field_panel.h"
+#include "tod_widget.h"
 #include "ui_text.h"
 #include "ui_widgets.h"
 
@@ -96,6 +98,14 @@ float text_draw(text_style st, float x, float y, const char* s, const text_opts*
 }
 void ui_window(float x, float y, float w, float h, win_variant v) {
   if (n_win < 8) W[n_win++] = (drawn_window){x, y, w, h, (int)v};
+}
+/* the time-of-day widget (tod_widget.c has its own test): where it was drawn, and what had been drawn when it was */
+static int n_tod, tod_after_texts, tod_after_wins;
+static float tod_x, tod_y;
+void tod_draw(float cx, float cy) {
+  n_tod++;
+  tod_x = cx, tod_y = cy;
+  tod_after_texts = n_text, tod_after_wins = n_win;
 }
 
 /* ------------------------------------------------------------------ the locale's own list (arena-flyout.json, pinned) */
@@ -314,11 +324,14 @@ int main(void) {
 
   /* ---- the drawing: an empty arena shows the frame and the three headings, nothing else */
   fp_set_state(NULL);
-  n_text = n_win = 0;
+  n_text = n_win = n_tod = 0;
   fp_draw();
   CHECK(n_win == 2 && W[0].variant == WIN_THIN && W[0].x == 6 && W[0].y == 40 && W[0].w == 308 && W[0].h == 90, "body window");
   CHECK(W[1].variant == WIN_XTHIN && W[1].x == 6 + 308 / 4 && W[1].y == 40 && W[1].w == 154 && W[1].h == 14, "header window");
   CHECK(n_text == 4, "empty: %d texts", n_text);
+  /* the time-of-day widget: once, at the header's right edge (6 + 308 / 4 + 154 = 237) and its middle (40 + 7), after the two windows and the header's text and before the headings */
+  CHECK(n_tod == 1 && tod_x == 237 && tod_y == 47, "tod widget drawn %d times at (%g, %g)", n_tod, tod_x, tod_y);
+  CHECK(tod_after_wins == 2 && tod_after_texts == 1 && !strcmp(T[0].text, "arenaFlyout:activeBattleEffects"), "tod widget after %d windows and %d texts", tod_after_wins, tod_after_texts);
   CHECK(!strcmp(T[0].text, "arenaFlyout:activeBattleEffects") && T[0].x == 160 && T[0].y == 43 && T[0].origin_x == 0.5f && T[0].style == TS_BATTLE_INFO && T[0].font_px == 54, "header");
   CHECK(!strcmp(T[1].text, "arenaFlyout:player") && T[1].x == 16 && T[1].y == 57 && T[1].origin_x == 0 && T[1].style == TS_SUMMARY_BLUE && T[1].font_px == 54, "player heading");
   CHECK(!strcmp(T[2].text, "arenaFlyout:field") && T[2].x == 160 && T[2].y == 57 && T[2].origin_x == 0.5f && T[2].style == TS_SUMMARY_GREEN, "field heading");

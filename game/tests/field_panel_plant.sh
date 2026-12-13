@@ -191,5 +191,16 @@ plant seen-count-kept-off        's/^  out->n_moves = t->n;/  out->n_moves = t->
 plant out-pp-wrong-field         's/(uint8_t)pr_moves\[t->m\[k\].move\].pp};/(uint8_t)pr_moves[t->m[k].move].accuracy};/' $S $SV
 plant out-used-zero              's/out->moves\[k\] = (fp_foe_move){t->m\[k\].move, t->m\[k\].used,/out->moves[k] = (fp_foe_move){t->m[k].move, 0,/' $S $SV
 plant out-loop-short             's/  for (int k = 0; k < t->n; k++) {/  for (int k = 0; k < t->n - 1; k++) {/' $S $SV
+# the time-of-day widget on the header
+plant tod-never                  '/^  tod_draw(WIN_X + WIN_W \* 3 \/ 4, WIN_Y + HEAD_H \/ 2);/s/.*/  ;/' $P $PV
+plant tod-x-middle               's/^  tod_draw(WIN_X + WIN_W \* 3 \/ 4, /  tod_draw(WIN_X + WIN_W \/ 2, /' $P $PV
+plant tod-x-left-edge            's/^  tod_draw(WIN_X + WIN_W \* 3 \/ 4, /  tod_draw(WIN_X + WIN_W \/ 4, /' $P $PV
+plant tod-y-top                  's/^  tod_draw(WIN_X + WIN_W \* 3 \/ 4, WIN_Y + HEAD_H \/ 2);/  tod_draw(WIN_X + WIN_W * 3 \/ 4, WIN_Y);/' $P $PV
+plant tod-y-bottom               's/^  tod_draw(WIN_X + WIN_W \* 3 \/ 4, WIN_Y + HEAD_H \/ 2);/  tod_draw(WIN_X + WIN_W * 3 \/ 4, WIN_Y + HEAD_H);/' $P $PV
+plant tod-before-the-windows     '/^  tod_draw(WIN_X + WIN_W \* 3 \/ 4, WIN_Y + HEAD_H \/ 2);/d
+/^  ui_window(WIN_X, WIN_Y, WIN_W, WIN_H, WIN_THIN);/i\  tod_draw(WIN_X + WIN_W * 3 / 4, WIN_Y + HEAD_H / 2);' $P $PV
+plant tod-after-the-headings     '/^  tod_draw(WIN_X + WIN_W \* 3 \/ 4, WIN_Y + HEAD_H \/ 2);/d
+/^  text_draw(TS_SUMMARY_BLUE, WIN_X + PAD, COL_Y, t, &h);/a\  tod_draw(WIN_X + WIN_W * 3 / 4, WIN_Y + HEAD_H / 2);' $P $PV
+plant tod-twice                  's/^  tod_draw(WIN_X + WIN_W \* 3 \/ 4, WIN_Y + HEAD_H \/ 2);/  tod_draw(WIN_X + WIN_W * 3 \/ 4, WIN_Y + HEAD_H \/ 2); tod_draw(WIN_X + WIN_W * 3 \/ 4, WIN_Y + HEAD_H \/ 2);/' $P $PV
 echo "$total planted, $fails not caught"
 [ "$fails" = 0 ]
