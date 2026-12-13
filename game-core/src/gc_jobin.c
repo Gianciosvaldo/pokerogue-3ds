@@ -270,7 +270,9 @@ static bool make_beetle(gc_run *run, int species, int variant, gc_mon *out)
     out->b.switch_out_status = true;
     out->b.is_boss = false;
     out->b.boss_segments = out->b.boss_segment_index = 0;
-    if (variant >= 0) { out->b.shiny = true; out->b.variant = (uint8_t)variant; }
+    /* a shiny of that star tier: battle-core's field AND the run's own (gc_mon.variant is what the dex registration and the run's save read, and the next
+     * load puts it back into battle-core's: with only `b.variant` set a tier 3 beetle was filed and saved as tier 1), and the luck of the constructor */
+    if (variant >= 0) { out->b.shiny = true; out->b.variant = out->variant = (uint8_t)variant; out->luck = (int8_t)(variant + 1); }
     /* the id is what held items and the screens find a Pokemon by: two beetles made from the same stream (a rental, then a shiny one) must not share
      * one, nor may a beetle share it with anyone in the party */
     for (bool again = true; again;) {
