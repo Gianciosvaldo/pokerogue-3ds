@@ -530,6 +530,47 @@ static void test_win_own(void)
     printf("ok win with your own beetle (Grip Claw, King's Rock, 2 Silver Powder locked; clean win: a shiny beetle %d/%d/%d of 600 yellow/blue/red; a Stand Trick: none)\n", tier[0], tier[1], tier[2]);
 }
 
+/* lorenzo 2026-12-13: "I received a tier 3 shiny Lokix by winning against Jobin, saved and checked the PC, it was not saved, then when I loaded the game up
+ * again the tier 3 shiny became a tier 1 shiny". The beetle was built with only battle-core's variant set: gc_mon.variant is what the dex registration
+ * and the run's save read (and the luck is variant + 1), so every shiny beetle was filed and saved as tier 1 */
+static void test_shiny_tier_kept(void)
+{
+    static unsigned char saved[GC_SAVE_MAX];
+    static gc_run loaded;
+    bool seen[3] = {false, false, false};
+    for (int i = 0; i < 600 && !(seen[0] && seen[1] && seen[2]); i++) {
+        char prefix[16];
+        snprintf(prefix, sizeof prefix, "jt%d", i);
+        begin_duel(prefix, true, 0);
+        force(100, 15, 0, 0, false);
+        assert(choose(1, 0));
+        assert(run.screen.me_stage == GC_ME_STAGE_JOBIN_KEEP);
+        const int v = gc_int(&run)->jobin.bonus_variant;
+        assert(v >= 0 && v <= 2);
+        if (seen[v]) continue;
+        seen[v] = true;
+        assert(choose(0, 0));
+        assert(run.n_party == 5);
+        const gc_mon *b = &run.party[4];
+        assert(b->b.shiny && b->b.variant == v && b->variant == v && b->luck == v + 1);   /* the Pokemon's constructor: luck = variant + 1 */
+        {   /* the dex: the shiny star and ITS tier (DEFAULT_VARIANT 16, VARIANT_2 32, VARIANT_3 64) */
+            const uint16_t root = gc_species_root_id(b->b.species);
+            assert((sys.dex[root].caught_attr & 2) && (sys.dex[root].caught_attr & (16ull << v)));
+            assert(gc_mon_dex_attr(b) & (16ull << v));
+        }
+        {   /* the run's save keeps it: the saved gc_mon.variant is what the load puts back into battle-core's */
+            const char *why = NULL;
+            memset(&loaded, 0, sizeof loaded);
+            const size_t n = gc_run_save(&run, saved, sizeof saved);
+            assert(n > 0 && gc_run_load(&loaded, saved, n, &why));
+            const gc_mon *l = &loaded.party[4];
+            assert(l->b.species == b->b.species && l->b.shiny && l->b.variant == v && l->variant == v && l->luck == v + 1);
+        }
+    }
+    assert(seen[0] && seen[1] && seen[2]);
+    puts("ok the shiny beetle keeps its star tier (party member, luck, dex bit, the run's save and load: tiers 1, 2 and 3)");
+}
+
 static void test_win_rental(void)
 {
     /* a clean win (not one Stand Trick) with the loan: the Relic Gold, the Charcoal, then only the shiny one is offered, without Silver Powder; the loan goes
@@ -727,6 +768,7 @@ int main(void)
     test_pre_evolutions();
     test_duels();
     test_win_own();
+    test_shiny_tier_kept();
     test_win_rental();
     test_loss();
     test_rematch();

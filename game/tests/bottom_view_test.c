@@ -29,7 +29,8 @@ rr_stats rr_get_stats(void){rr_stats s;memset(&s,0,sizeof s);return s;}
 void rr_text_sys(float x,float y,float scale,const char* text,rr_color color){debug_rows++;}
 text_opts text_defaults(void){return (text_opts){0};}
 rr_color text_color(text_style style,bool shadow){return 0;}
-float text_width(text_style style,const char* text,const text_opts* opts){return 8*strlen(text);}
+/* 8 px a character; TS_MONEY (Emerald at 12 px) is wider, so that a width measured with the wrong style is seen */
+float text_width(text_style style,const char* text,const text_opts* opts){return (style==TS_MONEY?12:8)*strlen(text);}
 float text_draw(text_style style,float x,float y,const char* text,const text_opts* opts){
     if(n_drawn<16){snprintf(drawn[n_drawn],sizeof drawn[0],"%s",text);drawn_origin[n_drawn]=opts?opts->origin_x:0;drawn_x[n_drawn]=x;drawn_y[n_drawn]=y;
         drawn_color[n_drawn]=opts?opts->color:0;drawn_shadow[n_drawn]=opts?opts->shadow:0;drawn_style[n_drawn]=style;n_drawn++;}
@@ -175,7 +176,7 @@ int main(void){
     assert(n_drawn==4);
     assert(!strcmp(drawn[0],"Grassy Field - 25")&&drawn_x[0]==8&&drawn_style[0]==TS_MOVE_LABEL&&drawn_color[0]==0&&drawn_shadow[0]==0);
     assert(!strcmp(drawn[1],"Luck: ")&&!strcmp(drawn[2],"A++")&&drawn_style[1]==TS_MOVE_LABEL);   /* luck 9 is A++ */
-    assert(!strcmp(drawn[3],"P1,234")&&drawn_style[3]==TS_MONEY);
+    assert(!strcmp(drawn[3],"P1,234")&&drawn_style[3]==TS_MOVE_LABEL&&drawn_color[3]==0xe8e8a8ffu&&drawn_shadow[3]==0xa0a060ffu);   /* the row's 8 px font in upstream's money gold (Emerald at 12 px smears) */
     for(int i=0;i<4;i++)assert(drawn_y[i]==25&&drawn_origin[i]==0);
     /* below the X / Y line (y 6) and the Hold SELECT hint (y 15, 8 px), above the target choice's heading (physical y 36) in the standard view */
     assert(drawn_y[0]>=6+9+8&&drawn_y[0]+8<=240+TG_FOE_Y-12);
@@ -205,7 +206,7 @@ int main(void){
     for(unsigned i=0;i<sizeof TIERS/sizeof TIERS[0];i++){
         HUD_FRESH(TIERS[i].luck);bv_set_hud(5,"Cave","P5");HUD_DRAW();
         assert(n_drawn==4&&!strcmp(drawn[2],luck_grade(TIERS[i].luck))&&drawn_color[2]==TIERS[i].colour&&drawn_shadow[2]==TIERS[i].shadow);
-        assert(drawn_color[1]==0&&drawn_color[3]==0);   /* only the grade is tinted, not the label or the money */
+        assert(drawn_color[1]==0&&drawn_color[3]==0xe8e8a8ffu);   /* only the grade is tinted by the luck: the label has the style's colours, the money its own gold */
     }
     HUD_FRESH(14);bv_set_hud(5,"Cave","P5");HUD_DRAW();
     assert(n_drawn==6&&!strcmp(drawn[1],"Luck: ")&&!strcmp(drawn[2],"S")&&!strcmp(drawn[3],"S")&&!strcmp(drawn[4],"S")&&!strcmp(drawn[5],"P5"));   /* 14 is SSS */

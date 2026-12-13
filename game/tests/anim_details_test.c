@@ -23,17 +23,53 @@
 static const char k_anim[] =
     "{\"graphic\":\"G\",\"frames\":[[]],\"frameTimedEvents\":{\"0\":[{\"eventType\":\"AnimTimedAddBgEvent\",\"resourceName\":\"BG\"},"
     "{\"eventType\":\"AnimTimedSoundEvent\",\"resourceName\":\"S.wav\"}]}}";
-static bool g_serve_anim;
+/* the same with two backgrounds, the second added a frame later */
+static const char k_anim2[] =
+    "{\"graphic\":\"G\",\"frames\":[[],[],[]],\"frameTimedEvents\":{\"0\":[{\"eventType\":\"AnimTimedAddBgEvent\",\"resourceName\":\"BG\"}],"
+    "\"1\":[{\"eventType\":\"AnimTimedAddBgEvent\",\"resourceName\":\"BG2\"}]}}";
+static bool g_serve_anim, g_two_bg;
 static int g_img_gets, g_sfx_preloads, g_drops;
 static size_t g_linear_free = (size_t)1 << 30;
 void* pak_read(const char* key, size_t* len) {
   if (!g_serve_anim) return NULL;
-  *len = strlen(k_anim);
-  return strdup(k_anim);
+  *len = strlen(g_two_bg ? k_anim2 : k_anim);
+  return strdup(g_two_bg ? k_anim2 : k_anim);
 }
 static rr_frame g_frame = {NULL, 0, 0, 40, 40, 0, 0, 96, 96};
 rr_atlas* img_get(const char* key) { g_img_gets++; return (rr_atlas*)&g_frame; }
-const rr_frame* img_frame(const char* key, const char* frame) { return &g_frame; }
+/* the backgrounds ("BG", "BG2") only load while texture memory is free (g_room, and one image takes it again when g_one_image_fills_room); a failed
+ * load is remembered until img_drop, as ui_widgets.c's is */
+static bool g_room = true, g_one_image_fills_room, g_loaded[2], g_cached_miss[2];
+static int g_bg_drops, g_sheets, g_reclaims;
+static bool g_freed_makes_room;
+static int bg_index(const char* key) { return strstr(key, "BG2") ? 1 : strstr(key, "BG") ? 0 : -1; }
+const rr_frame* img_frame(const char* key, const char* frame) {
+  int i = bg_index(key);
+  if (i >= 0 && !g_loaded[i]) {
+    if (g_cached_miss[i] || !g_room) {
+      g_cached_miss[i] = true;
+      return NULL;
+    }
+    g_loaded[i] = true;
+    if (g_one_image_fills_room) g_room = false;
+  }
+  return &g_frame;
+}
+void img_drop(const char* key) {
+  int i = bg_index(key);
+  if (i >= 0) {
+    g_cached_miss[i] = g_loaded[i] = false;
+    g_bg_drops++;
+  }
+}
+/* the menus' idle icon sheets: g_sheets of them, freed all at once, which makes room */
+static int fake_reclaim(void) {
+  g_reclaims++;
+  int n = g_sheets;
+  if (n && g_freed_makes_room) g_room = true;
+  g_sheets = g_one_image_fills_room && n > 0 ? n - 1 : 0;   /* one at a time when an image takes the room each */
+  return n;
+}
 void img_drop_prefix(const char* prefix) { if (!strcmp(prefix, "images/battle_anims/")) g_drops++; }
 rr_stats rr_get_stats(void) { rr_stats s = {0}; s.linear_free = g_linear_free; return s; }
 bool snd_sfx_preload(const char* key) { g_sfx_preloads++; return true; }
@@ -173,12 +209,80 @@ static void test_debug_text(void) {
   printf("test_debug_text PASSED\n");
 }
 
+/* A background that does not load while its animation plays (Sludge Wave on the console: "bg MISS", no picture) frees the menus' idle sheets, forgets the
+ * failed load and loads again, once, and the debug row marks it with a "+". Without sheets to free, or without the hook, it stays missing and nothing is
+ * asked again every frame. */
+static void run_sludge(char* t, size_t n) {
+  ba_mon field[4] = {{0}};
+  field[0] = (ba_mon){true, true, 106, 148, 30, &g_frame, 257};
+  field[2] = (ba_mon){true, false, 236, 84, 25, &g_frame, 445};
+  g_loaded[0] = g_loaded[1] = g_cached_miss[0] = g_cached_miss[1] = false;
+  g_bg_drops = g_reclaims = 0;
+  assert(ba_play(BA_MOVE, MOVE_ID_SLUDGE_WAVE, 0, 2, field));
+  for (int i = 0; i < 200 && ba_active(); i++) {
+    ba_update(50.0f, field);
+    for (int l = 0; l < 3; l++) ba_draw((ba_layer)l, field);
+  }
+  ba_debug_text(t, n);
+}
+
+static void test_bg_reclaim(void) {
+  char t[200];
+  g_serve_anim = true;
+  g_linear_free = (size_t)1 << 30;
+  ba_set_reclaim(fake_reclaim);
+  /* room: loads at once, nothing is freed or marked */
+  g_room = true;
+  g_sheets = 2;
+  run_sludge(t, sizeof t);
+  assert(strstr(t, "bg ok  ") && g_reclaims == 0 && g_bg_drops == 0 && g_sheets == 2);
+  /* no room, idle sheets to free: freed once, loaded the second time, marked */
+  g_room = false;
+  g_sheets = 2;
+  g_freed_makes_room = true;
+  run_sludge(t, sizeof t);
+  assert(strstr(t, "bg ok+") && g_reclaims == 1 && g_bg_drops == 1 && g_sheets == 0 && !strstr(t, "MISS"));
+  /* no room and nothing idle to free: still missing, asked once for the whole animation (not each frame), nothing dropped, no mark */
+  g_room = false;
+  g_sheets = 0;
+  run_sludge(t, sizeof t);
+  assert(strstr(t, "bg MISS  ") && g_reclaims == 1 && g_bg_drops == 0 && !strstr(t, "+"));
+  /* sheets freed and the image still does not load: marked, missing, one second try and no more */
+  g_room = false;
+  g_sheets = 2;
+  g_freed_makes_room = false;
+  run_sludge(t, sizeof t);
+  assert(strstr(t, "bg MISS+") && g_reclaims == 1 && g_bg_drops == 1);
+  /* no hook: no second try */
+  g_room = false;
+  g_sheets = 2;
+  ba_set_reclaim(NULL);
+  run_sludge(t, sizeof t);
+  assert(strstr(t, "bg MISS  ") && g_reclaims == 0 && g_bg_drops == 0 && g_sheets == 2);
+  /* two backgrounds in one animation: each gets its own second try (the room the first took is freed again for the second) */
+  g_two_bg = true;
+  ba_drop_moves();
+  ba_set_reclaim(fake_reclaim);
+  g_room = false;
+  g_sheets = 2;
+  g_freed_makes_room = true;
+  g_one_image_fills_room = true;
+  run_sludge(t, sizeof t);
+  assert(strstr(t, "bg ok+") && g_reclaims == 2 && g_bg_drops == 2 && !strstr(t, "MISS"));
+  g_two_bg = g_one_image_fills_room = false;
+  ba_drop_moves();
+  g_room = true;
+  g_serve_anim = false;
+  printf("test_bg_reclaim PASSED\n");
+}
+
 int main(void) {
   test_anim_get_target_is_substitute();
   test_anim_apply_tone_gray();
   test_preload_leaves_room();
   test_many_files_each_load();
   test_debug_text();
+  test_bg_reclaim();
   printf("All animation detail tests passed successfully.\n");
   return 0;
 }
