@@ -8,15 +8,16 @@
  * both sides; the Player and Enemy columns hold their side's tags; "(left/max)" follows an effect with a duration and nothing follows one without
  * (upstream's maxDuration 0); a hazard says "(layers)" from two layers on; tags are sorted by turns left, stable among equals, hazards (no turns) first; a tag
  * with no name (PENDING_HEAL) or none (NONE) is left out; a column keeps FP_MAX_LINES lines; the state is a copy (fp_snapshot of a battle, fp_set_state, NULL
- * clears); the drawing: the two windows, the header, the time-of-day widget (once, at the header's right edge and middle, after the header's text and before the headings;
- * a fake of tod_draw, the widget has its own test), the three headings in upstream's colours, every line at its column's edge, nothing past the window.
+ * clears); the drawing (Emerald 12 px, lorenzo 2026-12-13: upstream's 8 px was unreadable): the two windows, the header, the time-of-day widget (once, at the header's right
+ * edge and middle, after the header's text and before the headings; a fake of tod_draw, the widget has its own test), the three headings in upstream's colours, every
+ * line at its column's edge, a window as tall as its fullest column needs, lines that do not fit left out with a "+N", nothing past the window.
  *
  * The foes' flyouts (battle-flyout.ts), over battle-core's real move table (the PP of each move): a foe's moves are listed once its PP used is above 0 at a
  * settle, first use first, up to four, and stay listed when the PP comes back (Leppa Berry); the PP used follows the move's slot, or stays at the last seen
  * once the Pokemon no longer has the move; a loaded run's foe is read the same way; each foe has its own list (Pokemon.id), the list of the newest 16 is
  * kept; a Pokemon that is not on the field, has fainted, or is not there is not shown; a transformed foe's own moves are read; the cells say "Move  left/PP"
- * and "???" (left never below 0); the drawing: one foe has the screen's width, two have half each, the name above the 2 x 2 cells, a text wider than its
- * cell is drawn a step smaller, to a floor. */
+ * and "???" (left never below 0); the drawing: one foe has the screen's width and the 2 x 2 cells, two have half each and four rows, the name above the cells,
+ * a text wider than its room is drawn a step smaller, to a floor of 48. */
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -41,7 +42,9 @@ static int checks, failed;
   } while (0)
 
 /* ------------------------------------------------------------------ fakes */
+static bool short_keys;   /* the drawing tests of the arena's lines: "tailwind  (3/4)" for "arenaFlyout:tailwind  (3/4)", a line as long as the real name */
 const char* i18n_t(char* out, int n, const char* key, ...) {
+  if (short_keys && !strncmp(key, "arenaFlyout:", 12)) key += 12;
   snprintf(out, (size_t)n, "%s", key);
   return out;
 }
@@ -66,16 +69,16 @@ const char* i18n_move_name(int move_id) {
   char* b = buf[k++ & 3];
   if (move_id == 900) return "Light That Burns the Sky";   /* the longest English name: 24 characters */
   if (move_id == 902) return "Bbbbbbbbbbbbbbbbbbbbb";       /* 21 */
-  if (move_id == 903) return "Ccccccc";                      /* 7: with "  5/5" 12 characters, 72 px: the width of a cell in half a window */
-  if (move_id == 904) return "Dddddddddddddddddddd";         /* 20: with "  5/5" 25 characters, 150.5 px: half a pixel over a cell in a whole window */
+  if (move_id == 903) return "Ccccccc";                      /* 7: with "  5/5" 12 characters, 72 px at 72 */
+  if (move_id == 904) return "Dddddddddddddddddddd";         /* 20: with "  5/5" 25 characters, 150.5 px at 72: half a pixel over a cell in a whole window */
   snprintf(b, 24, "M%d", move_id);
   return b;
 }
-/* 6 px a character at the usual 48 (a text's width grows with its font size, as the real one's does), and half a pixel more for a text of an odd length, so that
+/* 6 px a character at the usual 72 (a text's width grows with its font size, as the real one's does), and half a pixel more for a text of an odd length, so that
  * a width can fall between two whole numbers and the room a text is given is tested to the pixel */
 float text_width(text_style st, const char* s, const text_opts* o) {
   (void)st;
-  return (float)strlen(s) * (float)(o && o->font_px ? o->font_px : 48) / 8.0f + (strlen(s) % 2 ? 0.5f : 0.0f);
+  return (float)strlen(s) * (float)(o && o->font_px ? o->font_px : 72) / 12.0f + (strlen(s) % 2 ? 0.5f : 0.0f);
 }
 
 text_opts text_defaults(void) {
@@ -322,21 +325,23 @@ int main(void) {
   fp_set_state(NULL);
   CHECK(fp_current()->weather == 0 && fp_current()->weather_left == 0 && fp_current()->n_tags == 0, "set_state NULL");
 
-  /* ---- the drawing: an empty arena shows the frame and the three headings, nothing else */
+  /* ---- the drawing: an empty arena shows the frame (a window one line tall) and the three headings, nothing else */
   fp_set_state(NULL);
   n_text = n_win = n_tod = 0;
   fp_draw();
-  CHECK(n_win == 2 && W[0].variant == WIN_THIN && W[0].x == 6 && W[0].y == 40 && W[0].w == 308 && W[0].h == 90, "body window");
-  CHECK(W[1].variant == WIN_XTHIN && W[1].x == 6 + 308 / 4 && W[1].y == 40 && W[1].w == 154 && W[1].h == 14, "header window");
+  CHECK(n_win == 2 && W[0].variant == WIN_THIN && W[0].x == 6 && W[0].y == 40 && W[0].w == 308 && W[0].h == 49, "body window %g", W[0].h);
+  CHECK(W[1].variant == WIN_XTHIN && W[1].x == 6 + 308 / 4 && W[1].y == 40 && W[1].w == 154 && W[1].h == 16, "header window");
   CHECK(n_text == 4, "empty: %d texts", n_text);
-  /* the time-of-day widget: once, at the header's right edge (6 + 308 / 4 + 154 = 237) and its middle (40 + 7), after the two windows and the header's text and before the headings */
-  CHECK(n_tod == 1 && tod_x == 237 && tod_y == 47, "tod widget drawn %d times at (%g, %g)", n_tod, tod_x, tod_y);
+  /* the time-of-day widget: once, at the header's right edge (6 + 308 / 4 + 154 = 237) and its middle (40 + 8), after the two windows and the header's text and before the headings */
+  CHECK(n_tod == 1 && tod_x == 237 && tod_y == 48, "tod widget drawn %d times at (%g, %g)", n_tod, tod_x, tod_y);
   CHECK(tod_after_wins == 2 && tod_after_texts == 1 && !strcmp(T[0].text, "arenaFlyout:activeBattleEffects"), "tod widget after %d windows and %d texts", tod_after_wins, tod_after_texts);
-  CHECK(!strcmp(T[0].text, "arenaFlyout:activeBattleEffects") && T[0].x == 160 && T[0].y == 43 && T[0].origin_x == 0.5f && T[0].style == TS_BATTLE_INFO && T[0].font_px == 54, "header");
-  CHECK(!strcmp(T[1].text, "arenaFlyout:player") && T[1].x == 16 && T[1].y == 57 && T[1].origin_x == 0 && T[1].style == TS_SUMMARY_BLUE && T[1].font_px == 54, "player heading");
-  CHECK(!strcmp(T[2].text, "arenaFlyout:field") && T[2].x == 160 && T[2].y == 57 && T[2].origin_x == 0.5f && T[2].style == TS_SUMMARY_GREEN, "field heading");
-  CHECK(!strcmp(T[3].text, "arenaFlyout:enemy") && T[3].x == 304 && T[3].y == 57 && T[3].origin_x == 1.0f && T[3].style == TS_SUMMARY_RED, "enemy heading");
-  /* with effects: each column's lines at its edge, 10 px apart from y 68, in the battle-info style at 48 */
+  CHECK(!strcmp(T[0].text, "arenaFlyout:activeBattleEffects") && T[0].x == 160 && T[0].y == 41 && T[0].origin_x == 0.5f && T[0].style == TS_BATTLE_INFO && T[0].font_px == 84, "header");
+  CHECK(!strcmp(T[1].text, "arenaFlyout:player") && T[1].x == 16 && T[1].y == 59 && T[1].origin_x == 0 && T[1].style == TS_SUMMARY_BLUE && T[1].font_px == 72, "player heading");
+  CHECK(!strcmp(T[2].text, "arenaFlyout:field") && T[2].x == 160 && T[2].y == 59 && T[2].origin_x == 0.5f && T[2].style == TS_SUMMARY_GREEN && T[2].font_px == 72, "field heading");
+  CHECK(!strcmp(T[3].text, "arenaFlyout:enemy") && T[3].x == 304 && T[3].y == 59 && T[3].origin_x == 1.0f && T[3].style == TS_SUMMARY_RED && T[3].font_px == 72, "enemy heading");
+  /* with effects: each column's lines at its edge, 12 px apart from y 73, in the battle-info style at 72 (a line wider than its third of the window, 96 px,
+   * a step smaller: "lightScreen  (2/5)" is 108 px at 72, 99 at 66 and 90 at 60) */
+  short_keys = true;
   clear();
   S.weather = 1;
   S.weather_left = 3;
@@ -348,25 +353,28 @@ int main(void) {
   n_text = n_win = 0;
   fp_draw();
   CHECK(n_text == 4 + 4, "texts %d", n_text);
+  CHECK(n_win == 2 && W[0].h == 33 + 2 * 12 + 4, "two lines tall: %g", W[0].h);   /* the Player column has two */
   int seen = 0;
   for (int i = 4; i < n_text; i++) {
     const drawn_text* d = &T[i];
-    CHECK(d->style == TS_BATTLE_INFO && d->font_px == 48, "line style");
-    if (!strcmp(d->text, "arenaFlyout:tailwind  (3/4)")) { seen |= 1; CHECK(d->x == 16 && d->y == 68 && d->origin_x == 0, "tailwind at %g,%g", d->x, d->y); }
-    else if (!strcmp(d->text, "arenaFlyout:reflect  (4/5)")) { seen |= 2; CHECK(d->x == 16 && d->y == 78 && d->origin_x == 0, "reflect at %g,%g", d->x, d->y); }
-    else if (!strcmp(d->text, "arenaFlyout:sunny  (3/5)")) { seen |= 4; CHECK(d->x == 160 && d->y == 68 && d->origin_x == 0.5f, "sunny at %g,%g", d->x, d->y); }
-    else if (!strcmp(d->text, "arenaFlyout:lightScreen  (2/5)")) { seen |= 8; CHECK(d->x == 304 && d->y == 68 && d->origin_x == 1.0f, "light screen at %g,%g", d->x, d->y); }
+    CHECK(d->style == TS_BATTLE_INFO, "line style");
+    if (!strcmp(d->text, "tailwind  (3/4)")) { seen |= 1; CHECK(d->x == 16 && d->y == 73 && d->origin_x == 0 && d->font_px == 72, "tailwind at %g,%g,%d", d->x, d->y, d->font_px); }
+    else if (!strcmp(d->text, "reflect  (4/5)")) { seen |= 2; CHECK(d->x == 16 && d->y == 85 && d->origin_x == 0 && d->font_px == 72, "reflect at %g,%g", d->x, d->y); }
+    else if (!strcmp(d->text, "sunny  (3/5)")) { seen |= 4; CHECK(d->x == 160 && d->y == 73 && d->origin_x == 0.5f && d->font_px == 72, "sunny at %g,%g", d->x, d->y); }
+    else if (!strcmp(d->text, "lightScreen  (2/5)")) { seen |= 8; CHECK(d->x == 304 && d->y == 73 && d->origin_x == 1.0f && d->font_px == 60, "light screen at %g,%g,%d", d->x, d->y, d->font_px); }
   }
   CHECK(seen == 15, "all four lines drawn: %d", seen);
-  /* the fullest column ends inside the window (a line is 8 px tall) */
+  /* the fullest column (FP_MAX_LINES = 6) fits with no foe on the field: the window is 6 lines tall and ends inside the screen */
   clear();
   for (int i = 0; i < 14; i++) tag(REFLECT, ENEMY, 1 + i, 20, 1);
   fp_set_state(&S);
   n_text = n_win = 0;
   fp_draw();
   CHECK(n_text == 4 + FP_MAX_LINES, "a full column: %d texts", n_text);
-  for (int i = 0; i < n_text; i++) CHECK(T[i].y + 8 <= 40 + 90 && T[i].y >= 40, "inside the window: %g", T[i].y);
-  CHECK(T[n_text - 1].y == 118, "last line at %g", T[n_text - 1].y);
+  CHECK(W[0].h == 33 + 6 * 12 + 4 && W[0].y + W[0].h <= 188, "six lines tall: %g", W[0].h);
+  for (int i = 0; i < n_text; i++) CHECK(T[i].y + 12 <= W[0].y + W[0].h && T[i].y >= 40, "inside the window: %g", T[i].y);
+  CHECK(T[n_text - 1].y == 73 + 5 * 12, "last line at %g", T[n_text - 1].y);
+  short_keys = false;
   fp_set_state(NULL);
 
 
@@ -566,14 +574,15 @@ int main(void) {
   fp_foe_cells(NULL, cells);
   CHECK(!strcmp(cells[0], "???") && !strcmp(cells[3], "???"), "NULL foe");
 
-  /* ---- the drawing of the foes: the arena's four texts and two windows come first and do not change; no foe, nothing more */
+  /* ---- the drawing of the foes: the arena's four texts and two windows come first (an empty arena: 49 px tall, the foes' windows start 3 px under it at y 92);
+   * no foe, nothing more */
   fp_state fs;
   memset(&fs, 0, sizeof fs);
   fp_set_state(&fs);
   n_text = n_win = 0;
   fp_draw();
   CHECK(n_win == 2 && n_text == 4, "no foe: %d windows, %d texts", n_win, n_text);
-  /* one foe: the screen's width, the name, the four cells at the quarters' centres */
+  /* one foe: the screen's width, the name, the four cells at the quarters' centres, 12 px a row */
   fs.foes[0].present = true;
   fs.foes[0].id = 1;
   snprintf(fs.foes[0].name, sizeof fs.foes[0].name, "Rattata");
@@ -582,15 +591,15 @@ int main(void) {
   fp_set_state(&fs);
   n_text = n_win = 0;
   fp_draw();
-  CHECK(n_win == 3 && W[2].variant == WIN_THIN && W[2].x == 6 && W[2].y == 133 && W[2].w == 308 && W[2].h == 55, "one foe's window %g,%g %gx%g", W[2].x, W[2].y, W[2].w, W[2].h);
-  CHECK(W[0].y + W[0].h < W[2].y && W[2].y + W[2].h == 188, "arena above the foes, the foes end at 188");
+  CHECK(n_win == 3 && W[2].variant == WIN_THIN && W[2].x == 6 && W[2].y == 92 && W[2].w == 308 && W[2].h == 17 + 2 * 12 + 4, "one foe's window %g,%g %gx%g", W[2].x, W[2].y, W[2].w, W[2].h);
+  CHECK(W[0].y + W[0].h + 3 == W[2].y && W[2].y + W[2].h <= 188, "the foes 3 px under the arena, ending above the message strip");
   CHECK(n_text == 4 + 5, "one foe: %d texts", n_text);
-  CHECK(!strcmp(T[4].text, "Rattata") && T[4].x == 160 && T[4].y == 136 && T[4].origin_x == 0.5f && T[4].font_px == 54 && T[4].style == TS_BATTLE_INFO, "name at %g,%g", T[4].x, T[4].y);
-  CHECK(!strcmp(T[5].text, "M53  12/15") && T[5].x == 83 && T[5].y == 154 && T[5].origin_x == 0.5f && T[5].font_px == 48 && T[5].style == TS_BATTLE_INFO, "cell 0 at %g,%g", T[5].x, T[5].y);
-  CHECK(!strcmp(T[6].text, "???") && T[6].x == 237 && T[6].y == 154 && T[6].font_px == 48, "cell 1 at %g,%g", T[6].x, T[6].y);
-  CHECK(!strcmp(T[7].text, "???") && T[7].x == 83 && T[7].y == 172 && T[7].font_px == 48, "cell 2 at %g,%g", T[7].x, T[7].y);
-  CHECK(!strcmp(T[8].text, "???") && T[8].x == 237 && T[8].y == 172 && T[8].font_px == 48, "cell 3 at %g,%g", T[8].x, T[8].y);
-  CHECK(!strcmp(T[0].text, "arenaFlyout:activeBattleEffects") && T[3].y == 57, "the arena's texts are where they were");
+  CHECK(!strcmp(T[4].text, "Rattata") && T[4].x == 160 && T[4].y == 95 && T[4].origin_x == 0.5f && T[4].font_px == 84 && T[4].style == TS_BATTLE_INFO, "name at %g,%g", T[4].x, T[4].y);
+  CHECK(!strcmp(T[5].text, "M53  12/15") && T[5].x == 83 && T[5].y == 109 && T[5].origin_x == 0.5f && T[5].font_px == 72 && T[5].style == TS_BATTLE_INFO, "cell 0 at %g,%g", T[5].x, T[5].y);
+  CHECK(!strcmp(T[6].text, "???") && T[6].x == 237 && T[6].y == 109 && T[6].font_px == 72, "cell 1 at %g,%g", T[6].x, T[6].y);
+  CHECK(!strcmp(T[7].text, "???") && T[7].x == 83 && T[7].y == 121 && T[7].font_px == 72, "cell 2 at %g,%g", T[7].x, T[7].y);
+  CHECK(!strcmp(T[8].text, "???") && T[8].x == 237 && T[8].y == 121 && T[8].font_px == 72, "cell 3 at %g,%g", T[8].x, T[8].y);
+  CHECK(!strcmp(T[0].text, "arenaFlyout:activeBattleEffects") && T[3].y == 59, "the arena's texts are where they were");
   /* the second battler alone takes the whole width too, with its own name */
   memset(&fs, 0, sizeof fs);
   fs.foes[1].present = true;
@@ -599,7 +608,7 @@ int main(void) {
   n_text = n_win = 0;
   fp_draw();
   CHECK(n_win == 3 && W[2].x == 6 && W[2].w == 308 && n_text == 4 + 5 && !strcmp(T[4].text, "Pidgey") && T[4].x == 160, "the second alone");
-  /* two foes: half each, a gap of 4 between them, each with its own name and cells */
+  /* two foes: half each, a gap of 4 between them, each with its own name and a list of four rows (half a window is too narrow for two cells a row) */
   fs.foes[0].present = true;
   snprintf(fs.foes[0].name, sizeof fs.foes[0].name, "Rattata");
   fs.foes[0].n_moves = 1;
@@ -607,19 +616,21 @@ int main(void) {
   fp_set_state(&fs);
   n_text = n_win = 0;
   fp_draw();
-  CHECK(n_win == 4 && W[2].x == 6 && W[2].y == 133 && W[2].w == 152 && W[2].h == 55 && W[3].x == 162 && W[3].y == 133 && W[3].w == 152 && W[3].h == 55 && W[3].variant == WIN_THIN, "two windows");
+  CHECK(n_win == 4 && W[2].x == 6 && W[2].y == 92 && W[2].w == 152 && W[2].h == 17 + 4 * 12 + 4 && W[3].x == 162 && W[3].y == 92 && W[3].w == 152 && W[3].h == 17 + 4 * 12 + 4 && W[3].variant == WIN_THIN, "two windows");
+  CHECK(W[2].y + W[2].h <= 188, "two foes end above the message strip: %g", W[2].y + W[2].h);
   CHECK(n_text == 4 + 10, "two foes: %d texts", n_text);
-  CHECK(!strcmp(T[4].text, "Rattata") && T[4].x == 82 && T[4].y == 136, "first name at %g,%g", T[4].x, T[4].y);
-  CHECK(!strcmp(T[5].text, "M53  12/15") && T[5].x == 44 && T[5].y == 154 && !strcmp(T[6].text, "???") && T[6].x == 120 && T[7].x == 44 && T[7].y == 172 && T[8].x == 120 && T[8].y == 172, "first cells");
-  CHECK(!strcmp(T[9].text, "Pidgey") && T[9].x == 238 && T[9].y == 136, "second name at %g,%g", T[9].x, T[9].y);
-  CHECK(T[10].x == 200 && T[10].y == 154 && T[11].x == 276 && T[11].y == 154 && T[12].x == 200 && T[12].y == 172 && T[13].x == 276 && T[13].y == 172, "second cells");
-  for (int i = 4; i < n_text; i++) CHECK(T[i].y >= 133 && T[i].y + 8 <= 188 && T[i].x > 6 && T[i].x < 314, "inside the foes' windows: %g,%g", T[i].x, T[i].y);
-  /* a text wider than its cell is drawn a step smaller, to a floor of 36: the name in one foe's window (288 wide at most) ... */
+  CHECK(!strcmp(T[4].text, "Rattata") && T[4].x == 82 && T[4].y == 95, "first name at %g,%g", T[4].x, T[4].y);
+  CHECK(!strcmp(T[5].text, "M53  12/15") && T[5].x == 14 && T[5].y == 109 && T[5].origin_x == 0 && !strcmp(T[6].text, "???") && T[6].x == 14 && T[6].y == 121 && T[7].x == 14 && T[7].y == 133 && T[8].x == 14 && T[8].y == 145, "first rows");
+  CHECK(!strcmp(T[9].text, "Pidgey") && T[9].x == 238 && T[9].y == 95, "second name at %g,%g", T[9].x, T[9].y);
+  CHECK(T[10].x == 170 && T[10].y == 109 && T[11].x == 170 && T[11].y == 121 && T[12].x == 170 && T[12].y == 133 && T[13].x == 170 && T[13].y == 145, "second rows");
+  for (int i = 4; i < n_text; i++) CHECK(T[i].y >= 92 && T[i].y + 12 <= 92 + W[2].h && T[i].x > 6 && T[i].x < 314, "inside the foes' windows: %g,%g", T[i].x, T[i].y);
+  for (int i = 4; i < n_text; i++) CHECK(T[i].style == TS_BATTLE_INFO && T[i].font_px == (i == 4 || i == 9 ? 84 : 72), "the foes' texts' style and size: %d", i);
+  /* a text wider than its room is drawn a step smaller, to a floor of 48: the name in one foe's window (288 wide at most; 7 px a character at 84) ... */
   memset(&fs, 0, sizeof fs);
   fs.foes[0].present = true;
-  const int name_chars[6] = {40, 45, 49, 60, FP_NAME_CHARS - 1, 0};
-  const int name_font[6] = {54, 48, 42, 36, 36, 54};
-  for (int k = 0; k < 6; k++) {
+  const int name_chars[8] = {40, 42, 45, 48, 52, 60, FP_NAME_CHARS - 1, 0};
+  const int name_font[8] = {84, 78, 72, 72, 66, 54, 48, 84};   /* 48 characters: 288 px at 72, exactly as wide as the room, so not smaller */
+  for (int k = 0; k < 8; k++) {
     memset(fs.foes[0].name, 'W', (size_t)name_chars[k]);
     fs.foes[0].name[name_chars[k]] = 0;
     fp_set_state(&fs);
@@ -627,8 +638,8 @@ int main(void) {
     fp_draw();
     CHECK(T[4].font_px == name_font[k], "%d characters of name at %d", name_chars[k], T[4].font_px);
   }
-  /* ... and a cell (150 px in a whole window): 29 characters go to 36, 26 and 25 (half a pixel over) to 42, 12 (72 px) stay at 48; in half a window (72 px) the
-   * long ones stay at the floor and the 12 characters, exactly as wide as the cell, still fit */
+  /* ... and a cell (150 px in a whole window): 29 characters go to 60, 25 (150.5, half a pixel over) and 26 to 66, 12 (72 px) stay at 72; in half a window (a row
+   * 136 px wide) the 29 go to 54, the 25 and 26 to 60, and the 12 stay at 72 */
   fs.foes[0].name[0] = 0;
   fs.foes[0].n_moves = 4;
   fs.foes[0].moves[0] = (fp_foe_move){900, 0, 5};
@@ -638,15 +649,51 @@ int main(void) {
   fp_set_state(&fs);
   n_text = n_win = 0;
   fp_draw();
-  CHECK(!strcmp(T[5].text, "Light That Burns the Sky  5/5") && T[5].font_px == 36, "29 characters at %d", T[5].font_px);
-  CHECK(!strcmp(T[6].text, "Dddddddddddddddddddd  5/5") && T[6].font_px == 42, "25 characters at %d", T[6].font_px);
-  CHECK(!strcmp(T[7].text, "Bbbbbbbbbbbbbbbbbbbbb  5/5") && T[7].font_px == 42, "26 characters at %d", T[7].font_px);
-  CHECK(!strcmp(T[8].text, "Ccccccc  5/5") && T[8].font_px == 48, "12 characters at %d", T[8].font_px);
+  CHECK(!strcmp(T[5].text, "Light That Burns the Sky  5/5") && T[5].font_px == 60, "29 characters at %d", T[5].font_px);
+  CHECK(!strcmp(T[6].text, "Dddddddddddddddddddd  5/5") && T[6].font_px == 66, "25 characters at %d", T[6].font_px);
+  CHECK(!strcmp(T[7].text, "Bbbbbbbbbbbbbbbbbbbbb  5/5") && T[7].font_px == 66, "26 characters at %d", T[7].font_px);
+  CHECK(!strcmp(T[8].text, "Ccccccc  5/5") && T[8].font_px == 72, "12 characters at %d", T[8].font_px);
   fs.foes[1].present = true;
   fp_set_state(&fs);
   n_text = n_win = 0;
   fp_draw();
-  CHECK(T[5].font_px == 36 && T[6].font_px == 36 && T[7].font_px == 36 && T[8].font_px == 48, "in half a window: %d %d %d %d", T[5].font_px, T[6].font_px, T[7].font_px, T[8].font_px);
+  CHECK(T[5].font_px == 54 && T[6].font_px == 60 && T[7].font_px == 60 && T[8].font_px == 72, "in half a window: %d %d %d %d", T[5].font_px, T[6].font_px, T[7].font_px, T[8].font_px);
+
+  /* ---- the arena yields to the foes: a column with more lines than fit shows the ones that fit and "+N" for the rest, and the foes never end below 188 */
+  short_keys = true;
+  memset(&fs, 0, sizeof fs);
+  fp_set_state(&fs);
+  clear();
+  for (int i = 0; i < 14; i++) tag(REFLECT, ENEMY, 1 + i, 20, 1);   /* six lines (FP_MAX_LINES) in the Enemy column */
+  S.foes[0].present = true;
+  snprintf(S.foes[0].name, sizeof S.foes[0].name, "Rattata");
+  fp_set_state(&S);
+  n_text = n_win = 0;
+  fp_draw();
+  /* one foe (45 px + 3): the arena holds (188 - 40 - 48 - 33 - 4) / 12 = 5 lines: four lines and "+2" */
+  CHECK(W[0].h == 33 + 5 * 12 + 4 && W[2].y + W[2].h <= 188 && W[2].y == 40 + W[0].h + 3, "one foe under a full column: %g", W[0].h);
+  CHECK(!strcmp(T[n_text - 1 - 5].text, "+2") && T[n_text - 1 - 5].x == 304 && T[n_text - 1 - 5].y == 73 + 4 * 12 && T[n_text - 1 - 5].origin_x == 1.0f && T[n_text - 1 - 5].style == TS_BATTLE_INFO && T[n_text - 1 - 5].font_px == 72, "the rest as +2: %s", T[n_text - 1 - 5].text);
+  S.foes[1].present = true;
+  snprintf(S.foes[1].name, sizeof S.foes[1].name, "Pidgey");
+  fp_set_state(&S);
+  n_text = n_win = 0;
+  fp_draw();
+  /* two foes (69 px + 3): the arena holds (188 - 40 - 72 - 37) / 12 = 3 lines: two lines and "+4" */
+  CHECK(W[0].h == 33 + 3 * 12 + 4 && W[2].y + W[2].h <= 188, "two foes under a full column: %g", W[0].h);
+  int plus = 0;
+  for (int i = 4; i < n_text; i++) if (!strcmp(T[i].text, "+4") && T[i].x == 304 && T[i].y == 73 + 2 * 12 && T[i].style == TS_BATTLE_INFO && T[i].font_px == 72) plus++;
+  CHECK(plus == 1, "the rest as +4");
+  /* a column that exactly fills the room has no "+": two foes, three lines */
+  clear();
+  for (int i = 0; i < 3; i++) tag(REFLECT, ENEMY, 1 + i, 20, 1);
+  S.foes[0].present = S.foes[1].present = true;
+  fp_set_state(&S);
+  n_text = n_win = 0;
+  fp_draw();
+  plus = 0;
+  for (int i = 4; i < n_text; i++) plus += T[i].text[0] == '+';
+  CHECK(plus == 0 && W[0].h == 33 + 3 * 12 + 4, "three lines in three rows, no +");
+  short_keys = false;
   fp_set_state(NULL);
 
   printf("field_panel_test: %d checks, %d failed\n", checks, failed);
