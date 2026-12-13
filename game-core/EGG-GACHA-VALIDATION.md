@@ -28,7 +28,7 @@ compared separately.
 The generated 571-entry eligibility/cost/tier table comes from the real pinned
 species registry and actual `hasVariants` after loading the standard variant
 masterlist. `gen/dump-egg-pool.test.ts` verifies SHA-256
-`c776d4ad0eb7fe63f00b76bc1cfc0dde4bf60404195a2a1634ef3b2e3dcf9b50`.
+`736811990c486a9e0d2c7aad6ba98726da94eec231cb6a1f9d391d2290d75360`.
 Experimental assets/toggles are excluded. Daily featured selection uses actual
 UTC-day rotation with supplied nonnegative Date-range milliseconds
 (0 through 8640000000000000). Tests span 365 offline days; no live-service policy

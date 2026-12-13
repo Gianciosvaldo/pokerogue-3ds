@@ -4,9 +4,11 @@ What is in this build of PokeRogue 3DS
 The exact version is in files\VERSION.txt, and the builder prints it when it starts and writes it to
 build-log.txt. Quote it in a bug report.
 
-Converted files: nothing new in the packs since the October 26 builder (same pictures, sounds and text), so extracting
-this zip over the old folder and running it only replaces the game app: nothing is downloaded or converted again.
-Coming from the October 24 builder or earlier, the first run converts everything again (up to half an hour).
+Converted files: the pictures, sounds and text come from upstream's 1.12.3.0 assets now (they were the September 23
+ones), so the first run after extracting this zip over an old folder converts all five packs again (about 20
+minutes, the music is most of it). New: about 130 Pokemon with redrawn or re-exported sprites, 92 Pokemon and forms with shiny colour sets
+(they had none), new item pictures, translated type icons and the Halloween title music. The game logic still follows the
+September source.
 
 New since the October 26 builder
   Mystery encounters (each one checked against the upstream game's own numbers)

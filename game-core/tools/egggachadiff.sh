@@ -10,7 +10,7 @@ UP=$(CDPATH= cd -- "$UP" && pwd)
 NODE=${NODE:-node}
 case "$("$NODE" --version)" in v22.*) ;; *) echo 'Node22 required' >&2; exit 2;; esac
 [ "$(git -C "$UP" rev-parse HEAD)" = 8555c08c823b856cbec4eb99ca84ea52a955836d ] || exit 2
-[ "$(sha256sum "$UP/assets/images/pokemon/variant/_masterlist.json" | cut -d' ' -f1)" = c776d4ad0eb7fe63f00b76bc1cfc0dde4bf60404195a2a1634ef3b2e3dcf9b50 ] || exit 2
+[ "$(sha256sum "$UP/assets/images/pokemon/variant/_masterlist.json" | cut -d' ' -f1)" = 736811990c486a9e0d2c7aad6ba98726da94eec231cb6a1f9d391d2290d75360 ] || exit 2
 BUILD=${BUILD:-$HERE/build}
 mkdir -p "$BUILD" "$UP/test/tests/zz-dump"
 make -s -j2 -C "$HERE" BUILD="$BUILD" "$BUILD/egg_gacha_diff_test" "$BUILD/egg_gacha_host_test"

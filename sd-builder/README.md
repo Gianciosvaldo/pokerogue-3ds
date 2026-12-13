@@ -72,17 +72,17 @@ The game finds its packs in `romfs:/` first and in `sdmc:/3ds/pokerogue/` second
 - Memory is unchanged by bundling: both formats reserve the Old 3DS's 64 MB application memory (`SystemMode: 64MB` in the spec). Nothing is loaded into RAM because of the RomFS; the game still streams the packs from the card.
 - An installed CIA's service and kernel permission lists are fixed at install time (`cia/pokerogue.rsf`). A service the game starts using later and the spec lacks fails on the console without a clear message: the spec lists what the game uses today, and `ctrtool_check.sh` confirms the file's lists are well formed, not that they are enough.
 
-**How big it is, and how it grows.** The five packs from the pinned upstream (`pins.json`: assets `87426a7`) are 848 MB, measured from `build_sd.py`'s output by the asset-pipeline thread and the SD builder's reference build, not an estimate; I haven't rebuilt them since. Entry counts are the `expect` values in `pins.json`:
+**How big it is, and how it grows.** The five packs from the pinned upstream (`pins.json`: assets `2417b23`) are 919 MB, measured on 2026-12-13 from `build_sd.py`'s output on Linux (all five packs, 0 errors, with this folder's `extra-images/` and `extra-audio/`), not an estimate; it was 848 MB at assets `87426a7` before the project's own pictures and tracks were counted. Entry counts are the `expect` values in `pins.json`:
 
 | pack | size | entries | average entry |
 |---|---|---|---|
-| `bgm.pak` (music) | 649 MB (76%) | 178 | 3.6 MB per track |
-| `gfx.pak` | 126 MB | 19,483 | 6.5 KB |
-| `snd.pak` | 53 MB | 2,557 | 21 KB |
-| `font.pak` | 15 MB | 65 | |
-| `data.pak` | 5.6 MB | 2,765 | 2 KB |
+| `bgm.pak` (music) | 708 MB (77%) | 179 (+7 of the project's own) | 3.8 MB per track |
+| `gfx.pak` | 131 MB | 20,016 (+97 of the project's own) | 6.5 KB |
+| `snd.pak` | 54 MB | 2,558 (+36 of the project's own) | 21 KB |
+| `font.pak` | 20 MB | 65 | |
+| `data.pak` | 5.9 MB | 2,826 | 2 KB |
 
-What the size depends on: music dominates, so new tracks are the only thing that can move the total quickly (20 more tracks is about 70 MB). Sprites and data are small (100 more sprite entries is under 1 MB). Upstream growth is not predictable from here: the pin stays at `87426a7` until the game is playable, then the pin is updated by hand. Room left before a one-file build stops: about 3.1 GB, roughly 3.7 times today's packs. RAM is not the limit: `pak.c` keeps a 24-byte record per entry in memory (about 600 KB for today's 25,048 entries, so 10,000 more entries cost about 240 KB); the data stays on the card and is read when a scene needs it. The limits that bite sooner are per scene (the textures a battle has loaded at once: measured with stand-in sheets on a console, and not yet with the real packs) and the work of adding the content to the game, not the storage.
+What the size depends on: music dominates, so new tracks are the only thing that can move the total quickly (20 more tracks is about 70 MB). Sprites and data are small (100 more sprite entries is under 1 MB). Upstream growth is not predictable from here: the assets pin is updated by hand (last on 2026-12-13, `87426a7` to `2417b23`: a rebuild of all five packs is the check). Room left before a one-file build stops: about 3.1 GB, roughly 3.7 times today's packs. RAM is not the limit: `pak.c` keeps a 24-byte record per entry in memory (about 600 KB for today's 25,048 entries, so 10,000 more entries cost about 240 KB); the data stays on the card and is read when a scene needs it. The limits that bite sooner are per scene (the textures a battle has loaded at once: measured with stand-in sheets on a console, and not yet with the real packs) and the work of adding the content to the game, not the storage.
 
 **What was checked, and what wasn't.**
 - `bundle_test.py --reference` (CI): `bundle.py`'s RomFS and `.3dsx` equal `mkromfs3ds`'s and `3dsxtool`'s output byte for byte, for 28 files including an accented name.
@@ -97,16 +97,16 @@ What the size depends on: music dominates, so new tracks are the only thing that
 | Python | python-build-standalone `20250918`, CPython 3.12.11, x86-64 | 45 MB |
 | numpy, Pillow, lz4, fontTools | 1.26.4, 12.3.0, 4.4.5, 4.66.0 (PyPI wheels, cp312 win_amd64). numpy stays on 1.26 because 2.x calls `crealf`, which Wine 9's ucrtbase lacks, and the Wine test should run exactly what ships | 24 MB |
 | ffmpeg + ffprobe | GyanD codexffmpeg `8.1.2` essentials | 110 MB |
-| PokeRogue assets | `pokerogue-assets` `87426a7` (codeload zip; 32,045 files, 765 MB unpacked) | about 530 MB |
-| PokeRogue locales | `pokerogue-locales` `270ed0a` (1,851 files) | 4 MB |
-| Game source | `pokerogue` `8555c08`: `src/audio/audio-manager.ts` only (BGM loop points) | 17 KB |
+| PokeRogue assets | `pokerogue-assets` `2417b23` (codeload zip; 32,609 files, 776 MB unpacked) | about 540 MB |
+| PokeRogue locales | `pokerogue-locales` `bbb74c7` (1,916 files) | 4 MB |
+| Game source | `pokerogue` `0b777a9` (v1.12.3.0): `src/audio/audio-manager.ts` only (BGM loop points) | 19 KB |
 | FriBiDi | conda-forge `fribidi-1.0.10-h8d14728_0` (`fribidi-0.dll` only, LGPL; downloaded, not shipped) | 65 KB |
 | makerom | 3DSGuy/Project_CTR `makerom-v0.18.4` (MIT), win_x86_64 for the user, ubuntu_x86_64 for the Linux tests; only for the `.cia` | 0.24 MB |
 | bannertool | carstene1ns/3ds-bannertool `1.2.3` (Linux), run by `make-zip.sh` only | 0.2 MB |
 | ctrtool | 3DSGuy/Project_CTR `ctrtool-v1.2.0` (Linux), run by the CI only | 0.8 MB |
 | DSP1 | zoogie/DSP1 `v1.0` `DSP1.3dsx`, only when `dspfirm.cdc` is missing | 0.4 MB |
 
-**Assets pin.** The packs were first built from assets `056a1f4`, while the game's `8555c08` pins its assets submodule at `87426a7`. The two differ in one file only, `fonts/pokemon-emerald-pro.ttf` (upstream #128, font adjustments), and `056a1f4` is one commit later. The builder uses `87426a7`, so every upstream input comes from the one game commit, like `run-core`'s tests. The locales pin `270ed0a` is already the game's submodule pin.
+**Assets pin.** Since 2026-12-13 the builder uses assets `2417b23` (upstream's 1.12.3.0), locales `bbb74c7` and the one game file `audio-manager.ts` from `0b777a9`, while the game's logic (battle-core, run-core, game-core and their differential tests) stays on source `8555c08`. The art and the variant data therefore come from the newer assets repo: `battle-core/tools/port-assets-commit.txt` names that same commit for the dump scripts (`setup-upstream.sh`, `run-core/tools/redump.sh`), so the generated variant tables agree with the packs. The previous pin was `87426a7` (assets) and `270ed0a` (locales), the game commit's own submodule pins; before that the packs were first built from `056a1f4`, which differs from `87426a7` in one file (`fonts/pokemon-emerald-pro.ttf`). The assets repo gained its own tooling files in the meantime (`package.json`, `tsconfig.json`): `build_sd.py` skips them in the data pack.
 
 To change a pin: update the URL and hash (or the commit, file count and bytes for an upstream archive) in `pins.json`, then run the tests below. `expect` holds each pack's entry count from the reference build; a mismatch is only noted in the log.
 

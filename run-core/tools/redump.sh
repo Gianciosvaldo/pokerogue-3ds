@@ -7,7 +7,7 @@ set -e
 . "$(dirname "$0")/require-node22.sh"
 UP=${1:?upstream dir}
 HERE=$(cd "$(dirname "$0")/.." && pwd)
-ASSETS=$(git -C "$UP" ls-tree HEAD assets | awk '{print $3}')
+ASSETS=$(cat "$HERE/../battle-core/tools/port-assets-commit.txt")  # the port's assets pin (art and variant data), see setup-upstream.sh
 ML="$UP/test/tests/zz-dump/variant-masterlist-$ASSETS.json"
 mkdir -p "$UP/test/tests/zz-dump"
 [ -s "$ML" ] || curl -sSf -o "$ML" "https://raw.githubusercontent.com/pagefaultgames/pokerogue-assets/$ASSETS/images/pokemon/variant/_masterlist.json"

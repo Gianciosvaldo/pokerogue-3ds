@@ -11,7 +11,9 @@ git submodule update --init --depth 1 locales
 corepack enable >/dev/null 2>&1 || true
 pnpm install --ignore-scripts
 # The few asset JSONs the headless test scene fetches (no images or audio).
-ASSETS=$(git ls-tree HEAD assets | awk '{print $3}')
+# The assets commit the port is built against (tools/port-assets-commit.txt), NOT the one the game commit pins: the game stays at the
+# source pin, the art and its data (variant masterlist, exp-sprites) come from the newer assets repo that the SD builder packs.
+ASSETS=$(cat "$HERE/tools/port-assets-commit.txt")
 BASE=https://raw.githubusercontent.com/pagefaultgames/pokerogue-assets/$ASSETS
 mkdir -p assets/battle-anims assets/images/pokemon/variant
 for f in exp-sprites.json starter-colors.json biome-bgm-loop-points.json battle-anims/tackle.json \

@@ -10,7 +10,7 @@ HERE=$(cd "$(dirname "$0")/.." && pwd)
 BUILD=${BUILD:-/tmp/run-core-build}
 mkdir -p "$BUILD" "$UP/test/tests/zz-dump"
 make -s -C "$HERE" BUILD="$BUILD"
-ASSETS=$(git -C "$UP" ls-tree HEAD assets | awk '{print $3}')
+ASSETS=$(cat "$HERE/../battle-core/tools/port-assets-commit.txt")  # the port's assets pin (art and variant data), see setup-upstream.sh
 ML="$UP/test/tests/zz-dump/variant-masterlist-$ASSETS.json"
 if [ "$WHAT" = all ] || [ "$WHAT" = pokemongen ] || [ "$WHAT" = wildenemy ]; then
   [ -s "$ML" ] || curl -sSf -o "$ML" "https://raw.githubusercontent.com/pagefaultgames/pokerogue-assets/$ASSETS/images/pokemon/variant/_masterlist.json"
