@@ -617,7 +617,7 @@ run_menu_test: build/run_menu_test
 .PHONY: run_menu_test
 
 # Real item-party adapter + real menus: TM labels, filtering and both ways to back out.
-PARTY_ITEM_SRCS := party_item_test.c party_fake.c ../menus/item_ui.c ../source/party_screen.c ../menus/party.c ../menus/menus_names.c ../menus/move_names.c ../menus/menus_data.c ../gen/gm_item_ui.c $(CORE_SRCS)
+PARTY_ITEM_SRCS := party_item_test.c party_fake.c ../menus/item_ui.c ../source/party_screen.c ../source/summary_starter.c ../source/starter_colors.c ../menus/party.c ../menus/menus_names.c ../menus/move_names.c ../menus/menus_data.c ../gen/gm_item_ui.c $(CORE_SRCS)
 build/party_item_test: $(PARTY_ITEM_SRCS)
 	@mkdir -p build
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined $(PARTY_ITEM_SRCS) -lm -o $@
@@ -989,3 +989,12 @@ $(TODWIDGET_OUT): tod_widget_test.c $(TODWIDGET_SRC) ../source/tween.c
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined tod_widget_test.c $(TODWIDGET_SRC) ../source/tween.c -lm -o $@
 tod_widget_test: build/tod_widget_test
 .PHONY: tod_widget_test
+
+# the candy row's data of a Pokemon the Summary shows (source/summary_starter.c) over game-core's real species and starter data and the real starter_colors.c; make summary_starter_test && build/summary_starter_test
+SUMSTARTER_SRC ?= ../source/summary_starter.c
+SUMSTARTER_OUT ?= build/summary_starter_test
+$(SUMSTARTER_OUT): summary_starter_test.c $(SUMSTARTER_SRC) ../source/starter_colors.c $(CORE_SRCS)
+	@mkdir -p $(dir $@)
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined summary_starter_test.c $(SUMSTARTER_SRC) ../source/starter_colors.c $(CORE_SRCS) -lm -o $@
+summary_starter_test: build/summary_starter_test
+.PHONY: summary_starter_test
