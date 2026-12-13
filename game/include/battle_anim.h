@@ -49,7 +49,12 @@ void ba_drop_moves(void);
 /* Frees the animation images that nothing is playing, for texture memory a Pokemon's sprite needs. They load again when a move
  * plays. Does nothing, and returns false, while an animation plays. */
 bool ba_release_graphics(void);
-/* One line about the last animation played (the file used, whether its images were found, how many sounds played), for the debug row. */
+/* A function that frees the texture memory the menus left idle (their icon sheets) and returns how many it freed. A background image that
+ * fails to load while its animation plays calls it once, forgets the failed load and loads the image again (what the battle screen
+ * does for a Pokemon's sprite). Unset: no second try. */
+void ba_set_reclaim(int (*reclaim)(void));
+/* One line about the last animation played (the file used, whether its images were found, how many sounds played), for the debug row. A "+"
+ * after the background's "ok" or "MISS" says that its first load failed and the idle menu sheets were freed for a second try. */
 void ba_debug_text(char* out, size_t n);
 
 /* Starts an animation: kind and id (MoveId, CommonAnim or ChargeAnim), the user's and the
