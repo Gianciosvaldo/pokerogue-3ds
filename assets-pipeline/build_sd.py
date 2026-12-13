@@ -26,6 +26,10 @@ import gfx  # noqa: E402
 import rpak  # noqa: E402
 
 SKIP_IMAGE_EXT = {".mp4"}
+# Root JSON files of the assets repo that are its own tooling, not game data (added upstream after 87426a7:
+# package.json, and tsconfig.json, which has comments and is not valid JSON). The game data at the root is
+# biome-bgm-loop-points.json, exp-sprites.json and starter-colors.json.
+REPO_TOOLING_JSON = {"package.json", "tsconfig.json"}
 
 
 def walk(root):
@@ -322,7 +326,7 @@ def build_data(assets, game, locales, out_dir, report):
                 except ValueError as e:
                     st["errors"].append([p, str(e)])
     for f in sorted(os.listdir(assets)):
-        if f.endswith(".json"):
+        if f.endswith(".json") and f not in REPO_TOOLING_JSON:
             add(f, _minify(os.path.join(assets, f)))
     fonts = os.path.join(assets, "fonts")
     for f in sorted(os.listdir(fonts)) if os.path.isdir(fonts) else []:
