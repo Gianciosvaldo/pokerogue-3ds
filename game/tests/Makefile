@@ -726,6 +726,16 @@ build/lone_player_events_test: $(LONE_EVENTS_SRCS)
 lone_player_events_test: build/lone_player_events_test
 .PHONY: lone_player_events_test
 
+# an enemy switch-in whose Pokemon the next wave has already replaced (the converter's kept enemy party)
+ESI_EVENTS ?= ../source/battle_events.c
+ESI_OUT ?= build/enemy_switch_in_test
+ESI_SRCS = enemy_switch_in_test.c battle_setup.c $(ESI_EVENTS) $(wildcard $(BC)/src/*.c $(BC)/gen/out/*.c) $(wildcard $(AI)/src/*.c $(AI)/gen/out/*.c)
+$(ESI_OUT): enemy_switch_in_test.c battle_setup.c $(ESI_EVENTS) $(wildcard $(BC)/src/*.c $(BC)/gen/out/*.c) $(wildcard $(AI)/src/*.c $(AI)/gen/out/*.c)
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) -I../gen -I../../assets-pipeline/app-src/include $(CFLAGS) $(ESI_SRCS) -lm -o $@
+enemy_switch_in_test: $(ESI_OUT)
+.PHONY: enemy_switch_in_test
+
 PERFECT_EVENTS_SRCS := perfect_being_events_test.c battle_setup.c ../source/battle_events.c $(wildcard $(BC)/src/*.c $(BC)/gen/out/*.c) $(wildcard $(AI)/src/*.c $(AI)/gen/out/*.c)
 build/perfect_being_events_test: $(PERFECT_EVENTS_SRCS)
 	@mkdir -p build

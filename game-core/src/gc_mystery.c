@@ -205,6 +205,8 @@ static bool available_ex(const gc_run *r, int type, int tier, bool force)
     /* Encounter-level requirements whose state already exists in game-core. */
     /* the encounters that are lorenzo's own (Pillar Men and every type after it) are on offer only in the runs the app's hook calls Bizarre */
     if (type >= GC_ME_UPSTREAM_COUNT && !gc_pillar_offered(r)) return false;
+    /* lorenzo 2026-12-13: a Bizarre run has no Mysterious Challengers (the Pillar Men are its challengers); every other run keeps it */
+    if (type == GC_ME_MYSTERIOUS_CHALLENGERS && gc_custom_bizarre(r)) return false;
     if (type == GC_ME_ABSOLUTE_AVARICE && !gc_avarice_spawnable(r)) return false;
     if (type == GC_ME_SHADY_VITAMIN_DEALER && !any_over_half_hp(r)) return false;
 
@@ -265,6 +267,15 @@ bool gc_mystery_select(gc_run *run, int *out_type, int *out_tier)
         for (int t = 0; t < GC_ME_COUNT; t++) if (available(run, t, tier)) candidates[n++] = t;
         if (n || tier == GC_ME_COMMON) break;
         tier--;
+    }
+
+    /* upstream's last resort when nothing is on offer down to the Common tier is Mysterious Challengers, which a Bizarre run does not have (lorenzo 2026-12-13):
+     * it takes the first tier above the drawn one that has an encounter (the Pillar Men, Great, are on offer on every wave 10..180 unless they were the last one) */
+    if (!n && gc_custom_bizarre(run)) {
+        for (int up = tier + 1; up <= GC_ME_ROGUE && !n; up++) {
+            for (int t = 0; t < GC_ME_COUNT; t++) if (available(run, t, up)) candidates[n++] = t;
+            if (n) tier = up;
+        }
     }
 
     int type = n ? candidates[n == 1 ? 0 : pr_rng_integer_in_range(&run->run.rng, 0, n - 1)]

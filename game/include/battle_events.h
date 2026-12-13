@@ -48,6 +48,11 @@ typedef struct {
   const pr_pokemon* const* enemy_party;       /* the enemy's party for a switch-in when bt no longer has it (the battle ended
                                                * in the same events): NULL = none */
   int n_enemy_party;
+  const pr_pokemon* const* earlier_enemy_party;  /* the enemy's party as it stood before these events, for an enemy switch-in whose Pokemon is
+                                               * in neither of the above: the battle ended in the same events and the run went on to the next
+                                               * wave's enemy (no reward screen between, as at every tenth wave), so bt and the run hold that
+                                               * one now. Only for a Pokemon with a known id. NULL = none */
+  int n_earlier_enemy_party;
   const pr_pokemon* sent[4];                  /* out: the last Pokemon sent out on each side (NULL: none, or not found) */
   bool centred;                               /* the screen shows the player's side in the centre column, the single battle's layout (bv_player_centred):
                                                * a double in which only one of the player's Pokemon can fight. In and out: the events leave it as they

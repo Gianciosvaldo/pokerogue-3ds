@@ -111,6 +111,12 @@ static struct {
   bool have_defeat;
 } G = {.shown = -1, .ball = -1};
 
+/* The enemy's party as it was when the player last answered (submit): a batch of events can end its battle and carry the run on to the next
+ * wave (no reward screen after a trainer at every tenth wave), and by the time the screen plays the batch the run holds the next wave's
+ * enemy; a switch-in in the last turn is then found here (battle_events.c, be_view.earlier_enemy_party). */
+static pr_pokemon g_earlier_enemy[6];
+static int g_n_earlier_enemy;
+
 static int displayed_slot(int field){return (field%2)*2+(field>=2);}
 static int shown_battler(int party){if(G.shown==party&&G.present[0])return 0;if(G.shown_ally==party&&G.present[2])return 1;return -1;}
 static const gc_mon* command_mon(void){int field=G.run.screen.slot==1?1:0;const pr_pokemon *p=G.run.bt.field[field];
@@ -134,6 +140,7 @@ static void reset_driver(void) {
   G.scene_up = false;
   G.wave_ev = 0;
   G.drain_no = 0;
+  g_n_earlier_enemy = 0;   /* (a run's own: not one of the run before) */
   G.nq = G.qi = 0;
   G.n_ev = G.ev_pos = G.n_txt = 0;
   G.swap_prompt = G.learn_drop = G.swap_replaced = G.release_drop = false;
@@ -847,6 +854,10 @@ static bool handle_event(int i) {
       for (int k = 0; k < G.run.n_enemy && k < 6; k++) enemy_ptr[k] = &G.run.enemy[k].b;
       v.enemy_party = enemy_ptr;
       v.n_enemy_party = G.run.n_enemy < 6 ? G.run.n_enemy : 6;
+      const pr_pokemon* earlier_ptr[6];
+      for (int k = 0; k < g_n_earlier_enemy; k++) earlier_ptr[k] = &g_earlier_enemy[k];
+      v.earlier_enemy_party = earlier_ptr;
+      v.n_earlier_enemy_party = g_n_earlier_enemy;
       if (G.ball >= 0 && (G.present[1]||G.present[3])) {
         /* the ball is thrown first in the turn (commands other than FIGHT go first). Whether it holds is the run's: battle-core
          * shows "Gotcha!" only for a catch. How many shakes a ball that breaks free made is not in the events (see
@@ -1115,6 +1126,8 @@ static bool submit(const gc_choice* c) {
       G.save_due = false;
     }
   }
+  g_n_earlier_enemy = G.run.n_enemy < 6 ? G.run.n_enemy : 6;
+  for (int k = 0; k < g_n_earlier_enemy; k++) g_earlier_enemy[k] = G.run.enemy[k].b;
   if (gc_run_choose(&G.run, c, &why)) {
     G.refused_in_row = 0;
     if (c->kind == GC_CH_BALL) ach_on_ball();
