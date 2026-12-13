@@ -96,7 +96,9 @@ def set_form_ability(species_name, form_key, was, now):
     hits = [f for f in forms if f["formKey"] == form_key]
     assert len(hits) == 1, (species_name, form_key)
     f = hits[0]
-    assert f["ability1"] == f["ability2"] == f["abilityHidden"] == enums["AbilityId"][was], (species_name, form_key, "no longer the pin's guess")
+    # The balance data of upstream 1.12.3.0 holds these same abilities (Water Compaction, and 320 for Special Order), so a dump that has it
+    # already shows `now`; a dump of the pin alone still shows the pin's guess.
+    assert f["ability1"] == f["ability2"] == f["abilityHidden"] in (enums["AbilityId"][was], now), (species_name, form_key, "neither the pin's guess nor the real ability")
     f["ability1"] = f["ability2"] = f["abilityHidden"] = now
 
 

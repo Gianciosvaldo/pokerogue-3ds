@@ -42,9 +42,9 @@ done
 # Cancel. Keep that coverage assertion and every original case.
 # Jobin's beetle duel (custom, Bizarre only), forced from wave 5: the drum and the meters are asked for on an encounter scene, every duel ends once.
 # A bigger corpus finds a wild Shedinja (1 HP) that dies to Stealth Rock as it comes in and is then asked a command (run 32 of 100, wave 27); that is
-# battle-core's own and not Jobin's, so this one stays at 30.
-echo "== runtest (Jobin's duel forced from wave 5) 30"
-RUNTEST_JOBIN=1 RUNTEST_CUSTOM=strong build/runtest 30 0 || failed="$failed runtest-jobin"
+# battle-core's own and not Jobin's, so this one stays small: 50 (was 30; the balance data's RNG stream moved "somebody was caught cheating" out of the first 30 runs, 50 passes before and after).
+echo "== runtest (Jobin's duel forced from wave 5) 50"
+RUNTEST_JOBIN=1 RUNTEST_CUSTOM=strong build/runtest 50 0 || failed="$failed runtest-jobin"
 echo "== runtest (IV Scanner encounter prompt and assessment) 350"
 RUNTEST_SCANNER=1 build/runtest 350 0 || failed="$failed runtest-scanner"
 echo "== runtest (IV Scanner in the Safari Zone: forced from wave 5, asked once per Pokemon, the window with its own IVs, no RNG drawn) 60"
@@ -80,8 +80,9 @@ RUNTEST_SYS=1 RUNTEST_SAVE=quit build/runtest 300 0 || failed="$failed runtest-q
 # The app always runs with the SWITCH battle style (app_flow.c: ask_switch). The save lines above run without it, which let a wild battle's
 # "Will you switch?" answer drop the pending save (a run loaded 3-5 waves back): these lines save with the question on, every save point must
 # be written, and a run resumed from its slot must be the saved one.
-echo "== runtest (Will you switch? with saves: every save point written, resumed from the slot) 300"
-RUNTEST_ASK_SWITCH=1 RUNTEST_SYS=1 RUNTEST_SAVE=resume build/runtest 300 0 || failed="$failed runtest-ask-switch-save"
+# 600 runs (was 300): a wild boss is shown in only 1-2 of 300 weak-bot runs, so the "a boss was shown" coverage check hangs on luck; 600 shows one before and after the balance data.
+echo "== runtest (Will you switch? with saves: every save point written, resumed from the slot) 600"
+RUNTEST_ASK_SWITCH=1 RUNTEST_SYS=1 RUNTEST_SAVE=resume build/runtest 600 0 || failed="$failed runtest-ask-switch-save"
 echo "== runtest (Will you switch? with Save and Quit from the in-run menu, continued from the slot) 500"
 RUNTEST_ASK_SWITCH=1 RUNTEST_SYS=1 RUNTEST_SAVE=quit build/runtest 500 0 || failed="$failed runtest-ask-switch-quit"
 # A Daily Run has no starter select (its three starters are the seed's: gc_run_start_daily) and no shop; its first wave never asks "Will you switch?".
