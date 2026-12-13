@@ -380,6 +380,7 @@ static struct {
   /* bgSprite */
   bool bg;
   char bg_key[96];            /* "" = the black rectangle */
+  bool bg_retried;            /* the image failed to load and was asked for again once (draw_bg) */
   float bg_x, bg_y, bg_alpha;
   ba_layer bg_layer;
   float bg_z;
@@ -393,7 +394,7 @@ static struct {
  * read off this. */
 static struct {
   char asked[64], used[64];
-  bool has_bg, bg_seen, bg_miss;
+  bool has_bg, bg_seen, bg_miss, bg_retried;
   bool has_gfx, gfx_seen, gfx_miss;
   int snd_events, snd_played;
 } Dbg;
@@ -405,7 +406,8 @@ void ba_debug_text(char* out, size_t n) {
   }
   char used[80] = "";
   if (strcmp(Dbg.asked, Dbg.used)) snprintf(used, sizeof used, " (played %s)", Dbg.used[0] ? Dbg.used : "nothing");
-  snprintf(out, n, "anim %s%s  bg %s  gfx %s  snd %d/%d", Dbg.asked, used, !Dbg.has_bg ? "-" : Dbg.bg_miss ? "MISS" : Dbg.bg_seen ? "ok" : "?",
+  snprintf(out, n, "anim %s%s  bg %s%s  gfx %s  snd %d/%d", Dbg.asked, used,
+           !Dbg.has_bg ? "-" : Dbg.bg_miss ? "MISS" : Dbg.bg_seen ? "ok" : "?", Dbg.bg_retried ? "+" : "",
            !Dbg.has_gfx ? "-" : Dbg.gfx_miss ? "MISS" : Dbg.gfx_seen ? "ok" : "?", Dbg.snd_played, Dbg.snd_events);
 }
 
@@ -528,6 +530,7 @@ static int run_event(const anim_event* e, const ba_mon* field) {
       A.bg = true;
       if (e->res[0]) graphic_key(e->res, A.bg_key, sizeof A.bg_key);
       else A.bg_key[0] = 0;
+      A.bg_retried = false;
       A.bg_x = e->bg_x - 320;
       A.bg_y = e->bg_y - 284;
       A.bg_alpha = e->opacity / 255.0f;
@@ -724,14 +727,32 @@ typedef struct {
   const spr_t* s;
 } item;
 
+static int (*g_reclaim)(void);
+void ba_set_reclaim(int (*reclaim)(void)) { g_reclaim = reclaim; }
+
+static const rr_frame* bg_frame(void) {
+  const rr_frame* f = img_frame(A.bg_key, "__BASE");
+  return f ? f : img_frame(A.bg_key, NULL);
+}
+
 static void draw_bg(void) {
   rr_color tint = RR_RGBA(255, 255, 255, (int)(A.bg_alpha * 255 + 0.5f));
   if (!A.bg_key[0]) {
     rr_rect(A.bg_x, A.bg_y, 896 * 1.25f, 576 * 1.25f, RR_RGBA(0, 0, 0, (int)(A.bg_alpha * 255 + 0.5f)));
     return;
   }
-  const rr_frame* f = img_frame(A.bg_key, "__BASE");
-  if (!f) f = img_frame(A.bg_key, NULL);
+  const rr_frame* f = bg_frame();
+  /* An image that did not load (Sludge Wave's is 2 MB of texture, and the party screen, the shop and the starter select leave idle icon sheets
+   * in it) stays "missing" for the wave, so the animation plays with no background. As for a Pokemon's sprite: free what the menus left idle,
+   * forget the failed load and load it again, once for each background. */
+  if (!f && !A.bg_retried && g_reclaim) {
+    A.bg_retried = true;
+    if (g_reclaim() > 0) {
+      Dbg.bg_retried = true;
+      img_drop(A.bg_key);
+      f = bg_frame();
+    }
+  }
   Dbg.has_bg = true;
   if (!f || f->src_w <= 0 || f->src_h <= 0) {
     Dbg.bg_miss = true;
