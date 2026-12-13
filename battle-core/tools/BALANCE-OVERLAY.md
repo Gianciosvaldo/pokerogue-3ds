@@ -1,0 +1,29 @@
+# Balance overlay (upstream 1.12.3.0 data on the 8555c08 code)
+
+Since 2026-12-13 the port's generated data and native fixtures come from upstream commit `8555c08` (code) **plus**
+`balance-overlay-1.12.3.0.patch`: the data tables of upstream `0b777a9` (v1.12.3.0) under `src/data/balance`
+(species stats, abilities, passives, level moves, TMs, egg moves, signature species, forbidden/superceded moves, one biome table).
+Nothing else of 1.12.3.0 is in it: no rules code, `rates.ts`, `starters.ts`, `timed-events.ts` or form-change hunks, and no
+item/modifier rework.
+
+`AbilityId.SPECIAL_ORDER` is written as `320` (the id lorenzo's Mega Tatsugiri ability already uses). To let upstream's code run with
+Remoraid/Octillery/Tatsugiri holding it, the scratch checkout also gets `SPECIAL_ORDER` appended to `src/enums/ability-id.ts` and an
+empty `new AbBuilder(AbilityId.SPECIAL_ORDER, 9).build()` in `init-abilities.ts` (both are in the patch). It has no effect.
+
+## Rebuilding a scratch upstream
+
+    git -C <upstream> checkout 8555c08c823b856cbec4eb99ca84ea52a955836d    # + the port's locales/assets as in setup-upstream.sh
+    git -C <upstream> apply battle-core/tools/balance-overlay-1.12.3.0.patch
+
+Then the usual producers and `redump.sh` scripts run against it. `tools/reproduce-*.sh` still insist on the plain 8555c08 tree
+(`git diff --name-only -- src`), so they stop at the overlay; run their producer by hand as the PR for the overlay did.
+
+## Known producer settings (not in the producers' own comments)
+
+- `tests/mystery-weird.producer.test.ts`: `GC_W=42 GC_WD_N=120 GC_MYS_SEED=777`
+- `tests/fusion.producer.test.ts`: `GC_FUSION_N=600 GC_FUSION_SEED=777`
+- `game/tests/pokedex-list.producer.test.ts`: `GC_PX_FILTERS=30` (and the new variant masterlist)
+- wild/boss retained producers take a filtered `wild-movesets.legacy-inputs` (wild: kind 1 or not legacy and not boss, 1025 rows;
+  boss: kind 0, not legacy, boss, 750 rows)
+- the pinned hashes in `build-trainer-constructor-proof.py` and `build-gym-egg-proof.py` cover observations; they were re-pinned
+  because the same inputs were re-observed with the new data.

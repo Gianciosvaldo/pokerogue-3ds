@@ -1,0 +1,2052 @@
+diff --git a/src/data/abilities/init-abilities.ts b/src/data/abilities/init-abilities.ts
+index 010c76b64..fdd7b9802 100644
+--- a/src/data/abilities/init-abilities.ts
++++ b/src/data/abilities/init-abilities.ts
+@@ -2209,6 +2209,7 @@ export function initAbilities() {
+       )
+       .ignorable()
+       .build(),
++    new AbBuilder(AbilityId.SPECIAL_ORDER, 9).build(),
+   );
+ }
+ 
+diff --git a/src/data/balance/biomes/sea.ts b/src/data/balance/biomes/sea.ts
+index 706737607..5997c525b 100644
+--- a/src/data/balance/biomes/sea.ts
++++ b/src/data/balance/biomes/sea.ts
+@@ -83,7 +83,7 @@ const pokemonPool: BiomePokemonPools = {
+ 
+ const trainerPool: TrainerPools = {
+   [BiomePoolTier.COMMON]: [TrainerType.SAILOR, TrainerType.SWIMMER],
+-  [BiomePoolTier.UNCOMMON]: [TrainerType.SCUBA_DIVER],
++  [BiomePoolTier.UNCOMMON]: [],
+   [BiomePoolTier.RARE]: [],
+   [BiomePoolTier.SUPER_RARE]: [],
+   [BiomePoolTier.ULTRA_RARE]: [],
+diff --git a/src/data/balance/moves/egg-moves.ts b/src/data/balance/moves/egg-moves.ts
+index 1a3656e26..27ca58719 100644
+--- a/src/data/balance/moves/egg-moves.ts
++++ b/src/data/balance/moves/egg-moves.ts
+@@ -38,7 +38,7 @@ export const speciesEggMoves = {
+   [SpeciesId.MANKEY]: [MoveId.DRAIN_PUNCH, MoveId.SLACK_OFF, MoveId.METEOR_MASH, MoveId.NO_RETREAT],
+   [SpeciesId.GROWLITHE]: [MoveId.ZING_ZAP, MoveId.DRAGON_DANCE, MoveId.MORNING_SUN, MoveId.SACRED_FIRE],
+   [SpeciesId.POLIWAG]: [MoveId.SLACK_OFF, MoveId.WILDBOLT_STORM, MoveId.DRAIN_PUNCH, MoveId.SURGING_STRIKES],
+-  [SpeciesId.ABRA]: [MoveId.AURA_SPHERE, MoveId.BADDY_BAD, MoveId.ICE_BEAM, MoveId.PSYSTRIKE],
++  [SpeciesId.ABRA]: [MoveId.AURA_SPHERE, MoveId.THUNDERBOLT, MoveId.ICE_BEAM, MoveId.PSYSTRIKE],
+   [SpeciesId.MACHOP]: [MoveId.DRAIN_PUNCH, MoveId.METEOR_MASH, MoveId.MOUNTAIN_GALE, MoveId.FISSURE],
+   [SpeciesId.BELLSPROUT]: [MoveId.GUNK_SHOT, MoveId.STRENGTH_SAP, MoveId.COIL, MoveId.SAPPY_SEED],
+   [SpeciesId.TENTACOOL]: [MoveId.BANEFUL_BUNKER, MoveId.MALIGNANT_CHAIN, MoveId.BOUNCY_BUBBLE, MoveId.STRENGTH_SAP],
+@@ -48,7 +48,7 @@ export const speciesEggMoves = {
+   [SpeciesId.MAGNEMITE]: [MoveId.PARABOLIC_CHARGE, MoveId.FLAMETHROWER, MoveId.THUNDERCLAP, MoveId.ICE_BEAM],
+   [SpeciesId.FARFETCHD]: [MoveId.IVY_CUDGEL, MoveId.TRIPLE_ARROWS, MoveId.DRILL_RUN, MoveId.VICTORY_DANCE],
+   [SpeciesId.DODUO]: [MoveId.TRIPLE_AXEL, MoveId.HIGH_JUMP_KICK, MoveId.FLOATY_FALL, MoveId.HYPER_DRILL],
+-  [SpeciesId.SEEL]: [MoveId.FREEZE_DRY, MoveId.BOUNCY_BUBBLE, MoveId.SLACK_OFF, MoveId.STEAM_ERUPTION],
++  [SpeciesId.SEEL]: [MoveId.FREEZE_DRY, MoveId.SPLISHY_SPLASH, MoveId.SLACK_OFF, MoveId.BOUNCY_BUBBLE],
+   [SpeciesId.GRIMER]: [MoveId.SUCKER_PUNCH, MoveId.CURSE, MoveId.NOXIOUS_TORQUE, MoveId.STRENGTH_SAP],
+   [SpeciesId.SHELLDER]: [MoveId.ROCK_BLAST, MoveId.WATER_SHURIKEN, MoveId.FREEZE_DRY, MoveId.BULLET_SEED],
+   [SpeciesId.GASTLY]: [MoveId.FROST_BREATH, MoveId.AURA_SPHERE, MoveId.PARTING_SHOT, MoveId.DARK_VOID],
+@@ -62,7 +62,7 @@ export const speciesEggMoves = {
+   [SpeciesId.KOFFING]: [MoveId.SCALD, MoveId.RECOVER, MoveId.BODY_PRESS, MoveId.MALIGNANT_CHAIN],
+   [SpeciesId.RHYHORN]: [MoveId.SHORE_UP, MoveId.ICE_HAMMER, MoveId.ACCELEROCK, MoveId.HEAD_SMASH],
+   [SpeciesId.TANGELA]: [MoveId.NATURES_MADNESS, MoveId.BATON_PASS, MoveId.JUNGLE_HEALING, MoveId.SAPPY_SEED],
+-  [SpeciesId.KANGASKHAN]: [MoveId.POWER_UP_PUNCH, MoveId.TRAILBLAZE, MoveId.COVET, MoveId.SEISMIC_TOSS],
++  [SpeciesId.KANGASKHAN]: [MoveId.POWER_UP_PUNCH, MoveId.TRAILBLAZE, MoveId.COVET, MoveId.STORM_THROW],
+   [SpeciesId.HORSEA]: [MoveId.SNIPE_SHOT, MoveId.TAKE_HEART, MoveId.SHELL_SIDE_ARM, MoveId.DRAGON_ENERGY],
+   [SpeciesId.GOLDEEN]: [MoveId.ICICLE_CRASH, MoveId.SUPERCELL_SLAM, MoveId.DRAGON_DANCE, MoveId.FISHIOUS_REND],
+   [SpeciesId.STARYU]: [MoveId.TRIPLE_AXEL, MoveId.MYSTICAL_POWER, MoveId.MOONBLAST, MoveId.BOUNCY_BUBBLE],
+@@ -118,14 +118,14 @@ export const speciesEggMoves = {
+   [SpeciesId.TEDDIURSA]: [MoveId.FACADE, MoveId.FAKE_OUT, MoveId.SLACK_OFF, MoveId.PRECIPICE_BLADES],
+   [SpeciesId.SLUGMA]: [MoveId.BURNING_BULWARK, MoveId.POWER_GEM, MoveId.SOLAR_BEAM, MoveId.MAGMA_STORM],
+   [SpeciesId.SWINUB]: [MoveId.SLACK_OFF, MoveId.MOUNTAIN_GALE, MoveId.STONE_AXE, MoveId.PRECIPICE_BLADES],
+-  [SpeciesId.CORSOLA]: [MoveId.SCALD, MoveId.FREEZE_DRY, MoveId.STRENGTH_SAP, MoveId.SALT_CURE],
+-  [SpeciesId.REMORAID]: [MoveId.WATER_SHURIKEN, MoveId.TAKE_HEART, MoveId.SHELL_SIDE_ARM, MoveId.BOUNCY_BUBBLE],
++  [SpeciesId.CORSOLA]: [MoveId.SCALD, MoveId.FREEZE_DRY, MoveId.SALT_CURE, MoveId.STRENGTH_SAP],
++  [SpeciesId.REMORAID]: [MoveId.WATER_SHURIKEN, MoveId.ELECTRO_SHOT, MoveId.SHELL_SIDE_ARM, MoveId.BOUNCY_BUBBLE],
+   [SpeciesId.DELIBIRD]: [MoveId.BONEMERANG, MoveId.FLOATY_FALL, MoveId.VICTORY_DANCE, MoveId.GLACIAL_LANCE],
+   [SpeciesId.SKARMORY]: [MoveId.ROOST, MoveId.BEHEMOTH_BLADE, MoveId.CEASELESS_EDGE, MoveId.BEAK_BLAST],
+   [SpeciesId.HOUNDOUR]: [MoveId.EARTH_POWER, MoveId.THUNDERBOLT, MoveId.MOONBLAST, MoveId.FIERY_WRATH],
+   [SpeciesId.PHANPY]: [MoveId.SHORE_UP, MoveId.BULK_UP, MoveId.MOUNTAIN_GALE, MoveId.COLLISION_COURSE],
+   [SpeciesId.STANTLER]: [MoveId.RAGING_BULL, MoveId.HORN_LEECH, MoveId.SWORDS_DANCE, MoveId.HIGH_JUMP_KICK],
+-  [SpeciesId.SMEARGLE]: [MoveId.CONVERSION, MoveId.BURNING_BULWARK, MoveId.SALT_CURE, MoveId.DARK_VOID],
++  [SpeciesId.SMEARGLE]: [MoveId.CONVERSION, MoveId.BURNING_BULWARK, MoveId.NATURES_MADNESS, MoveId.DARK_VOID],
+   [SpeciesId.TYROGUE]: [MoveId.DARKEST_LARIAT, MoveId.THUNDEROUS_KICK, MoveId.METEOR_MASH, MoveId.VICTORY_DANCE],
+   [SpeciesId.SMOOCHUM]: [MoveId.LUSTER_PURGE, MoveId.AURA_SPHERE, MoveId.FREEZE_DRY, MoveId.QUIVER_DANCE],
+   [SpeciesId.ELEKID]: [MoveId.FIRE_LASH, MoveId.PLAY_ROUGH, MoveId.POWER_WHIP, MoveId.SHIFT_GEAR],
+@@ -140,7 +140,7 @@ export const speciesEggMoves = {
+   [SpeciesId.CELEBI]: [MoveId.PHOTON_GEYSER, MoveId.MATCHA_GOTCHA, MoveId.REVIVAL_BLESSING, MoveId.QUIVER_DANCE],
+ 
+   [SpeciesId.TREECKO]: [MoveId.NASTY_PLOT, MoveId.CLANGING_SCALES, MoveId.SECRET_SWORD, MoveId.SEED_FLARE],
+-  [SpeciesId.TORCHIC]: [MoveId.THUNDEROUS_KICK, MoveId.ZING_ZAP, MoveId.BURNING_BULWARK, MoveId.PYRO_BALL],
++  [SpeciesId.TORCHIC]: [MoveId.THUNDEROUS_KICK, MoveId.SUPERCELL_SLAM, MoveId.BURNING_BULWARK, MoveId.PYRO_BALL],
+   [SpeciesId.MUDKIP]: [MoveId.SHORE_UP, MoveId.ICICLE_CRASH, MoveId.TRIPLE_DIVE, MoveId.PRECIPICE_BLADES],
+   [SpeciesId.POOCHYENA]: [MoveId.KNOCK_OFF, MoveId.CLOSE_COMBAT, MoveId.DIRE_CLAW, MoveId.VICTORY_DANCE],
+   [SpeciesId.ZIGZAGOON]: [MoveId.EXTREME_SPEED, MoveId.NUZZLE, MoveId.HIGH_HORSEPOWER, MoveId.TIDY_UP],
+@@ -178,7 +178,7 @@ export const speciesEggMoves = {
+   [SpeciesId.TRAPINCH]: [MoveId.FIRE_LASH, MoveId.DRAGON_DARTS, MoveId.THOUSAND_ARROWS, MoveId.DRAGON_ENERGY],
+   [SpeciesId.CACNEA]: [MoveId.EARTH_POWER, MoveId.CEASELESS_EDGE, MoveId.NIGHT_DAZE, MoveId.IVY_CUDGEL],
+   [SpeciesId.SWABLU]: [MoveId.ROOST, MoveId.TAKE_HEART, MoveId.AEROBLAST, MoveId.BOOMBURST],
+-  [SpeciesId.ZANGOOSE]: [MoveId.FAKE_OUT, MoveId.HIGH_HORSEPOWER, MoveId.EXTREME_SPEED, MoveId.TIDY_UP],
++  [SpeciesId.ZANGOOSE]: [MoveId.FAKE_OUT, MoveId.U_TURN, MoveId.DIRE_CLAW, MoveId.HEADLONG_RUSH],
+   [SpeciesId.SEVIPER]: [MoveId.ICE_BEAM, MoveId.BITTER_BLADE, MoveId.SUCKER_PUNCH, MoveId.NO_RETREAT],
+   [SpeciesId.LUNATONE]: [MoveId.LUMINA_CRASH, MoveId.MOONGEIST_BEAM, MoveId.SHELL_SMASH, MoveId.DARK_VOID],
+   [SpeciesId.SOLROCK]: [MoveId.MIGHTY_CLEAVE, MoveId.PSYSHIELD_BASH, MoveId.SHELL_SMASH, MoveId.SACRED_FIRE],
+@@ -193,7 +193,7 @@ export const speciesEggMoves = {
+   [SpeciesId.SHUPPET]: [MoveId.STORM_THROW, MoveId.TIDY_UP, MoveId.PARTING_SHOT, MoveId.SPECTRAL_THIEF],
+   [SpeciesId.DUSKULL]: [MoveId.BULK_UP, MoveId.DRAIN_PUNCH, MoveId.RECOVER, MoveId.RAGE_FIST],
+   [SpeciesId.TROPIUS]: [MoveId.STUFF_CHEEKS, MoveId.EARTH_POWER, MoveId.APPLE_ACID, MoveId.SAPPY_SEED],
+-  [SpeciesId.ABSOL]: [MoveId.SPIRIT_BREAK, MoveId.FIRST_IMPRESSION, MoveId.CROSS_POISON, MoveId.BITTER_BLADE],
++  [SpeciesId.ABSOL]: [MoveId.SPIRIT_BREAK, MoveId.SACRED_SWORD, MoveId.CROSS_POISON, MoveId.BITTER_BLADE],
+   [SpeciesId.WYNAUT]: [MoveId.RECOVER, MoveId.SHED_TAIL, MoveId.TAUNT, MoveId.COMEUPPANCE],
+   [SpeciesId.SNORUNT]: [MoveId.SPARKLY_SWIRL, MoveId.NASTY_PLOT, MoveId.EARTH_POWER, MoveId.BLOOD_MOON],
+   [SpeciesId.SPHEAL]: [MoveId.FLIP_TURN, MoveId.FREEZE_DRY, MoveId.SLACK_OFF, MoveId.STEAM_ERUPTION],
+@@ -205,8 +205,8 @@ export const speciesEggMoves = {
+   [SpeciesId.REGIROCK]: [MoveId.STONE_AXE, MoveId.BODY_PRESS, MoveId.SHORE_UP, MoveId.SALT_CURE],
+   [SpeciesId.REGICE]: [MoveId.EARTH_POWER, MoveId.TAKE_HEART, MoveId.RECOVER, MoveId.FREEZE_DRY],
+   [SpeciesId.REGISTEEL]: [MoveId.BODY_PRESS, MoveId.SIZZLY_SLIDE, MoveId.RECOVER, MoveId.GIGATON_HAMMER],
+-  [SpeciesId.LATIAS]: [MoveId.CORE_ENFORCER, MoveId.FUSION_FLARE, MoveId.SPARKLY_SWIRL, MoveId.MYSTICAL_POWER],
+-  [SpeciesId.LATIOS]: [MoveId.CORE_ENFORCER, MoveId.BLUE_FLARE, MoveId.NASTY_PLOT, MoveId.TACHYON_CUTTER],
++  [SpeciesId.LATIAS]: [MoveId.CORE_ENFORCER, MoveId.FUSION_FLARE, MoveId.TAKE_HEART, MoveId.SPARKLY_SWIRL],
++  [SpeciesId.LATIOS]: [MoveId.CORE_ENFORCER, MoveId.BLUE_FLARE, MoveId.TAKE_HEART, MoveId.TACHYON_CUTTER],
+   [SpeciesId.KYOGRE]: [MoveId.RECOVER, MoveId.HURRICANE, MoveId.FREEZY_FROST, MoveId.WILDBOLT_STORM],
+   [SpeciesId.GROUDON]: [MoveId.STONE_AXE, MoveId.SOLAR_BLADE, MoveId.MORNING_SUN, MoveId.SACRED_FIRE],
+   [SpeciesId.RAYQUAZA]: [MoveId.V_CREATE, MoveId.NASTY_PLOT, MoveId.CORE_ENFORCER, MoveId.DRAGON_DARTS],
+@@ -229,7 +229,7 @@ export const speciesEggMoves = {
+   [SpeciesId.BUIZEL]: [MoveId.JET_PUNCH, MoveId.TRIPLE_AXEL, MoveId.SUPERCELL_SLAM, MoveId.TRIPLE_DIVE],
+   [SpeciesId.CHERUBI]: [MoveId.SLEEP_POWDER, MoveId.SOLAR_BLADE, MoveId.HEAT_WAVE, MoveId.STRENGTH_SAP],
+   [SpeciesId.SHELLOS]: [MoveId.BOUNCY_BUBBLE, MoveId.GIGA_DRAIN, MoveId.FREEZY_FROST, MoveId.STEAM_ERUPTION],
+-  [SpeciesId.DRIFLOON]: [MoveId.PSYCHO_SHIFT, MoveId.MIND_BLOWN, MoveId.CALM_MIND, MoveId.OBLIVION_WING],
++  [SpeciesId.DRIFLOON]: [MoveId.PSYCHO_SHIFT, MoveId.AEROBLAST, MoveId.CALM_MIND, MoveId.MIND_BLOWN],
+   [SpeciesId.BUNEARY]: [MoveId.LOVELY_KISS, MoveId.FAKE_OUT, MoveId.SWORDS_DANCE, MoveId.WICKED_BLOW],
+   [SpeciesId.GLAMEOW]: [MoveId.PARTING_SHOT, MoveId.HIGH_HORSEPOWER, MoveId.SWORDS_DANCE, MoveId.EXTREME_SPEED],
+   [SpeciesId.CHINGLING]: [MoveId.ALLURING_VOICE, MoveId.EERIE_SPELL, MoveId.BUZZY_BUZZ, MoveId.TORCH_SONG],
+@@ -237,21 +237,21 @@ export const speciesEggMoves = {
+   [SpeciesId.BRONZOR]: [MoveId.RECOVER, MoveId.BODY_PRESS, MoveId.GLARE, MoveId.PSYSHIELD_BASH],
+   [SpeciesId.BONSLY]: [MoveId.ACCELEROCK, MoveId.SWORDS_DANCE, MoveId.STRENGTH_SAP, MoveId.SAPPY_SEED],
+   [SpeciesId.MIME_JR]: [MoveId.CHILLY_RECEPTION, MoveId.MOONBLAST, MoveId.FROST_BREATH, MoveId.LUMINA_CRASH],
+-  [SpeciesId.HAPPINY]: [MoveId.COTTON_GUARD, MoveId.SEISMIC_TOSS, MoveId.SIZZLY_SLIDE, MoveId.REVIVAL_BLESSING],
++  [SpeciesId.HAPPINY]: [MoveId.COTTON_GUARD, MoveId.SEISMIC_TOSS, MoveId.LOVELY_KISS, MoveId.REVIVAL_BLESSING],
+   [SpeciesId.CHATOT]: [MoveId.SPARKLING_ARIA, MoveId.BOOMBURST, MoveId.BATON_PASS, MoveId.TORCH_SONG],
+   [SpeciesId.SPIRITOMB]: [MoveId.PARTING_SHOT, MoveId.BADDY_BAD, MoveId.SPIRIT_BREAK, MoveId.STRENGTH_SAP],
+-  [SpeciesId.GIBLE]: [MoveId.NASTY_PLOT, MoveId.BITTER_BLADE, MoveId.LANDS_WRATH, MoveId.DRAGON_DANCE],
++  [SpeciesId.GIBLE]: [MoveId.DRAGON_HAMMER, MoveId.NASTY_PLOT, MoveId.LANDS_WRATH, MoveId.DRAGON_DANCE],
+   [SpeciesId.MUNCHLAX]: [MoveId.OBSTRUCT, MoveId.GRAV_APPLE, MoveId.SUCKER_PUNCH, MoveId.SLACK_OFF],
+   [SpeciesId.RIOLU]: [MoveId.THUNDEROUS_KICK, MoveId.BULLET_PUNCH, MoveId.TRIPLE_AXEL, MoveId.TACHYON_CUTTER],
+   [SpeciesId.HIPPOPOTAS]: [MoveId.SHORE_UP, MoveId.STONE_AXE, MoveId.BULK_UP, MoveId.SALT_CURE],
+   [SpeciesId.SKORUPI]: [MoveId.COIL, MoveId.DIRE_CLAW, MoveId.CRABHAMMER, MoveId.WICKED_BLOW],
+-  [SpeciesId.CROAGUNK]: [MoveId.DIRE_CLAW, MoveId.TRIPLE_AXEL, MoveId.THUNDEROUS_KICK, MoveId.VICTORY_DANCE],
++  [SpeciesId.CROAGUNK]: [MoveId.DIRE_CLAW, MoveId.TRIPLE_AXEL, MoveId.THUNDEROUS_KICK, MoveId.SURGING_STRIKES],
+   [SpeciesId.CARNIVINE]: [MoveId.STRENGTH_SAP, MoveId.FIRE_LASH, MoveId.COIL, MoveId.SAPPY_SEED],
+   [SpeciesId.FINNEON]: [MoveId.QUIVER_DANCE, MoveId.SPLISHY_SPLASH, MoveId.FREEZE_DRY, MoveId.OBLIVION_WING],
+   [SpeciesId.MANTYKE]: [MoveId.SPLISHY_SPLASH, MoveId.FREEZY_FROST, MoveId.CALM_MIND, MoveId.BOUNCY_BUBBLE],
+   [SpeciesId.SNOVER]: [MoveId.LANDS_WRATH, MoveId.POWDER, MoveId.GIGA_DRAIN, MoveId.SAPPY_SEED],
+   [SpeciesId.ROTOM]: [MoveId.STRENGTH_SAP, MoveId.FIERY_DANCE, MoveId.SPLISHY_SPLASH, MoveId.ELECTRO_DRIFT],
+-  [SpeciesId.UXIE]: [MoveId.LUMINA_CRASH, MoveId.AURA_SPHERE, MoveId.RECOVER, MoveId.TAIL_GLOW],
++  [SpeciesId.UXIE]: [MoveId.SPARKLY_SWIRL, MoveId.AURA_SPHERE, MoveId.RECOVER, MoveId.TAIL_GLOW],
+   [SpeciesId.MESPRIT]: [MoveId.PHOTON_GEYSER, MoveId.AURA_SPHERE, MoveId.RECOVER, MoveId.TAIL_GLOW],
+   [SpeciesId.AZELF]: [MoveId.PSYSTRIKE, MoveId.AURA_SPHERE, MoveId.ICE_BEAM, MoveId.TAIL_GLOW],
+   [SpeciesId.DIALGA]: [MoveId.CORE_ENFORCER, MoveId.TAKE_HEART, MoveId.RECOVER, MoveId.TACHYON_CUTTER],
+@@ -259,9 +259,9 @@ export const speciesEggMoves = {
+   [SpeciesId.HEATRAN]: [MoveId.THUNDERBOLT, MoveId.TAR_SHOT, MoveId.ERUPTION, MoveId.TACHYON_CUTTER],
+   [SpeciesId.REGIGIGAS]: [MoveId.OBSTRUCT, MoveId.RECOVER, MoveId.STORM_THROW, MoveId.LANDS_WRATH],
+   [SpeciesId.GIRATINA]: [MoveId.DRAGON_DANCE, MoveId.SPECTRAL_THIEF, MoveId.RECOVER, MoveId.COLLISION_COURSE],
+-  [SpeciesId.CRESSELIA]: [MoveId.COSMIC_POWER, MoveId.BODY_PRESS, MoveId.SIZZLY_SLIDE, MoveId.LUMINA_CRASH],
++  [SpeciesId.CRESSELIA]: [MoveId.COSMIC_POWER, MoveId.BODY_PRESS, MoveId.WILL_O_WISP, MoveId.LUMINA_CRASH],
+   [SpeciesId.PHIONE]: [MoveId.BOUNCY_BUBBLE, MoveId.FREEZE_DRY, MoveId.STORED_POWER, MoveId.ORIGIN_PULSE],
+-  [SpeciesId.MANAPHY]: [MoveId.BOUNCY_BUBBLE, MoveId.FROST_BREATH, MoveId.WILDBOLT_STORM, MoveId.ORIGIN_PULSE],
++  [SpeciesId.MANAPHY]: [MoveId.DRAINING_KISS, MoveId.FROST_BREATH, MoveId.SPLISHY_SPLASH, MoveId.WILDBOLT_STORM],
+   [SpeciesId.DARKRAI]: [MoveId.DOOM_DESIRE, MoveId.MOONBLAST, MoveId.FIERY_DANCE, MoveId.FIERY_WRATH],
+   [SpeciesId.SHAYMIN]: [MoveId.MATCHA_GOTCHA, MoveId.HEAT_WAVE, MoveId.AEROBLAST, MoveId.QUIVER_DANCE],
+   [SpeciesId.ARCEUS]: [MoveId.NO_RETREAT, MoveId.COLLISION_COURSE, MoveId.ASTRAL_BARRAGE, MoveId.MULTI_ATTACK],
+@@ -287,13 +287,13 @@ export const speciesEggMoves = {
+   [SpeciesId.TYMPOLE]: [MoveId.JET_PUNCH, MoveId.HIGH_HORSEPOWER, MoveId.BULK_UP, MoveId.SURGING_STRIKES],
+   [SpeciesId.THROH]: [MoveId.MACH_PUNCH, MoveId.SLACK_OFF, MoveId.METEOR_MASH, MoveId.RAGE_FIST],
+   [SpeciesId.SAWK]: [MoveId.DRAIN_PUNCH, MoveId.SUCKER_PUNCH, MoveId.METEOR_MASH, MoveId.VICTORY_DANCE],
+-  [SpeciesId.SEWADDLE]: [MoveId.STONE_AXE, MoveId.PSYCHO_CUT, MoveId.BITTER_BLADE, MoveId.VICTORY_DANCE],
++  [SpeciesId.SEWADDLE]: [MoveId.MIGHTY_CLEAVE, MoveId.PSYCHO_CUT, MoveId.TIDY_UP, MoveId.BITTER_BLADE],
+   [SpeciesId.VENIPEDE]: [MoveId.BANEFUL_BUNKER, MoveId.LEECH_LIFE, MoveId.NOXIOUS_TORQUE, MoveId.POWER_TRIP],
+   [SpeciesId.COTTONEE]: [MoveId.POLLEN_PUFF, MoveId.PARTING_SHOT, MoveId.SLEEP_POWDER, MoveId.SEED_FLARE],
+   [SpeciesId.PETILIL]: [MoveId.THUNDEROUS_KICK, MoveId.SPARKLING_ARIA, MoveId.FIERY_DANCE, MoveId.FLOWER_TRICK],
+   [SpeciesId.BASCULIN]: [MoveId.WILD_CHARGE, MoveId.CLOSE_COMBAT, MoveId.ICE_SPINNER, MoveId.NO_RETREAT],
+   [SpeciesId.SANDILE]: [MoveId.DIRE_CLAW, MoveId.SUCKER_PUNCH, MoveId.FIRE_LASH, MoveId.HEADLONG_RUSH],
+-  [SpeciesId.DARUMAKA]: [MoveId.DRAIN_PUNCH, MoveId.ZIPPY_ZAP, MoveId.HEADLONG_RUSH, MoveId.PYRO_BALL],
++  [SpeciesId.DARUMAKA]: [MoveId.DRAIN_PUNCH, MoveId.THUNDER_PUNCH, MoveId.HEADLONG_RUSH, MoveId.PYRO_BALL],
+   [SpeciesId.MARACTUS]: [MoveId.EARTH_POWER, MoveId.SIZZLY_SLIDE, MoveId.FIERY_DANCE, MoveId.QUIVER_DANCE],
+   [SpeciesId.DWEBBLE]: [MoveId.CRABHAMMER, MoveId.STONE_AXE, MoveId.LEECH_LIFE, MoveId.MIGHTY_CLEAVE],
+   [SpeciesId.SCRAGGY]: [MoveId.SUCKER_PUNCH, MoveId.DRAGON_DANCE, MoveId.PARTING_SHOT, MoveId.TRIPLE_AXEL],
+@@ -302,18 +302,18 @@ export const speciesEggMoves = {
+   [SpeciesId.TIRTOUGA]: [MoveId.ICE_SPINNER, MoveId.AQUA_STEP, MoveId.SHORE_UP, MoveId.MIGHTY_CLEAVE],
+   [SpeciesId.ARCHEN]: [MoveId.MIGHTY_CLEAVE, MoveId.BONEMERANG, MoveId.FLOATY_FALL, MoveId.COLLISION_COURSE],
+   [SpeciesId.TRUBBISH]: [MoveId.STEALTH_ROCK, MoveId.RECOVER, MoveId.DIRE_CLAW, MoveId.GIGATON_HAMMER],
+-  [SpeciesId.ZORUA]: [MoveId.MALIGNANT_CHAIN, MoveId.MOONBLAST, MoveId.SECRET_SWORD, MoveId.FIERY_WRATH],
++  [SpeciesId.ZORUA]: [MoveId.SLUDGE_WAVE, MoveId.MOONBLAST, MoveId.AURA_SPHERE, MoveId.FIERY_WRATH],
+   [SpeciesId.MINCCINO]: [MoveId.ICICLE_SPEAR, MoveId.TIDY_UP, MoveId.LOW_KICK, MoveId.POPULATION_BOMB],
+   [SpeciesId.GOTHITA]: [MoveId.RECOVER, MoveId.MOONBLAST, MoveId.AURA_SPHERE, MoveId.LUMINA_CRASH],
+-  [SpeciesId.SOLOSIS]: [MoveId.MIST_BALL, MoveId.SPEED_SWAP, MoveId.FLAMETHROWER, MoveId.LIGHT_OF_RUIN],
++  [SpeciesId.SOLOSIS]: [MoveId.LUSTER_PURGE, MoveId.SPEED_SWAP, MoveId.AURA_SPHERE, MoveId.LIGHT_OF_RUIN],
+   [SpeciesId.DUCKLETT]: [MoveId.SPLISHY_SPLASH, MoveId.SANDSEAR_STORM, MoveId.WILDBOLT_STORM, MoveId.QUIVER_DANCE],
+   [SpeciesId.VANILLITE]: [MoveId.EARTH_POWER, MoveId.AURORA_VEIL, MoveId.CALM_MIND, MoveId.SPARKLY_SWIRL],
+   [SpeciesId.DEERLING]: [MoveId.TIDY_UP, MoveId.HEADBUTT, MoveId.AXE_KICK, MoveId.FLOWER_TRICK],
+   [SpeciesId.EMOLGA]: [MoveId.ICICLE_CRASH, MoveId.ZING_ZAP, MoveId.FLOATY_FALL, MoveId.ELECTRIFY],
+   [SpeciesId.KARRABLAST]: [MoveId.LEECH_LIFE, MoveId.BITTER_BLADE, MoveId.OBSTRUCT, MoveId.DOUBLE_IRON_BASH],
+-  [SpeciesId.FOONGUS]: [MoveId.POLLEN_PUFF, MoveId.PARTING_SHOT, MoveId.FOUL_PLAY, MoveId.SAPPY_SEED],
++  [SpeciesId.FOONGUS]: [MoveId.POLLEN_PUFF, MoveId.PARTING_SHOT, MoveId.ACID_SPRAY, MoveId.SAPPY_SEED],
+   [SpeciesId.FRILLISH]: [MoveId.CALM_MIND, MoveId.BUZZY_BUZZ, MoveId.FREEZE_DRY, MoveId.STEAM_ERUPTION],
+-  [SpeciesId.ALOMOMOLA]: [MoveId.FLIP_TURN, MoveId.LOVELY_KISS, MoveId.FREEZY_FROST, MoveId.REVIVAL_BLESSING],
++  [SpeciesId.ALOMOMOLA]: [MoveId.SCALD, MoveId.LOVELY_KISS, MoveId.FREEZY_FROST, MoveId.REVIVAL_BLESSING],
+   [SpeciesId.JOLTIK]: [MoveId.WILDBOLT_STORM, MoveId.PARABOLIC_CHARGE, MoveId.EARTH_POWER, MoveId.QUIVER_DANCE],
+   [SpeciesId.FERROSEED]: [MoveId.SYNTHESIS, MoveId.CEASELESS_EDGE, MoveId.SPIKY_SHIELD, MoveId.SAPPY_SEED],
+   [SpeciesId.KLINK]: [MoveId.TRIPLE_AXEL, MoveId.HIGH_HORSEPOWER, MoveId.RECOVER, MoveId.AURA_WHEEL],
+@@ -353,7 +353,7 @@ export const speciesEggMoves = {
+   [SpeciesId.FENNEKIN]: [MoveId.TWIN_BEAM, MoveId.MOONBLAST, MoveId.THUNDERBOLT, MoveId.FIERY_DANCE],
+   [SpeciesId.FROAKIE]: [MoveId.MOONBLAST, MoveId.SHELL_SIDE_ARM, MoveId.NIGHT_DAZE, MoveId.STEAM_ERUPTION],
+   [SpeciesId.BUNNELBY]: [MoveId.DRAIN_PUNCH, MoveId.TIDY_UP, MoveId.LANDS_WRATH, MoveId.EXTREME_SPEED],
+-  [SpeciesId.FLETCHLING]: [MoveId.DRILL_RUN, MoveId.BURNING_BULWARK, MoveId.HEAD_SMASH, MoveId.VOLT_TACKLE],
++  [SpeciesId.FLETCHLING]: [MoveId.BULK_UP, MoveId.BURNING_BULWARK, MoveId.HIGH_JUMP_KICK, MoveId.VOLT_TACKLE],
+   [SpeciesId.SCATTERBUG]: [MoveId.FOCUS_BLAST, MoveId.AFTER_YOU, MoveId.DECORATE, MoveId.BLIZZARD],
+   [SpeciesId.LITLEO]: [MoveId.EARTH_POWER, MoveId.TAKE_HEART, MoveId.BURNING_BULWARK, MoveId.BOOMBURST],
+   [SpeciesId.FLABEBE]: [MoveId.GLITZY_GLOW, MoveId.MYSTICAL_FIRE, MoveId.TAKE_HEART, MoveId.SEED_FLARE],
+@@ -428,7 +428,7 @@ export const speciesEggMoves = {
+   [SpeciesId.TAPU_BULU]: [MoveId.GRASSY_GLIDE, MoveId.LANDS_WRATH, MoveId.PLAY_ROUGH, MoveId.VICTORY_DANCE],
+   [SpeciesId.TAPU_FINI]: [MoveId.SPRINGTIDE_STORM, MoveId.EARTH_POWER, MoveId.RECOVER, MoveId.QUIVER_DANCE],
+   [SpeciesId.COSMOG]: [MoveId.PHOTON_GEYSER, MoveId.PRECIPICE_BLADES, MoveId.SACRED_FIRE, MoveId.ASTRAL_BARRAGE],
+-  [SpeciesId.NIHILEGO]: [MoveId.STRENGTH_SAP, MoveId.MALIGNANT_CHAIN, MoveId.EARTH_POWER, MoveId.QUIVER_DANCE],
++  [SpeciesId.NIHILEGO]: [MoveId.STRENGTH_SAP, MoveId.MALIGNANT_CHAIN, MoveId.GIGA_DRAIN, MoveId.QUIVER_DANCE],
+   [SpeciesId.BUZZWOLE]: [MoveId.FIRST_IMPRESSION, MoveId.DRAIN_PUNCH, MoveId.ROCK_BLAST, MoveId.DOUBLE_IRON_BASH],
+   [SpeciesId.PHEROMOSA]: [MoveId.SECRET_SWORD, MoveId.VICTORY_DANCE, MoveId.ATTACK_ORDER, MoveId.DIAMOND_STORM],
+   [SpeciesId.XURKITREE]: [MoveId.OVERHEAT, MoveId.GIGA_DRAIN, MoveId.GLITZY_GLOW, MoveId.THUNDERCLAP],
+@@ -474,7 +474,7 @@ export const speciesEggMoves = {
+   [SpeciesId.SINISTEA]: [MoveId.SPLISHY_SPLASH, MoveId.MATCHA_GOTCHA, MoveId.DRAINING_KISS, MoveId.MOONGEIST_BEAM],
+   [SpeciesId.HATENNA]: [MoveId.RECOVER, MoveId.MOONBLAST, MoveId.BUZZY_BUZZ, MoveId.TORCH_SONG],
+   [SpeciesId.IMPIDIMP]: [MoveId.SLACK_OFF, MoveId.PARTING_SHOT, MoveId.OCTOLOCK, MoveId.WICKED_BLOW],
+-  [SpeciesId.MILCERY]: [MoveId.MOONBLAST, MoveId.CHILLY_RECEPTION, MoveId.EARTH_POWER, MoveId.GEOMANCY],
++  [SpeciesId.MILCERY]: [MoveId.MILK_DRINK, MoveId.CHILLY_RECEPTION, MoveId.MYSTICAL_FIRE, MoveId.SPARKLY_SWIRL],
+   [SpeciesId.FALINKS]: [MoveId.BATON_PASS, MoveId.POWER_TRIP, MoveId.SACRED_SWORD, MoveId.HEAL_ORDER],
+   [SpeciesId.PINCURCHIN]: [MoveId.TRICK_ROOM, MoveId.VOLT_SWITCH, MoveId.STRENGTH_SAP, MoveId.THUNDERCLAP],
+   [SpeciesId.SNOM]: [MoveId.FROST_BREATH, MoveId.ROOST, MoveId.SLEEP_POWDER, MoveId.EARTH_POWER],
+@@ -509,7 +509,7 @@ export const speciesEggMoves = {
+   [SpeciesId.GALAR_MOLTRES]: [MoveId.ROOST, MoveId.SLUDGE_BOMB, MoveId.FLAMETHROWER, MoveId.AEROBLAST],
+   [SpeciesId.GALAR_CORSOLA]: [MoveId.SHELL_SMASH, MoveId.AURA_SPHERE, MoveId.INFERNAL_PARADE, MoveId.ASTRAL_BARRAGE],
+   [SpeciesId.GALAR_ZIGZAGOON]: [MoveId.CEASELESS_EDGE, MoveId.FACADE, MoveId.PARTING_SHOT, MoveId.EXTREME_SPEED],
+-  [SpeciesId.GALAR_DARUMAKA]: [MoveId.ICE_SPINNER, MoveId.ZING_ZAP, MoveId.DRAIN_PUNCH, MoveId.PYRO_BALL],
++  [SpeciesId.GALAR_DARUMAKA]: [MoveId.ICE_SPINNER, MoveId.THUNDER_PUNCH, MoveId.DRAIN_PUNCH, MoveId.PYRO_BALL],
+   [SpeciesId.GALAR_YAMASK]: [MoveId.STRENGTH_SAP, MoveId.DIRE_CLAW, MoveId.THOUSAND_WAVES, MoveId.SPECTRAL_THIEF],
+   [SpeciesId.GALAR_STUNFISK]: [MoveId.SPIKY_SHIELD, MoveId.THOUSAND_ARROWS, MoveId.STRENGTH_SAP, MoveId.DOUBLE_IRON_BASH],
+   [SpeciesId.HISUI_GROWLITHE]: [MoveId.WAVE_CRASH, MoveId.HEAD_SMASH, MoveId.VOLT_TACKLE, MoveId.DRAGON_DANCE],
+@@ -517,14 +517,14 @@ export const speciesEggMoves = {
+   [SpeciesId.HISUI_QWILFISH]: [MoveId.CEASELESS_EDGE, MoveId.BANEFUL_BUNKER, MoveId.RECOVER, MoveId.FISHIOUS_REND],
+   [SpeciesId.HISUI_SNEASEL]: [MoveId.DRAIN_PUNCH, MoveId.KNOCK_OFF, MoveId.PSYCHIC_FANGS, MoveId.TRIPLE_AXEL],
+   [SpeciesId.HISUI_BASCULIN]: [MoveId.LAST_RESPECTS, MoveId.ATTACK_ORDER, MoveId.SPLISHY_SPLASH, MoveId.NO_RETREAT],
+-  [SpeciesId.HISUI_ZORUA]: [MoveId.MOONBLAST, MoveId.SECRET_SWORD, MoveId.PARTING_SHOT, MoveId.BLOOD_MOON],
++  [SpeciesId.HISUI_ZORUA]: [MoveId.MOONBLAST, MoveId.AURA_SPHERE, MoveId.PARTING_SHOT, MoveId.BLOOD_MOON],
+ 
+   [SpeciesId.SPRIGATITO]: [MoveId.BLAZE_KICK, MoveId.TRIPLE_AXEL, MoveId.SUCKER_PUNCH, MoveId.WICKED_BLOW],
+   [SpeciesId.FUECOCO]: [MoveId.PSYCHIC_NOISE, MoveId.SLACK_OFF, MoveId.OVERDRIVE, MoveId.ASTRAL_BARRAGE],
+   [SpeciesId.QUAXLY]: [MoveId.DRAGON_DANCE, MoveId.TRIPLE_AXEL, MoveId.POWER_TRIP, MoveId.THUNDEROUS_KICK],
+   [SpeciesId.LECHONK]: [MoveId.STUFF_CHEEKS, MoveId.CRUNCH, MoveId.EARTHQUAKE, MoveId.FILLET_AWAY],
+   [SpeciesId.TAROUNTULA]: [MoveId.STONE_AXE, MoveId.LEECH_LIFE, MoveId.FAKE_OUT, MoveId.SPORE],
+-  [SpeciesId.NYMBLE]: [MoveId.KNOCK_OFF, MoveId.FELL_STINGER, MoveId.ATTACK_ORDER, MoveId.WICKED_BLOW],
++  [SpeciesId.NYMBLE]: [MoveId.KNOCK_OFF, MoveId.FELL_STINGER, MoveId.ATTACK_ORDER, MoveId.SHIFT_GEAR],
+   [SpeciesId.PAWMI]: [MoveId.DRAIN_PUNCH, MoveId.METEOR_MASH, MoveId.JET_PUNCH, MoveId.PLASMA_FISTS],
+   [SpeciesId.TANDEMAUS]: [MoveId.BATON_PASS, MoveId.FAKE_OUT, MoveId.POWER_UP_PUNCH, MoveId.REVIVAL_BLESSING],
+   [SpeciesId.FIDOUGH]: [MoveId.SOFT_BOILED, MoveId.HIGH_HORSEPOWER, MoveId.SIZZLY_SLIDE, MoveId.TIDY_UP],
+@@ -537,7 +537,7 @@ export const speciesEggMoves = {
+   [SpeciesId.MASCHIFF]: [MoveId.PARTING_SHOT, MoveId.LEECH_LIFE, MoveId.PSYCHIC_FANGS, MoveId.NO_RETREAT],
+   [SpeciesId.SHROODLE]: [MoveId.GASTRO_ACID, MoveId.PARTING_SHOT, MoveId.TOXIC, MoveId.SKETCH],
+   [SpeciesId.BRAMBLIN]: [MoveId.TAILWIND, MoveId.STRENGTH_SAP, MoveId.FLOWER_TRICK, MoveId.LAST_RESPECTS],
+-  [SpeciesId.TOEDSCOOL]: [MoveId.STRENGTH_SAP, MoveId.TOPSY_TURVY, MoveId.SAPPY_SEED, MoveId.TAIL_GLOW],
++  [SpeciesId.TOEDSCOOL]: [MoveId.STRENGTH_SAP, MoveId.MUDDY_WATER, MoveId.SAPPY_SEED, MoveId.TAIL_GLOW],
+   [SpeciesId.KLAWF]: [MoveId.CRABHAMMER, MoveId.SHORE_UP, MoveId.MIGHTY_CLEAVE, MoveId.SHELL_SMASH],
+   [SpeciesId.CAPSAKID]: [MoveId.APPLE_ACID, MoveId.FIRE_LASH, MoveId.FICKLE_BEAM, MoveId.STRENGTH_SAP],
+   [SpeciesId.RELLOR]: [MoveId.HEAL_BLOCK, MoveId.RECOVER, MoveId.MAGIC_POWDER, MoveId.LUMINA_CRASH],
+@@ -554,9 +554,9 @@ export const speciesEggMoves = {
+   [SpeciesId.FLAMIGO]: [MoveId.THUNDEROUS_KICK, MoveId.TRIPLE_AXEL, MoveId.TROP_KICK, MoveId.AQUA_STEP],
+   [SpeciesId.CETODDLE]: [MoveId.ZING_ZAP, MoveId.HIGH_HORSEPOWER, MoveId.SLACK_OFF, MoveId.DRAGON_DANCE],
+   [SpeciesId.VELUZA]: [MoveId.PSYBLADE, MoveId.LEAF_BLADE, MoveId.CEASELESS_EDGE, MoveId.BITTER_BLADE],
+-  [SpeciesId.DONDOZO]: [MoveId.SOFT_BOILED, MoveId.SIZZLY_SLIDE, MoveId.BREAKING_SWIPE, MoveId.SALT_CURE],
+-  [SpeciesId.TATSUGIRI]: [MoveId.SLUDGE_BOMB, MoveId.DECORATE, MoveId.CORE_ENFORCER, MoveId.FILLET_AWAY],
+-  [SpeciesId.GREAT_TUSK]: [MoveId.STONE_AXE, MoveId.MORNING_SUN, MoveId.COLLISION_COURSE, MoveId.SHIFT_GEAR],
++  [SpeciesId.DONDOZO]: [MoveId.SALT_CURE, MoveId.AMNESIA, MoveId.BREAKING_SWIPE, MoveId.SOFT_BOILED],
++  [SpeciesId.TATSUGIRI]: [MoveId.SLUDGE_BOMB, MoveId.DECORATE, MoveId.SCALD, MoveId.CORE_ENFORCER],
++  [SpeciesId.GREAT_TUSK]: [MoveId.STONE_AXE, MoveId.MORNING_SUN, MoveId.HEAT_CRASH, MoveId.COLLISION_COURSE],
+   [SpeciesId.SCREAM_TAIL]: [MoveId.TORCH_SONG, MoveId.GLITZY_GLOW, MoveId.MOONLIGHT, MoveId.SPARKLY_SWIRL],
+   [SpeciesId.BRUTE_BONNET]: [MoveId.SAPPY_SEED, MoveId.STRENGTH_SAP, MoveId.EARTHQUAKE, MoveId.WICKED_BLOW],
+   [SpeciesId.FLUTTER_MANE]: [MoveId.MOONLIGHT, MoveId.NASTY_PLOT, MoveId.EARTH_POWER, MoveId.MOONGEIST_BEAM],
+@@ -565,8 +565,8 @@ export const speciesEggMoves = {
+   [SpeciesId.IRON_TREADS]: [MoveId.FUSION_BOLT, MoveId.SHIFT_GEAR, MoveId.ICICLE_CRASH, MoveId.SUNSTEEL_STRIKE],
+   [SpeciesId.IRON_BUNDLE]: [MoveId.EARTH_POWER, MoveId.SPLISHY_SPLASH, MoveId.VOLT_SWITCH, MoveId.NASTY_PLOT],
+   [SpeciesId.IRON_HANDS]: [MoveId.DRAIN_PUNCH, MoveId.BULK_UP, MoveId.PLASMA_FISTS, MoveId.ICE_HAMMER],
+-  [SpeciesId.IRON_JUGULIS]: [MoveId.FIERY_WRATH, MoveId.ROOST, MoveId.NASTY_PLOT, MoveId.OBLIVION_WING],
+-  [SpeciesId.IRON_MOTH]: [MoveId.EARTH_POWER, MoveId.SEARING_SHOT, MoveId.MALIGNANT_CHAIN, MoveId.QUIVER_DANCE],
++  [SpeciesId.IRON_JUGULIS]: [MoveId.FIERY_WRATH, MoveId.THUNDERBOLT, MoveId.NASTY_PLOT, MoveId.OBLIVION_WING],
++  [SpeciesId.IRON_MOTH]: [MoveId.SCORCHING_SANDS, MoveId.SEARING_SHOT, MoveId.SLUDGE_BOMB, MoveId.QUIVER_DANCE],
+   [SpeciesId.IRON_THORNS]: [MoveId.PLASMA_FISTS, MoveId.ICICLE_CRASH, MoveId.SHIFT_GEAR, MoveId.DIAMOND_STORM],
+   [SpeciesId.FRIGIBAX]: [MoveId.BEHEMOTH_BLADE, MoveId.DRAGON_DANCE, MoveId.SACRED_SWORD, MoveId.MOUNTAIN_GALE],
+   [SpeciesId.GIMMIGHOUL]: [MoveId.HAPPY_HOUR, MoveId.AURA_SPHERE, MoveId.SURF, MoveId.ASTRAL_BARRAGE],
+@@ -586,12 +586,12 @@ export const speciesEggMoves = {
+   [SpeciesId.FEZANDIPITI]: [MoveId.BARB_BARRAGE, MoveId.BONEMERANG, MoveId.TRIPLE_AXEL, MoveId.VICTORY_DANCE],
+   [SpeciesId.OGERPON]: [MoveId.SLEEP_POWDER, MoveId.BONEMERANG, MoveId.TRIPLE_AXEL, MoveId.FLOWER_TRICK],
+   [SpeciesId.GOUGING_FIRE]: [MoveId.EXTREME_SPEED, MoveId.DRAGON_DANCE, MoveId.ZING_ZAP, MoveId.SACRED_FIRE],
+-  [SpeciesId.RAGING_BOLT]: [MoveId.NASTY_PLOT, MoveId.FLAMETHROWER, MoveId.MORNING_SUN, MoveId.ELECTRO_DRIFT],
++  [SpeciesId.RAGING_BOLT]: [MoveId.NASTY_PLOT, MoveId.FLAMETHROWER, MoveId.MORNING_SUN, MoveId.WILDBOLT_STORM],
+   [SpeciesId.IRON_BOULDER]: [MoveId.PSYBLADE, MoveId.KOWTOW_CLEAVE, MoveId.STONE_AXE, MoveId.BITTER_BLADE],
+   [SpeciesId.IRON_CROWN]: [MoveId.NASTY_PLOT, MoveId.SECRET_SWORD, MoveId.PSYSTRIKE, MoveId.ELECTRO_DRIFT],
+   [SpeciesId.TERAPAGOS]: [MoveId.MOONBLAST, MoveId.NASTY_PLOT, MoveId.ASTRAL_BARRAGE, MoveId.RECOVER],
+   [SpeciesId.PECHARUNT]: [MoveId.TAKE_HEART, MoveId.BODY_PRESS, MoveId.SAPPY_SEED, MoveId.ASTRAL_BARRAGE],
+   [SpeciesId.PALDEA_TAUROS]: [MoveId.U_TURN, MoveId.SUCKER_PUNCH, MoveId.HORN_LEECH, MoveId.THUNDEROUS_KICK],
+   [SpeciesId.PALDEA_WOOPER]: [MoveId.STONE_AXE, MoveId.RECOVER, MoveId.BANEFUL_BUNKER, MoveId.BARB_BARRAGE],
+-  [SpeciesId.BLOODMOON_URSALUNA]: [MoveId.NASTY_PLOT, MoveId.ROCK_POLISH, MoveId.SANDSEAR_STORM, MoveId.BOOMBURST],
++  [SpeciesId.BLOODMOON_URSALUNA]: [MoveId.NASTY_PLOT, MoveId.ROCK_POLISH, MoveId.MOONGEIST_BEAM, MoveId.SANDSEAR_STORM],
+ } as const satisfies Record<Exclude<StarterSpeciesId, SpeciesId.PIKACHU>, [MoveId, MoveId, MoveId, MoveId]>;
+diff --git a/src/data/balance/moves/forbidden-moves.ts b/src/data/balance/moves/forbidden-moves.ts
+index 1c060b6a9..d9138ba07 100644
+--- a/src/data/balance/moves/forbidden-moves.ts
++++ b/src/data/balance/moves/forbidden-moves.ts
+@@ -18,8 +18,10 @@ export const FORBIDDEN_SINGLES_MOVES: ReadonlySet<MoveId> = new Set([
+   MoveId.DECORATE,
+   MoveId.DRAGON_CHEER,
+   MoveId.EXPANDING_FORCE, // This needs to be adjusted to only spawn if Psychic Surge / Terrain generates with it.
++  MoveId.FIRE_PLEDGE,
+   MoveId.FLORAL_HEALING,
+   MoveId.FOLLOW_ME,
++  MoveId.GRASS_PLEDGE,
+   MoveId.HEAL_PULSE,
+   MoveId.HELPING_HAND,
+   MoveId.HOLD_HANDS,
+@@ -33,6 +35,7 @@ export const FORBIDDEN_SINGLES_MOVES: ReadonlySet<MoveId> = new Set([
+   MoveId.MAT_BLOCK,
+   MoveId.QUICK_GUARD,
+   MoveId.WIDE_GUARD,
++  MoveId.WATER_PLEDGE,
+ ]);
+ 
+ export const FORBIDDEN_TM_MOVES: ReadonlySet<MoveId> = new Set([
+@@ -130,6 +133,7 @@ export const LEVEL_BASED_DENYLIST: ReadonlySet<MoveId> = new Set([
+   MoveId.POUNCE,
+   MoveId.PUNISHMENT,
+   MoveId.POWDER_SNOW,
++  MoveId.PSYBEAM,
+   MoveId.PSYWAVE,
+   MoveId.QUICK_ATTACK,
+   MoveId.RAGE,
+diff --git a/src/data/balance/moves/moveset-generation.ts b/src/data/balance/moves/moveset-generation.ts
+index 9dc263af1..a215d9c4d 100644
+--- a/src/data/balance/moves/moveset-generation.ts
++++ b/src/data/balance/moves/moveset-generation.ts
+@@ -164,6 +164,21 @@ export const BOSS_EXTRA_WEIGHT_MULTIPLIER = 0.4;
+  */
+ export const MOVE_POWER_CEILING = 120;
+ 
++/**
++ * Level at which priority moves (e.g. quick attack) no longer benefit from
++ * increased weighting due to STAB.
++ *
++ * @privateRemarks
++ *
++ * The level cutoff is necessary to ensure priority moves are considered for
++ * lower level pokemon. Setting this to too low of a level means that a mon
++ * that doesn't yet have access to many moves would not have its priority move
++ * count as options when generating forced stab.
++ * For instance, if normal type mon only had quick attack and tackle at some level that was >=
++ * this cutoff. Then, they would always generate with tackle (even though quick attack is a better move).
++ */
++export const PRIORITY_STAB_LEVEL_CUTOFF = 45;
++
+ /**
+  * Set of moves that should be excluded from the forced STAB during moveset generation
+  *
+@@ -238,15 +253,8 @@ export const STAB_BLACKLIST: ReadonlySet<MoveId> = new Set([
+   // Moves that always change type.
+   MoveId.NATURE_POWER,
+   MoveId.HIDDEN_POWER,
+-  // Priority / not main STAB
+-  MoveId.AQUA_JET,
+-  MoveId.SHADOW_SNEAK,
+-  MoveId.VACUUM_WAVE,
++  // Not intended for main STAB
+   MoveId.POWER_UP_PUNCH,
+-  MoveId.MACH_PUNCH,
+-  MoveId.ICE_SHARD,
+-  MoveId.BULLET_PUNCH,
+-  MoveId.ACCELEROCK,
+   MoveId.TRAILBLAZE,
+   MoveId.FLAME_CHARGE,
+ ]);
+diff --git a/src/data/balance/moves/superceded-moves.ts b/src/data/balance/moves/superceded-moves.ts
+index 6c5ff0ccf..11f100a31 100644
+--- a/src/data/balance/moves/superceded-moves.ts
++++ b/src/data/balance/moves/superceded-moves.ts
+@@ -13,6 +13,7 @@ const DARK_TYPE_60_POW_REPLACEMENTS: readonly MoveId[] = [
+   MoveId.NIGHT_SLASH,
+   // MoveId.FOUL_PLAY,
+   MoveId.THROAT_CHOP,
++  MoveId.CEASELESS_EDGE,
+   MoveId.FALSE_SURRENDER,
+   MoveId.LASH_OUT,
+   MoveId.KOWTOW_CLEAVE,
+@@ -103,9 +104,8 @@ export const SUPERCEDED_MOVES: Partial<Record<MoveId, readonly MoveId[]>> = {
+     MoveId.MALIGNANT_CHAIN,
+   ],
+   [MoveId.AERIAL_ACE]: [MoveId.DRILL_PECK],
+-  [MoveId.AIR_CUTTER]: [MoveId.AIR_SLASH],
+-  // Jet Punch is too rare of a move to enable
+-  // [MoveId.AQUA_JET]: [MoveId.JET_PUNCH],
++  [MoveId.AIR_CUTTER]: [MoveId.AIR_SLASH, MoveId.AEROBLAST],
++  [MoveId.AQUA_JET]: [MoveId.JET_PUNCH],
+   [MoveId.ARM_THRUST]: [
+     MoveId.BRICK_BREAK,
+     MoveId.DRAIN_PUNCH,
+@@ -233,7 +233,7 @@ export const SUPERCEDED_MOVES: Partial<Record<MoveId, readonly MoveId[]>> = {
+   [MoveId.DIG]: [MoveId.EARTHQUAKE, MoveId.DRILL_RUN, MoveId.THOUSAND_WAVES, MoveId.HIGH_HORSEPOWER],
+   [MoveId.DISARMING_VOICE]: [MoveId.DRAINING_KISS, MoveId.MOONBLAST, MoveId.DAZZLING_GLEAM, MoveId.ALLURING_VOICE],
+   [MoveId.DIVE]: [MoveId.WATERFALL, MoveId.LIQUIDATION, MoveId.FISHIOUS_REND, MoveId.AQUA_CUTTER],
+-  [MoveId.DOUBLE_EDGE]: [MoveId.HEAD_CHARGE],
++  [MoveId.DOUBLE_EDGE]: [MoveId.HEAD_CHARGE, MoveId.MULTI_ATTACK, MoveId.POPULATION_BOMB],
+   [MoveId.DOUBLE_HIT]: [
+     MoveId.MEGA_PUNCH,
+     MoveId.HEADBUTT,
+@@ -249,6 +249,7 @@ export const SUPERCEDED_MOVES: Partial<Record<MoveId, readonly MoveId[]>> = {
+     MoveId.ROCK_CLIMB,
+     MoveId.CHIP_AWAY,
+     MoveId.RETALIATE,
++    MoveId.POPULATION_BOMB,
+   ],
+   [MoveId.DOUBLE_KICK]: [
+     MoveId.BRICK_BREAK,
+@@ -307,6 +308,7 @@ export const SUPERCEDED_MOVES: Partial<Record<MoveId, readonly MoveId[]>> = {
+     MoveId.BLAZE_KICK,
+     MoveId.BITTER_BLADE,
+   ],
++  [MoveId.FLAMETHROWER]: [MoveId.TORCH_SONG],
+   // Replacements are rare
+   // [MoveId.FLY]: [MoveId.SKY_ATTACK,],
+   [MoveId.FURY_ATTACK]: MULTIHIT_NORMAL_REPLACEMENTS,
+@@ -333,9 +335,10 @@ export const SUPERCEDED_MOVES: Partial<Record<MoveId, readonly MoveId[]>> = {
+     MoveId.POUNCE,
+   ],
+   [MoveId.GUST]: [MoveId.AIR_CUTTER, MoveId.AIR_SLASH],
++  [MoveId.GIGA_DRAIN]: [MoveId.MATCHA_GOTCHA],
+   // Base move too rare
+   // [MoveId.HEART_STAMP]: [MoveId.PSYCHO_CUT, MoveId.PSYCHIC_FANGS, ],
+-  [MoveId.HEX]: [MoveId.SHADOW_BALL, MoveId.MOONGEIST_BEAM, MoveId.ASTRAL_BARRAGE],
++  [MoveId.HEX]: [MoveId.INFERNAL_PARADE, MoveId.MOONGEIST_BEAM, MoveId.ASTRAL_BARRAGE],
+   [MoveId.HOLD_BACK]: NORMAL_40BP_REPLACEMENTS,
+   [MoveId.HORN_ATTACK]: [
+     MoveId.HEADBUTT,
+@@ -375,14 +378,18 @@ export const SUPERCEDED_MOVES: Partial<Record<MoveId, readonly MoveId[]>> = {
+     MoveId.SEED_BOMB,
+     MoveId.HORN_LEECH,
+     MoveId.PETAL_BLIZZARD,
++    MoveId.TROP_KICK,
++    MoveId.DRUM_BEATING,
+     MoveId.GRAV_APPLE,
+     MoveId.GRASSY_GLIDE,
+     MoveId.TRAILBLAZE,
++    MoveId.FLOWER_TRICK,
+     MoveId.IVY_CUDGEL,
+     MoveId.WOOD_HAMMER,
+     MoveId.POWER_WHIP,
+     MoveId.BULLET_SEED,
+   ],
++  [MoveId.LIQUIDATION]: [MoveId.AQUA_STEP, MoveId.SURGING_STRIKES, MoveId.TRIPLE_DIVE],
+   [MoveId.MAGICAL_LEAF]: [MoveId.GIGA_DRAIN, MoveId.ENERGY_BALL],
+   // Base move too rare
+   // [MoveId.MAGNET_BOMB]: [MoveId.IRON_HEAD,MoveId.ANCHOR_SHOT,MoveId.SMART_STRIKE,MoveId.SUNSTEEL_STRIKE,MoveId.BEHEMOTH_BLADE,MoveId.BEHEMOTH_BASH	],
+@@ -416,6 +423,7 @@ export const SUPERCEDED_MOVES: Partial<Record<MoveId, readonly MoveId[]>> = {
+     MoveId.FLOATY_FALL,
+     MoveId.DUAL_WINGBEAT,
+   ],
++  [MoveId.PHANTOM_FORCE]: [MoveId.SHADOW_FORCE],
+   [MoveId.POISON_STING]: [
+     MoveId.POISON_FANG,
+     MoveId.POISON_JAB,
+@@ -424,6 +432,7 @@ export const SUPERCEDED_MOVES: Partial<Record<MoveId, readonly MoveId[]>> = {
+     MoveId.MORTAL_SPIN,
+     MoveId.NOXIOUS_TORQUE,
+   ],
++  [MoveId.POISON_JAB]: [MoveId.DIRE_CLAW],
+   [MoveId.POISON_TAIL]: [
+     MoveId.POISON_FANG,
+     MoveId.POISON_JAB,
+@@ -451,7 +460,10 @@ export const SUPERCEDED_MOVES: Partial<Record<MoveId, readonly MoveId[]>> = {
+     MoveId.SEED_BOMB,
+     MoveId.HORN_LEECH,
+     MoveId.PETAL_BLIZZARD,
++    MoveId.TROP_KICK,
++    MoveId.DRUM_BEATING,
+     MoveId.GRAV_APPLE,
++    MoveId.FLOWER_TRICK,
+     MoveId.IVY_CUDGEL,
+   ],
+   [MoveId.ROCK_SMASH]: [
+@@ -489,7 +501,14 @@ export const SUPERCEDED_MOVES: Partial<Record<MoveId, readonly MoveId[]>> = {
+   [MoveId.SCRATCH]: NORMAL_40BP_REPLACEMENTS,
+   [MoveId.SCALD]: [MoveId.STEAM_ERUPTION],
+   [MoveId.SELF_DESTRUCT]: [MoveId.EXPLOSION],
+-  [MoveId.SEED_BOMB]: [MoveId.TROP_KICK, MoveId.IVY_CUDGEL, MoveId.DRUM_BEATING, MoveId.GRAV_APPLE, MoveId.LEAF_BLADE],
++  [MoveId.SEED_BOMB]: [
++    MoveId.TROP_KICK,
++    MoveId.IVY_CUDGEL,
++    MoveId.DRUM_BEATING,
++    MoveId.GRAV_APPLE,
++    MoveId.FLOWER_TRICK,
++    MoveId.LEAF_BLADE,
++  ],
+   [MoveId.SHADOW_PUNCH]: [MoveId.SHADOW_CLAW, MoveId.SPIRIT_SHACKLE, MoveId.SPECTRAL_THIEF],
+   [MoveId.SHADOW_BALL]: [MoveId.MOONGEIST_BEAM, MoveId.ASTRAL_BARRAGE],
+   [MoveId.SHOCK_WAVE]: [MoveId.THUNDERBOLT, MoveId.DISCHARGE, MoveId.PARABOLIC_CHARGE, MoveId.RISING_VOLTAGE],
+@@ -533,7 +552,7 @@ export const SUPERCEDED_MOVES: Partial<Record<MoveId, readonly MoveId[]>> = {
+   [MoveId.STRUGGLE_BUG]: [MoveId.BUG_BUZZ, MoveId.POLLEN_PUFF],
+   [MoveId.SWIFT]: [MoveId.TRI_ATTACK, MoveId.UPROAR, MoveId.HYPER_VOICE, MoveId.TECHNO_BLAST, MoveId.BOOMBURST],
+   [MoveId.TACKLE]: NORMAL_40BP_REPLACEMENTS,
+-  [MoveId.TAKE_DOWN]: [MoveId.DOUBLE_EDGE, MoveId.HEAD_CHARGE],
++  [MoveId.TAKE_DOWN]: [MoveId.DOUBLE_EDGE, MoveId.HEAD_CHARGE, MoveId.POPULATION_BOMB],
+   [MoveId.THUNDER_FANG]: [
+     MoveId.THUNDER_PUNCH,
+     MoveId.FUSION_BOLT,
+@@ -568,6 +587,8 @@ export const SUPERCEDED_MOVES: Partial<Record<MoveId, readonly MoveId[]>> = {
+     MoveId.SEED_BOMB,
+     MoveId.HORN_LEECH,
+     MoveId.PETAL_BLIZZARD,
++    MoveId.TROP_KICK,
++    MoveId.DRUM_BEATING,
+     MoveId.GRAV_APPLE,
+     MoveId.GRASSY_GLIDE,
+     MoveId.TRAILBLAZE,
+@@ -610,12 +631,14 @@ export const SUPERCEDED_MOVES: Partial<Record<MoveId, readonly MoveId[]>> = {
+     MoveId.SPLISHY_SPLASH,
+     MoveId.SNIPE_SHOT,
+     MoveId.CHILLING_WATER,
++    MoveId.HYDRO_STEAM,
+   ],
+   [MoveId.WATER_PULSE]: [
+     // Currently restrictive due to Clawitzer, set to only signature moves for now
+     MoveId.STEAM_ERUPTION,
+     MoveId.SPARKLING_ARIA,
+     MoveId.SNIPE_SHOT,
++    MoveId.HYDRO_STEAM,
+   ],
+   [MoveId.WING_ATTACK]: [MoveId.DRILL_PECK, MoveId.AERIAL_ACE, MoveId.PLUCK, MoveId.FLOATY_FALL],
+ 
+diff --git a/src/data/balance/signature-species.ts b/src/data/balance/signature-species.ts
+index c57db344c..13f33a594 100644
+--- a/src/data/balance/signature-species.ts
++++ b/src/data/balance/signature-species.ts
+@@ -19,9 +19,9 @@ export const signatureSpecies: SignatureSpecies = new Proxy(
+     // Gym Leaders- Kanto
+     BROCK: [SpeciesId.ONIX, SpeciesId.GEODUDE, [SpeciesId.OMANYTE, SpeciesId.KABUTO], SpeciesId.AERODACTYL],
+     MISTY: [SpeciesId.STARYU, SpeciesId.PSYDUCK, SpeciesId.WOOPER, SpeciesId.LAPRAS],
+-    LT_SURGE: [SpeciesId.PICHU, SpeciesId.VOLTORB, SpeciesId.ELEKID, SpeciesId.JOLTEON],
+-    ERIKA: [SpeciesId.ODDISH, SpeciesId.BELLSPROUT, SpeciesId.TANGELA, SpeciesId.HOPPIP],
+-    JANINE: [SpeciesId.VENONAT, SpeciesId.SPINARAK, SpeciesId.ZUBAT, SpeciesId.KOFFING],
++    LT_SURGE: [SpeciesId.RAICHU, SpeciesId.VOLTORB, SpeciesId.ELEKID, SpeciesId.JOLTEON], // Ensures Kanto Raichu
++    ERIKA: [SpeciesId.ODDISH, SpeciesId.BELLSPROUT, SpeciesId.HOPPIP, SpeciesId.TANGELA],
++    JANINE: [SpeciesId.VENONAT, SpeciesId.ZUBAT, SpeciesId.SPINARAK, [SpeciesId.WEEZING, SpeciesId.EKANS]], // Ensures Kanto Weezing
+     SABRINA: [SpeciesId.ABRA, SpeciesId.MR_MIME, SpeciesId.SMOOCHUM, SpeciesId.ESPEON],
+     BLAINE: [SpeciesId.GROWLITHE, SpeciesId.PONYTA, SpeciesId.MAGBY, SpeciesId.VULPIX],
+     GIOVANNI: [SpeciesId.RHYHORN, SpeciesId.MEOWTH, [SpeciesId.NIDORAN_F, SpeciesId.NIDORAN_M], SpeciesId.DIGLETT], // Tera Ground Meowth
+@@ -30,7 +30,7 @@ export const signatureSpecies: SignatureSpecies = new Proxy(
+     BUGSY: [SpeciesId.SCYTHER, SpeciesId.SHUCKLE, SpeciesId.YANMA, [SpeciesId.PINSIR, SpeciesId.HERACROSS]],
+     WHITNEY: [SpeciesId.MILTANK, SpeciesId.AIPOM, SpeciesId.IGGLYBUFF, [SpeciesId.GIRAFARIG, SpeciesId.STANTLER]],
+     MORTY: [SpeciesId.GASTLY, SpeciesId.MISDREAVUS, SpeciesId.GALAR_CORSOLA, SpeciesId.HISUI_TYPHLOSION],
+-    CHUCK: [SpeciesId.POLIWRATH, SpeciesId.MANKEY, SpeciesId.TYROGUE, SpeciesId.MACHOP],
++    CHUCK: [SpeciesId.POLIWRATH, SpeciesId.MANKEY, SpeciesId.HITMONTOP, SpeciesId.MACHOP],
+     JASMINE: [SpeciesId.STEELIX, SpeciesId.MAGNEMITE, SpeciesId.PINECO, SpeciesId.SKARMORY],
+     PRYCE: [SpeciesId.SWINUB, SpeciesId.SEEL, SpeciesId.SHELLDER, SpeciesId.SNEASEL],
+     CLAIR: [SpeciesId.HORSEA, SpeciesId.DRATINI, SpeciesId.MAGIKARP, SpeciesId.DRUDDIGON], // Tera Dragon Magikarp
+@@ -66,7 +66,7 @@ export const signatureSpecies: SignatureSpecies = new Proxy(
+     SKYLA: [SpeciesId.DUCKLETT, SpeciesId.WOOBAT, [SpeciesId.RUFFLET, SpeciesId.VULLABY], SpeciesId.ARCHEN],
+     BRYCEN: [SpeciesId.CRYOGONAL, SpeciesId.VANILLITE, SpeciesId.CUBCHOO, SpeciesId.GALAR_DARUMAKA],
+     DRAYDEN: [SpeciesId.AXEW, SpeciesId.DRUDDIGON, SpeciesId.TRAPINCH, SpeciesId.DEINO],
+-    MARLON: [SpeciesId.FRILLISH, SpeciesId.TIRTOUGA, SpeciesId.WAILMER, SpeciesId.MANTYKE],
++    MARLON: [SpeciesId.FRILLISH, SpeciesId.TIRTOUGA, SpeciesId.MANTYKE, SpeciesId.WAILMER],
+     // Gym Leaders- Kalos
+     VIOLA: [SpeciesId.SCATTERBUG, SpeciesId.SURSKIT, SpeciesId.CUTIEFLY, SpeciesId.BLIPBUG],
+     GRANT: [SpeciesId.TYRUNT, SpeciesId.AMAURA, SpeciesId.BINACLE, SpeciesId.DWEBBLE],
+@@ -75,7 +75,7 @@ export const signatureSpecies: SignatureSpecies = new Proxy(
+     CLEMONT: [SpeciesId.HELIOPTILE, SpeciesId.MAGNEMITE, SpeciesId.DEDENNE, SpeciesId.ROTOM],
+     VALERIE: [SpeciesId.SYLVEON, SpeciesId.MAWILE, SpeciesId.MR_MIME, [SpeciesId.SPRITZEE, SpeciesId.SWIRLIX]],
+     OLYMPIA: [SpeciesId.ESPURR, SpeciesId.SIGILYPH, SpeciesId.INKAY, SpeciesId.SLOWKING],
+-    WULFRIC: [SpeciesId.BERGMITE, SpeciesId.SNOVER, SpeciesId.CRYOGONAL, SpeciesId.SWINUB],
++    WULFRIC: [SpeciesId.AVALUGG, SpeciesId.SNOVER, SpeciesId.CRYOGONAL, SpeciesId.SWINUB], // Ensures Kalos Avalugg
+     // Gym Leaders- Galar
+     MILO: [SpeciesId.GOSSIFLEUR, SpeciesId.SEEDOT, SpeciesId.APPLIN, SpeciesId.LOTAD],
+     NESSA: [SpeciesId.CHEWTLE, SpeciesId.WIMPOD, SpeciesId.ARROKUDA, SpeciesId.MAREANIE],
+@@ -91,7 +91,7 @@ export const signatureSpecies: SignatureSpecies = new Proxy(
+     RAIHAN: [SpeciesId.DURALUDON, SpeciesId.TRAPINCH, SpeciesId.GOOMY, SpeciesId.TURTONATOR],
+     // Gym Leaders- Paldea; First slot is Tera
+     KATY: [SpeciesId.TEDDIURSA, SpeciesId.NYMBLE, SpeciesId.TAROUNTULA, SpeciesId.RELLOR], // Tera Bug Teddiursa
+-    BRASSIUS: [SpeciesId.BONSLY, SpeciesId.SMOLIV, SpeciesId.BRAMBLIN, SpeciesId.SUNKERN], // Tera Grass Bonsly
++    BRASSIUS: [SpeciesId.BONSLY, SpeciesId.SMOLIV, SpeciesId.BRAMBLIN, [SpeciesId.PETILIL, SpeciesId.SHROOMISH]], // Tera Grass Bonsly
+     IONO: [SpeciesId.MISDREAVUS, SpeciesId.TADBULB, SpeciesId.WATTREL, SpeciesId.MAGNEMITE], // Tera Ghost Misdreavus
+     KOFU: [SpeciesId.CRABRAWLER, SpeciesId.VELUZA, SpeciesId.WIGLETT, SpeciesId.WINGULL], // Tera Water Crabrawler
+     LARRY: [SpeciesId.STARLY, SpeciesId.DUNSPARCE, SpeciesId.LECHONK, SpeciesId.KOMALA], // Tera Normal Starly
+diff --git a/src/data/balance/species/generation-01.ts b/src/data/balance/species/generation-01.ts
+index 597f906e1..54fc68f98 100644
+--- a/src/data/balance/species/generation-01.ts
++++ b/src/data/balance/species/generation-01.ts
+@@ -971,9 +971,9 @@ export function initGenerationOne(): SpeciesDataMapConfig {
+           abilityHidden: AbilityId.SHELL_ARMOR,
+           baseTotal: 630,
+           baseHp: 119,
+-          baseAtk: 108,
++          baseAtk: 105,
+           baseDef: 125,
+-          baseSpatk: 105,
++          baseSpatk: 108,
+           baseSpdef: 110,
+           baseSpd: 63,
+           catchRate: 45,
+@@ -1538,6 +1538,10 @@ export function initGenerationOne(): SpeciesDataMapConfig {
+       MoveId.BRUTAL_SWING,
+       MoveId.DUAL_WINGBEAT,
+       MoveId.TERA_BLAST,
++      MoveId.BUG_BUZZ,
++      MoveId.CROSS_POISON,
++      MoveId.POLLEN_PUFF,
++      MoveId.SKITTER_SMACK,
+     ],
+   };
+   generationOneSpeciesData[SpeciesId.PIDGEY] = {
+@@ -2602,7 +2606,7 @@ export function initGenerationOne(): SpeciesDataMapConfig {
+       0: AbilityId.TRANSISTOR,
+       1: AbilityId.STURDY,
+       2: AbilityId.COSTAR,
+-      3: AbilityId.IRON_FIST,
++      3: AbilityId.STEELY_SPIRIT,
+       4: AbilityId.QUEENLY_MAJESTY,
+       5: AbilityId.MISTY_SURGE,
+       6: AbilityId.TINTED_LENS,
+@@ -5125,7 +5129,7 @@ export function initGenerationOne(): SpeciesDataMapConfig {
+       ],
+     }),
+     starter: SpeciesId.MEOWTH,
+-    starterCost: 3,
++    starterCost: 2,
+     evolutions: [
+       new SpeciesFormEvolution({
+         speciesId: SpeciesId.PERSIAN,
+@@ -6601,6 +6605,7 @@ export function initGenerationOne(): SpeciesDataMapConfig {
+       MoveId.POWER_UP_PUNCH,
+       MoveId.COACHING,
+       MoveId.TERA_BLAST,
++      MoveId.BRUTAL_SWING,
+     ],
+   };
+   generationOneSpeciesData[SpeciesId.MACHOKE] = {
+@@ -8904,7 +8909,7 @@ export function initGenerationOne(): SpeciesDataMapConfig {
+     }),
+     starter: SpeciesId.SHELLDER,
+     evolutions: [],
+-    passives: AbilityId.ICE_SCALES,
++    passives: AbilityId.STURDY,
+     levelMoves: [
+       [EVOLVE_MOVE, MoveId.SPIKE_CANNON],
+       [1, MoveId.TACKLE],
+@@ -9803,12 +9808,12 @@ export function initGenerationOne(): SpeciesDataMapConfig {
+           ability2: AbilityId.TOUGH_CLAWS,
+           abilityHidden: AbilityId.TOUGH_CLAWS,
+           baseTotal: 575,
+-          baseHp: 92,
++          baseHp: 90,
+           baseAtk: 145,
+           baseDef: 140,
+           baseSpatk: 60,
+-          baseSpdef: 65,
+-          baseSpd: 73,
++          baseSpdef: 70,
++          baseSpd: 70,
+           catchRate: 60,
+           baseFriendship: 50,
+           baseExp: 166,
+@@ -12143,6 +12148,7 @@ export function initGenerationOne(): SpeciesDataMapConfig {
+       MoveId.EXPANDING_FORCE,
+       MoveId.METEOR_BEAM,
+       MoveId.CHILLING_WATER,
++      MoveId.ICE_SPINNER,
+     ],
+   };
+   generationOneSpeciesData[SpeciesId.MR_MIME] = {
+@@ -12758,6 +12764,9 @@ export function initGenerationOne(): SpeciesDataMapConfig {
+       MoveId.THROAT_CHOP,
+       MoveId.BRUTAL_SWING,
+       MoveId.TERA_BLAST,
++      MoveId.HARD_PRESS,
++      MoveId.LUNGE,
++      MoveId.POUNCE,
+     ],
+   };
+   generationOneSpeciesData[SpeciesId.TAUROS] = {
+@@ -13738,6 +13747,7 @@ export function initGenerationOne(): SpeciesDataMapConfig {
+       MoveId.STORED_POWER,
+       MoveId.RETALIATE,
+       MoveId.WORK_UP,
++      MoveId.PLAY_ROUGH,
+       MoveId.CONFIDE,
+       MoveId.TERA_BLAST,
+       MoveId.TRAILBLAZE,
+@@ -14013,6 +14023,7 @@ export function initGenerationOne(): SpeciesDataMapConfig {
+     eggTier: EggTier.RARE,
+     passives: AbilityId.TRANSISTOR,
+     levelMoves: [
++      [RELEARN_MOVE, MoveId.SELF_DESTRUCT], // ZA / Champions
+       [1, MoveId.TACKLE],
+       [1, MoveId.CONVERSION],
+       [4, MoveId.SHARPEN],
+@@ -14049,6 +14060,8 @@ export function initGenerationOne(): SpeciesDataMapConfig {
+       MoveId.PSYCHIC,
+       MoveId.AGILITY,
+       MoveId.DOUBLE_TEAM,
++      MoveId.CONFUSE_RAY,
++      MoveId.SELF_DESTRUCT,
+       MoveId.SWIFT,
+       MoveId.DREAM_EATER,
+       MoveId.FLASH,
+@@ -14092,6 +14105,7 @@ export function initGenerationOne(): SpeciesDataMapConfig {
+       MoveId.FOUL_PLAY,
+       MoveId.ROUND,
+       MoveId.ALLY_SWITCH,
++      MoveId.VOLT_SWITCH,
+       MoveId.ELECTROWEB,
+       MoveId.CONFIDE,
+       MoveId.EERIE_IMPULSE,
+@@ -14717,11 +14731,11 @@ export function initGenerationOne(): SpeciesDataMapConfig {
+           abilityHidden: AbilityId.HARVEST,
+           baseTotal: 640,
+           baseHp: 210,
+-          baseAtk: 130,
++          baseAtk: 120,
+           baseDef: 65,
+-          baseSpatk: 85,
++          baseSpatk: 115,
+           baseSpdef: 120,
+-          baseSpd: 30,
++          baseSpd: 10,
+           catchRate: 25,
+           baseFriendship: 50,
+           baseExp: 189,
+@@ -14741,7 +14755,7 @@ export function initGenerationOne(): SpeciesDataMapConfig {
+     ],
+     passives: {
+       0: AbilityId.CHEEK_POUCH,
+-      1: AbilityId.RIPEN,
++      1: AbilityId.GLUTTONY,
+     },
+     levelMoves: [
+       [RELEARN_MOVE, MoveId.STOCKPILE],
+diff --git a/src/data/balance/species/generation-02.ts b/src/data/balance/species/generation-02.ts
+index 7ba912cfb..265487934 100644
+--- a/src/data/balance/species/generation-02.ts
++++ b/src/data/balance/species/generation-02.ts
+@@ -304,6 +304,7 @@ export function initGenerationTwo(): SpeciesDataMapConfig {
+       MoveId.DRAGON_TAIL,
+       MoveId.PETAL_BLIZZARD,
+       MoveId.BODY_PRESS,
++      MoveId.POLLEN_PUFF,
+     ],
+   };
+   generationTwoSpeciesData[SpeciesId.CYNDAQUIL] = {
+@@ -1582,6 +1583,7 @@ export function initGenerationTwo(): SpeciesDataMapConfig {
+       MoveId.SMART_STRIKE,
+       MoveId.STOMPING_TANTRUM,
+       MoveId.FIRST_IMPRESSION,
++      MoveId.ASSURANCE,
+     ],
+   };
+   generationTwoSpeciesData[SpeciesId.CROBAT] = {
+@@ -2926,6 +2928,7 @@ export function initGenerationTwo(): SpeciesDataMapConfig {
+       MoveId.METEOR_BEAM,
+       MoveId.DRAGON_CHEER,
+       MoveId.SUPERCELL_SLAM,
++      MoveId.RISING_VOLTAGE,
+     ],
+   };
+   generationTwoSpeciesData[SpeciesId.BELLOSSOM] = {
+@@ -4128,6 +4131,7 @@ export function initGenerationTwo(): SpeciesDataMapConfig {
+       [13, MoveId.QUICK_ATTACK],
+       [17, MoveId.SWIFT],
+       [20, MoveId.PSYBEAM],
++      [23, MoveId.SAFEGUARD],
+       [25, MoveId.HEAL_BLOCK],
+       [29, MoveId.PSYCH_UP],
+       [33, MoveId.MORNING_SUN],
+@@ -4509,7 +4513,7 @@ export function initGenerationTwo(): SpeciesDataMapConfig {
+         speciesId: SpeciesId.MISMAGIUS,
+         level: 1,
+         item: EvolutionItem.DUSK_STONE,
+-        evoDelay: [22, 26, 30],
++        evoDelay: [26, 32, 38],
+       }),
+     ],
+     eggTier: EggTier.COMMON,
+@@ -7815,7 +7819,7 @@ export function initGenerationTwo(): SpeciesDataMapConfig {
+     starterCost: 2,
+     evolutions: [new SpeciesEvolution({ speciesId: SpeciesId.OCTILLERY, level: 25 })],
+     eggTier: EggTier.COMMON,
+-    passives: AbilityId.SIMPLE,
++    passives: 320,
+     levelMoves: [
+       [1, MoveId.WATER_GUN],
+       [1, MoveId.HELPING_HAND],
+@@ -7920,7 +7924,7 @@ export function initGenerationTwo(): SpeciesDataMapConfig {
+     }),
+     starter: SpeciesId.REMORAID,
+     evolutions: [],
+-    passives: AbilityId.SIMPLE,
++    passives: 320,
+     levelMoves: [
+       [EVOLVE_MOVE, MoveId.OCTAZOOKA],
+       [1, MoveId.WRAP],
+@@ -8586,7 +8590,14 @@ export function initGenerationTwo(): SpeciesDataMapConfig {
+       [60, MoveId.NASTY_PLOT],
+       [62, MoveId.INFERNO],
+     ],
+-    tms: [MoveId.HYPER_BEAM, MoveId.STRENGTH, MoveId.ENDEAVOR, MoveId.GIGA_IMPACT, MoveId.THROAT_CHOP],
++    tms: [
++      MoveId.HYPER_BEAM,
++      MoveId.STRENGTH,
++      MoveId.ENDEAVOR,
++      MoveId.GIGA_IMPACT,
++      MoveId.THROAT_CHOP,
++      MoveId.SCORCHING_SANDS,
++    ],
+   };
+   generationTwoSpeciesData[SpeciesId.KINGDRA] = {
+     species: new PokemonSpecies({
+@@ -8864,6 +8875,7 @@ export function initGenerationTwo(): SpeciesDataMapConfig {
+     ],
+     passives: AbilityId.TRANSISTOR,
+     levelMoves: [
++      [RELEARN_MOVE, MoveId.SELF_DESTRUCT], // ZA / Champions
+       [1, MoveId.TACKLE],
+       [1, MoveId.DEFENSE_CURL],
+       [1, MoveId.CONVERSION],
+diff --git a/src/data/balance/species/generation-03.ts b/src/data/balance/species/generation-03.ts
+index dbc183e70..240c70456 100644
+--- a/src/data/balance/species/generation-03.ts
++++ b/src/data/balance/species/generation-03.ts
+@@ -5503,7 +5503,14 @@ export function initGenerationThree(): SpeciesDataMapConfig {
+       [53, MoveId.COUNTER],
+       [53, MoveId.AXE_KICK],
+     ],
+-    tms: [MoveId.HYPER_BEAM, MoveId.BLAZE_KICK, MoveId.AURA_SPHERE, MoveId.ENERGY_BALL, MoveId.GIGA_IMPACT],
++    tms: [
++      MoveId.HYPER_BEAM,
++      MoveId.BLAZE_KICK,
++      MoveId.AURA_SPHERE,
++      MoveId.ENERGY_BALL,
++      MoveId.GIGA_IMPACT,
++      MoveId.COACHING,
++    ],
+   };
+   generationThreeSpeciesData[SpeciesId.ELECTRIKE] = {
+     species: new PokemonSpecies({
+@@ -5728,6 +5735,8 @@ export function initGenerationThree(): SpeciesDataMapConfig {
+       MoveId.GIGA_IMPACT,
+       MoveId.ELECTRIC_TERRAIN,
+       MoveId.SUPERCELL_SLAM,
++      MoveId.POUNCE,
++      MoveId.TRAILBLAZE,
+     ],
+   };
+   generationThreeSpeciesData[SpeciesId.PLUSLE] = {
+@@ -6669,6 +6678,7 @@ export function initGenerationThree(): SpeciesDataMapConfig {
+       MoveId.AVALANCHE,
+       MoveId.BULLDOZE,
+       MoveId.NIGHT_SLASH,
++      MoveId.CHILLING_WATER,
+     ],
+   };
+   generationThreeSpeciesData[SpeciesId.WAILMER] = {
+@@ -7069,6 +7079,7 @@ export function initGenerationThree(): SpeciesDataMapConfig {
+       MoveId.ROCK_POLISH,
+       MoveId.GIGA_IMPACT,
+       MoveId.SMACK_DOWN,
++      MoveId.BURNING_JEALOUSY,
+     ],
+   };
+   generationThreeSpeciesData[SpeciesId.TORKOAL] = {
+@@ -7225,13 +7236,14 @@ export function initGenerationThree(): SpeciesDataMapConfig {
+     passives: AbilityId.PSYCHIC_SURGE,
+     levelMoves: [
+       [1, MoveId.SPLASH],
++      [1, MoveId.ODOR_SLEUTH],
+       [4, MoveId.PSYWAVE],
+       [7, MoveId.CONFUSION],
+       [10, MoveId.GROWL],
+-      [10, MoveId.ODOR_SLEUTH],
+       [14, MoveId.PSYBEAM],
+       [15, MoveId.PSYCH_UP],
+-      [18, MoveId.CONFUSE_RAY],
++      [18, MoveId.HYPNOSIS], // ZA / Champions
++      [21, MoveId.CONFUSE_RAY],
+       [21, MoveId.MAGIC_COAT],
+       [26, MoveId.ZEN_HEADBUTT],
+       [29, MoveId.REST],
+@@ -7241,6 +7253,7 @@ export function initGenerationThree(): SpeciesDataMapConfig {
+       [40, MoveId.PAYBACK],
+       [44, MoveId.PSYCHIC],
+       [50, MoveId.BOUNCE],
++      [55, MoveId.FUTURE_SIGHT], // ZA Level Up
+     ],
+     tms: [
+       MoveId.BODY_SLAM,
+@@ -7350,15 +7363,16 @@ export function initGenerationThree(): SpeciesDataMapConfig {
+     passives: AbilityId.PSYCHIC_SURGE,
+     levelMoves: [
+       [EVOLVE_MOVE, MoveId.TEETER_DANCE],
+-      [1, MoveId.SPLASH],
+       [1, MoveId.BELCH],
++      [1, MoveId.SPLASH],
++      [1, MoveId.ODOR_SLEUTH],
+       [4, MoveId.PSYWAVE],
+       [7, MoveId.CONFUSION],
+       [10, MoveId.GROWL],
+-      [10, MoveId.ODOR_SLEUTH],
+       [14, MoveId.PSYBEAM],
+       [15, MoveId.PSYCH_UP],
+-      [18, MoveId.CONFUSE_RAY],
++      [18, MoveId.HYPNOSIS], // ZA / Champions
++      [21, MoveId.CONFUSE_RAY],
+       [21, MoveId.MAGIC_COAT],
+       [26, MoveId.ZEN_HEADBUTT],
+       [29, MoveId.POWER_GEM],
+@@ -7368,6 +7382,7 @@ export function initGenerationThree(): SpeciesDataMapConfig {
+       [46, MoveId.PAYBACK],
+       [52, MoveId.PSYCHIC],
+       [60, MoveId.BOUNCE],
++      [65, MoveId.FUTURE_SIGHT], // ZA Level Up
+     ],
+     tms: [
+       MoveId.MEGA_PUNCH,
+@@ -8514,6 +8529,7 @@ export function initGenerationThree(): SpeciesDataMapConfig {
+       MoveId.ICE_FANG,
+       MoveId.FIRE_FANG,
+       MoveId.ZEN_HEADBUTT,
++      MoveId.POWER_WHIP,
+       MoveId.GUNK_SHOT,
+       MoveId.IRON_HEAD,
+       MoveId.VENOSHOCK,
+@@ -8531,6 +8547,7 @@ export function initGenerationThree(): SpeciesDataMapConfig {
+       MoveId.BRUTAL_SWING,
+       MoveId.PSYCHIC_FANGS,
+       MoveId.BREAKING_SWIPE,
++      MoveId.SCALE_SHOT,
+       MoveId.SKITTER_SMACK,
+       MoveId.LASH_OUT,
+       MoveId.TERA_BLAST,
+@@ -10187,6 +10204,7 @@ export function initGenerationThree(): SpeciesDataMapConfig {
+       MoveId.HURRICANE,
+       MoveId.CONFIDE,
+       MoveId.TERA_BLAST,
++      MoveId.CHILLING_WATER,
+     ],
+   };
+   generationThreeSpeciesData[SpeciesId.KECLEON] = {
+@@ -10243,8 +10261,8 @@ export function initGenerationThree(): SpeciesDataMapConfig {
+       [42, MoveId.SUBSTITUTE],
+       [46, MoveId.SUCKER_PUNCH],
+       [50, MoveId.FOUL_PLAY],
+-      [55, MoveId.SHED_TAIL],
+-      [58, MoveId.POWER_WHIP],
++      [55, MoveId.SHED_TAIL], // ZA
++      [58, MoveId.POWER_WHIP], // ZA / Champions
+       [64, MoveId.SYNCHRONOISE],
+     ],
+     tms: [
+@@ -10313,6 +10331,7 @@ export function initGenerationThree(): SpeciesDataMapConfig {
+       MoveId.NASTY_PLOT,
+       MoveId.SHADOW_CLAW,
+       MoveId.TRICK_ROOM,
++      MoveId.POWER_WHIP,
+       MoveId.STEALTH_ROCK,
+       MoveId.GRASS_KNOT,
+       MoveId.CHARGE_BEAM,
+@@ -10325,6 +10344,7 @@ export function initGenerationThree(): SpeciesDataMapConfig {
+       MoveId.WORK_UP,
+       MoveId.CONFIDE,
+       MoveId.POWER_UP_PUNCH,
++      MoveId.SCALE_SHOT,
+       MoveId.TERA_BLAST,
+       MoveId.FIRST_IMPRESSION,
+     ],
+@@ -11033,6 +11053,7 @@ export function initGenerationThree(): SpeciesDataMapConfig {
+       MoveId.DISARMING_VOICE,
+       MoveId.DRAINING_KISS,
+       MoveId.EXPANDING_FORCE,
++      MoveId.SCREECH,
+     ],
+   };
+   generationThreeSpeciesData[SpeciesId.ABSOL] = {
+@@ -11268,6 +11289,7 @@ export function initGenerationThree(): SpeciesDataMapConfig {
+       MoveId.BRUTAL_SWING,
+       MoveId.TERA_BLAST,
+       MoveId.NIGHT_SLASH,
++      MoveId.TRAILBLAZE,
+     ],
+   };
+   generationThreeSpeciesData[SpeciesId.WYNAUT] = {
+@@ -12813,6 +12835,7 @@ export function initGenerationThree(): SpeciesDataMapConfig {
+     levelMoves: [
+       [1, MoveId.ROCK_THROW],
+       [1, MoveId.CHARGE_BEAM],
++      [1, MoveId.COUNTER], // Custom, Champions TM + Matching with other Giants
+       [6, MoveId.BULLDOZE],
+       [12, MoveId.ANCIENT_POWER],
+       [18, MoveId.STOMP],
+@@ -12939,6 +12962,7 @@ export function initGenerationThree(): SpeciesDataMapConfig {
+     levelMoves: [
+       [1, MoveId.ICY_WIND],
+       [1, MoveId.CHARGE_BEAM],
++      [1, MoveId.MIRROR_COAT], // Champions
+       [6, MoveId.BULLDOZE],
+       [12, MoveId.ANCIENT_POWER],
+       [18, MoveId.STOMP],
+@@ -13063,6 +13087,7 @@ export function initGenerationThree(): SpeciesDataMapConfig {
+     levelMoves: [
+       [1, MoveId.METAL_CLAW],
+       [1, MoveId.CHARGE_BEAM],
++      [1, MoveId.METAL_BURST], // Champions
+       [6, MoveId.BULLDOZE],
+       [12, MoveId.ANCIENT_POWER],
+       [18, MoveId.STOMP],
+@@ -13467,6 +13492,7 @@ export function initGenerationThree(): SpeciesDataMapConfig {
+       1: AbilityId.NEUROFORCE,
+     },
+     levelMoves: [
++      [RELEARN_MOVE, MoveId.HEAL_BLOCK],
+       [RELEARN_MOVE, MoveId.SIMPLE_BEAM],
+       [RELEARN_MOVE, MoveId.ALLY_SWITCH],
+       [1, MoveId.CONFUSION],
+@@ -13482,7 +13508,7 @@ export function initGenerationThree(): SpeciesDataMapConfig {
+       [22, MoveId.SAFEGUARD],
+       [25, MoveId.TAILWIND],
+       [28, MoveId.RECOVER],
+-      [32, MoveId.HEAL_BLOCK],
++      [32, MoveId.WISH], // ZA / Champions
+       [36, MoveId.TELEKINESIS],
+       [41, MoveId.ZEN_HEADBUTT],
+       [46, MoveId.DRAGON_PULSE],
+diff --git a/src/data/balance/species/generation-04.ts b/src/data/balance/species/generation-04.ts
+index 9e1defc8d..bf1b16a69 100644
+--- a/src/data/balance/species/generation-04.ts
++++ b/src/data/balance/species/generation-04.ts
+@@ -1695,7 +1695,7 @@ export function initGenerationFour(): SpeciesDataMapConfig {
+       [49, MoveId.SYNTHESIS],
+       [52, MoveId.PETAL_DANCE],
+     ],
+-    tms: [MoveId.HYPER_BEAM, MoveId.GIGA_IMPACT, MoveId.GRASSY_TERRAIN, MoveId.VENOM_DRENCH],
++    tms: [MoveId.HYPER_BEAM, MoveId.GIGA_IMPACT, MoveId.GRASSY_TERRAIN, MoveId.VENOM_DRENCH, MoveId.TRAILBLAZE],
+   };
+   generationFourSpeciesData[SpeciesId.CRANIDOS] = {
+     species: new PokemonSpecies({
+@@ -1888,6 +1888,7 @@ export function initGenerationFour(): SpeciesDataMapConfig {
+       MoveId.BODY_PRESS,
+       MoveId.BREAKING_SWIPE,
+       MoveId.SUPERCELL_SLAM,
++      MoveId.METEOR_BEAM,
+     ],
+   };
+   generationFourSpeciesData[SpeciesId.SHIELDON] = {
+@@ -2063,6 +2064,7 @@ export function initGenerationFour(): SpeciesDataMapConfig {
+       MoveId.STOMPING_TANTRUM,
+       MoveId.BODY_PRESS,
+       MoveId.METEOR_BEAM,
++      MoveId.STEEL_ROLLER,
+     ],
+   };
+   generationFourSpeciesData[SpeciesId.BURMY] = {
+@@ -3846,6 +3848,7 @@ export function initGenerationFour(): SpeciesDataMapConfig {
+       MoveId.POWER_UP_PUNCH,
+       MoveId.TRIPLE_AXEL,
+       MoveId.TERA_BLAST,
++      MoveId.DRAINING_KISS,
+     ],
+   };
+   generationFourSpeciesData[SpeciesId.LOPUNNY] = {
+@@ -3935,7 +3938,7 @@ export function initGenerationFour(): SpeciesDataMapConfig {
+     ],
+     passives: {
+       0: AbilityId.ADAPTABILITY,
+-      1: AbilityId.SUPER_LUCK,
++      1: AbilityId.LONG_REACH,
+     },
+     levelMoves: [
+       [RELEARN_MOVE, MoveId.MACH_PUNCH],
+@@ -3980,6 +3983,8 @@ export function initGenerationFour(): SpeciesDataMapConfig {
+       MoveId.GIGA_IMPACT,
+       MoveId.ACROBATICS,
+       MoveId.BRUTAL_SWING,
++      MoveId.TRAILBLAZE,
++      MoveId.POUNCE,
+     ],
+   };
+   generationFourSpeciesData[SpeciesId.MISMAGIUS] = {
+@@ -4012,13 +4017,13 @@ export function initGenerationFour(): SpeciesDataMapConfig {
+     evolutions: [],
+     passives: AbilityId.BEADS_OF_RUIN,
+     levelMoves: [
++      [RELEARN_MOVE, MoveId.MAGICAL_LEAF],
++      [RELEARN_MOVE, MoveId.PHANTOM_FORCE],
++      [RELEARN_MOVE, MoveId.MYSTICAL_FIRE],
+       [1, MoveId.GROWL],
+       [1, MoveId.CONFUSION],
+       [1, MoveId.PSYWAVE],
+-      [1, MoveId.MAGICAL_LEAF],
+       [1, MoveId.LUCKY_CHANT],
+-      [1, MoveId.PHANTOM_FORCE],
+-      [1, MoveId.MYSTICAL_FIRE],
+       [5, MoveId.SPITE],
+       [10, MoveId.ASTONISH],
+       [14, MoveId.CONFUSE_RAY],
+@@ -5008,6 +5013,7 @@ export function initGenerationFour(): SpeciesDataMapConfig {
+       MoveId.INFESTATION,
+       MoveId.PSYCHIC_TERRAIN,
+       MoveId.TERA_BLAST,
++      MoveId.HAZE,
+     ],
+   };
+   generationFourSpeciesData[SpeciesId.HAPPINY] = {
+@@ -6503,6 +6509,7 @@ export function initGenerationFour(): SpeciesDataMapConfig {
+       [40, MoveId.NASTY_PLOT],
+       [44, MoveId.SLUDGE_BOMB],
+       [48, MoveId.BELCH],
++      [52, MoveId.CLOSE_COMBAT],
+     ],
+     tms: [
+       MoveId.MEGA_PUNCH,
+@@ -6639,6 +6646,7 @@ export function initGenerationFour(): SpeciesDataMapConfig {
+       [42, MoveId.NASTY_PLOT],
+       [48, MoveId.SLUDGE_BOMB],
+       [54, MoveId.BELCH],
++      [60, MoveId.CLOSE_COMBAT],
+     ],
+     tms: [
+       MoveId.SWORDS_DANCE,
+@@ -7043,7 +7051,7 @@ export function initGenerationFour(): SpeciesDataMapConfig {
+     starterCost: 2,
+     evolutions: [new SpeciesEvolution({ speciesId: SpeciesId.ABOMASNOW, level: 40 })],
+     eggTier: EggTier.COMMON,
+-    passives: AbilityId.SLUSH_RUSH,
++    passives: AbilityId.SNOW_CLOAK,
+     levelMoves: [
+       [1, MoveId.LEER],
+       [1, MoveId.POWDER_SNOW],
+@@ -7205,7 +7213,7 @@ export function initGenerationFour(): SpeciesDataMapConfig {
+       }),
+     ],
+     passives: {
+-      0: AbilityId.SLUSH_RUSH,
++      0: AbilityId.SNOW_CLOAK,
+       1: AbilityId.GRASSY_SURGE,
+     },
+     levelMoves: [
+@@ -7991,7 +7999,7 @@ export function initGenerationFour(): SpeciesDataMapConfig {
+     }),
+     starter: SpeciesId.GLIGAR,
+     evolutions: [],
+-    passives: AbilityId.TOXIC_BOOST,
++    passives: AbilityId.TOUGH_CLAWS,
+     levelMoves: [
+       [RELEARN_MOVE, MoveId.THUNDER_FANG],
+       [RELEARN_MOVE, MoveId.ICE_FANG],
+@@ -8110,6 +8118,7 @@ export function initGenerationFour(): SpeciesDataMapConfig {
+     evolutions: [],
+     passives: AbilityId.PROTEAN,
+     levelMoves: [
++      [RELEARN_MOVE, MoveId.SELF_DESTRUCT], // ZA / Champions
+       [1, MoveId.TACKLE],
+       [1, MoveId.DEFENSE_CURL],
+       [1, MoveId.CONVERSION],
+@@ -8134,7 +8143,7 @@ export function initGenerationFour(): SpeciesDataMapConfig {
+       [60, MoveId.ZAP_CANNON],
+       [64, MoveId.HYPER_BEAM],
+     ],
+-    tms: [MoveId.UPROAR, MoveId.EMBARGO, MoveId.DARK_PULSE, MoveId.NASTY_PLOT, MoveId.OMINOUS_WIND],
++    tms: [MoveId.UPROAR, MoveId.METAL_SOUND, MoveId.EMBARGO, MoveId.DARK_PULSE, MoveId.NASTY_PLOT, MoveId.OMINOUS_WIND],
+   };
+   generationFourSpeciesData[SpeciesId.GALLADE] = {
+     species: new PokemonSpecies({
+@@ -8330,6 +8339,7 @@ export function initGenerationFour(): SpeciesDataMapConfig {
+     evolutions: [],
+     passives: AbilityId.LEVITATE,
+     levelMoves: [
++      [RELEARN_MOVE, MoveId.FLASH_CANNON],
+       [RELEARN_MOVE, MoveId.GRAVITY],
+       [RELEARN_MOVE, MoveId.MAGNET_RISE],
+       [RELEARN_MOVE, MoveId.WIDE_GUARD],
+@@ -8878,7 +8888,7 @@ export function initGenerationFour(): SpeciesDataMapConfig {
+     starterCost: 5,
+     evolutions: [],
+     eggTier: EggTier.EPIC,
+-    passives: AbilityId.MAGIC_BOUNCE,
++    passives: AbilityId.AURA_GUARD,
+     levelMoves: [
+       [RELEARN_MOVE, MoveId.SNORE],
+       [RELEARN_MOVE, MoveId.IRON_TAIL],
+@@ -9742,9 +9752,9 @@ export function initGenerationFour(): SpeciesDataMapConfig {
+           type2: PokemonType.STEEL,
+           height: 2.8,
+           weight: 570,
+-          ability1: AbilityId.FLASH_FIRE,
++          ability1: AbilityId.WATER_COMPACTION,
+           ability2: AbilityId.NONE,
+-          abilityHidden: AbilityId.FLASH_FIRE,
++          abilityHidden: AbilityId.WATER_COMPACTION,
+           baseTotal: 700,
+           baseHp: 91,
+           baseAtk: 120,
+@@ -9871,7 +9881,6 @@ export function initGenerationFour(): SpeciesDataMapConfig {
+       MoveId.TERA_BLAST,
+       MoveId.POUNCE,
+       MoveId.HARD_PRESS,
+-      MoveId.FIRST_IMPRESSION,
+     ],
+   };
+   generationFourSpeciesData[SpeciesId.REGIGIGAS] = {
+@@ -10238,20 +10247,20 @@ export function initGenerationFour(): SpeciesDataMapConfig {
+     levelMoves: [
+       [1, MoveId.CONFUSION],
+       [1, MoveId.DOUBLE_TEAM],
++      [1, MoveId.ALLY_SWITCH],
+       [6, MoveId.MIST],
+       [12, MoveId.AURORA_BEAM],
+       [18, MoveId.PSYBEAM],
+-      [24, MoveId.ALLY_SWITCH],
+-      [27, MoveId.MOONLIGHT],
+-      [30, MoveId.SLASH],
+-      [36, MoveId.PSYCHO_CUT],
+-      [42, MoveId.PSYCHO_SHIFT],
+-      [48, MoveId.SAFEGUARD],
+-      [54, MoveId.PSYCHIC],
+-      [60, MoveId.MOONBLAST],
+-      [66, MoveId.FUTURE_SIGHT],
++      [24, MoveId.MOONLIGHT],
++      [27, MoveId.SLASH],
++      [30, MoveId.PSYCHO_CUT],
++      [36, MoveId.PSYCHO_SHIFT],
++      [42, MoveId.SAFEGUARD],
++      [48, MoveId.PSYCHIC],
++      [54, MoveId.MOONBLAST],
++      [60, MoveId.FUTURE_SIGHT],
++      [66, MoveId.LUNAR_BLESSING],
+       [72, MoveId.LUNAR_DANCE],
+-      [72, MoveId.LUNAR_BLESSING],
+     ],
+     tms: [
+       MoveId.BODY_SLAM,
+diff --git a/src/data/balance/species/generation-05.ts b/src/data/balance/species/generation-05.ts
+index 3dc7887b5..e55c27ec4 100644
+--- a/src/data/balance/species/generation-05.ts
++++ b/src/data/balance/species/generation-05.ts
+@@ -655,6 +655,7 @@ export function initGenerationFive(): SpeciesDataMapConfig {
+     },
+     levelMoves: [
+       [RELEARN_MOVE, MoveId.HAMMER_ARM],
++      [RELEARN_MOVE, MoveId.SLACK_OFF],
+       [1, MoveId.TACKLE],
+       [3, MoveId.TAIL_WHIP],
+       [5, MoveId.EMBER],
+@@ -1116,6 +1117,7 @@ export function initGenerationFive(): SpeciesDataMapConfig {
+       MoveId.GIGA_IMPACT,
+       MoveId.POWER_UP_PUNCH,
+       MoveId.STOMPING_TANTRUM,
++      MoveId.TRAILBLAZE,
+     ],
+   };
+   generationFiveSpeciesData[SpeciesId.LILLIPUP] = {
+@@ -1493,6 +1495,7 @@ export function initGenerationFive(): SpeciesDataMapConfig {
+       MoveId.PSYCHIC_FANGS,
+       MoveId.SKITTER_SMACK,
+       MoveId.BURNING_JEALOUSY,
++      MoveId.TRAILBLAZE,
+     ],
+   };
+   generationFiveSpeciesData[SpeciesId.PANSAGE] = {
+@@ -1676,6 +1679,7 @@ export function initGenerationFive(): SpeciesDataMapConfig {
+       MoveId.POWER_UP_PUNCH,
+       MoveId.SOLAR_BLADE,
+       MoveId.THROAT_CHOP,
++      MoveId.GRASSY_GLIDE,
+     ],
+   };
+   generationFiveSpeciesData[SpeciesId.PANSEAR] = {
+@@ -1860,6 +1864,8 @@ export function initGenerationFive(): SpeciesDataMapConfig {
+       MoveId.POWER_UP_PUNCH,
+       MoveId.THROAT_CHOP,
+       MoveId.SCORCHING_SANDS,
++      MoveId.BURNING_JEALOUSY,
++      MoveId.TEMPER_FLARE,
+     ],
+   };
+   generationFiveSpeciesData[SpeciesId.PANPOUR] = {
+@@ -3386,6 +3392,7 @@ export function initGenerationFive(): SpeciesDataMapConfig {
+       MoveId.THROAT_CHOP,
+       MoveId.STOMPING_TANTRUM,
+       MoveId.TERA_BLAST,
++      MoveId.CHILLING_WATER,
+     ],
+   };
+   generationFiveSpeciesData[SpeciesId.TIMBURR] = {
+@@ -8217,7 +8224,14 @@ export function initGenerationFive(): SpeciesDataMapConfig {
+       [52, MoveId.BLIZZARD],
+       [60, MoveId.SHEER_COLD],
+     ],
+-    tms: [MoveId.HYPER_BEAM, MoveId.BEAT_UP, MoveId.WEATHER_BALL, MoveId.GIGA_IMPACT, MoveId.CHILLING_WATER],
++    tms: [
++      MoveId.HYPER_BEAM,
++      MoveId.BEAT_UP,
++      MoveId.WEATHER_BALL,
++      MoveId.GIGA_IMPACT,
++      MoveId.CHILLING_WATER,
++      MoveId.ICE_SPINNER,
++    ],
+   };
+   generationFiveSpeciesData[SpeciesId.DEERLING] = {
+     species: new PokemonSpecies({
+@@ -12856,7 +12870,7 @@ export function initGenerationFive(): SpeciesDataMapConfig {
+     starterCost: 4,
+     evolutions: [new SpeciesEvolution({ speciesId: SpeciesId.ZWEILOUS, level: 50 })],
+     eggTier: EggTier.RARE,
+-    passives: AbilityId.NO_GUARD,
++    passives: AbilityId.SHEER_FORCE,
+     levelMoves: [
+       [1, MoveId.TACKLE],
+       [1, MoveId.FOCUS_ENERGY],
+@@ -12963,7 +12977,7 @@ export function initGenerationFive(): SpeciesDataMapConfig {
+     }),
+     starter: SpeciesId.DEINO,
+     evolutions: [new SpeciesEvolution({ speciesId: SpeciesId.HYDREIGON, level: 64 })],
+-    passives: AbilityId.NO_GUARD,
++    passives: AbilityId.SHEER_FORCE,
+     levelMoves: [
+       [EVOLVE_MOVE, MoveId.DOUBLE_HIT],
+       [1, MoveId.TACKLE],
+@@ -13424,8 +13438,8 @@ export function initGenerationFive(): SpeciesDataMapConfig {
+       [49, MoveId.QUICK_GUARD],
+       [55, MoveId.STONE_EDGE],
+       [61, MoveId.CLOSE_COMBAT],
+-      [67, MoveId.HEAVY_SLAM],
+-      [73, MoveId.HEAD_SMASH],
++      [67, MoveId.IRON_HEAD], // TM, replacement for ZA Heavy Slam
++      [73, MoveId.HEAD_SMASH], // ZA / Champions
+       [79, MoveId.MEGAHORN],
+     ],
+     tms: [
+@@ -13547,7 +13561,7 @@ export function initGenerationFive(): SpeciesDataMapConfig {
+       [55, MoveId.LEAF_BLADE],
+       [61, MoveId.CLOSE_COMBAT],
+       [67, MoveId.AIR_SLASH],
+-      [73, MoveId.HORN_LEECH],
++      [73, MoveId.HORN_LEECH], // ZA / Champions
+       [79, MoveId.MEGAHORN],
+     ],
+     tms: [
+@@ -14590,8 +14604,8 @@ export function initGenerationFive(): SpeciesDataMapConfig {
+     eggTier: EggTier.LEGENDARY,
+     passives: {
+       0: AbilityId.SNOW_WARNING,
+-      1: AbilityId.HADRON_ENGINE,
+-      2: AbilityId.ORICHALCUM_PULSE,
++      1: AbilityId.SNOW_WARNING,
++      2: AbilityId.SNOW_WARNING,
+     },
+     levelMoves: [
+       [RELEARN_MOVE, MoveId.FREEZE_DRY],
+diff --git a/src/data/balance/species/generation-06.ts b/src/data/balance/species/generation-06.ts
+index 557a8cb13..8e02b509f 100644
+--- a/src/data/balance/species/generation-06.ts
++++ b/src/data/balance/species/generation-06.ts
+@@ -339,6 +339,7 @@ export function initGenerationSix(): SpeciesDataMapConfig {
+       MoveId.HIGH_HORSEPOWER,
+       MoveId.BODY_PRESS,
+       MoveId.COACHING,
++      MoveId.STEEL_ROLLER,
+     ],
+   };
+   generationSixSpeciesData[SpeciesId.FENNEKIN] = {
+@@ -942,6 +943,7 @@ export function initGenerationSix(): SpeciesDataMapConfig {
+       MoveId.LOW_SWEEP,
+       MoveId.BRUTAL_SWING,
+       MoveId.UPPER_HAND,
++      MoveId.SKITTER_SMACK,
+     ],
+   };
+   generationSixSpeciesData[SpeciesId.BUNNELBY] = {
+@@ -3928,6 +3930,7 @@ export function initGenerationSix(): SpeciesDataMapConfig {
+       [42, MoveId.HORN_LEECH],
+       [45, MoveId.LEAF_BLADE],
+       [50, MoveId.MILK_DRINK],
++      [54, MoveId.MEGAHORN],
+     ],
+     tms: [
+       MoveId.BODY_SLAM,
+@@ -4038,7 +4041,8 @@ export function initGenerationSix(): SpeciesDataMapConfig {
+       [47, MoveId.HORN_LEECH],
+       [55, MoveId.LEAF_BLADE],
+       [58, MoveId.MILK_DRINK],
+-      [66, MoveId.EARTHQUAKE],
++      [60, MoveId.EARTHQUAKE],
++      [65, MoveId.MEGAHORN],
+     ],
+     tms: [
+       MoveId.HYPER_BEAM,
+@@ -4258,6 +4262,7 @@ export function initGenerationSix(): SpeciesDataMapConfig {
+       MoveId.THROAT_CHOP,
+       MoveId.STOMPING_TANTRUM,
+       MoveId.NIGHT_SLASH,
++      MoveId.BRUTAL_SWING,
+     ],
+   };
+   generationSixSpeciesData[SpeciesId.FURFROU] = {
+@@ -5114,7 +5119,7 @@ export function initGenerationSix(): SpeciesDataMapConfig {
+       [50, MoveId.SWORDS_DANCE],
+       [56, MoveId.SACRED_SWORD],
+     ],
+-    tms: [MoveId.DUAL_CHOP],
++    tms: [MoveId.DUAL_CHOP, MoveId.ZEN_HEADBUTT],
+   };
+   generationSixSpeciesData[SpeciesId.AEGISLASH] = {
+     species: new PokemonSpecies({
+@@ -5242,7 +5247,14 @@ export function initGenerationSix(): SpeciesDataMapConfig {
+       [56, MoveId.SACRED_SWORD],
+       [62, MoveId.HEAD_SMASH],
+     ],
+-    tms: [MoveId.HYPER_BEAM, MoveId.SUNNY_DAY, MoveId.SHADOW_BALL, MoveId.AIR_SLASH, MoveId.GIGA_IMPACT],
++    tms: [
++      MoveId.HYPER_BEAM,
++      MoveId.SUNNY_DAY,
++      MoveId.SHADOW_BALL,
++      MoveId.AIR_SLASH,
++      MoveId.GIGA_IMPACT,
++      MoveId.POLTERGEIST,
++    ],
+   };
+   generationSixSpeciesData[SpeciesId.SPRITZEE] = {
+     species: new PokemonSpecies({
+@@ -5420,6 +5432,7 @@ export function initGenerationSix(): SpeciesDataMapConfig {
+       MoveId.GIGA_IMPACT,
+       MoveId.OMINOUS_WIND,
+       MoveId.PSYSHOCK,
++      MoveId.ALLURING_VOICE,
+     ],
+   };
+   generationSixSpeciesData[SpeciesId.SWIRLIX] = {
+@@ -5707,6 +5720,7 @@ export function initGenerationSix(): SpeciesDataMapConfig {
+       MoveId.LASH_OUT,
+       MoveId.TERA_BLAST,
+       MoveId.NIGHT_SLASH,
++      MoveId.ZEN_HEADBUTT,
+     ],
+   };
+   generationSixSpeciesData[SpeciesId.MALAMAR] = {
+@@ -5830,6 +5844,7 @@ export function initGenerationSix(): SpeciesDataMapConfig {
+       MoveId.BRUTAL_SWING,
+       MoveId.TRAILBLAZE,
+       MoveId.PSYCHIC_NOISE,
++      MoveId.POISON_JAB,
+     ],
+   };
+   generationSixSpeciesData[SpeciesId.BINACLE] = {
+@@ -5862,7 +5877,7 @@ export function initGenerationSix(): SpeciesDataMapConfig {
+     starterCost: 3,
+     evolutions: [new SpeciesEvolution({ speciesId: SpeciesId.BARBARACLE, level: 39 })],
+     eggTier: EggTier.COMMON,
+-    passives: AbilityId.SAP_SIPPER,
++    passives: AbilityId.COMPOUND_EYES,
+     levelMoves: [
+       [1, MoveId.SCRATCH],
+       [1, MoveId.SAND_ATTACK],
+@@ -6043,8 +6058,8 @@ export function initGenerationSix(): SpeciesDataMapConfig {
+       }),
+     ],
+     passives: {
+-      0: AbilityId.SAP_SIPPER,
+-      1: AbilityId.NO_GUARD,
++      0: AbilityId.COMPOUND_EYES,
++      1: AbilityId.COMPOUND_EYES,
+     },
+     levelMoves: [
+       [1, MoveId.SCRATCH],
+@@ -6652,6 +6667,8 @@ export function initGenerationSix(): SpeciesDataMapConfig {
+       MoveId.EERIE_IMPULSE,
+       MoveId.BRUTAL_SWING,
+       MoveId.BREAKING_SWIPE,
++      MoveId.POUNCE,
++      MoveId.TRAILBLAZE,
+     ],
+   };
+   generationSixSpeciesData[SpeciesId.TYRUNT] = {
+@@ -6778,6 +6795,7 @@ export function initGenerationSix(): SpeciesDataMapConfig {
+       MoveId.METEOR_BEAM,
+       MoveId.LASH_OUT,
+       MoveId.TERA_BLAST,
++      MoveId.DRAGON_CHEER,
+     ],
+   };
+   generationSixSpeciesData[SpeciesId.TYRANTRUM] = {
+@@ -7012,7 +7030,15 @@ export function initGenerationSix(): SpeciesDataMapConfig {
+       [60, MoveId.BLIZZARD],
+       [66, MoveId.HYPER_BEAM],
+     ],
+-    tms: [MoveId.THUNDER, MoveId.EARTHQUAKE, MoveId.PSYCHIC, MoveId.ICICLE_SPEAR, MoveId.GIGA_IMPACT],
++    tms: [
++      MoveId.THUNDER,
++      MoveId.EARTHQUAKE,
++      MoveId.PSYCHIC,
++      MoveId.ICICLE_SPEAR,
++      MoveId.GIGA_IMPACT,
++      MoveId.CHILLING_WATER,
++      MoveId.ICE_SPINNER,
++    ],
+   };
+   generationSixSpeciesData[SpeciesId.SYLVEON] = {
+     species: new PokemonSpecies({
+@@ -7079,7 +7105,6 @@ export function initGenerationSix(): SpeciesDataMapConfig {
+       MoveId.DISARMING_VOICE,
+       MoveId.DRAINING_KISS,
+       MoveId.MISTY_TERRAIN,
+-      MoveId.PLAY_ROUGH,
+       MoveId.MYSTICAL_FIRE,
+       MoveId.DAZZLING_GLEAM,
+       MoveId.MISTY_EXPLOSION,
+@@ -7287,6 +7312,7 @@ export function initGenerationSix(): SpeciesDataMapConfig {
+       MoveId.TERA_BLAST,
+       MoveId.TRAILBLAZE,
+       MoveId.UPPER_HAND,
++      MoveId.AIR_SLASH,
+     ],
+   };
+   generationSixSpeciesData[SpeciesId.DEDENNE] = {
+@@ -8098,7 +8124,7 @@ export function initGenerationSix(): SpeciesDataMapConfig {
+       canChangeForm: false,
+       forms: [
+         new PokemonForm({
+-          formName: "Average Size",
++          formName: "Medium Variety",
+           formKey: "",
+           type1: PokemonType.GHOST,
+           type2: PokemonType.GRASS,
+@@ -8122,7 +8148,7 @@ export function initGenerationSix(): SpeciesDataMapConfig {
+           isStarterSelectable: true,
+         }),
+         new PokemonForm({
+-          formName: "Small Size",
++          formName: "Small Variety",
+           formKey: "small",
+           type1: PokemonType.GHOST,
+           type2: PokemonType.GRASS,
+@@ -8142,11 +8168,11 @@ export function initGenerationSix(): SpeciesDataMapConfig {
+           baseFriendship: 50,
+           baseExp: 67,
+           genderDiffs: false,
+-          formSpriteKey: "",
++          formSpriteKey: null,
+           isStarterSelectable: true,
+         }),
+         new PokemonForm({
+-          formName: "Large Size",
++          formName: "Large Variety",
+           formKey: "large",
+           type1: PokemonType.GHOST,
+           type2: PokemonType.GRASS,
+@@ -8166,12 +8192,12 @@ export function initGenerationSix(): SpeciesDataMapConfig {
+           baseFriendship: 50,
+           baseExp: 67,
+           genderDiffs: false,
+-          formSpriteKey: "",
++          formSpriteKey: null,
+           isStarterSelectable: true,
+         }),
+         new PokemonForm({
+-          formName: "Super Size",
+-          formKey: "super",
++          formName: "Jumbo Variety",
++          formKey: "jumbo",
+           type1: PokemonType.GHOST,
+           type2: PokemonType.GRASS,
+           height: 0.8,
+@@ -8190,7 +8216,7 @@ export function initGenerationSix(): SpeciesDataMapConfig {
+           baseFriendship: 50,
+           baseExp: 67,
+           genderDiffs: false,
+-          formSpriteKey: "",
++          formSpriteKey: null,
+           isStarterSelectable: true,
+         }),
+       ],
+@@ -8326,7 +8352,7 @@ export function initGenerationSix(): SpeciesDataMapConfig {
+       canChangeForm: false,
+       forms: [
+         new PokemonForm({
+-          formName: "Average Size",
++          formName: "Medium Variety",
+           formKey: "",
+           type1: PokemonType.GHOST,
+           type2: PokemonType.GRASS,
+@@ -8350,7 +8376,7 @@ export function initGenerationSix(): SpeciesDataMapConfig {
+           isStarterSelectable: true,
+         }),
+         new PokemonForm({
+-          formName: "Small Size",
++          formName: "Small Variety",
+           formKey: "small",
+           type1: PokemonType.GHOST,
+           type2: PokemonType.GRASS,
+@@ -8370,11 +8396,11 @@ export function initGenerationSix(): SpeciesDataMapConfig {
+           baseFriendship: 50,
+           baseExp: 173,
+           genderDiffs: false,
+-          formSpriteKey: "",
++          formSpriteKey: null,
+           isStarterSelectable: true,
+         }),
+         new PokemonForm({
+-          formName: "Large Size",
++          formName: "Large Variety",
+           formKey: "large",
+           type1: PokemonType.GHOST,
+           type2: PokemonType.GRASS,
+@@ -8394,12 +8420,12 @@ export function initGenerationSix(): SpeciesDataMapConfig {
+           baseFriendship: 50,
+           baseExp: 173,
+           genderDiffs: false,
+-          formSpriteKey: "",
++          formSpriteKey: null,
+           isStarterSelectable: true,
+         }),
+         new PokemonForm({
+-          formName: "Super Size",
+-          formKey: "super",
++          formName: "Jumbo Variety",
++          formKey: "jumbo",
+           type1: PokemonType.GHOST,
+           type2: PokemonType.GRASS,
+           height: 1.7,
+@@ -8418,7 +8444,7 @@ export function initGenerationSix(): SpeciesDataMapConfig {
+           baseFriendship: 50,
+           baseExp: 173,
+           genderDiffs: false,
+-          formSpriteKey: "",
++          formSpriteKey: null,
+           isStarterSelectable: true,
+         }),
+       ],
+diff --git a/src/data/balance/species/generation-07.ts b/src/data/balance/species/generation-07.ts
+index 66033b6ee..efe757ef3 100644
+--- a/src/data/balance/species/generation-07.ts
++++ b/src/data/balance/species/generation-07.ts
+@@ -6901,6 +6901,7 @@ export function initGenerationSeven(): SpeciesDataMapConfig {
+       MoveId.SCALE_SHOT,
+       MoveId.LASH_OUT,
+       MoveId.TERA_BLAST,
++      MoveId.DRAGON_CHEER,
+     ],
+   };
+   generationSevenSpeciesData[SpeciesId.DHELMISE] = {
+@@ -11244,7 +11245,7 @@ export function initGenerationSeven(): SpeciesDataMapConfig {
+       genderDiffs: false,
+     }),
+     starter: SpeciesId.ALOLA_MEOWTH,
+-    starterCost: 3,
++    starterCost: 2,
+     evolutions: [
+       new SpeciesEvolution({
+         speciesId: SpeciesId.ALOLA_PERSIAN,
+@@ -12237,6 +12238,7 @@ export function initGenerationSeven(): SpeciesDataMapConfig {
+       MoveId.LOW_SWEEP,
+       MoveId.BRUTAL_SWING,
+       MoveId.UPPER_HAND,
++      MoveId.SKITTER_SMACK,
+     ],
+   };
+   //#endregion Regional Variants
+diff --git a/src/data/balance/species/generation-08.ts b/src/data/balance/species/generation-08.ts
+index fe2f1458b..a64897ad1 100644
+--- a/src/data/balance/species/generation-08.ts
++++ b/src/data/balance/species/generation-08.ts
+@@ -1076,6 +1076,7 @@ export function initGenerationEight(): SpeciesDataMapConfig {
+       MoveId.WORK_UP,
+       MoveId.DUAL_WINGBEAT,
+       MoveId.TERA_BLAST,
++      MoveId.FEATHER_DANCE,
+     ],
+   };
+   generationEightSpeciesData[SpeciesId.CORVISQUIRE] = {
+@@ -1522,6 +1523,7 @@ export function initGenerationEight(): SpeciesDataMapConfig {
+       [1, MoveId.QUICK_ATTACK],
+       [4, MoveId.BEAT_UP],
+       [8, MoveId.HONE_CLAWS],
++      [10, MoveId.ROAR],
+       [12, MoveId.SNARL],
+       [14, MoveId.FAKE_TEARS],
+       [16, MoveId.ASSURANCE],
+@@ -1608,6 +1610,7 @@ export function initGenerationEight(): SpeciesDataMapConfig {
+       [1, MoveId.QUICK_ATTACK],
+       [4, MoveId.BEAT_UP],
+       [8, MoveId.HONE_CLAWS],
++      [10, MoveId.ROAR],
+       [12, MoveId.SNARL],
+       [14, MoveId.FAKE_TEARS],
+       [16, MoveId.ASSURANCE],
+@@ -2820,8 +2823,8 @@ export function initGenerationEight(): SpeciesDataMapConfig {
+       }),
+     ],
+     passives: {
+-      0: AbilityId.WELL_BAKED_BODY,
+-      1: AbilityId.WELL_BAKED_BODY,
++      0: AbilityId.HARVEST,
++      1: AbilityId.HARVEST,
+     },
+     levelMoves: [
+       [EVOLVE_MOVE, MoveId.HEADBUTT],
+@@ -3942,10 +3945,10 @@ export function initGenerationEight(): SpeciesDataMapConfig {
+           baseTotal: 625,
+           baseHp: 130,
+           baseAtk: 125,
+-          baseDef: 75,
+-          baseSpatk: 94,
++          baseDef: 70,
++          baseSpatk: 95,
+           baseSpdef: 100,
+-          baseSpd: 101,
++          baseSpd: 105,
+           catchRate: 75,
+           baseFriendship: 50,
+           baseExp: 184,
+@@ -4254,7 +4257,7 @@ export function initGenerationEight(): SpeciesDataMapConfig {
+     ],
+     eggTier: EggTier.COMMON,
+     passives: {
+-      0: AbilityId.WATER_ABSORB,
++      0: AbilityId.STURDY,
+       1: AbilityId.STURDY,
+     },
+     levelMoves: [
+@@ -4397,7 +4400,7 @@ export function initGenerationEight(): SpeciesDataMapConfig {
+     starter: SpeciesId.SINISTEA,
+     evolutions: [],
+     passives: {
+-      0: AbilityId.WATER_ABSORB,
++      0: AbilityId.STURDY,
+       1: AbilityId.STURDY,
+     },
+     levelMoves: [
+@@ -4631,11 +4634,11 @@ export function initGenerationEight(): SpeciesDataMapConfig {
+           abilityHidden: AbilityId.MAGIC_BOUNCE,
+           baseTotal: 610,
+           baseHp: 87,
+-          baseAtk: 100,
++          baseAtk: 110,
+           baseDef: 110,
+           baseSpatk: 146,
+           baseSpdef: 118,
+-          baseSpd: 49,
++          baseSpd: 39,
+           catchRate: 45,
+           baseFriendship: 50,
+           baseExp: 255,
+@@ -4901,11 +4904,11 @@ export function initGenerationEight(): SpeciesDataMapConfig {
+           abilityHidden: AbilityId.PRANKSTER,
+           baseTotal: 610,
+           baseHp: 130,
+-          baseAtk: 138,
++          baseAtk: 140,
+           baseDef: 75,
+-          baseSpatk: 110,
+-          baseSpdef: 92,
+-          baseSpd: 65,
++          baseSpatk: 105,
++          baseSpdef: 90,
++          baseSpd: 70,
+           catchRate: 45,
+           baseFriendship: 50,
+           baseExp: 255,
+@@ -5242,6 +5245,7 @@ export function initGenerationEight(): SpeciesDataMapConfig {
+       MoveId.CHILLING_WATER,
+       MoveId.SPIKES,
+       MoveId.THUNDER_WAVE,
++      MoveId.OUTRAGE,
+     ],
+   };
+   generationEightSpeciesData[SpeciesId.CURSOLA] = {
+@@ -5610,6 +5614,7 @@ export function initGenerationEight(): SpeciesDataMapConfig {
+       MoveId.TRIPLE_AXEL,
+       MoveId.TERA_BLAST,
+       MoveId.SNOWSCAPE,
++      MoveId.ICE_SPINNER,
+     ],
+   };
+   generationEightSpeciesData[SpeciesId.RUNERIGUS] = {
+@@ -6153,10 +6158,10 @@ export function initGenerationEight(): SpeciesDataMapConfig {
+           ability2: AbilityId.NONE,
+           abilityHidden: AbilityId.MISTY_SURGE,
+           baseTotal: 595,
+-          baseHp: 105,
+-          baseAtk: 70,
++          baseHp: 110,
++          baseAtk: 60,
+           baseDef: 85,
+-          baseSpatk: 130,
++          baseSpatk: 135,
+           baseSpdef: 141,
+           baseSpd: 64,
+           catchRate: 100,
+@@ -8034,8 +8039,8 @@ export function initGenerationEight(): SpeciesDataMapConfig {
+           abilityHidden: AbilityId.ANALYTIC,
+           baseTotal: 635,
+           baseHp: 100,
+-          baseAtk: 120,
+-          baseDef: 110,
++          baseAtk: 110,
++          baseDef: 120,
+           baseSpatk: 160,
+           baseSpdef: 85,
+           baseSpd: 60,
+@@ -8826,8 +8831,9 @@ export function initGenerationEight(): SpeciesDataMapConfig {
+       [40, MoveId.DRAGON_PULSE],
+       [48, MoveId.FLAMETHROWER],
+       [56, MoveId.DYNAMAX_CANNON],
+-      [64, MoveId.COSMIC_POWER],
++      [64, MoveId.SLUDGE_WAVE],
+       [72, MoveId.RECOVER],
++      [72, MoveId.COSMIC_POWER],
+       [80, MoveId.HYPER_BEAM],
+       [88, MoveId.ETERNABEAM],
+       [96, MoveId.OUTRAGE],
+@@ -9453,6 +9459,7 @@ export function initGenerationEight(): SpeciesDataMapConfig {
+     levelMoves: [
+       [1, MoveId.THUNDER_SHOCK],
+       [1, MoveId.RAPID_SPIN],
++      [1, MoveId.SAFEGUARD], // Champions
+       [6, MoveId.ELECTROWEB],
+       [12, MoveId.ANCIENT_POWER],
+       [18, MoveId.SHOCK_WAVE],
+@@ -9490,6 +9497,7 @@ export function initGenerationEight(): SpeciesDataMapConfig {
+       MoveId.ENDURE,
+       MoveId.SLEEP_TALK,
+       MoveId.RETURN,
++      MoveId.SAFEGUARD,
+       MoveId.HIDDEN_POWER,
+       MoveId.RAIN_DANCE,
+       MoveId.ANCIENT_POWER,
+@@ -9549,6 +9557,7 @@ export function initGenerationEight(): SpeciesDataMapConfig {
+     levelMoves: [
+       [1, MoveId.VISE_GRIP],
+       [1, MoveId.TWISTER],
++      [1, MoveId.SAFEGUARD], // Champions
+       [6, MoveId.BITE],
+       [12, MoveId.ANCIENT_POWER],
+       [18, MoveId.DRAGON_BREATH],
+@@ -9584,6 +9593,7 @@ export function initGenerationEight(): SpeciesDataMapConfig {
+       MoveId.ENDURE,
+       MoveId.SLEEP_TALK,
+       MoveId.RETURN,
++      MoveId.SAFEGUARD,
+       MoveId.HIDDEN_POWER,
+       MoveId.CRUNCH,
+       MoveId.ANCIENT_POWER,
+@@ -9926,7 +9936,7 @@ export function initGenerationEight(): SpeciesDataMapConfig {
+     ],
+     eggTier: EggTier.LEGENDARY,
+     passives: {
+-      0: AbilityId.HARVEST,
++      0: AbilityId.BATTLE_BOND,
+       1: AbilityId.FILTER,
+       2: AbilityId.DAZZLING,
+     },
+@@ -10753,7 +10763,7 @@ export function initGenerationEight(): SpeciesDataMapConfig {
+     ],
+     eggTier: EggTier.EPIC,
+     passives: {
+-      0: AbilityId.FAIRY_AURA,
++      0: AbilityId.CLOUD_NINE,
+       1: AbilityId.FAIRY_AURA,
+     },
+     levelMoves: [
+@@ -10957,6 +10967,8 @@ export function initGenerationEight(): SpeciesDataMapConfig {
+       MoveId.TERA_BLAST,
+       MoveId.TRAILBLAZE,
+       MoveId.NIGHT_SLASH,
++      MoveId.OUTRAGE,
++      MoveId.BULK_UP,
+     ],
+   };
+   generationEightSpeciesData[SpeciesId.GALAR_PONYTA] = {
+@@ -11160,7 +11172,7 @@ export function initGenerationEight(): SpeciesDataMapConfig {
+       }),
+     ],
+     eggTier: EggTier.RARE,
+-    passives: AbilityId.OBLIVIOUS,
++    passives: AbilityId.LINGERING_AROMA,
+     levelMoves: [
+       [1, MoveId.TACKLE],
+       [1, MoveId.CURSE],
+@@ -13202,6 +13214,8 @@ export function initGenerationEight(): SpeciesDataMapConfig {
+       MoveId.BULLDOZE,
+       MoveId.STOMPING_TANTRUM,
+       MoveId.POLTERGEIST,
++      MoveId.MEGA_KICK,
++      MoveId.MYSTICAL_FIRE,
+     ],
+   };
+   generationEightSpeciesData[SpeciesId.HISUI_QWILFISH] = {
+@@ -13518,6 +13532,7 @@ export function initGenerationEight(): SpeciesDataMapConfig {
+       MoveId.SMART_STRIKE,
+       MoveId.LASH_OUT,
+       MoveId.UPPER_HAND,
++      MoveId.SUPERPOWER,
+     ],
+   };
+   generationEightSpeciesData[SpeciesId.HISUI_LILLIGANT] = {
+diff --git a/src/data/balance/species/generation-09.ts b/src/data/balance/species/generation-09.ts
+index 1d5a25b38..83182d743 100644
+--- a/src/data/balance/species/generation-09.ts
++++ b/src/data/balance/species/generation-09.ts
+@@ -2638,7 +2638,7 @@ export function initGenerationNine(): SpeciesDataMapConfig {
+         speciesId: SpeciesId.BELLIBOLT,
+         level: 1,
+         item: EvolutionItem.THUNDER_STONE,
+-        evoDelay: [20, 28, 28],
++        evoDelay: [26, 28, 30],
+       }),
+     ],
+     eggTier: EggTier.COMMON,
+@@ -3116,6 +3116,7 @@ export function initGenerationNine(): SpeciesDataMapConfig {
+       MoveId.MUD_SHOT,
+       MoveId.U_TURN,
+       MoveId.FLING,
++      MoveId.TOXIC_SPIKES,
+       MoveId.POISON_JAB,
+       MoveId.NASTY_PLOT,
+       MoveId.CROSS_POISON,
+@@ -3188,7 +3189,6 @@ export function initGenerationNine(): SpeciesDataMapConfig {
+       MoveId.SHADOW_CLAW,
+       MoveId.LOW_SWEEP,
+       MoveId.THROAT_CHOP,
+-      MoveId.FIRST_IMPRESSION,
+     ],
+   };
+   generationNineSpeciesData[SpeciesId.BRAMBLIN] = {
+@@ -3358,7 +3358,7 @@ export function initGenerationNine(): SpeciesDataMapConfig {
+     starterCost: 3,
+     evolutions: [new SpeciesEvolution({ speciesId: SpeciesId.TOEDSCRUEL, level: 30 })],
+     eggTier: EggTier.COMMON,
+-    passives: AbilityId.RUN_AWAY,
++    passives: AbilityId.WATER_ABSORB,
+     levelMoves: [
+       [1, MoveId.WRAP],
+       [1, MoveId.MUD_SLAP],
+@@ -3458,7 +3458,7 @@ export function initGenerationNine(): SpeciesDataMapConfig {
+     }),
+     starter: SpeciesId.TOEDSCOOL,
+     evolutions: [],
+-    passives: AbilityId.PRANKSTER,
++    passives: AbilityId.WATER_ABSORB,
+     levelMoves: [
+       [1, MoveId.WRAP],
+       [1, MoveId.MUD_SLAP],
+@@ -5717,7 +5717,7 @@ export function initGenerationNine(): SpeciesDataMapConfig {
+       [39, MoveId.MEGA_KICK],
+       [44, MoveId.WIDE_GUARD],
+       [48, MoveId.THROAT_CHOP],
+-      [51, MoveId.BRICK_BREAK],
++      [51, MoveId.BRICK_BREAK], // ZA Level Up
+       [54, MoveId.BRAVE_BIRD],
+     ],
+     tms: [
+@@ -6090,6 +6090,7 @@ export function initGenerationNine(): SpeciesDataMapConfig {
+       MoveId.SLEEP_TALK,
+       MoveId.RETURN,
+       MoveId.HIDDEN_POWER,
++      MoveId.IRON_TAIL,
+       MoveId.RAIN_DANCE,
+       MoveId.CRUNCH,
+       MoveId.FACADE,
+@@ -6216,9 +6217,9 @@ export function initGenerationNine(): SpeciesDataMapConfig {
+           type2: PokemonType.WATER,
+           height: 0.6,
+           weight: 24,
+-          ability1: AbilityId.STORM_DRAIN,
++          ability1: 320,
+           ability2: AbilityId.NONE,
+-          abilityHidden: AbilityId.STORM_DRAIN,
++          abilityHidden: 320,
+           baseTotal: 575,
+           baseHp: 68,
+           baseAtk: 65,
+@@ -6237,9 +6238,9 @@ export function initGenerationNine(): SpeciesDataMapConfig {
+           type2: PokemonType.WATER,
+           height: 0.6,
+           weight: 24,
+-          ability1: AbilityId.STORM_DRAIN,
++          ability1: 320,
+           ability2: AbilityId.NONE,
+-          abilityHidden: AbilityId.STORM_DRAIN,
++          abilityHidden: 320,
+           baseTotal: 575,
+           baseHp: 68,
+           baseAtk: 65,
+@@ -6258,9 +6259,9 @@ export function initGenerationNine(): SpeciesDataMapConfig {
+           type2: PokemonType.WATER,
+           height: 0.6,
+           weight: 24,
+-          ability1: AbilityId.STORM_DRAIN,
++          ability1: 320,
+           ability2: AbilityId.NONE,
+-          abilityHidden: AbilityId.STORM_DRAIN,
++          abilityHidden: 320,
+           baseTotal: 575,
+           baseHp: 68,
+           baseAtk: 65,
+@@ -6303,9 +6304,9 @@ export function initGenerationNine(): SpeciesDataMapConfig {
+       0: AbilityId.FRIEND_GUARD,
+       1: AbilityId.FRIEND_GUARD,
+       2: AbilityId.FRIEND_GUARD,
+-      3: AbilityId.PARENTAL_BOND,
+-      4: AbilityId.PARENTAL_BOND,
+-      5: AbilityId.PARENTAL_BOND,
++      3: AbilityId.SUPREME_OVERLORD,
++      4: AbilityId.SUPREME_OVERLORD,
++      5: AbilityId.SUPREME_OVERLORD,
+     },
+     levelMoves: [
+       [1, MoveId.WATER_GUN],
+@@ -6313,13 +6314,13 @@ export function initGenerationNine(): SpeciesDataMapConfig {
+       [6, MoveId.HARDEN],
+       [12, MoveId.HELPING_HAND],
+       [17, MoveId.WATER_PULSE],
+-      [20, MoveId.RAZOR_WIND],
++      [20, MoveId.RAZOR_WIND], // ZA Level Up
+       [23, MoveId.SOAK],
+       [25, MoveId.WHIRLPOOL],
+       [28, MoveId.TAUNT],
+-      [31, MoveId.MUD_SHOT],
++      [31, MoveId.MUD_SHOT], // ZA Level Up
+       [34, MoveId.MEMENTO],
+-      [36, MoveId.MIMIC],
++      [36, MoveId.MIMIC], // ZA Level Up
+       [39, MoveId.MUDDY_WATER],
+       [43, MoveId.NASTY_PLOT],
+       [47, MoveId.MIRROR_COAT],
+@@ -6358,9 +6359,11 @@ export function initGenerationNine(): SpeciesDataMapConfig {
+       MoveId.NASTY_PLOT,
+       MoveId.DRACO_METEOR,
+       MoveId.LUNGE,
++      MoveId.TRIPLE_AXEL,
+       MoveId.TERA_BLAST,
+       MoveId.CHILLING_WATER,
+       MoveId.DRAGON_CHEER,
++      MoveId.MUD_SHOT,
+     ],
+   };
+   generationNineSpeciesData[SpeciesId.ANNIHILAPE] = {
+diff --git a/src/enums/ability-id.ts b/src/enums/ability-id.ts
+index 0324bd446..c2dc3c03f 100644
+--- a/src/enums/ability-id.ts
++++ b/src/enums/ability-id.ts
+@@ -639,4 +639,5 @@ export enum AbilityId {
+   SPICY_SPRAY,
+   /** {@link https://bulbapedia.bulbagarden.net/wiki/Aura_Guard_(Ability) | Source} */
+   AURA_GUARD,
++  SPECIAL_ORDER,
+ }
