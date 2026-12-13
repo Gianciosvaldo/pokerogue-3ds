@@ -40,8 +40,9 @@ static void fill_mon(const gc_mon* gm, rh_mon* o) {
     o->ivs[i] = p->ivs[i];
   }
   o->friendship = p->friendship;
-  o->tera_type = p->tera_type;
-  o->luck = gm->luck > 0 ? (uint8_t)gm->luck : 0;
+  o->tera_type = (int8_t)pr_get_tera_type(p);
+  const int luck = gm->luck + (p->fusion_species ? gm->fusion_luck : 0); /* getLuck() */
+  o->luck = luck > 0 ? (uint8_t)luck : 0;
 }
 
 void rhist_record(const gc_run* run, bool victory, int64_t now, const char* name, rh_entry* out) {

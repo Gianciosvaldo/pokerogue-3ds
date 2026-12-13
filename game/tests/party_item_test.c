@@ -1,6 +1,7 @@
 /* Real party_screen.c -> party.c, with rendering and unrelated summary dialog mocked.
  * The caller closes the party and restores its shop just as run_screen.c does. */
 #include <assert.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -264,6 +265,12 @@ static void fusion_cases(void) {
     p->moves[0] = MOVE_ID_TACKLE;
     for (int j = 0; j < 4; j++) p->max_pp_override[j] = -1;
   }
+  /* the run's part of each member (the Summary's Stats and Profile pages): the ball, the luck, the exp; wave 100 puts the level cap (84) above all three levels */
+  run.wave = 100;
+  run.party[0].pokeball = 2, run.party[0].luck = 1, run.party[0].fusion_luck = 2, run.party[0].exp = 8000;
+  run.party[1].pokeball = 4, run.party[1].luck = 0, run.party[1].exp = 10500;
+  run.party[2].pokeball = 1, run.party[2].luck = 2, run.party[2].fusion_luck = 6, run.party[2].exp = 10000;
+  run.party[0].b.tera_type = POKEMON_TYPE_GRASS, run.party[2].b.tera_type = POKEMON_TYPE_WATER;
   /* the screen lists party[2], party[0], party[1] */
   run.party_order[0] = 2;
   run.party_order[1] = 0;
@@ -327,6 +334,9 @@ static void fusion_cases(void) {
 
   /* a fused member shows its other half in the menus, and has no Unsplice option unless the host unsplices (ps_set_unsplice) */
   run.party[0].b.fusion_species = SPECIES_ID_BULBASAUR;
+  /* the Magikarp is fused with a Shedinja and has a Fire tera type of its own: getTeraType() says Bug */
+  run.party[1].b.fusion_species = SPECIES_ID_SHEDINJA;
+  run.party[1].b.tera_type = POKEMON_TYPE_FIRE;
   open_fusion();
   memset(&summary_mon, 0, sizeof summary_mon);
   input(BTN_DOWN); input(BTN_ACTION);                      /* the options of the fused one (the second slot) */
@@ -341,6 +351,20 @@ static void fusion_cases(void) {
   /* every member it can page to has its own: the last of the three is the Magikarp (cost 4: a cap of 100; the colour file does not list it: white) */
   assert(summary_n == 3 && summary_all[0].candy_count == 37 && summary_all[1].candy_count == 37 && summary_all[2].species == SPECIES_ID_MAGIKARP);
   assert(summary_all[2].candy_count == 8 && summary_all[2].starter_friendship == 3 && summary_all[2].friendship_cap == 100 && summary_all[2].candy_colors[0] == 0xFFFFFF);
+  /* the profile's: no wins, no Tera achievement */
+  assert(!summary_mon.champion && !summary_mon.show_tera);
+  /* the run's: the list order is party[2], party[0], party[1]; party[0] is fused (its luck 1 + the fusion half's 2), party[2] is not (its fusion luck 6 stays out) */
+  assert(summary_mon.pokeball == 2 && summary_mon.luck == 3 && summary_mon.exp == 8000);
+  /* Charizard (Medium Slow) level 20 holds 7174 points at its start and 8350 at the next level's: 350 to go, 826 of 1176 through */
+  assert(summary_mon.next_lv_exp == 350 && fabs(summary_mon.exp_ratio - 826.0 / 1176) < 1e-5);
+  assert(summary_all[0].pokeball == 1 && summary_all[0].luck == 2 && summary_all[0].exp == 10000);
+  assert(summary_all[2].pokeball == 4 && summary_all[2].luck == 0 && summary_all[2].exp == 10500);
+  assert(summary_all[2].tera_type == POKEMON_TYPE_BUG && summary_all[0].tera_type == run.party[2].b.tera_type);   /* the Tera type as getTeraType() gives it */
+  for (int i = 0; i < 3; i++) {   /* the points to the next level and the bar are the battle's EXP bar's, below the cap */
+    const gc_mon* g = &run.party[i == 0 ? 2 : i == 1 ? 0 : 1];
+    assert(summary_all[i].next_lv_exp > 0 && summary_all[i].next_lv_exp == (uint32_t)gc_exp_to_next_level(g));
+    assert(summary_all[i].exp_ratio > 0 && summary_all[i].exp_ratio < 1 && summary_all[i].exp_ratio == (float)gc_exp_level_fraction(g));
+  }
   ps_close();
   /* the battle's party screen shows it too */
   run.bt.n_party[0] = 3;
@@ -353,6 +377,15 @@ static void fusion_cases(void) {
   assert(summary_mon.candy_count == 37 && summary_mon.starter_friendship == 10 && summary_mon.friendship_cap == 75);
   assert(summary_mon.candy_colors[0] == 0xf8a038 && summary_mon.candy_colors[1] == 0xf8f8a0);
   assert(summary_n == 3 && summary_all[2].species == SPECIES_ID_CHARIZARD && summary_all[2].candy_count == 37 && summary_all[2].candy_colors[0] == 0xf8a038);   /* the last one too */
+  /* the battle's list is the run's order: party[0], party[1], party[2] */
+  assert(summary_all[0].pokeball == 2 && summary_all[0].luck == 3 && summary_all[0].exp == 8000);
+  assert(summary_all[1].pokeball == 4 && summary_all[1].luck == 0 && summary_all[1].exp == 10500);
+  assert(summary_all[1].tera_type == POKEMON_TYPE_BUG && summary_all[0].tera_type == run.party[0].b.tera_type);
+  assert(summary_all[2].pokeball == 1 && summary_all[2].luck == 2 && summary_all[2].exp == 10000);
+  for (int i = 0; i < 3; i++) {
+    assert(summary_all[i].next_lv_exp > 0 && summary_all[i].next_lv_exp == (uint32_t)gc_exp_to_next_level(&run.party[i]));
+    assert(summary_all[i].exp_ratio == (float)gc_exp_level_fraction(&run.party[i]));
+  }
   ps_close();
   /* the Summary of another slot has its own root's numbers (Magikarp's; the colour file does not list it: white) */
   ps_open(&run.bt, PS_SWITCH, on_pick, NULL);
@@ -370,7 +403,11 @@ static void fusion_cases(void) {
     assert(learn_mon.candy_count == 37 && learn_mon.starter_friendship == 10 && learn_mon.friendship_cap == 75);
     assert(learn_mon.candy_colors[0] == 0xf8a038 && learn_mon.candy_colors[1] == 0xf8f8a0);
     assert(learn_all[1].species == SPECIES_ID_MAGIKARP && learn_all[1].candy_count == 8 && learn_all[2].species == SPECIES_ID_CHARIZARD && learn_all[2].candy_count == 37);   /* all three, the last included */
+    assert(learn_all[1].tera_type == POKEMON_TYPE_BUG && learn_all[0].tera_type == run.party[0].b.tera_type);
+    assert(learn_all[0].pokeball == 2 && learn_all[0].luck == 3 && learn_all[0].exp == 8000 && learn_all[0].next_lv_exp == (uint32_t)gc_exp_to_next_level(&run.party[0]));
+    assert(learn_all[2].pokeball == 1 && learn_all[2].luck == 2 && learn_all[2].exp == 10000 && learn_all[2].exp_ratio == (float)gc_exp_level_fraction(&run.party[2]));
   }
+  run.party[1].b.fusion_species = 0;
   /* a run with no system data (a run that does not record) still gets the tints, and no numbers */
   run.sys = NULL;
   memset(&summary_mon, 0, sizeof summary_mon);
