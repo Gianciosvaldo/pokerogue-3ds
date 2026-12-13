@@ -68,27 +68,34 @@ void fp_build(const fp_state* st, fp_view* out) {
 
 /* ---------------------------------------------------------------- drawing */
 
-/* the layout: the flyout's 170 x 51 window scaled up to the bottom screen's width (upstream's own text sizes: header 54, columns 54, lines 48 canvas px).
- * The arena window ends at y 130 and the foes' windows fill the rest down to 188, above the message strip the bottom screen keeps. */
+/* the layout, in the bottom screen's physical px. The text is Emerald at 12 px (72 canvas px) for the lines and cells and 14 px for the header (upstream's own are
+ * 8 and 9 px, which smear into an unreadable grey at 1:1 on the console: lorenzo, 2026-12-13: "way too small to read"). That costs room, so the arena window is
+ * as tall as its fullest column needs (at least one line) and the foes' windows hang under it; a column with more lines than the screen holds shows the ones
+ * that fit and "+N" for the rest. The arena window starts at y 40, under the X / Y and HUD rows, and the foes' windows end at 188, above the message strip the
+ * bottom screen keeps. */
 #define WIN_X 6.0f
 #define WIN_Y 40.0f
 #define WIN_W 308.0f
-#define WIN_H 90.0f
-#define HEAD_H 14.0f
-#define COL_Y 57.0f
-#define LINE_Y 68.0f
-#define LINE_H 10.0f
+#define WIN_BOTTOM 188.0f
+#define HEAD_H 16.0f
+#define COL_Y 19.0f         /* the column headings, below the window's top */
+#define LINE_Y 33.0f        /* the first line */
+#define LINE_H 12.0f
+#define ARENA_PAD 4.0f      /* below the last line */
 #define PAD 10.0f
-/* a foe's window: its name, then the 2 x 2 cells (upstream's flyoutText: the centre of each quarter, text 45 canvas px, here 48) */
-#define FOE_Y 133.0f
-#define FOE_H 55.0f
+#define HEAD_PX 84
+#define TEXT_PX 72
+/* a foe's window: its name, then the cells (one foe: upstream's 2 x 2, left to right and top to bottom; two foes: half a window each, so a list of four rows) */
+#define FOE_GAP_Y 3.0f
 #define FOE_GAP 4.0f
 #define FOE_NAME_Y 3.0f
-#define FOE_GRID_Y 16.0f
-#define FOE_ROW_H 18.0f
-#define FOE_CELL_Y 5.0f
+#define FOE_ROW_Y 17.0f
+#define FOE_ROW_H 12.0f
+#define FOE_PAD 4.0f
+#define FOE_H_ONE (FOE_ROW_Y + 2 * FOE_ROW_H + FOE_PAD)
+#define FOE_H_TWO (FOE_ROW_Y + 4 * FOE_ROW_H + FOE_PAD)
 #define FIT_STEP 6
-#define FIT_MIN_PX 36
+#define FIT_MIN_PX 48
 
 /* a text drawn smaller, a step at a time, until it is no wider than max_w: the font's widths are not measured and a long move name would run into the next cell */
 static void draw_fit(text_style st, float x, float y, const char* s, int font_px, float origin_x, float max_w) {
@@ -110,7 +117,29 @@ void fp_foe_cells(const fp_foe* foe, char cells[FP_FOE_MOVES][FP_LINE_CHARS]) {
   }
 }
 
-static void draw_foes(void) {
+/* the windows' heights for a state: the foes' (none, one foe's, or two foes' side by side) and how many lines the arena window can hold above them */
+typedef struct {
+  int n_foes;
+  int rows;          /* the lines the arena window shows (1 .. cap) */
+  float arena_h;
+  float foe_y, foe_h;
+} fp_layout;
+
+static void fp_layout_of(const fp_state* st, const fp_view* v, fp_layout* l) {
+  memset(l, 0, sizeof *l);
+  for (int i = 0; i < FP_FOES; i++) l->n_foes += st->foes[i].present;
+  l->foe_h = l->n_foes == 0 ? 0 : l->n_foes == 1 ? FOE_H_ONE : FOE_H_TWO;
+  const float room = WIN_BOTTOM - WIN_Y - (l->foe_h > 0 ? FOE_GAP_Y + l->foe_h : 0) - LINE_Y - ARENA_PAD;
+  const int cap = (int)(room / LINE_H);   /* 3 rows at the least (two foes), with these constants */
+  int most = 1;
+  for (int c = 0; c < FP_COLS; c++)
+    if (v->n[c] > most) most = v->n[c];
+  l->rows = most < cap ? most : cap;
+  l->arena_h = LINE_Y + LINE_H * (float)l->rows + ARENA_PAD;
+  l->foe_y = WIN_Y + l->arena_h + FOE_GAP_Y;
+}
+
+static void draw_foes(const fp_layout* l) {
   const fp_state* st = fp_current();
   int shown[FP_FOES], n = 0;
   for (int i = 0; i < FP_FOES; i++)
@@ -119,45 +148,58 @@ static void draw_foes(void) {
   for (int k = 0; k < n; k++) {
     const fp_foe* foe = &st->foes[shown[k]];
     const float x = WIN_X + k * (w + FOE_GAP);
-    ui_window(x, FOE_Y, w, FOE_H, WIN_THIN);
-    draw_fit(TS_BATTLE_INFO, x + w / 2, FOE_Y + FOE_NAME_Y, foe->name, 54, 0.5f, w - 2 * PAD);
+    ui_window(x, l->foe_y, w, l->foe_h, WIN_THIN);
+    draw_fit(TS_BATTLE_INFO, x + w / 2, l->foe_y + FOE_NAME_Y, foe->name, HEAD_PX, 0.5f, w - 2 * PAD);
     char cells[FP_FOE_MOVES][FP_LINE_CHARS];
     fp_foe_cells(foe, cells);
-    for (int c = 0; c < FP_FOE_MOVES; c++)
-      draw_fit(TS_BATTLE_INFO, x + w / 4 + (w / 2) * (float)(c % 2), FOE_Y + FOE_GRID_Y + FOE_ROW_H * (float)(c / 2) + FOE_CELL_Y, cells[c], 48, 0.5f, w / 2 - 4);
+    for (int c = 0; c < FP_FOE_MOVES; c++) {
+      if (n == 1)   /* upstream's 2 x 2, the centre of each quarter */
+        draw_fit(TS_BATTLE_INFO, x + w / 4 + (w / 2) * (float)(c % 2), l->foe_y + FOE_ROW_Y + FOE_ROW_H * (float)(c / 2), cells[c], TEXT_PX, 0.5f, w / 2 - 4);
+      else          /* half a window is too narrow for two cells a row at this size: four rows */
+        draw_fit(TS_BATTLE_INFO, x + FOE_PAD * 2, l->foe_y + FOE_ROW_Y + FOE_ROW_H * (float)c, cells[c], TEXT_PX, 0.0f, w - 4 * FOE_PAD);
+    }
   }
 }
 
 void fp_draw(void) {
   fp_view v;
   fp_build(fp_current(), &v);
-  ui_window(WIN_X, WIN_Y, WIN_W, WIN_H, WIN_THIN);
+  fp_layout l;
+  fp_layout_of(fp_current(), &v, &l);
+  ui_window(WIN_X, WIN_Y, WIN_W, l.arena_h, WIN_THIN);
   ui_window(WIN_X + WIN_W / 4, WIN_Y, WIN_W / 2, HEAD_H, WIN_XTHIN);
   char t[FP_LINE_CHARS];
   text_opts c = text_defaults();
   c.origin_x = 0.5f;
-  c.font_px = 54;
+  c.font_px = HEAD_PX;
   i18n_t(t, sizeof t, "arenaFlyout:activeBattleEffects", NULL);
-  text_draw(TS_BATTLE_INFO, WIN_X + WIN_W / 2, WIN_Y + 3, t, &c);
+  text_draw(TS_BATTLE_INFO, WIN_X + WIN_W / 2, WIN_Y + 1, t, &c);
   /* the time-of-day widget (TimeOfDayWidget at the header's right edge, FLYOUT_WIDTH / 2 + the header's width / 2, and the header's middle), after the header's text as upstream adds it */
   tod_draw(WIN_X + WIN_W * 3 / 4, WIN_Y + HEAD_H / 2);
   /* the column headings: Player left, Field centred, Enemy right, in the colours of upstream's SUMMARY_BLUE / GREEN / RED */
   text_opts h = text_defaults();
-  h.font_px = 54;
+  h.font_px = TEXT_PX;
   i18n_t(t, sizeof t, "arenaFlyout:player", NULL);
-  text_draw(TS_SUMMARY_BLUE, WIN_X + PAD, COL_Y, t, &h);
+  text_draw(TS_SUMMARY_BLUE, WIN_X + PAD, WIN_Y + COL_Y, t, &h);
   h.origin_x = 0.5f;
   i18n_t(t, sizeof t, "arenaFlyout:field", NULL);
-  text_draw(TS_SUMMARY_GREEN, WIN_X + WIN_W / 2, COL_Y, t, &h);
+  text_draw(TS_SUMMARY_GREEN, WIN_X + WIN_W / 2, WIN_Y + COL_Y, t, &h);
   h.origin_x = 1.0f;
   i18n_t(t, sizeof t, "arenaFlyout:enemy", NULL);
-  text_draw(TS_SUMMARY_RED, WIN_X + WIN_W - PAD, COL_Y, t, &h);
+  text_draw(TS_SUMMARY_RED, WIN_X + WIN_W - PAD, WIN_Y + COL_Y, t, &h);
   for (int col = 0; col < FP_COLS; col++) {
     text_opts o = text_defaults();
-    o.font_px = 48;
+    o.font_px = TEXT_PX;
     o.origin_x = col == FP_COL_PLAYER ? 0.0f : col == FP_COL_FIELD ? 0.5f : 1.0f;
     const float x = col == FP_COL_PLAYER ? WIN_X + PAD : col == FP_COL_FIELD ? WIN_X + WIN_W / 2 : WIN_X + WIN_W - PAD;
-    for (int i = 0; i < v.n[col]; i++) text_draw(TS_BATTLE_INFO, x, LINE_Y + i * LINE_H, v.line[col][i], &o);
+    const float w = (WIN_W - 2 * PAD) / FP_COLS;   /* a third of the window: a longer name is drawn smaller */
+    /* more lines than fit: the last row says how many are left out */
+    const int shown = v.n[col] > l.rows ? l.rows - 1 : v.n[col];
+    for (int i = 0; i < shown; i++) draw_fit(TS_BATTLE_INFO, x, WIN_Y + LINE_Y + i * LINE_H, v.line[col][i], TEXT_PX, o.origin_x, w);
+    if (shown < v.n[col]) {
+      snprintf(t, sizeof t, "+%d", v.n[col] - shown);
+      text_draw(TS_BATTLE_INFO, x, WIN_Y + LINE_Y + (float)shown * LINE_H, t, &o);
+    }
   }
-  draw_foes();
+  draw_foes(&l);
 }

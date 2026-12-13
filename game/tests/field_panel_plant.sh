@@ -57,82 +57,116 @@ plant tag-duration-swapped       's/    add_line(out, col, name, t->turns_left, 
 plant tag-layers-ignored         's/    add_line(out, col, name, t->turns_left, t->max_duration, t->layers);/    add_line(out, col, name, t->turns_left, t->max_duration, 1);/' $P $PV
 plant null-state-drawn           's/  if (!st) return;/  if (!st) st = \&(fp_state){.weather = 1, .weather_left = 1, .weather_max = 1};/' $P $PV
 plant draw-reads-nothing         's/  fp_build(fp_current(), \&v);/  fp_build(NULL, \&v);/' $P $PV
-plant win-x                      's/^#define WIN_X 6.0f/#define WIN_X 7.0f/' $P $PV
-plant win-y                      's/^#define WIN_Y 40.0f/#define WIN_Y 41.0f/' $P $PV
-plant win-w                      's/^#define WIN_W 308.0f/#define WIN_W 306.0f/' $P $PV
-plant win-h                      's/^#define WIN_H 90.0f/#define WIN_H 89.0f/' $P $PV
-plant head-h                     's/^#define HEAD_H 14.0f/#define HEAD_H 13.0f/' $P $PV
-plant col-y                      's/^#define COL_Y 57.0f/#define COL_Y 56.0f/' $P $PV
-plant line-y                     's/^#define LINE_Y 68.0f/#define LINE_Y 67.0f/' $P $PV
-plant line-h                     's/^#define LINE_H 10.0f/#define LINE_H 11.0f/' $P $PV
-plant pad                        's/^#define PAD 10.0f/#define PAD 12.0f/' $P $PV
-plant window-body-variant        's/  ui_window(WIN_X, WIN_Y, WIN_W, WIN_H, WIN_THIN);/  ui_window(WIN_X, WIN_Y, WIN_W, WIN_H, WIN_NORMAL);/' $P $PV
-plant window-header-variant      's/WIN_W \/ 2, HEAD_H, WIN_XTHIN);/WIN_W \/ 2, HEAD_H, WIN_THIN);/' $P $PV
-plant window-header-x            's/  ui_window(WIN_X + WIN_W \/ 4, WIN_Y, WIN_W \/ 2, HEAD_H, WIN_XTHIN);/  ui_window(WIN_X + WIN_W \/ 3, WIN_Y, WIN_W \/ 2, HEAD_H, WIN_XTHIN);/' $P $PV
-plant header-key                 's/"arenaFlyout:activeBattleEffects"/"arenaFlyout:field"/' $P $PV
-plant header-origin              's/  c.origin_x = 0.5f;/  c.origin_x = 0.0f;/' $P $PV
-plant header-font                's/  c.font_px = 54;/  c.font_px = 48;/' $P $PV
-plant header-y                   's/  text_draw(TS_BATTLE_INFO, WIN_X + WIN_W \/ 2, WIN_Y + 3, t, \&c);/  text_draw(TS_BATTLE_INFO, WIN_X + WIN_W \/ 2, WIN_Y + 4, t, \&c);/' $P $PV
-plant heading-font               's/  h.font_px = 54;/  h.font_px = 48;/' $P $PV
-plant heading-player-colour      's/TS_SUMMARY_BLUE/TS_SUMMARY_RED/' $P $PV
-plant heading-field-colour       's/TS_SUMMARY_GREEN/TS_SUMMARY_BLUE/' $P $PV
-plant heading-enemy-colour       's/TS_SUMMARY_RED/TS_SUMMARY_GREEN/' $P $PV
-plant heading-field-origin       's/^  h.origin_x = 0.5f;/  h.origin_x = 0.0f;/' $P $PV
-plant heading-enemy-origin       's/^  h.origin_x = 1.0f;/  h.origin_x = 0.5f;/' $P $PV
-plant heading-player-key         's/"arenaFlyout:player"/"arenaFlyout:enemy"/' $P $PV
-plant heading-enemy-x            's/WIN_X + WIN_W - PAD, COL_Y, t, \&h);/WIN_X + WIN_W - PAD - 1, COL_Y, t, \&h);/' $P $PV
-plant heading-field-x            's/  text_draw(TS_SUMMARY_GREEN, WIN_X + WIN_W \/ 2, COL_Y, t, \&h);/  text_draw(TS_SUMMARY_GREEN, WIN_X + WIN_W \/ 2 + 1, COL_Y, t, \&h);/' $P $PV
-plant line-font                  's/    o.font_px = 48;/    o.font_px = 54;/' $P $PV
-plant line-origins               's/    o.origin_x = col == FP_COL_PLAYER ? 0.0f : col == FP_COL_FIELD ? 0.5f : 1.0f;/    o.origin_x = col == FP_COL_PLAYER ? 0.0f : col == FP_COL_FIELD ? 1.0f : 0.5f;/' $P $PV
-plant line-x-field               's/col == FP_COL_FIELD ? WIN_X + WIN_W \/ 2 : WIN_X + WIN_W - PAD;/col == FP_COL_FIELD ? WIN_X + WIN_W \/ 2 + 2 : WIN_X + WIN_W - PAD;/' $P $PV
-plant line-x-enemy               's/col == FP_COL_FIELD ? WIN_X + WIN_W \/ 2 : WIN_X + WIN_W - PAD;/col == FP_COL_FIELD ? WIN_X + WIN_W \/ 2 : WIN_X + WIN_W - PAD - 2;/' $P $PV
-plant line-style                 's/text_draw(TS_BATTLE_INFO, x, LINE_Y + i \* LINE_H/text_draw(TS_MESSAGE, x, LINE_Y + i * LINE_H/' $P $PV
-plant line-rows-from-one         's/    for (int i = 0; i < v.n\[col\]; i++) text_draw/    for (int i = 1; i < v.n[col]; i++) text_draw/' $P $PV
-plant line-rows-one-short        's/    for (int i = 0; i < v.n\[col\]; i++) text_draw/    for (int i = 0; i < v.n[col] - 1; i++) text_draw/' $P $PV
-plant cells-left-unclamped       's/m->pp > m->used ? m->pp - m->used : 0, m->pp);/m->pp - m->used, m->pp);/' $P $PV
-plant cells-used-for-left        's/m->pp > m->used ? m->pp - m->used : 0, m->pp);/m->used, m->pp);/' $P $PV
-plant cells-pp-swapped           's/m->pp > m->used ? m->pp - m->used : 0, m->pp);/m->pp, m->pp > m->used ? m->pp - m->used : 0);/' $P $PV
-plant cells-one-space            's/"%s  %d\/%d"/"%s %d\/%d"/' $P $PV
-plant cells-placeholder          's/snprintf(cells\[i\], FP_LINE_CHARS, "???");/snprintf(cells[i], FP_LINE_CHARS, "...");/' $P $PV
-plant cells-one-too-many         's/    if (foe \&\& i < foe->n_moves \&\& i < FP_FOE_MOVES) {/    if (foe \&\& i <= foe->n_moves \&\& i < FP_FOE_MOVES) {/' $P $PV
-plant cells-null-foe             's/    if (foe \&\& i < foe->n_moves/    if (i < foe->n_moves/' $P $PV
-plant cells-move-name            's/i18n_move_name(m->move)/i18n_move_name(m->used)/' $P $PV
-plant foes-none-first            's/    if (st->foes\[i\].present) shown\[n++\] = i;/    if (!st->foes[i].present) shown[n++] = i;/' $P $PV
-plant foes-width-one             's/  const float w = n == 1 ? WIN_W : (WIN_W - FOE_GAP) \/ 2;/  const float w = n == 1 ? WIN_W \/ 2 : (WIN_W - FOE_GAP) \/ 2;/' $P $PV
-plant foes-width-two             's/  const float w = n == 1 ? WIN_W : (WIN_W - FOE_GAP) \/ 2;/  const float w = n == 1 ? WIN_W : WIN_W \/ 2;/' $P $PV
-plant foes-x-step                's/    const float x = WIN_X + k \* (w + FOE_GAP);/    const float x = WIN_X + k * w;/' $P $PV
-plant foes-window-variant        's/    ui_window(x, FOE_Y, w, FOE_H, WIN_THIN);/    ui_window(x, FOE_Y, w, FOE_H, WIN_NORMAL);/' $P $PV
-plant foes-name-style            's/    draw_fit(TS_BATTLE_INFO, x + w \/ 2, FOE_Y + FOE_NAME_Y, foe->name, 54, 0.5f, w - 2 \* PAD);/    draw_fit(TS_MESSAGE, x + w \/ 2, FOE_Y + FOE_NAME_Y, foe->name, 54, 0.5f, w - 2 * PAD);/' $P $PV
-plant foes-name-font             's/foe->name, 54, 0.5f, w - 2 \* PAD);/foe->name, 48, 0.5f, w - 2 * PAD);/' $P $PV
-plant foes-name-origin           's/foe->name, 54, 0.5f, w - 2 \* PAD);/foe->name, 54, 0.0f, w - 2 * PAD);/' $P $PV
-plant foes-name-pad              's/foe->name, 54, 0.5f, w - 2 \* PAD);/foe->name, 54, 0.5f, w - PAD);/' $P $PV
-plant foes-name-unfitted         's/foe->name, 54, 0.5f, w - 2 \* PAD);/foe->name, 54, 0.5f, 100000.0f);/' $P $PV
-plant foes-name-centre           's/draw_fit(TS_BATTLE_INFO, x + w \/ 2, FOE_Y + FOE_NAME_Y/draw_fit(TS_BATTLE_INFO, x + w \/ 3, FOE_Y + FOE_NAME_Y/' $P $PV
-plant foes-cell-font             's/cells\[c\], 48, 0.5f, w \/ 2 - 4);/cells[c], 54, 0.5f, w \/ 2 - 4);/' $P $PV
-plant foes-cell-origin           's/cells\[c\], 48, 0.5f, w \/ 2 - 4);/cells[c], 48, 0.0f, w \/ 2 - 4);/' $P $PV
-plant foes-cell-width            's/cells\[c\], 48, 0.5f, w \/ 2 - 4);/cells[c], 48, 0.5f, w);/' $P $PV
-plant foes-cell-pad              's/cells\[c\], 48, 0.5f, w \/ 2 - 4);/cells[c], 48, 0.5f, w \/ 2 - 3);/' $P $PV
-plant foes-cell-column           's/x + w \/ 4 + (w \/ 2) \* (float)(c % 2)/x + w \/ 4 + (w \/ 2) * (float)(c \/ 2)/' $P $PV
-plant foes-cell-column-origin    's/x + w \/ 4 + (w \/ 2) \* (float)(c % 2)/x + (w \/ 2) * (float)(c % 2)/' $P $PV
-plant foes-cell-row              's/FOE_ROW_H \* (float)(c \/ 2)/FOE_ROW_H * (float)(c % 2)/' $P $PV
-plant foes-cell-style            's/      draw_fit(TS_BATTLE_INFO, x + w \/ 4/      draw_fit(TS_MESSAGE, x + w \/ 4/' $P $PV
-plant foe-y                      's/^#define FOE_Y 133.0f/#define FOE_Y 134.0f/' $P $PV
-plant foe-h                      's/^#define FOE_H 55.0f/#define FOE_H 54.0f/' $P $PV
-plant foe-gap                    's/^#define FOE_GAP 4.0f/#define FOE_GAP 3.0f/' $P $PV
-plant foe-name-y                 's/^#define FOE_NAME_Y 3.0f/#define FOE_NAME_Y 4.0f/' $P $PV
-plant foe-grid-y                 's/^#define FOE_GRID_Y 16.0f/#define FOE_GRID_Y 17.0f/' $P $PV
-plant foe-row-h                  's/^#define FOE_ROW_H 18.0f/#define FOE_ROW_H 17.0f/' $P $PV
-plant foe-cell-y                 's/^#define FOE_CELL_Y 5.0f/#define FOE_CELL_Y 6.0f/' $P $PV
-plant fit-step-small             's/^#define FIT_STEP 6/#define FIT_STEP 4/' $P $PV
-plant fit-step-big               's/^#define FIT_STEP 6/#define FIT_STEP 9/' $P $PV
-plant fit-floor-low              's/^#define FIT_MIN_PX 36/#define FIT_MIN_PX 30/' $P $PV
-plant fit-floor-high             's/^#define FIT_MIN_PX 36/#define FIT_MIN_PX 42/' $P $PV
-plant fit-floor-off-by-one       's/  while (o.font_px - FIT_STEP >= FIT_MIN_PX \&\&/  while (o.font_px - FIT_STEP > FIT_MIN_PX \&\&/' $P $PV
-plant fit-equal-shrinks          's/text_width(st, s, \&o) > max_w) o.font_px -= FIT_STEP;/text_width(st, s, \&o) >= max_w) o.font_px -= FIT_STEP;/' $P $PV
-plant fit-never                  's/text_width(st, s, \&o) > max_w) o.font_px -= FIT_STEP;/text_width(st, s, \&o) > 100000.0f) o.font_px -= FIT_STEP;/' $P $PV
-plant fit-ignores-font           's/^  o.font_px = font_px;/  o.font_px = 48;/' $P $PV
-plant fit-ignores-origin         's/^  o.origin_x = origin_x;/  o.origin_x = 0;/' $P $PV
-plant foes-not-drawn             's/^  draw_foes();/  ;/' $P $PV
+plant win-x                      's|^#define WIN_X 6.0f|#define WIN_X 7.0f|' $P $PV
+plant win-y                      's|^#define WIN_Y 40.0f|#define WIN_Y 41.0f|' $P $PV
+plant win-w                      's|^#define WIN_W 308.0f|#define WIN_W 306.0f|' $P $PV
+plant win-bottom-low             's|^#define WIN_BOTTOM 188.0f|#define WIN_BOTTOM 176.0f|' $P $PV
+plant win-bottom-high            's|^#define WIN_BOTTOM 188.0f|#define WIN_BOTTOM 200.0f|' $P $PV
+plant head-h                     's|^#define HEAD_H 16.0f|#define HEAD_H 15.0f|' $P $PV
+plant col-y                      's|^#define COL_Y 19.0f|#define COL_Y 18.0f|' $P $PV
+plant line-y                     's|^#define LINE_Y 33.0f|#define LINE_Y 32.0f|' $P $PV
+plant line-h-more                's|^#define LINE_H 12.0f|#define LINE_H 13.0f|' $P $PV
+plant line-h-less                's|^#define LINE_H 12.0f|#define LINE_H 11.0f|' $P $PV
+plant arena-pad                  's|^#define ARENA_PAD 4.0f|#define ARENA_PAD 5.0f|' $P $PV
+plant pad                        's|^#define PAD 10.0f|#define PAD 12.0f|' $P $PV
+plant head-px                    's|^#define HEAD_PX 84|#define HEAD_PX 78|' $P $PV
+plant text-px                    's|^#define TEXT_PX 72|#define TEXT_PX 66|' $P $PV
+plant foe-gap-y                  's|^#define FOE_GAP_Y 3.0f|#define FOE_GAP_Y 4.0f|' $P $PV
+plant foe-gap                    's|^#define FOE_GAP 4.0f|#define FOE_GAP 3.0f|' $P $PV
+plant foe-name-y                 's|^#define FOE_NAME_Y 3.0f|#define FOE_NAME_Y 4.0f|' $P $PV
+plant foe-row-y                  's|^#define FOE_ROW_Y 17.0f|#define FOE_ROW_Y 18.0f|' $P $PV
+plant foe-row-h                  's|^#define FOE_ROW_H 12.0f|#define FOE_ROW_H 11.0f|' $P $PV
+plant foe-pad                    's|^#define FOE_PAD 4.0f|#define FOE_PAD 3.0f|' $P $PV
+plant foe-h-one-rows             's|^#define FOE_H_ONE (FOE_ROW_Y + 2 \* FOE_ROW_H + FOE_PAD)|#define FOE_H_ONE (FOE_ROW_Y + 3 * FOE_ROW_H + FOE_PAD)|' $P $PV
+plant foe-h-two-rows             's|^#define FOE_H_TWO (FOE_ROW_Y + 4 \* FOE_ROW_H + FOE_PAD)|#define FOE_H_TWO (FOE_ROW_Y + 3 * FOE_ROW_H + FOE_PAD)|' $P $PV
+plant fit-step-small             's|^#define FIT_STEP 6|#define FIT_STEP 4|' $P $PV
+plant fit-step-big               's|^#define FIT_STEP 6|#define FIT_STEP 9|' $P $PV
+plant fit-floor-low              's|^#define FIT_MIN_PX 48|#define FIT_MIN_PX 42|' $P $PV
+plant fit-floor-high             's|^#define FIT_MIN_PX 48|#define FIT_MIN_PX 54|' $P $PV
+plant fit-floor-off-by-one       's|  while (o.font_px - FIT_STEP >= FIT_MIN_PX \&\&|  while (o.font_px - FIT_STEP > FIT_MIN_PX \&\&|' $P $PV
+plant fit-equal-shrinks          's|text_width(st, s, \&o) > max_w) o.font_px -= FIT_STEP;|text_width(st, s, \&o) >= max_w) o.font_px -= FIT_STEP;|' $P $PV
+plant fit-never                  's|text_width(st, s, \&o) > max_w) o.font_px -= FIT_STEP;|text_width(st, s, \&o) > 100000.0f) o.font_px -= FIT_STEP;|' $P $PV
+plant fit-ignores-font           's|^  o.font_px = font_px;|  o.font_px = 72;|' $P $PV
+plant fit-ignores-origin         's|^  o.origin_x = origin_x;|  o.origin_x = 0;|' $P $PV
+plant layout-no-foes-counted     's|  for (int i = 0; i < FP_FOES; i++) l->n_foes += st->foes\[i\].present;|  for (int i = 1; i < FP_FOES; i++) l->n_foes += st->foes[i].present;|' $P $PV
+plant layout-foe-h-swapped       's|  l->foe_h = l->n_foes == 0 ? 0 : l->n_foes == 1 ? FOE_H_ONE : FOE_H_TWO;|  l->foe_h = l->n_foes == 0 ? 0 : l->n_foes == 1 ? FOE_H_TWO : FOE_H_ONE;|' $P $PV
+plant layout-no-foe-room         's|  const float room = WIN_BOTTOM - WIN_Y - (l->foe_h > 0 ? FOE_GAP_Y + l->foe_h : 0) - LINE_Y - ARENA_PAD;|  const float room = WIN_BOTTOM - WIN_Y - LINE_Y - ARENA_PAD;|' $P $PV
+plant layout-room-ignores-line-y 's|  const float room = WIN_BOTTOM - WIN_Y - (l->foe_h > 0 ? FOE_GAP_Y + l->foe_h : 0) - LINE_Y - ARENA_PAD;|  const float room = WIN_BOTTOM - WIN_Y - (l->foe_h > 0 ? FOE_GAP_Y + l->foe_h : 0) - ARENA_PAD;|' $P $PV
+plant layout-cap-rounds-up       's|  const int cap = (int)(room / LINE_H);|  const int cap = (int)(room / LINE_H + 0.99f);|' $P $PV
+plant layout-most-from-zero      's|  int most = 1;|  int most = 0;|' $P $PV
+plant layout-rows-uncapped       's|  l->rows = most < cap ? most : cap;|  l->rows = most;|' $P $PV
+plant layout-rows-always-cap     's|  l->rows = most < cap ? most : cap;|  l->rows = cap;|' $P $PV
+plant layout-arena-h             's|  l->arena_h = LINE_Y + LINE_H \* (float)l->rows + ARENA_PAD;|  l->arena_h = LINE_Y + LINE_H * (float)(l->rows + 1) + ARENA_PAD;|' $P $PV
+plant layout-foe-y               's|  l->foe_y = WIN_Y + l->arena_h + FOE_GAP_Y;|  l->foe_y = WIN_Y + l->arena_h;|' $P $PV
+plant window-body-variant        's|  ui_window(WIN_X, WIN_Y, WIN_W, l.arena_h, WIN_THIN);|  ui_window(WIN_X, WIN_Y, WIN_W, l.arena_h, WIN_NORMAL);|' $P $PV
+plant window-body-height         's|  ui_window(WIN_X, WIN_Y, WIN_W, l.arena_h, WIN_THIN);|  ui_window(WIN_X, WIN_Y, WIN_W, l.arena_h + 1, WIN_THIN);|' $P $PV
+plant window-header-variant      's|WIN_W / 2, HEAD_H, WIN_XTHIN);|WIN_W / 2, HEAD_H, WIN_THIN);|' $P $PV
+plant window-header-x            's|  ui_window(WIN_X + WIN_W / 4, WIN_Y, WIN_W / 2, HEAD_H, WIN_XTHIN);|  ui_window(WIN_X + WIN_W / 3, WIN_Y, WIN_W / 2, HEAD_H, WIN_XTHIN);|' $P $PV
+plant window-header-w            's|  ui_window(WIN_X + WIN_W / 4, WIN_Y, WIN_W / 2, HEAD_H, WIN_XTHIN);|  ui_window(WIN_X + WIN_W / 4, WIN_Y, WIN_W / 3, HEAD_H, WIN_XTHIN);|' $P $PV
+plant header-key                 's|"arenaFlyout:activeBattleEffects"|"arenaFlyout:field"|' $P $PV
+plant header-origin              's|  c.origin_x = 0.5f;|  c.origin_x = 0.0f;|' $P $PV
+plant header-font                's|  c.font_px = HEAD_PX;|  c.font_px = TEXT_PX;|' $P $PV
+plant header-y                   's|WIN_Y + 1, t, \&c);|WIN_Y + 2, t, \&c);|' $P $PV
+plant header-style               's|  text_draw(TS_BATTLE_INFO, WIN_X + WIN_W / 2, WIN_Y + 1, t, \&c);|  text_draw(TS_MESSAGE, WIN_X + WIN_W / 2, WIN_Y + 1, t, \&c);|' $P $PV
+plant heading-font               's|  h.font_px = TEXT_PX;|  h.font_px = HEAD_PX;|' $P $PV
+plant heading-player-colour      's|TS_SUMMARY_BLUE|TS_SUMMARY_RED|' $P $PV
+plant heading-field-colour       's|TS_SUMMARY_GREEN|TS_SUMMARY_BLUE|' $P $PV
+plant heading-enemy-colour       's|TS_SUMMARY_RED|TS_SUMMARY_GREEN|' $P $PV
+plant heading-field-origin       's|^  h.origin_x = 0.5f;|  h.origin_x = 0.0f;|' $P $PV
+plant heading-enemy-origin       's|^  h.origin_x = 1.0f;|  h.origin_x = 0.5f;|' $P $PV
+plant heading-player-key         's|"arenaFlyout:player"|"arenaFlyout:enemy"|' $P $PV
+plant heading-player-x           's|text_draw(TS_SUMMARY_BLUE, WIN_X + PAD, WIN_Y + COL_Y, t, \&h);|text_draw(TS_SUMMARY_BLUE, WIN_X + PAD + 1, WIN_Y + COL_Y, t, \&h);|' $P $PV
+plant heading-enemy-x            's|WIN_X + WIN_W - PAD, WIN_Y + COL_Y, t, \&h);|WIN_X + WIN_W - PAD - 1, WIN_Y + COL_Y, t, \&h);|' $P $PV
+plant heading-field-x            's|  text_draw(TS_SUMMARY_GREEN, WIN_X + WIN_W / 2, WIN_Y + COL_Y, t, \&h);|  text_draw(TS_SUMMARY_GREEN, WIN_X + WIN_W / 2 + 1, WIN_Y + COL_Y, t, \&h);|' $P $PV
+plant heading-field-y            's|  text_draw(TS_SUMMARY_GREEN, WIN_X + WIN_W / 2, WIN_Y + COL_Y, t, \&h);|  text_draw(TS_SUMMARY_GREEN, WIN_X + WIN_W / 2, WIN_Y + COL_Y + 1, t, \&h);|' $P $PV
+plant more-font                  's|^    o.font_px = TEXT_PX;|    o.font_px = HEAD_PX;|' $P $PV
+plant line-origins               's|    o.origin_x = col == FP_COL_PLAYER ? 0.0f : col == FP_COL_FIELD ? 0.5f : 1.0f;|    o.origin_x = col == FP_COL_PLAYER ? 0.0f : col == FP_COL_FIELD ? 1.0f : 0.5f;|' $P $PV
+plant line-x-field               's|col == FP_COL_FIELD ? WIN_X + WIN_W / 2 : WIN_X + WIN_W - PAD;|col == FP_COL_FIELD ? WIN_X + WIN_W / 2 + 2 : WIN_X + WIN_W - PAD;|' $P $PV
+plant line-x-enemy               's|col == FP_COL_FIELD ? WIN_X + WIN_W / 2 : WIN_X + WIN_W - PAD;|col == FP_COL_FIELD ? WIN_X + WIN_W / 2 : WIN_X + WIN_W - PAD - 2;|' $P $PV
+plant line-x-player              's|const float x = col == FP_COL_PLAYER ? WIN_X + PAD :|const float x = col == FP_COL_PLAYER ? WIN_X + PAD + 2 :|' $P $PV
+plant line-width                 's|  const float w = (WIN_W - 2 \* PAD) / FP_COLS; |  const float w = WIN_W / FP_COLS; |' $P $PV
+plant line-style                 's|    for (int i = 0; i < shown; i++) draw_fit(TS_BATTLE_INFO,|    for (int i = 0; i < shown; i++) draw_fit(TS_MESSAGE,|' $P $PV
+plant line-font                  's|v.line\[col\]\[i\], TEXT_PX, o.origin_x, w);|v.line[col][i], HEAD_PX, o.origin_x, w);|' $P $PV
+plant line-origin-ignored        's|v.line\[col\]\[i\], TEXT_PX, o.origin_x, w);|v.line[col][i], TEXT_PX, 0.0f, w);|' $P $PV
+plant line-row-y                 's|WIN_Y + LINE_Y + i \* LINE_H, v.line|WIN_Y + LINE_Y + i * (LINE_H + 1), v.line|' $P $PV
+plant line-rows-from-one         's|    for (int i = 0; i < shown; i++) draw_fit|    for (int i = 1; i < shown; i++) draw_fit|' $P $PV
+plant shown-all-fit-exactly      's|    const int shown = v.n\[col\] > l.rows ? l.rows - 1 : v.n\[col\];|    const int shown = v.n[col] >= l.rows ? l.rows - 1 : v.n[col];|' $P $PV
+plant shown-no-room-for-more     's|    const int shown = v.n\[col\] > l.rows ? l.rows - 1 : v.n\[col\];|    const int shown = v.n[col] > l.rows ? l.rows : v.n[col];|' $P $PV
+plant shown-two-rows-for-more    's|    const int shown = v.n\[col\] > l.rows ? l.rows - 1 : v.n\[col\];|    const int shown = v.n[col] > l.rows ? l.rows - 2 : v.n[col];|' $P $PV
+plant shown-more-never           's|    const int shown = v.n\[col\] > l.rows ? l.rows - 1 : v.n\[col\];|    const int shown = v.n[col];|' $P $PV
+plant more-count                 's|snprintf(t, sizeof t, "+%d", v.n\[col\] - shown);|snprintf(t, sizeof t, "+%d", v.n[col] - shown - 1);|' $P $PV
+plant more-sign                  's|snprintf(t, sizeof t, "+%d", v.n\[col\] - shown);|snprintf(t, sizeof t, "-%d", v.n[col] - shown);|' $P $PV
+plant more-y                     's|WIN_Y + LINE_Y + (float)shown \* LINE_H, t, \&o);|WIN_Y + LINE_Y + (float)(shown + 1) * LINE_H, t, \&o);|' $P $PV
+plant more-style                 's|      text_draw(TS_BATTLE_INFO, x, WIN_Y + LINE_Y + (float)shown|      text_draw(TS_MESSAGE, x, WIN_Y + LINE_Y + (float)shown|' $P $PV
+plant more-only-when-cut         's|    if (shown < v.n\[col\]) {|    if (shown <= v.n[col]) {|' $P $PV
+plant foes-none-first            's|    if (st->foes\[i\].present) shown\[n++\] = i;|    if (!st->foes[i].present) shown[n++] = i;|' $P $PV
+plant foes-width-one             's|  const float w = n == 1 ? WIN_W : (WIN_W - FOE_GAP) / 2;|  const float w = n == 1 ? WIN_W / 2 : (WIN_W - FOE_GAP) / 2;|' $P $PV
+plant foes-width-two             's|  const float w = n == 1 ? WIN_W : (WIN_W - FOE_GAP) / 2;|  const float w = n == 1 ? WIN_W : WIN_W / 2;|' $P $PV
+plant foes-x-step                's|    const float x = WIN_X + k \* (w + FOE_GAP);|    const float x = WIN_X + k * w;|' $P $PV
+plant foes-window-variant        's|    ui_window(x, l->foe_y, w, l->foe_h, WIN_THIN);|    ui_window(x, l->foe_y, w, l->foe_h, WIN_NORMAL);|' $P $PV
+plant foes-window-height         's|    ui_window(x, l->foe_y, w, l->foe_h, WIN_THIN);|    ui_window(x, l->foe_y, w, l->foe_h - 1, WIN_THIN);|' $P $PV
+plant foes-name-style            's|    draw_fit(TS_BATTLE_INFO, x + w / 2, l->foe_y + FOE_NAME_Y, foe->name, HEAD_PX, 0.5f, w - 2 \* PAD);|    draw_fit(TS_MESSAGE, x + w / 2, l->foe_y + FOE_NAME_Y, foe->name, HEAD_PX, 0.5f, w - 2 * PAD);|' $P $PV
+plant foes-name-font             's|foe->name, HEAD_PX, 0.5f, w - 2 \* PAD);|foe->name, TEXT_PX, 0.5f, w - 2 * PAD);|' $P $PV
+plant foes-name-origin           's|foe->name, HEAD_PX, 0.5f, w - 2 \* PAD);|foe->name, HEAD_PX, 0.0f, w - 2 * PAD);|' $P $PV
+plant foes-name-pad              's|foe->name, HEAD_PX, 0.5f, w - 2 \* PAD);|foe->name, HEAD_PX, 0.5f, w - PAD);|' $P $PV
+plant foes-name-unfitted         's|foe->name, HEAD_PX, 0.5f, w - 2 \* PAD);|foe->name, HEAD_PX, 0.5f, 100000.0f);|' $P $PV
+plant foes-name-centre           's|draw_fit(TS_BATTLE_INFO, x + w / 2, l->foe_y + FOE_NAME_Y|draw_fit(TS_BATTLE_INFO, x + w / 3, l->foe_y + FOE_NAME_Y|' $P $PV
+plant foes-single-mode           's|      if (n == 1)   /\* upstream|      if (n >= 1)   /* upstream|' $P $PV
+plant foes-cell-font             's|l->foe_y + FOE_ROW_Y + FOE_ROW_H \* (float)(c / 2), cells\[c\], TEXT_PX, 0.5f, w / 2 - 4);|l->foe_y + FOE_ROW_Y + FOE_ROW_H * (float)(c / 2), cells[c], HEAD_PX, 0.5f, w / 2 - 4);|' $P $PV
+plant foes-cell-origin           's|cells\[c\], TEXT_PX, 0.5f, w / 2 - 4);|cells[c], TEXT_PX, 0.0f, w / 2 - 4);|' $P $PV
+plant foes-cell-width            's|cells\[c\], TEXT_PX, 0.5f, w / 2 - 4);|cells[c], TEXT_PX, 0.5f, w);|' $P $PV
+plant foes-cell-pad              's|cells\[c\], TEXT_PX, 0.5f, w / 2 - 4);|cells[c], TEXT_PX, 0.5f, w / 2 - 3);|' $P $PV
+plant foes-cell-column           's|x + w / 4 + (w / 2) \* (float)(c % 2)|x + w / 4 + (w / 2) * (float)(c / 2)|' $P $PV
+plant foes-cell-column-origin    's|x + w / 4 + (w / 2) \* (float)(c % 2)|x + (w / 2) * (float)(c % 2)|' $P $PV
+plant foes-cell-row              's|FOE_ROW_H \* (float)(c / 2), cells|FOE_ROW_H * (float)(c % 2), cells|' $P $PV
+plant foes-cell-style            's|        draw_fit(TS_BATTLE_INFO, x + w / 4|        draw_fit(TS_MESSAGE, x + w / 4|' $P $PV
+plant foes-list-style            's|        draw_fit(TS_BATTLE_INFO, x + FOE_PAD \* 2|        draw_fit(TS_MESSAGE, x + FOE_PAD * 2|' $P $PV
+plant foes-list-x                's|draw_fit(TS_BATTLE_INFO, x + FOE_PAD \* 2,|draw_fit(TS_BATTLE_INFO, x + FOE_PAD,|' $P $PV
+plant foes-list-row              's|l->foe_y + FOE_ROW_Y + FOE_ROW_H \* (float)c, cells\[c\]|l->foe_y + FOE_ROW_Y + FOE_ROW_H * (float)(c / 2), cells[c]|' $P $PV
+plant foes-list-font             's|cells\[c\], TEXT_PX, 0.0f, w - 4 \* FOE_PAD);|cells[c], HEAD_PX, 0.0f, w - 4 * FOE_PAD);|' $P $PV
+plant foes-list-origin           's|cells\[c\], TEXT_PX, 0.0f, w - 4 \* FOE_PAD);|cells[c], TEXT_PX, 0.5f, w - 4 * FOE_PAD);|' $P $PV
+plant foes-list-width            's|cells\[c\], TEXT_PX, 0.0f, w - 4 \* FOE_PAD);|cells[c], TEXT_PX, 0.0f, w - 2 * FOE_PAD);|' $P $PV
+plant foes-not-drawn             's|^  draw_foes(\&l);|  ;|' $P $PV
 S=field_panel_state.c; SV=FPN_STATE
 plant state-null-battle          '/memset(out, 0, sizeof \*out);/{n;s/  if (!bt) return;/  ;/}' $S $SV
 plant state-weather              's/  out->weather = bt->weather;/  out->weather = bt->terrain;/' $S $SV
@@ -198,9 +232,9 @@ plant tod-x-left-edge            's/^  tod_draw(WIN_X + WIN_W \* 3 \/ 4, /  tod_
 plant tod-y-top                  's/^  tod_draw(WIN_X + WIN_W \* 3 \/ 4, WIN_Y + HEAD_H \/ 2);/  tod_draw(WIN_X + WIN_W * 3 \/ 4, WIN_Y);/' $P $PV
 plant tod-y-bottom               's/^  tod_draw(WIN_X + WIN_W \* 3 \/ 4, WIN_Y + HEAD_H \/ 2);/  tod_draw(WIN_X + WIN_W * 3 \/ 4, WIN_Y + HEAD_H);/' $P $PV
 plant tod-before-the-windows     '/^  tod_draw(WIN_X + WIN_W \* 3 \/ 4, WIN_Y + HEAD_H \/ 2);/d
-/^  ui_window(WIN_X, WIN_Y, WIN_W, WIN_H, WIN_THIN);/i\  tod_draw(WIN_X + WIN_W * 3 / 4, WIN_Y + HEAD_H / 2);' $P $PV
+/^  ui_window(WIN_X, WIN_Y, WIN_W, l.arena_h, WIN_THIN);/i\  tod_draw(WIN_X + WIN_W * 3 / 4, WIN_Y + HEAD_H / 2);' $P $PV
 plant tod-after-the-headings     '/^  tod_draw(WIN_X + WIN_W \* 3 \/ 4, WIN_Y + HEAD_H \/ 2);/d
-/^  text_draw(TS_SUMMARY_BLUE, WIN_X + PAD, COL_Y, t, &h);/a\  tod_draw(WIN_X + WIN_W * 3 / 4, WIN_Y + HEAD_H / 2);' $P $PV
+/^  text_draw(TS_SUMMARY_BLUE, WIN_X + PAD, WIN_Y + COL_Y, t, &h);/a\  tod_draw(WIN_X + WIN_W * 3 / 4, WIN_Y + HEAD_H / 2);' $P $PV
 plant tod-twice                  's/^  tod_draw(WIN_X + WIN_W \* 3 \/ 4, WIN_Y + HEAD_H \/ 2);/  tod_draw(WIN_X + WIN_W * 3 \/ 4, WIN_Y + HEAD_H \/ 2); tod_draw(WIN_X + WIN_W * 3 \/ 4, WIN_Y + HEAD_H \/ 2);/' $P $PV
 echo "$total planted, $fails not caught"
 [ "$fails" = 0 ]
