@@ -541,6 +541,9 @@ int be_convert_events(const pr_battle* bt, const pr_event* events, int n_events,
         /* (a turn can send out two Pokemon on one side: a switch and then a drag-out; each keeps its own data) */
         bv_mon* sm = &sent[n_sent++ % SENT_MAX];
         const pr_pokemon* p = be_switched_in(party, n_party, bt->field[b], &ev->field[b]);
+        /* the enemy of the wave that ended in these events is gone from bt and the run (the next wave's has taken its place): by its id */
+        if (!p && side && ev->field[b].pokemon_id_known && view->earlier_enemy_party)
+          p = be_switched_in(view->earlier_enemy_party, view->n_earlier_enemy_party, NULL, &ev->field[b]);
         view->sent[view_slot(b)] = p;
         if (p) {
           be_mon(bt, p, &(*sm));
