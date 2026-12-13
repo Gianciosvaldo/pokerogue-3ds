@@ -134,7 +134,7 @@ static void test_table(void)
     }
     CHECK_EQ(pool, 71u);       /* the Pillar Men are not in a biome pool */
     CHECK_EQ(passive, 4u);     /* Pucci, DIO, Kars and DIO Over Heaven */
-    CHECK_EQ(members, 355u);   /* Koichi lost Arcanine (lorenzo 2026-11-22); Tooru's six; Okuyasu's six; the fifth batch's 31 (4+4+4+5+4+5+5); Howler's five; Cioccolata & Secco's six; Oingo & Boingo's six; DIO Over Heaven's six; Blackmore's four; Tarkus & Bruford's four; Akira's five; Zeppeli's five; Ringo's five, Johngalli A.'s four, Lisa Lisa's five, Pet Shop's three; Vanilla Ice's Gengar, Kakyoin's Cherubi and Shigechi's Exeggcute (lorenzo 2026-12-06); the eighth batch's 37 (4+5+4+4+4+4+4+4+4); the ninth's 29 (5+4+4+4+4+4+4) */
+    CHECK_EQ(members, 354u);   /* Koichi lost Arcanine (lorenzo 2026-11-22); Tooru's six; Okuyasu's six; the fifth batch's 31 (4+4+4+5+4+5+5); Howler's five; Cioccolata & Secco's six; Oingo & Boingo's six; DIO Over Heaven's six; Blackmore's four; Tarkus & Bruford's four; Akira's five; Zeppeli's five; Ringo's five, Johngalli A.'s four, Lisa Lisa's five, Pet Shop's three; Vanilla Ice's Gengar, Kakyoin's Cherubi and Shigechi's Exeggcute (lorenzo 2026-12-06); the eighth batch's 36 (3+5+4+4+4+4+4+4+4: Tamaki Damo lost Malamar, lorenzo 2026-12-13); the ninth's 29 (5+4+4+4+4+4+4) */
     CHECK_EQ(more, 1u);        /* Ghiaccio's Snowy Forest */
     CHECK_EQ(doubles, 5u);     /* Prosciutto & Pesci, Cioccolata & Secco, Oingo & Boingo, Tarkus & Bruford, Steven & Lucy */
     CHECK_EQ(weather, 2u);     /* Howler's fog, Blackmore's rain */
@@ -228,7 +228,7 @@ static void test_table(void)
     {   /* the eighth batch (lorenzo 2026-12-06): no natures, shields or passives; Steven & Lucy a double; his shiny tiers kept (Cofagrigus 3, Tangela 2,
          * the rest 1), Mega and G-Max forms as forms */
         static const struct { const char *id; int index, biome, doubles, n, sp[5], form[5], slot[5], shiny[5], variant[5]; } W[9] = {
-            {"tamakidamo", 59, 1, 0, 4, {563, 73, 2089, 687}, {0, 0, 0, 0}, {0, 1, 0, 0}, {1, 1, 0, 0}, {2, 0, 0, 0}},
+            {"tamakidamo", 59, 1, 0, 3, {563, 73, 2089}, {0, 0, 0}, {0, 1, 0}, {1, 1, 0}, {2, 0, 0}},   /* Malamar removed (lorenzo 2026-12-13) */
             {"dragona", 60, 40, 0, 5, {870, 428, 419, 741, 254}, {0, 1, 0, 3, 1}, {2, 0, 2, 0, 0}, {0, 0, 0, 0, 0}, {0, 0, 0, 0, 0}},
             {"joshu", 61, 26, 0, 4, {601, 34, 860, 809}, {0, 0, 0, 1}, {2, 2, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
             {"norisuke", 62, 16, 0, 4, {763, 869, 842, 718}, {0, 0, 1, 2}, {1, 2, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
@@ -251,6 +251,8 @@ static void test_table(void)
         }
         CHECK(!strcmp(cc_jojo_chars[65].name, "Steven & Lucy Steel") && !strcmp(cc_jojo_chars[67].name, "Old Joseph Joestar"));
         CHECK(!strcmp(cc_jojo_chars[67].line, "This is the third time I've been in a plane crash! Am I cursed?"));
+        for (unsigned m = 0; m < cc_jojo_chars[59].n_members; m++) CHECK(cc_jojo_chars[59].member[m].species != 687);   /* Tamaki Damo has no Malamar (lorenzo 2026-12-13) */
+        CHECK(cc_jojo_chars[65].member[0].species == 385 && cc_jojo_chars[65].member[0].n_items == 1 && !strcmp(cc_jojo_chars[65].member[0].items[0].key, "KINGS_ROCK"));   /* Lucy's Jirachi: King's Rock only, no Multi Lens (lorenzo 2026-12-13) */
         CHECK(!strcmp(cc_jojo_chars[65].member[3].items[1].key, "BASE_STAT_BOOSTER") && cc_jojo_chars[65].member[3].items[1].arg == 2 && cc_jojo_chars[65].member[3].items[1].stack == 3);   /* Iron x3 */
         CHECK(cc_jojo_chars[66].member[3].n_items == 3 && cc_jojo_chars[66].member[3].items[2].arg == 2);   /* Mega Gengar: Spell Tag, Poison Barb, Enigma Berry (Gengarite is the form) */
         /* lorenzo's changes to the earlier ones (2026-12-06) */
