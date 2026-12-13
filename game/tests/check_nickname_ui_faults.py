@@ -25,7 +25,8 @@ LIBS = ['game-core/build/libgc.a', 'game-core/build/reward-core/libreward.a', 'g
         'game-core/build/run-core/librun.a', 'game-core/build/run-core/battle-core/libprcore.a']
 
 PARTY = ['game/tests/party_item_test.c', 'game/tests/party_fake.c', 'game/menus/item_ui.c', 'game/menus/party.c', 'game/menus/menus_names.c',
-         'game/menus/move_names.c', 'game/menus/menus_data.c', 'game/gen/gm_item_ui.c', 'game/source/party_screen.c']
+         'game/menus/move_names.c', 'game/menus/menus_data.c', 'game/gen/gm_item_ui.c', 'game/source/party_screen.c', 'game/source/summary_starter.c',
+         'game/source/starter_colors.c']
 FUSED = ['game/tests/fused_name_test.c', 'game/tests/battle_setup.c', 'game/source/battle_events.c']
 ENTRY = ['game/tests/name_entry_test.c', 'game/source/name_entry.c']
 STARTER = ['game/tests/starter_ui_test.c', 'game/menus/starter.c', 'game/menus/starter_model.c', 'game/menus/menus_data.c', 'game/menus/menus_names.c',

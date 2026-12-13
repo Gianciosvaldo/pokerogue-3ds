@@ -13,6 +13,7 @@
 #include "name_entry.h"
 #include "pr_data.h"
 #include "pr_enums.h"
+#include "summary_starter.h"
 #include "ui.h"
 
 static const gc_run* g_run;
@@ -269,6 +270,7 @@ static void on_summary(void* ctx, int slot) {
   a.from_party = true;
   a.new_move_type = -1;
   a.trainer_id = g_run ? g_trainer_id : NULL;
+  summary_fill_starters(S.party, S.n, g_run ? g_run->sys : NULL);   /* the candy row */
   static const summary_events ev = {sum_close, sum_swap, NULL, NULL, sum_item_info};
   summary_open(&a, &ev);
 }
@@ -830,6 +832,7 @@ void ps_learn_move(const pr_battle* bt, int party_slot, int move, int trainer_id
   L.h = *host;
   for (int i = 0; i < bt->n_party[0] && i < PR_MAX_PARTY; i++) ps_menu_mon(bt, bt->party[0][i], &L.party[i]);
   L.n = bt->n_party[0];
+  summary_fill_starters(L.party, L.n, g_run ? g_run->sys : NULL);   /* the candy row of the Summary the dialog opens */
   snprintf(L.name, sizeof L.name, "%s", L.party[party_slot].name);
   snprintf(L.trainer_id, sizeof L.trainer_id, "%d", trainer_id); /* gameData.trainerId.toString(): not padded */
   learn_move_args a;

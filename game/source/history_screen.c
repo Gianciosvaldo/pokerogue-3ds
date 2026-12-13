@@ -13,6 +13,8 @@
 #include "run_summary.h"
 #include "run_text.h"
 #include "screen_clip.h"
+#include "summary_starter.h"
+#include "system_data.h"
 #include "ui.h"
 #include "ui_text.h"
 #include "ui_widgets.h"
@@ -466,6 +468,7 @@ static void to_menu_mon(const rh_mon* m, menu_mon* o) {
 
 static void open_summary(const rh_entry* e) {
   for (int i = 0; i < e->n_party; i++) to_menu_mon(&e->party[i], &H.sum[i]);
+  summary_fill_starters(H.sum, e->n_party, sysd_get());   /* the candy row: upstream reads the starter data as it is now, whatever run the Pokemon was in */
   summary_args a;
   memset(&a, 0, sizeof a);
   a.mode = SUMMARY_DEFAULT;

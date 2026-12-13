@@ -2,6 +2,7 @@
  * The caller closes the party and restores its shop just as run_screen.c does. */
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "gc/run.h"
 #include "gc/reward.h"
@@ -31,7 +32,8 @@ void bv_set_info(const char* name, const char* desc) { (void)name; (void)desc; }
 static bv_mon view_mon[4];
 bv_mon* bv_mon_of(int battler) { return &view_mon[battler]; }
 static menu_mon summary_mon;static int summary_calls;
-void summary_open(const summary_args* a, const summary_events* e) { (void)e;summary_mon=a->party[a->index];summary_calls++; }
+static menu_mon summary_all[PR_MAX_PARTY];static int summary_n;   /* the whole party the Summary was given: it pages through all of it */
+void summary_open(const summary_args* a, const summary_events* e) { (void)e;summary_mon=a->party[a->index];summary_calls++;summary_n=a->n;for(int i=0;i<a->n&&i<PR_MAX_PARTY;i++)summary_all[i]=a->party[i]; }
 void summary_close(void) {}
 bool summary_active(void) { return false; }
 bool summary_input(mui_button b) { (void)b; return false; }
@@ -39,7 +41,19 @@ bool summary_touch(float x, float y) { (void)x; (void)y; return false; }
 static float summary_ms;
 void summary_update(float dt) { summary_ms=dt; }
 void summary_draw(void) {}
-void learn_move_start(const learn_move_args* a, const learn_move_host* h) { (void)a; (void)h; assert(0); }
+/* the learn-move dialog opens the Summary itself: here it only records the Pokemon it was given (ps_learn_move) */
+static menu_mon learn_mon, learn_all[PR_MAX_PARTY];
+static int learn_calls, learn_n;
+void learn_move_start(const learn_move_args* a, const learn_move_host* h) { (void)h; learn_mon = a->party[a->index]; learn_n = a->n; learn_calls++; for (int i = 0; i < a->n && i < PR_MAX_PARTY; i++) learn_all[i] = a->party[i]; }
+/* data.pak's colour file (starter_colors.c reads it for the candy row): Charmander's candy only */
+void* pak_read(const char* key, size_t* len) {
+  static const char file[] = "{\"4\":[\"f8a038\",\"f8f8a0\"]}";
+  if (strcmp(key, "starter-colors.json")) return NULL;
+  *len = sizeof file - 1;
+  void* p = malloc(*len);
+  memcpy(p, file, *len);
+  return p;
+}
 /* the text entry is a screen of its own (name_entry.c, tested by name_entry_test): here it only records how it was opened, and the test ends it */
 static name_entry_args ne;
 static char ne_initial[256]; /* the real screen copies the initial text when it opens (name_entry.c load_initial): the caller's buffer is gone after */
@@ -231,6 +245,14 @@ static void open_fusion(void) {
 }
 static void fusion_cases(void) {
   memset(&run, 0, sizeof run);
+  /* the run's system data: Charmander's line (Charizard is in the party) has 37 candy and friendship 10 of its cap, Magikarp's something else */
+  static gc_system* sysdata;
+  if (!sysdata) sysdata = calloc(1, sizeof *sysdata);
+  assert(sysdata);
+  sysdata->starters[4] = (gc_starter_entry){.candy_count = 37, .friendship = 10};
+  sysdata->starters[6] = (gc_starter_entry){.candy_count = 600, .friendship = 60};
+  sysdata->starters[129] = (gc_starter_entry){.candy_count = 8, .friendship = 3};
+  run.sys = sysdata;
   run.n_party = 3;
   for (int i = 0; i < 3; i++) {
     pr_pokemon* p = &run.party[i].b;
@@ -313,6 +335,12 @@ static void fusion_cases(void) {
   input(BTN_DOWN); input(BTN_ACTION);                      /* Summary */
   assert(summary_mon.fusion && summary_mon.fusion_species == SPECIES_ID_BULBASAUR && summary_mon.fusion_form == 1);
   assert(summary_mon.fusion_shiny && summary_mon.fusion_variant == 2);
+  /* the candy row: the root species' (Charizard's is Charmander's), the run's system data, the colour file's tints */
+  assert(summary_mon.candy_count == 37 && summary_mon.starter_friendship == 10 && summary_mon.friendship_cap == 75);
+  assert(summary_mon.candy_colors[0] == 0xf8a038 && summary_mon.candy_colors[1] == 0xf8f8a0);
+  /* every member it can page to has its own: the last of the three is the Magikarp (cost 4: a cap of 100; the colour file does not list it: white) */
+  assert(summary_n == 3 && summary_all[0].candy_count == 37 && summary_all[1].candy_count == 37 && summary_all[2].species == SPECIES_ID_MAGIKARP);
+  assert(summary_all[2].candy_count == 8 && summary_all[2].starter_friendship == 3 && summary_all[2].friendship_cap == 100 && summary_all[2].candy_colors[0] == 0xFFFFFF);
   ps_close();
   /* the battle's party screen shows it too */
   run.bt.n_party[0] = 3;
@@ -322,7 +350,45 @@ static void fusion_cases(void) {
   input(BTN_ACTION); input(BTN_ACTION);                    /* party[0]'s summary */
   assert(summary_mon.fusion && summary_mon.fusion_species == SPECIES_ID_BULBASAUR && summary_mon.fusion_form == 1);
   assert(summary_mon.fusion_shiny && summary_mon.fusion_variant == 2);
+  assert(summary_mon.candy_count == 37 && summary_mon.starter_friendship == 10 && summary_mon.friendship_cap == 75);
+  assert(summary_mon.candy_colors[0] == 0xf8a038 && summary_mon.candy_colors[1] == 0xf8f8a0);
+  assert(summary_n == 3 && summary_all[2].species == SPECIES_ID_CHARIZARD && summary_all[2].candy_count == 37 && summary_all[2].candy_colors[0] == 0xf8a038);   /* the last one too */
   ps_close();
+  /* the Summary of another slot has its own root's numbers (Magikarp's; the colour file does not list it: white) */
+  ps_open(&run.bt, PS_SWITCH, on_pick, NULL);
+  input(BTN_DOWN); input(BTN_ACTION); input(BTN_DOWN); input(BTN_ACTION);   /* the second slot (party[1]): Send out, Summary */
+  assert(summary_mon.species == SPECIES_ID_MAGIKARP && summary_mon.candy_count == 8 && summary_mon.starter_friendship == 3 && summary_mon.friendship_cap == 100);   /* Magikarp's cost is 4 */
+  assert(summary_mon.candy_colors[0] == 0xFFFFFF && summary_mon.candy_colors[1] == 0xFFFFFF);
+  ps_close();
+  /* the learn-move dialog's Summary: its party is built by ps_learn_move */
+  {
+    ps_learn_host lh;
+    memset(&lh, 0, sizeof lh);
+    learn_calls = 0;
+    ps_learn_move(&run.bt, 0, MOVE_ID_SPLASH, 1, &lh);
+    assert(learn_calls == 1 && learn_n == 3 && learn_mon.species == SPECIES_ID_CHARIZARD);
+    assert(learn_mon.candy_count == 37 && learn_mon.starter_friendship == 10 && learn_mon.friendship_cap == 75);
+    assert(learn_mon.candy_colors[0] == 0xf8a038 && learn_mon.candy_colors[1] == 0xf8f8a0);
+    assert(learn_all[1].species == SPECIES_ID_MAGIKARP && learn_all[1].candy_count == 8 && learn_all[2].species == SPECIES_ID_CHARIZARD && learn_all[2].candy_count == 37);   /* all three, the last included */
+  }
+  /* a run with no system data (a run that does not record) still gets the tints, and no numbers */
+  run.sys = NULL;
+  memset(&summary_mon, 0, sizeof summary_mon);
+  ps_open(&run.bt, PS_SWITCH, on_pick, NULL);
+  input(BTN_ACTION); input(BTN_ACTION);
+  assert(summary_mon.candy_count == 0 && summary_mon.starter_friendship == 0 && summary_mon.friendship_cap == 0);
+  assert(summary_mon.candy_colors[0] == 0xf8a038);
+  ps_close();
+  /* and with no run at all (ps_set_run(NULL): the battle's switch screen outside a run) */
+  ps_set_run(NULL);
+  memset(&summary_mon, 0, sizeof summary_mon);
+  ps_open(&run.bt, PS_SWITCH, on_pick, NULL);
+  input(BTN_ACTION); input(BTN_ACTION);
+  assert(summary_mon.species == SPECIES_ID_CHARIZARD && summary_mon.candy_count == 0 && summary_mon.starter_friendship == 0 && summary_mon.friendship_cap == 0);
+  assert(summary_mon.candy_colors[0] == 0xf8a038);
+  ps_close();
+  ps_set_run(&run);
+  run.sys = sysdata;
   /* with the host's unsplice the option is there; confirming it hands the host the member's party[] index and the screen lists the run again */
   unspliced = -1;
   ps_set_unsplice(on_unsplice, NULL);

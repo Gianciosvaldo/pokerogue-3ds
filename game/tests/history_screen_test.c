@@ -25,6 +25,8 @@
 #include "run_summary.h"
 #include "run_text.h"
 #include "screen_clip.h"
+#include "summary_starter.h"
+#include "system_data.h"
 #include "ui.h"
 #include "ui_text.h"
 #include "ui_widgets.h"
@@ -271,6 +273,18 @@ const char* i18n_move_name(int id) {
   i = (i + 1) % 8;
   snprintf(b[i], sizeof b[i], "Move%d", id);
   return b[i];
+}
+
+/* the candy row's data (summary_starter.c has its own test): the system data the screen reads is this address, and the fill marks each Pokemon it is given with 1000 + its place */
+static char g_sys_marker;
+gc_system* sysd_get(void) { return (gc_system*)&g_sys_marker; }
+static int n_fill, g_fill_n;
+static const gc_system* g_fill_sys;
+void summary_fill_starters(menu_mon* mons, int n, const gc_system* sys) {
+  n_fill++;
+  g_fill_n = n;
+  g_fill_sys = sys;
+  for (int i = 0; i < n; i++) mons[i].candy_count = (uint16_t)(1000 + i);
 }
 
 /* the Summary screen: what it was asked to show, and the buttons it was given */
@@ -604,6 +618,9 @@ int main(void) {
   press(BTN_ACTION); /* the Summary screen for the first Pokemon of E[0] */
   CHECK(n_summary_open == 1 && g_depth == 2 && !strcmp(ui_top()->name, "history-summary"), "A opens the Summary screen over the info page");
   CHECK(g_sum_args.index == 0 && g_sum_args.n == E[0].n_party && g_sum_args.from_party && g_sum_args.mode == SUMMARY_DEFAULT, "for the highlighted Pokemon of the run");
+  /* the candy row: filled from the system data as it is now (not the run's), for every Pokemon of the run, before the Summary screen got them */
+  CHECK(n_fill == 1 && g_fill_sys == (const gc_system*)&g_sys_marker && g_fill_n == E[0].n_party, "the candy row was filled %d times, from %p, for %d Pokemon (%d in the run)", n_fill, (const void*)g_fill_sys, g_fill_n, E[0].n_party);
+  for (int i = 0; i < E[0].n_party; i++) CHECK(g_sum_party[i].candy_count == 1000 + i, "Pokemon %d got its candy row (%u)", i, (unsigned)g_sum_party[i].candy_count);
   CHECK(g_sum_party[0].species == E[0].party[0].species && g_sum_party[0].level == E[0].party[0].level && g_sum_party[0].ability == E[0].party[0].ability &&
             g_sum_party[0].nature == E[0].party[0].nature && g_sum_party[0].moves[1].id == E[0].party[0].moves[1] && g_sum_party[0].nmoves == 3 &&
             g_sum_party[0].stats[3] == E[0].party[0].stats[3] && g_sum_party[0].max_hp == E[0].party[0].stats[0] && g_sum_party[0].hp == E[0].party[0].hp &&
