@@ -2075,6 +2075,10 @@ static float bv_keys_y(void) { return g_view == BV_VIEW_DEBUG ? 34.0f : 6.0f; }
 #define HUD_COIN "amulet_coin"
 #define HUD_COIN_SCALE 0.5f
 #define HUD_COIN_W 16.0f
+/* The money in the row's own 8 px font with upstream's money colours (TS_MONEY's gold and its olive shadow): Emerald at 12 px, TS_MONEY's size, smears into
+ * an unreadable gold blur at 1:1 on the console (lorenzo, 2026-12-13: "its hard to read the money count on the bottom screen"). */
+#define HUD_MONEY_COLOR RR_RGBA(0xe8, 0xe8, 0xa8, 255)
+#define HUD_MONEY_SHADOW RR_RGBA(0xa0, 0xa0, 0x60, 255)
 static float bv_hud_y(void) { return bv_keys_y() + 19.0f; }
 /* getLuckTextTint: the tier colours of ModifierTier (ui/text.ts getModifierTierTextTint) by luck value */
 static rr_color hud_luck_tint(int luck) {
@@ -2132,7 +2136,7 @@ static void draw_bottom_hud(void) {
   /* the money just before the luck, behind the Amulet Coin's icon (the menus' copy of the items atlas); with no room for the icon the money
    * is drawn without it, and after the wave's text it never goes */
   if (B.hud.money[0]) {
-    const float money_w = text_width(TS_MONEY, B.hud.money, NULL);
+    const float money_w = text_width(TS_MOVE_LABEL, B.hud.money, NULL);
     float x = luck_x - HUD_GAP - money_w;
     const bool coin = x - HUD_COIN_W - 2 >= wave_right + HUD_GAP;
     if (coin) x -= HUD_COIN_W + 2;
@@ -2143,7 +2147,10 @@ static void draw_bottom_hud(void) {
       d.scale_x = d.scale_y = HUD_COIN_SCALE;
       rr_draw(f, x, y - 4, &d);   /* the 32 px icon at half size: 16 px, its centre on the line of text */
     }
-    text_draw(TS_MONEY, x + (coin ? HUD_COIN_W + 2 : 0), y, B.hud.money, NULL);
+    text_opts m = text_defaults();
+    m.color = HUD_MONEY_COLOR;
+    m.shadow = HUD_MONEY_SHADOW;
+    text_draw(TS_MOVE_LABEL, x + (coin ? HUD_COIN_W + 2 : 0), y, B.hud.money, &m);
   }
 }
 
