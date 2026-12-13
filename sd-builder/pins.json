@@ -35,26 +35,26 @@
   },
   "assets": {
     "repo": "pagefaultgames/pokerogue-assets",
-    "commit": "87426a79611f9d212c4dc8af58e2834a05b93725",
-    "url": "https://codeload.github.com/pagefaultgames/pokerogue-assets/zip/87426a79611f9d212c4dc8af58e2834a05b93725",
-    "files": 32045,
-    "bytes": 764773635
+    "commit": "2417b23e196eef1473ae862df4e2c5c33fc0c2dc",
+    "url": "https://codeload.github.com/pagefaultgames/pokerogue-assets/zip/2417b23e196eef1473ae862df4e2c5c33fc0c2dc",
+    "files": 32609,
+    "bytes": 775513367
   },
   "locales": {
     "repo": "pagefaultgames/pokerogue-locales",
-    "commit": "270ed0a2938b2c3e2e34e7de940e84aecadf548b",
-    "url": "https://codeload.github.com/pagefaultgames/pokerogue-locales/zip/270ed0a2938b2c3e2e34e7de940e84aecadf548b",
-    "files": 1851,
-    "bytes": 11810502
+    "commit": "bbb74c7d2c36cdf33b02c84ae8a931c4078d6cdd",
+    "url": "https://codeload.github.com/pagefaultgames/pokerogue-locales/zip/bbb74c7d2c36cdf33b02c84ae8a931c4078d6cdd",
+    "files": 1916,
+    "bytes": 13186792
   },
   "game": {
     "repo": "pagefaultgames/pokerogue",
-    "commit": "8555c08c823b856cbec4eb99ca84ea52a955836d",
+    "commit": "0b777a9e77d04336b36f0f2bde66665ff8514024",
     "files": {
       "src/audio/audio-manager.ts": {
-        "url": "https://raw.githubusercontent.com/pagefaultgames/pokerogue/8555c08c823b856cbec4eb99ca84ea52a955836d/src/audio/audio-manager.ts",
-        "sha256": "4d13f013c5940c77f1a6ca11e164052b9c549f3387db930a038ce405ca228d02",
-        "size": 17381
+        "url": "https://raw.githubusercontent.com/pagefaultgames/pokerogue/0b777a9e77d04336b36f0f2bde66665ff8514024/src/audio/audio-manager.ts",
+        "sha256": "816aa0cf25c3984cfc29ae83ce0dc6d30c8457d0078ee818bf53af3249ea98c6",
+        "size": 19477
       }
     }
   },
@@ -85,5 +85,5 @@
     }
   },
   "packs": ["data", "font", "gfx", "snd", "bgm"],
-  "expect": {"data": 2765, "font": 65, "gfx": 19483, "snd": 2557, "bgm": 178}
+  "expect": {"data": 2826, "font": 65, "gfx": 20016, "snd": 2558, "bgm": 179}
 }

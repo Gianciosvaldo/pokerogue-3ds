@@ -7,7 +7,7 @@
 #
 # MIRROR_DIR holds each download under the name the builder saves it as: the files named in pins.json
 # (makerom-v0.18.4-ubuntu_x86_64.zip too, for a zip that carries the game app: e2e_bundle.sh then runs the one-file
-# builds), plus assets-87426a7.zip and locales-270ed0a.zip (git archive --prefix=REPO-COMMIT/ of the pinned commits,
+# builds), plus assets-2417b23.zip and locales-bbb74c7.zip (git archive --prefix=REPO-COMMIT/ of the pinned commits,
 # which is what codeload serves). REFERENCE_PACK_DIR: packs from build_sd.py on Linux; all five must be
 # byte-identical, natively and under Wine.
 # --wine runs the Windows Python, ffmpeg and encoder under Wine (needs wine64; the Python comes from

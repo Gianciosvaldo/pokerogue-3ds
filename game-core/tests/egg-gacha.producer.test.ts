@@ -14,7 +14,7 @@ import { expect,it,vi } from "vitest";
 it("actual bounded egg purchase and constructor",async()=>{
  const N=Number(process.env.GC_EGG_N??2000),SEED=Number(process.env.GC_EGG_SEED??777);expect(process.versions.node.split(".")[0]).toBe("22");expect(Number.isInteger(N)&&N>=120&&N<=100000).toBe(true);expect(Number.isInteger(SEED)&&SEED>=0&&SEED<=0xffffffff).toBe(true);
  const game=new GameManager(new Phaser.Game({type:Phaser.HEADLESS}));await game.classicMode.startBattle(1);const scene=game.scene as any,g=scene.gameData;
- const asset=fs.readFileSync("assets/images/pokemon/variant/_masterlist.json");expect(createHash("sha256").update(asset).digest("hex")).toBe("c776d4ad0eb7fe63f00b76bc1cfc0dde4bf60404195a2a1634ef3b2e3dcf9b50");Object.assign(variantData,JSON.parse(asset.toString()));
+ const asset=fs.readFileSync("assets/images/pokemon/variant/_masterlist.json");expect(createHash("sha256").update(asset).digest("hex")).toBe("736811990c486a9e0d2c7aad6ba98726da94eec231cb6a1f9d391d2290d75360");Object.assign(variantData,JSON.parse(asset.toString()));
  const pool:any[]=[];for(const tier of [0,1,2,3])for(const s of speciesDataRegistry.getSpeciesForEggTier(tier))pool.push([s.speciesId,speciesDataRegistry.getStarterCost(s.speciesId),tier,+s.hasVariants()]);
  let draws=0;let seed=SEED;const rnd=(n:number)=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n;};
  const state=(r:any)=>r.state().replace(/^!rnd,/,"").split(",").map(Number);

@@ -7,6 +7,7 @@
  * command restrictions and trapping come from ai-core, and so does the trainer's pick of its next Pokemon
  * (next_summon_cb), which battle-core's own SwitchSummonPhase asks for. */
 #include "internal.h"
+#include "gc/up_achv.h"
 
 static void sync_ability_indices(gc_run *run);
 static void battle_event_chunk(const pr_event *events, int count, void *ctx);
@@ -14,7 +15,12 @@ static void battle_event_chunk(const pr_event *events, int count, void *ctx);
 static int next_summon_cb(pr_battle *bt, int trainer_slot, void *ctx);
 
 void gc_wallet_to_battle(gc_run *run) { run->bt.money = run->money; }
-void gc_wallet_from_battle(gc_run *run) { run->money = run->bt.money; }
+void gc_wallet_from_battle(gc_run *run)
+{
+    const bool gained = run->bt.money > run->money;
+    run->money = run->bt.money;
+    if (gained) gc_up_achv_money(run->sys, run->money);   /* DamageMoneyRewardModifier.apply: addMoney -> validateAchvs(MoneyAchv) */
+}
 
 static void balls_to_battle(gc_run *run)
 {
@@ -75,6 +81,12 @@ int gc_roll_biome_weather(gc_run *run)
     int w[10] = {0};
     for (int i = 0; i < gc_biome_field_count; i++)
         if (gc_biome_fields[i].biome == run->biome) for (int k = 0; k < 10; k++) w[k] = gc_biome_fields[i].weather[k];
+    /* a timed event's weather for the biome (gc/events.h; upstream: weatherPool = timedEventManager.getWeather()?.[biomeId], the whole pool
+     * replaced): the Town is {SNOW: 1} */
+    if (run->biome == BIOME_ID_TOWN && gc_event_effects_now(run).town_snow) {
+        memset(w, 0, sizeof w);
+        w[WEATHER_TYPE_SNOW] = 1;
+    }
     const int tod = pr_run_get_time_of_day(run->biome, run->wave, run->wave_cycle_offset);
     if (tod == TIME_OF_DAY_DUSK || tod == TIME_OF_DAY_NIGHT) {
         w[WEATHER_TYPE_SUNNY] = 0;
@@ -147,12 +159,39 @@ void gc_arena_reset_effects(gc_run *run)
     if (bt->terrain != TERRAIN_NONE && bt->terrain_turns_left != 0) arena_set_terrain(run, TERRAIN_NONE);
 }
 
+/* A team's weather for its fight (gc_custom_team.weather, Howler's fog): set with no turn limit after the arena's own weather, the arena's
+ * weather kept to be put back at the next wave's arena (gc_arena_new_battle) */
+void gc_arena_fight_weather(gc_run *run, int weather)
+{
+    gc_internal *in = gc_int(run);
+    pr_battle *bt = &run->bt;
+    if (weather <= WEATHER_TYPE_NONE || weather > WEATHER_TYPE_STRONG_WINDS) return;
+    if (!in->fight_weather.pending) {
+        in->fight_weather.pending = true;
+        in->fight_weather.weather = bt->weather;
+        in->fight_weather.turns_left = bt->weather_turns_left;
+        in->fight_weather.max_duration = bt->weather_max_duration;
+    }
+    arena_set_weather(run, weather);
+}
+
 /* newBattle's resetArenaEffects when the arena is reset, then EncounterPhase's trySetWeatherIfNewBiome and
  * trySetTerrainIfNewBiome (the first wave, a new biome, every wave of a mode with random biomes), weather first.
  * They roll on the run's RNG before resetSeed(), so the rest of the wave's rolls are not moved by them */
 void gc_arena_new_battle(gc_run *run, bool reset, bool roll)
 {
     if (reset) gc_arena_reset_effects(run);
+    /* a team's fight weather is over: the arena gets back the weather it had before it, whatever the fight left (a move's weather has just
+     * been reset), before a new biome rolls its own */
+    gc_internal *in = gc_int(run);
+    if (in->fight_weather.pending) {
+        in->fight_weather.pending = false;
+        arena_set_weather(run, in->fight_weather.weather);
+        if (run->bt.weather == in->fight_weather.weather) {
+            run->bt.weather_turns_left = in->fight_weather.turns_left;
+            run->bt.weather_max_duration = in->fight_weather.max_duration;
+        }
+    }
     if (roll) {
         arena_set_weather(run, gc_roll_biome_weather(run));
         arena_set_terrain(run, gc_roll_biome_terrain(run));
@@ -205,6 +244,31 @@ static bool wild_illusion_species(pr_battle *bt, const pr_pokemon *p, void *ctx,
     return true;
 }
 
+/* battle-core's pr_game_stat_fn: the hit or heal of a player's Pokemon that upstream's highestDamage / highestHeal read */
+static void battle_game_stat(const pr_battle *bt, int stat, int32_t value, void *ctx)
+{
+    (void)bt;
+    gc_run *run = ctx;
+    if (stat == PR_GAME_STAT_DAMAGE) {
+        gc_stats_damage(run->sys, value);
+        gc_up_achv_damage(run->sys, value);   /* validateAchvs(DamageAchv, new NumberHolder(finalDmg)) */
+    } else if (stat == PR_GAME_STAT_HEAL) {
+        gc_stats_heal(run->sys, value);
+        gc_up_achv_heal(run->sys, value);     /* validateAchvs(HealAchv, healAmount) */
+    }
+}
+
+/* battle-core's pr_achievement_check_fn: TeraPhase.end and Pokemon.transferSummon onto a player's Pokemon (a form change to a Mega or Gigantamax form is the reward screen's:
+ * gc_reward_change_form; battle-core's FormChangePhase is only reached for Keldeo, no item form change is triggered in a battle) */
+static void battle_achievement_check(const pr_battle *bt, int check, void *ctx)
+{
+    (void)bt;
+    gc_run *run = ctx;
+    if (check == PR_ACHV_CHECK_TERASTALLIZE) gc_up_achv_unlock(run->sys, GC_UACHV_TERASTALLIZE);
+    else if (check == PR_ACHV_CHECK_STELLAR_TERASTALLIZE) gc_up_achv_unlock(run->sys, GC_UACHV_STELLAR_TERASTALLIZE);
+    else if (check == PR_ACHV_CHECK_TRANSFER_MAX_STAT_STAGE) gc_up_achv_unlock(run->sys, GC_UACHV_TRANSFER_MAX_STAT_STAGE);
+}
+
 static bool setup_field(gc_run *run, bool reset_arena, bool restoring)
 {
     pr_battle *bt = &run->bt;
@@ -233,7 +297,9 @@ static bool setup_field(gc_run *run, bool reset_arena, bool restoring)
 
     memset(bt, 0, sizeof *bt);
     bt->event_sink = battle_event_chunk; bt->event_sink_ctx = run;
-    bt->deviations = PR_DEV_ENEMY_ZERO_TO_HERO | PR_DEV_ILLUSION | PR_DEV_FUSION_ABILITIES;   /* lorenzo's departures from the pin */
+    bt->game_stat = battle_game_stat; bt->game_stat_ctx = run;
+    bt->achievement_check = battle_achievement_check; bt->achievement_check_ctx = run;
+    bt->deviations = PR_DEV_ENEMY_ZERO_TO_HERO | PR_DEV_ILLUSION | PR_DEV_FUSION_ABILITIES | PR_DEV_SHELL_SIDE_ARM_CONTACT;   /* lorenzo's departures from the pin */
     bt->player_teras_used_known = true;
     bt->player_teras_used = player_teras_used;
     bt->illusion_species = wild_illusion_species; bt->illusion_species_ctx = run;
@@ -258,8 +324,7 @@ static bool setup_field(gc_run *run, bool reset_arena, bool restoring)
     bt->trainer_partner = gc_trainer_is_double(run);
     bt->wave_index = run->wave;
     bt->game_mode = (int8_t)run->run.mode;
-    bt->challenge_flags = run->run.mode == GAME_MODES_CHALLENGE ? run->run.challenge_flags : 0;
-    bt->challenge_flags_known = !run->run.has_challenges || run->run.challenge_flags != 0;
+    gc_challenge_to_battle(run, bt);
     bt->battle_type = (uint8_t)run->battle_type;
     bt->me_no_flee = gc_int(run)->me_no_flee;
     if (!restoring) {
@@ -294,7 +359,7 @@ static bool setup_field(gc_run *run, bool reset_arena, bool restoring)
             pr_reset_turn_data(&run->party[i].b);
         }
         int first = -1;
-        for (int k = 0; k < run->n_party; k++) if (gc_mon_allowed(&run->party[run->party_order[k]])) { first = k; break; }
+        for (int k = 0; k < run->n_party; k++) if (gc_mon_allowed(run, &run->party[run->party_order[k]])) { first = k; break; }
         if (first > 0) {
             int8_t t = run->party_order[0];
             run->party_order[0] = run->party_order[first];
@@ -354,7 +419,7 @@ static bool setup_field(gc_run *run, bool reset_arena, bool restoring)
     }
     gc_sync_party_order(run);
     run->run.rng = bt->rng;
-    return !keep_lead && run->n_party && gc_mon_allowed(&run->party[run->party_order[0]]);
+    return !keep_lead && run->n_party && gc_mon_allowed(run, &run->party[run->party_order[0]]);
 }
 
 bool gc_battle_setup_field(gc_run *run, bool reset_arena)
@@ -395,7 +460,7 @@ void gc_battle_turn_init(gc_run *run)
     }
     for (int s = 0; s < 4; s++) {
         pr_pokemon *p = bt->field[s];
-        if (!p || !p->on_field || p->hp <= 0) continue;
+        if (!p || !p->on_field || !pr_allowed_in_battle(bt, p)) continue;   /* isActive() */
         if (s < 2) {
             bool have = false;
             for (int i = 0; i < bt->n_participants; i++) have |= bt->participants[i] == p->id;
@@ -435,7 +500,7 @@ static int allowed_bench(const gc_run *run)
 {
     int n = 0;
     for (int i = 0; i < run->n_party; i++)
-        if (gc_mon_allowed(&run->party[i]) && !run->party[i].b.on_field) n++;
+        if (gc_mon_allowed(run, &run->party[i]) && !run->party[i].b.on_field) n++;
     return n;
 }
 
@@ -462,8 +527,26 @@ bool gc_can_tera_command(const gc_run *run, int field)
     return run->bt.player_teras_used + planned < GC_MAX_TERAS_PER_ARENA;
 }
 
+/* A rematch's enemy (gc/custom.h foe_locked) cannot be run from or forced out: the flag a mystery encounter's no-flee fight sets, which pr_can_run
+ * ("An unseen force prevents escape"), a forced switch and the enemy's own flight read. Set at every command, not only at the battle's start:
+ * a battle loaded from a save is built before the app has its rematch state back. It is never cleared here, a new battle sets it from the encounter. */
+static void sync_foe_lock(gc_run *run)
+{
+    if (gc_custom_foe_locked(run)) run->bt.me_no_flee = true;
+}
+
+/* The app's rematch state came after the battle was loaded (gc_run_set_custom): the command screen the load built was made without the lock, so it
+ * offers Run; the lock takes it away. Nothing else on the screen depends on it. */
+void gc_battle_custom_refresh(gc_run *run)
+{
+    if (!gc_custom_foe_locked(run)) return;
+    sync_foe_lock(run);
+    if (run->screen.kind == GC_SCREEN_COMMAND) run->screen.can_run = false;
+}
+
 void gc_battle_command_screen(gc_run *run)
 {
+    sync_foe_lock(run);
     gc_screen *s = &run->screen;
     int field=s->slot==1?1:0;
     memset(s, 0, sizeof *s);
@@ -492,6 +575,7 @@ void gc_battle_command_screen(gc_run *run)
 /* CommandPhase.handleFightCommand / handleSwitchCommand for field slot 0 */
 bool gc_battle_player_command(gc_run *run, const gc_choice *c, const char **why)
 {
+    sync_foe_lock(run);
     pr_battle *bt = &run->bt;
     int field=run->screen.slot==1?1:0;
     pr_pokemon *p = bt->field[field];
@@ -546,8 +630,10 @@ bool gc_battle_player_command(gc_run *run, const gc_choice *c, const char **why)
     }
     if (c->kind == GC_CH_POKEMON) {
         int k = c->a;
-        if (k < 0 || k >= run->n_party || run->party[k].b.on_field || !gc_mon_allowed(&run->party[k])) {
-            *why = "partyUiHandler:noEnergy";
+        if (k < 0 || k >= run->n_party || run->party[k].b.on_field || !gc_mon_allowed(run, &run->party[k])) {
+            /* the party screen's filter, then FilterChallengeLegal for SEND_OUT: partyUiHandler:cantBeUsed */
+            const bool barred = k >= 0 && k < run->n_party && !run->party[k].b.on_field && run->party[k].b.hp > 0;
+            *why = barred ? "partyUiHandler:cantBeUsed" : "partyUiHandler:noEnergy";
             return false;
         }
         pr_msg refusal={0};
@@ -577,6 +663,7 @@ bool gc_battle_player_command(gc_run *run, const gc_choice *c, const char **why)
          * is made with is this one */
         run->pokeballs[ball]--;
         gc_int(run)->thrown_ball = (uint8_t)ball;
+        bt->catch_not_added = !gc_challenge_add_to_party_ok(run);   /* AttemptCapturePhase's text: Limited Catch's verdict, as gc_catch_start takes it */
         memset(tc, 0, sizeof *tc);
         tc->command = COMMAND_BALL;
         tc->cursor = (int8_t)ball;
@@ -841,6 +928,8 @@ int gc_battle_run(gc_run *run, int pick)
     pr_battle *bt = &run->bt;
     gc_wallet_to_battle(run);
     balls_to_battle(run);
+    /* a timed event's shiny catch rate (gc/events.h), asked as the turn is played: the capture phase reads it from the battle */
+    bt->event_shiny_catch_mult = gc_event_effects_now(run).shiny_catch_mult;
     if (pick < -1) {
         gc_int(run)->at_save_point = false;
         gc_event *ev = gc_ev_new(run, GC_EV_TURN);
@@ -863,6 +952,17 @@ int gc_battle_start_effects(gc_run *run)
     return engine_returned(run);
 }
 
+/* TurnInitPhase.start's challenge step (pr_run_turn_init_challenge): -1 when every player Pokemon on the field is allowed, else the stop */
+int gc_battle_turn_init_challenge(gc_run *run)
+{
+    if (run->run.mode != GAME_MODES_CHALLENGE) return -1;
+    gc_wallet_to_battle(run);
+    balls_to_battle(run);
+    if (!pr_run_turn_init_challenge(&run->bt, &run->eng)) return -1;
+    gc_int(run)->at_save_point = false;
+    return engine_returned(run);
+}
+
 int gc_battle_continue(gc_run *run)
 {
     gc_wallet_to_battle(run);
@@ -872,12 +972,42 @@ int gc_battle_continue(gc_run *run)
     return engine_returned(run);
 }
 
+/* the engine stopped at a TurnInitPhase with the turn's phases still queued (see pr_has_pending_phases) */
+bool gc_battle_has_pending(const gc_run *run)
+{
+    return pr_has_pending_phases(&run->eng);
+}
+
+int gc_battle_continue_pending(gc_run *run)
+{
+    gc_wallet_to_battle(run);
+    balls_to_battle(run);
+    gc_int(run)->at_save_point = false;
+    pr_continue_pending(&run->bt, &run->eng);
+    return engine_returned(run);
+}
+
 int gc_battle_answer_switch(gc_run *run, bool yes)
 {
     gc_wallet_to_battle(run);
     balls_to_battle(run);
     pr_answer_check_switch(&run->bt, &run->eng, yes);
     return engine_returned(run);
+}
+
+/* A player's SwitchSummonPhase queued and not run yet: a pick made earlier in the same stretch of phases. Its member is as good as on the
+ * field. The dynamic queue runs another side's switch-in (the trainer's next Pokemon) and the next SwitchPhase before it, and a double
+ * faint with one reserve left would ask for the same Pokemon twice: the second summon then took the fainted Pokemon that the first had
+ * swapped into the reserve's slot. */
+static bool switch_pending_for(const gc_run *run, const pr_pokemon *p)
+{
+    for (int i = 0; i < PR_MAX_PHASES; i++) {
+        if (!run->eng.used[i]) continue;
+        const pr_phase *ph = &run->eng.pool[i];
+        if (ph->type != PH_SWITCH_SUMMON || !ph->sw_player) continue;
+        if (ph->sw_slot >= 0 && ph->sw_slot < run->bt.n_party[0] && run->bt.party[0][ph->sw_slot] == p) return true;
+    }
+    return false;
 }
 
 void gc_battle_switch_screen(gc_run *run)
@@ -898,7 +1028,8 @@ void gc_battle_switch_screen(gc_run *run)
     const pr_pokemon *leaving = s->slot >= 0 && s->slot < 2 ? run->bt.field[s->slot] : NULL;
     bool any = false;
     for (int i = 0; i < run->n_party; i++) {
-        s->pick_ok[i] = gc_mon_allowed(&run->party[i]) && !run->party[i].b.on_field && &run->party[i].b != leaving;
+        s->pick_ok[i] = gc_mon_allowed(run, &run->party[i]) && !run->party[i].b.on_field && &run->party[i].b != leaving
+                        && !switch_pending_for(run, &run->party[i].b);
         any |= s->pick_ok[i];
     }
     /* a modal SwitchPhase (after a faint) must be answered; a move's switch-out can be left empty */
