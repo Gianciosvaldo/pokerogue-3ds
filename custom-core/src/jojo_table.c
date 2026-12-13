@@ -433,11 +433,10 @@ const cc_jojo_char cc_jojo_chars[] = {
         {144, 0, 0, 1, 1, {59, 573, 542, 355}, 2, {{"ATTACK_TYPE_BOOSTER", 14, 2}, {"LEFTOVERS", -1, 1}}, 0, 1, 117},   /* Articuno (Pressure), shiny tier 2, ace (sent last), 1 shield, passive Snow Warning, Never-Melt Ice x2, Leftovers; Blizzard, Freeze-Dry, Hurricane, Roost */
     }, 0, {0}, 0, 0, NULL},
     /* the eighth batch (lorenzo 2026-12-06): Tamaki Damo, Dragona, Joshu, Norisuke, Mariah, Kenzou, Steven & Lucy (a double), Sports Maxx, Old Joseph */
-    {"tamakidamo", "Tamaki Damo", "Do not underestimate me.", 1 /* Plains */, -1, 4, {
+    {"tamakidamo", "Tamaki Damo", "Do not underestimate me.", 1 /* Plains */, -1, 3 /* Malamar removed (lorenzo 2026-12-13), no replacement */, {
         {563, 0, 0, 1, 2, {247, 776, 334, 261}, 2, {{"LEFTOVERS", -1, 1}, {"ATTACK_TYPE_BOOSTER", 7, 1}}, 0, 0, 0},   /* Cofagrigus (Mummy), shiny tier 3, Leftovers, Spell Tag; Shadow Ball, Body Press, Iron Defense, Will-O-Wisp */
         {73, 0, 1, 1, 0, {503, 482, 58, 151}, 2, {{"ATTACK_TYPE_BOOSTER", 10, 1}, {"BERRY", 0, 1}}, 0, 0, 0},   /* Tentacruel (Liquid Ooze), shiny tier 1, Mystic Water, Sitrus Berry; Scald, Sludge Wave, Ice Beam, Acid Armor */
         {2089, 0, 0, 0, 0, {398, 282, 409, 425}, 1, {{"BERRY", 1, 1}}, 0, 0, 0},   /* Alola Muk (Poison Touch), Lum Berry; Poison Jab, Knock Off, Drain Punch, Shadow Sneak */
-        {687, 0, 0, 0, 0, {276, 282, 427, 576}, 1, {{"BERRY", 0, 1}}, 0, 0, 0},   /* Malamar (Contrary), Sitrus Berry; Superpower, Knock Off, Psycho Cut, Topsy-Turvy */
     }, 0, {0}, 0, 0, NULL},
     {"dragona", "Dragona Joestar", "We came to this island to make money.", 40 /* Island */, -1, 5, {
         {870, 0, 2, 0, 0, {748, 370, 442, 660}, 3, {{"ATTACK_TYPE_BOOSTER", 1, 1}, {"WHITE_HERB", -1, 1}, {"LEFTOVERS", -1, 1}}, 0, 0, 0},   /* Falinks (Defiant), Black Belt, White Herb, Leftovers; No Retreat, Close Combat, Iron Head, First Impression */
@@ -471,7 +470,7 @@ const cc_jojo_char cc_jojo_chars[] = {
         {384, 0, 0, 0, 0, {620, 349, 245, 89}, 2, {{"ATTACK_TYPE_BOOSTER", 15, 1}, {"BERRY", 1, 1}}, 0, 0, 0},   /* Rayquaza (Air Lock), Dragon Fang, Lum Berry; Dragon Ascent, Dragon Dance, Extreme Speed, Earthquake, ace */
     }, 0, {0}, 0, 0, NULL},
     {"stevenlucy", "Steven & Lucy Steel", "Lucy, as long as you’re here beside me… I’m content with leading an ordinary life.", 12 /* Badlands */, -1, 4, {
-        {385, 0, 0, 1, 0, {442, 428, 266, 273}, 2, {{"MULTI_LENS", -1, 1}, {"KINGS_ROCK", -1, 1}}, 0, 0, 0},   /* Lucy: Jirachi (Serene Grace), shiny tier 1, Multi-Lens, King's Rock; Iron Head, Zen Headbutt, Follow Me, Wish */
+        {385, 0, 0, 1, 0, {442, 428, 266, 273}, 1, {{"KINGS_ROCK", -1, 1}}, 0, 0, 0},   /* Lucy: Jirachi (Serene Grace), shiny tier 1, King's Rock only (lorenzo 2026-12-13: no Multi Lens); Iron Head, Zen Headbutt, Follow Me, Wish */
         {115, 1, 0, 1, 0, {252, 612, 38, 389}, 2, {{"ATTACK_TYPE_BOOSTER", 0, 1}, {"SHELL_BELL", -1, 1}}, 0, 0, 0},   /* Steven: Kangaskhan (mega) (Parental Bond), shiny tier 1, Silk Scarf, Shell Bell; Fake Out, Power-Up Punch, Double-Edge, Sucker Punch (his file: "Shiny", tier 1 by his rule) */
         {407, 0, 0, 0, 0, {79, 188, 202, 605}, 2, {{"ATTACK_TYPE_BOOSTER", 11, 1}, {"ATTACK_TYPE_BOOSTER", 3, 1}}, 0, 0, 0},   /* Lucy: Roserade (Natural Cure), Miracle Seed, Poison Barb; Sleep Powder, Sludge Bomb, Giga Drain, Dazzling Gleam */
         {379, 0, 0, 0, 0, {334, 776, 484, 86}, 3, {{"LEFTOVERS", -1, 1}, {"BASE_STAT_BOOSTER", 2, 3}, {"BERRY", 0, 1}}, 0, 0, 0},   /* Steven: Registeel (Clear Body), Leftovers, Iron (x3), Sitrus Berry; Iron Defense, Body Press, Heavy Slam, Thunder Wave */
