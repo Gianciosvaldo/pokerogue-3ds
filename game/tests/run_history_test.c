@@ -336,6 +336,31 @@ int main(void) {
           "record party %d", i);
   }
   CHECK(rec.party[0].luck + rec.party[1].luck == 2, "luck is kept");
+  {
+    /* getLuck(): a fused Pokemon's second half counts too, an unfused one's leftover fusion luck does not, never below 0; the tera type is getTeraType()'s (Terapagos is Stellar) */
+    gc_mon* a = &run.party[run.party_order[0]];
+    const gc_mon keep = *a;
+    a->luck = 1, a->fusion_luck = 0, a->b.fusion_species = 0;
+    rhist_record(&run, true, 1, NULL, &rec);
+    CHECK(rec.party[0].luck == 1, "luck 1: %u", (unsigned)rec.party[0].luck);
+    a->luck = 2, a->fusion_luck = 3;
+    rhist_record(&run, true, 1, NULL, &rec);
+    CHECK(rec.party[0].luck == 2, "an unfused Pokemon's luck: %u", (unsigned)rec.party[0].luck);
+    a->b.fusion_species = SPECIES_ID_BULBASAUR;
+    rhist_record(&run, true, 1, NULL, &rec);
+    CHECK(rec.party[0].luck == 5, "a fused Pokemon's luck: %u", (unsigned)rec.party[0].luck);
+    a->luck = -2, a->fusion_luck = 1;
+    rhist_record(&run, true, 1, NULL, &rec);
+    CHECK(rec.party[0].luck == 0, "luck below 0: %u", (unsigned)rec.party[0].luck);
+    a->b.species = SPECIES_ID_TERAPAGOS, a->b.fusion_species = 0, a->b.tera_type = POKEMON_TYPE_FIRE;
+    rhist_record(&run, true, 1, NULL, &rec);
+    CHECK(rec.party[0].tera_type == POKEMON_TYPE_STELLAR, "Terapagos's tera type: %d", (int)rec.party[0].tera_type);
+    a->b.species = SPECIES_ID_PIKACHU;
+    rhist_record(&run, true, 1, NULL, &rec);
+    CHECK(rec.party[0].tera_type == POKEMON_TYPE_FIRE, "an ordinary Pokemon's tera type: %d", (int)rec.party[0].tera_type);
+    *a = keep;
+    rhist_record(&run, true, 1760000123, "My run", &rec);
+  }
   CHECK(rec.party[0].pp_max[0] > 0 && rec.party[0].types[0] >= 0, "pp and types are filled");
   rhist_record(&run, true, 0, NULL, &rec);
   CHECK(!rec.name[0] && rec.time == 0, "no name, no time");

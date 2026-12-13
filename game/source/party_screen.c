@@ -163,13 +163,14 @@ static void gc_to_menu_mon(const gc_mon* gm, menu_mon* m) {
   m->show_battle_stages = p->on_field;
   memcpy(m->stat_stages, p->stat_stages, sizeof m->stat_stages);
   m->friendship = p->friendship;
-  m->tera_type = p->tera_type;
+  m->tera_type = (int8_t)pr_get_tera_type(p);
   m->met_biome = -1;
   m->met_level = p->level;
   if(gm)m->pokerus=gm->pokerus;
   fill_met(m, gm);
   fill_fusion(m, p, gm);
   fill_items(m, p->id);
+  summary_fill_run_mon(m, gm, g_run);
 }
 
 /* battle-core's Pokemon as the menus show it */
@@ -208,13 +209,14 @@ static void ps_menu_mon(const pr_battle* bt, const pr_pokemon* p, menu_mon* m) {
   m->show_battle_stages = p->on_field;
   memcpy(m->stat_stages, p->stat_stages, sizeof m->stat_stages);
   m->friendship = p->friendship;
-  m->tera_type = p->tera_type;
+  m->tera_type = (int8_t)pr_get_tera_type(p);
   m->met_biome = -1;
   m->met_level = p->level;
   const gc_mon* g = run_mon_of(p);
   if (g) {m->pokerus=g->pokerus;fill_met(m, g);}
   fill_fusion(m, p, g);
   if (g) fill_items(m, p->id);
+  summary_fill_run_mon(m, g, g_run);
 }
 
 /* ---- callbacks ---- */
