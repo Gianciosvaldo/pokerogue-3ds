@@ -6,6 +6,7 @@
 
 #include "gm_enum_names.h"
 #include "i18n.h"
+#include "tod_widget.h"
 #include "ui_text.h"
 #include "ui_widgets.h"
 
@@ -138,6 +139,8 @@ void fp_draw(void) {
   c.font_px = 54;
   i18n_t(t, sizeof t, "arenaFlyout:activeBattleEffects", NULL);
   text_draw(TS_BATTLE_INFO, WIN_X + WIN_W / 2, WIN_Y + 3, t, &c);
+  /* the time-of-day widget (TimeOfDayWidget at the header's right edge, FLYOUT_WIDTH / 2 + the header's width / 2, and the header's middle), after the header's text as upstream adds it */
+  tod_draw(WIN_X + WIN_W * 3 / 4, WIN_Y + HEAD_H / 2);
   /* the column headings: Player left, Field centred, Enemy right, in the colours of upstream's SUMMARY_BLUE / GREEN / RED */
   text_opts h = text_defaults();
   h.font_px = 54;

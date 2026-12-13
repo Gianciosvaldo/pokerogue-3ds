@@ -26,6 +26,7 @@ typedef enum {
   EASE_CUBIC_IN_OUT,
   EASE_BACK_OUT,
   EASE_EXPO_OUT,
+  EASE_BOUNCE_OUT,
 } ease_fn;
 
 float ease(ease_fn f, float t); /* t in 0..1 */

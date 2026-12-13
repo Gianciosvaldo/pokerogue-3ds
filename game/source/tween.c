@@ -42,6 +42,18 @@ float ease(ease_fn f, float t) {
     }
     case EASE_EXPO_OUT:
       return 1 - powf(2, -10 * t);
+    case EASE_BOUNCE_OUT:   /* Phaser.Math.Easing.Bounce.Out */
+      if (t < 1 / 2.75f) return 7.5625f * t * t;
+      if (t < 2 / 2.75f) {
+        t -= 1.5f / 2.75f;
+        return 7.5625f * t * t + 0.75f;
+      }
+      if (t < 2.5f / 2.75f) {
+        t -= 2.25f / 2.75f;
+        return 7.5625f * t * t + 0.9375f;
+      }
+      t -= 2.625f / 2.75f;
+      return 7.5625f * t * t + 0.984375f;
     case EASE_LINEAR:
     default:
       return t;

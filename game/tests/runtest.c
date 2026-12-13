@@ -350,6 +350,14 @@ void atoast_push(const tv_info* t, bool brisk) { (void)t, (void)brisk; n_toast_p
 static unsigned n_candy_resets, n_candy_releases;
 void candybar_reset(void) { n_candy_resets++; }
 void candybar_release(void) { n_candy_releases++; }
+/* the time-of-day widget (tod_widget.h): the driver sets it once for each battle scene it sets up, to the time of the wave that begins (what it draws is tod_widget_test's) */
+static unsigned n_tod_sets, n_scene_begins;
+void tod_set(int time) {
+  n_tod_sets++;
+  const gc_run* r = rs_run();
+  const int want = pr_run_get_time_of_day(r->biome, r->wave, r->wave_cycle_offset);
+  if (time != want) BAD("the time of day of wave %d (biome %d) was set to %d, it is %d", r->wave, r->biome, time, want);
+}
 
 int ui_depth(void) { return W.begun ? 1 : 0; }
 bool ui_busy(void) { return false; }
@@ -615,6 +623,7 @@ void bv_jobin_end(void) {
 bool bv_jobin_on(void) { return jobin_on_now; }
 
 void bv_begin(const bv_setup* setup) {
+  n_scene_begins++;
   me_scene_up = darby_dealt = jobin_on_now = false;
   if (me_scene_open) BAD("an encounter scene got no call for its intro sprites");
   me_scene_open = rs_run()->battle_type == BATTLE_TYPE_MYSTERY_ENCOUNTER && !rs_run()->me_battle;
@@ -2898,6 +2907,8 @@ int main(int argc, char** argv) {
     printf("candy bar: %u resets for %d runs started or loaded, %u releases for %d screens handled\n", n_candy_resets, st->runs, n_candy_releases, handled);
     if (n_candy_resets != (unsigned)st->runs) BAD("%u candy bar resets for %d runs started or loaded", n_candy_resets, st->runs);
     if (!handled || n_candy_releases < (unsigned)handled) BAD("%u candy bar releases for %d screens handled", n_candy_releases, handled);
+    printf("time of day: %u settings for %u battle scenes set up\n", n_tod_sets, n_scene_begins);
+    if (!n_scene_begins || n_tod_sets != n_scene_begins) BAD("%u time-of-day settings for %u battle scenes set up", n_tod_sets, n_scene_begins);
   }
   const bool fail = violations || st->not_found || st->shown_mismatch || st->stuck || deadlock || no_progress || ended < runs;
   printf(fail ? "FAILED\n" : "OK\n");
