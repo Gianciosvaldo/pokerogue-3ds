@@ -3,7 +3,7 @@ T 1 MYSTERIOUS_CHEST tier=66 max=1 wave=10-180 party=2 money=0 mod=0 chal=0
 T 2 DARK_DEAL tier=3 max=1 wave=30-180 party=2 money=0 mod=0 chal=513
 T 3 FIGHT_OR_FLIGHT tier=66 max=1 wave=10-180 party=0 money=0 mod=0 chal=0
 T 4 SLUMBERING_SNORLAX tier=40 max=1 wave=15-150 party=0 money=0 mod=0 chal=2048
-T 5 TRAINING_SESSION tier=19 max=1 wave=10-180 party=2 money=0 mod=0 chal=0
+T 5 TRAINING_SESSION tier=19 max=1 wave=10-180 party=2 money=0 mod=0 chal=4096
 T 6 DEPARTMENT_STORE_SALE tier=66 max=1 wave=10-100 party=0 money=0 mod=0 chal=0
 T 7 SHADY_VITAMIN_DEALER tier=66 max=1 wave=10-180 party=0 money=1.5 mod=0 chal=0
 T 8 FIELD_TRIP tier=66 max=1 wave=10-100 party=0 money=0 mod=0 chal=0

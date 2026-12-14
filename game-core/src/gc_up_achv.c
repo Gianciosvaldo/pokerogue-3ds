@@ -139,7 +139,8 @@ int gc_up_achv_modifier(gc_system *sys, const char *item_key)
 /* achv.ts's block helpers over the run's challenges (a challenge with value 0 is off) */
 static bool inverse_flip_block(const uint8_t *v) { return v[CHALLENGES_INVERSE_BATTLE] > 0 || v[CHALLENGES_FLIP_STAT] > 0; }
 static bool passives_block(const uint8_t *v) { return v[CHALLENGES_PASSIVES] == 2; }
-static bool moveset_block(const uint8_t *v) { return v[CHALLENGES_MOVESET_RANDOMIZER] > 0; }
+/* randomizerChallengesAchvBlock: the Moveset or the Ability Randomizer */
+static bool moveset_block(const uint8_t *v) { return v[CHALLENGES_MOVESET_RANDOMIZER] > 0 || v[CHALLENGES_ABILITY_RANDOMIZER] > 0; }
 /* isNuzlockeChallenge: Fresh Start, Limited Catch and Hardcore all on */
 static bool nuzlocke(const uint8_t *v) { return v[CHALLENGES_FRESH_START] && v[CHALLENGES_LIMITED_CATCH] && v[CHALLENGES_HARDCORE]; }
 

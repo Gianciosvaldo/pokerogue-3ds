@@ -124,6 +124,9 @@ $(BUILD)/challenge_starters_diff_test: tests/challenge_starters_diff_test.c $(BU
 all: $(BUILD)/moveset_randomizer_diff_test
 $(BUILD)/moveset_randomizer_diff_test: tests/moveset_randomizer_diff_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -lm -o $@
+all: $(BUILD)/ability_randomizer_diff_test
+$(BUILD)/ability_randomizer_diff_test: tests/ability_randomizer_diff_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -lm -o $@
 all: $(BUILD)/flee_diff_test
 $(BUILD)/flee_diff_test: tests/flee_diff_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -lm -o $@
@@ -174,6 +177,12 @@ mystery-weird-replay: $(BUILD)/mystery_weird_diff_test tests/fixtures/mystery-we
 	gzip -dc tests/fixtures/mystery-weird.native.txt.gz > $(BUILD)/mystery-weird.replay.txt
 	$(BUILD)/mystery_weird_diff_test $(BUILD)/mystery-weird.replay.txt
 .PHONY: mystery-weird-replay
+# Ability Randomizer against the pin with the overlays (tests/ability-randomizer.producer.test.ts, seed 777, 100 runs), replayed without upstream; regenerate with tools/abrdiff.sh
+test: ability-randomizer-replay
+ability-randomizer-replay: $(BUILD)/ability_randomizer_diff_test tests/fixtures/ability-randomizer.native.txt.gz
+	gzip -dc tests/fixtures/ability-randomizer.native.txt.gz > $(BUILD)/ability-randomizer.replay.txt
+	$(BUILD)/ability_randomizer_diff_test $(BUILD)/ability-randomizer.replay.txt
+.PHONY: ability-randomizer-replay
 all: $(BUILD)/mystery_winstrate_diff_test
 $(BUILD)/mystery_winstrate_diff_test: tests/mystery_winstrate_diff_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -lm -o $@
@@ -849,6 +858,13 @@ $(BUILD)/multi_acquire_raw_test: tests/multi_acquire_raw_test.c tests/multi-acqu
 all: $(BUILD)/classic_win_diff_test
 $(BUILD)/classic_win_diff_test: tests/classic_win_diff_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -lm -o $@
+test: ability-randomizer-host
+ability-randomizer-host: $(BUILD)/ability_randomizer_host_test
+	$(BUILD)/ability_randomizer_host_test
+$(BUILD)/ability_randomizer_host_test: tests/ability_randomizer_host_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -lm -o $@
+.PHONY: ability-randomizer-host
+all: $(BUILD)/ability_randomizer_host_test
 test: challenge-host
 challenge-host: $(BUILD)/challenge_host_test
 	$(BUILD)/challenge_host_test

@@ -1,0 +1,825 @@
+--- a/src/ui/handlers/starter-select-ui-handler.ts
++++ b/src/ui/handlers/starter-select-ui-handler.ts
+@@ -3004,7 +3004,7 @@
+ 
+   // TODO: Dedupe from pokedex
+   protected updateStarterValueLabel(starter: StarterContainer): void {
+-    const speciesId = starter.species.speciesId;
++    const speciesId = starter.species.speciesId as StarterSpeciesId;
+     const baseStarterValue = speciesDataRegistry.getStarterCost(speciesId);
+     if (baseStarterValue == null) {
+       return;
+--- a/src/ui/handlers/pokedex-page-ui-handler.ts
++++ b/src/ui/handlers/pokedex-page-ui-handler.ts
+@@ -48,6 +48,7 @@
+ import type { LevelMovesWithSource } from "#types/level-moves";
+ import type { StarterPreferences } from "#types/save-data";
+ import type { SpeciesDetails } from "#types/starter-select-types";
++import type { StarterSpeciesId } from "#types/starter-species-id";
+ import type { OptionSelectIconConfig, OptionSelectItem, OptionSelectModeConfig } from "#types/ui-types";
+ import { BaseStatsOverlay } from "#ui/base-stats-overlay";
+ import { getLearnableMoveSourceIconFrame } from "#ui/learnable-move-utils";
+@@ -263,7 +264,7 @@
+ 
+   private readonly allSpecies: PokemonSpecies[] = [];
+   private species: PokemonSpecies; // TODO: add `| undefined`?
+-  private starterId: SpeciesId;
++  private starterId: StarterSpeciesId;
+   private formIndex: number;
+   private readonly speciesLoaded: Map<SpeciesId, boolean> = new Map<SpeciesId, boolean>();
+   private levelMoves: LevelMovesWithSource;
+@@ -1120,7 +1121,7 @@
+    * @param speciesId the id of the species to check
+    * @returns the id of the corresponding starter
+    */
+-  private getStarterSpeciesId(speciesId: SpeciesId): SpeciesId {
++  private getStarterSpeciesId(speciesId: SpeciesId): StarterSpeciesId {
+     if (speciesId === SpeciesId.PIKACHU) {
+       if ([0, 1, 8].includes(this.formIndex)) {
+         return SpeciesId.PICHU;
+--- a/src/phases/game-over-phase.ts
++++ b/src/phases/game-over-phase.ts
+@@ -137,7 +137,8 @@
+     const { gameMode } = globalScene;
+     const { challenges, isClassic } = gameMode;
+ 
+-    if (challenges.some(c => [Challenges.MOVESET_RANDOMIZER].includes(c.id) && c.value > 0)) {
++    const ribbonBlockChallenges = [Challenges.MOVESET_RANDOMIZER, Challenges.ABILITY_RANDOMIZER];
++    if (challenges.some(c => ribbonBlockChallenges.includes(c.id) && c.value > 0)) {
+       return;
+     }
+ 
+--- a/src/data/pokemon-species.ts
++++ b/src/data/pokemon-species.ts
+@@ -32,8 +32,10 @@
+ import { argbFromRgba, rgbaFromArgb } from "#utils/color-utils";
+ import { randSeedFloat } from "#utils/common";
+ import { toCamelCase, toPascalCase } from "#utils/strings";
++import { ValueHolder } from "#utils/value-holder";
+ import { QuantizerCelebi } from "@material/material-color-utilities";
+ import i18next from "i18next";
++import type { If, IsNumericLiteral } from "type-fest";
+ 
+ export enum Region {
+   NORMAL,
+@@ -181,38 +183,41 @@
+     return this.type1 === type || (this.type2 !== null && this.type2 === type);
+   }
+ 
+-  /**
+-   * Method to get the total number of abilities a Pokemon species has.
+-   * @returns Number of abilities
+-   */
+-  getAbilityCount(): number {
++  /** @returns The total number of abilities a Pokemon species has */
++  public getAbilityCount(): number {
+     return this.abilityHidden === AbilityId.NONE ? 2 : 3;
+   }
+ 
+   /**
+    * Method to get the ability of a Pokemon species.
+-   * @param abilityIndex Which ability to get (should only be 0-2)
++   * @param abilityIndex - Which ability to get (should only be 0-2)
+    * @returns The id of the Ability
+    */
+-  getAbility(abilityIndex: number): AbilityId {
+-    let ret: AbilityId;
++  public getAbility<I extends number>(abilityIndex: If<IsNumericLiteral<I>, 0 | 1 | 2, I>): AbilityId {
++    const abilityId = new ValueHolder(AbilityId.NONE);
++
+     if (abilityIndex === 0) {
+-      ret = this.ability1;
++      abilityId.value = this.ability1;
+     } else if (abilityIndex === 1) {
+-      ret = this.ability2;
++      abilityId.value = this.ability2;
+     } else {
+-      ret = this.abilityHidden;
+-    }
+-    return ret;
++      abilityId.value = this.abilityHidden;
++    }
++
++    applyChallenges(ChallengeType.SPECIES_ABILITY_MODIFY, this.speciesId, abilityId);
++
++    return abilityId.value;
+   }
+ 
+   /**
+    * Method to get the passive ability of a Pokemon species
+-   * @param formIndex The form index to use, defaults to form for this species instance
++   * @param formIndex - The form index to use, defaults to form for this species instance
+    * @returns The id of the ability
+    */
+-  getPassiveAbility(formIndex = this.formIndex): AbilityId {
+-    return speciesDataRegistry.getPassive(this.speciesId, formIndex);
++  public getPassiveAbility(formIndex = this.formIndex): AbilityId {
++    const abilityId = new ValueHolder(speciesDataRegistry.getPassive(this.speciesId, formIndex));
++    applyChallenges(ChallengeType.PASSIVE_ABILITY_MODIFY, this.speciesId, abilityId);
++    return abilityId.value;
+   }
+ 
+   /**
+--- a/src/data/challenge.ts
++++ b/src/data/challenge.ts
+@@ -5,9 +5,10 @@
+ import { speciesDataRegistry } from "#app/global-species-data-registry";
+ import { EvoCondKey, type SpeciesFormEvolution } from "#balance/pokemon-evolutions";
+ import { tmPoolTiers } from "#balance/tm-pool-tiers";
+-import { allMoves } from "#data/data-lists";
++import { allAbilities, allMoves } from "#data/data-lists";
+ import type { PokemonSpecies, PokemonSpeciesForm } from "#data/pokemon-species";
+ import { AbilityAttr } from "#enums/ability-attr";
++import { AbilityId } from "#enums/ability-id";
+ import { BattleType } from "#enums/battle-type";
+ import { ChallengeCategory } from "#enums/challenge-category";
+ import { Challenges } from "#enums/challenges";
+@@ -539,6 +540,26 @@
+    * @returns Whether this modification was applied
+    */
+   public applyEggMoveRelearnAvailability(pokemon: Pokemon, isAvailable: ValueHolder<boolean>): boolean {
++    return false;
++  }
++
++  /**
++   * Modifies the innate abilities of a species
++   * @param speciesId - The ID of the species whose abilties are being modified
++   * @param abilityId - A holder for the ability ID
++   * @returns Whether this modification was applied
++   */
++  public applySpeciesAbilityModify(speciesId: SpeciesId, abilityId: ValueHolder<AbilityId>) {
++    return false;
++  }
++
++  /**
++   * Modifies the passive ability of a species
++   * @param speciesId - The ID of the species whose passive ability is being modified
++   * @param abilityId - A holder for the ability ID
++   * @returns Whether this modification was applied
++   */
++  public applyPassiveAbilityModify(speciesId: SpeciesId, abilityId: ValueHolder<AbilityId>) {
+     return false;
+   }
+ 
+@@ -1646,6 +1667,152 @@
+   }
+ }
+ 
++export class AbilityRandomizerChallenge extends Challenge {
++  // Challenge values:
++  // 1 - Randomize abilities
++  // 2 - Randomize abilities and passives
++  // 3 - Randomize abilities and passives, except for innate form-change abilities
++  constructor() {
++    super(Challenges.ABILITY_RANDOMIZER, 3);
++  }
++
++  public override get category(): ChallengeCategory {
++    return ChallengeCategory.RANDOMIZER;
++  }
++
++  private static _validAbilityIds: AbilityId[];
++
++  private get validAbilityIds(): AbilityId[] {
++    // it's necessary to do it this way due to the static variable
++    // being initialized before the `allAbilities` array is
++    if (!AbilityRandomizerChallenge._validAbilityIds) {
++      const formChangeAbilities = [
++        AbilityId.DISGUISE, // can be removed if/when it gets changed to work on any Pokemon
++        AbilityId.FORECAST,
++        AbilityId.GULP_MISSILE,
++        AbilityId.HUNGER_SWITCH,
++        AbilityId.ICE_FACE, // can be removed if/when it gets changed to work on any Pokemon
++        AbilityId.MULTITYPE,
++        AbilityId.POWER_CONSTRUCT,
++        AbilityId.RKS_SYSTEM,
++        AbilityId.SCHOOLING,
++        AbilityId.SHIELDS_DOWN,
++        AbilityId.STANCE_CHANGE,
++        AbilityId.TERA_SHIFT,
++        AbilityId.ZEN_MODE,
++        AbilityId.ZERO_TO_HERO,
++      ];
++      const negativeAbilities = [
++        AbilityId.DEFEATIST,
++        AbilityId.KLUTZ,
++        AbilityId.NORMALIZE,
++        AbilityId.SLOW_START,
++        AbilityId.STALL,
++        AbilityId.TRUANT,
++        AbilityId.WIMP_OUT, // Emergency Exit by itself is okay, Wimp Out is removed to not double up
++      ];
++      const disallowedAbilities = [AbilityId.NONE, AbilityId.COMMANDER, ...formChangeAbilities, ...negativeAbilities];
++      AbilityRandomizerChallenge._validAbilityIds = getEnumValues(AbilityId) //
++        .filter(v => !disallowedAbilities.includes(v) && !allAbilities[v].unimplemented);
++    }
++    return AbilityRandomizerChallenge._validAbilityIds;
++  }
++
++  public override applySpeciesAbilityModify(speciesId: SpeciesId, abilityId: ValueHolder<AbilityId>): boolean {
++    // Randomization is hidden during starter select and pokedex
++    // so the player can't "game the system"
++    if (
++      [UiMode.POKEDEX, UiMode.POKEDEX_PAGE, UiMode.POKEDEX_SCAN].includes(globalScene.ui.mode)
++      || globalScene.phaseManager.getCurrentPhase().is("SelectStarterPhase")
++    ) {
++      return false;
++    }
++
++    if (
++      this.value > 2
++      && [
++        AbilityId.SCHOOLING,
++        AbilityId.POWER_CONSTRUCT,
++        AbilityId.BATTLE_BOND,
++        AbilityId.DISGUISE,
++        AbilityId.ICE_FACE,
++        AbilityId.ZERO_TO_HERO,
++        AbilityId.TERA_SHIFT,
++        AbilityId.TERA_SHELL,
++        AbilityId.TERAFORM_ZERO,
++      ].includes(abilityId.value)
++    ) {
++      return false;
++    }
++
++    const seedOffset = 500 * speciesId + abilityId.value;
++
++    globalScene.executeWithSeedOffset(() => {
++      abilityId.value = randSeedItem(this.validAbilityIds);
++    }, seedOffset);
++
++    return true;
++  }
++
++  public override applyPassiveAbilityModify(speciesId: SpeciesId, abilityId: ValueHolder<AbilityId>): boolean {
++    if (this.value < 2) {
++      return false;
++    }
++    // Randomization is hidden during starter select and pokedex
++    // so the player can't "game the system"
++    if (
++      [UiMode.POKEDEX, UiMode.POKEDEX_PAGE, UiMode.POKEDEX_SCAN].includes(globalScene.ui.mode)
++      || globalScene.phaseManager.getCurrentPhase().is("SelectStarterPhase")
++    ) {
++      return false;
++    }
++
++    const seedOffset = 500 * speciesId + abilityId.value;
++
++    globalScene.executeWithSeedOffset(() => {
++      abilityId.value = randSeedItem(this.validAbilityIds);
++    }, seedOffset);
++
++    return true;
++  }
++
++  // the pin has no generic loadChallenge: upstream removed this override later (the port's overlay keeps it)
++  public static override loadChallenge(source: Challenge | any): Challenge {
++    const newChallenge = new AbilityRandomizerChallenge();
++    newChallenge.value = source.value;
++    newChallenge.severity = source.severity;
++    return newChallenge;
++  }
++
++  public override applyStarterCost(speciesId: SpeciesId, cost: ValueHolder<number>): boolean {
++    switch (speciesId) {
++      case SpeciesId.NINCADA:
++        cost.value -= 2; // 4 -> 2
++        return true;
++      case SpeciesId.MEDITITE:
++        cost.value -= 1; // 3 -> 2
++        return true;
++      case SpeciesId.AZURILL:
++        cost.value -= 1; // 4 -> 3
++        return true;
++      case SpeciesId.DEWPIDER:
++        cost.value -= 1; // 3 -> 2
++        return true;
++      case SpeciesId.ARCHEN:
++        cost.value += 1; // 3 -> 4
++        return true;
++      case SpeciesId.SLAKOTH:
++        cost.value += 2; // 4 -> 6
++        return true;
++      case SpeciesId.REGIGIGAS:
++        cost.value += 1; // 7 -> 8
++        return true;
++    }
++
++    return false;
++  }
++}
++
+ /**
+  * @param source - A challenge to copy, or an object of a challenge's properties. Missing values are treated as defaults.
+  * @returns The challenge in question.
+@@ -1678,6 +1845,8 @@
+       return PassivesChallenge.loadChallenge(source);
+     case Challenges.MOVESET_RANDOMIZER:
+       return MovesetRandomizerChallenge.loadChallenge(source);
++    case Challenges.ABILITY_RANDOMIZER:
++      return AbilityRandomizerChallenge.loadChallenge(source);
+     default:
+       challengeId satisfies never;
+       throw new Error("Unknown challenge copied");
+@@ -1698,5 +1867,6 @@
+     new InverseBattleChallenge(),
+     new FlipStatChallenge(),
+     new MovesetRandomizerChallenge(),
++    new AbilityRandomizerChallenge(),
+   );
+ }
+--- a/src/data/mystery-encounters/encounters/training-session-encounter.ts
++++ b/src/data/mystery-encounters/encounters/training-session-encounter.ts
+@@ -6,6 +6,7 @@
+ import { getNatureName } from "#data/nature";
+ import { AbilityAttr } from "#enums/ability-attr";
+ import { BattlerTagType } from "#enums/battler-tag-type";
++import { Challenges } from "#enums/challenges";
+ import { MysteryEncounterOptionMode } from "#enums/mystery-encounter-option-mode";
+ import { MysteryEncounterTier } from "#enums/mystery-encounter-tier";
+ import { MysteryEncounterType } from "#enums/mystery-encounter-type";
+@@ -45,6 +46,7 @@
+   MysteryEncounterType.TRAINING_SESSION,
+ )
+   .withEncounterTier(MysteryEncounterTier.ULTRA)
++  .withDisallowedChallenges(Challenges.ABILITY_RANDOMIZER)
+   .withSceneWaveRangeRequirement(...CLASSIC_MODE_MYSTERY_ENCOUNTER_WAVES)
+   .withScenePartySizeRequirement(2)
+   .withFleeAllowed(false)
+--- a/src/system/achv.ts
++++ b/src/system/achv.ts
+@@ -247,8 +247,10 @@
+ const passivesChallengeAchievementsBlock = () =>
+   globalScene.gameMode.challenges.some(c => c.id === Challenges.PASSIVES && c.value === 2);
+ 
+-const movesetRandomizerChallengeAchvBlock = () =>
+-  globalScene.gameMode.challenges.some(c => c.id === Challenges.MOVESET_RANDOMIZER && c.value > 0);
++const randomizerChallengesAchvBlock = () =>
++  globalScene.gameMode.challenges.some(
++    c => [Challenges.MOVESET_RANDOMIZER, Challenges.ABILITY_RANDOMIZER].includes(c.id) && c.value > 0,
++  );
+ 
+ export const achvs = {
+   CLASSIC_VICTORY: new Achv(
+@@ -311,7 +313,7 @@
+       && c.value === 1
+       && !inverseAndFlipStatAchievementsBlock()
+       && !passivesChallengeAchievementsBlock()
+-      && !movesetRandomizerChallengeAchvBlock(),
++      && !randomizerChallengesAchvBlock(),
+   ),
+   NUZLOCKE: new ChallengeAchv(
+     "nuzlocke",
+@@ -323,13 +325,13 @@
+     "inverseBattle",
+     "inverse",
+     100,
+-    c => c instanceof InverseBattleChallenge && c.value > 0 && !movesetRandomizerChallengeAchvBlock(),
++    c => c instanceof InverseBattleChallenge && c.value > 0 && !randomizerChallengesAchvBlock(),
+   ),
+   FLIP_STATS: new ChallengeAchv(
+     "flipStats",
+     "dubious_disc",
+     100,
+-    c => c instanceof FlipStatChallenge && c.value > 0 && !movesetRandomizerChallengeAchvBlock(),
++    c => c instanceof FlipStatChallenge && c.value > 0 && !randomizerChallengesAchvBlock(),
+   ),
+   MONO_GEN_ONE_VICTORY: new ChallengeAchv(
+     "monoGenOne",
+@@ -340,7 +342,7 @@
+       && c.value === 1
+       && !inverseAndFlipStatAchievementsBlock()
+       && !passivesChallengeAchievementsBlock()
+-      && !movesetRandomizerChallengeAchvBlock(),
++      && !randomizerChallengesAchvBlock(),
+   ),
+   MONO_GEN_TWO_VICTORY: new ChallengeAchv(
+     "monoGenTwo",
+@@ -351,7 +353,7 @@
+       && c.value === 2
+       && !inverseAndFlipStatAchievementsBlock()
+       && !passivesChallengeAchievementsBlock()
+-      && !movesetRandomizerChallengeAchvBlock(),
++      && !randomizerChallengesAchvBlock(),
+   ),
+   MONO_GEN_THREE_VICTORY: new ChallengeAchv(
+     "monoGenThree",
+@@ -362,7 +364,7 @@
+       && c.value === 3
+       && !inverseAndFlipStatAchievementsBlock()
+       && !passivesChallengeAchievementsBlock()
+-      && !movesetRandomizerChallengeAchvBlock(),
++      && !randomizerChallengesAchvBlock(),
+   ),
+   MONO_GEN_FOUR_VICTORY: new ChallengeAchv(
+     "monoGenFour",
+@@ -373,7 +375,7 @@
+       && c.value === 4
+       && !inverseAndFlipStatAchievementsBlock()
+       && !passivesChallengeAchievementsBlock()
+-      && !movesetRandomizerChallengeAchvBlock(),
++      && !randomizerChallengesAchvBlock(),
+   ),
+   MONO_GEN_FIVE_VICTORY: new ChallengeAchv(
+     "monoGenFive",
+@@ -384,7 +386,7 @@
+       && c.value === 5
+       && !inverseAndFlipStatAchievementsBlock()
+       && !passivesChallengeAchievementsBlock()
+-      && !movesetRandomizerChallengeAchvBlock(),
++      && !randomizerChallengesAchvBlock(),
+   ),
+   MONO_GEN_SIX_VICTORY: new ChallengeAchv(
+     "monoGenSix",
+@@ -395,7 +397,7 @@
+       && c.value === 6
+       && !inverseAndFlipStatAchievementsBlock()
+       && !passivesChallengeAchievementsBlock()
+-      && !movesetRandomizerChallengeAchvBlock(),
++      && !randomizerChallengesAchvBlock(),
+   ),
+   MONO_GEN_SEVEN_VICTORY: new ChallengeAchv(
+     "monoGenSeven",
+@@ -406,7 +408,7 @@
+       && c.value === 7
+       && !inverseAndFlipStatAchievementsBlock()
+       && !passivesChallengeAchievementsBlock()
+-      && !movesetRandomizerChallengeAchvBlock(),
++      && !randomizerChallengesAchvBlock(),
+   ),
+   MONO_GEN_EIGHT_VICTORY: new ChallengeAchv(
+     "monoGenEight",
+@@ -417,7 +419,7 @@
+       && c.value === 8
+       && !inverseAndFlipStatAchievementsBlock()
+       && !passivesChallengeAchievementsBlock()
+-      && !movesetRandomizerChallengeAchvBlock(),
++      && !randomizerChallengesAchvBlock(),
+   ),
+   MONO_GEN_NINE_VICTORY: new ChallengeAchv(
+     "monoGenNine",
+@@ -428,7 +430,7 @@
+       && c.value === 9
+       && !inverseAndFlipStatAchievementsBlock()
+       && !passivesChallengeAchievementsBlock()
+-      && !movesetRandomizerChallengeAchvBlock(),
++      && !randomizerChallengesAchvBlock(),
+   ),
+   MONO_NORMAL: new MonoTypeChallengeAchv(
+     "monoNormal",
+@@ -440,7 +442,7 @@
+       && c.value === 1
+       && !inverseAndFlipStatAchievementsBlock()
+       && !passivesChallengeAchievementsBlock()
+-      && !movesetRandomizerChallengeAchvBlock(),
++      && !randomizerChallengesAchvBlock(),
+   ),
+   MONO_FIGHTING: new MonoTypeChallengeAchv(
+     "monoFighting",
+@@ -452,7 +454,7 @@
+       && c.value === 2
+       && !inverseAndFlipStatAchievementsBlock()
+       && !passivesChallengeAchievementsBlock()
+-      && !movesetRandomizerChallengeAchvBlock(),
++      && !randomizerChallengesAchvBlock(),
+   ),
+   MONO_FLYING: new MonoTypeChallengeAchv(
+     "monoFlying",
+@@ -464,7 +466,7 @@
+       && c.value === 3
+       && !inverseAndFlipStatAchievementsBlock()
+       && !passivesChallengeAchievementsBlock()
+-      && !movesetRandomizerChallengeAchvBlock(),
++      && !randomizerChallengesAchvBlock(),
+   ),
+   MONO_POISON: new MonoTypeChallengeAchv(
+     "monoPoison",
+@@ -476,7 +478,7 @@
+       && c.value === 4
+       && !inverseAndFlipStatAchievementsBlock()
+       && !passivesChallengeAchievementsBlock()
+-      && !movesetRandomizerChallengeAchvBlock(),
++      && !randomizerChallengesAchvBlock(),
+   ),
+   MONO_GROUND: new MonoTypeChallengeAchv(
+     "monoGround",
+@@ -488,7 +490,7 @@
+       && c.value === 5
+       && !inverseAndFlipStatAchievementsBlock()
+       && !passivesChallengeAchievementsBlock()
+-      && !movesetRandomizerChallengeAchvBlock(),
++      && !randomizerChallengesAchvBlock(),
+   ),
+   MONO_ROCK: new MonoTypeChallengeAchv(
+     "monoRock",
+@@ -500,7 +502,7 @@
+       && c.value === 6
+       && !inverseAndFlipStatAchievementsBlock()
+       && !passivesChallengeAchievementsBlock()
+-      && !movesetRandomizerChallengeAchvBlock(),
++      && !randomizerChallengesAchvBlock(),
+   ),
+   MONO_BUG: new MonoTypeChallengeAchv(
+     "monoBug",
+@@ -512,7 +514,7 @@
+       && c.value === 7
+       && !inverseAndFlipStatAchievementsBlock()
+       && !passivesChallengeAchievementsBlock()
+-      && !movesetRandomizerChallengeAchvBlock(),
++      && !randomizerChallengesAchvBlock(),
+   ),
+   MONO_GHOST: new MonoTypeChallengeAchv(
+     "monoGhost",
+@@ -524,7 +526,7 @@
+       && c.value === 8
+       && !inverseAndFlipStatAchievementsBlock()
+       && !passivesChallengeAchievementsBlock()
+-      && !movesetRandomizerChallengeAchvBlock(),
++      && !randomizerChallengesAchvBlock(),
+   ),
+   MONO_STEEL: new MonoTypeChallengeAchv(
+     "monoSteel",
+@@ -536,7 +538,7 @@
+       && c.value === 9
+       && !inverseAndFlipStatAchievementsBlock()
+       && !passivesChallengeAchievementsBlock()
+-      && !movesetRandomizerChallengeAchvBlock(),
++      && !randomizerChallengesAchvBlock(),
+   ),
+   MONO_FIRE: new MonoTypeChallengeAchv(
+     "monoFire",
+@@ -548,7 +550,7 @@
+       && c.value === 10
+       && !inverseAndFlipStatAchievementsBlock()
+       && !passivesChallengeAchievementsBlock()
+-      && !movesetRandomizerChallengeAchvBlock(),
++      && !randomizerChallengesAchvBlock(),
+   ),
+   MONO_WATER: new MonoTypeChallengeAchv(
+     "monoWater",
+@@ -560,7 +562,7 @@
+       && c.value === 11
+       && !inverseAndFlipStatAchievementsBlock()
+       && !passivesChallengeAchievementsBlock()
+-      && !movesetRandomizerChallengeAchvBlock(),
++      && !randomizerChallengesAchvBlock(),
+   ),
+   MONO_GRASS: new MonoTypeChallengeAchv(
+     "monoGrass",
+@@ -572,7 +574,7 @@
+       && c.value === 12
+       && !inverseAndFlipStatAchievementsBlock()
+       && !passivesChallengeAchievementsBlock()
+-      && !movesetRandomizerChallengeAchvBlock(),
++      && !randomizerChallengesAchvBlock(),
+   ),
+   MONO_ELECTRIC: new MonoTypeChallengeAchv(
+     "monoElectric",
+@@ -584,7 +586,7 @@
+       && c.value === 13
+       && !inverseAndFlipStatAchievementsBlock()
+       && !passivesChallengeAchievementsBlock()
+-      && !movesetRandomizerChallengeAchvBlock(),
++      && !randomizerChallengesAchvBlock(),
+   ),
+   MONO_PSYCHIC: new MonoTypeChallengeAchv(
+     "monoPsychic",
+@@ -596,7 +598,7 @@
+       && c.value === 14
+       && !inverseAndFlipStatAchievementsBlock()
+       && !passivesChallengeAchievementsBlock()
+-      && !movesetRandomizerChallengeAchvBlock(),
++      && !randomizerChallengesAchvBlock(),
+   ),
+   MONO_ICE: new MonoTypeChallengeAchv(
+     "monoIce",
+@@ -608,7 +610,7 @@
+       && c.value === 15
+       && !inverseAndFlipStatAchievementsBlock()
+       && !passivesChallengeAchievementsBlock()
+-      && !movesetRandomizerChallengeAchvBlock(),
++      && !randomizerChallengesAchvBlock(),
+   ),
+   MONO_DRAGON: new MonoTypeChallengeAchv(
+     "monoDragon",
+@@ -620,7 +622,7 @@
+       && c.value === 16
+       && !inverseAndFlipStatAchievementsBlock()
+       && !passivesChallengeAchievementsBlock()
+-      && !movesetRandomizerChallengeAchvBlock(),
++      && !randomizerChallengesAchvBlock(),
+   ),
+   MONO_DARK: new MonoTypeChallengeAchv(
+     "monoDark",
+@@ -632,7 +634,7 @@
+       && c.value === 17
+       && !inverseAndFlipStatAchievementsBlock()
+       && !passivesChallengeAchievementsBlock()
+-      && !movesetRandomizerChallengeAchvBlock(),
++      && !randomizerChallengesAchvBlock(),
+   ),
+   MONO_FAIRY: new MonoTypeChallengeAchv(
+     "monoFairy",
+@@ -644,7 +646,7 @@
+       && c.value === 18
+       && !inverseAndFlipStatAchievementsBlock()
+       && !passivesChallengeAchievementsBlock()
+-      && !movesetRandomizerChallengeAchvBlock(),
++      && !randomizerChallengesAchvBlock(),
+   ),
+   PASSIVES_CHALLENGE: new ChallengeAchv(
+     "passives",
+@@ -654,7 +656,7 @@
+       c instanceof PassivesChallenge
+       && c.value > 0
+       && !inverseAndFlipStatAchievementsBlock()
+-      && !movesetRandomizerChallengeAchvBlock(),
++      && !randomizerChallengesAchvBlock(),
+   ),
+   UNEVOLVED_CLASSIC_VICTORY: new Achv("unevolvedClassicVictory", "eviolite", 50, () =>
+     globalScene.getPlayerParty().some(p => speciesDataRegistry.hasEvolutions(p.getSpeciesForm(true).speciesId)),
+@@ -667,7 +669,7 @@
+       ch instanceof FlipStatChallenge
+       && ch.value > 0
+       && globalScene.gameMode.challenges.some(c => c.id === Challenges.INVERSE_BATTLE && c.value > 0)
+-      && !movesetRandomizerChallengeAchvBlock(),
++      && !randomizerChallengesAchvBlock(),
+   ).setSecret(),
+   BREEDERS_IN_SPACE: new Achv("breedersInSpace", "moon_stone", 50).setSecret(),
+ };
+--- a/src/system/game-data.ts
++++ b/src/system/game-data.ts
+@@ -66,14 +66,16 @@
+   VoucherCounts,
+   VoucherUnlocks,
+ } from "#types/save-data";
++import type { StarterSpeciesId } from "#types/starter-species-id";
+ import type { ConfirmModeConfig } from "#types/ui-types";
+ import { RUN_HISTORY_LIMIT } from "#ui/run-history-ui-handler";
+ import { applyChallenges } from "#utils/challenge-utils";
+-import { fixedInt, NumberHolder, randInt, randSeedItem } from "#utils/common";
++import { fixedInt, randInt, randSeedItem } from "#utils/common";
+ import { decrypt, encrypt, getDataTypeKey, isValidJSON } from "#utils/data";
+ import { getEnumKeys } from "#utils/enums";
+ import { compareVersions } from "#utils/migrator-utils";
+ import { toCamelCase } from "#utils/strings";
++import { ValueHolder } from "#utils/value-holder";
+ import { AES, enc } from "crypto-js";
+ import i18next from "i18next";
+ 
+@@ -2008,33 +2010,29 @@
+   }
+ 
+   /**
+-   * Obtain the value of a particular starter by SpeciesID
+-   * @param speciesId - The {@linkcode SpeciesId} of the starter
+-   * @param valueReduction - The applied value reduction; defaults to the value stored in `this.starterData[speciesId].valueReduction`
+-   * @returns The value/cost of the starter
++   * Get the cost of a starter, taking into account the number of purchased cost reduction and any active challenges.
++   * @param speciesId - The {@linkcode StarterSpeciesId} of the starter
++   * @param valueReduction - (Default `this.starterData[speciesId].valueReduction`) The value reduction to apply
++   * @returns The resolved point cost of the starter
+    * @privateRemarks
+    * `valueReduction` only needs to be provided when testing a value reduction other than the one currently unlocked
+    */
+-  getSpeciesStarterValue(speciesId: SpeciesId, valueReduction?: number): number {
++  public getSpeciesStarterValue(
++    speciesId: StarterSpeciesId,
++    valueReduction: number = this.starterData[speciesId].valueReduction,
++  ): number {
+     const baseValue = speciesDataRegistry.getStarterCost(speciesId);
+-    const reduction = valueReduction ?? this.starterData[speciesId].valueReduction;
+-    let value = baseValue as number;
+-
+-    const decrementValue = (v: number) => {
+-      if (v > 1) {
+-        v--;
++    const cost = new ValueHolder<number>(baseValue);
++
++    applyChallenges(ChallengeType.STARTER_COST, speciesId, cost);
++
++    for (let v = 0; v < valueReduction; v++) {
++      if (cost.value > 1) {
++        cost.value--;
+       } else {
+-        v /= 2;
+-      }
+-      return v;
+-    };
+-
+-    for (let v = 0; v < reduction; v++) {
+-      value = decrementValue(value);
+-    }
+-
+-    const cost = new NumberHolder(value);
+-    applyChallenges(ChallengeType.STARTER_COST, speciesId, cost);
++        cost.value /= 2;
++      }
++    }
+ 
+     return cost.value;
+   }
+--- a/src/enums/challenges.ts
++++ b/src/enums/challenges.ts
+@@ -11,4 +11,5 @@
+   HARDCORE,
+   PASSIVES,
+   MOVESET_RANDOMIZER,
++  ABILITY_RANDOMIZER,
+ }
+--- a/src/enums/challenge-type.ts
++++ b/src/enums/challenge-type.ts
+@@ -17,8 +17,8 @@
+    */
+   STARTER_POINTS,
+   /**
+-   * Challenges which modify how many starter points you have
+-   * @see {@linkcode Challenge.applyStarterPoints}
++   * Challenges which modify the point cost of starters
++   * @see {@linkcode Challenge.applyStarterCost}
+    */
+   STARTER_COST,
+   /**
+@@ -159,4 +159,14 @@
+    * @see {@linkcode Challenge.applyEggMoveRelearnAvailability}
+    */
+   EGG_MOVE_RELEARN_AVAILABILITY,
++  /**
++   * Challenges which modify the innate abilities of a species
++   * @see {@linkcode Challenge.applySpeciesAbilityModify}
++   */
++  SPECIES_ABILITY_MODIFY,
++  /**
++   * Challenges which modify the passive ability of a species
++   * @see {@linkcode Challenge.applyPassiveAbilityModify}
++   */
++  PASSIVE_ABILITY_MODIFY,
+ }
+--- a/src/utils/challenge-utils.ts
++++ b/src/utils/challenge-utils.ts
+@@ -3,6 +3,7 @@
+ import { speciesDataRegistry } from "#app/global-species-data-registry";
+ import type { SpeciesFormEvolution } from "#balance/pokemon-evolutions";
+ import type { PokemonSpecies, PokemonSpeciesForm } from "#data/pokemon-species";
++import type { AbilityId } from "#enums/ability-id";
+ import { ChallengeType } from "#enums/challenge-type";
+ import { Challenges } from "#enums/challenges";
+ import type { MoveId } from "#enums/move-id";
+@@ -14,8 +15,8 @@
+ import type { LevelMoves } from "#types/level-moves";
+ import type { DexAttrProps, StarterDataEntry } from "#types/save-data";
+ import type { StarterSpeciesId } from "#types/starter-species-id";
++import { BooleanHolder, type NumberHolder } from "#utils/common";
+ import type { ValueHolder } from "#utils/value-holder";
+-import { BooleanHolder, type NumberHolder } from "./common";
+ 
+ /**
+  * @param challengeType - {@linkcode ChallengeType.STARTER_CHOICE}
+@@ -375,6 +376,32 @@
+   challengeType: ChallengeType.EGG_MOVE_RELEARN_AVAILABILITY,
+   pokemon: Pokemon,
+   isAvailable: ValueHolder<boolean>,
++): boolean;
++
++/**
++ * Apply all challenges that modify the innate abilities of a species
++ * @param challengeType - {@linkcode ChallengeType.SPECIES_ABILITY_MODIFY}
++ * @param species - The ID of the species whose abilities are being modified
++ * @param abilityId - A holder for the ability ID
++ * @returns Whether any challenge was sucessfully applied
++ */
++export function applyChallenges(
++  challengeType: ChallengeType.SPECIES_ABILITY_MODIFY,
++  speciesId: SpeciesId,
++  abilityId: ValueHolder<AbilityId>,
++): boolean;
++
++/**
++ * Apply all challenges that modify the passive ability of a species
++ * @param challengeType - {@linkcode ChallengeType.PASSIVE_ABILITY_MODIFY}
++ * @param speciesId - The ID of the species whose passive ability is being modified
++ * @param abilityId - A holder for the ability ID
++ * @returns Whether any challenge was sucessfully applied
++ */
++export function applyChallenges(
++  challengeType: ChallengeType.PASSIVE_ABILITY_MODIFY,
++  speciesId: SpeciesId,
++  abilityId: ValueHolder<AbilityId>,
+ ): boolean;
+ 
+ export function applyChallenges(challengeType: ChallengeType, ...args: any[]): boolean {
+@@ -477,6 +504,12 @@
+           break;
+         case ChallengeType.EGG_MOVE_RELEARN_AVAILABILITY:
+           ret ||= c.applyEggMoveRelearnAvailability(args[0], args[1]);
++          break;
++        case ChallengeType.SPECIES_ABILITY_MODIFY:
++          ret ||= c.applySpeciesAbilityModify(args[0], args[1]);
++          break;
++        case ChallengeType.PASSIVE_ABILITY_MODIFY:
++          ret ||= c.applyPassiveAbilityModify(args[0], args[1]);
+           break;
+         default:
+           challengeType satisfies never;

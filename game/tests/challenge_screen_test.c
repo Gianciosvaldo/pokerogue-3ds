@@ -108,7 +108,7 @@ int main(void) {
   for (int v = 0; v < 9; v++) g_screen->input(g_screen, BTN_LEFT);
   draw();
   CHECK(seen("[settings:off]") && seen("[challenges:noneSelected]"), "back to Off");
-  /* ten challenges are played, the window shows nine (MAX_ROWS_TO_DISPLAY): the first nine are drawn, the Moveset Randomizer's row is below the window */
+  /* eleven challenges are played, the window shows nine (MAX_ROWS_TO_DISPLAY): the first nine are drawn, the two randomizers' rows are below the window */
   CHECK(seen("[challenges:hardcore.name]") && seen("[challenges:passives.name]") && !seen("movesetRandomizer"), "nine rows, the Moveset Randomizer's is not drawn yet");
   const float first_row = cursor_y;
   g_screen->input(g_screen, BTN_DOWN);   /* Mono Type */
@@ -175,9 +175,28 @@ int main(void) {
   g_screen->input(g_screen, BTN_LEFT);
   draw();
   CHECK(seen("[challenges:movesetRandomizer.value.0]") && seen("[challenges:noneSelected]"), "back to Off");
+  /* the eleventh row: the Ability Randomizer's (values Off, Abilities, All, Lite; a description for each), the window scrolled one more */
+  g_screen->input(g_screen, BTN_DOWN);
+  draw();
+  CHECK(seen("[challenges:abilityRandomizer.name]") && seen("[challenges:abilityRandomizer.value.0]") && seen("[challenges:abilityRandomizer.desc.0]") &&
+        !seen("[challenges:singleType.name]"), "scrolled to the Ability Randomizer: the second row has left the window too");
+  for (int v = 1; v <= 3; v++) {
+    g_screen->input(g_screen, BTN_RIGHT);
+    draw();
+    char value[64], desc[64];
+    snprintf(value, sizeof value, "[challenges:abilityRandomizer.value.%d]", v);
+    snprintf(desc, sizeof desc, "[challenges:abilityRandomizer.desc.%d]", v);
+    CHECK(seen(value) && seen(desc) && seen("[common:start]"), "Ability Randomizer value %d", v);
+  }
+  g_screen->input(g_screen, BTN_RIGHT);
+  draw();
+  CHECK(seen("[challenges:abilityRandomizer.value.3]"), "Right stops at Lite");
+  for (int v = 0; v < 3; v++) g_screen->input(g_screen, BTN_LEFT);
+  draw();
+  CHECK(seen("[challenges:abilityRandomizer.value.0]") && seen("[challenges:noneSelected]"), "back to Off");
   g_screen->input(g_screen, BTN_DOWN);   /* wraps to Single Generation, scrolled back to the top */
   draw();
-  CHECK(seen("[challenges:singleGeneration.name]") && !seen("movesetRandomizer"), "Down at the end: the first row, the window back at the top");
+  CHECK(seen("[challenges:singleGeneration.name]") && !seen("movesetRandomizer") && !seen("abilityRandomizer"), "Down at the end: the first row, the window back at the top");
   g_screen->input(g_screen, BTN_DOWN);   /* Mono Type */
   g_screen->input(g_screen, BTN_DOWN);   /* back to Fresh Start */
   draw();

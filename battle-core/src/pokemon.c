@@ -1,6 +1,7 @@
 /* Ports of src/field/pokemon.ts: stats, types, stat stages, effective stats. */
 #include "pr/battle.h"
 #include "pr/engine.h"
+#include "pr/ability_randomizer.h"
 #include "pr/text.h"
 #include <math.h>
 #include <string.h>
@@ -167,12 +168,12 @@ uint16_t pr_get_ability(const pr_pokemon *p, bool ignore_override)
             form = pr_pokemon_base_form(&identity);
         }
         if (!form || p->fusion_ability_index < 0) return p->base_ability;
-        return p->fusion_ability_index == 0 ? form->ability1 : p->fusion_ability_index == 1 ? form->ability2 : form->ability_hidden;
+        return pr_form_ability(form, p->fusion_ability_index);
     }
     if (p->custom_ability >= 0) return (uint16_t)p->custom_ability;
     if (p->daily_boss_ability >= 0) return (uint16_t)p->daily_boss_ability;
     const pr_form *form = ignore_override ? pr_pokemon_base_form(p) : pr_pokemon_form(p);
-    uint16_t ability = p->ability_index == 0 ? form->ability1 : p->ability_index == 1 ? form->ability2 : form->ability_hidden;
+    uint16_t ability = pr_form_ability(form, p->ability_index);
     if (!ability) {
         const pr_species *species = pr_pokemon_species(p);
         ability = pr_forms[species->form0].ability1;
@@ -818,7 +819,9 @@ bool pr_has_passive(pr_battle *bt, const pr_pokemon *p)
 
 uint16_t pr_get_passive_ability(const pr_pokemon *p)
 {
-    return p->custom_passive >= 0 ? (uint16_t)p->custom_passive : pr_pokemon_base_form(p)->passive;
+    if (p->custom_passive >= 0) return (uint16_t)p->custom_passive;
+    const pr_form *form = pr_pokemon_base_form(p);
+    return pr_species_passive(form->species, form->passive);   /* PASSIVE_ABILITY_MODIFY (the Ability Randomizer) */
 }
 
 void pr_update_passive(pr_battle *bt, pr_pokemon *p)

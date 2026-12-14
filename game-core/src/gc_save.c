@@ -118,7 +118,11 @@ typedef struct { uint8_t terminal_result; } sv_terminal;
 static const sfield terminal_fields[]={SF(sv_terminal,terminal_result)};
 /* Challenge Mode's values (gc_run.challenges): a section of its own, written only in that mode, so a save from before it loads as it was written
  * and counts nothing as dropped. run.challenge_flags and the rest come from the values (gc_challenge_sync) */
-static const sfield challenge_fields[]={SF(gc_challenge_set,value)};
+/* the twelve challenges of the first format (a save from before the thirteenth loads as it was written, with no field dropped); the Ability Randomizer's
+ * value is a section of its own, written only when it is on */
+#define GC_CHALLENGES_V1 12
+static const sfield challenge_fields[]={{"value",(uint32_t)offsetof(gc_challenge_set,value),GC_CHALLENGES_V1}};
+static const sfield ability_randomizer_fields[]={{"value",(uint32_t)(offsetof(gc_challenge_set,value)+CHALLENGES_ABILITY_RANDOMIZER),1}};
 static const sfield run_fields[] = {
     SF(sv_run, mode), SF(sv_run, has_challenges), SF(sv_run, offset_gym), SF(sv_run, daily_custom),
     SF(sv_run, seed), SF(sv_run, seed_len), SF(sv_run, wave_seed), SF(sv_run, wave_seed_len), SF(sv_run, rng),
@@ -746,6 +750,9 @@ size_t gc_run_save(const gc_run *run, void *buf, size_t cap)
     }
     if (run->run.mode == GAME_MODES_CHALLENGE) {
         s=section_start(&w,"challenges");put_block(&w,challenge_fields,NF(challenge_fields),&run->challenges,sizeof run->challenges,1);section_end(&w,s);
+        if (run->challenges.value[CHALLENGES_ABILITY_RANDOMIZER]) {
+            s=section_start(&w,"ability_randomizer");put_block(&w,ability_randomizer_fields,NF(ability_randomizer_fields),&run->challenges,sizeof run->challenges,1);section_end(&w,s);
+        }
     }
     if (run->terminal_result) {
         sv_terminal terminal={run->terminal_result};
@@ -1223,9 +1230,13 @@ bool gc_run_load(gc_run *run, const void *buf, size_t len, const char **why)
     gc_challenge_set chal;memset(&chal,0,sizeof chal);
     reader cr=section(&body,"challenges");
     if (cr.bad != (v.mode==GAME_MODES_CHALLENGE ? false : true)) { *why="the challenges are damaged";return false; }
+    if (cr.bad && !section(&body,"ability_randomizer").bad) { *why="the challenges are damaged";return false; }
     uint32_t chal_flags=0;
     if (!cr.bad) {
-        if (get_block(&cr,challenge_fields,NF(challenge_fields),&chal,sizeof chal,1,&dropped)!=1||cr.bad||cr.pos!=cr.n||!gc_challenge_set_valid(&chal,NULL)) { *why="the challenges are damaged";return false; }
+        if (get_block(&cr,challenge_fields,NF(challenge_fields),&chal,sizeof chal,1,&dropped)!=1||cr.bad||cr.pos!=cr.n) { *why="the challenges are damaged";return false; }
+        reader ar=section(&body,"ability_randomizer");
+        if (!ar.bad && (get_block(&ar,ability_randomizer_fields,NF(ability_randomizer_fields),&chal,sizeof chal,1,&dropped)!=1||ar.bad||ar.pos!=ar.n||!chal.value[CHALLENGES_ABILITY_RANDOMIZER])) { *why="the challenges are damaged";return false; }
+        if (!gc_challenge_set_valid(&chal,NULL)) { *why="the challenges are damaged";return false; }
         for (int i=0;i<GC_CHALLENGE_COUNT;i++) if (chal.value[i]) chal_flags|=1u<<i;
         if (chal_flags & ~gc_challenge_played_mask()) { *why="the save uses a challenge this build does not play";return false; }
     }
@@ -1269,6 +1280,7 @@ bool gc_run_load(gc_run *run, const void *buf, size_t len, const char **why)
     memcpy(run->run.wave_seed.u, v.wave_seed, sizeof v.wave_seed);
     run->run.wave_seed.len = v.wave_seed_len;
     gc_moveset_randomizer_set(0, NULL);
+    pr_ability_randomizer_set(0, NULL);
     if (v.mode == GAME_MODES_CHALLENGE) { run->challenges = chal; gc_challenge_sync(run); }   /* after the seed: the Moveset Randomizer rolls on it */
     run->run.rng = v.rng;
     run->wave = v.wave;

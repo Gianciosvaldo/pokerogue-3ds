@@ -21,7 +21,7 @@ int main(void) {
   CHECK(m.rows[0] == CHALLENGES_FRESH_START || m.n > 1, "Fresh Start is a row");
   CHECK(!chm_any(&m) && !chm_can_start(&m), "nothing is chosen at first: A is an error (None Selected)");
   CHECK(chm_current(&m) == m.rows[0], "the cursor is on the first row");
-  CHECK(!strcmp(chm_key(CHALLENGES_FRESH_START), "freshStart") && !strcmp(chm_key(CHALLENGES_MOVESET_RANDOMIZER), "movesetRandomizer") &&
+  CHECK(!strcmp(chm_key(CHALLENGES_FRESH_START), "freshStart") && !strcmp(chm_key(CHALLENGES_MOVESET_RANDOMIZER), "movesetRandomizer") && !strcmp(chm_key(CHALLENGES_ABILITY_RANDOMIZER), "abilityRandomizer") &&
         !strcmp(chm_key(CHALLENGES_LOWER_MAX_STARTER_COST), ""), "locale keys: upstream's ids, none for the two that are not in allChallenges");
 
   /* Left / Right: one step, no wrap */
@@ -49,7 +49,7 @@ int main(void) {
   chm_move(&m, -1);
   CHECK(chm_current(&m) == m.rows[m.n - 1], "Up from the first row is the last");
 
-  /* the scroll (upstream's scrollCursor, MAX_ROWS_TO_DISPLAY 9): the played list has ten rows, one more than the window (below); a longer one is made
+  /* the scroll (upstream's scrollCursor, MAX_ROWS_TO_DISPLAY 9): the played list has eleven rows, two more than the window (below); a longer one is made
    * here too (11 rows: the order repeated) to walk the scroll to a deeper end */
   chm_model big;
   memset(&big, 0, sizeof big);
@@ -71,20 +71,27 @@ int main(void) {
   chm_move(&big, -1);
   CHECK(big.cursor == 1 && big.scroll == 1, "Up at the window's top scrolls one row back");
 
-  /* the real list: ten rows (the Moveset Randomizer's is the last), nine shown, so the window scrolls by one */
+  /* the real list: eleven rows (the Ability Randomizer's is the last, the Moveset Randomizer's before it), nine shown, so the window scrolls by two */
   chm_model real;
   chm_init(&real, NULL);
-  CHECK(real.n == 10 && chm_visible(&real) == CHM_VISIBLE && real.rows[9] == CHALLENGES_MOVESET_RANDOMIZER, "ten played rows, the Moveset Randomizer's last");
+  CHECK(real.n == 11 && chm_visible(&real) == CHM_VISIBLE && real.rows[9] == CHALLENGES_MOVESET_RANDOMIZER && real.rows[10] == CHALLENGES_ABILITY_RANDOMIZER,
+        "eleven played rows, the Ability Randomizer's last");
   for (int i = 0; i < 8; i++) chm_move(&real, 1);
   CHECK(real.cursor == 8 && real.scroll == 0, "the ninth row is the window's last");
   chm_move(&real, 1);
   CHECK(real.cursor == 9 && real.scroll == 1 && chm_current(&real) == CHALLENGES_MOVESET_RANDOMIZER, "Down scrolls to the Moveset Randomizer's row");
   chm_move(&real, 1);
+  CHECK(real.cursor == 10 && real.scroll == 2 && chm_current(&real) == CHALLENGES_ABILITY_RANDOMIZER, "and to the Ability Randomizer's");
+  chm_move(&real, 1);
   CHECK(real.cursor == 0 && real.scroll == 0, "Down at the end goes back to the first row");
   chm_move(&real, -1);
-  CHECK(real.cursor == 9 && real.scroll == 1, "Up at the start goes to the Moveset Randomizer's row");
-  CHECK(chm_change(&real, 1) && real.v.value[CHALLENGES_MOVESET_RANDOMIZER] == 1 && chm_change(&real, 1) && real.v.value[CHALLENGES_MOVESET_RANDOMIZER] == 2
-        && !chm_change(&real, 1) && chm_can_start(&real), "its value steps 0, 1, 2 and stops (the maximum is 2)");
+  CHECK(real.cursor == 10 && real.scroll == 2, "Up at the start goes to the Ability Randomizer's row");
+  CHECK(chm_change(&real, 1) && real.v.value[CHALLENGES_ABILITY_RANDOMIZER] == 1 && chm_change(&real, 1) && real.v.value[CHALLENGES_ABILITY_RANDOMIZER] == 2
+        && chm_change(&real, 1) && real.v.value[CHALLENGES_ABILITY_RANDOMIZER] == 3 && !chm_change(&real, 1) && chm_can_start(&real),
+        "the Ability Randomizer's value steps 0, 1, 2, 3 and stops (the maximum is 3)");
+  chm_move(&real, -1);
+  CHECK(chm_current(&real) == CHALLENGES_MOVESET_RANDOMIZER && chm_change(&real, 1) && real.v.value[CHALLENGES_MOVESET_RANDOMIZER] == 1 && chm_change(&real, 1) &&
+        real.v.value[CHALLENGES_MOVESET_RANDOMIZER] == 2 && !chm_change(&real, 1), "the Moveset Randomizer's value steps 0, 1, 2 and stops (the maximum is 2)");
   CHECK(gc_challenge_set_valid(&real.v, NULL), "and the set is valid");
 
   /* prefilled values: those game-core plays are kept, what it would refuse (above the max, a challenge not played) is reset */
