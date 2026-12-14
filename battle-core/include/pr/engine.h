@@ -601,6 +601,8 @@ void pr_wimp_out_apply(pr_battle *bt, pr_engine *e, pr_pokemon *p);
 void pr_post_damage_ab(pr_battle *bt, pr_pokemon *p, double damage, pr_pokemon *source);
 /* Pokemon.setTempAbility(ability): Trace and co. */
 void pr_set_temp_ability(pr_battle *bt, pr_pokemon *p, uint16_t ability);
+/* Pokemon.setTempAbility(ability, passive): passive = true sets summonData.passiveAbility (Trace as a passive) */
+void pr_set_temp_ability_as(pr_battle *bt, pr_pokemon *p, uint16_t ability, bool passive);
 /* Pokemon.resetStatus(revive, false, false, asPhase=true): a ResetStatusPhase, unshifted */
 void pr_reset_status_phase(pr_battle *bt, pr_engine *e, pr_pokemon *p, bool revive);
 void pr_reset_status_phase_ex(pr_battle *bt, pr_engine *e, pr_pokemon *p, bool revive, bool confusion);

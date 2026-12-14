@@ -2829,6 +2829,10 @@ static void reset_summon_data(pr_pokemon *p)
     p->ability_suppressed = false;
     p->summon_hit_count = 0;
     p->ability_override = -1;
+    if (p->passive_override) {                                          /* a passive gained by Trace is lost with the summon data */
+        p->passive_override = 0;
+        p->passive = pr_get_passive_ability(p);
+    }
     p->temporary_fusion_species = 0;
     p->temporary_fusion_form = 0;
     p->ability = p->base_ability;

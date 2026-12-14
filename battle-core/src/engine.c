@@ -578,8 +578,7 @@ void pr_queue_ability_display(pr_battle *bt, pr_engine *e, const pr_pokemon *p, 
     if (ph >= 0 && show) {
         /* the constructor fixes the name shown: getPassiveAbility() or getAbility() */
         e->pool[ph].anim_result = passive;
-        e->pool[ph].anim = passive ? (uint16_t)(p->custom_passive >= 0 ? p->custom_passive : pr_pokemon_base_form(p)->passive)
-                                   : p->ability;
+        e->pool[ph].anim = passive ? pr_get_passive_ability(p) : p->ability;
         /* ShowAbilityPhase caches no name when its field lookup has no Pokemon. */
         if (b < 0) e->pool[ph].anim = -1;
     }

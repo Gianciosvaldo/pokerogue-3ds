@@ -27,6 +27,12 @@ Training Session disallow, and the UI hunks. Order: balance overlay, egg-price o
 `game-core/tools/abrdiff.sh <checkout> [N] [seed]` runs the producer against it. For a battle-core redump (`redump.sh`) use a tree without the
 `SPECIAL_ORDER` hunks (`gen_tables.py` asserts it is not an upstream enum).
 
+## Trace passive overlay (fourth patch)
+
+`trace-passive-overlay-1.12.3.0.patch` is upstream a47918151 (`git diff effbdcdba a47918151 -- src`, v1.12.3.0): Trace copies the target's passive when it is
+itself a passive, `getPassiveAbility` reads `summonData.passiveAbility` first, `setTempAbility` takes an ability id. It applies cleanly (`git apply`) on the
+pin with the balance overlay. `tools/trace-passive-diff.sh <checkout> [seed] [cases]` runs the producer (`tools/build-trace-passive-proof.py`) against it.
+
 ## Known producer settings (not in the producers' own comments)
 
 - `tests/mystery-weird.producer.test.ts`: `GC_W=42 GC_WD_N=120 GC_MYS_SEED=777`

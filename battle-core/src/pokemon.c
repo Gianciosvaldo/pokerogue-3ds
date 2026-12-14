@@ -819,6 +819,7 @@ bool pr_has_passive(pr_battle *bt, const pr_pokemon *p)
 
 uint16_t pr_get_passive_ability(const pr_pokemon *p)
 {
+    if (p->passive_override) return p->passive_override;                /* summonData.passiveAbility, before customPokemonData.passive */
     if (p->custom_passive >= 0) return (uint16_t)p->custom_passive;
     const pr_form *form = pr_pokemon_base_form(p);
     return pr_species_passive(form->species, form->passive);   /* PASSIVE_ABILITY_MODIFY (the Ability Randomizer) */
