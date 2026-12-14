@@ -44,6 +44,8 @@ static struct {
   float msg_w, msg_h;    /* the message window */
   mui_confirm confirm;
 
+  bool swapping;         /* CHECK, Swap: a member is picked (swap_from); the next A on another member changes their places */
+  int swap_from;
   int pending_slot;      /* slot a confirm / message callback acts on */
   int pending_option;
   float anim_ms;         /* icon bob: toggles every 200 ms */
@@ -151,7 +153,7 @@ static bool localized_option(int o) {
   switch (o) {
     case PO_SEND_OUT: case PO_SUMMARY: case PO_POKEDEX: case PO_CANCEL: case PO_APPLY: case PO_RELEASE:
     case PO_TEACH: case PO_SPLICE: case PO_UNSPLICE: case PO_REVIVE: case PO_TRANSFER: case PO_UNPAUSE_EVOLUTION:
-    case PO_PASS_BATON: case PO_RENAME: case PO_SELECT:
+    case PO_PASS_BATON: case PO_RENAME: case PO_SELECT: case PO_SWITCH:
       return true;
     default:
       return false;
@@ -176,6 +178,7 @@ static const char* option_key(int o) {
     case PO_RENAME: return "partyUiHandler:rename";
     case PO_SELECT: return "partyUiHandler:select";
     case PO_DISCARD: return "partyUiHandler:discard";
+    case PO_SWITCH: return "partyUiHandler:switch";
     default: return "";
   }
 }
@@ -365,6 +368,12 @@ static void update_options(void) {
       break;
     case PARTY_CHECK:
       add_common_options(m);
+      if (P.n >= 2) { /* splice(1, 0, SWITCH): after Summary */
+        const int at = P.nopt < 1 ? P.nopt : 1;
+        memmove(&P.options[at + 1], &P.options[at], sizeof(int) * (size_t)(P.nopt - at));
+        P.options[at] = PO_SWITCH;
+        P.nopt++;
+      }
       if (P.a.in_reward_phase) {
         if (m->fusion && (!P.a.preserve_roster || P.a.allow_unsplice)) P.options[P.nopt++] = PO_UNSPLICE;
         if (!P.a.preserve_roster) P.options[P.nopt++] = PO_RELEASE;
@@ -790,6 +799,19 @@ static bool action_for_option(int option) {
     release_option();
     return true;
   }
+  if (option == PO_SWITCH) {
+    clear_options();
+    if (P.ev.can_swap(P.ev.ctx, P.cursor)) {
+      P.swapping = true;
+      P.swap_from = P.cursor;
+      show_party_text();
+      play_select();
+      return true;
+    }
+    play_error();
+    show_text(mui_t("partyUiHandler:cannotSwitch"), 0, NULL, false);
+    return false;
+  }
 
   const char* r = filter_result(option);
   if (r) {
@@ -861,7 +883,38 @@ static bool option_menu_input(mui_button b) {
   return false;
 }
 
+static void clear_swap(void) {
+  P.swapping = false;
+  P.swap_from = -1;
+  show_party_text();
+}
+
+/* A on a member while a member is picked for Swap (processPartyActionInput): another one takes its place (A on the picked member itself is a swap with itself:
+ * game-core refuses it, the two entries stay, the pick ends) */
+static bool swap_action(void) {
+  if (P.cursor == 7) {
+    clear_swap();
+    play_select();
+    return true;
+  }
+  if (P.cursor >= 6) return false;
+  if (!P.ev.can_swap(P.ev.ctx, P.cursor)) {
+    play_error();
+    show_text(mui_t("partyUiHandler:cannotSwitch"), 0, NULL, false);
+    return false;
+  }
+  const int from = P.swap_from, to = P.cursor;
+  P.ev.on_switch(P.ev.ctx, from, to);
+  const menu_mon t = P.party[from];
+  P.party[from] = P.party[to];
+  P.party[to] = t;
+  clear_swap();
+  play_select();
+  return true;
+}
+
 static bool party_action(void) {
+  if (P.swapping) return swap_action();
   if (P.cursor < 6) {
     if ((P.a.mode == PARTY_MODIFIER_TRANSFER && !P.transfer_mode) || P.a.mode == PARTY_DISCARD) {
       const menu_mon* m = mon(P.cursor);
@@ -892,6 +945,11 @@ static bool party_action(void) {
 }
 
 static bool party_cancel(void) {
+  if (P.swapping) {
+    clear_swap();
+    play_select();
+    return true;
+  }
   if ((P.a.mode == PARTY_MODIFIER_TRANSFER || P.a.mode == PARTY_SPLICE) && P.transfer_mode) {
     clear_transfer();
     play_select();
@@ -1067,7 +1125,7 @@ static void draw_slot(int i) {
   bool benched = i >= P.a.battler_count;
   bool dbl = P.a.double_battle, manage = item_manage_mode();
   bool selected = P.cursor == i;
-  bool transfer = P.transfer_mode && P.transfer_cursor == i;
+  bool transfer = (P.transfer_mode && P.transfer_cursor == i) || (P.swapping && P.swap_from == i);
   float sx, sy, sw, sh;
   slot_rect(i, &sx, &sy, &sw, &sh);
 

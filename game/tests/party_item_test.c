@@ -82,6 +82,7 @@ static void on_pick(int slot, int move, void* arg) {
   assert(ui_top() == &shop);
 }
 static void input(ui_button b) { ui_screen* s = ui_top(); assert(s != &shop); assert(s->input(s, b)); }
+static void input_refused(ui_button b) { ui_screen* s = ui_top(); assert(s != &shop); assert(!s->input(s, b)); }   /* a refused action: error sound, the input is not taken */
 static gc_run run;
 static void open(void) {
   picked = -1;
@@ -130,6 +131,133 @@ static void check_team_cases(void) {
   assert(!pf_text_count("partyUiHandler:activate Venusaurite"));
   input(BTN_CANCEL);input(BTN_CANCEL);assert(check_back==1&&form_party==-1&&depth==1);
 }
+
+/* Check Team's Swap (PartyOption.SWITCH, upstream 1.12.3.0): pick a member, then another: they change places in the run's party order and on the screen */
+static void swap_cases(void) {
+  memset(&run, 0, sizeof run);
+  run.n_party = 3;
+  for (int i = 0; i < 3; i++) {
+    pr_pokemon* p = &run.party[i].b;
+    p->id = 900 + i;
+    p->is_player = true;
+    p->species = SPECIES_ID_CHARIZARD;
+    p->level = 11 + i;
+    p->hp = p->stats[0] = 100;
+    p->n_moves = 1;
+    p->moves[0] = MOVE_ID_TACKLE;
+    for (int j = 0; j < 4; j++) p->max_pp_override[j] = -1;
+    run.party_order[i] = (int8_t)i;
+    run.bt.party[0][i] = p;
+  }
+  run.bt.n_party[0] = 3;
+  run.party[0].b.on_field = true;
+  run.bt.field[0] = &run.party[0].b;
+  run.screen.kind = GC_SCREEN_REWARD;
+  ps_set_run(&run);
+  gc_event ev;
+  while (gc_run_next_event(&run, &ev)) {}
+
+  /* the option: after Summary (the first row), one row below it */
+  ps_open_check(&run, 0, form_pick, NULL, check_done, NULL);
+  input(BTN_ACTION);
+  pf_clear_text(); ui_top()->draw(ui_top(), RR_BOTTOM);
+  assert(pf_text_count("partyUiHandler:switch") == 1);
+  /* B ends the pick: nothing changes */
+  input(BTN_DOWN); input(BTN_ACTION);                      /* Swap on the first member */
+  input(BTN_DOWN);                                         /* the cursor moves on to the second */
+  pf_clear_text(); ui_top()->draw(ui_top(), RR_BOTTOM);
+  assert(pf_frames_with("_swap") == 1);                   /* the picked member's slot is drawn with the swap frame, and only that one */
+  input(BTN_CANCEL);                                       /* B clears the pick, the screen stays */
+  pf_clear_text(); ui_top()->draw(ui_top(), RR_BOTTOM);
+  assert(pf_frames_with("_swap") == 0);
+  assert(depth == 2 && run.party_order[0] == 0 && run.party_order[1] == 1);
+  input(BTN_ACTION);                                       /* the second member's options again: no pick is waiting */
+  pf_clear_text(); ui_top()->draw(ui_top(), RR_BOTTOM);
+  assert(pf_text_count("partyUiHandler:switch") == 1);
+  input(BTN_CANCEL);
+
+  /* A on the picked member ends the pick */
+  input(BTN_UP);
+  input(BTN_ACTION); input(BTN_DOWN); input(BTN_ACTION);   /* the first member's Swap */
+  input(BTN_ACTION);                                       /* A on the same member: the pick ends */
+  assert(run.party_order[0] == 0 && run.party[0].b.on_field);
+  input(BTN_DOWN); input(BTN_ACTION);                      /* the second member's options: Summary is the first row, not a swap partner */
+  input(BTN_CANCEL);
+
+  /* two members in the back swap: the Summary of the screen's slot shows the other one afterwards */
+  input(BTN_ACTION); input(BTN_DOWN); input(BTN_ACTION);   /* the second member's Swap */
+  input(BTN_DOWN);                                         /* the third */
+  input(BTN_ACTION);
+  assert(run.party_order[0] == 0 && run.party_order[1] == 2 && run.party_order[2] == 1);
+  assert(run.bt.party[0][1] == &run.party[2].b && run.bt.party[0][2] == &run.party[1].b);
+  assert(run.party[0].b.on_field && !gc_run_next_event(&run, &ev));   /* the lead stays, nothing is recalled */
+  pf_clear_text(); ui_top()->draw(ui_top(), RR_BOTTOM);                 /* the list shows the new order (levels 11, 13, 12) and the cursor went to the member picked second */
+  assert(pf_text_index("11") >= 0 && pf_text_index("11") < pf_text_index("13") && pf_text_index("13") < pf_text_index("12"));
+  assert(pf_frame_rank("party_slot", "_sel") == 2);
+  input(BTN_UP);
+  input(BTN_ACTION); input(BTN_ACTION);                    /* the second slot's Summary: the member that came to it */
+  assert(summary_mon.level == 13);
+  run.party[2].b.n_moves = 2; run.party[2].b.moves[1] = MOVE_ID_EMBER;
+  summary_e.on_move_swap(summary_e.ctx, 1, 0, 1);         /* an edit made on that slot reaches the member that is there now (party[2]), not the one the slot had */
+  assert(run.party[2].b.moves[0] == MOVE_ID_EMBER && run.party[2].b.moves[1] == MOVE_ID_TACKLE && run.party[1].b.moves[0] == MOVE_ID_TACKLE);
+  summary_e.on_close(summary_e.ctx);
+  assert(summary_n == 3 && summary_all[1].level == 13 && summary_all[2].level == 12 && summary_all[0].level == 11);
+
+  /* the lead and a member in the back: the lead goes back into its ball and the order changes */
+  input(BTN_UP);
+  input(BTN_ACTION); input(BTN_DOWN); input(BTN_ACTION);   /* the lead's Swap */
+  input(BTN_DOWN); input(BTN_DOWN);                        /* the third slot */
+  input(BTN_ACTION);
+  assert(run.party_order[0] == 1 && run.party_order[2] == 0 && !run.party[0].b.on_field);
+  assert(gc_run_next_event(&run, &ev) && ev.kind == GC_EV_RECALL && ev.b == 0);
+  ps_close();
+
+  /* a member that cannot leave the field (the foe's Shadow Tag) is refused, from either side, with the error sound and its text */
+  run.party[run.party_order[0]].b.on_field = true;
+  run.bt.field[0] = &run.party[run.party_order[0]].b;
+  run.n_enemy = 1;
+  run.enemy[0].b.on_field = true;
+  run.enemy[0].b.hp = 50;
+  run.enemy[0].b.ability = ABILITY_ID_SHADOW_TAG;
+  run.bt.field[2] = &run.enemy[0].b;
+  run.bt.party[1][0] = &run.enemy[0].b;
+  run.bt.n_party[1] = 1;
+  const int before_order = run.party_order[0] * 100 + run.party_order[1] * 10 + run.party_order[2];
+  ps_open_check(&run, 0, form_pick, NULL, check_done, NULL);
+  input(BTN_UP);                                           /* the screen keeps the cursor of the last visit (the third slot): up to the second, up again to the lead */
+  input(BTN_UP);
+  const int e0 = pf_error_sounds();
+  input(BTN_ACTION); input(BTN_DOWN); input_refused(BTN_ACTION);   /* the lead's Swap */
+  assert(pf_error_sounds() == e0 + 1);
+  assert(pf_msg_count("partyUiHandler:cannotSwitch") == 1);
+  assert(run.party_order[0] * 100 + run.party_order[1] * 10 + run.party_order[2] == before_order);
+  input(BTN_DOWN);
+  input(BTN_ACTION); input(BTN_DOWN); input(BTN_ACTION);   /* the second member's Swap */
+  input(BTN_UP);                                           /* the lead as the partner */
+  input_refused(BTN_ACTION);
+  assert(pf_error_sounds() == e0 + 2 && pf_msg_count("partyUiHandler:cannotSwitch") == 2 && run.party_order[0] * 100 + run.party_order[1] * 10 + run.party_order[2] == before_order);
+  assert(run.party[run.party_order[0]].b.on_field);
+  ps_close();
+
+  /* two members are enough for the option */
+  run.n_party = 2;
+  run.bt.n_party[0] = 2;
+  ps_open_check(&run, 0, form_pick, NULL, check_done, NULL);
+  input(BTN_ACTION);
+  pf_clear_text(); ui_top()->draw(ui_top(), RR_BOTTOM);
+  assert(pf_text_count("partyUiHandler:switch") == 1);
+  ps_close();
+
+  /* a party of one has nobody to swap with: no option */
+  run.n_party = 1;
+  run.bt.n_party[0] = 1;
+  ps_open_check(&run, 0, form_pick, NULL, check_done, NULL);
+  input(BTN_ACTION);
+  pf_clear_text(); ui_top()->draw(ui_top(), RR_BOTTOM);
+  assert(!pf_text_count("partyUiHandler:switch"));
+  ps_close();
+}
+
 /* The reward screens list the party in upstream's party order (a lead change in battle moves a member to the front); the callbacks
  * still speak party[] indexes, which is what game-core's choices mean. */
 static int moved_src = -1, moved_count, moved_to = -2, moves;
@@ -456,7 +584,7 @@ static void fusion_cases(void) {
   input(BTN_ACTION);                                           /* the fused one (the cursor starts on it): its options */
   pf_clear_text(); ui_top()->draw(ui_top(), RR_BOTTOM);
   assert(pf_text_count("Unsplice") && !pf_text_count("partyUiHandler:release"));
-  input(BTN_DOWN); input(BTN_DOWN); input(BTN_ACTION);         /* Summary, Rename, Unsplice */
+  input(BTN_DOWN); input(BTN_DOWN); input(BTN_DOWN); input(BTN_ACTION);   /* Summary, Swap, Rename, Unsplice */
   for (int i = 0; i < 4 && unspliced < 0; i++) input(BTN_ACTION);
   assert(unspliced == 0 && run.party[0].b.fusion_species == 0 && pf_msg_count("Was reverted.") == 2 && depth == 2);
   ps_close();
@@ -480,7 +608,7 @@ static void rename_cases(void) {
   input(BTN_ACTION);
   pf_clear_text(); ui_top()->draw(ui_top(), RR_BOTTOM);
   assert(pf_text_count("Summary") == 1 && pf_text_count("partyUiHandler:rename") == 1);
-  input(BTN_DOWN); input(BTN_ACTION);                                       /* Summary, Rename */
+  input(BTN_DOWN); input(BTN_DOWN); input(BTN_ACTION);                      /* Summary, Swap, Rename */
   assert(ne_opens == 1 && depth == 3 && ui_top() == &entry_stub);
   assert(!strcmp(ne.title_key, "menu:renamePokemon") && !strcmp(ne.label_key, "menu:nickname") && !strcmp(ne.ok_key, "menu:rename") &&
          !strcmp(ne.cancel_key, "menu:cancel") && ne.max_chars == PR_NICKNAME_MAX_CHARS && ne.overlay);
@@ -500,16 +628,16 @@ static void rename_cases(void) {
   ps_close();                                                                /* the summary leaves the party waiting (the fake never closes it) */
   ps_open_check(&run, 2, form_pick, NULL, check_done, NULL);
   /* the form starts with the nickname now; cancelling changes nothing */
-  input(BTN_ACTION); input(BTN_DOWN); input(BTN_ACTION);
+  input(BTN_ACTION); input(BTN_DOWN); input(BTN_DOWN); input(BTN_ACTION);
   assert(ne_opens == 2 && !strcmp(ne.initial, "Sparky"));
   ne.on_done(NULL, ne.arg);
   assert(depth == 2 && !strcmp(run.party[2].b.nickname, "Sparky") && play_errors == 0);
   /* a text the run does not keep (longer than 20 characters): the error sound, the nickname stays */
-  input(BTN_ACTION); input(BTN_DOWN); input(BTN_ACTION);
+  input(BTN_ACTION); input(BTN_DOWN); input(BTN_DOWN); input(BTN_ACTION);
   ne.on_done("123456789012345678901", ne.arg);
   assert(depth == 2 && !strcmp(run.party[2].b.nickname, "Sparky") && play_errors == 1);
   /* an empty text clears it, as an empty submit does upstream: the species name is shown again */
-  input(BTN_ACTION); input(BTN_DOWN); input(BTN_ACTION);
+  input(BTN_ACTION); input(BTN_DOWN); input(BTN_DOWN); input(BTN_ACTION);
   ne.on_done("", ne.arg);
   assert(depth == 2 && !run.party[2].b.nickname[0]);
   summary_mon.name[0] = 0;
@@ -779,6 +907,7 @@ int main(void) {
   check_team_cases();
   order_cases();
   move_edit_cases();
+  swap_cases();
   remember_reward_cases();
   fusion_cases();
   rename_cases();

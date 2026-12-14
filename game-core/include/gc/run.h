@@ -549,6 +549,13 @@ bool gc_run_set_nickname(gc_run *run, int idx, const char *text);
 bool gc_run_swap_moves(gc_run *run, int idx, int a, int b);
 bool gc_run_forget_move(gc_run *run, int idx, int move);
 
+/* The party screen's Swap on Check Team (between waves; upstream PartyUiHandler.swapPartyMembers, isSwappable): gc_party_swappable says whether the member
+ * in screen slot `slot` (a party_order position) may change places; gc_run_swap_party swaps two slots in run->party_order (and the battle's party list).
+ * When either member is on the field every Pokemon on it is recalled (a GC_EV_RECALL each, on_field cleared) and the next wave sends the new order's
+ * first out. False, and nothing changed, for a bad or equal slot or a member that cannot switch. Saved with the run (party_order is). */
+bool gc_party_swappable(gc_run *run, int slot);
+bool gc_run_swap_party(gc_run *run, int a, int b);
+
 /* The next event to show, oldest first; false when there are none left. */
 bool gc_run_next_event(gc_run *run, gc_event *out);
 

@@ -621,10 +621,11 @@ run_menu_test: build/run_menu_test
 .PHONY: run_menu_test
 
 # Real item-party adapter + real menus: TM labels, filtering and both ways to back out.
-# (party_move_edit_plant.sh builds the test with a changed copy of party_screen.c through PARTY_SCREEN_C and PARTY_ITEM_OUT)
+# (party_move_edit_plant.sh and party_swap_plant.sh build the test with a changed copy of party_screen.c / menus/party.c through PARTY_SCREEN_C, PARTY_C and PARTY_ITEM_OUT)
 PARTY_SCREEN_C ?= ../source/party_screen.c
+PARTY_C ?= ../menus/party.c
 PARTY_ITEM_OUT ?= build/party_item_test
-PARTY_ITEM_SRCS := party_item_test.c party_fake.c ../menus/item_ui.c $(PARTY_SCREEN_C) ../source/summary_starter.c ../source/starter_colors.c ../menus/party.c ../menus/menus_names.c ../menus/move_names.c ../menus/menus_data.c ../gen/gm_item_ui.c $(CORE_SRCS)
+PARTY_ITEM_SRCS := party_item_test.c party_fake.c ../menus/item_ui.c $(PARTY_SCREEN_C) ../source/summary_starter.c ../source/starter_colors.c $(PARTY_C) ../menus/menus_names.c ../menus/move_names.c ../menus/menus_data.c ../gen/gm_item_ui.c $(CORE_SRCS)
 $(PARTY_ITEM_OUT): $(PARTY_ITEM_SRCS)
 	@mkdir -p $(dir $@)
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined $(PARTY_ITEM_SRCS) -lm -o $@

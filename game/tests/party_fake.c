@@ -22,9 +22,11 @@ void rr_draw(const rr_frame* frame, float x, float y, const rr_draw_opts* opts) 
 }
 
 /* Mock translation and UI functions for PC harness */
+static int n_sfx_error;
 void mui_sfx(const char* key) {
-  (void)key;
+  if (key && !strcmp(key, "ui/error")) n_sfx_error++;
 }
+int pf_error_sounds(void) { return n_sfx_error; }
 
 const char* mui_t(const char* key) {
   if (strcmp(key, "partyUiHandler:choosePokemon") == 0) return "Choose a Pokémon.";
@@ -66,7 +68,28 @@ void mui_window(float x, float y, float w, float h) {
 
 static char observed_text[128][192];
 static int observed_count;
-void pf_clear_text(void) { observed_count = 0; }
+int pf_text_index(const char* text) {   /* the position of the first drawn text equal to `text` (the slots draw in order), or -1 */
+  for (int i = 0; i < observed_count; i++)
+    if (!strcmp(observed_text[i], text)) return i;
+  return -1;
+}
+static int frame_count;
+static char frame_seen[64][64];
+void pf_clear_text(void) { observed_count = 0; frame_count = 0; }
+int pf_frame_rank(const char* base, const char* part) {   /* among the drawn frames containing `base` (one per slot), the position of the first that also contains `part`, or -1 */
+  int rank = 0;
+  for (int i = 0; i < frame_count; i++) {
+    if (!strstr(frame_seen[i], base)) continue;
+    if (strstr(frame_seen[i], part)) return rank;
+    rank++;
+  }
+  return -1;
+}
+int pf_frames_with(const char* part) {   /* image frames drawn since pf_clear_text whose name contains `part` */
+  int n = 0;
+  for (int i = 0; i < frame_count; i++) n += strstr(frame_seen[i], part) != NULL;
+  return n;
+}
 int pf_text_count(const char* text) {
   int n = 0;
   for (int i = 0; i < observed_count; i++) n += !strcmp(observed_text[i], text);
@@ -90,7 +113,8 @@ int mui_text_c(mui_style s, float x, float y, const char* utf8, rr_color col, rr
 }
 
 bool mui_image(const char* key, const char* frame, float x, float y, float ox, float oy) {
-  (void)key; (void)frame; (void)x; (void)y; (void)ox; (void)oy;
+  (void)key; (void)x; (void)y; (void)ox; (void)oy;
+  if (frame && frame_count < 64) snprintf(frame_seen[frame_count++], 64, "%s", frame);
   return true;
 }
 

@@ -19,5 +19,9 @@ int pf_farewells(void);
 void pf_clear_text(void);
 int pf_text_count(const char* text);
 int pf_msg_count(const char* text);   /* how many times the screen showed this message (its callback ran at once) */
+int pf_frames_with(const char* part);   /* image frames drawn since pf_clear_text whose name contains part (a slot's "_swap" frame) */
+int pf_text_index(const char* text);
+int pf_frame_rank(const char* base, const char* part);
+int pf_error_sounds(void);   /* how many times the screen played the error sound ("ui/error") */
 
 #endif
