@@ -95,7 +95,7 @@ bool gc_run_set_nickname(gc_run *run, int idx, const char *text)
 /* the Summary's move page at reward time (SummaryUiHandler: swapping two moves swaps `pokemon.moveset` entries, Forget Move splices one out) */
 bool gc_run_swap_moves(gc_run *run, int idx, int a, int b)
 {
-    if (!run || idx < 0 || idx >= run->n_party || idx >= 6) return false;
+    if (!run || idx < 0 || idx >= 6 || idx >= run->n_party) return false;
     pr_pokemon *p = &run->party[idx].b;
     if (a < 0 || b < 0 || a >= p->n_moves || b >= p->n_moves || a == b) return false;
     const uint16_t mv = p->moves[a]; p->moves[a] = p->moves[b]; p->moves[b] = mv;
@@ -107,7 +107,7 @@ bool gc_run_swap_moves(gc_run *run, int idx, int a, int b)
 
 bool gc_run_forget_move(gc_run *run, int idx, int move)
 {
-    if (!run || idx < 0 || idx >= run->n_party || idx >= 6) return false;
+    if (!run || idx < 0 || idx >= 6 || idx >= run->n_party) return false;
     pr_pokemon *p = &run->party[idx].b;
     if (p->n_moves <= 1 || move < 0 || move >= p->n_moves) return false; /* the Summary refuses it with one move left */
     for (int i = move; i + 1 < p->n_moves; i++) {

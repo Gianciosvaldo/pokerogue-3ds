@@ -16,7 +16,7 @@ flags += ["-O2", "-g", "-std=c99", "-Wall", "-Wextra", "-Wno-unused-parameter", 
 
 # (name, file, original, replacement)
 faults = [
-    ("swap-bad-party-slot", "gc_mon.c", "if (!run || idx < 0 || idx >= run->n_party || idx >= 6) return false;\n    pr_pokemon *p = &run->party[idx].b;\n    if (a < 0", "if (!run || idx < 0 || idx >= 6) return false;\n    pr_pokemon *p = &run->party[idx].b;\n    if (a < 0"),
+    ("swap-bad-party-slot", "gc_mon.c", "if (!run || idx < 0 || idx >= 6 || idx >= run->n_party) return false;\n    pr_pokemon *p = &run->party[idx].b;\n    if (a < 0", "if (!run || idx < 0 || idx >= 6) return false;\n    pr_pokemon *p = &run->party[idx].b;\n    if (a < 0"),
     ("swap-moves-only", "gc_mon.c", "const uint8_t used = p->pp_used[a]; p->pp_used[a] = p->pp_used[b]; p->pp_used[b] = used;", ""),
     ("swap-keeps-pp-ups", "gc_mon.c", "const int8_t up = p->pp_up[a]; p->pp_up[a] = p->pp_up[b]; p->pp_up[b] = up;", ""),
     ("swap-keeps-pp-caps", "gc_mon.c", "const int16_t mx = p->max_pp_override[a]; p->max_pp_override[a] = p->max_pp_override[b]; p->max_pp_override[b] = mx;", ""),
@@ -24,7 +24,7 @@ faults = [
     ("swap-takes-empty-slot", "gc_mon.c", "a >= p->n_moves || b >= p->n_moves || a == b) return false;", "a >= 4 || b >= 4 || a == b) return false;"),
     ("swap-takes-negative", "gc_mon.c", "if (a < 0 || b < 0 || a >= p->n_moves", "if (a >= p->n_moves"),
     ("forget-last-move-allowed", "gc_mon.c", "if (p->n_moves <= 1 || move < 0", "if (p->n_moves <= 0 || move < 0"),
-    ("forget-bad-party-slot", "gc_mon.c", "if (!run || idx < 0 || idx >= run->n_party || idx >= 6) return false;\n    pr_pokemon *p = &run->party[idx].b;\n    if (p->n_moves <= 1", "if (!run || idx < 0 || idx >= 6) return false;\n    pr_pokemon *p = &run->party[idx].b;\n    if (p->n_moves <= 1"),
+    ("forget-bad-party-slot", "gc_mon.c", "if (!run || idx < 0 || idx >= 6 || idx >= run->n_party) return false;\n    pr_pokemon *p = &run->party[idx].b;\n    if (p->n_moves <= 1", "if (!run || idx < 0 || idx >= 6) return false;\n    pr_pokemon *p = &run->party[idx].b;\n    if (p->n_moves <= 1"),
     ("forget-negative-move", "gc_mon.c", "if (p->n_moves <= 1 || move < 0 || move >= p->n_moves) return false;", "if (p->n_moves <= 1 || move >= p->n_moves) return false;"),
     ("forget-past-the-end", "gc_mon.c", "if (p->n_moves <= 1 || move < 0 || move >= p->n_moves) return false;", "if (p->n_moves <= 1 || move < 0 || move > p->n_moves) return false;"),
     ("forget-no-shift", "gc_mon.c", "p->moves[i] = p->moves[i + 1];", ""),
