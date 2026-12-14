@@ -146,6 +146,11 @@ typedef struct {
     uint32_t jojo_clean_mask_x[2]; /* the clean bits of the challengers 64..95 and 96..127 (a profile saved before them: 0) */
 } gc_achv_progress;
 
+/* Same-species egg pity (upstream StarterDataEntry.pity, 1.12.3.0): [0] = eggs bought since the last shiny, [1] = shiny ones since the last new variant
+ * while one is missing. Kept in a small table of its own, by the starter's place in gc_starter_costs (572 starters, a few spare), not in
+ * gc_starter_entry: that is one entry per species id (about 9000), and gc_system lives in several copies in the app. */
+#define GC_STARTER_PITY_SLOTS 640
+
 /* Overall system data (upstream GameData) */
 typedef struct {
     gc_dex_entry dex[GC_MAX_SPECIES_ID + 1];           /* 1-indexed by SpeciesId */
@@ -161,12 +166,21 @@ typedef struct {
     gc_stat_milestones stats;                          /* profile stat milestones */
     gc_game_stats gstats;                              /* the rest of upstream's GameStats (see gc_game_stats) */
     gc_achv_progress achv;                             /* custom achievements (gc_achv.c) */
+    uint8_t starter_pity[GC_STARTER_PITY_SLOTS][2];    /* StarterDataEntry.pity (1.12.3.0) by the starter's place in gc_starter_costs (gc_system_starter_pity) */
     int n_starter_nicknames;                           /* the first n entries below are in use */
     gc_starter_nickname starter_nicknames[GC_STARTER_NICKNAMES];   /* sorted by species, one per species; the rest all zero (so a profile compares and saves the same however it got here) */
 } gc_system;
 
 /* Initialize system data with new-save defaults (upstream initDexData + initStarterData) */
 void gc_system_init_defaults(gc_system *sys);
+
+/* The two pity counters of a starter (see GC_STARTER_PITY_SLOTS); NULL for a species that is not a starter (or a NULL profile) */
+uint8_t *gc_system_starter_pity(gc_system *sys, uint16_t species);
+
+/* addPityTracker (upstream 1.12.2.0), for a profile saved before the same-species egg pity existed: a starter that still lacks a variant starts its
+ * variant pity at 3 per egg price discount it had earned (hatched eggs reaching 20/40/80, 15/30/60, 10/20/40 or 8/16/32 by its point cost), since the
+ * discounts are gone. Run by gc_system_load on a save without the "starter_pity" section. */
+void gc_system_migrate_starter_pity(gc_system *sys);
 
 /* A starter's nickname: "" when it has none (also for a species that is not a starter or a NULL profile). The pointer stays good until the next
  * gc_system_set_starter_nickname. */

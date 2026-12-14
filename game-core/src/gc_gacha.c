@@ -14,13 +14,42 @@ uint16_t gc_gacha_featured_species(uint64_t timestamp){
 #include "../gen/out/gc_species_egg_info.inc"
 static bool has_species(const gc_system *s,int id){if(s->dex[id].caught_attr)return true;for(int i=0;i<s->n_eggs;i++)if(s->eggs[i].species==id)return true;return false;}
 static bool has_variants(int id){for(int i=0;i<gc_egg_pool_count;i++)if(gc_egg_pool[i].species==id)return gc_egg_pool[i].variants;return false;}
+/* getSameSpeciesEggCandyCounts (1.12.3.0): one flat price by the starter's point cost; the discounts for hatched eggs are gone (the pity below replaces them) */
 int gc_system_species_egg_cost(const gc_system *sys,uint16_t species){
- static const uint8_t prices[10][4]={{30,27,22,15},{30,27,22,15},{25,22,18,12},{20,18,15,10},{18,16,13,9},{15,13,11,7},{12,10,9,6},{10,9,7,5},{10,9,7,5},{10,9,7,5}};
- static const uint8_t thresholds[10][3]={{20,40,80},{20,40,80},{20,40,80},{15,30,60},{15,30,60},{15,30,60},{10,20,40},{10,20,40},{10,20,40},{8,16,32}};
+ static const uint8_t prices[10]={20,20,15,12,10,8,7,6,6,5};
  int cost=gc_starter_cost(species);
  if(!sys||species>GC_MAX_SPECIES_ID||cost<1||cost>10)return -1;
- int i=0;while(i<3&&sys->dex[species].hatched_count>=thresholds[cost-1][i])i++;
- return prices[cost-1][i];
+ return prices[cost-1];
+}
+uint8_t *gc_system_starter_pity(gc_system *sys,uint16_t species){
+ int lo=0,hi=gc_starter_cost_count-1;
+ if(!sys)return NULL;
+ while(lo<=hi){int mid=(lo+hi)/2;if(gc_starter_costs[mid].id==species)return sys->starter_pity[mid];if(gc_starter_costs[mid].id<species)lo=mid+1;else hi=mid-1;}
+ return NULL;
+}
+void gc_system_migrate_starter_pity(gc_system *sys){
+ static const uint8_t thresholds[10][3]={{20,40,80},{20,40,80},{20,40,80},{15,30,60},{15,30,60},{15,30,60},{10,20,40},{10,20,40},{10,20,40},{8,16,32}};
+ if(!sys)return;
+ for(int k=0;k<gc_starter_cost_count;k++){
+  const int id=gc_starter_costs[k].id,cost=gc_starter_costs[k].cost;
+  if((sys->dex[id].caught_attr&96u)==96u)continue;
+  int reached=0;for(int t=0;t<3;t++)if(sys->dex[id].hatched_count>=thresholds[cost-1][t])reached++;
+  sys->starter_pity[k][1]=(uint8_t)(3*reached);
+ }
+}
+/* Egg.getMissingVariants for tier 1 (RARE, dex bit 32) or 2 (EPIC, 64): the species has variants, the dex lacks that one and no egg of the species holds it */
+static bool variant_missing(const gc_system *s,uint16_t species,int tier,bool variants){
+ if(!variants)return false;
+ if(s->dex[species].caught_attr&(tier==1?32u:64u))return false;
+ for(int i=0;i<s->n_eggs;i++)if(s->eggs[i].species==species&&s->eggs[i].variant_tier==tier)return false;
+ return true;
+}
+/* Egg.getSameSpeciesShinyChance: the base 1/12 until 15 same-species eggs came without a shiny, then a straight line up to 1 at 21 (upstream returns
+ * exactly 1 from there; the line goes on past 1, and a roll in [0, 1) is below it as well) */
+static double same_species_shiny_chance(unsigned count){
+ const double base=1.0/12;
+ if(count<=15)return base;
+ return base+((double)(count-15)/(double)(21-15))*(1-base);
 }
 bool gc_system_buy_species_egg(gc_system *sys,uint16_t species,gc_gacha_ctx *ctx,const char **why){
  if(why)*why="invalid species egg purchase";
@@ -37,10 +66,29 @@ bool gc_system_buy_species_egg(gc_system *sys,uint16_t species,gc_gacha_ctx *ctx
  int value=entropy_int(&c,256),initial=value>=52?0:value>=8?1:value>=1?2:3;
  gc_egg e={0};e.id=(uint32_t)entropy_int(&c,1073741824)+(uint32_t)initial*1073741824u;
  e.species=species;e.source_type=3;e.tier=tier;e.timestamp_ms=c.timestamp_ms;
- static const int waves[]={10,25,50,100},rare[]={16,12,6,3};
+ static const int waves[]={10,25,50,100},rare[]={12,8,6,4};
  bool manaphy=species==SPECIES_ID_PHIONE||species==SPECIES_ID_MANAPHY;
- e.hatch_waves=manaphy?50:waves[tier];e.is_shiny=!pr_rng_seed_int(&r,12,0);
- if(e.is_shiny){int v=pr_rng_seed_int(&r,10,0);e.variant_tier=v>=4?0:v>=1?1:2;}
+ e.hatch_waves=manaphy?50:waves[tier];
+ /* Egg.rollShiny / rollVariant for a same-species egg (1.12.3.0): the counters live in the starter's data */
+ uint8_t *pity=gc_system_starter_pity(sys,species);
+ if(pity[0]<255)pity[0]++;
+ e.is_shiny=pr_rng_seed_float(&r)<same_species_shiny_chance(pity[0]);
+ if(e.is_shiny){
+  pity[0]=0;
+  const bool rare_missing=variant_missing(sys,species,1,variants),epic_missing=variant_missing(sys,species,2,variants);
+  bool by_pity=false;
+  if(rare_missing||epic_missing){
+   if(pity[1]<255)pity[1]++;
+   if(pity[1]>=11){ /* MISSING_VARIANT_PITY_GUARANTEE: getVariantFromPity */
+    e.variant_tier=rare_missing&&epic_missing?(pr_rng_seed_int(&r,4,0)?1:2):epic_missing?2:1;
+    pity[1]=0;by_pity=true;
+   }
+  }
+  if(!by_pity){
+   int v=pr_rng_seed_int(&r,10,0);e.variant_tier=v>=4?0:v>=1?1:2;
+   if((e.variant_tier==1&&rare_missing)||(e.variant_tier==2&&epic_missing))pity[1]=0;
+  }
+ }
  if(!variants)e.variant_tier=0;
  e.egg_move_index=pr_rng_seed_int(&r,rare[manaphy?2:tier],0)?pr_rng_seed_int(&r,3,0):3;
  sys->starters[species].candy_count-=cost;sys->eggs[sys->n_eggs++]=e;*ctx=c;
@@ -70,7 +118,7 @@ static bool egg_new_ex(gc_system *s,gc_gacha_ctx *ctx,gc_egg *e,int forced,bool 
  }
  if(!e->species)return false;
  if(!has_variants(e->species))e->variant_tier=0;
- bool manaphy=e->species==SPECIES_ID_MANAPHY||e->species==SPECIES_ID_PHIONE;int mt=manaphy?2:tier;static const int normal[]={48,24,12,6},boosted[]={16,12,6,3};e->egg_move_index=pr_rng_seed_int(&r,ctx->machine==0?boosted[mt]:normal[mt],0)?pr_rng_seed_int(&r,3,0):3;
+ bool manaphy=e->species==SPECIES_ID_MANAPHY||e->species==SPECIES_ID_PHIONE;int mt=manaphy?2:tier;static const int normal[]={36,24,12,6},boosted[]={12,8,6,4};e->egg_move_index=pr_rng_seed_int(&r,ctx->machine==0?boosted[mt]:normal[mt],0)?pr_rng_seed_int(&r,3,0):3;
  s->stats.eggs_pulled++;if(manaphy){s->stats.manaphy_eggs_pulled++;e->hatch_waves=50;}else if(tier==1)s->stats.rare_eggs_pulled++;else if(tier==2)s->stats.epic_eggs_pulled++;else if(tier==3)s->stats.legendary_eggs_pulled++;
  return true;
 }

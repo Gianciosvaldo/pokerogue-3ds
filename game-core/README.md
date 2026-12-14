@@ -720,6 +720,19 @@ statistics and named-save metadata. This is a partial Task 80 slice; screens,
 rehydration and hatching remain separate. See
 [scope and validation](EGG-GACHA-VALIDATION.md).
 
+**Same-species eggs, upstream 1.12.3.0** (lorenzo, 2026-12-14; upstream `c3e2ae9f8` shiny pity, `e79fbcdb5` pity fixes, `bb374af70` rare egg move rates).
+The candy price is one number by the starter's point cost (20, 20, 15, 12, 10, 8, 7, 6, 6, 5): the discounts for hatched eggs are gone. A same-species egg
+rolls its shiny with a chance that stays 1/12 for the first 15 eggs without a shiny and rises in a straight line to certain at the 21st; while a variant
+(RARE or EPIC) is missing, 11 shiny eggs guarantee one of the missing ones (a variant already waiting in an egg is not missing). The two counters are
+`gc_system.starter_pity`, by the starter's place in `gc_starter_costs` (`gc_system_starter_pity`; not in `gc_starter_entry`, which has one entry for each of
+about 9000 species ids and would have grown every `gc_system` copy by 36 KB), saved in the `starter_pity` section, which is always written: a save without
+it is from before the counters and gets upstream's migration (`gc_system_migrate_starter_pity`: 3 points for each discount the starter had earned, while a
+variant is missing). Rare egg move rates (1 in): common 36, rare 24, epic 12, legendary 6; boosted (Move Up machine and same-species eggs) 12, 8, 6, 4.
+Checked against upstream's own code at v1.12.3.0 (`0b777a9`): `tests/species-egg.producer.test.ts` makes `tests/fixtures/species-eggs.native.txt` (572
+species, 8 constructors each, with the counters, dex bits and eggs given), `tools/egggachadiff.sh <upstream dir> 2000 777` compares the machine's pulls
+(2000 pulls seed 777 and 3000 seed 4242 matched exactly; CI does not run it). `tests/egg_pity_host_test.c` (the migration, the save, the limits, the
+guarantees by hand, the machine's rates by counting) and `tools/egg-pity-guards.py` (49 planted faults, in CI). Not seen on a console.
+
 ## Boss voucher
 
 `TrainerVictoryPhase` (`trainer_victory` in `gc_phases.c`) now follows upstream's

@@ -1485,6 +1485,13 @@ species-egg-test: $(BUILD)/species_egg_test
 	$(BUILD)/species_egg_test tests/fixtures/species-eggs.native.txt
 test: species-egg-test
 .PHONY: species-egg-test
+
+$(BUILD)/egg_pity_host_test: tests/egg_pity_host_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -lm -o $@
+egg-pity-host-test: $(BUILD)/egg_pity_host_test
+	$(BUILD)/egg_pity_host_test
+test: egg-pity-host-test
+.PHONY: egg-pity-host-test
 $(BUILD)/src/gc_gacha.o: gen/out/gc_species_egg_info.inc
 
 $(BUILD)/doubles_host_test: tests/doubles_host_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
