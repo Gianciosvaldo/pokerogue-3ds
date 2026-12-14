@@ -8,6 +8,7 @@
 #include "gc/data.h"
 #include "pr/ai.h"
 #include "pr/reward.h"
+#include "pr/ability_randomizer.h"
 #include <math.h>
 #include <string.h>
 

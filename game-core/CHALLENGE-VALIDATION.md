@@ -863,3 +863,32 @@ because of two entry effects the oracle (no battle) does not play: a Porygon-Z b
 * A lower bound: a stale anchor that still changes one line, or a script not named `*plant*` (`battle-core/tools/*-mutations.py`), is not found.
 * The Fight or Flight comparator does not model Download and Tera Shift (above).
 * Nothing here was run on a 3DS or in Azahar.
+
+# Challenge Mode: the Ability Randomizer challenge (upstream 1.12.3.0, the 13th challenge)
+
+Upstream a7e8796f6 (v1.12.3.0). Values: 1 abilities, 2 abilities and passives, 3 as 2 but the nine form-change abilities (Schooling, Power Construct, Battle Bond, Disguise, Ice Face, Zero to Hero, Tera Shift, Tera Shell,
+Teraform Zero) are kept. A species' ability (and passive) is a pure function of the run seed and the species: the pick over the valid ability list (ascending id, minus None, Commander, the form-change
+abilities, the seven negative ones and every ability flagged unimplemented) is made with the seed shifted by `500 * species + original ability id`. The valid list includes Special Order (id 320, as upstream
+1.12.3.0 does). Also: seven starters are re-priced (Nincada 2, Meditite 2, Azurill 3, Dewpider 2, Archen 4, Slakoth 6, Regigigas 8) before candy reductions, except with Fresh Start on (upstream's `ret ||=` stops at
+Fresh Start); no ribbons; achievements blocked (same block as the Moveset Randomizer); Training Session cannot appear.
+
+## Port
+
+* `battle-core/src/ability_randomizer.c`: the list, the roll, `pr_form_ability` / `pr_species_ability` / `pr_species_passive`, the cost delta. `pr_get_ability` / `pr_get_passive_ability` (pokemon.c) and
+  `gc_form_ability` / `gc_starter_value` (game-core) call them. The state is a global set by `gc_challenge_sync`, cleared on a new run and on every load (like the Moveset Randomizer).
+* Save: the `challenges` section keeps its first format (twelve one-byte values) so every existing Challenge Mode save loads with nothing dropped; the value lives in its own `ability_randomizer` section, written only
+  when above 0. A save with that section but no challenges, or holding 0 or above 3, is refused.
+* App: one more row on the challenge screen (11 rows). Not hidden in the Pokedex/starter-select (the app reads the form tables directly).
+
+## Checks
+
+* `tools/abrdiff.sh` against the pin + balance overlay + this overlay, 100 runs per seed, seeds 777, 4242, 9001, 31337: 17,705 / 17,725 / 17,545 / 17,525 checks, **0 mismatches** (species abilities, passives, Pokemon with
+  fusions, starter costs, party members built by `gc_starters_build_party` incl. stats and RNG). Seed 777 is committed (`tests/fixtures/ability-randomizer.native.txt.gz`) and replayed by `make test`.
+* `tests/ability_randomizer_host_test.c` 4,677 checks; `tools/abrplant.sh` 48 planted faults, all caught.
+* `mystery-rules.native.txt` regenerated (Training Session's disallowed-challenge mask 1<<12), `tools/rulesdiff.sh` 0 mismatches.
+
+## Gaps
+
+* The `a10644173` egg-hatch UI fix, the Pokedex/starter-select/egg-hatch hiding and the upstream translated strings are not ported (the app has no such view of the randomized abilities).
+* After a run ends, the global keeps its value until the next new run or load (only the seven re-priced starter costs can leak into Pokedex/starter views).
+* Not seen on a console or in Azahar.

@@ -351,8 +351,8 @@ typedef struct {
                                  * = starter.nickname when set); "" = none. Must pass gc_nickname_valid */
 } gc_starter;
 
-/* Challenge Mode's twelve challenges (upstream Challenges, battle-core's CHALLENGES_*), each a value 0 (off) .. its maximum */
-#define GC_CHALLENGE_COUNT 12
+/* Challenge Mode's thirteen challenges (upstream Challenges, battle-core's CHALLENGES_*), each a value 0 (off) .. its maximum */
+#define GC_CHALLENGE_COUNT 13
 typedef struct { uint8_t value[GC_CHALLENGE_COUNT]; } gc_challenge_set;
 
 #define GC_MAX_EVENTS 256
@@ -505,7 +505,7 @@ void gc_run_new(gc_run *run, int mode, const char *seed, uint32_t entropy);
 /* Challenge Mode (GAME_MODES_CHALLENGE): the player's challenge values, set on the STARTERS screen before gc_run_set_starters. A value above the
  * challenge's maximum (gc_challenge_max) is refused, and so is a challenge this build does not play yet (gc_challenge_played_mask): *why says which.
  * Fills run.has_challenges / challenge_flags / challenge_generation / challenge_type / challenge_fresh_start from the values.
- * Upstream's Challenge Mode lists ten challenges: Lower Max Starter Cost and Lower Starter Points (ids 2 and 3) are not among them, their maximum here is 0. */
+ * Upstream's Challenge Mode lists eleven challenges: Lower Max Starter Cost and Lower Starter Points (ids 2 and 3) are not among them, their maximum here is 0. */
 bool gc_run_set_challenges(gc_run *run, const gc_challenge_set *set, const char **why);
 int gc_challenge_max(int challenge);                    /* the challenge's highest value (Challenge.maxValue); -1 = no such challenge */
 uint32_t gc_challenge_played_mask(void);                /* bit CHALLENGES_* of the challenges the run plays out with every rule ported */

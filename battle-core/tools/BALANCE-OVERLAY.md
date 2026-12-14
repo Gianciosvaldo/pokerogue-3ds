@@ -18,6 +18,15 @@ empty `new AbBuilder(AbilityId.SPECIAL_ORDER, 9).build()` in `init-abilities.ts`
 Then the usual producers and `redump.sh` scripts run against it. `tools/reproduce-*.sh` still insist on the plain 8555c08 tree
 (`git diff --name-only -- src`), so they stop at the overlay; run their producer by hand as the PR for the overlay did.
 
+## Ability Randomizer overlay (third patch)
+
+The pin has no Ability Randomizer challenge. `ability-randomizer-overlay-1.12.3.0.patch` adds upstream 1.12.3.0's (commit a7e8796f6) to the scratch
+checkout, on top of the balance overlay: the challenge class and `loadChallenge`, the `CHALLENGES`/`ChallengeType` enum values, the
+`getAbility`/`getPassiveAbility` hooks in `pokemon-species.ts`, the `STARTER_COST` order in `game-data.ts`, the achievement and ribbon blocks, the
+Training Session disallow, and the UI hunks. Order: balance overlay, egg-price overlay, then this one (`patch -p1` or `git apply`).
+`game-core/tools/abrdiff.sh <checkout> [N] [seed]` runs the producer against it. For a battle-core redump (`redump.sh`) use a tree without the
+`SPECIAL_ORDER` hunks (`gen_tables.py` asserts it is not an upstream enum).
+
 ## Known producer settings (not in the producers' own comments)
 
 - `tests/mystery-weird.producer.test.ts`: `GC_W=42 GC_WD_N=120 GC_MYS_SEED=777`

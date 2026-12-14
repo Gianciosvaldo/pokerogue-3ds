@@ -120,7 +120,7 @@ int gc_up_achv_ribbons(gc_system *sys, uint32_t ribbons_owned);
 int gc_up_achv_modifier(gc_system *sys, const char *item_key);
 
 /* How many challenges a run keeps (gc_challenge_set: GC_CHALLENGE_COUNT of gc/run.h, checked in gc_up_achv.c). */
-#define GC_UACHV_CHALLENGES 12
+#define GC_UACHV_CHALLENGES 13
 /* The ChallengeAchv a won Challenge run earns, as GameOverPhase asks them: for each challenge `c` of the mode, validateAchvs(ChallengeAchv, c). `value` is the
  * run's challenges (CHALLENGES_* order, gc_challenge_set). `met` (GC_UACHV_COUNT bytes, may be NULL) is set to 1 for each achievement of the kind GC_UKIND_CHALLENGE
  * and GC_UKIND_MONOTYPE that holds (whether or not it was unlocked before). Returns how many were new. */

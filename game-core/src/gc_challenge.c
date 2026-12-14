@@ -1,10 +1,10 @@
-/* Challenge Mode (GAME_MODES_CHALLENGE): the twelve challenges' values, and the rules of the ones game-core plays.
+/* Challenge Mode (GAME_MODES_CHALLENGE): the thirteen challenges' values, and the rules of the ones game-core plays.
  *
  * Upstream's Challenge (src/data/challenge.ts) is a value 0..maxValue and a set of hooks that game code reads through applyChallenges
  * (src/utils/challenge-utils.ts). Challenge Mode is Classic (isClassic) with every challenge listed, so the run, its fixed battles, its
  * Mystery Encounter waves and its win are Classic's; what the challenges change is here and in the places that call this file.
  *
- * Upstream lists ten challenges in Challenge Mode (initChallenges: allChallenges). LOWER_MAX_STARTER_COST and LOWER_STARTER_POINTS have a class
+ * Upstream lists eleven challenges in Challenge Mode (initChallenges: allChallenges; the Ability Randomizer is the one 1.12.3.0 adds). LOWER_MAX_STARTER_COST and LOWER_STARTER_POINTS have a class
  * and an id, but are not in that list: a game mode never has them, setChallengeValue on them does nothing, and the title screen cannot offer
  * them. Here their values must be 0 (gc_challenge_max) so no run ever carries one.
  *
@@ -36,7 +36,11 @@
  *                    ENEMY_TM_COMPATIBILITY (gc_moveset_randomizer_tms in the trainers' TM pool), AI_MOVE_GENERATION_EGG_POOL and _SUPERCEDED_MAP (gc_movegen.c:
  *                    both emptied), MODIFY_EVOLUTIONS (value 2: gc_mon.c getEvolution), ME_MOVESET_MODIFY (gc_me_randomize_moveset, at the seven
  *                    encounters' configs) and EGG_MOVE_RELEARN_AVAILABILITY (the Memory Mushroom's egg moves are off)
- * All ten challenges of allChallenges are played now: gc_challenges_unplayed stays as the guard for a flag no build plays.
+ *   ABILITY_RANDOMIZER  SPECIES_ABILITY_MODIFY and PASSIVE_ABILITY_MODIFY (battle-core's ability_randomizer.c: PokemonSpeciesForm.getAbility and the species'
+ *                    passive roll on the run seed, read by pr_get_ability and pr_get_passive_ability and by gc_form_ability at a Pokemon's creation), STARTER_COST
+ *                    (seven species re-priced before the candy reductions: gc_starter_value; not with Fresh Start on, which answers first), ME_DISALLOWED
+ *                    (Training Session: gc_mystery.c's table) and the win's ribbons and the other challenges' achievements, which it blocks
+ * All eleven challenges of allChallenges are played now: gc_challenges_unplayed stays as the guard for a flag no build plays.
  *
  * Checked against the pinned upstream by tests/challenge-starters.producer.test.ts (tools/challengestartersdiff.sh). */
 #include "internal.h"
@@ -55,6 +59,7 @@ static const uint8_t challenge_max[GC_CHALLENGE_COUNT] = {
     1,  /* HARDCORE */
     2,  /* PASSIVES */
     2,  /* MOVESET_RANDOMIZER */
+    3,  /* ABILITY_RANDOMIZER */
 };
 
 int gc_challenge_max(int challenge)
@@ -66,7 +71,8 @@ uint32_t gc_challenge_played_mask(void)
 {
     return (1u << CHALLENGES_FRESH_START) | (1u << CHALLENGES_INVERSE_BATTLE) | (1u << CHALLENGES_FLIP_STAT) | (1u << CHALLENGES_PASSIVES)
            | (1u << CHALLENGES_LIMITED_CATCH) | (1u << CHALLENGES_LIMITED_SUPPORT) | (1u << CHALLENGES_HARDCORE) | (1u << CHALLENGES_SINGLE_TYPE)
-           | (1u << CHALLENGES_SINGLE_GENERATION) | (1u << CHALLENGES_MOVESET_RANDOMIZER);
+           | (1u << CHALLENGES_SINGLE_GENERATION) | (1u << CHALLENGES_MOVESET_RANDOMIZER)
+           | (1u << CHALLENGES_ABILITY_RANDOMIZER);
 }
 
 bool gc_challenge_set_valid(const gc_challenge_set *set, const char **why)
@@ -97,6 +103,8 @@ void gc_challenge_sync(gc_run *run)
     r->challenge_passives = set->value[CHALLENGES_PASSIVES];
     r->challenge_moveset_randomizer = set->value[CHALLENGES_MOVESET_RANDOMIZER];
     gc_moveset_randomizer_set(r->mode == GAME_MODES_CHALLENGE ? set->value[CHALLENGES_MOVESET_RANDOMIZER] : 0, &r->seed);
+    pr_ability_randomizer_set(set->value[CHALLENGES_ABILITY_RANDOMIZER], &r->seed);   /* (a run that is not Challenge Mode has no values) */
+    pr_ability_randomizer_set_cost_applies(!set->value[CHALLENGES_FRESH_START]);   /* Fresh Start's STARTER_COST answers first */
     r->challenge_limited_support = set->value[CHALLENGES_LIMITED_SUPPORT];
     /* the battle rules (Inverse Battle, Flip Stat, Passives) are read from the battle: run->bt computes the stats of Pokemon made outside a
      * battle too (the starters, a Mystery Encounter's), so it carries them from here; a battle's setup sets them again */
@@ -418,7 +426,7 @@ void gc_challenge_modify_starter(gc_run *run, gc_mon *m)
 }
 
 /* ---------------------------------------------------------------- the win's ribbons */
-/* GameOverPhase.awardRibbons: the ribbons a won run gives each Pokemon of the party (and its prevolutions); 0 = none (Moveset Randomizer).
+/* GameOverPhase.awardRibbons: the ribbons a won run gives each Pokemon of the party (and its prevolutions); 0 = none (Moveset or Ability Randomizer).
  * A Classic run gives the Classic ribbon. In Challenge Mode every challenge with a value adds its own (Challenge.ribbonAwarded); Flip Stat or
  * Inverse Battle keep only their own ribbons, Passives on "all" only the Passives one; otherwise Classic's is added, and the Nuzlocke ribbon
  * when Fresh Start, Limited Catch and Hardcore are all on. */
@@ -426,7 +434,7 @@ uint64_t gc_challenge_ribbon_flags(const gc_run *run)
 {
     if (run->run.mode != GAME_MODES_CHALLENGE) return GC_RIBBON_CLASSIC;
     const uint8_t *v = run->challenges.value;
-    if (v[CHALLENGES_MOVESET_RANDOMIZER]) return 0;
+    if (v[CHALLENGES_MOVESET_RANDOMIZER] || v[CHALLENGES_ABILITY_RANDOMIZER]) return 0;   /* ribbonBlockChallenges */
     uint64_t f = 0;
     if (v[CHALLENGES_SINGLE_GENERATION]) f |= GC_RIBBON_MONO_GEN_1 << (v[CHALLENGES_SINGLE_GENERATION] - 1);
     if (v[CHALLENGES_SINGLE_TYPE]) f |= GC_RIBBON_MONO_NORMAL << (v[CHALLENGES_SINGLE_TYPE] - 1);

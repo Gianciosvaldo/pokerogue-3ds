@@ -26,7 +26,7 @@ const pr_form *gc_form(int species, int form)
  * ability at index 2) is the species' ability1 */
 int gc_form_ability(int species, const pr_form *f, int ability_index)
 {
-    const int id = ability_index == 0 ? f->ability1 : ability_index == 1 ? f->ability2 : f->ability_hidden;
+    const int id = pr_form_ability(f, ability_index);   /* the Ability Randomizer's SPECIES_ABILITY_MODIFY is applied before the NONE fallback */
     return id ? id : gc_form(species, 0)->ability1;
 }
 
@@ -908,13 +908,14 @@ int gc_starter_cost(int species)
     return -1;
 }
 
-/* game-data.ts:2018 getSpeciesStarterValue */
+/* game-data.ts:2018 getSpeciesStarterValue: the base cost, the challenges' STARTER_COST (the Ability Randomizer re-prices seven species; Fresh Start
+ * works on the profile's reduction, ss_fresh_view), then one step for each value reduction */
 double gc_starter_value(const gc_system *sys, int species)
 {
     int base = gc_starter_cost(species);
     if (base < 0) return -1.0;
     uint32_t red = (sys && species > 0 && species <= GC_MAX_SPECIES_ID) ? sys->starters[species].value_reduction : 0;
-    double v = base;
+    double v = base + pr_ability_randomizer_cost_delta(species);
     for (uint32_t i = 0; i < red; i++) {
         if (v > 1.0) v -= 1.0;
         else v /= 2.0;

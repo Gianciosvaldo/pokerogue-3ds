@@ -7,7 +7,7 @@
 /* upstream's allChallenges order (src/data/challenge.ts: allChallenges) over the ids this port has */
 static const int ORDER[] = {CHALLENGES_SINGLE_GENERATION, CHALLENGES_SINGLE_TYPE, CHALLENGES_FRESH_START, CHALLENGES_INVERSE_BATTLE,
                             CHALLENGES_FLIP_STAT, CHALLENGES_LIMITED_CATCH, CHALLENGES_LIMITED_SUPPORT, CHALLENGES_HARDCORE,
-                            CHALLENGES_PASSIVES, CHALLENGES_MOVESET_RANDOMIZER};
+                            CHALLENGES_PASSIVES, CHALLENGES_MOVESET_RANDOMIZER, CHALLENGES_ABILITY_RANDOMIZER};
 
 const char* chm_key(int challenge) {
   switch (challenge) {
@@ -21,6 +21,7 @@ const char* chm_key(int challenge) {
     case CHALLENGES_HARDCORE: return "hardcore";
     case CHALLENGES_PASSIVES: return "passives";
     case CHALLENGES_MOVESET_RANDOMIZER: return "movesetRandomizer";
+    case CHALLENGES_ABILITY_RANDOMIZER: return "abilityRandomizer";
     default: return "";
   }
 }

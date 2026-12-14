@@ -293,6 +293,7 @@ void gc_run_new(gc_run *run, int mode, const char *seed, uint32_t entropy)
 {
     memset(run, 0, sizeof *run);
     gc_moveset_randomizer_set(0, NULL);   /* a new run has no challenge */
+    pr_ability_randomizer_set(0, NULL);
     run->api_version = GC_API_VERSION;
     gc_internal *in = gc_int(run);
     gc_rq_reset(&in->rq);
