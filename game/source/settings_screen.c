@@ -14,7 +14,7 @@
 #define ROW_H 16.0f
 #define WIN_W 296.0f
 
-typedef enum { ROW_SPEED, ROW_BATTLE_STYLE, ROW_HP, ROW_EXP, ROW_ANIMS, ROW_MASTER, ROW_MUSIC, ROW_SOUND, ROWS } row_id;
+typedef enum { ROW_SPEED, ROW_BATTLE_STYLE, ROW_HP, ROW_EXP, ROW_ANIMS, ROW_AUDIO, ROW_MASTER, ROW_MUSIC, ROW_SOUND, ROW_UNINTERRUPTED, ROWS } row_id;
 
 static struct {
   settings_args a;
@@ -30,7 +30,9 @@ static int count_of(int row) {
     case ROW_BATTLE_STYLE: return 2;
     case ROW_HP:
     case ROW_EXP: return GSET_BAR_SKIP + 1;
-    case ROW_ANIMS: return 2;
+    case ROW_ANIMS:
+    case ROW_AUDIO:
+    case ROW_UNINTERRUPTED: return 2;
     default: return GSET_VOLUME_MAX + 1;
   }
 }
@@ -51,6 +53,8 @@ static int* int_of(int row) {
 static int value_of(int row) {
   if (row == ROW_SPEED) return S.speed - RSET_SPEED_SLOW;
   if (row == ROW_ANIMS) return S.v.move_anims ? 0 : 1; /* On first, as upstream lists it */
+  if (row == ROW_AUDIO) return S.v.audio ? 0 : 1;
+  if (row == ROW_UNINTERRUPTED) return S.v.uninterrupted_bgm ? 1 : 0; /* Off first: upstream's default */
   return *int_of(row);
 }
 
@@ -61,6 +65,8 @@ static void set_value(int row, int idx) {
     return;
   }
   if (row == ROW_ANIMS) S.v.move_anims = idx == 0;
+  else if (row == ROW_AUDIO) S.v.audio = idx == 0;
+  else if (row == ROW_UNINTERRUPTED) S.v.uninterrupted_bgm = idx == 1;
   else *int_of(row) = idx;
   gset_set(&S.v);
 }
@@ -79,7 +85,7 @@ static bool step(int row, int dir, bool wrap) {
 
 static bool same_values(const gset_values* a, const gset_values* b) {
   return a->battle_style == b->battle_style && a->hp_bar_speed == b->hp_bar_speed && a->exp_speed == b->exp_speed && a->move_anims == b->move_anims &&
-         a->master == b->master && a->music == b->music && a->sound == b->sound;
+         a->audio == b->audio && a->uninterrupted_bgm == b->uninterrupted_bgm && a->master == b->master && a->music == b->music && a->sound == b->sound;
 }
 
 static bool ss_input(ui_screen* s, ui_button b) {
@@ -121,7 +127,8 @@ static bool ss_input(ui_screen* s, ui_button b) {
 }
 
 static const char* const ROW_KEYS[ROWS] = {"settings:gameSpeed", "settings:battleStyle", "settings:hpBarSpeed", "settings:expGainsSpeed",
-                                           "settings:moveAnimations", "settings:masterVolume", "settings:bgmVolume", "settings:seVolume"};
+                                           "settings:moveAnimations", "settings:enableAudio", "settings:masterVolume", "settings:bgmVolume", "settings:seVolume",
+                                           "settings:uninterruptedBiomeBgm"};
 static const char* const BAR_KEYS[4] = {"settings:normal", "settings:fast", "settings:faster", "settings:skip"};
 
 static void value_text(int row, char* out, int n) {
@@ -131,7 +138,9 @@ static void value_text(int row, char* out, int n) {
     case ROW_BATTLE_STYLE: i18n_t(out, n, v == GSET_BATTLE_SWITCH ? "settings:switch" : "settings:set", NULL); break;
     case ROW_HP:
     case ROW_EXP: i18n_t(out, n, BAR_KEYS[v], NULL); break;
-    case ROW_ANIMS: i18n_t(out, n, v == 0 ? "settings:on" : "settings:off", NULL); break;
+    case ROW_ANIMS:
+    case ROW_AUDIO: i18n_t(out, n, v == 0 ? "settings:on" : "settings:off", NULL); break;
+    case ROW_UNINTERRUPTED: i18n_t(out, n, v == 0 ? "settings:off" : "settings:on", NULL); break;
     default:
       if (v == 0) i18n_t(out, n, "settings:mute", NULL);
       else snprintf(out, (size_t)n, "%d", v * 10);
@@ -145,9 +154,11 @@ static const char* const HELP[ROWS] = {
     "How fast the HP bar moves. Skip: it jumps.",
     "How fast the EXP bar fills. Skip: it jumps.",
     "Off: a move's animation is not played.",
+    "Off: no music and no sound effects.",
     "The volume of everything.",
     "The volume of the music.",
     "The volume of the sound effects.",
+    "On: during a run the music stays the biome's, whatever the battle.",
 };
 
 static void ss_draw(ui_screen* s, rr_screen which) {

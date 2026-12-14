@@ -687,10 +687,202 @@ int main(int argc, char** argv) {
     scene_checks = checks - before;
   }
 
+  /* ---- the Settings' Enable Audio and Uninterrupted Music (upstream's AudioManager: isAudioEnabled, isBiomeBgmLocked) */
+  int audio_checks = 0;
+  {
+    const int before = checks;
+    static gc_run R;
+    memset(&R, 0, sizeof R);
+    R.run.mode = GAME_MODES_CLASSIC;
+    R.trainer_type = -1;
+    R.battle_type = BATTLE_TYPE_WILD;
+    R.n_enemy = 1;
+    R.enemy[0].b.species = 129;
+    time_t now = time(NULL);
+    struct tm tm;
+    localtime_r(&now, &tm);
+    gset_values g;
+    gset_defaults(&g);
+    gset_set(&g);
+    snd_fake_reset();
+    bgm_stop();
+    bgm_on_starter_select();
+    bgm_tick(16);
+
+    /* Enable Audio Off: what plays is stopped, nothing is started (not loaded either), and the track the scene wanted comes back when it is On again */
+    g.audio = false;
+    gset_set(&g);
+    bgm_tick(16);
+    CHECK(!SND.key[0] && !bgm_current()[0], "Audio Off stops the music (%s)", SND.key);
+    int starts = SND.starts;
+    bgm_on_title();
+    bgm_play("a");
+    bgm_play_faded("b", 500, 750);
+    bgm_tick(2000);
+    CHECK(SND.starts == starts && !SND.key[0] && !bgm_current()[0], "Audio Off: no track is started (%d starts, %s)", SND.starts - starts, SND.key);
+    g.audio = true;
+    gset_set(&g);
+    bgm_tick(16);
+    CHECK(!strcmp(bgm_current(), "b") && !strcmp(SND.key, "audio/bgm/b"), "Audio On again: the track the scene last asked for plays (%s)", bgm_current());
+    bgm_on_title();
+    CHECK(!strcmp(bgm_current(), bgm_title_track(tm.tm_mon, tm.tm_mday)), "and the scenes after it play as ever (%s)", bgm_current());
+
+    /* Uninterrupted Music On: outside a run nothing changes; in a run the biome's track plays whatever the battle is */
+    g.uninterrupted_bgm = true;
+    gset_set(&g);
+    bgm_on_starter_select();
+    CHECK(!strcmp(bgm_current(), "menu"), "the lock does not reach the menus (%s)", bgm_current());
+    char arena[BGM_NAME_LEN], arena2[BGM_NAME_LEN];
+    snprintf(arena, sizeof arena, "%s", bgm_arena_track(BIOME_ID_PLAINS, arena2));
+    bgm_on_wave_coming(&R, 3, BIOME_ID_PLAINS, BATTLE_TYPE_WILD);
+    bgm_tick(300);
+    bgm_on_wave(&R, 3, BIOME_ID_PLAINS, BATTLE_TYPE_WILD);
+    CHECK(!strcmp(bgm_current(), arena) && strcmp(arena, "battle_wild"), "locked, wave 3: the biome's track %s (not the battle's)", bgm_current());
+    starts = SND.starts;
+    bgm_on_wave_coming(&R, 4, BIOME_ID_PLAINS, BATTLE_TYPE_WILD);
+    bgm_tick(1000);
+    bgm_on_wave(&R, 4, BIOME_ID_PLAINS, BATTLE_TYPE_WILD);
+    CHECK(SND.starts == starts && !strcmp(bgm_current(), arena) && SND.key[0], "locked, wave 4: the same music, not restarted or cut");
+    /* a trainer, his send-out, his defeat, an encounter, the first boss stage: none changes it */
+    R.battle_type = BATTLE_TYPE_TRAINER;
+    R.trainer_type = 1;
+    R.n_enemy = 2;
+    bgm_on_wave_coming(&R, 10, BIOME_ID_PLAINS, BATTLE_TYPE_TRAINER);
+    bgm_tick(1000);
+    bgm_on_wave(&R, 10, BIOME_ID_PLAINS, BATTLE_TYPE_TRAINER);
+    bgm_on_foe_sent_out(&R);
+    bgm_on_trainer_defeated(R.trainer_type, false);
+    bgm_on_mystery(GC_ME_WEIRD_DREAM);
+    bgm_on_final_boss_stage_one_down();
+    bgm_tick(5000);
+    CHECK(SND.starts == starts && !strcmp(bgm_current(), arena) && SND.key[0] && SND.volume > 0.99f, "locked: a trainer, his send-out, his defeat, an encounter and the boss's first stage leave the music alone (%s, volume %f)",
+          bgm_current(), SND.volume);
+    /* a new biome: the old music goes down with the screen and the new biome's starts */
+    R.battle_type = BATTLE_TYPE_WILD;
+    R.n_enemy = 1;
+    bgm_on_wave_coming(&R, 11, BIOME_ID_CAVE, BATTLE_TYPE_WILD);
+    bgm_tick(300);
+    CHECK(!bgm_current()[0], "a new biome: the old music faded with the screen (%s)", bgm_current());
+    bgm_on_wave(&R, 11, BIOME_ID_CAVE, BATTLE_TYPE_WILD);
+    snprintf(arena, sizeof arena, "%s", bgm_arena_track(BIOME_ID_CAVE, arena2));
+    CHECK(!strcmp(bgm_current(), arena), "locked, a new biome: its track %s, wanted %s", bgm_current(), arena);
+    /* the end of a run is not held back by the lock (fadeOutBgm's force) */
+    bgm_on_run_end(false);
+    bgm_tick(2500);
+    CHECK(SND.key[0] && SND.volume > 0.4f && SND.volume < 0.6f, "the run's end fades the music out despite the lock: volume %f", SND.volume);
+    bgm_tick(2600);
+    CHECK(!SND.key[0], "and it ends");
+    /* the title leaves the lock; the stage-one fade works without it */
+    bgm_on_title();
+    CHECK(!strcmp(bgm_current(), bgm_title_track(tm.tm_mon, tm.tm_mday)), "the title's music plays with the lock On (%s)", bgm_current());
+    g.uninterrupted_bgm = false;
+    gset_set(&g);
+    bgm_settings_tick();
+    R.battle_type = BATTLE_TYPE_WILD;
+    bgm_on_wave_coming(&R, 3, BIOME_ID_PLAINS, BATTLE_TYPE_WILD);
+    bgm_tick(300);
+    bgm_on_wave(&R, 3, BIOME_ID_PLAINS, BATTLE_TYPE_WILD);
+    CHECK(!strcmp(bgm_current(), "battle_wild"), "unlocked again: wave 3 is the battle's (%s)", bgm_current());
+    bgm_on_final_boss_stage_one_down();
+    bgm_tick(1000);
+    CHECK(SND.key[0] && SND.volume > 0.4f && SND.volume < 0.6f, "unlocked: the first boss stage fades the music out over 2 s (volume %f)", SND.volume);
+    bgm_tick(1100);
+    CHECK(!SND.key[0], "and it ends");
+    bgm_on_wave(&R, 3, BIOME_ID_PLAINS, BATTLE_TYPE_WILD);
+    /* the setting changed during a run: the music the scene now allows takes over with a fade (BattleScene.setSetting) */
+    g.uninterrupted_bgm = true;
+    gset_set(&g);
+    bgm_settings_tick();
+    bgm_tick(600);
+    bgm_tick(300);
+    snprintf(arena, sizeof arena, "%s", bgm_arena_track(BIOME_ID_PLAINS, arena2));
+    CHECK(!strcmp(bgm_current(), arena), "turned On in a run: the biome's track %s takes over", bgm_current());
+    g.uninterrupted_bgm = false;
+    gset_set(&g);
+    bgm_settings_tick();
+    bgm_tick(600);
+    bgm_tick(300);
+    CHECK(!strcmp(bgm_current(), "battle_wild"), "turned Off in a run: the battle's music comes back (%s)", bgm_current());
+    starts = SND.starts;
+    bgm_settings_tick();
+    bgm_tick(2000);
+    CHECK(SND.starts == starts, "nothing happens when the setting did not change");
+    bgm_settings_tick();
+    bgm_tick(100);
+    CHECK(SND.key[0] && SND.volume > 0.99f && !strcmp(bgm_current(), "battle_wild"), "an unchanged setting starts no fade (volume %f)", SND.volume);
+    /* a change is a fade (500 ms out, 750 ms before the new one), not a cut */
+    g.uninterrupted_bgm = true;
+    gset_set(&g);
+    bgm_settings_tick();
+    bgm_tick(300);
+    CHECK(!strcmp(bgm_current(), "battle_wild") && SND.volume < 0.99f && SND.volume > 0.0f, "turned On in a run: 300 ms in the old music still fades (%s, volume %f)", bgm_current(), SND.volume);
+    bgm_tick(2000);
+    CHECK(!strcmp(bgm_current(), arena), "and then the biome's track plays (%s)", bgm_current());
+
+    /* the title and the starter select are outside a run: the lock does not reach them, and a change of the setting there does nothing */
+    bgm_on_title();
+    const char* title = bgm_title_track(tm.tm_mon, tm.tm_mday);
+    g.uninterrupted_bgm = false;
+    gset_set(&g);
+    bgm_settings_tick();
+    bgm_tick(2500);
+    CHECK(!strcmp(bgm_current(), title) && SND.volume > 0.99f, "Uninterrupted Music changed on the title: the title's music stays (%s)", bgm_current());
+    g.uninterrupted_bgm = true;
+    gset_set(&g);
+    bgm_settings_tick();
+    bgm_tick(2500);
+    CHECK(!strcmp(bgm_current(), title) && SND.volume > 0.99f, "and when turned On there too (%s)", bgm_current());
+    const char* me_track = bgm_mystery_track(GC_ME_WEIRD_DREAM, true);
+    CHECK(me_track && me_track[0], "the Weird Dream has a track of its own");
+    bgm_on_mystery(GC_ME_WEIRD_DREAM);
+    bgm_tick(300);
+    bgm_tick(1200);
+    CHECK(me_track && !strcmp(bgm_current(), me_track), "locked on the title screen: an encounter's music still plays (%s, wanted %s)", bgm_current(), me_track ? me_track : "");
+    bgm_on_wave_coming(&R, 3, BIOME_ID_PLAINS, BATTLE_TYPE_WILD);
+    bgm_tick(300);
+    bgm_on_wave(&R, 3, BIOME_ID_PLAINS, BATTLE_TYPE_WILD);
+    bgm_on_starter_select();
+    bgm_tick(16);
+    bgm_on_mystery(GC_ME_WEIRD_DREAM);
+    bgm_tick(300);
+    bgm_tick(1200);
+    CHECK(me_track && !strcmp(bgm_current(), me_track), "locked after the run was left for the starter select: an encounter's music plays (%s)", bgm_current());
+
+    /* a tick with no change of the setting leaves what the scene put on (an encounter's track over the battle's) alone */
+    g.uninterrupted_bgm = false;
+    gset_set(&g);
+    bgm_settings_tick();
+    bgm_on_wave_coming(&R, 3, BIOME_ID_PLAINS, BATTLE_TYPE_WILD);
+    bgm_tick(300);
+    bgm_on_wave(&R, 3, BIOME_ID_PLAINS, BATTLE_TYPE_WILD);
+    bgm_on_mystery(GC_ME_WEIRD_DREAM);
+    bgm_tick(300);
+    bgm_tick(1200);
+    CHECK(me_track && !strcmp(bgm_current(), me_track), "unlocked, an encounter's music plays (%s)", bgm_current());
+    bgm_settings_tick();
+    bgm_tick(2000);
+    CHECK(me_track && !strcmp(bgm_current(), me_track) && SND.volume > 0.99f, "and an unchanged setting does not take it away (%s)", bgm_current());
+
+    /* Audio Off cuts what a scene asks for even before bgm_tick has seen the setting */
+    g.uninterrupted_bgm = false;
+    gset_set(&g);
+    bgm_tick(16);
+    bgm_play("a");
+    CHECK(SND.key[0], "a track plays before Audio goes Off");
+    g.audio = false;
+    gset_set(&g);
+    bgm_play("x");
+    CHECK(!SND.key[0] && !bgm_current()[0], "Audio Off: a scene's call stops the music at once (%s)", SND.key);
+    audio_checks = checks - before;
+    g.uninterrupted_bgm = false;
+    g.audio = true;
+    gset_set(&g);
+  }
+
   printf(
       "bgmtest: %d checks (%d waves, %d species x form x preference x biome, %d trainer cases, %d biomes, %d track names%s; %d player, %d "
-      "scene), %d failed\n",
+      "scene, %d audio settings), %d failed\n",
       checks, 201, combos, trainer_cases, biomes, named_seen, n_tracks ? " all in the pack" : "; no track list given", player_checks,
-      scene_checks, fails);
+      scene_checks, audio_checks, fails);
   return fails ? 1 : 0;
 }

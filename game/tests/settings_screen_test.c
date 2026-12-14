@@ -131,8 +131,9 @@ static const drawn_t* find(const char* exact) {
 }
 static bool near(float a, float b) { return (a > b ? a - b : b - a) < 0.001f; }
 
-static const char* const LABELS[8] = {"settings:gameSpeed", "settings:battleStyle", "settings:hpBarSpeed", "settings:expGainsSpeed",
-                                      "settings:moveAnimations", "settings:masterVolume", "settings:bgmVolume", "settings:seVolume"};
+enum { R_SPEED, R_STYLE, R_HP, R_EXP, R_ANIMS, R_AUDIO, R_MASTER, R_MUSIC, R_SOUND, R_UNINT, N_ROWS };
+static const char* const LABELS[N_ROWS] = {"settings:gameSpeed", "settings:battleStyle", "settings:hpBarSpeed", "settings:expGainsSpeed", "settings:moveAnimations",
+                                           "settings:enableAudio", "settings:masterVolume", "settings:bgmVolume", "settings:seVolume", "settings:uninterruptedBiomeBgm"};
 
 /* the value text row `i` shows: the one drawn on the same line as its label, to the right */
 static const char* value_of_row(int i) {
@@ -162,16 +163,17 @@ int main(void) {
   open_fresh();
   CHECK(n_push == 1 && g_screen && !strcmp(g_screen->name, "settings") && (g_screen->flags & UI_OVERLAY), "pushed as an overlay");
   draw(1);
-  for (int i = 0; i < 8; i++) CHECK(find(LABELS[i]) != NULL, "label %d (%s) drawn", i, LABELS[i]);
+  for (int i = 0; i < N_ROWS; i++) CHECK(find(LABELS[i]) != NULL, "label %d (%s) drawn", i, LABELS[i]);
   CHECK(VALUE_IS(0, "settings:gameSpeedNormal") && VALUE_IS(1, "settings:switch") && VALUE_IS(2, "settings:normal") && VALUE_IS(3, "settings:normal") &&
-        VALUE_IS(4, "settings:on") && VALUE_IS(5, "100") && VALUE_IS(6, "100") && VALUE_IS(7, "100"),
-        "defaults: %s %s %s %s %s %s %s %s", value_of_row(0), value_of_row(1), value_of_row(2), value_of_row(3), value_of_row(4), value_of_row(5), value_of_row(6), value_of_row(7));
+        VALUE_IS(4, "settings:on") && VALUE_IS(5, "settings:on") && VALUE_IS(6, "100") && VALUE_IS(7, "100") && VALUE_IS(8, "100") && VALUE_IS(9, "settings:off"),
+        "defaults: %s %s %s %s %s %s %s %s %s %s", value_of_row(0), value_of_row(1), value_of_row(2), value_of_row(3), value_of_row(4), value_of_row(5), value_of_row(6),
+        value_of_row(7), value_of_row(8), value_of_row(9));
   CHECK(n_win == 2 && n_cursor == 1 && n_phys_rect == 1, "a window for the rows, the strip, one cursor (%d, %d)", n_win, n_cursor);
   CHECK(find("How fast animations and text play.") != NULL, "the first row's help is in the strip");
   {
     const drawn_t* a = find(LABELS[0]);
-    const drawn_t* b = find(LABELS[7]);
-    CHECK(a && b && near(b->y - a->y, 7 * 16.0f), "rows are 16 px apart (%.1f)", b ? b->y - a->y : -1.0f);
+    const drawn_t* b = find(LABELS[N_ROWS - 1]);
+    CHECK(a && b && near(b->y - a->y, (N_ROWS - 1) * 16.0f), "rows are 16 px apart (%.1f)", b ? b->y - a->y : -1.0f);
     CHECK(near(g_cursor_y, a->y + 8), "the cursor is on the first row (%.1f vs %.1f)", g_cursor_y, a->y + 8);
   }
   n_drawn = 0;
@@ -183,17 +185,17 @@ int main(void) {
   CHECK(press(BTN_UP), "Up is taken");
   CHECK(n_select == sel0 + 1, "and heard");
   draw(1);
-  CHECK(near(g_cursor_y, find(LABELS[7])->y + 8) && find("The volume of the sound effects.") != NULL, "Up from the first row goes to the last");
+  CHECK(near(g_cursor_y, find(LABELS[N_ROWS - 1])->y + 8) && find("On: during a run the music stays the biome's, whatever the battle.") != NULL, "Up from the first row goes to the last");
   CHECK(press(BTN_DOWN), "Down is taken");
   CHECK(n_select == sel0 + 2, "and heard");
   draw(1);
   CHECK(near(g_cursor_y, find(LABELS[0])->y + 8), "Down from the last row goes to the first");
-  for (int i = 1; i < 8; i++) {
+  for (int i = 1; i < N_ROWS; i++) {
     CHECK(press(BTN_DOWN), "down %d", i);
     draw(1);
     CHECK(near(g_cursor_y, find(LABELS[i])->y + 8), "row %d highlighted", i);
   }
-  for (int i = 0; i < 8; i++) press(BTN_DOWN);   /* a full turn: back on row 7 */
+  for (int i = 0; i < N_ROWS; i++) press(BTN_DOWN);   /* a full turn: back on the last row */
 
   /* ---- Game Speed (row 0): Left / Right stop at Slow and Turbo, the clock follows at once */
   open_fresh();
@@ -274,11 +276,11 @@ int main(void) {
   press(BTN_ACTION);
   CHECK(gset_get()->move_anims, "A wraps back to On");
 
-  /* ---- the volumes (rows 5, 6, 7): Mute, 10 .. 100, in force at once, the hook told */
-  for (int row = 5; row <= 7; row++) {
+  /* ---- the volumes (rows 6, 7, 8): Mute, 10 .. 100, in force at once, the hook told */
+  for (int row = R_MASTER; row <= R_SOUND; row++) {
     open_fresh();
     for (int i = 0; i < row; i++) press(BTN_DOWN);
-    const int* v = row == 5 ? &gset_get()->master : row == 6 ? &gset_get()->music : &gset_get()->sound;
+    const int* v = row == R_MASTER ? &gset_get()->master : row == R_MUSIC ? &gset_get()->music : &gset_get()->sound;
     CHECK(*v == 10, "starts at 100");
     for (int i = 0; i < 10; i++) press(BTN_LEFT);
     draw(1);
@@ -298,7 +300,7 @@ int main(void) {
   }
   /* the hook has the gains: master 50, music 40, effects 20 */
   open_fresh();
-  for (int i = 0; i < 5; i++) press(BTN_DOWN);
+  for (int i = 0; i < R_MASTER; i++) press(BTN_DOWN);
   for (int i = 0; i < 5; i++) press(BTN_LEFT);   /* master 50 */
   press(BTN_DOWN);
   for (int i = 0; i < 6; i++) press(BTN_LEFT);   /* music 40 */
@@ -306,6 +308,40 @@ int main(void) {
   for (int i = 0; i < 8; i++) press(BTN_LEFT);   /* effects 20 */
   CHECK(near(g_music_gain, 0.2f) && near(g_sound_gain, 0.1f), "the hook has master x music 0.2 and master x effects 0.1 (%.3f, %.3f)", g_music_gain, g_sound_gain);
   CHECK(near(gset_music_gain(), 0.2f) && near(gset_sound_gain(), 0.1f), "and so do the getters");
+
+  /* ---- Enable Audio (row 5): On first; Off silences both gains, On brings them back; in force at once */
+  open_fresh();
+  for (int i = 0; i < R_AUDIO; i++) press(BTN_DOWN);
+  CHECK(gset_get()->audio && gset_audio_enabled() && near(g_music_gain, 1.0f) && near(g_sound_gain, 1.0f), "On at first: the gains are full");
+  press(BTN_RIGHT);
+  draw(1);
+  CHECK(!gset_get()->audio && !gset_audio_enabled() && VALUE_IS(R_AUDIO, "settings:off"), "Right: Off, in force and drawn");
+  CHECK(near(g_music_gain, 0.0f) && near(g_sound_gain, 0.0f) && near(gset_music_gain(), 0.0f) && near(gset_sound_gain(), 0.0f), "Off: both gains are 0, the hook told (%.2f, %.2f)", g_music_gain, g_sound_gain);
+  CHECK(gset_get()->master == 10 && gset_get()->music == 10 && gset_get()->sound == 10, "the volumes themselves are not touched");
+  press(BTN_RIGHT);
+  CHECK(!gset_get()->audio, "Right at Off stays");
+  press(BTN_LEFT);
+  CHECK(gset_get()->audio && near(g_music_gain, 1.0f) && near(g_sound_gain, 1.0f), "Left: On, the gains are back");
+  press(BTN_ACTION);
+  CHECK(!gset_get()->audio, "A: Off");
+  press(BTN_ACTION);
+  CHECK(gset_get()->audio, "A wraps back to On");
+
+  /* ---- Uninterrupted Music (row 9): Off first (upstream's default) */
+  open_fresh();
+  for (int i = 0; i < R_UNINT; i++) press(BTN_DOWN);
+  CHECK(!gset_get()->uninterrupted_bgm && !gset_uninterrupted_bgm(), "Off at first");
+  press(BTN_RIGHT);
+  draw(1);
+  CHECK(gset_get()->uninterrupted_bgm && gset_uninterrupted_bgm() && VALUE_IS(R_UNINT, "settings:on"), "Right: On, in force and drawn");
+  press(BTN_RIGHT);
+  CHECK(gset_get()->uninterrupted_bgm, "Right at On stays");
+  press(BTN_LEFT);
+  CHECK(!gset_get()->uninterrupted_bgm, "Left: Off");
+  press(BTN_ACTION);
+  CHECK(gset_get()->uninterrupted_bgm, "A: On");
+  press(BTN_ACTION);
+  CHECK(!gset_get()->uninterrupted_bgm, "A wraps back to Off");
 
   /* ---- nothing is written while choosing, and B without a change writes nothing */
   open_fresh();
@@ -327,10 +363,7 @@ int main(void) {
   }
   press(BTN_DOWN);
   press(BTN_RIGHT);   /* Battle Style Set */
-  press(BTN_DOWN);
-  press(BTN_DOWN);
-  press(BTN_DOWN);
-  press(BTN_DOWN);
+  for (int i = R_STYLE; i < R_MASTER; i++) press(BTN_DOWN);
   for (int i = 0; i < 3; i++) press(BTN_LEFT);   /* master 70 */
   press(BTN_CANCEL);
   {
@@ -367,11 +400,11 @@ int main(void) {
   CHECK(gset_get()->battle_style == GSET_BATTLE_SET, "and the choice stays in force this session");
   g_write_fails = false;
 
-  /* ---- every row's change is a change: B writes "options" for rows 1..7 and "settings" (not "options") for the game speed */
-  for (int row = 0; row < 8; row++) {
+  /* ---- every row's change is a change: B writes "options" for rows 1..9 and "settings" (not "options") for the game speed */
+  for (int row = 0; row < N_ROWS; row++) {
     open_fresh();
     for (int i = 0; i < row; i++) press(BTN_DOWN);
-    press(row <= 1 || row == 4 ? BTN_RIGHT : row <= 3 ? BTN_ACTION : BTN_LEFT);   /* the first value of rows 0, 1, 4 is stepped off with Right, rows 2 and 3 with A, a volume is turned down */
+    press(row <= 1 || row == R_ANIMS || row == R_AUDIO || row == R_UNINT ? BTN_RIGHT : row <= 3 ? BTN_ACTION : BTN_LEFT);   /* the first value of rows 0, 1, 4, 5, 9 is stepped off with Right, rows 2 and 3 with A, a volume is turned down */
     press(BTN_CANCEL);
     CHECK((row == 0) == (file_of("settings")->writes == 1) && (row == 0) == (file_of("options")->writes == 0) && (row != 0) == (file_of("options")->writes == 1),
           "row %d: options written %d, settings written %d", row, file_of("options")->writes, file_of("settings")->writes);
@@ -398,6 +431,8 @@ int main(void) {
     g.hp_bar_speed = GSET_BAR_FASTER;
     g.exp_speed = GSET_BAR_SKIP;
     g.move_anims = false;
+    g.audio = false;
+    g.uninterrupted_bgm = true;
     g.master = 0;
     g.music = 3;
     g.sound = 7;
@@ -405,9 +440,9 @@ int main(void) {
     const settings_args a = {on_exit_cb, NULL};
     settings_screen_open(&a);
     draw(1);
-    CHECK(VALUE_IS(1, "settings:set") && VALUE_IS(2, "settings:faster") && VALUE_IS(3, "settings:skip") && VALUE_IS(4, "settings:off") && VALUE_IS(5, "settings:mute") &&
-          VALUE_IS(6, "30") && VALUE_IS(7, "70"), "the options in force are shown: %s %s %s %s %s %s %s", value_of_row(1), value_of_row(2), value_of_row(3), value_of_row(4),
-          value_of_row(5), value_of_row(6), value_of_row(7));
+    CHECK(VALUE_IS(1, "settings:set") && VALUE_IS(2, "settings:faster") && VALUE_IS(3, "settings:skip") && VALUE_IS(4, "settings:off") && VALUE_IS(5, "settings:off") &&
+          VALUE_IS(6, "settings:mute") && VALUE_IS(7, "30") && VALUE_IS(8, "70") && VALUE_IS(9, "settings:on"), "the options in force are shown: %s %s %s %s %s %s %s %s %s",
+          value_of_row(1), value_of_row(2), value_of_row(3), value_of_row(4), value_of_row(5), value_of_row(6), value_of_row(7), value_of_row(8), value_of_row(9));
     press(BTN_CANCEL);
     CHECK(file_of("options")->writes == 0, "nothing changed: nothing written");
   }
@@ -425,9 +460,9 @@ int main(void) {
     CHECK(!g_screen->touch(g_screen, 5, y_tap) && !g_screen->touch(g_screen, 315, y_tap), "left and right of the window: nothing");
     const drawn_t* first = find(LABELS[0]);
     CHECK(!g_screen->touch(g_screen, 160, first->y + 240 - 12), "above the rows: nothing");
-    const drawn_t* last = find(LABELS[7]);
+    const drawn_t* last = find(LABELS[N_ROWS - 1]);
     CHECK(!g_screen->touch(g_screen, 160, last->y + 240 + 18), "below the rows: nothing");
-    CHECK(g_screen->touch(g_screen, 160, last->y + 240 + 2) && gset_get()->sound == 0, "the last row: A wraps 100 to Mute");
+    CHECK(g_screen->touch(g_screen, 160, last->y + 240 + 2) && gset_get()->uninterrupted_bgm && gset_uninterrupted_bgm(), "the last row: A turns Uninterrupted Music On");
   }
 
   /* ---- input that is not the screen's */

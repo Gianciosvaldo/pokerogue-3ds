@@ -13,6 +13,9 @@ static struct {
   float fade_t, fade_ms;
   char pending[BGM_NAME_LEN]; /* bgm_play_faded: the track that starts when pend_ms has run ("" = none) */
   float pend_ms;
+  char want[BGM_NAME_LEN]; /* the track the scene last asked for ("" = none): played when Enable Audio comes back On */
+  bool audio_was;          /* Enable Audio as bgm_tick saw it */
+  bool audio_seen;         /* bgm_tick has run once (the first look is not a change) */
 } P;
 
 const char* bgm_current(void) { return P.name; }
@@ -43,8 +46,13 @@ void bgm_stop(void) {
 
 void bgm_play(const char* name) {
   P.pending[0] = 0;
+  snprintf(P.want, sizeof P.want, "%s", name ? name : "");
   if (!name || !*name) {
     bgm_stop();
+    return;
+  }
+  if (!gset_audio_enabled()) { /* upstream's AudioManager.playBgm returns null: nothing is started, nothing is loaded */
+    stop_player();
     return;
   }
   if (!strcmp(P.name, name)) {
@@ -80,6 +88,10 @@ void bgm_fade_out(float ms) {
 
 void bgm_play_faded(const char* name, float fade_ms, float delay_ms) {
   if (!name || !*name) return;
+  if (!gset_audio_enabled()) { /* see bgm_play */
+    bgm_play(name);
+    return;
+  }
   if (!strcmp(P.pending, name)) return;                    /* already on its way */
   if (!strcmp(P.name, name) && !P.fading) return;          /* playing */
   if (!P.name[0] || !snd_ready()) {                        /* nothing to fade: previous?.isPlaying is false */
@@ -92,6 +104,22 @@ void bgm_play_faded(const char* name, float fade_ms, float delay_ms) {
 }
 
 void bgm_tick(float dt_ms) {
+  const bool audio = gset_audio_enabled();
+  if (!P.audio_seen) {
+    P.audio_seen = true;
+    P.audio_was = audio;
+  }
+  if (audio != P.audio_was) { /* the Settings' Enable Audio changed: Off stops the music, On brings back the track the scene wants */
+    P.audio_was = audio;
+    if (!audio) {
+      P.pending[0] = 0;
+      stop_player();
+    } else if (P.want[0]) {
+      char name[BGM_NAME_LEN];
+      snprintf(name, sizeof name, "%s", P.want);
+      bgm_play(name);
+    }
+  }
   if (P.pending[0]) {
     P.pend_ms -= dt_ms;
     if (P.pend_ms <= 0) {

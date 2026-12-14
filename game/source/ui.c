@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "achv_toast.h"
+#include "game_settings.h"
 #include "bgm.h"
 #include "bgm_bar.h"
 #include "candy_bar.h"
@@ -311,19 +312,19 @@ static void read_input(void) {
 
 /* ---- sounds ---- */
 void ui_play_sound(const char* key) {
-  if (!key || !snd_ready()) return;
+  if (!key || !snd_ready() || !gset_audio_enabled()) return; /* Enable Audio Off: nothing is started */
   char k[96];
   snprintf(k, sizeof k, "audio/%s", key);
   snd_sfx_play(k);
 }
 void ui_play_sound_ex(const char* key, float volume, float rate) {
-  if (!key || !snd_ready()) return;
+  if (!key || !snd_ready() || !gset_audio_enabled()) return;
   char k[96];
   snprintf(k, sizeof k, "audio/%s", key);
   snd_sfx_play_ex(k, volume, rate);
 }
 int ui_loop_start(const char* key, float volume) {
-  if (!key || !snd_ready()) return -1;
+  if (!key || !snd_ready() || !gset_audio_enabled()) return -1;
   char k[96];
   snprintf(k, sizeof k, "audio/%s", key);
   return snd_loop_start(k, volume);
@@ -415,6 +416,7 @@ bool ui_tick(void) {
   bgmbar_update(dt); /* and so is the "Music:" bar (ui.bgmBar) */
   candybar_update(dt); /* and the candy bar (battleScene.candyBar, which upstream keeps in the field's UI) */
   bgm_tick(real_dt); /* music plays at its own pace (upstream scales only its fades) */
+  bgm_settings_tick();
   snd_update();
 
   rr_frame_begin();

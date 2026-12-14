@@ -394,8 +394,9 @@ mksystem: build/mksystem
 # every wave, every species and form, every trainer), then the player (bgm_player.c) and the scene calls (bgm.c) over a fake DSP (snd_fake.c);
 # make bgmtest && build/bgmtest [BGM_TRACKS=<one track name per line>]
 BGM_PLAYER ?= ../source/bgm_player.c
+BGM_SCENES ?= ../source/bgm.c
 BGM_OUT ?= build/bgmtest
-BGM_SRCS := bgmtest.c snd_fake.c bgm_expected.c ../source/game_settings.c $(APP)/source/save.c ../source/bgm_choose.c ../source/bgm.c $(BGM_PLAYER) ../gen/gm_bgm_data.c ../gen/gm_enum_names.c $(wildcard $(RC)/src/*.c) $(wildcard $(RC)/gen/out/*.c) $(wildcard $(BC)/src/*.c $(BC)/gen/out/*.c)
+BGM_SRCS := bgmtest.c snd_fake.c bgm_expected.c ../source/game_settings.c $(APP)/source/save.c ../source/bgm_choose.c $(BGM_SCENES) $(BGM_PLAYER) ../gen/gm_bgm_data.c ../gen/gm_enum_names.c $(wildcard $(RC)/src/*.c) $(wildcard $(RC)/gen/out/*.c) $(wildcard $(BC)/src/*.c $(BC)/gen/out/*.c)
 $(BGM_OUT): $(BGM_SRCS)
 	@mkdir -p $(dir $@)
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined $(BGM_SRCS) -lm -o $@
