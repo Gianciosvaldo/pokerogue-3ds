@@ -265,7 +265,7 @@ static double ability_change(ARGS)
     OWN(makes_ability_change);
     const pr_pokemon *p = P(AbilityChangeAttr, a)->selfTarget ? u : t;
     if (!p) UNPORTED(PR_FEAT_MOVE_CONDITION);
-    return ab_replaceable(p->ability) && p->ability != P(AbilityChangeAttr, a)->ability;
+    return ab_replaceable(p->ability) && p->ability != P(AbilityChangeAttr, a)->abilityId;
 }
 
 /* AbilityCopyAttr (Role Play, Doodle): target.getAbility().copiable && user.getAbility().replaceable, then
@@ -415,6 +415,17 @@ static bool opposite_gender(const pr_pokemon *a, const pr_pokemon *b)
 static double attract(ARGS) { UNUSED; NEED_TARGET; return opposite_gender(u, t); }
 /* Captivate: target.isOppositeGender(user) */
 static double captivate(ARGS) { UNUSED; NEED_TARGET; return opposite_gender(t, u); }
+/* Captivate's move condition: user.getOpponents().some(opp => opp.isOppositeGender(user)) (upstream 7f817af57);
+ * getOpponents(): the other side's field Pokemon that are active */
+static double captivate_move(ARGS)
+{
+    UNUSED;
+    for (int i = u->is_player ? 2 : 0, end = i + 2; i < end; i++) {
+        const pr_pokemon *o = bt->field[i];
+        if (o && is_active(bt, o) && opposite_gender(o, u)) return 1;
+    }
+    return 0;
+}
 
 /* Refresh: !!user.status && effect is PARALYSIS, POISON, TOXIC or BURN */
 static double refresh(ARGS)
@@ -698,12 +709,12 @@ static double reflect_type(ARGS)
     return !is_of_type_orig(t, POKEMON_TYPE_UNKNOWN) || t->added_type != 0;
 }
 
-/* No Retreat: user.getTag(TrappedTag)?.tagType !== "NO_RETREAT" */
+/* No Retreat: !user.getLastXMoves(-1).some(m => m.move === NO_RETREAT && m.result === SUCCESS) */
 static double no_retreat(ARGS)
 {
     UNUSED;
-    const pr_battler_tag *tag = pr_find_battler_tag_class(u, PR_TAGCLASS_TRAPPED);
-    return !tag || tag->type != BATTLER_TAG_TYPE_NO_RETREAT;
+    bool unknown;
+    return !pr_history_no_retreat_success(bt, u, &unknown);
 }
 
 /* Stockpile: (user.getTag("STOCKPILING")?.stockpiledCount ?? 0) < 3 */
@@ -867,6 +878,7 @@ static double target_move_copiable(ARGS)
 static double sketch_condition(ARGS)
 {
     NEED_TARGET;
+    if (u->transformed) return 0;                      /* !user.isTransformed() (upstream f7e8c9a15) */
     if (!target_move_copiable(bt,self,u,t,m)) return 0;
     bool unknown=false;
     const pr_turn_move *last=last_non_virtual_move(bt,t,&unknown);
@@ -915,7 +927,7 @@ const pr_closure_reg pr_condition_closures[] = {
     {NULL, "7c2561342733", add_substitute},
     {NULL, "2578463a5d9c", add_type},
     {NULL, "45f79cc88670", change_type},
-    {NULL, "1de3d66e77e0", ability_change},
+    {NULL, "61b5d26ce4ef", ability_change},
     {NULL, "f3628f69b87a", ability_copy},
     {NULL, "0654450cc655", force_switch_out},
     {NULL, "c4f48d7ed249", chilly_reception},
@@ -940,6 +952,7 @@ const pr_closure_reg pr_condition_closures[] = {
     {NULL, "251b1ee5e01f", user_asleep},
     {NULL, "9cae75782266", attract},
     {NULL, "fc4164dba74c", captivate},
+    {NULL, "9b7ea0769b71", captivate_move},
     {NULL, "4ae772582497", refresh},
     {NULL, "4c105ac74117", purify},
     {NULL, "d4a00b56a3d8", target_attacking},
@@ -975,7 +988,7 @@ const pr_closure_reg pr_condition_closures[] = {
     {NULL, "569ef05eaf81", entrainment},
     {NULL, "6194ebefe573", gastro_acid},
     {NULL, "cff0c29323e5", reflect_type},
-    {NULL, "8d10d52219b0", no_retreat},
+    {NULL, "2151e04dc61e", no_retreat},
     {NULL, "f3ac317ad394", stockpile},
     {NULL, "a08257ae6829", has_stockpile},
     {NULL, "42ad58c7b206", target_has_transferable_item},
@@ -988,7 +1001,7 @@ const pr_closure_reg pr_condition_closures[] = {
     {NULL, "286341e0a59e", no_damp},
     {NULL, "9ff91522e088", call_move_possible},
     {NULL, "be284c144c45", target_move_copiable},
-    {"move:166", "a438c7083039", sketch_condition},
+    {"move:166", "633bd76a739c", sketch_condition},
     {NULL, "f4ea51926183", instruct},
 };
 const int pr_condition_closures_n = sizeof pr_condition_closures / sizeof pr_condition_closures[0];

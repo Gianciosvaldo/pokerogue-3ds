@@ -35,12 +35,12 @@ fault('battle-core/src/history.c','ignore-virtual','if(tm->move!=MOVE_ID_NONE){'
 fault('battle-core/src/history.c','ignore-failed-aim','if(tm->move==MOVE_ID_LOCK_ON||tm->move==MOVE_ID_MIND_READER){','if(tm->result==MOVE_RESULT_SUCCESS&&(tm->move==MOVE_ID_LOCK_ON||tm->move==MOVE_ID_MIND_READER)){')
 fault('battle-core/src/history.c','omit-mind-reader','if(tm->move==MOVE_ID_LOCK_ON||tm->move==MOVE_ID_MIND_READER){','if(tm->move==MOVE_ID_LOCK_ON){')
 fault('battle-core/src/history.c','retain-first-aim','if(tm->move==MOVE_ID_LOCK_ON||tm->move==MOVE_ID_MIND_READER){','if(!(p->history_all_present&2)&&(tm->move==MOVE_ID_LOCK_ON||tm->move==MOVE_ID_MIND_READER)){')
-fault('battle-core/src/history.c','invent-legacy-absence','p->history_all_known=p->n_move_history<=PR_MAX_MOVE_HISTORY?3:0;','p->history_all_known=3;','guard')
+fault('battle-core/src/history.c','invent-legacy-absence','p->history_all_known=p->n_move_history<=PR_MAX_MOVE_HISTORY?7:0;','p->history_all_known=7;','guard')
 fault('battle-core/src/engine.c','lose-shared-targets','if((p->history_all_present&2)&&p->history_aim_serial==e->hist_alias[k].abs){','if(false){')
 fault('battle-core/src/engine.c','bind-old-summon-array','if(e->hist_alias[k].epoch!=p->history_epoch)continue;','/* stale array remains bound */','guard',also=('if (epoch != p->history_epoch) return false;','/* retain stale summon aliases */'))
 fault('game-core/src/gc_save.c','omit-save-extension','    snprintf(key,sizeof key,"%s_all_moves",name);','    snprintf(key,sizeof key,"old_%s_all_moves",name);','save')
 fault('game-core/src/gc_save.c','invent-legacy-prefix','if(!sections){for(int i=0;i<n;i++)pr_rebuild_all_history(&mons[i].b);return true;}','if(!sections){for(int i=0;i<n;i++){pr_rebuild_all_history(&mons[i].b);mons[i].b.history_all_known=3;}return true;}','save')
-fault('game-core/src/gc_save.c','admit-invalid-mask','if(p->history_all_known>3||','if(false||','save')
+fault('game-core/src/gc_save.c','admit-invalid-mask','if(p->history_all_known>7||','if(false||','save')
 flags=['-O2','-std=c99','-ffp-contract=off',*['-I'+str(root/p)for p in ['battle-core/include','battle-core/gen/out','battle-core/src','battle-core/tests','game-core/include','game-core/src','run-core/include','ai-core/include','reward-core/include','reward-core/gen/out']]]
 with tempfile.TemporaryDirectory(prefix='remaining-history-') as directory:
  temp=Path(directory)

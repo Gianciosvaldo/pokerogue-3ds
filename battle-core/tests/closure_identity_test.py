@@ -35,7 +35,7 @@ class NativeClosureIdentity(unittest.TestCase):
         cls.files = capsule['files']
         cls.closures = cls.files['closures.json']
         cls.manifest = [line.split() for line in (CORE / 'gen/out/closures.txt').read_text().splitlines() if line and not line.startswith('#')]
-        assert len(cls.closures) == len(cls.manifest) == 735
+        assert len(cls.closures) == len(cls.manifest) == 734
         cls.temp = tempfile.TemporaryDirectory(prefix='closure-identity-')
         cls.folder = Path(cls.temp.name)
         for name, data in cls.files.items():
@@ -96,7 +96,7 @@ class NativeClosureIdentity(unittest.TestCase):
         command([os.environ.get('CC', 'cc'), '-I' + str(CORE / 'include'), '-I' + str(CORE / 'gen/out'), source, CORE / 'build/libprcore.a', '-lm', '-o', exe])
         actual = int(command([exe]).strip())
         shown = self.helper('status')
-        self.assertEqual(int(re.match(r'(\d+) of 735 closures', shown).group(1)), actual)
+        self.assertEqual(int(re.match(r'(\d+) of 734 closures', shown).group(1)), actual)
         self.assertIn('generic registry/builtin', shown)
         self.assertIn('class-specific callers require separate review', shown)
         self.assertIn('not semantic coverage', shown)

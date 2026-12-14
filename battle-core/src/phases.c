@@ -1929,7 +1929,7 @@ double pr_calculate_battle_accuracy(pr_battle *bt, pr_pokemon *user, pr_pokemon 
         pr_apply_accuracy_booster_modifiers(bt, user, &acc);
         turn_modifiers(bt, user->is_player, user);
     }
-    if (bt->weather == WEATHER_TYPE_FOG) acc = floor(acc * 0.9);
+    if (pr_get_effective_weather_for_move(bt, user) == WEATHER_TYPE_FOG) acc = floor(acc * 0.9);   /* Cloud Nine and Air Lock count (upstream 92602853a) */
     if (!ohko && pr_arena_get_tag_on_side(bt, ARENA_TAG_TYPE_GRAVITY, ARENA_TAG_SIDE_BOTH)) acc = floor(acc * 1.67);
     return acc;
 }
@@ -2393,7 +2393,14 @@ static void move_effect_end(pr_battle *bt, pr_engine *e, int ph)
 {
     pr_phase *fx = PH(ph);
     pr_pokemon *user = me_user(bt, fx);
-    if (--user->hits_left >= 1 && me_first_target(bt, e, ph, NULL)) {
+    --user->hits_left;
+    bool was_multihit = false;
+    if (user->hp <= 0 && user->hits_left > 0) {      /* a fainted user stops a multi-hit move (upstream 5cbd431f6) */
+        user->hit_count -= user->hits_left;
+        user->hits_left = 0;
+        was_multihit = true;
+    }
+    if (user->hits_left >= 1 && me_first_target(bt, e, ph, NULL)) {
         /* addNextHitPhase */
         int nx = new_pokemon_phase(e, PH_MOVE_EFFECT, fx->battler);
         if (nx < 0) { pr_note_unported(bt, PR_FEAT_ENGINE_LIMIT); return; }
@@ -2407,9 +2414,11 @@ static void move_effect_end(pr_battle *bt, pr_engine *e, int ph)
         return;
     }
     int total = user->hit_count - (user->hits_left > 0 ? user->hits_left : 0);
-    if (total > 1 || user->hits_left > 0) pr_queue_msg(bt, e, pr_msg1("battle:attackHitsCount", pr_arg_int("count", total)));
-    pr_apply_hit_heal_modifiers(bt, e, user);                   /* HitHealModifier (Shell Bell) */
-    turn_modifiers(bt, me_player(fx), user);                    /* HitHealModifier (Shell Bell) */
+    if (total > 1 || user->hits_left > 0 || was_multihit) pr_queue_msg(bt, e, pr_msg1("battle:attackHitsCount", pr_arg_int("count", total)));
+    if (fx->use_mode != MOVE_USE_MODE_DELAYED_ATTACK) {           /* a delayed attack (Future Sight) gives no Shell Bell (upstream 96de9be75) */
+        pr_apply_hit_heal_modifiers(bt, e, user);               /* HitHealModifier (Shell Bell) */
+        turn_modifiers(bt, me_player(fx), user);                /* HitHealModifier (Shell Bell) */
+    }
     pr_pokemon *t[4];
     int n = active_in_list(bt, tlist(e, fx->targets), t);
     for (int i = 0; i < n; i++) t[i]->turn_move_effectiveness = -1;
@@ -3040,6 +3049,7 @@ static bool instant_revive(pr_battle *bt, pr_engine *e, pr_pokemon *p)
             pr_ab_params pp = {.pokemon = ally, .move = -1};
             pr_apply_ab_attrs(bt, PR_AC_CommanderAbAttr, &pp);
         }
+        reset_summon_data(p);   /* only when the Reviver Seed works: a fainting Pokemon keeps its summon data until after its post-faint and knock-out abilities (74b3c9f36) */
         pr_lose_held_item(bt, e, p, m);
         /* updateModifiers clears virtual stacks and orphaned held items. */
         int w = 0;
@@ -3208,7 +3218,6 @@ static void faint_phase(pr_battle *bt, pr_engine *e, int ph)
         }
         if (pr_get_battler_tag(p, BATTLER_TAG_TYPE_GRUDGE)) pr_grudge_lapse(bt, e, p, source);
     }
-    reset_summon_data(p);
     if (!f->prevent_instant_revive) {
         if (instant_revive(bt, e, p)) return;
         turn_modifiers(bt, player, p); /* Preserve refusal for other missing item families. */
@@ -3227,6 +3236,7 @@ static void faint_phase(pr_battle *bt, pr_engine *e, int ph)
         } else {
             /* handleFinalBossFaint: a bypassed HP threshold cancels this faint.
              * DamageAnimPhase owns the existing phase-two transition. */
+            reset_summon_data(p);
             p->hp++;
             int damage = pr_phase_new(e, PH_DAMAGE_ANIM, f->battler);
             if (damage < 0) { pr_note_unported(bt, PR_FEAT_ENGINE_LIMIT); e->overflow = true; return; }
@@ -3270,6 +3280,8 @@ static void faint_phase(pr_battle *bt, pr_engine *e, int ph)
         pr_ab_params params = {.pokemon = q, .victim = p, .move = -1};
         pr_apply_ab_attrs(bt, PR_AC_PostKnockOutAbAttr, &params);
     }
+    /* summon data holds temporary ability changes (Skill Swap, Entrainment) and suppression: reset only now */
+    reset_summon_data(p);
     if (p->n_attacks_received > 0 && is_on_field(source)) {
         pr_ab_params params = {.pokemon = source, .move = -1};
         pr_apply_ab_attrs(bt, PR_AC_PostVictoryAbAttr, &params);

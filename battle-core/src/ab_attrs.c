@@ -984,6 +984,13 @@ static int apply_one(pr_battle *bt, const pr_attr *a, pr_ab_params *pp, ab_ctx *
         }
         return 1;
     }
+    case PR_AC_PreLeaveFieldRemoveBattlerTagAbAttr: {                   /* Gorilla Tactics: the lock goes with the ability */
+        const int tag = P(PreLeaveFieldRemoveBattlerTagAbAttr, a)->tagType;
+        GATE(pr_get_battler_tag(p, tag) != NULL);
+        if (!c->e) return -1;
+        if (!pp->simulated) pr_remove_tag(bt, c->e, (pr_pokemon *)p, tag);
+        return 1;
+    }
     case PR_AC_PreLeaveFieldRemoveSuppressAbilitiesSourceAbAttr:
         GATE(pr_arena_get_tag_on_side(bt,ARENA_TAG_TYPE_NEUTRALIZING_GAS,ARENA_TAG_SIDE_BOTH)!=NULL);
         if(!c->e)return -1;
@@ -1614,7 +1621,7 @@ static int apply_one(pr_battle *bt, const pr_attr *a, pr_ab_params *pp, ab_ctx *
         GATE(pr_move_does_flag_effect_apply(bt, move, MOVE_FLAGS_MAKES_CONTACT, o, p)
              && !(pr_abilities[o->ability].flags & AB_FLAG_UNSUPPRESSABLE)
              && !pr_ability_first_attr(o->ability, PR_AC_PostDefendAbilityGiveAbAttr));
-        if (!pp->simulated) pr_set_temp_ability(bt, (pr_pokemon *)o, (uint16_t)P(PostDefendAbilityGiveAbAttr, a)->ability);
+        if (!pp->simulated) pr_set_temp_ability(bt, (pr_pokemon *)o, (uint16_t)P(PostDefendAbilityGiveAbAttr, a)->abilityId);
         return 1;
     }
     case PR_AC_PostDefendWeatherChangeAbAttr: {                         /* Sand Spit */

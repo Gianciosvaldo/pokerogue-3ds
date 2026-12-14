@@ -225,6 +225,8 @@ static const sfield pending_heal_fields[] = {
     SF(pr_pending_heal, fusion_name),
 };
 /* the soak runs' counters travel with the run, so a reloaded run reports what the whole run hit */
+/* The counters' array sizes follow battle-core's attribute class count: a new class makes an older save's counters a different size, and they
+ * only feed the soak report, so they never count in load_dropped (a counter lost is not a value of the run lost) */
 static const sfield stat_fields[] = {SF(gc_run, unported), SF(gc_run, stubs), SF(gc_run, run_core_unported)};
 
 /* ---------------------------------------------------------------- writing */
@@ -987,7 +989,7 @@ static bool get_all_history(const reader *body,const char *name,gc_mon *mons,int
     if(schema.bad||get_block(&r,history_all_fields,NF(history_all_fields),&mons[0].b,sizeof(gc_mon),n,dropped)!=n)return false;
     for(int i=0;i<n;i++){
         pr_pokemon *p=&mons[i].b;
-        if(p->history_all_known>3||(p->history_all_present&~p->history_all_known)||((p->history_all_present&2)&&!(p->history_all_present&1)))return false;
+        if(p->history_all_known>7||(p->history_all_present&~p->history_all_known)||((p->history_all_present&2)&&!(p->history_all_present&1)))return false;
         /* Every cached TurnMove uses the same named schema as normal history. */
         reader entries=r;int fields=take16(&entries);unsigned fields_seen=0;
         if(fields!=NF(turn_move_fields))return false;
@@ -1196,7 +1198,7 @@ bool gc_run_load(gc_run *run, const void *buf, size_t len, const char **why)
     v.trainer_name = v.trainer_partner_name = -1;   /* a save without them: no names rolled */
     v.last_battle_type = -1;
     v.mystery_type = v.mystery_tier = -1;
-    int dropped = 0;
+    int dropped = 0, stat_lost = 0;
     reader r = section(&body, "run");
     /* Historical runs could not use Tera: an absent counter is exactly zero,
      * not lost saved state. A present field must have its unique native shape. */
@@ -1539,7 +1541,7 @@ bool gc_run_load(gc_run *run, const void *buf, size_t len, const char **why)
         memset(&run->screen,0,sizeof run->screen);
         run->screen.kind=terminal.terminal_result==2?GC_SCREEN_CLEAR:GC_SCREEN_GAME_OVER;
         in->rq.waiting=true;in->rq.current=gc_rp(RP_GAME_OVER,terminal.terminal_result==2,0,0);
-        r=section(&body,"stats");if(!r.bad)get_block(&r,stat_fields,NF(stat_fields),run,sizeof *run,1,&dropped);
+        r=section(&body,"stats");if(!r.bad)get_block(&r,stat_fields,NF(stat_fields),run,sizeof *run,1,&stat_lost);
         run->load_dropped=dropped;gc_items_to_battle(run);return true;
     }
     if (me_q) {
@@ -1549,7 +1551,7 @@ bool gc_run_load(gc_run *run, const void *buf, size_t len, const char **why)
         me_ev = gc_ev_new(run, GC_EV_MYSTERY);
         if (me_ev) { me_ev->a = run->mystery_type; me_ev->b = run->mystery_tier; me_ev->c = run->wave; }
         r = section(&body, "stats");
-        if (!r.bad) get_block(&r, stat_fields, NF(stat_fields), run, sizeof *run, 1, &dropped);
+        if (!r.bad) get_block(&r, stat_fields, NF(stat_fields), run, sizeof *run, 1, &stat_lost);
         run->load_dropped = dropped;
         bt->battle_rng = v.battle_rng;   /* what the last battle left, stale at the question and read nowhere before the next battle seeds it, but part of the state */
         bt->battle_rng_live = v.battle_rng_live;
@@ -1606,7 +1608,7 @@ bool gc_run_load(gc_run *run, const void *buf, size_t len, const char **why)
 
     /* the counters last: setting the field up counts its stand-ins again */
     r = section(&body, "stats");
-    if (!r.bad) get_block(&r, stat_fields, NF(stat_fields), run, sizeof *run, 1, &dropped);
+    if (!r.bad) get_block(&r, stat_fields, NF(stat_fields), run, sizeof *run, 1, &stat_lost);
     run->load_dropped = dropped;
     in->at_save_point = true;
     gc_ev_new(run, GC_EV_SAVE_POINT);

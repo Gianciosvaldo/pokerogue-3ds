@@ -44,13 +44,15 @@ int main(void){
  fight(&run,2);CHECK(user->b.moves[2]==MOVE_ID_GROWL&&user->b.transform_moves[2]==MOVE_ID_GROWL&&user->b.pp_used[2]==0);
  fight(&run,2);CHECK(user->b.pp_used[2]==1&&user->b.transform_pp_used[2]==1);
  roundtrip();CHECK(loaded.bt.field[0]->moves[2]==MOVE_ID_GROWL&&loaded.bt.field[0]->transform_pp_used[2]==1);
- /* Now follow the real Transform -> Sketch -> copied-move path. */
+ /* Transform, then a Sketch that must fail. */
  pr_reset_summon_data(&user->b);gc_mon_set_move(user,0,MOVE_ID_TRANSFORM);gc_mon_set_move(user,2,MOVE_ID_SKETCH);
  enemy->b.n_moves=0;gc_mon_set_move(enemy,0,MOVE_ID_SPLASH);gc_mon_set_move(enemy,1,MOVE_ID_MIMIC);gc_mon_set_move(enemy,2,MOVE_ID_SKETCH);enemy->b.pp_used[1]=pr_moves[MOVE_ID_MIMIC].pp;enemy->b.pp_used[2]=pr_moves[MOVE_ID_SKETCH].pp;
  fight(&run,0);CHECK(user->b.transformed&&user->b.summon_moves_active&&user->b.summon_moves_alias_mask==0);
  enemy->b.n_moves=0;gc_mon_set_move(enemy,0,MOVE_ID_GROWL);user->b.stat_stages[STAT_SPD-1]=-6;
- fight(&run,2);CHECK(user->b.transformed&&user->b.moves[2]==MOVE_ID_GROWL&&user->b.transform_moves[2]==MOVE_ID_GROWL&&user->b.summon_moves_alias_mask==4);
- fight(&run,2);CHECK(user->b.pp_used[2]==1&&user->b.transform_pp_used[2]==1);
+ /* Sketch fails while transformed (upstream f7e8c9a15): the slot stays Sketch, nothing is copied */
+ fight(&run,2);CHECK(user->b.transformed&&user->b.moves[2]==MOVE_ID_SKETCH&&user->b.transform_moves[2]!=MOVE_ID_GROWL&&user->b.summon_moves_alias_mask==0);
+ /* The copied-slot state of a transformed user, set directly (before 1.12.3.0 a Sketch reached it): the save checks below still need it */
+ user->b.moves[2]=MOVE_ID_GROWL;user->b.transform_moves[2]=MOVE_ID_GROWL;if(user->b.transform_n_moves<3)user->b.transform_n_moves=3;user->b.transform_pp_up[2]=user->b.pp_up[2];user->b.transform_max_pp_override[2]=user->b.max_pp_override[2];user->b.summon_moves_alias_mask=4;user->b.pp_used[2]=1;user->b.transform_pp_used[2]=1;
  roundtrip();back=loaded.bt.field[0];CHECK(back&&back->transformed&&back->summon_moves_active&&back->summon_moves_alias_mask==6&&back->pp_used[2]==1&&back->transform_pp_used[2]==1);
  /* Corrupt copying state through the real writer, preserving legal save points
   * and valid checksums, then require the reader to reject it. */

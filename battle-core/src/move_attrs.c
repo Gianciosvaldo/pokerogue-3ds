@@ -136,6 +136,7 @@ void pr_apply_variable_power(pr_battle *bt, const pr_pokemon *user, const pr_pok
         }
         case PR_AC_LastMoveDoublePowerAttr: {
             /* Fusion Flare / Bolt: for (p of getLastTurnOrder().slice(0, -1).reverse()) {
+             *   if (!p.isOnField()) break;
              *   const [lastMove] = p.getLastXMoves(1);
              *   if (lastMove.result !== FAIL) { if (SUCCESS && lastMove.move === this.move) x2; break; } } */
             const pr_pokemon *actors[2 * PR_MAX_PARTY];
@@ -144,6 +145,7 @@ void pr_apply_variable_power(pr_battle *bt, const pr_pokemon *user, const pr_pok
             for (int k = 0; k < n; k++) {
                 const pr_pokemon *p = actors[k];
                 if (!p) { pr_note_unported(bt, PR_FEAT_TURN_ORDER); stopped = true; break; }
+                if (!p->on_field) { stopped = true; break; }       /* a Pokemon that left the field ends the search (upstream fef147ee7) */
                 const pr_turn_move *last = pr_last_move(bt, p, 0);
                 /* An empty history makes upstream read .result of undefined and throw. */
                 if (!last) { pr_note_unported(bt, PR_FEAT_TURN_ORDER); stopped = true; break; }

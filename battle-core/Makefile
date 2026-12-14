@@ -651,6 +651,10 @@ all: $(BUILD)/trace-passive-host-test
 $(BUILD)/trace-passive-host-test: tests/trace-passive-host-test.c $(BUILD)/libprcore.a
 	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(BUILD)/libprcore.a -lm -o $@
 
+all: $(BUILD)/rules-fixes-host-test
+$(BUILD)/rules-fixes-host-test: tests/rules-fixes-host-test.c $(BUILD)/libprcore.a
+	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(BUILD)/libprcore.a -lm -o $@
+
 all: $(BUILD)/trace-passive-test
 $(BUILD)/trace-passive-test: tests/trace-passive-test.c $(BUILD)/wide-substitute-frame.inc $(BUILD)/libprcore.a
 	$(CC) $(CPPFLAGS) -I$(BUILD) $(CFLAGS) $< $(BUILD)/libprcore.a -lm -o $@

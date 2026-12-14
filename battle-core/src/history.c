@@ -55,6 +55,7 @@ void pr_rebuild_nonvirtual_history(pr_pokemon *p)
 static void remember_all_history(pr_pokemon *p,const pr_turn_move *tm,uint32_t serial)
 {
     if(tm->move!=MOVE_ID_NONE){p->history_all_known|=1;p->history_all_present|=1;}
+    if(tm->move==MOVE_ID_NO_RETREAT&&tm->result==MOVE_RESULT_SUCCESS){p->history_all_known|=4;p->history_all_present|=4;}
     if(tm->move==MOVE_ID_LOCK_ON||tm->move==MOVE_ID_MIND_READER){
         p->history_all_known|=2;p->history_all_present|=2;
         p->history_aim=*tm;p->history_aim_serial=serial;
@@ -62,7 +63,7 @@ static void remember_all_history(pr_pokemon *p,const pr_turn_move *tm,uint32_t s
 }
 void pr_rebuild_all_history(pr_pokemon *p)
 {
-    p->history_all_known=p->n_move_history<=PR_MAX_MOVE_HISTORY?3:0;
+    p->history_all_known=p->n_move_history<=PR_MAX_MOVE_HISTORY?7:0;
     p->history_all_present=0;p->history_aim_serial=0;
     memset(&p->history_aim,0,sizeof p->history_aim);
     int kept=p->n_move_history<PR_MAX_MOVE_HISTORY?p->n_move_history:PR_MAX_MOVE_HISTORY;
@@ -76,6 +77,16 @@ bool pr_history_any_move(pr_battle *bt,const pr_pokemon *p,bool *unknown)
     for(int i=0;i<kept;i++)if(p->move_history[i].move!=MOVE_ID_NONE)return true;
     if(p->n_move_history<=PR_MAX_MOVE_HISTORY)return false;
     if(p->history_serial>=p->n_move_history&&(p->history_all_known&1))return (p->history_all_present&1)!=0;
+    pr_note_unported(bt,PR_FEAT_MOVE_HISTORY);*unknown=true;return false;
+}
+/* getLastXMoves(-1).some(m => m.move === NO_RETREAT && m.result === SUCCESS): No Retreat's condition (upstream 9aa2eddce) */
+bool pr_history_no_retreat_success(pr_battle *bt,const pr_pokemon *p,bool *unknown)
+{
+    *unknown=false;
+    int kept=p->n_move_history<PR_MAX_MOVE_HISTORY?p->n_move_history:PR_MAX_MOVE_HISTORY;
+    for(int i=0;i<kept;i++)if(p->move_history[i].move==MOVE_ID_NO_RETREAT&&p->move_history[i].result==MOVE_RESULT_SUCCESS)return true;
+    if(p->n_move_history<=PR_MAX_MOVE_HISTORY)return false;
+    if(p->history_serial>=p->n_move_history&&(p->history_all_known&4))return (p->history_all_present&4)!=0;
     pr_note_unported(bt,PR_FEAT_MOVE_HISTORY);*unknown=true;return false;
 }
 const pr_turn_move *pr_last_aim_move(pr_battle *bt,const pr_pokemon *p,bool *unknown)
@@ -122,7 +133,7 @@ uint32_t pr_protect_streak(pr_battle *bt,const pr_pokemon *p,bool *unknown)
 void pr_push_move_history(pr_pokemon *p, pr_turn_move tm)
 {
     if(p->n_move_history<=PR_MAX_MOVE_HISTORY||p->history_serial<p->n_move_history)pr_rebuild_all_history(p);
-    else if(p->history_all_known!=3)
+    else if(p->history_all_known!=7)
         for(int i=0;i<PR_MAX_MOVE_HISTORY;i++)remember_all_history(p,&p->move_history[i],p->history_serial-PR_MAX_MOVE_HISTORY+i+1);
     if(p->n_move_history<=PR_MAX_MOVE_HISTORY||!p->history_protect_complete||p->history_serial<p->n_move_history)
         pr_rebuild_protect_history(p);

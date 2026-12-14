@@ -271,8 +271,8 @@ void pr_apply_move_effect(pr_battle *bt, pr_engine *e, int ph, int attr_index, p
         if (pr_break_illusion(on))
             pr_queue_msg(bt, e, pr_msg1("abilityTriggers:illusionBreak", pr_arg_pokemon(bt, "pokemonName", on)));
         pr_queue_msg(bt, e, pr_msg2("moveTriggers:acquiredAbility",
-            pr_arg_pokemon(bt, "pokemonName", on), pr_arg_ability("abilityName", x->ability)));
-        pr_set_temp_ability(bt, on, x->ability);
+            pr_arg_pokemon(bt, "pokemonName", on), pr_arg_ability("abilityName", x->abilityId)));
+        pr_set_temp_ability(bt, on, x->abilityId);
         pr_form_change(bt, on, PR_FCT_SpeciesFormChangeRevertWeatherFormTrigger);
         return;
     }

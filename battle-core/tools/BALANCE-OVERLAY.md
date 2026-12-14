@@ -33,6 +33,18 @@ Training Session disallow, and the UI hunks. Order: balance overlay, egg-price o
 itself a passive, `getPassiveAbility` reads `summonData.passiveAbility` first, `setTempAbility` takes an ability id. It applies cleanly (`git apply`) on the
 pin with the balance overlay. `tools/trace-passive-diff.sh <checkout> [seed] [cases]` runs the producer (`tools/build-trace-passive-proof.py`) against it.
 
+## Rules fixes overlay (fifth patch)
+
+`rules-fixes-overlay-1.12.3.0.patch` carries the upstream 1.12.3.0 rules fixes the port takes (all under `src/`, on top of the balance, egg-price and Trace overlays,
+`git apply`): Milk Drink targets allies and Life Dew no longer fails on a full-HP target (data), Captivate's per-target gender check and its legal-target condition,
+Sketch fails when transformed, No Retreat fails after one success, Gorilla Tactics' Attack x1.5 is the ability's (`StatMultiplierAbAttr`) and the lock goes with the
+ability (`PreLeaveFieldRemoveBattlerTagAbAttr`), Sticky Hold no longer works after faint, Protosynthesis/Quark Drive ignore their own boost when picking the highest stat,
+Cloud Nine/Air Lock count for fog's accuracy, a frenzy move keeps its last targets when no foe is left to roll, a multi-hit move stops when its user faints, Shell Bell is
+not triggered by Future Sight, Fusion Flare/Bolt stop at a Pokemon that left the field, and the summon data of a fainted Pokemon is reset after its post-faint and
+knock-out abilities. It also holds Revival Blessing's loot fix (effbdcdba) and the flyout hunk (b0c17793d), which the port does not use (Revival Blessing's items and Pickup
+are a separate lane). The fixtures regenerated with it: `final-boss-faint`, `final-boss-dialogue`, `turn-order`, `turn-actors` (their producers run in a tree with all five
+patches) and the closure capsule. `tools/doublesdiff.sh <checkout> [cases] [seed]` on that tree is the differential that found the port's differences.
+
 ## Known producer settings (not in the producers' own comments)
 
 - `tests/mystery-weird.producer.test.ts`: `GC_W=42 GC_WD_N=120 GC_MYS_SEED=777`

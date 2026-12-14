@@ -1,0 +1,581 @@
+diff --git a/src/battle.ts b/src/battle.ts
+index e0b8f4a..d1f2506 100644
+--- a/src/battle.ts
++++ b/src/battle.ts
+@@ -187,17 +187,10 @@ export class Battle {
+ 
+   addPostBattleLoot(enemyPokemon: EnemyPokemon): void {
+     this.postBattleLoot.push(
+-      ...globalScene
+-        .findModifiers(
+-          m => m.is("PokemonHeldItemModifier") && m.pokemonId === enemyPokemon.id && m.isTransferable,
+-          false,
+-        )
+-        .map(i => {
+-          const ret = i as PokemonHeldItemModifier;
+-          //@ts-expect-error - this is awful to fix/change
+-          ret.pokemonId = null;
+-          return ret;
+-        }),
++      ...(globalScene.findModifiers(
++        m => m.is("PokemonHeldItemModifier") && m.pokemonId === enemyPokemon.id && m.isTransferable,
++        false,
++      ) as PokemonHeldItemModifier[]),
+     );
+   }
+ 
+diff --git a/src/data/abilities/ab-attrs.ts b/src/data/abilities/ab-attrs.ts
+index d8bdab1..fae262b 100644
+--- a/src/data/abilities/ab-attrs.ts
++++ b/src/data/abilities/ab-attrs.ts
+@@ -55,6 +55,7 @@ import type {
+   PokemonDefendCondition,
+   PokemonStatStageChangeFunc,
+ } from "#types/ability-types";
++import type { AbilityBattlerTagType } from "#types/battler-tags";
+ import type { Move, MoveConditionFunc, StatusEffectAttr } from "#types/move-types";
+ import type { StatChange } from "#types/stat-change";
+ import type { Closed, Exact } from "#types/type-helpers";
+@@ -377,7 +378,7 @@ export class AlliedFieldDamageReductionAbAttr extends PreDefendAbAttr {
+   private readonly damageMultiplier: number;
+ 
+   constructor(damageMultiplier: number) {
+-    super();
++    super(false);
+     this.damageMultiplier = damageMultiplier;
+   }
+ 
+@@ -1458,6 +1459,10 @@ export interface AddSecondStrikeAbAttrParams extends Omit<AugmentMoveInteraction
+  * @see {@linkcode MoveId.PARENTAL_BOND | Parental Bond}
+  */
+ export class AddSecondStrikeAbAttr extends PreAttackAbAttr {
++  constructor() {
++    super(false);
++  }
++
+   override canApply({ pokemon, opponent: target, move }: AddSecondStrikeAbAttrParams): boolean {
+     return move.canBeMultiStrikeEnhanced(pokemon, true, target);
+   }
+@@ -3079,6 +3084,29 @@ export class PreLeaveFieldRemoveSuppressAbilitiesSourceAbAttr extends PreLeaveFi
+   }
+ }
+ 
++/**
++ * Ability attribute used to remove battler tags when the user's ability is suppressed.
++ */
++// TODO: Use this for Truant, Slow Start, etc (almost all of the AbilityBattlerTags)
++// so that they get culled the moment the ability is lost (instead of whenever they next trigger)
++export class PreLeaveFieldRemoveBattlerTagAbAttr extends PreLeaveFieldAbAttr {
++  /** The {@linkcode AbilityBattlerTagType} to remove. */
++  private readonly tagType: AbilityBattlerTagType;
++
++  constructor(tagType: AbilityBattlerTagType) {
++    super(false);
++    this.tagType = tagType;
++  }
++
++  public override canApply({ pokemon }: AbAttrBaseParams): boolean {
++    return !!pokemon.getTag(this.tagType);
++  }
++
++  public override apply({ pokemon }: AbAttrBaseParams): void {
++    pokemon.removeTag(this.tagType);
++  }
++}
++
+ export interface PreStatStageChangeAbAttrParams extends AbAttrBaseParams {
+   changes: readonly StatChange[];
+   /**
+@@ -5692,7 +5720,7 @@ export class PreventBypassSpeedChanceAbAttr extends AbAttr {
+  */
+ export class TerrainEventTypeChangeAbAttr extends PostSummonAbAttr {
+   constructor() {
+-    super(true);
++    super(false);
+   }
+ 
+   override canApply({ pokemon }: AbAttrBaseParams): boolean {
+diff --git a/src/data/abilities/apply-ab-attrs.ts b/src/data/abilities/apply-ab-attrs.ts
+index 630705d..7cd8d95 100644
+--- a/src/data/abilities/apply-ab-attrs.ts
++++ b/src/data/abilities/apply-ab-attrs.ts
+@@ -116,8 +116,6 @@ export function applyAbAttrs<T extends CallableAbAttrString>(
+   applyAbAttrsInternal(attrType, params, { messages });
+ }
+ 
+-// TODO: Improve the type signatures of the following methods / refactor the apply methods
+-
+ /**
+  * `AbAttrPredicate` used to avoid triggering Imposter and other non re-activating `PostSummonAbAttr`s
+  * when gaining the ability again.
+diff --git a/src/data/abilities/init-abilities.ts b/src/data/abilities/init-abilities.ts
+index fdd7b98..56f22c9 100644
+--- a/src/data/abilities/init-abilities.ts
++++ b/src/data/abilities/init-abilities.ts
+@@ -144,6 +144,7 @@ import {
+   PreAttackWeatherOverrideAbAttr,
+   PreDefendFullHpEndureAbAttr,
+   PreLeaveFieldClearWeatherAbAttr,
++  PreLeaveFieldRemoveBattlerTagAbAttr,
+   PreLeaveFieldRemoveSuppressAbilitiesSourceAbAttr,
+   PreSwitchOutFormChangeAbAttr,
+   PreSwitchOutHealAbAttr,
+@@ -514,7 +515,6 @@ export function initAbilities() {
+       .build(),
+     new AbBuilder(AbilityId.STICKY_HOLD, 3) //
+       .attr(BlockItemTheftAbAttr)
+-      .bypassFaint()
+       .ignorable()
+       .build(),
+     new AbBuilder(AbilityId.SHED_SKIN, 3) //
+@@ -1764,12 +1764,9 @@ export function initAbilities() {
+       .build(),
+     new AbBuilder(AbilityId.GORILLA_TACTICS, 8) //
+       .attr(GorillaTacticsAbAttr)
+-      .attr(AiMovegenMoveStatsAbAttr, ({ move, powerMult }) => {
+-        if (move.category === MoveCategory.PHYSICAL) {
+-          powerMult.value *= 1.5;
+-        }
+-      })
+-      // TODO: Verify whether Gorilla Tactics increases struggle's power or not
++      // stat multiplier is separate from the battler tag as it is supposed to apply even before a move is executed
++      .attr(StatMultiplierAbAttr, Stat.ATK, 1.5)
++      .attr(PreLeaveFieldRemoveBattlerTagAbAttr, BattlerTagType.GORILLA_TACTICS)
+       .edgeCase()
+       .build(),
+     new AbBuilder(AbilityId.NEUTRALIZING_GAS, 8, 2) //
+diff --git a/src/data/battler-tags.ts b/src/data/battler-tags.ts
+index 73cb61a..dbbdf55 100644
+--- a/src/data/battler-tags.ts
++++ b/src/data/battler-tags.ts
+@@ -479,60 +479,45 @@ export class DisabledTag extends MoveRestrictionBattlerTag {
+ }
+ 
+ /**
+- * Tag used by Gorilla Tactics to restrict the user to using only one move.
+- *
++ * Tag used by {@link https://bulbapedia.bulbagarden.net/wiki/Gorilla_Tactics_(Ability) | Gorilla Tactics} to restrict the user to using only one move.
+  * @sealed
+  */
+ export class GorillaTacticsTag extends MoveRestrictionBattlerTag {
+   public override readonly tagType = BattlerTagType.GORILLA_TACTICS;
+-  /** ID of the move that the user is locked into using*/
++
++  /**
++   * The {@linkcode MoveId} that the user is locked into using.
++   * @defaultValue `MoveId.NONE` (until the tag is added to a Pokemon)
++   */
+   public readonly moveId: MoveId = MoveId.NONE;
++
+   constructor() {
+     super(BattlerTagType.GORILLA_TACTICS, BattlerTagLapseType.CUSTOM, 0);
+   }
+ 
+-  override isMoveRestricted(move: MoveId): boolean {
++  public override isMoveRestricted(move: MoveId): boolean {
+     return move !== this.moveId;
+   }
+ 
+-  /**
+-   * Ensures that move history exists on {@linkcode Pokemon} and has a valid move to lock into.
+-   * @param pokemon - The {@linkcode Pokemon} to add the tag to
+-   * @returns `true` if the tag can be added
+-   */
+-  override canAdd(pokemon: Pokemon): boolean {
++  public override canAdd(pokemon: Pokemon): boolean {
+     // Choice items ignore struggle, so Gorilla Tactics should too
+     const lastSelectedMove = pokemon.getLastNonVirtualMove();
+     return lastSelectedMove != null && lastSelectedMove.move !== MoveId.STRUGGLE;
+   }
+ 
+-  /**
+-   * Sets this tag's {@linkcode moveId} and increases the user's Attack by 50%.
+-   * @param pokemon - The {@linkcode Pokemon} to add the tag to
+-   */
+-  override onAdd(pokemon: Pokemon): void {
++  public override onAdd(pokemon: Pokemon): void {
+     super.onAdd(pokemon);
+ 
+     // Bang is justified as tag is not added if prior move doesn't exist
+     (this as Writable<GorillaTacticsTag>).moveId = pokemon.getLastNonVirtualMove()!.move;
+-    pokemon.setStat(Stat.ATK, pokemon.getStat(Stat.ATK, false) * 1.5, false);
+   }
+ 
+-  /**
+-   * Loads the Gorilla Tactics Battler Tag along with its unique class variable moveId
+-   * @param source - Object containing the fields needed to reconstruct this tag.
+-   */
+   public override loadTag(source: BaseBattlerTag & Pick<GorillaTacticsTag, "tagType" | "moveId">): void {
+     super.loadTag(source);
+     (this as Writable<GorillaTacticsTag>).moveId = source.moveId;
+   }
+ 
+-  /**
+-   * Return the text displayed when a move is restricted.
+-   * @param pokemon - The {@linkcode Pokemon} with this tag.
+-   * @returns A string containing the text to display when the move is denied
+-   */
+-  override selectionDeniedText(pokemon: Pokemon): string {
++  public override selectionDeniedText(pokemon: Pokemon): string {
+     return i18next.t("battle:canOnlyUseMove", {
+       moveName: allMoves[this.moveId].name,
+       pokemonName: getPokemonNameWithAffix(pokemon),
+@@ -1337,11 +1322,15 @@ export abstract class MoveLockTag extends SerializableBattlerTag {
+    * @param lastTargets - The target(s) hit by the holder's most recent use of the move
+    * @returns The {@linkcode BattlerIndex}es targeted by the next use of the move.
+    */
++  // TODO: move target acquisition into `MovePhase`
+   protected getNextTargets(pokemon: Pokemon, move: Move, lastTargets: BattlerIndex[]): BattlerIndex[] {
+     // Re-roll a random target each turn so frenzy moves don't lock onto a single
+     // enemy for their whole duration in battles with multiple opponents.
+     if (move.moveTarget === MoveTarget.RANDOM_NEAR_ENEMY) {
+-      return getMoveTargets(pokemon, move.id).targets;
++      const { targets } = getMoveTargets(pokemon, move.id);
++      if (targets.length > 0) {
++        return targets;
++      }
+     }
+     return lastTargets;
+   }
+@@ -2289,24 +2278,22 @@ export class SlowStartTag extends AbilityBattlerTag {
+ 
+ export class HighestStatBoostTag extends AbilityBattlerTag {
+   declare public readonly tagType: HighestStatBoostTagType;
+-  public stat: EffectiveStat = Stat.ATK;
+-  public multiplier = 1.3;
++
++  public readonly stat: EffectiveStat | undefined;
++  public readonly multiplier: number = 0;
+ 
+   constructor(tagType: HighestStatBoostTagType, ability: AbilityId) {
+     super(tagType, ability, BattlerTagLapseType.CUSTOM, 1);
+   }
+ 
+-  /**
+-   * When given a battler tag or json representing one, load the data for it.
+-   * @param source - An object containing the fields needed to reconstruct this tag.
+-   */
+   public override loadTag<T extends this>(source: BaseBattlerTag & Pick<T, "tagType" | "stat" | "multiplier">): void {
+     super.loadTag(source);
+-    this.stat = source.stat;
+-    this.multiplier = source.multiplier;
++
++    (this as Writable<HighestStatBoostTag>).stat = source.stat;
++    (this as Writable<HighestStatBoostTag>).multiplier = source.multiplier;
+   }
+ 
+-  onAdd(pokemon: Pokemon): void {
++  public override onAdd(pokemon: Pokemon): void {
+     super.onAdd(pokemon);
+ 
+     const highestStat = EFFECTIVE_STATS.reduce(
+@@ -2326,9 +2313,9 @@ export class HighestStatBoostTag extends AbilityBattlerTag {
+       [Stat.ATK, 0],
+     )[0];
+ 
+-    this.stat = highestStat;
++    (this as Writable<HighestStatBoostTag>).stat = highestStat;
++    (this as Writable<HighestStatBoostTag>).multiplier = highestStat === Stat.SPD ? 1.5 : 1.3;
+ 
+-    this.multiplier = highestStat === Stat.SPD ? 1.5 : 1.3;
+     globalScene.phaseManager.queueMessage(
+       i18next.t("battlerTags:highestStatBoostOnAdd", {
+         pokemonNameWithAffix: getPokemonNameWithAffix(pokemon),
+@@ -2341,7 +2328,7 @@ export class HighestStatBoostTag extends AbilityBattlerTag {
+     );
+   }
+ 
+-  onRemove(pokemon: Pokemon): void {
++  public override onRemove(pokemon: Pokemon): void {
+     super.onRemove(pokemon);
+ 
+     globalScene.phaseManager.queueMessage(
+diff --git a/src/data/moves/move.ts b/src/data/moves/move.ts
+index c8f67ab..0b9b0f6 100644
+--- a/src/data/moves/move.ts
++++ b/src/data/moves/move.ts
+@@ -1074,7 +1074,7 @@ export abstract class Move implements Localizable {
+       globalScene.applyModifiers(PokemonMoveAccuracyBoosterModifier, user.isPlayer(), user, moveAccuracy);
+     }
+ 
+-    if (globalScene.arena.weather?.weatherType === WeatherType.FOG) {
++    if (getEffectiveWeatherForMove(user) === WeatherType.FOG) {
+       /**
+        *  The 0.9 multiplier is PokeRogue-only implementation, Bulbapedia uses 3/5
+        *  See Fog {@link https://bulbapedia.bulbagarden.net/wiki/Fog}
+@@ -2459,7 +2459,7 @@ export class HealAttr extends MoveEffectAttr {
+    */
+   private readonly showAnim: boolean;
+   /**
+-   * Whether the move should fail if the target is at full HP.
++   * Whether the move should count as failed if the target is at full HP.
+    * @defaultValue `true`
+    */
+   // TODO: Remove post move failure rework -
+@@ -5231,6 +5231,9 @@ export class LastMoveDoublePowerAttr extends VariablePowerAttr {
+   apply(_user: Pokemon, _target: Pokemon, _move: Move, args: any[]): boolean {
+     const power = args[0] as NumberHolder;
+     for (const p of globalScene.phaseManager.dynamicQueueManager.getLastTurnOrder().slice(0, -1).reverse()) {
++      if (!p.isOnField()) {
++        break;
++      }
+       const [lastMove] = p.getLastXMoves(1);
+       if (lastMove.result !== MoveResult.FAIL) {
+         if (lastMove.result === MoveResult.SUCCESS && lastMove.move === this.move) {
+@@ -7160,6 +7163,13 @@ export class RevivalBlessingAttr extends MoveEffectAttr {
+       const slotIndex = globalScene.getEnemyParty().findIndex(p => pokemon.id === p.id);
+       pokemon.resetStatus(true, false, false, true);
+       pokemon.heal(Math.min(toDmgValue(0.5 * pokemon.getMaxHp()), pokemon.getMaxHp()));
++      const postBattleLoot = globalScene.currentBattle.postBattleLoot;
++      // Reclaim held items that were banked as post-battle loot when this Pokemon fainted earlier
++      for (let i = postBattleLoot.length - 1; i >= 0; i--) {
++        if (postBattleLoot[i].pokemonId === pokemon.id) {
++          postBattleLoot.splice(i, 1);
++        }
++      }
+       globalScene.phaseManager.queueMessage(
+         i18next.t("moveTriggers:revivalBlessing", { pokemonName: getPokemonNameWithAffix(pokemon) }),
+         0,
+@@ -8439,7 +8449,8 @@ export class SketchAttr extends MoveEffectAttr {
+ 
+       const targetMove = target.getLastNonVirtualMove();
+       return (
+-        targetMove != null
++        !user.isTransformed()
++        && targetMove != null
+         && !invalidSketchMoves.has(targetMove.move)
+         && user.getMoveset().every(m => m.moveId !== targetMove.move)
+       );
+@@ -10045,7 +10056,7 @@ export function initMoves() {
+       .attr(ConfuseAttr)
+       .reflectable(),
+     new StatusMove(MoveId.MILK_DRINK, PokemonType.NORMAL, -1, 5, -1, 0, 2) //
+-      .attr(HealAttr, 0.5)
++      .attr(HealAttr, 0.5, undefined, false)
+       .healingMove()
+       .target(MoveTarget.USER_OR_NEAR_ALLY),
+     new AttackMove(MoveId.SPARK, PokemonType.ELECTRIC, MoveCategory.PHYSICAL, 65, 100, 20, 30, 0, 2) //
+@@ -10855,8 +10866,10 @@ export function initMoves() {
+       .attr(HighCritAttr)
+       .makesContact(false),
+     new StatusMove(MoveId.CAPTIVATE, PokemonType.NORMAL, 100, 20, -1, 0, 4)
+-      .attr(StatStageChangeAttr, [Stat.SPATK], -2)
+-      .condition((user, target, _move) => target.isOppositeGender(user))
++      .attr(StatStageChangeAttr, [Stat.SPATK], -2, false, {
++        condition: (user, target, _move) => target.isOppositeGender(user),
++      })
++      .condition((user, _target, _move) => user.getOpponents().some(opp => opp.isOppositeGender(user)))
+       .target(MoveTarget.ALL_NEAR_ENEMIES)
+       .reflectable(),
+     new StatusMove(MoveId.STEALTH_ROCK, PokemonType.ROCK, -1, 20, -1, 0, 4)
+@@ -11924,8 +11937,10 @@ export function initMoves() {
+     new SelfStatusMove(MoveId.NO_RETREAT, PokemonType.FIGHTING, -1, 5, -1, 0, 8)
+       .attr(StatStageChangeAttr, [Stat.ATK, Stat.DEF, Stat.SPATK, Stat.SPDEF, Stat.SPD], 1, true)
+       .attr(AddBattlerTagAttr, BattlerTagType.NO_RETREAT, true, true /* NOT ADDED if already trapped */)
+-      // fails if the user is currently trapped specifically from no retreat
+-      .condition(user => user.getTag(TrappedTag)?.tagType !== BattlerTagType.NO_RETREAT, 2),
++      .condition(
++        user => !user.getLastXMoves(-1).some(m => m.move === MoveId.NO_RETREAT && m.result === MoveResult.SUCCESS),
++        2,
++      ),
+     new StatusMove(MoveId.TAR_SHOT, PokemonType.ROCK, 100, 15, -1, 0, 8)
+       .attr(StatStageChangeAttr, [Stat.SPD], -1)
+       .attr(AddBattlerTagAttr, BattlerTagType.TAR_SHOT, false)
+@@ -12067,11 +12082,14 @@ export function initMoves() {
+     new AttackMove(MoveId.STRANGE_STEAM, PokemonType.FAIRY, MoveCategory.SPECIAL, 90, 95, 10, 20, 0, 8) //
+       .attr(ConfuseAttr),
+     new StatusMove(MoveId.LIFE_DEW, PokemonType.WATER, -1, 10, -1, 0, 8)
+-      .attr(HealAttr, 0.25, true, false)
++      .attr(HealAttr, 0.25, true, false, false)
+       .target(MoveTarget.USER_AND_ALLIES)
+       .ignoresProtect()
+       .ignoresSubstitute()
+-      .healingMove(),
++      .healingMove()
++      // Should count as failed when both targets are unaffected;
++      // will need more thorough move failure state tracking
++      .edgeCase(),
+     new SelfStatusMove(MoveId.OBSTRUCT, PokemonType.DARK, 100, 5, -1, 4, 8)
+       .attr(ProtectAttr, BattlerTagType.OBSTRUCT)
+       .condition(failIfLastCondition, 3),
+diff --git a/src/data/positional-tags/load-positional-tag.ts b/src/data/positional-tags/load-positional-tag.ts
+index 2d92b69..b0dc112 100644
+--- a/src/data/positional-tags/load-positional-tag.ts
++++ b/src/data/positional-tags/load-positional-tag.ts
+@@ -81,9 +81,9 @@ type SerializedPosTagMap = {
+ export type SerializedPositionalTag = ObjectValues<SerializedPosTagMap>;
+ 
+ /**
+- * Dummy, TypeScript-only constant to ensure that all positional tag types have their corresponding parameter types correctly mapped to their serialized forms.
++ * Dummy, TypeScript-only declaration to ensure that all positional tags have their corresponding parameter types correctly mapped to their serialized forms.
+  *
+- * If a PositionalTag fails to meet this requirement, TypeScript will throw an error on this statement.
++ * If a tag fails to meet this requirement, TypeScript will throw an error on this statement.
+  *
+  * ⚠️ Does not actually exist at runtime, so it must not be used!
+  * @internal
+diff --git a/src/field/pokemon.ts b/src/field/pokemon.ts
+index 95c5e61..a51952e 100644
+--- a/src/field/pokemon.ts
++++ b/src/field/pokemon.ts
+@@ -1565,11 +1565,13 @@ export abstract class Pokemon extends Phaser.GameObjects.Container {
+       }
+     }
+ 
+-    const highestStatBoost = this.findTag(
+-      t => t instanceof HighestStatBoostTag && (t as HighestStatBoostTag).stat === stat,
+-    ) as HighestStatBoostTag;
+-    if (highestStatBoost) {
+-      ret *= highestStatBoost.multiplier;
++    if (!ignoreAbility) {
++      const highestStatBoost = this.findTag(
++        t => t instanceof HighestStatBoostTag && (t as HighestStatBoostTag).stat === stat,
++      ) as HighestStatBoostTag;
++      if (highestStatBoost) {
++        ret *= highestStatBoost.multiplier;
++      }
+     }
+ 
+     return Math.max(Math.floor(ret), 1);
+@@ -2342,10 +2344,11 @@ export abstract class Pokemon extends Phaser.GameObjects.Container {
+     if (globalScene.movesetGenInProgress) {
+       return true;
+     }
++
+     if (this.isTransformed() && ability.hasAttr("NoTransformAbilityAbAttr")) {
+       return false;
+     }
+-    const arena = globalScene?.arena;
++    const { arena } = globalScene;
+     if (arena.ignoreAbilities && arena.ignoringEffectSource !== this.getBattlerIndex() && ability.ignorable) {
+       return false;
+     }
+diff --git a/src/phases/command-phase.ts b/src/phases/command-phase.ts
+index 85bbdd7..22e59f0 100644
+--- a/src/phases/command-phase.ts
++++ b/src/phases/command-phase.ts
+@@ -275,7 +275,9 @@ export class CommandPhase extends FieldPhase {
+     };
+ 
+     const moveTargets: MoveTargetSet =
+-      move === undefined
++      // `move.targets` normally shouldn't be `null`,
++      // that check is to guard against bugs that can cause it to become `null`
++      move === undefined || move.targets == null
+         ? getMoveTargets(playerPokemon, moveId)
+         : {
+             targets: move.targets,
+diff --git a/src/phases/faint-phase.ts b/src/phases/faint-phase.ts
+index 4f2cb52..1fc82e1 100644
+--- a/src/phases/faint-phase.ts
++++ b/src/phases/faint-phase.ts
+@@ -57,8 +57,6 @@ export class FaintPhase extends PokemonPhase {
+       faintPokemon.getTag(BattlerTagType.GRUDGE)?.lapse(faintPokemon, BattlerTagLapseType.CUSTOM, this.source);
+     }
+ 
+-    faintPokemon.resetSummonData();
+-
+     if (!this.preventInstantRevive) {
+       const instantReviveModifier = globalScene.applyModifier(
+         PokemonInstantReviveModifier,
+@@ -67,6 +65,7 @@ export class FaintPhase extends PokemonPhase {
+       ) as PokemonInstantReviveModifier;
+ 
+       if (instantReviveModifier) {
++        faintPokemon.resetSummonData();
+         faintPokemon.loseHeldItem(instantReviveModifier);
+         globalScene.updateModifiers(this.player);
+         this.end();
+@@ -140,6 +139,11 @@ export class FaintPhase extends PokemonPhase {
+     for (const p of inSpeedOrder(ArenaTagSide.BOTH)) {
+       applyAbAttrs("PostKnockOutAbAttr", { pokemon: p, victim: pokemon });
+     }
++
++    // Summon data must only be reset after post-faint/knock-out abilities are applied,
++    // as it holds temporary ability changes (Skill Swap, Entrainment, etc.) and ability suppression.
++    pokemon.resetSummonData();
++
+     if (pokemon.turnData.attacksReceived?.length > 0) {
+       const defeatSource = this.source;
+ 
+@@ -239,6 +243,7 @@ export class FaintPhase extends PokemonPhase {
+     }
+ 
+     // Final boss' HP threshold has been bypassed; cancel faint and force check for 2nd phase
++    enemy.resetSummonData();
+     enemy.hp++;
+     phaseManager.unshiftNew("DamageAnimPhase", enemy.getBattlerIndex(), 0, HitResult.INDIRECT);
+     this.end();
+diff --git a/src/phases/move-effect-phase.ts b/src/phases/move-effect-phase.ts
+index e115b93..f87e7a8 100644
+--- a/src/phases/move-effect-phase.ts
++++ b/src/phases/move-effect-phase.ts
+@@ -214,12 +214,11 @@ export class MoveEffectPhase extends PokemonPhase {
+    * @see {@linkcode hitCheck}
+    */
+   private conductHitChecks(user: Pokemon, fieldMove: boolean): Pokemon[] {
+-    /** All Pokemon targeted by this phase's invoked move */
+     /** Whether any hit check ended in a success */
+     let anySuccess = false;
+     /** Whether the attack missed all of its targets */
+     let allMiss = true;
+-
++    /** All Pokemon targeted by this phase's invoked move */
+     let targets = this.getTargets();
+ 
+     // For field targeted moves, we only look for the first target that may magic bounce
+@@ -872,31 +871,47 @@ export class MoveEffectPhase extends PokemonPhase {
+ 
+   public override end(): void {
+     const user = this.getUserPokemon();
++    --user.turnData.hitsLeft;
+ 
+-    /**
++    let wasMultihit = false;
++    if (user.isFainted() && user.turnData.hitsLeft > 0) {
++      user.turnData.hitCount -= user.turnData.hitsLeft;
++      user.turnData.hitsLeft = 0;
++      wasMultihit = true;
++    }
++
++    /*
+      * If this phase isn't for the invoked move's last strike (and we still have something to hit),
+      * unshift another MoveEffectPhase for the next strike before ending this phase.
+      */
+-    if (--user.turnData.hitsLeft >= 1 && this.getFirstTarget()) {
++    if (user.turnData.hitsLeft >= 1 && this.getFirstTarget()) {
+       this.addNextHitPhase();
+       super.end();
+       return;
+     }
+ 
+-    /**
++    /*
+      * All hits of the move have resolved by now.
+      * Queue message for multi-strike moves before applying Shell Bell heals.
+      */
+     const hitsTotal = user.turnData.hitCount - Math.max(user.turnData.hitsLeft, 0);
+-    if (hitsTotal > 1 || user.turnData.hitsLeft > 0) {
++    if (hitsTotal > 1 || user.turnData.hitsLeft > 0 || wasMultihit) {
+       // Queue message if multiple hits occurred or were slated to occur (such as a Triple Axel miss)
+       globalScene.phaseManager.queueMessage(i18next.t("battle:attackHitsCount", { count: hitsTotal }));
+     }
+ 
+-    globalScene.applyModifiers(HitHealModifier, this.player, user);
+-    this.getTargets().forEach(target => {
++    // Delayed attacks (Future Sight, Doom Desire) don't trigger the user's Shell Bell,
++    // even if the user is still on the field
++    if (this.useMode !== MoveUseMode.DELAYED_ATTACK) {
++      // Delayed attacks (Future Sight, Doom Desire) don't trigger the user's Shell Bell,
++    // even if the user is still on the field
++    if (this.useMode !== MoveUseMode.DELAYED_ATTACK) {
++      globalScene.applyModifiers(HitHealModifier, this.player, user);
++    }
++    }
++    for (const target of this.getTargets()) {
+       target.turnData.moveEffectiveness = null;
+-    });
++    }
+ 
+     this.queueDancerResponses();
+     super.end();

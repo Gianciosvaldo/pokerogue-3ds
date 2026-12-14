@@ -6,7 +6,7 @@
 static pr_battle bt;static pr_pokemon p[3];static int checks;
 #define CHECK(x) do{checks++;if(!(x)){fprintf(stderr,"actor guard line%d: %s\n",__LINE__,#x);exit(1);}}while(0)
 static void query(double expected,bool unknown){double power=1;bt.n_unported=0;pr_apply_variable_power(&bt,&p[0],&p[2],MOVE_ID_FUSION_FLARE,&power);CHECK(power==expected);CHECK((bt.n_unported!=0)==unknown);for(int i=0;i<bt.n_unported;i++)CHECK(bt.unported[i]==PR_FEAT_TURN_ORDER);}
-int main(void){pr_closures_init();bt.n_party[0]=2;bt.n_party[1]=1;for(int i=0;i<3;i++){p[i].id=i<2?957185811:1234;p[i].species=SPECIES_ID_MEW;p[i].hp=100;bt.party[i/2][i%2]=&p[i];bt.field[i]=&p[i];pr_push_move_history(&p[i],(pr_turn_move){.move=i?MOVE_ID_TACKLE:MOVE_ID_FUSION_BOLT,.result=MOVE_RESULT_SUCCESS,.use_mode=MOVE_USE_MODE_NORMAL});}
+int main(void){pr_closures_init();bt.n_party[0]=2;bt.n_party[1]=1;for(int i=0;i<3;i++){p[i].id=i<2?957185811:1234;p[i].species=SPECIES_ID_MEW;p[i].hp=100;p[i].on_field=true;bt.party[i/2][i%2]=&p[i];bt.field[i]=&p[i];pr_push_move_history(&p[i],(pr_turn_move){.move=i?MOVE_ID_TACKLE:MOVE_ID_FUSION_BOLT,.result=MOVE_RESULT_SUCCESS,.use_mode=MOVE_USE_MODE_NORMAL});}
  pr_record_turn_actor(&bt,&p[0]);pr_record_turn_actor(&bt,&p[1]);query(2,false);
  p[0].id=55;query(2,false);p[0].id=957185811;
  bt.n_party[0]=1;bt.party[0][0]=&p[1];query(2,false);bt.n_party[0]=2;bt.party[0][0]=&p[0];

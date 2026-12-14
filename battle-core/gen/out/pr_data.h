@@ -12,7 +12,7 @@
 #define PR_ABILITY_COUNT 321
 #define PR_FORM_COUNT 1500
 #define PR_SPECIES_COUNT 1084
-#define PR_CLOSURE_COUNT 735
+#define PR_CLOSURE_COUNT 734
 
 typedef struct { const pr_fn_id *v; uint8_t n; } pr_fnlist;
 /* Upstream closure identity: owner ("move:263") + sha1 prefix of its JS source. */
