@@ -332,7 +332,7 @@ static bool put_gc_msg(const pr_msg* m) {
 
 /* BEV_MUSIC: the final boss's second phase (initFinalBossPhaseTwo's fadeOutBgm(2000), QuietFormChangePhase.end's playBgm) */
 static void phase_two_music(int a) {
-  if (a == 0) bgm_fade_out(2000);
+  if (a == 0) bgm_on_final_boss_stage_one_down();
   else bgm_on_final_boss_phase_two(&G.run);
 }
 

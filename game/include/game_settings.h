@@ -7,6 +7,9 @@
  *   Move Animations  On (default) or Off: a move's animation is not played (battle-anims.ts: enableMoveAnimations)
  *   Master / Music / Sound Effects Volume   0 (Mute) .. 10 (steps of 10%); the music plays at master x music, the effects at master x effects. All three default to 10:
  *                    the game's own loudness (upstream's own defaults are lower: this is a handheld with its own volume slider)
+ *   Enable Audio     On (default) or Off: no music and no sound effect is started, and what plays is stopped (upstream's audio.enableAudio; upstream loads no
+ *                    sound when it is Off and asks for a reload, here it takes hold at once and the music resumes where the scene asks for it when On again)
+ *   Uninterrupted Music   Off (default) or On: during a run the music is the biome's, whatever the battle, the trainer or the encounter (audio.uninterruptedBiomeBgm)
  *
  * Game Speed is the run settings' (run_settings.h) and is shown on the same screen. The values in force are `gset_get`; gset_set puts new ones in force at once (the
  * volumes through the sound hook). The file is lines of `key=value`: a missing key, a value out of range and a line that is not one are the default, the
@@ -34,6 +37,8 @@ typedef struct {
   int hp_bar_speed;   /* GSET_BAR_* */
   int exp_speed;      /* GSET_BAR_* */
   bool move_anims;
+  bool audio;               /* Enable Audio */
+  bool uninterrupted_bgm;   /* Uninterrupted Music */
   int master, music, sound;   /* 0..GSET_VOLUME_MAX */
 } gset_values;
 
@@ -54,10 +59,12 @@ void gset_set_sound_hook(void (*fn)(float music_gain, float sound_gain));
 /* What the game reads. */
 bool gset_ask_switch(void);            /* Battle Style is Switch */
 bool gset_move_anims(void);
+bool gset_audio_enabled(void);         /* Enable Audio is On */
+bool gset_uninterrupted_bgm(void);     /* Uninterrupted Music is On */
 float gset_hp_ms(float ms);            /* the HP bar's tween of `ms` at the speed in force */
 float gset_exp_ms(float ms);           /* the same for the EXP bar */
-float gset_music_gain(void);           /* master x music, 0..1 */
-float gset_sound_gain(void);           /* master x effects, 0..1 */
+float gset_music_gain(void);           /* master x music, 0..1 (0 with Enable Audio Off) */
+float gset_sound_gain(void);           /* master x effects, 0..1 (0 with Enable Audio Off) */
 
 typedef struct {
   save_result (*read)(const char* name, char** out, size_t* len, bool* used_backup);

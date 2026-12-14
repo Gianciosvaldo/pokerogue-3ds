@@ -58,8 +58,8 @@ static void put(const char* text) {
 }
 
 static bool same(const gset_values* a, const gset_values* b) {
-  return a->battle_style == b->battle_style && a->hp_bar_speed == b->hp_bar_speed && a->exp_speed == b->exp_speed && a->move_anims == b->move_anims && a->master == b->master &&
-         a->music == b->music && a->sound == b->sound;
+  return a->battle_style == b->battle_style && a->hp_bar_speed == b->hp_bar_speed && a->exp_speed == b->exp_speed && a->move_anims == b->move_anims && a->audio == b->audio && a->uninterrupted_bgm == b->uninterrupted_bgm &&
+         a->master == b->master && a->music == b->music && a->sound == b->sound;
 }
 
 static float last_music = -1, last_sound = -1;
@@ -79,14 +79,15 @@ int main(void) {
   /* the defaults */
   gset_values d, v;
   gset_defaults(&d);
-  CHECK(d.battle_style == GSET_BATTLE_SWITCH && d.hp_bar_speed == GSET_BAR_NORMAL && d.exp_speed == GSET_BAR_NORMAL && d.move_anims && d.master == 10 && d.music == 10 && d.sound == 10,
-        "the defaults: Switch, Normal, Normal, animations on, full volume");
+  CHECK(d.battle_style == GSET_BATTLE_SWITCH && d.hp_bar_speed == GSET_BAR_NORMAL && d.exp_speed == GSET_BAR_NORMAL && d.move_anims && d.audio && !d.uninterrupted_bgm && d.master == 10 && d.music == 10 &&
+            d.sound == 10,
+        "the defaults: Switch, Normal, Normal, animations on, audio on, music not locked, full volume");
   CHECK(same(gset_get(), &d), "and in force before anything is set");
   CHECK(gset_ask_switch() && gset_move_anims() && gset_hp_ms(1000) == 1000 && gset_exp_ms(1000) == 1000 && near(gset_music_gain(), 1.0f) && near(gset_sound_gain(), 1.0f),
         "which the game reads: ask to switch, animations, bars as they are, full gain");
 
   /* the file's text */
-  CHECK(gset_save(&d) && !strncmp(g_file, "battle_style=0\nhp_bar_speed=0\nexp_speed=0\nmove_anims=1\nmaster=10\nmusic=10\nsound=10\n", g_len) && g_len == strlen("battle_style=0\nhp_bar_speed=0\nexp_speed=0\nmove_anims=1\nmaster=10\nmusic=10\nsound=10\n"),
+  CHECK(gset_save(&d) && !strncmp(g_file, "battle_style=0\nhp_bar_speed=0\nexp_speed=0\nmove_anims=1\naudio=1\nuninterrupted_bgm=0\nmaster=10\nmusic=10\nsound=10\n", g_len) && g_len == strlen("battle_style=0\nhp_bar_speed=0\nexp_speed=0\nmove_anims=1\naudio=1\nuninterrupted_bgm=0\nmaster=10\nmusic=10\nsound=10\n"),
         "the file is lines of key=value");
 
   /* every combination written is read as it was */
@@ -99,14 +100,17 @@ int main(void) {
         for (int m = 0; m < 2; m++)
           for (int a = 0; a < 3; a++)
             for (int mu = 0; mu < 3; mu++)
-              for (int s = 0; s < 3; s++) {
-                const gset_values w = {b, h, e, m == 1, VOL[a], VOL[mu], VOL[s]};
+              for (int s = 0; s < 3; s++)
+                for (int au = 0; au < 2; au++)
+                  for (int un = 0; un < 2; un++) {
+                const gset_values w = {.battle_style = b, .hp_bar_speed = h, .exp_speed = e, .move_anims = m == 1, .audio = au == 1, .uninterrupted_bgm = un == 1,
+                                       .master = VOL[a], .music = VOL[mu], .sound = VOL[s]};
                 gset_values r;
                 g_exists = false;
                 combos++;
                 all_ok &= gset_save(&w) && gset_load(&r) && same(&r, &w);
               }
-  CHECK(all_ok && combos == 1728, "%d combinations survive a save and a load", combos);
+  CHECK(all_ok && combos == 6912, "%d combinations survive a save and a load", combos);
   for (int vol = 0; vol <= 10; vol++) {
     gset_values w = d;
     w.master = vol;
@@ -148,6 +152,14 @@ int main(void) {
   CHECK(gset_load(&v) && v.battle_style == 1 && v.master == 4 && v.music == 5 && v.sound == 10, "an unknown key and empty lines are skipped");
   put("master=2\nmaster=6\n");
   CHECK(gset_load(&v) && v.master == 6, "a key twice: the last one");
+  put("audio=0\nuninterrupted_bgm=1\n");
+  CHECK(gset_load(&v) && !v.audio && v.uninterrupted_bgm && v.master == 10 && v.battle_style == 0, "the audio keys are read, the rest stays the default");
+  put("battle_style=1\nmaster=4\n");
+  CHECK(gset_load(&v) && v.audio && !v.uninterrupted_bgm && v.master == 4, "a file written before the audio keys: audio on, music not locked");
+  put("audio=2\nuninterrupted_bgm=2\n");
+  CHECK(gset_load(&v) && same(&v, &d), "audio and uninterrupted_bgm out of their range (2): the defaults");
+  put("audio=\nuninterrupted_bgm=x\n");
+  CHECK(gset_load(&v) && same(&v, &d), "an empty or non-numeric audio value is the default");
   put("master=010\nmusic=005\nsound=0\n");
   CHECK(gset_load(&v) && v.master == 10 && v.music == 5 && v.sound == 0, "leading zeros are plain numbers");
   put("hp_bar_speed=1\r\nexp_speed=2\r\n");
@@ -235,12 +247,24 @@ int main(void) {
   v.sound = 3;
   gset_set(&v);
   CHECK(near(last_music, 0.0f) && near(last_sound, 0.3f), "music 0 mutes the music alone");
-  gset_values wild = {7, 9, -3, true, 99, -4, 12};
+  gset_values wild = {.battle_style = 7, .hp_bar_speed = 9, .exp_speed = -3, .move_anims = true, .audio = true, .master = 99, .music = -4, .sound = 12};
   gset_set(&wild);
   CHECK(gset_get()->battle_style == GSET_BATTLE_SET && gset_get()->hp_bar_speed == GSET_BAR_SKIP && gset_get()->exp_speed == GSET_BAR_NORMAL && gset_get()->master == 10 &&
             gset_get()->music == 0 && gset_get()->sound == 10,
         "values out of range are clamped when put in force (%d %d %d %d %d %d)", gset_get()->battle_style, gset_get()->hp_bar_speed, gset_get()->exp_speed, gset_get()->master,
         gset_get()->music, gset_get()->sound);
+  {
+    gset_values q;
+    gset_defaults(&q);
+    q.audio = false;
+    gset_set(&q);
+    CHECK(!gset_audio_enabled() && near(last_music, 0.0f) && near(last_sound, 0.0f) && near(gset_music_gain(), 0.0f) && near(gset_sound_gain(), 0.0f),
+          "Enable Audio Off: both gains are 0 whatever the volumes (%.2f, %.2f)", last_music, last_sound);
+    q.audio = true;
+    q.uninterrupted_bgm = true;
+    gset_set(&q);
+    CHECK(gset_audio_enabled() && gset_uninterrupted_bgm() && near(last_music, 1.0f) && near(last_sound, 1.0f), "On again: the gains are back; the music lock is read");
+  }
   gset_set_sound_hook(NULL);
   n_hook = 0;
   gset_set(&d);

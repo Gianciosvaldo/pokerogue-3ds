@@ -74,6 +74,10 @@ void bgm_on_football_match(unsigned seed, unsigned round);
  * track, 500 ms fade over the old one. Nothing for the other encounters. */
 void bgm_on_mystery(int type);
 /* (The Pillar Men encounter, which has no upstream track, plays "custom/pillar_men" when the pack has it.) */
+/* The first stage of the Classic final boss falls: the music fades out over 2 s (run_screen.c), unless Uninterrupted Music holds it. */
+void bgm_on_final_boss_stage_one_down(void);
+/* The Settings' Uninterrupted Music changed during a run: the music the scene now allows takes over with a fade (BattleScene.setSetting). Once per frame. */
+void bgm_settings_tick(void);
 /* GameOverPhase.handleGameOver: the music fades out, over 10 s after a win and 5 s after a loss */
 void bgm_on_run_end(bool clear);
 

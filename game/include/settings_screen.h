@@ -6,7 +6,9 @@
  *   HP Bar Speed      Normal, Fast, Faster, Skip
  *   EXP Gains Speed   Normal, Fast, Faster, Skip
  *   Move Animations   On, Off
+ *   Enable Audio      On, Off (Off: no music and no sound effect is started)
  *   Master Volume, BGM Volume, SFX Volume    Mute, 10 .. 100
+ *   Uninterrupted Music   Off, On (On: during a run the music is the biome's)
  *
  * Up / Down choose a row; Left / Right step its value (the ends stay, as upstream's menu); A steps it on and wraps (a tap on a row is the cursor on it and A); B
  * saves what changed and leaves (on_exit). Every change is in force at once (the volumes heard, the next battle's bars). Opens over the screen below it
