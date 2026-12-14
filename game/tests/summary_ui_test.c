@@ -17,11 +17,11 @@ typedef struct {
   char what[640];
   float x, y, w, h, ox, oy;
 } drawn;
-static drawn g_dr[256];
+static drawn g_dr[1024];
 static int g_ndr;
 static char g_idno[32];
 static void rec(char kind, const char* what, float x, float y, float w, float h, float ox, float oy) {
-  if (g_ndr >= 256) return;
+  if (g_ndr >= 1024) return;
   drawn* d = &g_dr[g_ndr++];
   d->kind = kind;
   snprintf(d->what, sizeof d->what, "%s", what ? what : "");
@@ -51,8 +51,10 @@ void rr_draw_cropped(const rr_frame* frame, float x, float y, int crop_w, int cr
 }
 
 /* Stub functions required by mui when building on PC without 3DS libraries */
+static char g_sfx[16][32];
+static int g_nsfx;
 void mui_sfx(const char* key) {
-  (void)key;
+  if (g_nsfx < 16) snprintf(g_sfx[g_nsfx++], sizeof g_sfx[0], "%s", key);
 }
 
 /* the key itself, in a buffer that outlives the caller's (the real mui_t returns a string of its own) */
@@ -105,7 +107,8 @@ int mui_text_o(mui_style s, float x, float y, float ox, float oy, const char* ut
 }
 
 int mui_text_c(mui_style s, float x, float y, const char* utf8, rr_color c, rr_color sh) {
-  (void)s; (void)x; (void)y; (void)utf8; (void)c; (void)sh;
+  (void)s; (void)sh;
+  rec('u', utf8, x, y, (float)(c & 0xff), 0, 0, 0); /* w = the text's alpha */
   return 0;
 }
 
@@ -198,6 +201,7 @@ const rr_frame* menu_sprite_frame(const menu_sprite* s, uint32_t ms) {
 typedef struct {
   bool closed;
   int swap_slot, swap_a, swap_b;
+  int forget_n, forget_slot, forget_idx;
 } test_events;
 
 static char g_info_name[80], g_info_desc[160];
@@ -219,6 +223,19 @@ static void on_test_swap(void* ctx, int slot, int a, int b) {
   e->swap_slot = slot;
   e->swap_a = a;
   e->swap_b = b;
+}
+
+static void on_test_forget(void* ctx, int slot, int idx) {
+  test_events* e = (test_events*)ctx;
+  e->forget_n++;
+  e->forget_slot = slot;
+  e->forget_idx = idx;
+}
+
+static bool sfx_was(const char* key) {
+  for (int i = 0; i < g_nsfx; i++)
+    if (!strcmp(g_sfx[i], key)) return true;
+  return false;
 }
 
 int main(void) {
@@ -308,6 +325,7 @@ int main(void) {
   args.trainer_id = "12345";
 
   summary_events ev;
+  memset(&ev, 0, sizeof ev);
   ev.on_close = on_test_close;
   ev.on_move_swap = on_test_swap;
   ev.ctx = &ev_data;
@@ -526,6 +544,247 @@ int main(void) {
   summary_draw();
   assert(!find('o', "(+2)", 0) && !find('o', "ACC +3", 0));
   summary_close();
+
+  /* 5. The Moves page: A on a move offers Swap Move, Forget Move (only in the reward phase) and Cancel; Forget asks Yes / No after a second */
+  {
+    menu_mon mv[2];
+    memset(mv, 0, sizeof mv);
+    mv[0].species = 6;
+    mv[0].nmoves = 3;
+    mv[0].moves[0].id = 33;  /* Tackle */
+    mv[0].moves[1].id = 45;  /* Growl */
+    mv[0].moves[2].id = 52;  /* Ember */
+    mv[1].species = 257;
+    mv[1].nmoves = 1;
+    mv[1].moves[0].id = 33;
+    snprintf(mv[0].name, sizeof mv[0].name, "A");
+    snprintf(mv[1].name, sizeof mv[1].name, "B");
+    for (int reward = 0; reward < 2; reward++) {
+      summary_args ma;
+      memset(&ma, 0, sizeof ma);
+      ma.mode = SUMMARY_DEFAULT;
+      ma.page = SUMMARY_STATS;
+      ma.party = mv;
+      ma.n = 2;
+      ma.index = 0;
+      ma.from_party = true;
+      ma.in_reward_phase = reward;
+      test_events md;
+      memset(&md, 0, sizeof md);
+      summary_events me;
+      memset(&me, 0, sizeof me);
+      me.on_close = on_test_close;
+      me.on_move_swap = on_test_swap;
+      me.on_move_forget = on_test_forget;
+      me.ctx = &md;
+      mv[0].nmoves = 3;
+      mv[0].moves[0].id = 33, mv[0].moves[1].id = 45, mv[0].moves[2].id = 52;
+      summary_open(&ma, &me);
+      summary_update(300.0f);
+      assert(summary_input(MB_RIGHT)); /* to the Moves page: the move cursor comes up when the slide is over */
+      summary_update(300.0f);
+      g_ndr = 0;
+      summary_draw();
+      assert(!find('w', "window", 0)); /* no menu yet */
+
+      /* A: the menu, bottom right, 48 px up: Swap Move (Forget Move) Cancel */
+      g_nsfx = 0;
+      assert(summary_input(MB_ACTION));
+      g_ndr = 0;
+      summary_draw();
+      const int rows = reward ? 3 : 2;
+      const drawn* win = find('w', "window", 0);
+      assert(win && !find('w', "window", 1));
+      const float ww = 8 * 23 + 23; /* "pokemonSummary:deleteMove" is the widest (25 chars) when there, else "pokemonSummary:swapMove" (23) */
+      (void)ww;
+      const int widest = reward ? (int)strlen("pokemonSummary:deleteMove") : (int)strlen("pokemonSummary:swapMove");
+      assert(win->w == widest * 8 + 23 && win->h == (rows + 1) * 16 - 2);
+      assert(win->x + win->w == 319 && win->y + win->h == 180 - 48);
+      const drawn* l0 = find('t', "pokemonSummary:swapMove", 0);
+      assert(l0 && l0->x == win->x + 15 && l0->y == win->y + 7);
+      const drawn* l1 = find('t', "pokemonSummary:deleteMove", 0);
+      assert(!reward == !l1);
+      if (reward) assert(l1->x == win->x + 15 && l1->y == win->y + 7 + 16);
+      const drawn* l2 = find('t', "pokemonSummary:cancel", 0);
+      assert(l2 && l2->y == win->y + 7 + 16 * (rows - 1));
+      assert(find('i', "ui/cursor", 0)->x == win->x + 10 && find('i', "ui/cursor", 0)->y == win->y + 15);
+
+      assert(!summary_input(MB_LEFT) && !summary_input(MB_RIGHT) && !summary_input(MB_MENU)); /* the other buttons do nothing while the menu is up */
+      /* the cursor wraps; B is the last row (Cancel) */
+      assert(summary_input(MB_UP)); /* Cancel */
+      g_ndr = 0;
+      summary_draw();
+      assert(find('i', "ui/cursor", 0)->y == win->y + 15 + 16 * (rows - 1));
+      assert(summary_input(MB_DOWN)); /* back to Swap */
+      g_ndr = 0;
+      summary_draw();
+      assert(find('i', "ui/cursor", 0)->y == win->y + 15);
+      g_nsfx = 0;
+      assert(summary_input(MB_CANCEL)); /* B = Cancel: the menu goes, nothing swaps, nothing is picked */
+      assert(sfx_was("ui/select") && !sfx_was("ui/error"));
+      g_ndr = 0;
+      summary_draw();
+      assert(!find('w', "window", 0) && !find('r', "rect", 0) && md.swap_a == 0 && md.swap_b == 0 && md.forget_n == 0);
+      assert(summary_active() && !md.closed);
+
+      /* Swap Move: the move is picked, the next A swaps (on_move_swap), as before the menu existed */
+      assert(summary_input(MB_ACTION) && summary_input(MB_ACTION)); /* menu, Swap Move */
+      g_ndr = 0;
+      summary_draw();
+      assert(!find('w', "window", 0));
+      assert(summary_input(MB_DOWN));
+      assert(summary_input(MB_ACTION)); /* the second move: no menu, the swap itself */
+      g_ndr = 0;
+      summary_draw();
+      assert(!find('w', "window", 0));
+      assert(md.swap_a == 0 && md.swap_b == 1 && md.swap_slot == 0);
+      assert(mv[0].moves[0].id == 33); /* the caller's party is the caller's to change */
+      g_ndr = 0;
+      summary_input(MB_CANCEL);
+      assert(summary_active() && !md.closed); /* B on the move page steps out of the moves, as ever */
+
+      /* a Pokemon with one move: A is refused with the error sound, no menu */
+      assert(summary_input(MB_UP) || 1);
+      summary_close();
+      ma.index = 1;
+      ma.page = SUMMARY_STATS;
+      summary_open(&ma, &me);
+      summary_update(300.0f);
+      assert(summary_input(MB_RIGHT));
+      summary_update(300.0f);
+      g_nsfx = 0;
+      assert(summary_input(MB_ACTION));
+      g_ndr = 0;
+      summary_draw();
+      assert(!find('w', "window", 0) && sfx_was("ui/error") && !sfx_was("ui/select"));
+      summary_close();
+
+      if (!reward) continue;
+
+      /* Forget Move: Yes / No after the one-second delay, the first second refuses A and B (the error sound), Up / Down work */
+      ma.index = 0;
+      mv[0].nmoves = 3;
+      summary_open(&ma, &me);
+      summary_update(300.0f);
+      assert(summary_input(MB_RIGHT));
+      summary_update(300.0f);
+      assert(summary_input(MB_DOWN)); /* the second move, Growl */
+      assert(summary_input(MB_ACTION) && summary_input(MB_DOWN) && summary_input(MB_ACTION)); /* menu, Forget Move */
+      g_ndr = 0;
+      summary_draw();
+      win = find('w', "window", 0);
+      assert(win && !find('w', "window", 1) && win->h == 3 * 16 - 2 && win->w == (int)strlen("menu:yes") * 8 + 23 && !find('t', "pokemonSummary:swapMove", 0));
+      assert(find('u', "menu:yes", 0) && find('u', "menu:no", 0) && find('u', "menu:yes", 0)->w == 0x80); /* half see-through during the delay */
+      g_nsfx = 0;
+      assert(!summary_input(MB_ACTION) && sfx_was("ui/error") && md.forget_n == 0);
+      assert(!summary_input(MB_CANCEL) && md.forget_n == 0);
+      summary_update(900.0f);
+      assert(!summary_input(MB_ACTION) && md.forget_n == 0); /* 900 of 1000 ms */
+      assert(summary_input(MB_DOWN) && summary_input(MB_UP) && summary_input(MB_DOWN)); /* the cursor works through the delay, both ways */
+      summary_update(99.0f);
+      assert(!summary_input(MB_CANCEL));
+      summary_update(1.0f);
+      g_ndr = 0;
+      summary_draw();
+      assert(find('t', "menu:yes", 0) && !find('u', "menu:yes", 0)); /* the delay is over: full colour */
+      assert(summary_input(MB_UP)); /* Yes */
+      /* No keeps the move; B is No */
+      assert(summary_input(MB_DOWN) && summary_input(MB_ACTION));
+      assert(md.forget_n == 0 && mv[0].nmoves == 3);
+      g_ndr = 0;
+      summary_draw();
+      assert(!find('w', "window", 0));
+      assert(summary_input(MB_ACTION) && summary_input(MB_DOWN) && summary_input(MB_ACTION));
+      summary_update(1000.0f);
+      assert(summary_input(MB_CANCEL) && md.forget_n == 0);
+      g_ndr = 0;
+      summary_draw();
+      assert(!find('w', "window", 0));
+      /* Yes: the move goes, on_move_forget says which, the later ones move up (Tackle, Ember, blank) and the move rows show it */
+      assert(summary_input(MB_ACTION) && summary_input(MB_DOWN) && summary_input(MB_ACTION));
+      summary_update(1000.0f);
+      assert(summary_input(MB_ACTION)); /* Yes */
+      assert(md.forget_n == 1 && md.forget_slot == 0 && md.forget_idx == 1);
+      g_ndr = 0;
+      summary_draw();
+      assert(!find('w', "window", 0));
+      assert(find('o', "Tackle", 0) && find('o', "Ember", 0) && !find('o', "Growl", 0) && find('o', "-", 0));
+      { const drawn* d = find('t', ".effect", 0); assert(d && strstr(d->what, "ember") && !strstr(d->what, "growl")); } /* the description is Ember's now */
+      /* the cursor stays on the second row, now Ember; the menu is still offered, there are two moves */
+      assert(summary_input(MB_ACTION));
+      g_ndr = 0;
+      summary_draw();
+      assert(find('w', "window", 0) && find('w', "window", 0)->h == 4 * 16 - 2);
+      assert(summary_input(MB_CANCEL));
+      /* the last row is blank now: A there is the error */
+      assert(summary_input(MB_DOWN));
+      g_nsfx = 0;
+      assert(summary_input(MB_ACTION) && sfx_was("ui/error"));
+      g_ndr = 0;
+      summary_draw();
+      assert(!find('w', "window", 0));
+      /* forget the first, then the one left is last: with one move the menu is refused */
+      assert(summary_input(MB_UP) && summary_input(MB_UP)); /* the first row */
+      assert(summary_input(MB_ACTION) && summary_input(MB_DOWN) && summary_input(MB_ACTION));
+      summary_update(1000.0f);
+      assert(summary_input(MB_ACTION) && md.forget_n == 2 && md.forget_idx == 0);
+      assert(mv[0].nmoves == 3); /* the caller's copy only changes through the caller */
+      g_nsfx = 0;
+      assert(summary_input(MB_ACTION) && sfx_was("ui/error")); /* one move left: no menu */
+      g_ndr = 0;
+      summary_draw();
+      assert(!find('w', "window", 0));
+      /* the second Pokemon of the party: the slot it reports is its own */
+      summary_close();
+      mv[1].nmoves = 2;
+      mv[1].moves[0].id = 33, mv[1].moves[1].id = 45;
+      ma.index = 1;
+      summary_open(&ma, &me);
+      summary_update(300.0f);
+      assert(summary_input(MB_RIGHT));
+      summary_update(300.0f);
+      assert(summary_input(MB_ACTION) && summary_input(MB_DOWN) && summary_input(MB_ACTION));
+      summary_update(1000.0f);
+      assert(summary_input(MB_ACTION) && md.forget_n == 3 && md.forget_slot == 1 && md.forget_idx == 0);
+      summary_close();
+      mv[1].nmoves = 1;
+      ma.index = 0;
+      /* a tap: on a row of the menu picks it, outside it is B; the first tap of the box during the delay is refused */
+      summary_close();
+      mv[0].nmoves = 3;
+      summary_open(&ma, &me);
+      summary_update(300.0f);
+      assert(summary_input(MB_RIGHT));
+      summary_update(300.0f);
+      assert(summary_input(MB_ACTION));
+      g_ndr = 0;
+      summary_draw();
+      win = find('w', "window", 0);
+      assert(win);
+      assert(summary_touch(win->x + 20, win->y + 7 + 16 + 15)); /* the Forget Move row, at its lower edge */
+      g_ndr = 0;
+      summary_draw();
+      assert(find('w', "window", 0) && find('t', "menu:no", 0 ) == NULL && find('u', "menu:no", 0));
+      assert(!summary_touch(win->x + 20, win->y + 7 + 4)); /* the delay refuses the tap on Yes */
+      assert(md.forget_n == 3);
+      summary_update(1000.0f);
+      assert(summary_touch(10, 10)); /* outside: B = No */
+      g_ndr = 0;
+      summary_draw();
+      assert(!find('w', "window", 0) && md.forget_n == 3);
+      assert(summary_active());
+      /* closing the screen takes the box with it */
+      assert(summary_input(MB_ACTION));
+      summary_close();
+      summary_open(&ma, &me);
+      summary_update(300.0f);
+      g_ndr = 0;
+      summary_draw();
+      assert(!find('w', "window", 0));
+      summary_close();
+    }
+    printf("Moves page menu PASSED.\n");
+  }
 
   assert(!strcmp(menu_move_name(216), "Return"));
   assert(!strcmp(menu_move_name(228), "Pursuit"));

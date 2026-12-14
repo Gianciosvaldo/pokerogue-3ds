@@ -343,6 +343,14 @@ test: nickname-host-test
 nickname-host-test: $(BUILD)/nickname_host_test
 	$(BUILD)/nickname_host_test
 .PHONY: nickname-host-test
+# the Summary's move page between waves: swapping two moves and Forget Move on a run's Pokemon, and the save
+all: $(BUILD)/move_edit_host_test
+$(BUILD)/move_edit_host_test: tests/move_edit_host_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -lm -o $@
+test: move-edit-host-test
+move-edit-host-test: $(BUILD)/move_edit_host_test
+	$(BUILD)/move_edit_host_test
+.PHONY: move-edit-host-test
 # a starter's nickname kept in the system profile: the table, the save (no section when nobody has one, a damaged one dropped), the full table
 all: $(BUILD)/starter_nickname_host_test
 $(BUILD)/starter_nickname_host_test: tests/starter_nickname_host_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)

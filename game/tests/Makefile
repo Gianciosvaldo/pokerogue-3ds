@@ -114,11 +114,14 @@ shop_ui_test: build/shop_ui_test
 
 # unit test for summary UI, shiny tier parsing and passive ability slot
 SUMMARY_CPPFLAGS := $(CPPFLAGS) -I../menus -I$(GC)/include -I$(GC)/src -I$(GC)/gen/out -I$(RC)/include -I$(RC)/gen/out -I$(APP)/include
-SUMMARY_SRCS := summary_ui_test.c ../menus/summary.c ../menus/menus_names.c ../menus/move_names.c ../menus/menus_data.c $(BC)/gen/out/pr_data.c
-build/summary_ui_test: $(SUMMARY_SRCS)
-	@mkdir -p build
+# (summary_move_menu_plant.sh builds the test with a changed copy of summary.c through SUMMARY_C and SUMMARY_OUT)
+SUMMARY_C ?= ../menus/summary.c
+SUMMARY_OUT ?= build/summary_ui_test
+SUMMARY_SRCS := summary_ui_test.c $(SUMMARY_C) ../menus/menus_names.c ../menus/move_names.c ../menus/menus_data.c $(BC)/gen/out/pr_data.c
+$(SUMMARY_OUT): $(SUMMARY_SRCS)
+	@mkdir -p $(dir $@)
 	$(CC) $(SUMMARY_CPPFLAGS) $(CFLAGS) $(SUMMARY_SRCS) -lm -o $@
-summary_ui_test: build/summary_ui_test
+summary_ui_test: $(SUMMARY_OUT)
 .PHONY: summary_ui_test
 
 # the app's run driver (run_screen.c + battle_events.c) over the real game-core run, with a fake battle screen and menus
@@ -618,11 +621,14 @@ run_menu_test: build/run_menu_test
 .PHONY: run_menu_test
 
 # Real item-party adapter + real menus: TM labels, filtering and both ways to back out.
-PARTY_ITEM_SRCS := party_item_test.c party_fake.c ../menus/item_ui.c ../source/party_screen.c ../source/summary_starter.c ../source/starter_colors.c ../menus/party.c ../menus/menus_names.c ../menus/move_names.c ../menus/menus_data.c ../gen/gm_item_ui.c $(CORE_SRCS)
-build/party_item_test: $(PARTY_ITEM_SRCS)
-	@mkdir -p build
+# (party_move_edit_plant.sh builds the test with a changed copy of party_screen.c through PARTY_SCREEN_C and PARTY_ITEM_OUT)
+PARTY_SCREEN_C ?= ../source/party_screen.c
+PARTY_ITEM_OUT ?= build/party_item_test
+PARTY_ITEM_SRCS := party_item_test.c party_fake.c ../menus/item_ui.c $(PARTY_SCREEN_C) ../source/summary_starter.c ../source/starter_colors.c ../menus/party.c ../menus/menus_names.c ../menus/move_names.c ../menus/menus_data.c ../gen/gm_item_ui.c $(CORE_SRCS)
+$(PARTY_ITEM_OUT): $(PARTY_ITEM_SRCS)
+	@mkdir -p $(dir $@)
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined $(PARTY_ITEM_SRCS) -lm -o $@
-party_item_test: build/party_item_test
+party_item_test: $(PARTY_ITEM_OUT)
 .PHONY: party_item_test
 
 # Actual battle-view draw paths with captured GPU calls; discard unrelated UI.

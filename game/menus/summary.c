@@ -113,6 +113,14 @@ static struct {
   float move_desc_y, move_desc_t0;
   char power[8], accuracy[8];
   int category;
+  /* the overlay of the Moves page: the option menu (Swap Move, Forget Move, Cancel) or the Yes / No box of Forget Move, both at upstream's
+   * OPTION_SELECT / CONFIRM place (bottom right, 48 px up); `block` is the CONFIRM's inputDelay still to run (A and B refused meanwhile) */
+  struct {
+    int kind; /* 0 none, 1 options, 2 confirm */
+    int n, cursor;
+    char label[3][64];
+    float block;
+  } ov;
 } S;
 
 /* ------------------------------------------------------------ data helpers */
@@ -668,6 +676,123 @@ static void hide_move_select(void) {
   hide_move_effect(false);
 }
 
+/* ------------------------------------------------------------ the Moves page's option menu and Forget Move box */
+
+enum { OV_NONE, OV_OPTIONS, OV_CONFIRM };
+enum { OPT_SWAP, OPT_FORGET, OPT_CANCEL };
+
+static void ov_add(const char* label) {
+  snprintf(S.ov.label[S.ov.n], sizeof S.ov.label[0], "%s", label);
+  S.ov.n++;
+}
+
+/* A on a move (SummaryUiHandler, the branch for selectedMoveIndex -1): with one move there is nothing to swap or forget (an error); else the menu */
+static bool open_move_menu(void) {
+  if (S.mon.nmoves <= 1) return false;
+  memset(&S.ov, 0, sizeof S.ov);
+  S.ov.kind = OV_OPTIONS;
+  ov_add(mui_t("pokemonSummary:swapMove"));
+  if (S.a.in_reward_phase) ov_add(mui_t("pokemonSummary:deleteMove"));
+  ov_add(mui_t("pokemonSummary:cancel"));
+  return true;
+}
+
+static void ov_close(void) { memset(&S.ov, 0, sizeof S.ov); }
+
+/* the option the cursor is on: Swap, Forget or Cancel (the menu's last row is always Cancel, Forget is there only in the reward phase) */
+static int ov_option(void) { return S.ov.cursor == S.ov.n - 1 ? OPT_CANCEL : S.ov.cursor == 0 ? OPT_SWAP : OPT_FORGET; }
+
+/* the yes handler: the move at the cursor goes, the later ones move up, the last row is blank (summary keeps the Pokemon's data apart from the party's) */
+static void forget_move(void) {
+  const int at = S.move_cursor; /* the menu is only offered on a move, with another one left, in the reward phase */
+  for (int i = at; i + 1 < S.mon.nmoves; i++) S.mon.moves[i] = S.mon.moves[i + 1];
+  S.mon.nmoves--;
+  if (S.ev.on_move_forget) S.ev.on_move_forget(S.ev.ctx, S.index, at);
+  set_cursor(S.move_cursor); /* mine: the description box shows the move the cursor is on now (upstream leaves the forgotten move's text up) */
+}
+
+/* A (or a tap) on the overlay's row */
+static void ov_pick(void) {
+  if (S.ov.kind == OV_OPTIONS) {
+    const int o = ov_option();
+    ov_close();
+    if (o == OPT_SWAP) {
+      S.selected_move = S.move_cursor;
+      set_cursor(S.move_cursor);
+    } else if (o == OPT_FORGET) {
+      S.ov.kind = OV_CONFIRM; /* the box has no message: Yes, No, and the first second refuses A and B (inputDelay 1000) */
+      S.ov.n = 2;
+      snprintf(S.ov.label[0], sizeof S.ov.label[0], "%s", mui_t("menu:yes"));
+      snprintf(S.ov.label[1], sizeof S.ov.label[1], "%s", mui_t("menu:no"));
+      S.ov.block = 1000;
+    }
+  } else {
+    const bool yes = S.ov.cursor == 0;
+    ov_close();
+    if (yes) forget_move();
+  }
+}
+
+static bool ov_input(mui_button b) {
+  switch (b) {
+    case MB_UP:
+    case MB_DOWN:
+      S.ov.cursor = b == MB_UP ? (S.ov.cursor ? S.ov.cursor - 1 : S.ov.n - 1) : (S.ov.cursor < S.ov.n - 1 ? S.ov.cursor + 1 : 0);
+      mui_sfx("ui/select");
+      return true;
+    case MB_ACTION:
+    case MB_CANCEL:
+      if (S.ov.block > 0) {
+        mui_sfx("ui/error");
+        return false;
+      }
+      if (b == MB_CANCEL) S.ov.cursor = S.ov.n - 1; /* the last option: Cancel, No */
+      mui_sfx("ui/select");
+      ov_pick();
+      return true;
+    default: return false;
+  }
+}
+
+/* window: bottom right corner at (319, 180 - 48), height (n + 1) * 16 - 2, width = the widest label + 23 (base-option-select-ui-handler.ts) */
+static void ov_geometry(float* left, float* top, float* w, float* h) {
+  int widest = 0;
+  for (int i = 0; i < S.ov.n; i++) {
+    const int tw = mui_text_width(TS_WINDOW, S.ov.label[i]);
+    if (tw > widest) widest = tw;
+  }
+  *w = widest + 23;
+  *h = (S.ov.n + 1) * 16 - 2;
+  *left = (MUI_W - 1) - *w;
+  *top = (MUI_H - 48) - *h;
+}
+
+static void ov_draw(void) {
+  if (!S.ov.kind) return;
+  float left, top, w, h;
+  ov_geometry(&left, &top, &w, &h);
+  mui_window(left, top, w, h);
+  const bool dim = S.ov.block > 0; /* the delay's text is half see-through, the cursor four fifths */
+  const rr_color c = mui_style_color(TS_WINDOW, false), sh = mui_style_color(TS_WINDOW, true);
+  for (int i = 0; i < S.ov.n; i++) {
+    if (dim)
+      mui_text_c(TS_WINDOW, left + 15, top + 7 + 16 * i, S.ov.label[i], (c & 0xffffff00u) | 0x80u, (sh & 0xffffff00u) | 0x80u);
+    else
+      mui_text(TS_WINDOW, left + 15, top + 7 + 16 * i, S.ov.label[i]);
+  }
+  mui_image("ui/cursor", NULL, left + 10, top + 15 + S.ov.cursor * 16, 0.5f, 0.5f);
+}
+
+static bool ov_touch(float x, float y) {
+  float left, top, w, h;
+  ov_geometry(&left, &top, &w, &h);
+  if (x < left || x >= left + w || y < top + 7 || y >= top + 7 + S.ov.n * 16) {
+    return ov_input(MB_CANCEL); /* a tap outside is B */
+  }
+  S.ov.cursor = (int)((y - top - 7) / 16);
+  return ov_input(MB_ACTION);
+}
+
 /* ------------------------------------------------------------ open / close */
 
 /* show(): `instant` is upstream's !fromSummary (the status box appears at
@@ -731,6 +856,7 @@ bool summary_active(void) { return S.active; }
 
 bool summary_input(mui_button b) {
   if (!S.active || S.transitioning) return false;
+  if (S.ov.kind) return ov_input(b); /* the menu or the box on the Moves page has the buttons */
   bool success = false, error = false;
   bool learn = S.a.mode == SUMMARY_LEARN_MOVE;
 
@@ -742,8 +868,10 @@ bool summary_input(mui_button b) {
           if (S.ev.on_move_select) S.ev.on_move_select(S.ev.ctx, S.move_cursor);
           return true;
         } else if (S.selected_move == -1) {
-          S.selected_move = S.move_cursor;
-          set_cursor(S.move_cursor);
+          if (!open_move_menu()) {
+            mui_sfx("ui/error");
+            return true;
+          }
         } else {
           if (S.selected_move != S.move_cursor) {
             menu_move t = S.mon.moves[S.selected_move];
@@ -854,6 +982,7 @@ bool summary_input(mui_button b) {
 }
 
 bool summary_touch(float x, float y) {
+  if (S.active && !S.transitioning && S.ov.kind) return ov_touch(x, y);
   if (!S.active || S.transitioning || S.move_select || S.cursor != SUMMARY_STATS) return false;
   const menu_mon* m = &S.mon;
   const float py = MUI_H - frame_h(page_key(SUMMARY_STATS)), px = PAGE_X;
@@ -885,6 +1014,7 @@ void summary_update(float dt_ms) {
   tween_step(&g_effect_x, dt_ms);
   if (!S.active) return;
   S.now += dt_ms;
+  if (S.ov.block > 0) S.ov.block = S.ov.block > dt_ms ? S.ov.block - dt_ms : 0;
   if (S.transitioning) {
     tween_step(&S.trans_x, dt_ms);
     if (S.trans_x.t < 0) transition_done();
@@ -1028,5 +1158,6 @@ void summary_draw(void) {
 
   if (S.page_visible) draw_page(S.main_page, PAGE_X, true);
   if (S.transitioning) draw_page(S.trans_page, PAGE_X + tween_value(&S.trans_x), false);
+  ov_draw();
   mui_clip_off();
 }

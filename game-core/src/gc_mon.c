@@ -92,6 +92,39 @@ bool gc_run_set_nickname(gc_run *run, int idx, const char *text)
     return true;
 }
 
+/* the Summary's move page at reward time (SummaryUiHandler: swapping two moves swaps `pokemon.moveset` entries, Forget Move splices one out) */
+bool gc_run_swap_moves(gc_run *run, int idx, int a, int b)
+{
+    if (!run || idx < 0 || idx >= 6 || idx >= run->n_party) return false;
+    pr_pokemon *p = &run->party[idx].b;
+    if (a < 0 || b < 0 || a >= p->n_moves || b >= p->n_moves || a == b) return false;
+    const uint16_t mv = p->moves[a]; p->moves[a] = p->moves[b]; p->moves[b] = mv;
+    const uint8_t used = p->pp_used[a]; p->pp_used[a] = p->pp_used[b]; p->pp_used[b] = used;
+    const int8_t up = p->pp_up[a]; p->pp_up[a] = p->pp_up[b]; p->pp_up[b] = up;
+    const int16_t mx = p->max_pp_override[a]; p->max_pp_override[a] = p->max_pp_override[b]; p->max_pp_override[b] = mx;
+    return true;
+}
+
+bool gc_run_forget_move(gc_run *run, int idx, int move)
+{
+    if (!run || idx < 0 || idx >= 6 || idx >= run->n_party) return false;
+    pr_pokemon *p = &run->party[idx].b;
+    if (p->n_moves <= 1 || move < 0 || move >= p->n_moves) return false; /* the Summary refuses it with one move left */
+    for (int i = move; i + 1 < p->n_moves; i++) {
+        p->moves[i] = p->moves[i + 1];
+        p->pp_used[i] = p->pp_used[i + 1];
+        p->pp_up[i] = p->pp_up[i + 1];
+        p->max_pp_override[i] = p->max_pp_override[i + 1];
+    }
+    const int last = p->n_moves - 1;
+    p->moves[last] = 0;
+    p->pp_used[last] = 0;
+    p->pp_up[last] = 0;
+    p->max_pp_override[last] = -1;
+    p->n_moves--;
+    return true;
+}
+
 void gc_mon_new_player(gc_run *run, gc_mon *m, const gc_starter *s, int level)
 {
     gc_mon_new_player_id(run, m, s, level, (uint32_t)floor(pr_rng_real_in_range(&run->run.rng, 0, 4294967296.0)));

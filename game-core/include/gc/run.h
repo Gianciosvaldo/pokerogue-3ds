@@ -543,6 +543,12 @@ bool gc_nickname_valid(const char *text);
  * shows (the names read the nickname). It reaches the next save through the nickname section of gc_run_save. */
 bool gc_run_set_nickname(gc_run *run, int idx, const char *text);
 
+/* The Summary screen's move page between waves (upstream SummaryUiHandler): gc_run_swap_moves swaps two moves of party[idx] (storage index) with their PP,
+ * PP ups and PP caps; gc_run_forget_move removes one (SelectModifierPhase only; the later moves move up, the last slot is emptied, n_moves shrinks) and
+ * refuses the last move. False, and nothing changed, for a bad slot or move. Not events: the app redraws what it shows. The moveset is saved with the run. */
+bool gc_run_swap_moves(gc_run *run, int idx, int a, int b);
+bool gc_run_forget_move(gc_run *run, int idx, int move);
+
 /* The next event to show, oldest first; false when there are none left. */
 bool gc_run_next_event(gc_run *run, gc_event *out);
 

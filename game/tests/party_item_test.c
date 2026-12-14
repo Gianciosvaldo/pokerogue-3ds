@@ -34,7 +34,8 @@ static bv_mon view_mon[4];
 bv_mon* bv_mon_of(int battler) { return &view_mon[battler]; }
 static menu_mon summary_mon;static int summary_calls;
 static menu_mon summary_all[PR_MAX_PARTY];static int summary_n;   /* the whole party the Summary was given: it pages through all of it */
-void summary_open(const summary_args* a, const summary_events* e) { (void)e;summary_mon=a->party[a->index];summary_calls++;summary_n=a->n;for(int i=0;i<a->n&&i<PR_MAX_PARTY;i++)summary_all[i]=a->party[i]; }
+static summary_args summary_a;static summary_events summary_e;   /* what the last Summary was opened with: the test plays its events */
+void summary_open(const summary_args* a, const summary_events* e) { summary_a=*a;summary_e=*e;summary_mon=a->party[a->index];summary_calls++;summary_n=a->n;for(int i=0;i<a->n&&i<PR_MAX_PARTY;i++)summary_all[i]=a->party[i]; }
 void summary_close(void) {}
 bool summary_active(void) { return false; }
 bool summary_input(mui_button b) { (void)b; return false; }
@@ -616,6 +617,79 @@ static void hardcore_cases(void) {
   memset(&run, 0, sizeof run);
 }
 
+
+/* the Summary's moves page between waves (Swap Move, Forget Move): the screen's events change the run's Pokemon and the party the Summary pages through */
+static void move_edit_cases(void) {
+  memset(&run, 0, sizeof run);
+  run.n_party = 3;
+  for (int i = 0; i < 3; i++) {
+    pr_pokemon* p = &run.party[i].b;
+    p->id = 700 + i;
+    p->species = SPECIES_ID_CHARIZARD;
+    p->level = 30;
+    p->hp = p->stats[0] = 100;
+    p->n_moves = 4;
+    for (int j = 0; j < 4; j++) {
+      p->moves[j] = (uint16_t)(MOVE_ID_TACKLE + j + 10 * i);
+      p->pp_used[j] = (uint8_t)(j + 1);
+      p->max_pp_override[j] = -1;
+    }
+  }
+  run.party_order[0] = 2; run.party_order[1] = 0; run.party_order[2] = 1;   /* the screen's second slot is party[0] */
+  ps_set_run(&run);
+
+  /* a reward-phase screen: the Summary is told to offer Forget Move */
+  open_item(PARTY_MODIFIER, 0);
+  input(BTN_DOWN); input(BTN_ACTION); input(BTN_DOWN); input(BTN_ACTION);   /* the second slot, Summary */
+  assert(summary_a.in_reward_phase && summary_a.index == 1 && summary_a.party[1].nmoves == 4 && summary_e.on_move_forget && summary_e.on_move_swap);
+  summary_e.on_move_swap(summary_e.ctx, 1, 0, 3);
+  assert(run.party[0].b.moves[0] == MOVE_ID_TACKLE + 3 && run.party[0].b.moves[3] == MOVE_ID_TACKLE);
+  assert(run.party[0].b.pp_used[0] == 4 && run.party[0].b.pp_used[3] == 1);
+  assert(run.party[2].b.moves[0] == MOVE_ID_TACKLE + 20 && run.party[1].b.moves[0] == MOVE_ID_TACKLE + 10);   /* the others stay */
+  assert(summary_a.party[1].moves[0].id == MOVE_ID_TACKLE + 3 && summary_a.party[1].moves[3].id == MOVE_ID_TACKLE);   /* the Summary's own list follows */
+  summary_e.on_move_forget(summary_e.ctx, 1, 1);
+  assert(run.party[0].b.n_moves == 3 && run.party[0].b.moves[0] == MOVE_ID_TACKLE + 3 && run.party[0].b.moves[1] == MOVE_ID_TACKLE + 2
+         && run.party[0].b.moves[2] == MOVE_ID_TACKLE && run.party[0].b.moves[3] == 0);
+  assert(summary_a.party[1].nmoves == 3 && summary_a.party[1].moves[1].id == MOVE_ID_TACKLE + 2 && summary_a.party[1].moves[2].id == MOVE_ID_TACKLE);
+  assert(run.party[2].b.n_moves == 4 && run.party[1].b.n_moves == 4);
+  summary_e.on_close(summary_e.ctx);   /* back to the party screen: it lists the new moveset too */
+  assert(party_active());
+  ps_close();
+
+  /* a bad call changes nothing: a slot past the party */
+  open_item(PARTY_MODIFIER, 0);
+  input(BTN_ACTION); input(BTN_ACTION);   /* the first slot is party[2]'s */
+  summary_e.on_move_forget(summary_e.ctx, 5, 0);
+  summary_e.on_move_swap(summary_e.ctx, 5, 0, 1);
+  assert(run.party[2].b.n_moves == 4 && run.party[2].b.moves[0] == MOVE_ID_TACKLE + 20);
+  ps_close();
+
+  /* the battle's switch screen never offers it and never changes a moveset (a Pokemon in a battle has choices queued by position) */
+  run.bt.n_party[0] = 3;
+  for (int i = 0; i < 3; i++) run.bt.party[0][i] = &run.party[i].b;
+  ps_open(&run.bt, PS_SWITCH, on_pick, NULL);
+  input(BTN_ACTION); input(BTN_ACTION);   /* Summary */
+  assert(!summary_a.in_reward_phase);
+  static pr_pokemon snap[3];
+  for (int i = 0; i < 3; i++) snap[i] = run.party[i].b;
+  for (int slot = 0; slot < 3; slot++) {
+    summary_e.on_move_swap(summary_e.ctx, slot, 0, 1);
+    summary_e.on_move_forget(summary_e.ctx, slot, 0);
+  }
+  for (int i = 0; i < 3; i++) assert(!memcmp(&snap[i], &run.party[i].b, sizeof snap[i]));
+  ps_close();
+
+  /* Check Team outside the reward phase (the wave's command screen) is not one either, and inside it is */
+  for (int reward = 0; reward < 2; reward++) {
+    run.screen.kind = reward ? GC_SCREEN_REWARD : GC_SCREEN_COMMAND;
+    const int before = summary_calls;
+    ps_open_check(&run, 0, form_pick, NULL, check_done, NULL);
+    input(BTN_ACTION); input(BTN_ACTION);   /* options, Summary (the first row) */
+    assert(summary_calls == before + 1 && summary_a.in_reward_phase == (reward == 1));
+    ps_close();
+  }
+}
+
 int main(void) {
   run.n_party = 3;
   for (int i = 0; i < 3; i++) {
@@ -704,6 +778,7 @@ int main(void) {
   assert(picked == 6 && calls == 7 && depth == 1);
   check_team_cases();
   order_cases();
+  move_edit_cases();
   remember_reward_cases();
   fusion_cases();
   rename_cases();
