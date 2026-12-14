@@ -104,22 +104,30 @@ static bool activate_on_gain(const pr_attr *a)
 _Static_assert(offsetof(pr_attr_PostSummonTransformAbAttr, activateOnGain) == offsetof(pr_attr_DownloadAbAttr, activateOnGain),
                "PostSummon attr layout");
 
-/* Pokemon.setTempAbility(ability) (passive = false): the ability's lose effects, summonData.ability,
- * then the new ability's PostSummon attrs that activate on gain */
-void pr_set_temp_ability(pr_battle *bt, pr_pokemon *p, uint16_t ability)
+/* Pokemon.setTempAbility(ability, passive): the lose effects of the ability (or the passive), summonData.ability (or
+ * summonData.passiveAbility), then the new one's PostSummon attrs that activate on gain */
+void pr_set_temp_ability_as(pr_battle *bt, pr_pokemon *p, uint16_t ability, bool passive)
 {
-    pr_ab_params lose = {.pokemon = p, .move = -1, .only = 1};
+    pr_ab_params lose = {.pokemon = p, .move = -1, .only = passive ? 2 : 1};
     pr_apply_ab_attrs(bt, PR_AC_PreLeaveFieldAbAttr, &lose);            /* applyOnLoseAbAttrs (no ability has an
                                                                          * IllusionBreakAbAttr in the dump) */
-    p->ability_override = ability;
-    /* getAbility ignores a zero summonData.ability in the pin. An ordinary
-     * actor therefore gains the permanent ability's effects again. */
-    p->ability = ability ? ability : p->base_ability;
-    pr_refresh_ability(p);
-    if (!ability && p->transformed && !p->ability_lookup_known) pr_note_unported(bt, PR_FEAT_FORM_CHANGE);
-    pr_ab_params gain = {.pokemon = p, .move = -1, .only = 1, .on_gain = true};
+    if (passive) {
+        /* getPassiveAbility reads summonData.passiveAbility only when it is truthy: NONE leaves the natural passive */
+        p->passive_override = ability;
+        p->passive = pr_get_passive_ability(p);                          /* a NONE override reads as undefined: the natural passive */
+    } else {
+        p->ability_override = ability;
+        /* getAbility ignores a zero summonData.ability in the pin. An ordinary
+         * actor therefore gains the permanent ability's effects again. */
+        p->ability = ability ? ability : p->base_ability;
+        pr_refresh_ability(p);
+        if (!ability && p->transformed && !p->ability_lookup_known) pr_note_unported(bt, PR_FEAT_FORM_CHANGE);
+    }
+    pr_ab_params gain = {.pokemon = p, .move = -1, .only = passive ? 2 : 1, .on_gain = true};
     pr_apply_ab_attrs(bt, PR_AC_PostSummonAbAttr, &gain);               /* applyOnGainAbAttrs */
 }
+
+void pr_set_temp_ability(pr_battle *bt, pr_pokemon *p, uint16_t ability) { pr_set_temp_ability_as(bt, p, ability, false); }
 
 /* applyAbAttrs("PostDamageAbAttr", {pokemon, damage, source}) */
 void pr_post_damage_ab(pr_battle *bt, pr_pokemon *p, double damage, pr_pokemon *source)
@@ -364,6 +372,7 @@ typedef struct {
      * Color Change's type, Trace's target */
     int msg_type;
     const pr_pokemon *msg_target;
+    uint16_t trace_ability;     /* Trace's targetAbilityId: the target's ability, or its passive when Trace is the passive and the target has one */
 } ab_ctx;
 /* findModifiers(PokemonHeldItemModifier held by p): the item stealers stop at a non-empty list */
 static bool has_held_items(const pr_battle *bt, const pr_pokemon *p)
@@ -1245,8 +1254,11 @@ static int apply_one(pr_battle *bt, const pr_attr *a, pr_ab_params *pp, ab_ctx *
             pick = pr_rng_seed_int(&bt->rng, n, 0);
         }
         c->msg_target = tg[pick];                                       /* this.target */
-        GATE(true);
-        if (!pp->simulated) pr_set_temp_ability(bt, (pr_pokemon *)p, tg[pick]->ability);   /* revealAbility: UI */
+        c->trace_ability = c->passive && pr_has_passive(bt, tg[pick]) ? pr_get_passive_ability(tg[pick]) : tg[pick]->ability;
+        /* Not upstream: copying NONE (it leaves summonData unchanged) or Trace itself (a passive Trace of the target) gains Trace's own
+         * PostSummon attr again, which copies again: upstream recurses without end there, this stops it */
+        GATE(c->trace_ability != 0 && c->trace_ability != ABILITY_ID_TRACE);
+        if (!pp->simulated) pr_set_temp_ability_as(bt, (pr_pokemon *)p, c->trace_ability, c->passive);   /* revealAbility: UI */
         return 1;
     }
     case PR_AC_PostDamageForceSwitchAbAttr: {                           /* Wimp Out, Emergency Exit */
@@ -2153,7 +2165,7 @@ static bool trigger_message(pr_battle *bt, const pr_attr *a, const pr_ab_params 
     case PR_AC_PostSummonCopyAbilityAbAttr:                             /* Trace: this.target */
         *out = pr_msg3("abilityTriggers:trace", pr_arg_pokemon(bt, "pokemonName", p),
                        pr_arg_pokemon(bt, "targetName", c->msg_target),
-                       pr_arg_ability("abilityName", c->msg_target ? c->msg_target->ability : 0));
+                       pr_arg_ability("abilityName", c->msg_target ? c->trace_ability : 0));
         return true;
     case PR_AC_PostSummonCopyAllyStatsAbAttr:                           /* Costar: this.ally = getAlly() */
         *out = pr_msg2("abilityTriggers:costar", pr_arg_pokemon(bt, "pokemonName", p),

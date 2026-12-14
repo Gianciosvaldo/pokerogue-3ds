@@ -314,6 +314,7 @@ typedef struct pr_pokemon {
     uint8_t temporary_fusion_form;
     int32_t ability_override;  /* summonData.ability (-1 = undefined); ability follows it while set */
     uint16_t passive;          /* hasPassive() ? getPassiveAbility() : 0 (NONE); pr_update_passive sets it */
+    uint16_t passive_override; /* summonData.passiveAbility (0 = undefined): Trace as a passive; getPassiveAbility reads it first; the summon data reset clears it */
     bool passive_flag;         /* Pokemon.passive (the passive is unlocked and enabled) */
     int16_t custom_passive;    /* customPokemonData.passive, -1 = none; PR_CUSTOM_PASSIVE_MADE_IN_HEAVEN, PR_CUSTOM_PASSIVE_THE_WORLD, PR_CUSTOM_PASSIVE_PERFECT_BEING (custom content) */
     int8_t added_type;         /* summonData.addedType (Forest's Curse, Trick-or-Treat); 0 = none (null) */
