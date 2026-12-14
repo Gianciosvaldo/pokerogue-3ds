@@ -232,6 +232,9 @@ typedef struct {
   /* DEFAULT, Stats page: the held item the cursor is on has its description open (name with stack, effect text), or NULL, NULL: it
    * closed. The caller shows it where it has room (the message window on the other screen). Optional. */
   void (*on_item_info)(void* ctx, const char* name, const char* desc);
+  /* DEFAULT, Moves page, only with summary_args.in_reward_phase: the player chose Forget Move on move `idx` of party member `slot` and said yes. The
+   * screen already shows the later moves one row up and a blank last row; the caller removes the move from its own moveset. Optional. */
+  void (*on_move_forget)(void* ctx, int slot, int idx);
 } summary_events;
 
 typedef struct {
@@ -245,6 +248,7 @@ typedef struct {
   const char* trainer_name;    /* OT (loggedInUser.username; NULL = "Unknown") */
   const char* trainer_id;      /* gameData.trainerId as text */
   bool player_female;          /* OT colour */
+  bool in_reward_phase;        /* the current phase is SelectModifierPhase: A on a move offers Forget Move too (a Pokemon with one move left refuses it) */
 } summary_args;
 
 void summary_open(const summary_args* args, const summary_events* ev);

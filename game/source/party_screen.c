@@ -245,13 +245,40 @@ static void on_select(void* ctx, int slot, int option) {
   if (S.on_pick) S.on_pick(slot, option, S.arg);
 }
 
+
+/* the screen the Summary was opened from is a reward-phase one (SelectModifierPhase is the current phase): Forget Move is offered there */
+static bool g_reward_screen;
+
+/* The Summary's moves page changes the Pokemon's moveset, as upstream's does (`pokemon.moveset`): between waves, in the run (the next
+ * save keeps it) and in the party list the next page of the Summary starts from. The battle's own switch screen leaves the moveset alone:
+ * a Pokemon in a battle has move choices queued by position, and a transformed one plays another set. */
+static pr_pokemon* edit_target(int slot, int* storage) {
+  if (S.bt || !g_run_mut || slot < 0 || slot >= S.n || slot >= PR_MAX_PARTY) return NULL;
+  *storage = storage_at(slot);
+  return *storage >= 0 && *storage < g_run_mut->n_party ? &g_run_mut->party[*storage].b : NULL;
+}
+
 static void sum_close(void* ctx) {
   (void)ctx;
   party_resume();
 }
+
 static void sum_swap(void* ctx, int slot, int a, int b) {
-  /* the moveset order is battle-core's; the summary shows the swap until it closes */
-  (void)ctx, (void)slot, (void)a, (void)b;
+  (void)ctx;
+  int storage = 0;
+  if (!edit_target(slot, &storage) || !gc_run_swap_moves(g_run_mut, storage, a, b)) return;
+  const menu_move t = S.party[slot].moves[a];
+  S.party[slot].moves[a] = S.party[slot].moves[b];
+  S.party[slot].moves[b] = t;
+}
+
+static void sum_forget(void* ctx, int slot, int idx) {
+  (void)ctx;
+  int storage = 0;
+  if (!edit_target(slot, &storage) || !gc_run_forget_move(g_run_mut, storage, idx)) return;
+  menu_mon* m = &S.party[slot];
+  for (int i = idx; i + 1 < m->nmoves; i++) m->moves[i] = m->moves[i + 1];
+  m->nmoves--;
 }
 
 /* the held item's description goes to the battle screen's message window, empty under the summary */
@@ -271,9 +298,10 @@ static void on_summary(void* ctx, int slot) {
   a.index = slot;
   a.from_party = true;
   a.new_move_type = -1;
+  a.in_reward_phase = g_reward_screen;
   a.trainer_id = g_run ? g_trainer_id : NULL;
   summary_fill_starters(S.party, S.n, g_run ? g_run->sys : NULL);   /* the candy row */
-  static const summary_events ev = {sum_close, sum_swap, NULL, NULL, sum_item_info};
+  static const summary_events ev = {sum_close, sum_swap, NULL, NULL, sum_item_info, sum_forget};
   summary_open(&a, &ev);
 }
 
@@ -389,6 +417,7 @@ void ps_open(const pr_battle* bt, ps_mode pmode, void (*on_pick)(int, int, void*
   static party_events ev;
   ev = (party_events){on_select, NULL, NULL, NULL, NULL, on_summary, NULL};
   ev.on_rename = on_rename;
+  g_reward_screen = a.in_reward_phase;
   party_open(&a, S.party, S.n, &ev);
   S.open = true;
   ui_push(&g_screen);
@@ -499,6 +528,7 @@ static void open_item(const void* gc_run_ptr, int pmode, bool target_move, int t
   static party_events ev;
   ev = (party_events){on_item_select, NULL, NULL, NULL, NULL, on_summary, NULL};
   ev.on_rename = on_rename;
+  g_reward_screen = a.in_reward_phase;
   party_open(&a, S.party, S.n, &ev);
   S.open = true;
   ui_push(&g_screen);
@@ -597,6 +627,7 @@ void ps_open_fusion(const void* gc_run_ptr, void (*on_pick)(int keep, int donor,
   static party_events ev;
   ev = (party_events){on_fuse_select, NULL, NULL, NULL, NULL, on_summary, NULL};
   ev.on_rename = on_rename;
+  g_reward_screen = a.in_reward_phase;
   party_open(&a, S.party, S.n, &ev);
   S.open = true;
   ui_push(&g_screen);
@@ -658,6 +689,7 @@ void ps_open_transfer(const void* gc_run_ptr, void (*on_move)(int item_src, int 
   static party_events ev;
   ev = (party_events){on_transfer_select, on_transfer_pick, on_discard_pick, NULL, NULL, on_summary, NULL};
   ev.on_rename = on_rename;
+  g_reward_screen = a.in_reward_phase;
   party_open(&a, S.party, S.n, &ev);
   S.open = true;
   ui_push(&g_screen);
@@ -726,7 +758,7 @@ void ps_open_check(const void* gc_run_ptr, int cursor, void (*on_form)(int,int,v
   a.preserve_roster=true;a.allow_unsplice=Un.cb!=NULL;
   party_events ev={0};ev.on_select=check_select;ev.on_pause_evolution=check_pause;
   ev.on_summary=on_summary;ev.on_form_item=check_form;ev.on_rename=on_rename;
-  party_open(&a,S.party,S.n,&ev);S.open=true;ui_push(&g_screen);
+  g_reward_screen=a.in_reward_phase;party_open(&a,S.party,S.n,&ev);S.open=true;ui_push(&g_screen);
 }
 
 /* ---- the learn-move dialog ---- */
