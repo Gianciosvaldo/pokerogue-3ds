@@ -9,7 +9,7 @@ HERE=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 UP=$(CDPATH= cd -- "$UP" && pwd)
 NODE=${NODE:-node}
 case "$("$NODE" --version)" in v22.*) ;; *) echo 'Node22 required' >&2; exit 2;; esac
-[ "$(git -C "$UP" rev-parse HEAD)" = 8555c08c823b856cbec4eb99ca84ea52a955836d ] || exit 2
+[ "$(git -C "$UP" rev-parse HEAD)" = 0b777a9e77d04336b36f0f2bde66665ff8514024 ] || exit 2
 [ "$(sha256sum "$UP/assets/images/pokemon/variant/_masterlist.json" | cut -d' ' -f1)" = 736811990c486a9e0d2c7aad6ba98726da94eec231cb6a1f9d391d2290d75360 ] || exit 2
 BUILD=${BUILD:-$HERE/build}
 mkdir -p "$BUILD" "$UP/test/tests/zz-dump"

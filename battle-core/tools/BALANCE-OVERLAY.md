@@ -22,7 +22,9 @@ Then the usual producers and `redump.sh` scripts run against it. `tools/reproduc
 
 - `tests/mystery-weird.producer.test.ts`: `GC_W=42 GC_WD_N=120 GC_MYS_SEED=777`
 - `tests/fusion.producer.test.ts`: `GC_FUSION_N=600 GC_FUSION_SEED=777`
-- `game/tests/pokedex-list.producer.test.ts`: `GC_PX_FILTERS=30` (and the new variant masterlist)
+- `game/tests/pokedex-list.producer.test.ts`: `GC_PX_FILTERS=30` (and the new variant masterlist). Since the egg-pity PR its fixture is made
+  with a second overlay on top of the first, `egg-price-overlay-1.12.3.0.patch` (`git apply`; `getSameSpeciesEggCandyCounts` returns upstream
+  1.12.3.0's flat price by point cost, which the Pokedex "Egg" filter reads). The code at 0b777a9 cannot make this fixture: its Pokedex UI differs.
 - wild/boss retained producers take a filtered `wild-movesets.legacy-inputs` (wild: kind 1 or not legacy and not boss, 1025 rows;
   boss: kind 0, not legacy, boss, 750 rows)
 - the pinned hashes in `build-trainer-constructor-proof.py` and `build-gym-egg-proof.py` cover observations; they were re-pinned

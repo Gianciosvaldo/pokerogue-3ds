@@ -1,4 +1,4 @@
-/* Pinned registry 8555c08; regenerate with species-egg.producer.test.ts. */
+/* Registry of upstream v1.12.3.0 (0b777a9); regenerate with species-egg.producer.test.ts. */
 static const struct {uint16_t species;uint8_t tier;bool variants;} species_egg_info[]={
  {1,0,1},
  {4,0,1},

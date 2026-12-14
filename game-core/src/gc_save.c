@@ -1740,6 +1740,10 @@ static const sfield achv_progress_fields[] = {
 static const sfield starter_nickname_fields[]={SF(gc_starter_nickname,species),SF(gc_starter_nickname,text)};
 
 static const sfield pity_fields[]={SF(gc_system, egg_pity),SF(gc_system, unlock_pity)};
+/* a starter's same-species egg pity (gc_starter_entry.pity): written always, with only the starters that have some, so that a save without the section is
+ * known to be from before it and gets upstream's migration (addPityTracker, 1.12.2.0) */
+typedef struct { uint16_t species; uint8_t pity[2]; } sv_starter_pity;
+static const sfield starter_pity_fields[]={SF(sv_starter_pity,species),SF(sv_starter_pity,pity)};
 static const sfield egg_fields[] = {
     SF(gc_egg, id), SF(gc_egg, hatch_waves), SF(gc_egg, tier), SF(gc_egg, species), SF(gc_egg, source_type), SF(gc_egg, variant_tier), SF(gc_egg, egg_move_index),
     SF(gc_egg, is_shiny), SF(gc_egg, override_hidden_ability), SF(gc_egg, timestamp_ms),
@@ -1871,6 +1875,20 @@ size_t gc_system_save(const gc_system *sys, void *buf, size_t cap)
         }
     }
 
+    {
+        sv_starter_pity pity[GC_STARTER_PITY_SLOTS];
+        int n = 0;
+        for (int k = 0; k < gc_starter_cost_count; k++)
+            if (sys->starter_pity[k][0] || sys->starter_pity[k][1]) {
+                pity[n].species = gc_starter_costs[k].id;
+                memcpy(pity[n].pity, sys->starter_pity[k], sizeof pity[n].pity);
+                n++;
+            }
+        s = section_start(&w, "starter_pity");
+        put_block(&w, starter_pity_fields, NF(starter_pity_fields), pity, sizeof *pity, n);
+        section_end(&w, s);
+    }
+
     if (sys->n_starter_nicknames > 0) {
         const int n = sys->n_starter_nicknames < GC_STARTER_NICKNAMES ? sys->n_starter_nicknames : GC_STARTER_NICKNAMES;
         s = section_start(&w, "starter_nicknames");
@@ -1991,6 +2009,19 @@ bool gc_system_load(gc_system *sys, const void *buf, size_t len, const char **wh
             }
         }
         free(st_buf);
+    }
+
+    r = section(&body, "starter_pity");
+    if (!r.bad) {
+        sv_starter_pity pity[GC_STARTER_PITY_SLOTS];
+        memset(pity, 0, sizeof pity);
+        const int count = get_block(&r, starter_pity_fields, NF(starter_pity_fields), pity, sizeof *pity, GC_STARTER_PITY_SLOTS, &dropped);
+        for (int i = 0; i < count; i++) {
+            uint8_t *slot = gc_system_starter_pity(sys, pity[i].species);
+            if (slot) memcpy(slot, pity[i].pity, sizeof pity[i].pity);
+        }
+    } else {
+        gc_system_migrate_starter_pity(sys);
     }
 
     /* a nickname only names a starter: one that is not text, not a starter's, empty or past the table is dropped (counted), not the profile */

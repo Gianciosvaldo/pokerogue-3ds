@@ -1,0 +1,18 @@
+--- a/src/data/balance/starters.ts
++++ b/src/data/balance/starters.ts
+@@ -103,12 +103,9 @@
+  * @returns the candy cost for the purchasable egg
+  */
+ export function getSameSpeciesEggCandyCounts(starterCost: number, hatchCount: number): number {
+-  const starterCandyCosts = allStarterCandyCosts[starterCost - 1];
+-  let eggCostIndex = 0;
+-  while (hatchCount >= starterCandyCosts.eggCostReductionThresholds[eggCostIndex]) {
+-    eggCostIndex++;
+-  }
+-  return starterCandyCosts.eggCosts[eggCostIndex];
++  // upstream 1.12.3.0 (c3e2ae9f8): one flat price by the starter's point cost, the hatched count no longer discounts it
++  void hatchCount;
++  return [20, 20, 15, 12, 10, 8, 7, 6, 6, 5][starterCost - 1];
+ }
+ 
+ /**
