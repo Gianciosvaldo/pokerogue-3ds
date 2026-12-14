@@ -743,6 +743,22 @@ static void check_fill(const gc_run* run, int cursor, int* initial) {
   }
 }
 
+/* Check Team's Swap (PartyUiHandler.isSwappable, swapPartyMembers): the run's party order changes, and what the party shows follows it (storage_at reads order[]) */
+static bool check_can_swap(void* ctx, int slot) {
+  (void)ctx;
+  return gc_party_swappable(g_run_mut, slot);
+}
+
+static void check_switch(void* ctx, int from, int to)
+{
+  (void)ctx;
+  gc_run_swap_party(g_run_mut, from, to);
+  set_order(g_run_mut);
+  const menu_mon t = S.party[from];
+  S.party[from] = S.party[to];
+  S.party[to] = t;
+}
+
 void ps_open_check(const void* gc_run_ptr, int cursor, void (*on_form)(int,int,void*),
                    void (*on_pause)(int,bool,void*), void (*on_done)(void*), void* arg) {
   const gc_run* run=gc_run_ptr;
@@ -757,7 +773,7 @@ void ps_open_check(const void* gc_run_ptr, int cursor, void (*on_form)(int,int,v
   a.max_level=run->bt.max_exp_level;a.in_reward_phase=run->screen.kind==GC_SCREEN_REWARD;
   a.preserve_roster=true;a.allow_unsplice=Un.cb!=NULL;
   party_events ev={0};ev.on_select=check_select;ev.on_pause_evolution=check_pause;
-  ev.on_summary=on_summary;ev.on_form_item=check_form;ev.on_rename=on_rename;
+  ev.on_summary=on_summary;ev.on_form_item=check_form;ev.on_rename=on_rename;ev.can_swap=check_can_swap;ev.on_switch=check_switch;
   g_reward_screen=a.in_reward_phase;party_open(&a,S.party,S.n,&ev);S.open=true;ui_push(&g_screen);
 }
 

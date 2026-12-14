@@ -135,7 +135,7 @@ typedef enum {
 /* upstream PartyOption */
 enum {
   PO_CANCEL = -1, PO_SEND_OUT, PO_PASS_BATON, PO_REVIVE, PO_APPLY, PO_TEACH, PO_TRANSFER, PO_SUMMARY, PO_POKEDEX,
-  PO_UNPAUSE_EVOLUTION, PO_SPLICE, PO_UNSPLICE, PO_RELEASE, PO_RENAME, PO_SELECT, PO_DISCARD,
+  PO_UNPAUSE_EVOLUTION, PO_SPLICE, PO_UNSPLICE, PO_RELEASE, PO_RENAME, PO_SELECT, PO_DISCARD, PO_SWITCH,
   PO_SCROLL_UP = 1000, PO_SCROLL_DOWN = 1001, PO_FORM_CHANGE_ITEM = 2000, PO_MOVE_1 = 3000, PO_MOVE_2, PO_MOVE_3,
   PO_MOVE_4, PO_ALL = 4000,
 };
@@ -172,6 +172,12 @@ typedef struct party_events {
   /* RENAME picked (upstream's processRenameOption; the option is in every mode's common options, after Summary): the caller shows the text entry
    * and calls party_resume when it closes, after party_refresh when the name changed. NULL = the option is hidden. */
   void (*on_rename)(void* ctx, int slot);
+  /* CHECK, Swap (upstream PartyOption.SWITCH, 1.12.3.0: "swap party order"): the option is shown after Summary when the party has two members (both
+   * hooks are required in CHECK). can_swap says whether the member in `slot` may change places (isSwappable). on_switch(from, to) asks the caller to swap
+   * the two members in the run's party order (only after can_swap said yes for both); the screen then swaps its own two entries and the selection ends
+   * with the cursor on `to`. */
+  bool (*can_swap)(void* ctx, int slot);
+  void (*on_switch)(void* ctx, int from, int to);
 } party_events;
 
 typedef struct {

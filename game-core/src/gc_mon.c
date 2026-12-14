@@ -125,6 +125,43 @@ bool gc_run_forget_move(gc_run *run, int idx, int move)
     return true;
 }
 
+/* PartyUiHandler.isSwappable: a member that is not on the field can always change places; one that is must be able to leave it (Pokemon.canSwitch: not
+ * trapped, not commanded; the port's rule is battle-core's own switch check, the Frenzy lock is not looked at: it ends with the battle) */
+bool gc_party_swappable(gc_run *run, int slot)
+{
+    if (!run || slot < 0 || slot >= run->n_party || slot >= 6) return false;
+    pr_pokemon *p = &run->party[run->party_order[slot]].b;
+    return !p->on_field || pr_can_switch(&run->bt, p, false, NULL);
+}
+
+/* PartyUiHandler.swapPartyMembers on the party screen's Check Team (between waves): two members change places in the party order. Upstream's
+ * PartyReorderSwitchPhase then fixes the field at the next wave's start (recalls what left, slides what stayed, sends out what is missing); here every
+ * Pokemon on the field goes back into its ball at once (a recall event each) when either of the two was on it, and the next wave's setup sends the
+ * first of the new order out as it does after any lead change. Swapping two members who are both in the back changes nothing else. */
+bool gc_run_swap_party(gc_run *run, int a, int b)
+{
+    if (!run || a == b || !gc_party_swappable(run, a) || !gc_party_swappable(run, b)) return false;
+    pr_battle *bt = &run->bt;
+    const bool field_changes = run->party[run->party_order[a]].b.on_field || run->party[run->party_order[b]].b.on_field;
+    if (field_changes) {
+        for (int k = 0; k < run->n_party; k++) {
+            pr_pokemon *p = &run->party[run->party_order[k]].b;
+            if (!p->on_field) continue;
+            gc_event *ev = gc_ev_new(run, GC_EV_RECALL);
+            if (ev) { ev->a = 0; ev->b = run->party_order[k]; ev->c = bt->field[1] == p ? 1 : 0; }
+            p->on_field = false;
+        }
+        for (int f = 0; f < 4; f++)
+            if (bt->field[f] && bt->field[f]->is_player) bt->field[f] = NULL;
+    }
+    const int8_t t = run->party_order[a];
+    run->party_order[a] = run->party_order[b];
+    run->party_order[b] = t;
+    if (bt->n_party[0] == run->n_party)
+        for (int k = 0; k < run->n_party; k++) bt->party[0][k] = &run->party[run->party_order[k]].b;
+    return true;
+}
+
 void gc_mon_new_player(gc_run *run, gc_mon *m, const gc_starter *s, int level)
 {
     gc_mon_new_player_id(run, m, s, level, (uint32_t)floor(pr_rng_real_in_range(&run->run.rng, 0, 4294967296.0)));

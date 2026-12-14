@@ -343,6 +343,14 @@ test: nickname-host-test
 nickname-host-test: $(BUILD)/nickname_host_test
 	$(BUILD)/nickname_host_test
 .PHONY: nickname-host-test
+# the party screen's Swap on Check Team between waves: the party order, the field it recalls, who may swap, the save
+all: $(BUILD)/party_swap_host_test
+$(BUILD)/party_swap_host_test: tests/party_swap_host_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -lm -o $@
+test: party-swap-host-test
+party-swap-host-test: $(BUILD)/party_swap_host_test
+	$(BUILD)/party_swap_host_test
+.PHONY: party-swap-host-test
 # the Summary's move page between waves: swapping two moves and Forget Move on a run's Pokemon, and the save
 all: $(BUILD)/move_edit_host_test
 $(BUILD)/move_edit_host_test: tests/move_edit_host_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
