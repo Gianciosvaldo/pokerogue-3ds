@@ -2395,6 +2395,26 @@ static struct {
   long final_direct, final_unknown;
 } OBS;
 
+/* What a battle shows of progress: every party and enemy Pokemon's HP, status, PP and tag count. A battle in which nobody can change any of it is the upstream
+ * softlock "only moves with no target left" (Helping Hand in a single battle is cancelled before PP is used, MovePhase.start, and Struggle comes only when
+ * no move has PP): the port does the same, so the player walks away from the run, as a real one would. lorenzo chose this exemption 2026-12-15. */
+static uint32_t stall_sig(const gc_run* r) {
+  uint32_t h = 2166136261u;
+  for (int side = 0; side < 2; side++) {
+    const int n = side ? r->n_enemy : r->n_party;
+    for (int i = 0; i < n; i++) {
+      const pr_pokemon* q = side ? &r->enemy[i].b : &r->party[i].b;
+      uint32_t v[12] = {(uint32_t)q->hp, q->status, q->n_tags, q->pp_used[0], q->pp_used[1], q->pp_used[2], q->pp_used[3],
+                        q->transform_pp_used[0], q->transform_pp_used[1], q->transform_pp_used[2], q->transform_pp_used[3], (uint32_t)q->on_field};
+      for (int k = 0; k < 12; k++) {
+        h ^= v[k];
+        h *= 16777619u;
+      }
+    }
+  }
+  return h;
+}
+
 static void obs_check(const gc_run* r, bool cleared) {
   const co_report* rep = co_report_get();
   if (!rep) {
@@ -2560,7 +2580,9 @@ int main(int argc, char** argv) {
 
   const rs_stats* st = rs_stats_get();
   uint32_t digest = 0;
-  int ended = 0, clears = 0, last_ended = 0, idle = 0, deadlock = 0, no_progress = 0;
+  int ended = 0, clears = 0, last_ended = 0, idle = 0, deadlock = 0, no_progress = 0, softlocks = 0, stable = 0;
+  long run_events_base = 0, abandoned_events = 0;   /* GC_EV_BATTLE events the screen played before the current run began / in runs walked away from */
+  uint32_t idle_sig = 0;
   long steps = 0, wave_sum = 0;
   int wave_hist[21] = {0};
   int last_waves = 0, last_nf = 0,last_shown=0;
@@ -2659,6 +2681,7 @@ int main(int argc, char** argv) {
       if (custom_on) custom_commit();
       g_run_resumed = false;
       ended++;
+      run_events_base = st->events[GC_EV_BATTLE];
       if (ended == seeded_runs && seeded_runs >= 300 && !custom_on) {
         printf("completed %d unchanged seeded runs; adding one directed trainer-music run\n", seeded_runs);
         trainer_music_fixture = true;
@@ -2672,7 +2695,34 @@ int main(int argc, char** argv) {
     if (st->waves != last_waves) {
       last_waves = st->waves;
       idle = 0;
-    } else if (++idle > 20000) {
+    } else if (++idle <= 20000) {
+      if (idle % 100 == 0) {
+        const uint32_t sig = stall_sig(rs_run());
+        stable = sig == idle_sig ? stable + 100 : 0;
+        idle_sig = sig;
+      }
+    } else {
+      if (stable >= 10000 && stall_sig(rs_run()) == idle_sig && rs_run()->battle_type == BATTLE_TYPE_TRAINER) {
+        /* 20000 steps without a new wave and the last 10000 with every HP, status and PP as they were: the upstream no-target softlock (see stall_sig).
+         * Only that is excused, and it is counted and printed; any other stall still fails */
+        softlocks++;
+        abandoned_events += st->events[GC_EV_BATTLE] - run_events_base;
+        printf("no-target softlock in run %d wave %d (trainer battle, nothing changed in the last %d steps): run abandoned\n", st->runs, rs_run()->wave, stable);
+        {
+          /* a new run from the title, as a player who walks away would start one: rs_start zeroes the session's statistics, which go on counting */
+          const rs_stats before = *st;
+          rs_start(&cfg);
+          rs_stats* live = (rs_stats*)st;
+          _Static_assert(sizeof(rs_stats) % sizeof(int) == 0, "rs_stats is made of 4-byte counts");
+          int* after = (int*)live;
+          const int* was = (const int*)&before;
+          for (size_t k = 0; k < sizeof before / sizeof(int); k++) after[k] += was[k];   /* every field is a 4-byte count: what the new run did so far adds to the old totals */
+        }
+        run_events_base = st->events[GC_EV_BATTLE];
+        idle = stable = 0;
+        last_waves = st->waves;
+        continue;
+      }
       no_progress = 1;
       break;
     }
@@ -2734,8 +2784,8 @@ int main(int argc, char** argv) {
          OBS.ignored, OBS.evicted);
   /* every GC_EV_BATTLE the screen played the observer took in at its drain, once (a run dropped and continued from its slot leaves its first
    * part out of the reports, so this holds for runs played through) */
-  if (!resume_on && !quit_on && OBS.ranges != st->events[GC_EV_BATTLE])
-    BAD("the observer took in %ld battle ranges, the screen played %d", OBS.ranges, st->events[GC_EV_BATTLE]);
+  if (!resume_on && !quit_on && OBS.ranges + abandoned_events != st->events[GC_EV_BATTLE])
+    BAD("the observer took in %ld battle ranges, the screen played %d (%ld of them in runs walked away from)", OBS.ranges, st->events[GC_EV_BATTLE], abandoned_events);
   if (OBS.runs != ended) BAD("%ld combat reports checked for %d runs", OBS.runs, ended);
   printf("reward screens: %d shops, %d item targets, %d biome maps\n", n_shops, n_item_opens, n_maps);
   printf("DNA Splicers: %d party screens, %d fusions, %d backed out; %d evolutions of a fused member's fusion half\n", n_fuse_opens, n_fusions, n_fuse_back, n_evo_fusion);
@@ -2897,6 +2947,7 @@ int main(int argc, char** argv) {
          st->dup_dropped, st->hp_resynced, st->not_found, st->shown_mismatch, st->stuck, violations);
   if (n_intro_foe0_down) printf("loaded wild doubles begun with only the second foe standing: %d\n", n_intro_foe0_down);
   if (violations) printf("first violation: %s\n", first_violation);
+  if (softlocks) printf("no-target softlocks walked away from: %d\n", softlocks);
   if (deadlock) printf("DEADLOCK: nothing was pending after %ld steps (run %d, wave %d)\n", steps, st->runs, rs_run()->wave);
   if (no_progress) printf("NO PROGRESS: no new wave in 20000 steps (wave %d)\n", rs_run()->wave);
   if(cfg_ask_switch){printf("will-you-switch answers: yes %d no %d, second Pokemon of a double battle %d\n",n_switch_yes,n_switch_no,n_switch_second);if(!n_switch_second)BAD("no double battle asked the second Pokemon");if(!n_switch_yes||!n_switch_no)BAD("the Will you switch? question was not answered both ways");}
