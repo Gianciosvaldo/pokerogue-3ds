@@ -133,3 +133,18 @@ remaining source inventory, all interaction arrangements, or battle core.
   22 checks pass, including one-stack transfer and full-stack refusal.
 - Full game-core suite passes. Saved and unsaved 200-run digests both
   `5073f991`. Normal app/custom/save and ARM/stack checks remain merge gates.
+
+## Upstream 1.12.3.0 loot behaviour (effbdcdba, 3368c11f9)
+
+A fainted enemy keeps its held items (and its place in `Battle.postBattleLoot`) until the battle ends; Revival Blessing removes the revived enemy's loot entries;
+BattleEndPhase sets `pokemonId = -1` on every loot item before the PostBattle abilities. The port: `pr_add_post_battle_loot` no longer clears the owner,
+`pr_reclaim_post_battle_loot` (Revival Blessing of an enemy), `pr_detach_post_battle_loot` (start of `pr_prepare_post_battle_money`). The producer now records owner
+-2 for `pokemonId === -1` (the transport's owner -1 stays "null"); `pickup-test.c` loads it as pokemon_id -1.
+
+Run against a tree with all five overlays (`rules-fixes-overlay-1.12.3.0.patch` holds both commits' `src/` changes), not the pin script's strict HEAD check:
+copy `tests/pickup.producer.test.ts` to `<tree>/test/tests/zz-dump/`, `PICKUP_OUT=pickup.json node node_modules/vitest/vitest.mjs run ... --maxWorkers=1`,
+`python3 tools/build-pickup-proof.py pickup.json pickup.txt`, then `TURNTEST_LOCALES=<tree>/locales/en build/pickup-test pickup.txt` and
+`check-pickup-proof.py`: 4,400 cases, 0 failures; 109 of them (the stack one above the item maximum, scenario 3 of 4: a state no real run holds) raise only the
+held-item "unported" note, which the old detached-loot behaviour skipped. lorenzo chose to tolerate exactly that note (2026-12-15); stocks, loot lists, cache, RNG
+and phases of those cases are still compared. The Revival Blessing reclaim is not in this fixture: `tests/rules-fixes-host-test.c` covers it (and the
+Sticky Hold / two-loot cases) with 6 plants in `tools/rules-fixes-plant.sh`.

@@ -41,8 +41,8 @@ Sketch fails when transformed, No Retreat fails after one success, Gorilla Tacti
 ability (`PreLeaveFieldRemoveBattlerTagAbAttr`), Sticky Hold no longer works after faint, Protosynthesis/Quark Drive ignore their own boost when picking the highest stat,
 Cloud Nine/Air Lock count for fog's accuracy, a frenzy move keeps its last targets when no foe is left to roll, a multi-hit move stops when its user faints, Shell Bell is
 not triggered by Future Sight, Fusion Flare/Bolt stop at a Pokemon that left the field, and the summon data of a fainted Pokemon is reset after its post-faint and
-knock-out abilities. It also holds Revival Blessing's loot fix (effbdcdba) and the flyout hunk (b0c17793d), which the port does not use (Revival Blessing's items and Pickup
-are a separate lane). The fixtures regenerated with it: `final-boss-faint`, `final-boss-dialogue`, `turn-order`, `turn-actors` (their producers run in a tree with all five
+knock-out abilities. It also holds the loot fixes (Revival Blessing returns the revived enemy's banked loot, effbdcdba; the loot items keep their holder until the battle ends and
+BattleEndPhase sets their pokemonId to -1 before Pickup, 3368c11f9), which the port takes too, and the flyout hunk (b0c17793d), which the port does not use. The fixtures regenerated with it: `final-boss-faint`, `final-boss-dialogue`, `turn-order`, `turn-actors` (their producers run in a tree with all five
 patches) and the closure capsule. `tools/doublesdiff.sh <checkout> [cases] [seed]` on that tree is the differential that found the port's differences.
 
 ## Known producer settings (not in the producers' own comments)
