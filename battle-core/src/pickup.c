@@ -10,10 +10,33 @@ bool pr_add_post_battle_loot(pr_battle *bt,pr_modifier *stock)
     if(bt->post_battle_loot<0||bt->post_battle_loot>=PR_MAX_MODIFIERS||bt->loot_ref_max==UINT16_MAX){
         pr_note_unported(bt,PR_FEAT_ENGINE_LIMIT);return false;
     }
-    stock->loot_ref=++bt->loot_ref_max;
-    stock->pokemon_id=0;
+    stock->loot_ref=++bt->loot_ref_max;   /* upstream 1.12.3.0 (effbdcdba) no longer clears pokemonId here: the fainted enemy keeps its items until the battle ends */
     bt->post_battle_loot_refs[bt->post_battle_loot++]=stock->loot_ref;
     return true;
+}
+/* the stock a loot entry refers to, if it is still in an inventory (no unported note: Revival Blessing and the battle's end only look) */
+static pr_modifier *quiet_stock_of(pr_battle *bt,uint16_t ref)
+{
+    if(ref)for(int s=0;s<2;s++)for(int i=0;i<bt->n_mods[s];i++)if(bt->mods[s][i].loot_ref==ref)return &bt->mods[s][i];
+    return NULL;
+}
+/* RevivalBlessingAttr (effbdcdba): the revived enemy takes back the loot entries banked when it fainted */
+void pr_reclaim_post_battle_loot(pr_battle *bt,const pr_pokemon *p)
+{
+    for(int i=bt->post_battle_loot-1;i>=0;i--){
+        const pr_modifier *stock=quiet_stock_of(bt,bt->post_battle_loot_refs[i]);
+        if(!stock||stock->pokemon_id!=(int64_t)p->id)continue;
+        memmove(&bt->post_battle_loot_refs[i],&bt->post_battle_loot_refs[i+1],(size_t)(bt->post_battle_loot-i-1)*sizeof(uint16_t));
+        bt->post_battle_loot--;
+    }
+}
+/* BattleEndPhase (3368c11f9): before Pickup the loot has no pokemon source (pokemonId -1 does not resolve to a Pokemon), or taking the last of a stack fails */
+void pr_detach_post_battle_loot(pr_battle *bt)
+{
+    for(int i=0;i<bt->post_battle_loot;i++){
+        pr_modifier *stock=quiet_stock_of(bt,bt->post_battle_loot_refs[i]);
+        if(stock)stock->pokemon_id=-1;
+    }
 }
 static pr_modifier *stock_of(pr_battle *bt,uint16_t ref,int *side,int *index)
 {

@@ -8,9 +8,9 @@ static const char *keys[]={"LEFTOVERS","SHELL_BELL","FOCUS_BAND","QUICK_CLAW","K
 static const int classes[]={PR_MOD_TURN_HEAL,PR_MOD_HIT_HEAL,PR_MOD_SURVIVE_DAMAGE,PR_MOD_BYPASS_SPEED_CHANCE,PR_MOD_FLINCH_CHANCE,PR_MOD_RESET_NEGATIVE_STAT_STAGE,PR_MOD_TURN_HELD_TRANSFER,PR_MOD_BERRY,PR_MOD_MOVE_ACCURACY_BOOSTER,PR_MOD_MULTI_HIT,PR_MOD_CRIT_BOOSTER,PR_MOD_TURN_STATUS_EFFECT,PR_MOD_TURN_STATUS_EFFECT,PR_MOD_NATURE_WEIGHT,PR_MOD_DAMAGE_MONEY_REWARD,PR_MOD_ATTACK_TYPE_BOOSTER,PR_MOD_INSTANT_REVIVE,PR_MOD_SWITCH_EFFECT_TRANSFER,PR_MOD_FIELD_EFFECT,PR_MOD_SPECIES_CRIT_BOOSTER,PR_MOD_EXP_BOOSTER,PR_MOD_EXP_BOOSTER,PR_MOD_FRIENDSHIP_BOOSTER};
 static pr_modifier item(void){
  char key[80],cls[80],extra;int ref,arg,owner,stack,virtual,transfer,max;
- if(sscanf(line_read("M "),"%d %79s %d %d %d %d %d %d %79s %c",&ref,key,&arg,&owner,&stack,&virtual,&transfer,&max,cls,&extra)!=9||ref<0||ref>PR_MAX_MODIFIERS||owner< -1||owner>3||stack<0||stack>100||virtual<0||virtual>3||transfer<0||transfer>1||max<0||max>99)bad();
+ if(sscanf(line_read("M "),"%d %79s %d %d %d %d %d %d %79s %c",&ref,key,&arg,&owner,&stack,&virtual,&transfer,&max,cls,&extra)!=9||ref<0||ref>PR_MAX_MODIFIERS||owner< -2||owner>3||stack<0||stack>100||virtual<0||virtual>3||transfer<0||transfer>1||max<0||max>99)bad();
  int found=-1;for(unsigned i=0;i<sizeof classes/sizeof *classes;i++)if(!strcmp(keys[i],key))found=(int)i;if(found<0)bad();
- pr_modifier m={.cls=classes[found],.loot_ref=ref,.pokemon_id=owner<0?0:ids[owner],.stack_count=stack,.virtual_stack_count=virtual,.is_transferable=transfer};
+ pr_modifier m={.cls=classes[found],.loot_ref=ref,.pokemon_id=owner==-2?(int64_t)-1:owner<0?(int64_t)0:(int64_t)ids[owner],.stack_count=stack,.virtual_stack_count=virtual,.is_transferable=transfer};
  if(strcmp(cls,pr_mod_class_name[m.cls]))bad();
  if(m.cls==PR_MOD_BERRY){if(arg<0||arg>10)bad();m.berry_type=arg;}
  else if(m.cls==PR_MOD_ATTACK_TYPE_BOOSTER){if(arg<0||arg>17)bad();m.move_type=arg;m.mult=.2;}

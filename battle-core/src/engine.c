@@ -933,6 +933,7 @@ void pr_run_player_cleanup(pr_battle *bt, pr_engine *e)
 void pr_prepare_post_battle_money(pr_battle *bt, pr_engine *e, bool victory)
 {
     engine_reset(bt, e);
+    pr_detach_post_battle_loot(bt);
     for (int k = 0; k < bt->n_party[0]; k++) {
         pr_pokemon *p = bt->party[0][k];
         if (!pr_allowed_in_battle(bt, p)) continue;   /* getPokemonAllowedInBattle() */

@@ -966,6 +966,7 @@ bool pr_revival_blessing(pr_battle *bt, pr_engine *e, pr_pokemon *user)
     pr_pokemon *p=fainted[pr_battle_rand_seed_int(bt,n,0)];int selected=-1;
     for(int i=0;i<bt->n_party[1];i++)if(bt->party[1][i]->id==p->id){selected=i;break;}
     pr_reset_status_phase(bt,e,p,true);revival_heal(p);
+    pr_reclaim_post_battle_loot(bt,p);
     pr_queue_prompt_msg(bt,e,pr_msg1("moveTriggers:revivalBlessing",pr_arg_pokemon(bt,"pokemonName",p)));
     const pr_pokemon *ally=pr_get_ally(bt,user);
     if(bt->double_battle&&bt->n_party[1]>1&&ally&&(ally->hp<=0||ally==p)) {

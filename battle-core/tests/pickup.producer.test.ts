@@ -78,7 +78,7 @@ it("native ordered Pickup stock, cache, gates and callback owner",async()=>{
   if(mode===1&&scenario===19){attr.randItem=stock;s.currentBattle.postBattleLoot=s.currentBattle.postBattleLoot.filter((m:any)=>m!==stock);}
   if(scenario===19&&mode!==1)actors[0].hp=0;
   const victory=mode===3||scenario!==16,simulated=scenario===17&&mode!==3;
-  const item=(m:any)=>({ref:refs.get(m)??0,key:m.type.id,arg:m.berryType??m.moveType??-1,owner:m.pokemonId==null?-1:actors.findIndex(p=>p.id===m.pokemonId),stack:m.stackCount,virtual:m.virtualStackCount,transferable:+m.isTransferable,max:m.getMaxStackCount(),cls:m.constructor.name});
+  const item=(m:any)=>({ref:refs.get(m)??0,key:m.type.id,arg:m.berryType??m.moveType??-1,owner:m.pokemonId==null?-1:m.pokemonId===-1?-2:actors.findIndex(p=>p.id===m.pokemonId),stack:m.stackCount,virtual:m.virtualStackCount,transferable:+m.isTransferable,max:m.getMaxStackCount(),cls:m.constructor.name});
   const inventory=()=>[s.modifiers,s.enemyModifiers].map((list:any[])=>list.map(item));
   const mons=()=>actors.map(p=>({id:p.id,species:p.species.speciesId,form:p.formIndex,level:p.level,nature:p.getNature(),ivs:p.ivs.slice(),hp:p.hp,ability:p.getAbility().id,passive:p.hasPassive()?p.getPassiveAbility().id:0,suppressed:+p.summonData.abilitySuppressed,onField:+p.isOnField(),stats:p.stats.slice(),waveAbilities:[...p.waveData.abilitiesApplied],summonAbilities:[...p.summonData.abilitiesApplied]}));
   const loot=()=>s.currentBattle.postBattleLoot.map((m:any)=>refs.get(m));
