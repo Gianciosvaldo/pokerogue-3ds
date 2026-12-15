@@ -46,6 +46,11 @@ jobs:
         run: |
           make -C battle-core build/trace-passive-test build/trace-passive-host-test
           python3 battle-core/tools/check-trace-passive-proof.py
+      - name: Compare upstream 1.12.3.0 rules fixes the doubles differential does not reach (hand-worked host controls) and compiled failure controls
+        run: |
+          make -C battle-core build/rules-fixes-host-test
+          battle-core/build/rules-fixes-host-test
+          sh battle-core/tools/rules-fixes-plant.sh
       - name: Compare PokemonMove objects shared by several moveset slots (the wave 200 Eternatus's Metronomes) with upstream's recorded states
         run: make -C battle-core shared-pp-host-test
       - name: Compare retained Last Resort history observations

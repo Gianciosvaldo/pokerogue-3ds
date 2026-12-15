@@ -23,8 +23,10 @@ with tempfile.TemporaryDirectory(prefix='final-boss-faint-') as d:
   path=d/(name+'.txt');path.write_bytes(content);result=run(runner,path);assert result.returncode in (1,2),(name,result.returncode);print('caught capture',name)
  source=(CORE/'src/phases.c').read_text()
  gate='if (is_classic_final_boss(bt) && !player) {'
- prefix='''    reset_summon_data(p);
-    if (!f->prevent_instant_revive) {'''
+ prefix='''            reset_summon_data(p);
+            p->hp++;'''
+ early='''    if (!f->prevent_instant_revive) {
+        if (instant_revive(bt, e, p)) return;'''
  faults={
   'all-wave-200-modes':(gate,'if (bt->wave_index == 200 && !player) {'),
   'classic-only':(gate,'if (bt->game_mode == GAME_MODES_CLASSIC && bt->wave_index == 200 && !player) {'),
@@ -42,8 +44,11 @@ with tempfile.TemporaryDirectory(prefix='final-boss-faint-') as d:
   'continue-ordinary-faint':('''            pr_phase_unshift(bt, e, damage);
             return;''','''            pr_phase_unshift(bt, e, damage);
             (void)p;'''),
-  'skip-summon-reset':(prefix,'''    (void)p;
-    if (!f->prevent_instant_revive) {'''),
+  'skip-summon-reset':(prefix,'''            (void)p;
+            p->hp++;'''),
+  'reset-before-faint':(early,'''    reset_summon_data(p);
+    if (!f->prevent_instant_revive) {
+        if (instant_revive(bt, e, p)) return;'''),
   'skip-participant':('''if (q && (is_active(bt, q) || q->hp <= 0)) add_participant(bt, q->id);''','''if (q && is_active(bt, q) && q->hp > 0) { (void)q; }'''),
   'extra-global-roll':('''            p->hp++;
             int damage''','''            p->hp++;

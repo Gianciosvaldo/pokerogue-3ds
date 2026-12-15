@@ -733,7 +733,7 @@ double pr_get_effective_stat_p(pr_battle *bt, const pr_pokemon *p, int stat, con
     }
     }
     /* findTag(t => t instanceof HighestStatBoostTag && t.stat === stat): Protosynthesis, Quark Drive */
-    for (int i = 0; i < p->n_tags; i++)
+    for (int i = 0; i < p->n_tags && !sp->ignore_ability; i++)   /* not with ignoreAbility (upstream 13f2d8b98) */
         if (pr_battler_tag_is(p->tags[i].type, PR_TAGCLASS_HIGHEST_STAT_BOOST) && p->tags[i].stat == stat) {
             ret *= p->tags[i].multiplier;
             break;

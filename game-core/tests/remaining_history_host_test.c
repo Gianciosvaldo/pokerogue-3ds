@@ -38,7 +38,7 @@ static void codec_guards(void){
  for(int fault=0;fault<12;fault++){
   memcpy(modified,save,n);
   switch(fault){
-   case 0:modified[data]=7;break;
+   case 0:modified[data]=11;break;
    case 1:modified[data]=0;modified[data+1]=1;break;
    case 2:modified[data+1]=2;break;
    case 3:memset(modified+data+2,0,4);break;

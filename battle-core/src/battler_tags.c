@@ -822,12 +822,10 @@ static void on_add(pr_battle *bt, pr_engine *e, pr_pokemon *p, pr_battler_tag *t
         say(bt, e, "battlerTags:powerTrickActive", p);
         return;
     case BATTLER_TAG_TYPE_GORILLA_TACTICS: {
-        /* locked into the last non-virtual move (canAdd found one); Attack x1.5 in summonData.stats */
+        /* locked into the last non-virtual move (canAdd found one); the Attack x1.5 is the ability's StatMultiplierAbAttr now */
         bool unknown;
         const pr_turn_move *last = pr_last_non_virtual_move(bt, p, false, true, &unknown);
         t->move_id = last ? last->move : MOVE_ID_NONE;
-        double atk = pr_get_stat(p, STAT_ATK, false) * 1.5;
-        if (atk > 0) p->summon_stats[STAT_ATK] = atk;
         return;
     }
     case BATTLER_TAG_TYPE_PROTOSYNTHESIS:
@@ -981,6 +979,10 @@ static void next_targets(pr_battle *bt, const pr_pokemon *p, int move, const pr_
     if (pick < n) {
         const pr_pokemon *o = opp[pick];
         if (o->on_field && !o->switch_out_status) out->targets[out->n_targets++] = (int8_t)pr_battler_index(bt, o);
+    }
+    if (out->n_targets == 0) {                       /* nobody to roll (the last foe fainted): the last targets again (upstream 9c81f68c5) */
+        memcpy(out->targets, last->targets, sizeof out->targets);
+        out->n_targets = last->n_targets;
     }
 }
 
