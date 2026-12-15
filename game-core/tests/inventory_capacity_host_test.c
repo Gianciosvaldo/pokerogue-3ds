@@ -49,9 +49,10 @@ int main(int argc,char **argv){
  CHECK(pr_try_transfer_held_item(&r.bt,&r.eng,1,index,&r.party[5].b,1,true,true));
  gc_items_from_battle(&r);read_lists(f,"after",false);compare(&r);restore_and_compare();
  int n;CHECK(fscanf(f,"%39s %d",tag,&n)==2&&!strcmp(tag,"LOOT")&&n==113);
+ static int64_t owner_before[PR_MAX_MODIFIERS];for(int i=0;i<r.bt.n_mods[1];i++)owner_before[i]=r.bt.mods[1][i].pokemon_id;
  for(int k=0;k<2;k++)for(int i=0;i<r.bt.n_mods[1];i++)if(r.bt.mods[1][i].pokemon_id==r.enemy[k].b.id)CHECK(pr_add_post_battle_loot(&r.bt,&r.bt.mods[1][i]));
  CHECK(r.bt.post_battle_loot==n&&!r.bt.n_unported);
- for(int i=0;i<n;i++){int pos;CHECK(fscanf(f,"%d",&pos)==1&&pos>=0&&pos<r.bt.n_mods[1]);CHECK(r.bt.mods[1][pos].loot_ref==r.bt.post_battle_loot_refs[i]&&r.bt.mods[1][pos].pokemon_id==0);}
+ for(int i=0;i<n;i++){int pos;CHECK(fscanf(f,"%d",&pos)==1&&pos>=0&&pos<r.bt.n_mods[1]);CHECK(r.bt.mods[1][pos].loot_ref==r.bt.post_battle_loot_refs[i]&&r.bt.mods[1][pos].pokemon_id==owner_before[pos]);}   /* upstream 1.12.3.0 (effbdcdba): the fainted enemy keeps its items; the pin cleared the holder */
  CHECK(fscanf(f,"%39s",tag)==1&&!strcmp(tag,"COMPLETE")&&fscanf(f,"%39s",tag)==EOF);fclose(f);
  // Storage stress is separate from native acquisition parity: deliberately repeated
  // entries exercise the full serializable capacity on both sides.

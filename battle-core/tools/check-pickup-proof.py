@@ -18,6 +18,8 @@ faults = [
     ('quantity', 'pr_try_transfer_held_item(bt,e,side,index,p,1,false,false)', 'pr_try_transfer_held_item(bt,e,side,index,p,2,false,false)'),
     ('whole-loot-entry', 'if(n>0){if(found<0)', 'if(n>0&&stock->stack_count==0){if(found<0)'),
     ('cache-clear', 'bt->pickup_cached_ref=0;', '/* deliberately retain cache */'),
+    ('detach-skipped', 'if(stock)stock->pokemon_id=-1;', '(void)stock;'),
+    ('detach-to-first-owner', 'if(stock)stock->pokemon_id=-1;', 'if(stock&&i==0)stock->pokemon_id=-1;'),
     ('missing-loot-splice', 'if(found<0)found=n-1;', 'if(found<0)return false;'),
 ]
 flags = ['-O2', '-std=c99', '-ffp-contract=off', '-I'+str(root/'battle-core/include'), '-I'+str(root/'battle-core/gen/out')]
@@ -39,7 +41,7 @@ with tempfile.TemporaryDirectory(prefix='pickup-guards-') as tmp:
         ('fractional-case','C ',1,'0.5'), ('mode','C ',3,'4'),
         ('unknown-item','M ',2,'UNKNOWN'), ('negative-stock','M ',5,'-1'),
         ('invalid-owner','M ',4,'4'), ('invalid-id','MON ',1,'4294967296'),
-        ('nan-actor','A ',2,'nan'), ('invalid-cache','IC ',1,'97'),
+        ('nan-actor','A ',2,'nan'), ('invalid-cache','IC ',1,'2049'),
     ]:
         i = next(i for i, row in enumerate(rows) if row.startswith(prefix))
         fields = rows[i].split(); fields[col] = value

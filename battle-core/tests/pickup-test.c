@@ -2,15 +2,15 @@
 #define main retained_gas_replay
 #include "gas-lifecycle-test.c"
 #undef main
-static int version;
+static int version,over_max_notes;
 static pr_battle bt;static pr_engine e;static pr_pokemon actors[4];static uint32_t ids[4];
 static const char *keys[]={"LEFTOVERS","SHELL_BELL","FOCUS_BAND","QUICK_CLAW","KINGS_ROCK","WHITE_HERB","MINI_BLACK_HOLE","BERRY","WIDE_LENS","MULTI_LENS","SCOPE_LENS","TOXIC_ORB","FLAME_ORB","SOUL_DEW","GOLDEN_PUNCH","ATTACK_TYPE_BOOSTER","REVIVER_SEED","BATON","MYSTICAL_ROCK","LEEK","LUCKY_EGG","GOLDEN_EGG","SOOTHE_BELL"};
 static const int classes[]={PR_MOD_TURN_HEAL,PR_MOD_HIT_HEAL,PR_MOD_SURVIVE_DAMAGE,PR_MOD_BYPASS_SPEED_CHANCE,PR_MOD_FLINCH_CHANCE,PR_MOD_RESET_NEGATIVE_STAT_STAGE,PR_MOD_TURN_HELD_TRANSFER,PR_MOD_BERRY,PR_MOD_MOVE_ACCURACY_BOOSTER,PR_MOD_MULTI_HIT,PR_MOD_CRIT_BOOSTER,PR_MOD_TURN_STATUS_EFFECT,PR_MOD_TURN_STATUS_EFFECT,PR_MOD_NATURE_WEIGHT,PR_MOD_DAMAGE_MONEY_REWARD,PR_MOD_ATTACK_TYPE_BOOSTER,PR_MOD_INSTANT_REVIVE,PR_MOD_SWITCH_EFFECT_TRANSFER,PR_MOD_FIELD_EFFECT,PR_MOD_SPECIES_CRIT_BOOSTER,PR_MOD_EXP_BOOSTER,PR_MOD_EXP_BOOSTER,PR_MOD_FRIENDSHIP_BOOSTER};
 static pr_modifier item(void){
  char key[80],cls[80],extra;int ref,arg,owner,stack,virtual,transfer,max;
- if(sscanf(line_read("M "),"%d %79s %d %d %d %d %d %d %79s %c",&ref,key,&arg,&owner,&stack,&virtual,&transfer,&max,cls,&extra)!=9||ref<0||ref>PR_MAX_MODIFIERS||owner< -1||owner>3||stack<0||stack>100||virtual<0||virtual>3||transfer<0||transfer>1||max<0||max>99)bad();
+ if(sscanf(line_read("M "),"%d %79s %d %d %d %d %d %d %79s %c",&ref,key,&arg,&owner,&stack,&virtual,&transfer,&max,cls,&extra)!=9||ref<0||ref>PR_MAX_MODIFIERS||owner< -2||owner>3||stack<0||stack>100||virtual<0||virtual>3||transfer<0||transfer>1||max<0||max>99)bad();
  int found=-1;for(unsigned i=0;i<sizeof classes/sizeof *classes;i++)if(!strcmp(keys[i],key))found=(int)i;if(found<0)bad();
- pr_modifier m={.cls=classes[found],.loot_ref=ref,.pokemon_id=owner<0?0:ids[owner],.stack_count=stack,.virtual_stack_count=virtual,.is_transferable=transfer};
+ pr_modifier m={.cls=classes[found],.loot_ref=ref,.pokemon_id=owner==-2?(int64_t)-1:owner<0?(int64_t)0:(int64_t)ids[owner],.stack_count=stack,.virtual_stack_count=virtual,.is_transferable=transfer};
  if(strcmp(cls,pr_mod_class_name[m.cls]))bad();
  if(m.cls==PR_MOD_BERRY){if(arg<0||arg>10)bad();m.berry_type=arg;}
  else if(m.cls==PR_MOD_ATTACK_TYPE_BOOSTER){if(arg<0||arg>17)bad();m.move_type=arg;m.mult=.2;}
@@ -94,11 +94,15 @@ int main(int argc,char **argv){
   else if(mode==1)pr_pickup_apply(&bt,&e,&actors[0]);
   else if(mode==2){pr_ab_params p={.pokemon=&actors[0],.move=-1,.simulated=simulated,.victory=victory};pr_apply_ab_attrs(&bt,PR_AC_PostBattleAbAttr,&p);}
   else pr_prepare_post_battle_money(&bt,&e,victory);
-  bool exact=(mode?result==-1:got==result)&&!bt.n_unported&&!bt.n_deferred&&!e.overflow;
+  /* A stack above its maximum (scenario 3 of 4: cap + 1, which no real run holds) is a state some held-item families are not ported for. With the owner kept
+   until the battle ends (upstream 1.12.3.0) that note is raised where the detached stock used to be skipped. lorenzo chose to tolerate exactly this note
+   (2026-12-15); every stock, loot list, cache, RNG state and phase of those cases is still compared. */
+  const bool only_over_max_note=(int)c[1]%4==3&&bt.n_unported==1&&bt.unported[0]==PR_FEAT_TURN_MODIFIERS;if(only_over_max_note)over_max_notes++;
+  bool exact=(mode?result==-1:got==result)&&(!bt.n_unported||only_over_max_note)&&!bt.n_deferred&&!e.overflow;
   bool stocks=stock_frame('O',false),queue=queues();exact&=stocks&&queue;
   for(int k=0;k<4;k++){char *row=line_read("A ");if(token(&row,0,3)!=k)bad();pr_pokemon *p=&actors[k];exact&=p->hp==token(&row,0,100000);for(int n=0;n<6;n++)exact&=p->stats[n]==token(&row,1,100000);exact&=history(p,&row,false);end_tokens(row);}
   if(strcmp(line_read("E"),"\n"))bad();
   if(!exact){if(fail<15)fprintf(stderr,"pickup%d %s scenario%d mode%d result%d/%d stocks%d queue%d unported%d cache%u loot%d\n",i,variant,(int)c[1],mode,got,result,stocks,queue,bt.n_unported,bt.pickup_cached_ref,bt.post_battle_loot);fail++;if(getenv("PICKUP_FAIL_FAST"))return 1;}
  }
- double footer[1];read_vector("PICKUP_COMPLETE ",footer,1);if(footer[0]!=total||fgetc(input)!=EOF)bad();for(int m=0;m<4;m++)if(modes[m]!=(1000+(m==3?total-4000:0)))bad();if(version==2)for(int shape=0;shape<8;shape++)if(shapes[shape]!=50)bad();printf("Pickup: %d required native cases, %d failures\n",total,fail);return fail?1:0;
+ double footer[1];read_vector("PICKUP_COMPLETE ",footer,1);if(footer[0]!=total||fgetc(input)!=EOF)bad();for(int m=0;m<4;m++)if(modes[m]!=(1000+(m==3?total-4000:0)))bad();if(version==2)for(int shape=0;shape<8;shape++)if(shapes[shape]!=50)bad();printf("Pickup: %d required native cases, %d failures (%d raised only the over-maximum-stack note)\n",total,fail,over_max_notes);return fail?1:0;
 }

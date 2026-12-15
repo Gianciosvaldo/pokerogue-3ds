@@ -46,5 +46,12 @@ plant fusion-bolt-off-field src/move_attrs.c '/if (!p->on_field) { stopped = tru
 plant faint-reset-first src/phases.c 's/^    reset_summon_data(p);$/    (void)0;/' 's/^    if (!f->prevent_instant_revive) {$/    reset_summon_data(p);\n    if (!f->prevent_instant_revive) {/'
 plant faint-reset-before-knockout src/phases.c 's/^    reset_summon_data(p);$/    (void)0;/' 's/^    pr_apply_ab_attrs(bt, PR_AC_PostFaintAbAttr, &faint_params);$/    pr_apply_ab_attrs(bt, PR_AC_PostFaintAbAttr, \&faint_params);\n    reset_summon_data(p);/'
 plant faint-never-reset src/phases.c 's/^    reset_summon_data(p);$/    (void)0;/'
+# loot of a fainted enemy (effbdcdba, 3368c11f9)
+plant loot-detached-at-faint src/pickup.c 's/^    stock->loot_ref=++bt->loot_ref_max;.*$/    stock->loot_ref=++bt->loot_ref_max; stock->pokemon_id=0;/'
+plant revival-keeps-loot src/phases.c '/^    pr_reclaim_post_battle_loot(bt,p);$/d'
+plant revival-takes-any-loot src/pickup.c 's/if(!stock||stock->pokemon_id!=(int64_t)p->id)continue;/if(!stock)continue;/'
+plant revival-takes-other-loot src/pickup.c 's/if(!stock||stock->pokemon_id!=(int64_t)p->id)continue;/if(!stock||stock->pokemon_id==(int64_t)p->id)continue;/'
+plant battle-end-keeps-owner src/engine.c '/^    pr_detach_post_battle_loot(bt);$/d'
+plant detach-reaches-first-loot-only src/pickup.c 's/for(int i=0;i<bt->post_battle_loot;i++){$/for(int i=0;i<bt->post_battle_loot\&\&i<1;i++){/'
 echo "$total plants, $fails not caught"
 [ "$fails" = 0 ]

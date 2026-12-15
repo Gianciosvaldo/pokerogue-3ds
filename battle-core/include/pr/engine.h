@@ -236,6 +236,8 @@ void pr_sync_encounter_nature(pr_battle *bt, pr_pokemon *target,
 void pr_prepare_post_battle_money(pr_battle *bt, pr_engine *e, bool victory);
 /* PostBattleLootAbAttr: original detached stocks remain in enemy inventory. */
 bool pr_add_post_battle_loot(pr_battle *bt, pr_modifier *stock);
+void pr_reclaim_post_battle_loot(pr_battle *bt, const pr_pokemon *p);   /* Revival Blessing of an enemy */
+void pr_detach_post_battle_loot(pr_battle *bt);                         /* BattleEndPhase, before the PostBattle abilities */
 bool pr_pickup_can_apply(pr_battle *bt, pr_pokemon *p, bool simulated, bool victory);
 bool pr_pickup_apply(pr_battle *bt, pr_engine *e, pr_pokemon *p);
 void pr_run_post_battle_money(pr_battle *bt, pr_engine *e);
