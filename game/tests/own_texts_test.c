@@ -1,5 +1,5 @@
 /* The compiled-in texts (game/include/own_texts.h) that i18n.c and the menus' mui.c ask before the locale pack: Special Order, the ability of
- * Mega Tatsugiri, is not in upstream's locales, so its name and description must come from here, and nothing else must be answered here. */
+ * Mega Tatsugiri, is not in the pinned locale pack (upstream 1.12.3.0 added it), so its name and description must come from here, and nothing else must be answered here. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,7 +12,7 @@ int main(void)
 {
     const char *name = own_text("ability:specialOrder.name"), *desc = own_text("ability:specialOrder.description");
     CHECK(name && !strcmp(name, "Special Order"));
-    CHECK(desc && !strcmp(desc, "Boosts the Pokémon’s Sp. Atk stat when the Pokémon enters a battle."));   /* Intrepid Sword's wording */
+    CHECK(desc && !strcmp(desc, "When the Pokémon enters a battle, its Sp. Atk stat is boosted by 1 stage."));   /* upstream 1.12.3.0 en/ability.json */
     /* what the locale pack holds is not ours */
     CHECK(!own_text("ability:intrepidSword.name") && !own_text("ability:waterCompaction.name") && !own_text("ability:waterCompaction.description"));
     CHECK(!own_text("ability:specialOrder") && !own_text("ability:specialOrder.name ") && !own_text("") && !own_text("move:tackle.name"));

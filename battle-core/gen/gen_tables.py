@@ -78,7 +78,7 @@ for key, number in {"MEGA": 5, "DYNAMAX": 6, "GIGANTAMAX": 7}.items():
 # The pin guessed the abilities of the new Megas: Mega Heatran has Flash Fire and the three Mega Tatsugiri Storm Drain (every ability slot of
 # the form holds the one guess). The real ones came out later: Mega Heatran has Water Compaction, Mega Tatsugiri has Special Order, which
 # raises its Special Attack by one stage whenever it enters battle (and on Mega Evolving), as Intrepid Sword does for Attack. Special Order is not
-# an upstream ability, so it is added after the last one (id 320, locale key specialOrder) as Intrepid Sword's PostSummonStatStageChangeAbAttr
+# a pin ability (upstream 1.12.3.0 added it with the same id and attribute), so it is added after the last one (id 320, locale key specialOrder) as Intrepid Sword's PostSummonStatStageChangeAbAttr
 # with Sp. Atk in place of Atk and nothing else; its name and description are compiled into the app (i18n.c). See DEVIATIONS.md.
 assert len(abilities) == 320 and "SPECIAL_ORDER" not in enums["AbilityId"] and max(enums["AbilityId"].values()) == 319
 SPECIAL_ORDER = len(abilities)

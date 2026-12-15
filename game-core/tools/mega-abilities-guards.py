@@ -56,6 +56,8 @@ faults = [
      "}\n\nvoid pr_dynamax", "host"),
     ("name-wrong", TEXTS, 'return "Special Order";', 'return "Premium Grade";', "texts"),
     ("description-missing", TEXTS, 'if (!strcmp(key, "ability:specialOrder.description"))', 'if (!strcmp(key, "ability:specialOrder.descriptio"))', "texts"),
+    ("description-old-wording", TEXTS, 'return "When the Pokémon enters a battle, its Sp. Atk stat is boosted by 1 stage.";',
+     'return "Boosts the Pokémon’s Sp. Atk stat when the Pokémon enters a battle.";', "texts"),
     ("name-key-misspelled", TEXTS, 'if (!strcmp(key, "ability:specialOrder.name"))', 'if (!strcmp(key, "ability:specialorder.name"))', "texts"),
 ]
 
