@@ -112,7 +112,9 @@ for (let ci = 0; ci < configs.length; ci++) {
       const mons: string[] = [];
       for (let m = 0; m < party.length; m++) {
         const mon = party[m];
-        mon.fusionSpecies = null;
+        // a fused Pokemon is refused by the picker and, with every Pokemon fused, the encounter is not offered (upstream 1.12.3.0, 8473de9f9)
+        mon.fusionSpecies = rnd(5) === 0 ? original[rnd(original.length)].species : null;
+        if (mon.fusionSpecies) { mon.fusionFormIndex = 0; mon.fusionAbilityIndex = 0; mon.fusionGender = 0; mon.fusionShiny = false; mon.fusionVariant = 0; mon.fusionLuck = 0; }
         mon.level = 1 + rnd(rnd(2) ? 100 : 20);
         mon.nature = rnd(25);
         if (mon.customPokemonData) mon.customPokemonData.nature = -1;
@@ -155,12 +157,18 @@ for (let ci = 0; ci < configs.length; ci++) {
       for (const mon of party) {
         const max = mon.getMaxHp();
         mon.hp = rnd(5) === 0 ? 0 : 1 + rnd(max);
-        mons.push(`${mon.species.speciesId} ${mon.formIndex} ${mon.level} ${mon.nature} ${mon.ivs.join(" ")} ${mon.hp} ${max} ${mon.stats.join(" ")} ${mon.moveset.length} ${mon.moveset.map((mv: any) => mv.moveId).join(" ")} ${mon.luck} ${mon.getAbility().id} ${mon.abilityIndex} ${mon.gender} ${mon.friendship} ${mon.shiny ? 1 : 0} ${mon.variant} ${mon.teraType} ${mon.passive ? 1 : 0} ${mon.moveset.map((mv: any) => mv.ppUsed).join(" ")}`);
+        mons.push(`${mon.species.speciesId} ${mon.formIndex} ${mon.level} ${mon.nature} ${mon.ivs.join(" ")} ${mon.hp} ${max} ${mon.stats.join(" ")} ${mon.moveset.length} ${mon.moveset.map((mv: any) => mv.moveId).join(" ")} ${mon.luck} ${mon.getAbility().id} ${mon.abilityIndex} ${mon.gender} ${mon.friendship} ${mon.shiny ? 1 : 0} ${mon.variant} ${mon.teraType} ${mon.passive ? 1 : 0} ${mon.moveset.map((mv: any) => mv.ppUsed).join(" ")} ${mon.fusionSpecies ? mon.fusionSpecies.speciesId : 0}`);
       }
       // fainted Pokemon do not count for luck or the steal option
       if (rnd(4) === 0 && party.length > 1) { const keep = rnd(party.length); party.forEach((mon: any, j: number) => { if (j !== keep) mon.hp = 0; }); }
       /* a party with nobody able to fight cannot meet a battle: the run would be over */
       if (party.every((mon: any) => mon.hp <= 0)) party[rnd(party.length)].hp = 1;
+      /* a party with fused members: unless every one is fused (then the encounter is not offered, the cases below are only the picker's), one that is not
+       * fused can fight: the port disables an option nobody can be picked for, upstream's list of options does not */
+      if (party.some((mon: any) => !mon.fusionSpecies) && !party.some((mon: any) => !mon.fusionSpecies && mon.hp > 0)) {
+        const unfused = party.filter((mon: any) => !mon.fusionSpecies);
+        unfused[rnd(unfused.length)].hp = 1;
+      }
       /* the shiny roll of every Pokemon made reads these two */
       scene.gameData.trainerId = rnd(65536);
       scene.gameData.secretId = rnd(65536);
@@ -169,7 +177,8 @@ for (let ci = 0; ci < configs.length; ci++) {
       const before0 = list();
       lines.push(`C ${ci * share + i} ${runSeed} ${waveSeed} ${wave} ${k} ${scene.arena.biomeId} ${scene.gameData.trainerId} ${scene.gameData.secretId}`, `U ${mons.join(" ; ")}`, `H ${hpAfter.join(" ")}`,
         `B ${scene.pokeballCounts[0]} ${scene.pokeballCounts[1]} ${scene.pokeballCounts[2]} ${scene.pokeballCounts[3]} ${scene.pokeballCounts[4]}`,
-        `L ${before0.length} ${before0.join(" ")}`, `A ${meets.join(" ")} -1`);
+        `L ${before0.length} ${before0.join(" ")}`, `A ${meets.join(" ")} -1`,
+        `Y ${encounter.requirements.filter((req: any) => req.constructor.name === "PartyRequirement").every((req: any) => req.meetsRequirement()) ? 1 : 0}`);
       if (!meets[k]) { lines.push("E"); continue; }
 
       /* the dex data of the picked species and its prevolutions: random, so the picker's "new" marks and the updates vary */

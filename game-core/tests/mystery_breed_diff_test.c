@@ -496,8 +496,8 @@ int main(int argc, char **argv)
             EQ("post-summon tag upstream", post_flag, 1);
             EQ("post-summon flag spent", e->b.me_post_summon, PR_ME_POST_NONE);
             EQ("post-summon effects upstream", n_post, 1);
-            /* the stat changes: Def, SpDef and Spd below wave 50, else Atk, Def, SpAtk, SpDef and Spd, one stage each */
-            CHECK(!strcmp(post_effect, wave < 50 ? "StatStageChangePhase_2_1_4_1_5_1" : "StatStageChangePhase_1_1_2_1_3_1_4_1_5_1"), "upstream's post-summon effect is %s at wave %d", post_effect, wave);
+            /* the stat changes (upstream 1.12.3.0, 3234af2e6): Def and SpDef below wave 150, else Def, SpDef and Spd, one stage each */
+            CHECK(!strcmp(post_effect, wave < 150 ? "StatStageChangePhase_2_1_4_1" : "StatStageChangePhase_2_1_4_1_5_1"), "upstream's post-summon effect is %s at wave %d", post_effect, wave);
             /* the egg move may move the stages of its user too (a stat-raising move, a move that lowers its own stats): they are compared only
              * when the egg move is an attack that changes none of the user's */
             const char *kind = up_egg ? pr_moves[up_egg].kind : "";
@@ -506,7 +506,7 @@ int main(int argc, char **argv)
                 /* the oracle plays no summon: Simple doubles the change and Contrary turns it round, as they do in the battle */
                 const int ability = pr_get_ability(&e->b, false);
                 const int mult = ability == ABILITY_ID_SIMPLE ? 2 : ability == ABILITY_ID_CONTRARY ? -1 : 1;
-                const int want[5] = {wave >= 50, 1, wave >= 50, 1, 1};
+                const int want[5] = {0, 1, 0, 1, wave >= 150};
                 for (int s = 0; s < 5; s++) { char nm[32]; snprintf(nm, sizeof nm, "stage %d", s); EQ(nm, e->b.stat_stages[s], want[s] * mult); stages_checked++; }
             }
             for (int k = 0; k < n_boss_items; k++) {

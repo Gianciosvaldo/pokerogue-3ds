@@ -133,11 +133,33 @@ static void test_nobody_left_to_fight(void)
     puts("ok");
 }
 
+static void test_fusions_are_not_trained(void)
+{
+    puts("test_training_fusions_are_not_trained...");
+    /* upstream 1.12.3.0 (8473de9f9): a fused Pokemon cannot be picked, and the encounter needs one Pokemon in the party that is not fused */
+    start("trn-fusion", 60, 3);
+    assert(gc_training_pick_ok(&run, 0) && gc_training_pick_ok(&run, 1) && gc_training_pick_ok(&run, 2));
+    run.party[1].b.fusion_species = SPECIES_ID_EEVEE;
+    assert(gc_training_pick_ok(&run, 0) && !gc_training_pick_ok(&run, 1) && gc_training_pick_ok(&run, 2));
+    gc_debug_force_mystery(GC_ME_TRAINING_SESSION, 1);
+    run.n_mystery_history = 0;
+    assert(gc_debug_mystery_pending(&run, 45));   /* two Pokemon that are not fused are left */
+    run.party[0].b.fusion_species = SPECIES_ID_LAPRAS;
+    assert(gc_debug_mystery_pending(&run, 45));   /* one is enough */
+    run.party[2].b.hp = 0;                         /* a fainted one counts (the requirement reads the whole party) */
+    assert(gc_debug_mystery_pending(&run, 45));
+    run.party[2].b.fusion_species = SPECIES_ID_PIKACHU;
+    assert(!gc_debug_mystery_pending(&run, 45));  /* every Pokemon is fused: not offered */
+    gc_debug_force_mystery(-1, 1);
+    puts("ok");
+}
+
 int main(void)
 {
     test_light_training_returns_the_pokemon();
     test_moderate_and_heavy_training();
     test_nobody_left_to_fight();
+    test_fusions_are_not_trained();
     puts("all training host tests passed");
     return 0;
 }

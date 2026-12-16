@@ -217,6 +217,8 @@ static bool available_ex(const gc_run *r, int type, int tier, bool force)
     if (type == GC_ME_DELIBIRDY && !gc_delibirdy_spawnable(r)) return false;
     /* onInit reads the three Pokemon allowed in battle with the least friendship: with fewer it throws, so the encounter is not offered then */
     if (type == GC_ME_THE_EXPERT_POKEMON_BREEDER && !gc_breeder_picks(r, (int[3]){0})) return false;
+    /* Training Session (upstream 1.12.3.0, 8473de9f9): PartyRequirement(pokemon => !pokemon.isFusion(), 1) over the whole party, fainted Pokemon included */
+    if (type == GC_ME_TRAINING_SESSION && !gc_training_party_ok(r)) return false;
     return true;
 }
 

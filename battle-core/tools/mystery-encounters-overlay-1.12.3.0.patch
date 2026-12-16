@@ -1,0 +1,263 @@
+--- a/src/data/mystery-encounters/encounters/clowning-around-encounter.ts	2026-12-13 19:58:26.087373172 +0000
++++ b/src/data/mystery-encounters/encounters/clowning-around-encounter.ts	2026-12-16 00:35:04.291132877 +0000
+@@ -55,20 +55,20 @@
+ 
+ const RANDOM_ABILITY_POOL = [
+   AbilityId.STURDY,
+-  AbilityId.PICKUP,
+   AbilityId.INTIMIDATE,
++  AbilityId.SERENE_GRACE,
+   AbilityId.GUTS,
+-  AbilityId.DROUGHT,
+-  AbilityId.DRIZZLE,
+-  AbilityId.SNOW_WARNING,
+-  AbilityId.SAND_STREAM,
+-  AbilityId.ELECTRIC_SURGE,
+-  AbilityId.PSYCHIC_SURGE,
+-  AbilityId.GRASSY_SURGE,
+-  AbilityId.MISTY_SURGE,
+-  AbilityId.MAGICIAN,
++  AbilityId.DOWNLOAD,
++  AbilityId.MAGIC_GUARD,
++  AbilityId.MOLD_BREAKER,
++  AbilityId.UNAWARE,
+   AbilityId.SHEER_FORCE,
++  AbilityId.FLARE_BOOST,
++  AbilityId.REGENERATOR,
+   AbilityId.PRANKSTER,
++  // AbilityId.PROTEAN, TODO: Enable Protean when it is changed to once per time on field
++  // AbilityId.MAGICIAN, TODO: Enable Magician after it is nerfed in 1.13
++  AbilityId.OPPORTUNIST,
+ ];
+ 
+ /**
+@@ -159,7 +159,7 @@
+         {
+           species: speciesDataRegistry.getSpecies(SpeciesId.MR_MIME),
+           isBoss: true,
+-          moveSet: [MoveId.TEETER_DANCE, MoveId.ALLY_SWITCH, MoveId.DAZZLING_GLEAM, MoveId.PSYCHIC],
++          moveSet: [MoveId.TEETER_DANCE, MoveId.METRONOME, MoveId.DAZZLING_GLEAM, MoveId.PSYCHIC],
+         },
+         {
+           // Blacephalon has the random ability from pool, and 2 entirely random types to fit with the theme of the encounter
+--- a/src/data/mystery-encounters/encounters/training-session-encounter.ts	2026-12-13 19:58:26.087373172 +0000
++++ b/src/data/mystery-encounters/encounters/training-session-encounter.ts	2026-12-16 00:34:59.418912716 +0000
+@@ -6,15 +6,20 @@
+ import { getNatureName } from "#data/nature";
+ import { AbilityAttr } from "#enums/ability-attr";
+ import { BattlerTagType } from "#enums/battler-tag-type";
++import { Challenges } from "#enums/challenges";
+ import { MysteryEncounterOptionMode } from "#enums/mystery-encounter-option-mode";
+ import { MysteryEncounterTier } from "#enums/mystery-encounter-tier";
+ import { MysteryEncounterType } from "#enums/mystery-encounter-type";
+ import { Nature } from "#enums/nature";
+ import { getStatKey } from "#enums/stat";
+ import { TextStyle } from "#enums/text-style";
+-import type { PlayerPokemon, Pokemon } from "#field/pokemon";
++import type { PlayerPokemon } from "#field/pokemon";
+ import type { PokemonHeldItemModifier } from "#modifiers/modifier";
+-import { queueEncounterMessage, showEncounterText } from "#mystery-encounters/encounter-dialogue-utils";
++import {
++  getEncounterText,
++  queueEncounterMessage,
++  showEncounterText,
++} from "#mystery-encounters/encounter-dialogue-utils";
+ import type { EnemyPartyConfig } from "#mystery-encounters/encounter-phase-utils";
+ import {
+   initBattleWithEnemyConfig,
+@@ -26,6 +31,7 @@
+ import type { MysteryEncounter } from "#mystery-encounters/mystery-encounter";
+ import { MysteryEncounterBuilder } from "#mystery-encounters/mystery-encounter";
+ import { MysteryEncounterOptionBuilder } from "#mystery-encounters/mystery-encounter-option";
++import { PartyRequirement } from "#mystery-encounters/mystery-encounter-requirements";
+ import { PokemonData } from "#system/pokemon-data";
+ import type { HeldModifierConfig } from "#types/held-modifier-config";
+ import type { OptionSelectItem } from "#types/ui-types";
+@@ -45,8 +51,10 @@
+   MysteryEncounterType.TRAINING_SESSION,
+ )
+   .withEncounterTier(MysteryEncounterTier.ULTRA)
++  .withDisallowedChallenges(Challenges.ABILITY_RANDOMIZER)
+   .withSceneWaveRangeRequirement(...CLASSIC_MODE_MYSTERY_ENCOUNTER_WAVES)
+   .withScenePartySizeRequirement(2)
++  .withSceneRequirement(new PartyRequirement(pokemon => !pokemon.isFusion(), 1))
+   .withFleeAllowed(false)
+   .withHideWildIntroMessage(true)
+   .withPreventGameStatsUpdates(true) // Do not count the Pokemon as seen or defeated since it is ours
+@@ -89,12 +97,7 @@
+           };
+         };
+ 
+-        // Only Pokemon that are not KOed/legal can be trained
+-        const selectableFilter = (pokemon: Pokemon) => {
+-          return isPokemonValidForEncounterOptionSelection(pokemon, `${namespace}:invalidSelection`);
+-        };
+-
+-        return selectPokemonForOption(onPokemonSelected, undefined, selectableFilter);
++        return selectPokemonForOption(onPokemonSelected, undefined, validatePokemonSelection);
+       })
+       .withOptionPhase(async () => {
+         const encounter = globalScene.currentBattle.mysteryEncounter!;
+@@ -207,12 +210,7 @@
+           });
+         };
+ 
+-        // Only Pokemon that are not KOed/legal can be trained
+-        const selectableFilter = (pokemon: Pokemon) => {
+-          return isPokemonValidForEncounterOptionSelection(pokemon, `${namespace}:invalidSelection`);
+-        };
+-
+-        return selectPokemonForOption(onPokemonSelected, undefined, selectableFilter);
++        return selectPokemonForOption(onPokemonSelected, undefined, validatePokemonSelection);
+       })
+       .withOptionPhase(async () => {
+         const encounter = globalScene.currentBattle.mysteryEncounter!;
+@@ -299,12 +297,7 @@
+           return optionSelectItems;
+         };
+ 
+-        // Only Pokemon that are not KOed/legal can be trained
+-        const selectableFilter = (pokemon: Pokemon) => {
+-          return isPokemonValidForEncounterOptionSelection(pokemon, `${namespace}:invalidSelection`);
+-        };
+-
+-        return selectPokemonForOption(onPokemonSelected, undefined, selectableFilter);
++        return selectPokemonForOption(onPokemonSelected, undefined, validatePokemonSelection);
+       })
+       .withOptionPhase(async () => {
+         const encounter = globalScene.currentBattle.mysteryEncounter!;
+@@ -408,6 +401,13 @@
+   };
+ }
+ 
++function validatePokemonSelection(pokemon: PlayerPokemon): string | null {
++  if (pokemon.isFusion()) {
++    return getEncounterText(`${namespace}:noFusion`);
++  }
++  return isPokemonValidForEncounterOptionSelection(pokemon, `${namespace}:invalidSelection`);
++}
++
+ class ModifiersHolder {
+   public value: PokemonHeldItemModifier[] = [];
+ }
+--- a/src/data/mystery-encounters/encounters/uncommon-breed-encounter.ts	2026-12-13 19:58:26.087373172 +0000
++++ b/src/data/mystery-encounters/encounters/uncommon-breed-encounter.ts	2026-12-16 00:34:59.406978530 +0000
+@@ -9,6 +9,7 @@
+ import { MysteryEncounterTier } from "#enums/mystery-encounter-tier";
+ import { MysteryEncounterType } from "#enums/mystery-encounter-type";
+ import { PokeballType } from "#enums/pokeball";
++import type { BattleStat } from "#enums/stat";
+ import { Stat } from "#enums/stat";
+ import type { EnemyPokemon, Pokemon } from "#field/pokemon";
+ import { BerryModifier } from "#modifiers/modifier";
+@@ -33,7 +34,7 @@
+ import { MoveRequirement, PersistentModifierRequirement } from "#mystery-encounters/mystery-encounter-requirements";
+ import { CHARMING_MOVES } from "#mystery-encounters/requirement-groups";
+ import { PokemonData } from "#system/pokemon-data";
+-import { randSeedInt } from "#utils/common";
++import { randSeedInt, randSeedItem } from "#utils/common";
+ import { groupStatChange } from "#utils/stat-change";
+ 
+ /** the i18n namespace for the encounter */
+@@ -71,11 +72,10 @@
+       eventHiddenRerolls: 1,
+     });
+ 
+-    // Pokemon will always have one of its egg moves in its moveset
++    // Pokemon will always have one of its egg moves as the last move in its moveset
+     const eggMoves = pokemon.getEggMoves();
+     if (eggMoves) {
+-      const eggMoveIndex = randSeedInt(4);
+-      const randomEggMove: MoveId = eggMoves[eggMoveIndex];
++      const randomEggMove: MoveId = randSeedItem(eggMoves);
+       encounter.misc = {
+         eggMove: randomEggMove,
+         pokemon,
+@@ -83,17 +83,15 @@
+       if (pokemon.moveset.length < 4) {
+         pokemon.moveset.push(new PokemonMove(randomEggMove));
+       } else {
+-        pokemon.moveset[0] = new PokemonMove(randomEggMove);
++        pokemon.moveset[3] = new PokemonMove(randomEggMove);
+       }
+     } else {
+       encounter.misc.pokemon = pokemon;
+     }
+ 
+-    // Defense/Spd buffs below wave 50, +1 to all stats otherwise
+-    const statChangesForBattle: (Stat.ATK | Stat.DEF | Stat.SPATK | Stat.SPDEF | Stat.SPD | Stat.ACC | Stat.EVA)[] =
+-      globalScene.currentBattle.waveIndex < 50
+-        ? [Stat.DEF, Stat.SPDEF, Stat.SPD]
+-        : [Stat.ATK, Stat.DEF, Stat.SPATK, Stat.SPDEF, Stat.SPD];
++    // Defense buffs below wave 150, speed afterwards
++    const statChangesForBattle: BattleStat[] =
++      globalScene.currentBattle.waveIndex < 150 ? [Stat.DEF, Stat.SPDEF] : [Stat.DEF, Stat.SPDEF, Stat.SPD];
+ 
+     const config: EnemyPartyConfig = {
+       pokemonConfigs: [
+@@ -259,8 +257,7 @@
+ 
+         // Roll IVs a second time
+         pokemon.ivs = pokemon.ivs.map(iv => {
+-          const newValue = randSeedInt(31);
+-          return newValue > iv ? newValue : iv;
++          return Math.max(randSeedInt(31), iv);
+         });
+ 
+         await catchPokemon(pokemon, null, PokeballType.POKEBALL, false);
+@@ -275,16 +272,14 @@
+   .build();
+ 
+ function givePokemonExtraEggMove(pokemon: EnemyPokemon, previousEggMove: MoveId) {
+-  const eggMoves = pokemon.getEggMoves();
++  const eggMoves = pokemon.getEggMoves()?.filter(e => e !== previousEggMove);
+   if (eggMoves) {
+-    let randomEggMove: MoveId = eggMoves[randSeedInt(4)];
+-    while (randomEggMove === previousEggMove) {
+-      randomEggMove = eggMoves[randSeedInt(4)];
+-    }
++    // Choose a random egg move that isn't the previously chosen one
++    const randomEggMove = randSeedItem(eggMoves);
+     if (pokemon.moveset.length < 4) {
+       pokemon.moveset.push(new PokemonMove(randomEggMove));
+     } else {
+-      pokemon.moveset[1] = new PokemonMove(randomEggMove);
++      pokemon.moveset[2] = new PokemonMove(randomEggMove);
+     }
+   }
+ }
+--- a/src/data/mystery-encounters/mystery-encounter-requirements.ts	2026-12-13 19:58:26.087373172 +0000
++++ b/src/data/mystery-encounters/mystery-encounter-requirements.ts	2026-12-16 00:34:59.418912716 +0000
+@@ -111,6 +111,32 @@
+ }
+ 
+ /**
++ * A Generic requirement that checks for the presence of a minimum number of party Pokémon satisfying a given condition.
++ */
++export class PartyRequirement extends EncounterPokemonRequirement {
++  private readonly callback: (pokemon: PlayerPokemon) => boolean;
++
++  constructor(callback: (pokemon: PlayerPokemon) => boolean, minNumberOfPokemon = 1) {
++    super();
++    this.callback = callback;
++    this.minNumberOfPokemon = minNumberOfPokemon;
++    this.invertQuery = false;
++  }
++
++  override queryParty(partyPokemon: PlayerPokemon[]): PlayerPokemon[] {
++    return partyPokemon.filter(pokemon => this.callback(pokemon));
++  }
++
++  override meetsRequirement(): boolean {
++    return this.queryParty(globalScene.getPlayerParty()).length >= this.minNumberOfPokemon;
++  }
++
++  override getDialogueToken(_pokemon?: PlayerPokemon): [string, string] {
++    return ["partyRequirement", this.queryParty(globalScene.getPlayerParty()).length.toString()];
++  }
++}
++
++/**
+  * Combination of multiple {@linkcode EncounterPokemonRequirement | EncounterPokemonRequirements} (OR/AND possible. See {@linkcode isAnd})
+  */
+ export class CombinationPokemonRequirement extends EncounterPokemonRequirement {
