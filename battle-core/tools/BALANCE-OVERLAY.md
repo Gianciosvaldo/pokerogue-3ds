@@ -58,6 +58,20 @@ patches) and the closure capsule. `tools/doublesdiff.sh <checkout> [cases] [seed
 
 `mystery-encounters-overlay-1.12.3.0.patch` goes on top of the rules-fixes tree (`git apply`): upstream 3234af2e6 (Uncommon Breed: the egg move is drawn with `randSeedItem`, the extra egg move skips the first, stat stages Def/SpDef below wave 150 and Def/SpDef/Spd from 150), d80590309 (Clowning Around: 13 abilities, Mr. Mime knows Metronome instead of Ally Switch; the shiny commits d71fc74cc/6ed308fd7 net to nothing) and 8473de9f9 (Training Session: a fusion cannot be trained, and the encounter needs one unfused member, fainted ones counted). `game-core/tools/breeddiff.sh`, `clowndiff.sh` and `trainingdiff.sh` assert the exact pin HEAD, so they were run as copies without the `rev-parse HEAD` line (and `GC_MYS_OUT` an absolute path): seeds 777/4242/9001, 0 differences for Breed and Clowning Around; Training Session seed 777, 300 cases with fused members, 11,910 fields, 0 differences. The comparators' expectations for those three encounters now follow 1.12.3.0, not the pin.
 
+## Moveset generator overlay (eighth patch)
+
+`moveset-generator-overlay-1.12.3.0.patch` goes on top of the rules-fixes tree (`git apply`; the mystery-encounters overlay is independent): upstream's enemy moveset generator at
+v1.12.3.0 (`src/ai/ai-moveset-gen.ts`, commits e6137c1eb and e14b84581) with the `RequireTypeCondition` / `hasCondition(fn)` / `getTypes({ forMoveGen })` hunks it needs in
+`move-condition.ts`, `move.ts` and `pokemon.ts`. What it changes, all ported as written (quirks included): every Pokemon, wild too, is forced a STAB move of its Tera type
+(`getTypes({ forMoveGen })` answers the Tera type alone; Terapagos Stellar, Ogerpon by form, Shedinja Bug), priority moves are not forced above level 45, Burn Up and Double Shock
+need the type (bosses and trainers), the fill step keeps two damaging moves when the pool has them, the generate loop runs while `baseWeights.size > 0`.
+`game-core/tools/movegendiff.sh` asserts the exact pin HEAD like the other rigs, so it is run as a copy without its `rev-parse HEAD` lines (and `GC_MG_OUT` absolute):
+`sed '/rev-parse HEAD/d; s|^HERE=.*|HERE=<repo>/game-core|' game-core/tools/movegendiff.sh > /tmp/mvdiff.sh; sh /tmp/mvdiff.sh <tree> <cases> <seed>` (seeds 777/4242/9001; `GC_MG_RND=1` replays the Challenge Mode trace). The trace now carries each case's Tera type (the comparator passes it as `tera_type`; the producer sets `teraType`, else it keeps the
+one Pokemon the producer reuses). `gen/out/gc_movegen_data.c` is redumped from this tree (`gen/dump-movegen.test.ts`: Gorilla Tactics is a StatMultiplier now, the require-type
+table, `PRIORITY_STAB_LEVEL_CUTOFF`). `game-core/tools/regen-moveset-fixtures.sh <tree>` re-runs every producer whose fixture holds what upstream's generator makes (wild, wild
+boss, fused boss, constructor finish, Weird Dream, and `adapter-legacy.native.inc`: the rows run-core's pinned "clean factory" used to answer for Caterpie, Weedle, Magikarp and
+Ditto, which game-core no longer routes there). `MG_PLANT_PREBUILT=<build dir> tools/movegenplant.sh` reuses one build for every plant (about 3 minutes instead of hours).
+
 ## Known producer settings (not in the producers' own comments)
 
 - `tests/mystery-weird.producer.test.ts`: `GC_W=42 GC_WD_N=120 GC_MYS_SEED=777`
@@ -66,6 +80,9 @@ patches) and the closure capsule. `tools/doublesdiff.sh <checkout> [cases] [seed
   with a second overlay on top of the first, `egg-price-overlay-1.12.3.0.patch` (`git apply`; `getSameSpeciesEggCandyCounts` returns upstream
   1.12.3.0's flat price by point cost, which the Pokedex "Egg" filter reads). The code at 0b777a9 cannot make this fixture: its Pokedex UI differs.
 - wild/boss retained producers take a filtered `wild-movesets.legacy-inputs` (wild: kind 1 or not legacy and not boss, 1025 rows;
-  boss: kind 0, not legacy, boss, 750 rows)
+  boss: kind 0, not legacy, boss, 750 rows); `tools/regen-moveset-fixtures.sh` does the filtering (and also replays the 1,131 `legacy` rows into `adapter-legacy.native.inc`)
 - the pinned hashes in `build-trainer-constructor-proof.py` and `build-gym-egg-proof.py` cover observations; they were re-pinned
-  because the same inputs were re-observed with the new data.
+  because the same inputs were re-observed with the new data (again on 2026-12-16 for the moveset generator: the trainer, grunt, gym-egg and
+  Daily start fixtures hold movesets). Their `reproduce-*.sh` scripts assert the pin, so run copies without the `rev-parse`/`git -C`/`cmp` lines
+  against the moveset-overlay tree; `daily_start_host_test.c` keeps the moves/PP of its six starters from the same producer
+  (`GC_DAILY_N=2 GC_DAILY_SEEDS=MjAyNC0wNS0xMA==,MjAyNi0xMi0xMA==`).

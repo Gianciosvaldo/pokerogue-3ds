@@ -133,6 +133,11 @@ it("movegen oracle", async () => {
     e.nature = nature;
     e.ivs = ivs;
     e.moveset = [];
+    /* 1.12.3.0 forces a STAB move of the Tera type (getTypes({forMoveGen: true})), so the Tera type matters: a real one (one of the Pokemon's own types, as
+     * the constructor rolls it) two times in three, else any of the 18 (what a trainer's config can give) */
+    const ownTypes = e.getTypes({ includeTeraType: false, bypassSummonData: true, ignoreThirdType: true });
+    const teraDraw = rnd(3), teraOwn = rnd(ownTypes.length), teraAny = rnd(18);
+    e.teraType = teraDraw === 0 ? teraAny : ownTypes[teraOwn];
     /* a boss has its passive and, in doubles, the doubles-only moves; everything else is a plain wild Pokemon */
     const segments = boss ? 1 + rnd(4) : 0;
     /* the weather-focus bosses get a weather passive half the time (Weather Ball's type follows the last summoner, the passive's) */
@@ -144,7 +149,7 @@ it("movegen oracle", async () => {
     e.calculateStats();
     e.hp = e.stats[0];
     setWeather(weather);
-    return { sp, form, level, abilityIndex, gender, nature, ivs, weather, segments, passive, double };
+    return { sp, form, level, abilityIndex, gender, nature, tera: e.teraType, ivs, weather, segments, passive, double };
   };
 
   /* GC_MG_RND: the case's game mode, run seed and challenges (written before the case; none of it draws from the RNG under test) */
@@ -191,7 +196,7 @@ it("movegen oracle", async () => {
       return;
     }
     if (pendingR) lines.push(pendingR);
-    lines.push(`M ${i} ${s.sp.speciesId} ${s.form} ${s.level} ${s.abilityIndex} ${e.customPokemonData.ability} ${e.getAbility().id} ${s.gender} ${s.nature} ${s.ivs.join(" ")} ${s.weather} ${offset} ${waveSeed} ${e.stats.join(" ")} ${moves.length} ${moves.join(" ")} ${d1} ${d2}`);
+    lines.push(`M ${i} ${s.sp.speciesId} ${s.form} ${s.level} ${s.abilityIndex} ${e.customPokemonData.ability} ${e.getAbility().id} ${s.gender} ${s.nature} ${s.tera} ${s.ivs.join(" ")} ${s.weather} ${offset} ${waveSeed} ${e.stats.join(" ")} ${moves.length} ${moves.join(" ")} ${d1} ${d2}`);
   };
   for (let i = 0; i < N; i++) {
     challengeCase();
@@ -224,7 +229,7 @@ it("movegen oracle", async () => {
       return;
     }
     if (pendingR) lines.push(pendingR);
-    lines.push(`B ${i} ${s.sp.speciesId} ${s.form} ${s.level} ${s.abilityIndex} ${e.customPokemonData.ability} ${e.getAbility().id} ${s.gender} ${s.nature} ${s.ivs.join(" ")} ${s.weather} ${offset} ${waveSeed} ${s.segments} ${s.passive} ${e.getPassiveAbility().id} ${s.double ? 1 : 0} ${e.stats.join(" ")} ${moves.length} ${moves.join(" ")} ${d1} ${d2}`);
+    lines.push(`B ${i} ${s.sp.speciesId} ${s.form} ${s.level} ${s.abilityIndex} ${e.customPokemonData.ability} ${e.getAbility().id} ${s.gender} ${s.nature} ${s.tera} ${s.ivs.join(" ")} ${s.weather} ${offset} ${waveSeed} ${s.segments} ${s.passive} ${e.getPassiveAbility().id} ${s.double ? 1 : 0} ${e.stats.join(" ")} ${moves.length} ${moves.join(" ")} ${d1} ${d2}`);
     if (i % 6 === 0) {
       /* the effective power of every damaging move for this boss (its passive's attributes apply after its ability's) */
       globalScene.movesetGenInProgress = true;
@@ -305,7 +310,7 @@ it("movegen oracle", async () => {
     globalScene.movesetGenInProgress = true;
     const powers = damaging.map(id => allMoves[id].calculateEffectivePower(e));
     globalScene.movesetGenInProgress = false;
-    lines.push(`E ${i} ${s.sp.speciesId} ${s.form} ${s.level} ${s.abilityIndex} ${ability} ${s.gender} ${s.nature} ${s.ivs.join(" ")} ${s.weather} ${e.stats.join(" ")} ${powers.length} ${damaging.map((id, k) => `${id} ${powers[k]}`).join(" ")}`);
+    lines.push(`E ${i} ${s.sp.speciesId} ${s.form} ${s.level} ${s.abilityIndex} ${ability} ${s.gender} ${s.nature} ${s.tera} ${s.ivs.join(" ")} ${s.weather} ${e.stats.join(" ")} ${powers.length} ${damaging.map((id, k) => `${id} ${powers[k]}`).join(" ")}`);
   }
   /* Weather Ball: its type follows the weather the Pokemon's own ability (a boss: its passive) summons. It is a TM, so the level-up rows above miss it and the
    * random draws almost never pair a species that can have it with a summoner: species with the move (a TM, a level-up row or an egg move), a summoner of each

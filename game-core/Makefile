@@ -801,7 +801,7 @@ $(BUILD)/candy_hook_test: tests/candy_hook_test.c $(BUILD)/libgc.a $(REWARD_LIB)
 $(BUILD)/resume_test: tests/resume_test.c tools/gcplay.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/resume_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB) -lm -o $@
 
-$(BUILD)/enemy_moveset_test: tests/enemy_moveset_test.c tests/fixtures/wild-movesets.native.inc tests/fixtures/wild-boss-movesets.native.inc $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
+$(BUILD)/enemy_moveset_test: tests/enemy_moveset_test.c tests/fixtures/wild-movesets.native.inc tests/fixtures/wild-boss-movesets.native.inc tests/fixtures/adapter-legacy.native.inc $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB) -lm -o $@
 
 # the save checks, level/evo tests, biome tests, voucher/egg tests, then 200 soak runs twice: with a save/load round trip at every save point, the runs'

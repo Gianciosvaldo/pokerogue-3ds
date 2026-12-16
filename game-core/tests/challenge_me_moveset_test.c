@@ -283,8 +283,10 @@ static void final_boss(void)
 /* gc_enemy_moveset's clean factory (run-core's pr_run_enemy_moveset: Smeargle, Eternatus, Caterpie, Weedle, Magikarp and Ditto) knows no battle rule: a Challenge run with Inverse
  * Battle or Flip Stat goes to the weighted generator (gc_movegen.c, validated with both), which the first half of this file's final boss test depends on (Earth Power, not
  * Flamethrower). For each rule, 6 species x 34 levels x 40 seeds: the moves with the rule on (the guard) and with the run's has_challenges taken off for the call (what the clean
- * factory alone gives) are compared. Inverse Battle must differ for Eternatus (every case), Flip Stat for some of the four small species, and Passives for none (so it is not guarded).
- * The counts as measured: Inverse 1,360 of 8,160, Flip Stat 308, Passives 0. */
+ * factory alone gives) are compared. Inverse Battle must differ for Eternatus (every case) and Passives for none (so it is not guarded).
+ * 1.12.3.0: Caterpie, Weedle, Magikarp and Ditto no longer take the clean factory at all (it knows neither the Tera-type STAB move nor the two damaging moves, see gc_moveset.c), so
+ * Flip Stat, which only changed those four, no longer differs between the two calls: both are the weighted generator. The counts as measured: Inverse 1,360 of 8,160, Flip Stat 0
+ * (was 308 with the factory), Passives 0. */
 static void clean_factory_and_the_rules(void)
 {
     static const int species[6] = {SPECIES_ID_CATERPIE, SPECIES_ID_WEEDLE, SPECIES_ID_MAGIKARP, SPECIES_ID_DITTO, SPECIES_ID_SMEARGLE, SPECIES_ID_ETERNATUS};
@@ -332,7 +334,7 @@ static void clean_factory_and_the_rules(void)
         }
     }
     CHECK(differ[0] >= 1000);   /* Eternatus in every case */
-    CHECK(differ[1] >= 200);
+    CHECK(differ[1] == 0);
     CHECK(differ[2] == 0);
 }
 

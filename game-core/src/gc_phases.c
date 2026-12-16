@@ -763,6 +763,10 @@ bool gc_phase_start(gc_run *run, gc_rphase *p)
         return true;
     }
     case RP_TURN_INIT: {
+        /* the battle's start ended in a VictoryPhase: the wild enemy fainted on entry (Stealth Rock or Spikes on a Shedinja or another
+         * 1-HP summon). Upstream's FaintPhase queues the VictoryPhase and the TurnInitPhase never comes; the commands must not be asked
+         * with nobody to fight (the soak's "asked command with no enemy") */
+        if (run->eng.stop == PH_VICTORY) { after_stop(run, PH_VICTORY); return true; }
         /* a TurnInitPhase that came up mid-turn (shiftPhase popped a dynamic marker whose MovePhase was removed): the rest of the turn runs
          * first, then the TurnInitPhase that ends it brings the commands */
         if (gc_battle_has_pending(run)) { after_stop(run, gc_battle_continue_pending(run)); return true; }

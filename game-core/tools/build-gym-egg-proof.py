@@ -74,8 +74,8 @@ expected=[(t,w,l,False)for t in[200,216,222,223]for w in[31,91,131]for l in[79,8
 expected +=[(t,w,l,True)for t in[222,223]for w in[31,91,131]for l in[79,80,120,121,169,170,200,201]for _ in range(2)]
 assert len(x['rows'])==len(x['parties'])==len(expected)==288
 assert len(x['api'])==18
-assert hashlib.sha256(json.dumps(x['rows'],sort_keys=True,separators=(',',':')).encode()).hexdigest()=='3f2f6430c9dd62d78fa6977930d40ec61dc9a0257d82dca1b7315d4cf3729288'
-assert hashlib.sha256(json.dumps(x['parties'],sort_keys=True,separators=(',',':')).encode()).hexdigest()=='d8111bfc56906b012e01f26a4c9ad07963ac7244f745b3e58f8196b938dc4d53'
+assert hashlib.sha256(json.dumps(x['rows'],sort_keys=True,separators=(',',':')).encode()).hexdigest()=='f947473fba17511953e18143774d3bee31186d563a645926a63e309581223c52'
+assert hashlib.sha256(json.dumps(x['parties'],sort_keys=True,separators=(',',':')).encode()).hexdigest()=='a989491d81ae7ccfab75ca299155516a0f579d8817136eedf0389a73b0c8497c'
 member_rows=[];group_rows=[]
 for full,groups in[(False,x['rows']),(True,x['parties'])]:
  for index,r in enumerate(groups):

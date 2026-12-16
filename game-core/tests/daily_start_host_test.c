@@ -1,6 +1,6 @@
 /* The start of a Daily Run, pinned to what upstream (8555c08) did for two dates: TitlePhase.initDailyRun run on a headless scene for each seed, its party, items
  * and biome copied here (tests/daily-start.producer.test.ts is the producer, tools/dailystartdiff.sh the 6000-case comparison). This test needs no upstream:
- * it holds those answers, and checks what a run does with them (the first battle, the session count, the same run from the same seed, a save at wave 1). */
+ * it holds those answers (the moves and PP since 2026-12-16 from upstream's 1.12.3.0 moveset generator, the same producer run on battle-core/tools/moveset-generator-overlay-1.12.3.0.patch), and checks what a run does with them (the first battle, the session count, the same run from the same seed, a save at wave 1). */
 #include "../src/internal.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,9 +26,9 @@ typedef struct {
 static const want WANT[] = {
     {"MjAyNC0wNS0xMA==", 50814, 32432, 14, 1000,
      {
-      {870, 0, 20, 0, 4, 0, -1, 0, 0, 0, 1, 384588010, 58, 58, 49, 50, 34, 33, 38, 10, 20, 25, 8, 23, 15, 249, 339, 29, 182, 15, 20, 15, 5},
+      {870, 0, 20, 0, 4, 0, -1, 0, 0, 0, 1, 384588010, 58, 58, 49, 50, 34, 33, 38, 10, 20, 25, 8, 23, 15, 249, 29, 339, 182, 15, 15, 20, 5},
       {251, 0, 20, 0, 30, 22, -1, 0, 0, 0, 13, 3578569455, 75, 75, 48, 46, 45, 59, 40, 25, 19, 5, 2, 23, 30, 60, 345, 226, 73, 20, 20, 40, 10},
-      {225, 0, 20, 1, 55, 3, 1, 0, 0, 0, 14, 1124598064, 52, 52, 32, 23, 28, 24, 44, 20, 14, 4, 7, 9, 31, 332, 196, 217, 0, 20, 15, 15, 0},
+      {225, 0, 20, 1, 55, 3, 1, 0, 0, 0, 14, 1124598064, 52, 52, 32, 23, 28, 24, 44, 20, 14, 4, 7, 9, 31, 196, 332, 217, 0, 15, 20, 15, 0},
      },
      14,
      {
@@ -49,9 +49,9 @@ static const want WANT[] = {
      }},
     {"MjAyNi0xMi0xMA==", 33252, 27547, 7, 1000,
      {
-      {92, 0, 20, 0, 26, 24, 1, 0, 0, 0, 7, 1142856602, 42, 42, 20, 18, 48, 22, 41, 2, 8, 7, 18, 19, 23, 122, 109, 123, 174, 30, 10, 20, 10},
+      {92, 0, 20, 0, 26, 24, 1, 0, 0, 0, 7, 1142856602, 42, 42, 20, 18, 48, 22, 41, 2, 8, 7, 18, 19, 23, 122, 123, 212, 174, 30, 20, 5, 10},
       {235, 0, 20, 1, 101, 23, 1, 0, 0, 0, 0, 4270602446, 53, 53, 18, 22, 13, 28, 41, 7, 29, 16, 13, 13, 30, 166, 0, 0, 0, 1, 0, 0, 0},
-      {251, 0, 20, 0, 30, 20, -1, 0, 0, 0, 13, 1927107194, 75, 75, 40, 48, 48, 54, 47, 27, 1, 18, 16, 21, 13, 345, 60, 219, 226, 20, 20, 25, 40},
+      {251, 0, 20, 0, 30, 20, -1, 0, 0, 0, 13, 1927107194, 75, 75, 40, 48, 48, 54, 47, 27, 1, 18, 16, 21, 13, 60, 345, 219, 226, 20, 20, 25, 40},
      },
      12,
      {

@@ -11,6 +11,7 @@ typedef struct {
     int move_power_ceiling, forced_signature_move_chance, level_based_denylist_threshold;
     double boss_extra_weight_multiplier;
     int common_tm_level, relearn_level;
+    int priority_stab_level;   /* PRIORITY_STAB_LEVEL_CUTOFF: above it a priority move is not forced as the STAB move (1.12.3.0) */
 } gc_mg_constants;
 extern const gc_mg_constants gc_mg_const;
 
@@ -76,6 +77,10 @@ extern const gc_mg_signature gc_mg_signatures[];
 extern const uint16_t gc_mg_rival_sig_moves[];
 extern const int gc_mg_rival_sig_count;
 extern const gc_mg_signature gc_mg_rival_signatures[];
+/* moves with a RequireTypeCondition (1.12.3.0: Burn Up, Double Shock): the type the user must have */
+typedef struct { uint16_t move; uint8_t type; } gc_mg_require_type;
+extern const int gc_mg_require_type_count;
+extern const gc_mg_require_type gc_mg_require_types[];
 extern const int gc_mg_stab_blacklist_count;
 extern const uint16_t gc_mg_stab_blacklist[];
 
