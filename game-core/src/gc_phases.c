@@ -511,8 +511,12 @@ static void battle_end(gc_run *run, gc_rphase *p)
     if (!gc_temp_lapse(run, NULL)) gc_stub(run, GC_STUB_POST_BATTLE);
     if (!gc_lure_lapse(run, NULL)) gc_stub(run, GC_STUB_POST_BATTLE);
     if (!victory && !gc_rq_has(run, RP_SELECT_MODIFIER)) {
-        if (bt->enemy_faints > 0) gc_rq_unshift(run, gc_rp(RP_SELECT_MODIFIER, 0, 0, 0));
-        else if (!bt->successful_run) gc_rq_unshift(run, gc_rp(RP_SELECT_MODIFIER, 1, 0, 0));   /* no reroll, no fill: rewards stub */
+        /* a successful run gives nothing, a kill earlier in the battle or not (upstream 86649c6b4: the player won't get rewards when running after
+         * defeating an enemy) */
+        if (!bt->successful_run) {
+            if (bt->enemy_faints > 0) gc_rq_unshift(run, gc_rp(RP_SELECT_MODIFIER, 0, 0, 0));
+            else gc_rq_unshift(run, gc_rp(RP_SELECT_MODIFIER, 1, 0, 0));   /* no reroll, no fill: rewards stub */
+        }
     }
     in->last_battle_type = run->battle_type;
     in->last_final_boss = gc_is_classic_mode(run->run.mode) && pr_run_is_wave_final(run->run.mode, run->wave);

@@ -1,17 +1,15 @@
 #include "pr/ability_randomizer.h"
 #include <string.h>
 
-static struct { int value; pr_seedstr seed; bool cost_applies; } ctx;
+static struct { int value; pr_seedstr seed; } ctx;
 
 void pr_ability_randomizer_set(int value, const pr_seedstr *seed)
 {
     memset(&ctx.seed, 0, sizeof ctx.seed);
     if (seed) ctx.seed = *seed;
     ctx.value = value;
-    ctx.cost_applies = value > 0;
 }
 
-void pr_ability_randomizer_set_cost_applies(bool applies) { ctx.cost_applies = ctx.value > 0 && applies; }
 
 int pr_ability_randomizer_value(void) { return ctx.value; }
 
@@ -70,7 +68,7 @@ uint16_t pr_species_ability(int species, uint16_t ability)
     if (ctx.value > 2) {
         switch (ability) {
         case ABILITY_ID_SCHOOLING: case ABILITY_ID_POWER_CONSTRUCT: case ABILITY_ID_BATTLE_BOND: case ABILITY_ID_DISGUISE:
-        case ABILITY_ID_ICE_FACE: case ABILITY_ID_ZERO_TO_HERO: case ABILITY_ID_TERA_SHIFT: case ABILITY_ID_TERA_SHELL:
+        case ABILITY_ID_ICE_FACE: case ABILITY_ID_SHIELDS_DOWN: case ABILITY_ID_ZERO_TO_HERO: case ABILITY_ID_TERA_SHIFT: case ABILITY_ID_TERA_SHELL:
         case ABILITY_ID_TERAFORM_ZERO:
             return ability;
         default:
@@ -93,7 +91,7 @@ uint16_t pr_form_ability(const pr_form *f, int ability_index)
 
 int pr_ability_randomizer_cost_delta(int species)
 {
-    if (!ctx.cost_applies) return 0;
+    if (!ctx.value) return 0;
     switch (species) {
     case SPECIES_ID_NINCADA: return -2;   /* 4 -> 2 */
     case SPECIES_ID_MEDITITE: return -1;  /* 3 -> 2 */

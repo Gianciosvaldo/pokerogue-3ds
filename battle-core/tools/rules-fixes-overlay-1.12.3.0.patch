@@ -451,7 +451,7 @@ index 95c5e61..a51952e 100644
        return false;
      }
 diff --git a/src/phases/battle-end-phase.ts b/src/phases/battle-end-phase.ts
-index 7f1212401..771c135ea 100644
+index 7f1212401..fd5160ae2 100644
 --- a/src/phases/battle-end-phase.ts
 +++ b/src/phases/battle-end-phase.ts
 @@ -46,6 +46,21 @@ export class BattleEndPhase extends BattlePhase {
@@ -476,6 +476,23 @@ index 7f1212401..771c135ea 100644
      for (const pokemon of globalScene.getPokemonAllowedInBattle()) {
        applyAbAttrs("PostBattleAbAttr", { pokemon, victory: this.isVictory });
      }
+@@ -77,10 +92,14 @@ export class BattleEndPhase extends BattlePhase {
+     }
+ 
+     globalScene.updateModifiers();
+-    if (!this.isVictory && !globalScene.phaseManager.hasPhaseOfType("SelectModifierPhase")) {
++    if (
++      !this.isVictory
++      && !globalScene.phaseManager.hasPhaseOfType("SelectModifierPhase")
++      && !globalScene.currentBattle.successfulRun
++    ) {
+       if (globalScene.currentBattle.enemyFaints > 0) {
+         globalScene.phaseManager.unshiftNew("SelectModifierPhase");
+-      } else if (!globalScene.currentBattle.successfulRun) {
++      } else {
+         globalScene.phaseManager.unshiftNew("SelectModifierPhase", 0, undefined, {
+           fillRemaining: false,
+           rerollMultiplier: -1,
 diff --git a/src/phases/command-phase.ts b/src/phases/command-phase.ts
 index 85bbdd7..22e59f0 100644
 --- a/src/phases/command-phase.ts

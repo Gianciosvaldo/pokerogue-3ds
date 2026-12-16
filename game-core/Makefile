@@ -1434,6 +1434,14 @@ $(BUILD)/endless_terminal_test: tests/endless_terminal_test.c $(BUILD)/libgc.a $
 	$(MAKE) -s -C $(BATTLE_CORE) build/wide-substitute-frame.inc
 	$(CC) $(CPPFLAGS) -I$(BATTLE_CORE)/build $(CFLAGS) $< $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB) -Wl,--wrap=pr_prepare_post_battle_money -lm -o $@
 
+all: $(BUILD)/battle_end_flee_host_test
+test: battle-end-flee-host-test
+battle-end-flee-host-test: $(BUILD)/battle_end_flee_host_test
+	$(BUILD)/battle_end_flee_host_test
+$(BUILD)/battle_end_flee_host_test: tests/battle_end_flee_host_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -lm -o $@
+.PHONY: battle-end-flee-host-test
+
 all: $(BUILD)/endless_terminal_host_test
 test: endless-terminal-host-test
 endless-terminal-host-test: $(BUILD)/endless_terminal_host_test

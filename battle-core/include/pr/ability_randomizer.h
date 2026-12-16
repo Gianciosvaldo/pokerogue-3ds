@@ -26,8 +26,6 @@ uint16_t pr_species_passive(int species, uint16_t passive);
 uint16_t pr_form_ability(const pr_form *form, int ability_index);
 
 /* applyStarterCost: the cost change of the seven species the challenge re-prices (0 for the others), applied before the candy reductions.
- * applyChallenges stops at the first challenge that answers true and Fresh Start (listed before it) always does, so with Fresh Start on the change is
- * not applied: game-core says so with pr_ability_randomizer_set_cost_applies. */
+ * It also applies with Fresh Start (upstream 1.12.3.0, 1e55f5b74: Fresh Start adds the candy reductions back to the cost instead of stopping the chain). */
 int pr_ability_randomizer_cost_delta(int species);
-void pr_ability_randomizer_set_cost_applies(bool applies);
 #endif

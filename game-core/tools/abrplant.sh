@@ -58,8 +58,9 @@ plant trace passive-at-value-1 $A 's/    return ctx.value < 2 ? passive : roll(s
 plant trace passive-not-at-value-3 $A 's/    return ctx.value < 2 ? passive : roll(species, passive);/    return ctx.value != 2 ? passive : roll(species, passive);/'
 plant trace keeps-schooling $A 's/case ABILITY_ID_SCHOOLING: case ABILITY_ID_POWER_CONSTRUCT: case ABILITY_ID_BATTLE_BOND: case ABILITY_ID_DISGUISE:/case ABILITY_ID_POWER_CONSTRUCT: case ABILITY_ID_BATTLE_BOND: case ABILITY_ID_DISGUISE:/'
 plant trace keeps-battle-bond $A 's/case ABILITY_ID_POWER_CONSTRUCT: case ABILITY_ID_BATTLE_BOND: case ABILITY_ID_DISGUISE:/case ABILITY_ID_POWER_CONSTRUCT: case ABILITY_ID_DISGUISE:/'
-plant trace keeps-tera-shell $A 's/case ABILITY_ID_ICE_FACE: case ABILITY_ID_ZERO_TO_HERO: case ABILITY_ID_TERA_SHIFT: case ABILITY_ID_TERA_SHELL:/case ABILITY_ID_ICE_FACE: case ABILITY_ID_ZERO_TO_HERO: case ABILITY_ID_TERA_SHIFT:/'
+plant trace keeps-tera-shell $A 's/case ABILITY_ID_ICE_FACE: case ABILITY_ID_SHIELDS_DOWN: case ABILITY_ID_ZERO_TO_HERO: case ABILITY_ID_TERA_SHIFT: case ABILITY_ID_TERA_SHELL:/case ABILITY_ID_ICE_FACE: case ABILITY_ID_SHIELDS_DOWN: case ABILITY_ID_ZERO_TO_HERO: case ABILITY_ID_TERA_SHIFT:/'
 plant trace keeps-teraform-zero $A 's/        case ABILITY_ID_TERAFORM_ZERO:$/        case ABILITY_ID_TERAFORM_ZERO + 100000:/'
+plant trace keeps-shields-down $A 's/case ABILITY_ID_ICE_FACE: case ABILITY_ID_SHIELDS_DOWN: case ABILITY_ID_ZERO_TO_HERO:/case ABILITY_ID_ICE_FACE: case ABILITY_ID_ZERO_TO_HERO:/'
 # the starter costs (trace: Q lines)
 plant trace cost-nincada $A 's/case SPECIES_ID_NINCADA: return -2;/case SPECIES_ID_NINCADA: return -1;/'
 plant trace cost-meditite $A 's/case SPECIES_ID_MEDITITE: return -1;/case SPECIES_ID_MEDITITE: return 0;/'
@@ -68,7 +69,7 @@ plant trace cost-dewpider $A 's/case SPECIES_ID_DEWPIDER: return -1;/case SPECIE
 plant trace cost-archen $A 's/case SPECIES_ID_ARCHEN: return 1; /case SPECIES_ID_ARCHEN: return 2; /'
 plant trace cost-slakoth $A 's/case SPECIES_ID_SLAKOTH: return 2; /case SPECIES_ID_SLAKOTH: return 1; /'
 plant trace cost-regigigas $A 's/case SPECIES_ID_REGIGIGAS: return 1;/case SPECIES_ID_REGIGIGAS: return 2;/'
-plant trace cost-with-fresh-start gc_challenge.c 's/    pr_ability_randomizer_set_cost_applies(!set->value\[CHALLENGES_FRESH_START\]);.*/    pr_ability_randomizer_set_cost_applies(true);/'
+plant trace cost-ignored-with-fresh-start gc_challenge.c 's/    if (set \&\& set->value\[CHALLENGES_FRESH_START\]) return gc_starter_cost(species) + pr_ability_randomizer_cost_delta(species);/    if (set \&\& set->value[CHALLENGES_FRESH_START]) return gc_starter_cost(species);/'
 plant trace cost-after-reductions gc_mon.c 's/    double v = base + pr_ability_randomizer_cost_delta(species);/    double v = base;/'
 # where it is read (battle-core's getAbility and getPassiveAbility, game-core's creation)
 plant trace pokemon-fusion-ability-not-rolled battle-core/src/pokemon.c 's/        return pr_form_ability(form, p->fusion_ability_index);/        return p->fusion_ability_index == 0 ? form->ability1 : p->fusion_ability_index == 1 ? form->ability2 : form->ability_hidden;/'
