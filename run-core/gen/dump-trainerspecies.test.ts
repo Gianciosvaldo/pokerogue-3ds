@@ -45,7 +45,7 @@ it("dump trainer species data", () => {
     return r;
   };
   const rows = all.map(
-    s => `    {${s.isCatchable() ? 1 : 0}, ${root(s.speciesId)}, {${s.type1}, ${s.type2 ?? -2}}},`,
+    s => `    {${s.isCatchable() ? 1 : 0}, ${root(s.speciesId)}, {${s.type1}, ${s.type2 ?? -2}}, ${speciesDataRegistry.getPrevolution(s.speciesId) ?? 0}},`,
   );
 
   const moveIds = allMoves.filter(m => m && m.id > 0).map(m => m.id);

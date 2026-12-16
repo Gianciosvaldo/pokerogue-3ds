@@ -752,9 +752,14 @@ void gc_ai_reset(gc_run *run)
 void gc_ai_enemy_party(gc_run *run)
 {
     gc_internal *in = gc_int(run);
+    /* upstream 1.12.3.0 constructs a partyMemberFunc's member before the others, so enemyParty.length at that moment (not the slot) is its initialTeamIndex */
+    int8_t first[PR_MAX_PARTY_TEMPLATE];
+    for (int i = 0; i < PR_MAX_PARTY_TEMPLATE; i++) first[i] = (int8_t)i;
+    if (run->battle_type == BATTLE_TYPE_TRAINER && run->n_enemy <= PR_MAX_PARTY_TEMPLATE)
+        pr_run_trainer_initial_indices(run->trainer_type, run->double_battle, run->n_enemy, run->n_enemy, first);
     for (int i = 0; i < run->n_enemy; i++) {
         pr_ai_mon *m = pr_ai_mon_of(&in->ai, &run->enemy[i].b);
-        if (m) { m->initial_team_index = (int8_t)i; m->trainer_slot = run->enemy[i].trainer_slot; }
+        if (m) { m->initial_team_index = first[i < PR_MAX_PARTY_TEMPLATE ? i : 0]; m->trainer_slot = run->enemy[i].trainer_slot; }
     }
 }
 

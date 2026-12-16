@@ -3,6 +3,8 @@
 # producer writes (the real gym leader of a boss wave, the real fixed Elite Four / Champion of waves 182..190, their templates, levels and every
 # member's constructor state), replayed through gc_new_battle as the app starts the wave and compared by tests/gym_e4_diff_test.c.
 # usage: tools/gymdiff.sh <upstream checkout> [N=3000] [seed=777]   (~1 s per 40 cases)
+# Not for upstream 1.12.3.0 trees: its closures set abilityIndex after the constructor and this producer has no P lines (the post-process state), so it reports the
+# ability slots of those members; use DIFF_MODE=gym tools/evildiff.sh instead (evil.producer.test.ts writes them).
 set -eu
 UP=${1:?pinned upstream dir}; N=${2:-3000}; SEED=${3:-777}
 HERE=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)

@@ -15,6 +15,24 @@ import * as fs from "node:fs";
 import Phaser from "phaser";
 import { it, vi } from "vitest";
 
+// 1.12.3.0 EncounterPhase: the members a partyMemberFunc fixes are generated first (with the function's key as the index), then the others in order; two named
+// trainers' double generates every slot in order. Returns [slot, genPartyMember index, usingPartyMemberFunc] in generation order.
+function genSteps(trainer: any, levels: number[]): [number, number, boolean][] {
+  const config = trainer.config;
+  const template = trainer.getPartyTemplate();
+  const isDoubleTrainer = !!config.trainerTypeDouble && trainer.isDouble() && !config.doubleOnly;
+  const steps: [number, number, boolean][] = [];
+  const leftover: number[] = [];
+  levels.forEach((_l, i) => {
+    if (isDoubleTrainer) steps.push([i, i, false]);
+    else if (Object.hasOwn(config.partyMemberFuncs, i)) steps.push([i, i, true]);
+    else if (Object.hasOwn(config.partyMemberFuncs, i - template.size)) steps.push([i, i - template.size, true]);
+    else leftover.push(i);
+  });
+  for (const i of leftover) steps.push([i, i, false]);
+  return steps;
+}
+
 it("gym/e4 producer", async () => {
   const N = Number(process.env.DIFF_N ?? 500);
   const OUT = process.env.DIFF_OUT ?? "/tmp/pr-gym-e4-cases.txt";
@@ -115,11 +133,12 @@ it("gym/e4 producer", async () => {
     battle.enemyParty = [];
 
     const members: string[] = [];
-    for (let e = 0; e < levels.length; e++) {
-      const p: any = trainer.genPartyMember(e);
+    const isDoubleTrainer = !!trainer.config.trainerTypeDouble && trainer.isDouble() && !trainer.config.doubleOnly;
+    for (const [e, key, usingFunc] of genSteps(trainer, levels)) {
+      const p: any = trainer.genPartyMember(key, levels[e], isDoubleTrainer, usingFunc);
       battle.enemyParty[e] = p;
-      members.push(`M ${p.species.speciesId} ${p.__task49Snapshot ?? "none"}`);
     }
+    for (const p of battle.enemyParty) members.push(`M ${p.species.speciesId} ${p.__task49Snapshot ?? "none"}`);
 
     lines.push([
       "C", fixed ? 1 : 0, scene.seed, wave, biome, offsetGym ? 1 : 0, scene.waveCycleOffset,

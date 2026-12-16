@@ -2,7 +2,7 @@
 """Writes gen/out/run_evil_closures.c: the partyMemberFuncs of the evil teams' admins and bosses and of the Elite Four and Champions.
 
 Their closures are getRandomPartyMemberFunc([species...], TrainerSlot.TRAINER, ignoreEvolution, postProcess) written out in
-src/data/trainers/trainer-config.ts of the pinned upstream, so (unlike the data the vitest dumpers read) they can't be called
+src/data/trainers/trainer-config.ts of the pinned upstream (or of a tree with battle-core/tools/trainer-config-overlay-1.12.3.0.patch on it: 1.12.3.0's closures), so (unlike the data the vitest dumpers read) they can't be called
 to find out what they hold: this reads the source text, balanced-parenthesis by balanced-parenthesis, and fails on anything it
 doesn't understand (a nested pool, another slot, a function that isn't getRandomPartyMemberFunc).  The postProcess callbacks
 (ability slot, gender, forms, boss segments, balls, friendship, fixed moves and the regenerated moveset) are parsed into a short
@@ -39,7 +39,7 @@ def balanced(s, i):
     raise SystemExit("unbalanced parentheses")
 
 
-OPS = ["IF", "REGEN", "BALL", "BOSS", "ABILITY", "GENDER", "FORM", "FORM_RAND", "FRIENDSHIP", "MOVE", "MOVE_RAND", "REPLACE_MOVE", "MOVESET", "TERA", "TERA_SPECIES", "JMP"]
+OPS = ["IF", "REGEN", "BALL", "BOSS", "ABILITY", "GENDER", "FORM", "FORM_RAND", "FRIENDSHIP", "MOVE", "MOVE_RAND", "REPLACE_MOVE", "ADD_IF_NOT", "MOVESET", "TERA", "TERA_SPECIES", "JMP"]
 BALLS = {"POKEBALL": 0, "GREAT_BALL": 1, "ULTRA_BALL": 2, "ROGUE_BALL": 3, "MASTER_BALL": 4, "LUXURY_BALL": 5}
 GENDERS = {"GENDERLESS": "GENDER_GENDERLESS", "MALE": "GENDER_MALE", "FEMALE": "GENDER_FEMALE"}
 
@@ -221,8 +221,31 @@ class Post:
             else:
                 self.emit("MOVE_RAND", a=m.group(1), b=str(len(val)), c=str(len(self.items)))
                 self.items.extend(val)
-        elif (m := re.fullmatch(r"replaceInMoveset\(p\.moveset, MoveId\.([A-Z0-9_]+), MoveId\.([A-Z0-9_]+)\)", t)):
+        elif (m := re.fullmatch(r"p\.replaceInMoveset\(MoveId\.([A-Z0-9_]+), MoveId\.([A-Z0-9_]+)\)", t)):
             self.emit("REPLACE_MOVE", a="MOVE_ID_" + m.group(1), b="MOVE_ID_" + m.group(2))
+        elif (m := re.fullmatch(r"p\.addIfNotInMoveset\( ?MoveId\.([A-Z0-9_]+), ([0-3])(?:, (m => .*?))?,? ?\)", t)):
+            # 1.12.3.0 Pokemon.addIfNotInMoveset(replacement, preferredSlot, altMoveFilter = () => false): the replacement goes to the slot unless a move of the moveset
+            # is the replacement or satisfies the filter. The filter is `m.id === MoveId.X || (...)` or a && of m.type === PokemonType.T, m.category === MoveCategory.C,
+            # m.power > 1: packed in c as type (bits 0-4, 31 = any), category + 1 (bits 5-6), power > 1 (bit 8); the alternative move id is gv; g marks a filter
+            alt, typ, cat, pw = "0", 31, 0, 0
+            filt = m.group(3)
+            if filt:
+                body = filt[len("m => "):].strip()
+                mo = re.fullmatch(r"m\.id === MoveId\.([A-Z0-9_]+) \|\| \((.*)\)", body)
+                if mo:
+                    alt, body = "MOVE_ID_" + mo.group(1), mo.group(2)
+                for atom in body.split(" && "):
+                    a = atom.strip()
+                    if (mt := re.fullmatch(r"m\.type === PokemonType\.([A-Z]+)", a)):
+                        typ = "POKEMON_TYPE_" + mt.group(1)
+                    elif (mt := re.fullmatch(r"m\.category === MoveCategory\.(PHYSICAL|SPECIAL)", a)):
+                        cat = 1 if mt.group(1) == "PHYSICAL" else 2
+                    elif a == "m.power > 1":
+                        pw = 1
+                    else:
+                        self.fail("move filter outside the grammar: " + t)
+            c = "(%s) | %d | %d" % (typ, cat << 5, pw << 8) if typ != 31 else "%d" % (31 | (cat << 5) | (pw << 8))
+            self.emit("ADD_IF_NOT", g="PR_EG_NONE" if not filt else "1", gv=alt, a="MOVE_ID_" + m.group(1), b=m.group(2), c=c)
         elif (m := re.fullmatch(r"p\.moveset = \[(.*)\]", t)):
             names = re.findall(r"new PokemonMove\(MoveId\.([A-Z0-9_]+)\)", m.group(1))
             if len(names) != 4 or m.group(1).count("new PokemonMove") != 4:

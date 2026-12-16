@@ -11,6 +11,7 @@ typedef struct {
     int stats[6], hp, refreshed_stats[6], refreshed_hp;
     int count, moves[4], up[4];
     pr_rng ctor_before, moves_before, moves_after, ctor_after;
+    int order;   /* the position the member was generated in: a partyMemberFunc's member comes first (1.12.3.0), the rows are in slot order */
 } trainer_member_case;
 typedef struct {
     int index, type, wave, level;
@@ -53,11 +54,16 @@ void __wrap_pr_calculate_stats(pr_battle *bt,pr_pokemon *p)
     __real_pr_calculate_stats(bt,p);
     if(inject_stats_failure)bt->n_unported++;
 }
+static const trainer_member_case *by_order(int order)
+{
+    for (int k=0;k<group->n;k++) if (trainer_members[group->start+k].order==order) return &trainer_members[group->start+k];
+    return NULL;
+}
 int __real_pr_run_enemy_pokemon_base(pr_run*,const pr_enemy_gen_ctx*,pr_enemy_gen*);
 int __wrap_pr_run_enemy_pokemon_base(pr_run *r,const pr_enemy_gen_ctx *e,pr_enemy_gen *g)
 {
     if (!observing) return __real_pr_run_enemy_pokemon_base(r,e,g);
-    CHECK(base_count<group->n);member=&trainer_members[group->start+base_count++];
+    CHECK(base_count<group->n);member=by_order(base_count++);CHECK(member);
     CHECK(e->species==member->species && e->level==member->level && e->trainer_slot==member->slot);
     CHECK(state(&r->rng,&member->ctor_before));
     int result=__real_pr_run_enemy_pokemon_base(r,e,g);

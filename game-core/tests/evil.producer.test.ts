@@ -37,6 +37,24 @@ import * as fs from "node:fs";
 import Phaser from "phaser";
 import { it, vi } from "vitest";
 
+// 1.12.3.0 EncounterPhase: the members a partyMemberFunc fixes are generated first (with the function's key as the index), then the others in order; two
+// named trainers' double generates every slot in order. Returns [slot, genPartyMember index, usingPartyMemberFunc, isDoubleTrainer] in generation order.
+function genSteps(trainer: any, levels: number[]): [number, number, boolean, boolean][] {
+  const config = trainer.config;
+  const template = trainer.getPartyTemplate();
+  const isDoubleTrainer = !!config.trainerTypeDouble && trainer.isDouble() && !config.doubleOnly;
+  const steps: [number, number, boolean, boolean][] = [];
+  const leftover: number[] = [];
+  levels.forEach((_l, i) => {
+    if (isDoubleTrainer) steps.push([i, i, false, true]);
+    else if (Object.hasOwn(config.partyMemberFuncs, i)) steps.push([i, i, true, false]);
+    else if (Object.hasOwn(config.partyMemberFuncs, i - template.size)) steps.push([i, i - template.size, true, false]);
+    else leftover.push(i);
+  });
+  for (const i of leftover) steps.push([i, i, false, isDoubleTrainer]);
+  return steps;
+}
+
 it("evil team producer", async () => {
   const N = Number(process.env.DIFF_N ?? 500);
   const OUT = process.env.DIFF_OUT ?? "/tmp/pr-evil-cases.txt";
@@ -189,9 +207,11 @@ it("evil team producer", async () => {
     battle.double = trainer.isDouble();   // filterMovePool: the doubles-only moves are for doubles
 
     const members: string[] = [];
+    for (const [e, key, usingFunc, isDoubleTrainer] of genSteps(trainer, levels)) {
+      battle.enemyParty[e] = trainer.genPartyMember(key, levels[e], isDoubleTrainer, usingFunc);
+    }
     for (let e = 0; e < levels.length; e++) {
-      const p: any = trainer.genPartyMember(e);
-      battle.enemyParty[e] = p;
+      const p: any = battle.enemyParty[e];
       members.push(`M ${p.species.speciesId} ${p.__task49Snapshot ? `${p.__task49Snapshot} ${p.__ctorMoves}` : "none"}`);
       members.push(`P ${p.abilityIndex} ${p.gender} ${p.formIndex} ${p.bossSegments ?? 0} ${p.friendship} ${[0, 1, 2, 3].map(k => p.moveset[k]?.moveId ?? 0).join(" ")} ${p.__postTera ?? p.teraType} ${p.level} ${p.ivs.join(" ")}`);
     }

@@ -15,6 +15,7 @@
 # Not planted (needs a rare combination the traces do not reach): Snowscape/Hail and Sandstorm with an instant Tera, Tera Blast's STAB, Revelation Dance.
 # Not planted (equivalent under both): the order of the ctx assignments, the comments, the party template roll in trainer_ctor (the Youngster and the grunts have
 # one template, so randSeedItem rolls nothing).
+# Not planted (the game data never reaches it, 6000 gym/E4 cases): replaceInMoveset when the replacement is already in the moveset (the guard that skips it).
 # The rules-* plants need a trace made with DIFF_RULES=1 too.
 # Usage: tools/evilplant.sh <trace>   (EVIL_PLANT_FROM=<name> starts at that plant; DIFF_MODE=gym traces cover the gym leaders' and
 # Elite Four's constructor movesets: pass one as <trace> to run the moveset plants against it)
@@ -97,6 +98,12 @@ plant move-slot-shifted     's/case PR_EOP_MOVE: out->moveset\[op->a\] = op->b; 
 plant moveset-array-reversed 's/out->moveset\[k\] = pr_evil_op_items\[op->a + k\];/out->moveset[3 - k] = pr_evil_op_items[op->a + k];/' run-core:evil_team.c
 plant pending-never-set     '0,/out->evil_pending = true;/ s/out->evil_pending = true;/out->evil_pending = false;/' run-core:evil_team.c
 plant finish-ambient-rng    's/out->evil_pending ? \&out->evil_rng : \&run->rng/\&run->rng/' run-core:pokemongen.c
+plant add-if-not-ignored    's/if (!present) out->moveset\[op->b\] = op->a;/;/' run-core:evil_team.c
+plant add-if-not-slot       's/if (!present) out->moveset\[op->b\] = op->a;/if (!present) out->moveset[(op->b + 1) % 4] = op->a;/' run-core:evil_team.c
+plant add-if-not-no-filter  's/present = m == op->a || (op->g \&\& move_accepted(op, m));/present = m == op->a;/' run-core:evil_team.c
+plant add-if-not-no-alt     's/if (op->gv \&\& move == op->gv) return true;/if (0) return true;/' run-core:evil_team.c
+plant add-if-not-any-type   's/if (type != 31 \&\& pr_moves\[move\].type != type) return false;/if (0) return false;/' run-core:evil_team.c
+plant replace-move-ignored  's/if (found >= 0 \&\& !has_replacement) out->moveset\[found\] = op->b;/;/' run-core:evil_team.c
 plant regen-skipped         's/if (ctx->post_regen \&\& ctx->post_regen(ctx->post_regen_user, out, rng) < 0) return -1;/;/' run-core:evil_team.c
 plant ctor-rng-ambient      's/pr_rng \*rng = g->evil_pending ? \&g->evil_rng : \&r->rng;/pr_rng *rng = \&r->rng;/'
 plant ctor-moves-not-applied 's/^    post_apply_moves(m, g);.*$/    ;/'

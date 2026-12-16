@@ -66,14 +66,14 @@ assert set(x)=={'version','upstream','rows','parties'}and type(x['version'])==in
 assert x['upstream']=='8555c08c823b856cbec4eb99ca84ea52a955836d'
 assert len(x['rows'])==1400 and len(x['parties'])==856
 # Original 696 actual constructor observations must remain intact. (Hash re-pinned 2026-12-13: same 696 inputs, re-observed with upstream 1.12.3.0 balance data. Re-pinned again 2026-12-16 with 1.12.3.0's moveset generator, tools/regen-moveset-fixtures.sh; the parties hash below the same.)
-assert hashlib.sha256(json.dumps(x['rows'][:696],sort_keys=True,separators=(',',':')).encode()).hexdigest()=='ea901d5918306f9ca5f8f2a3c2ba69f446b37f8d3cc0cb115ca264a4ead12856'
+assert hashlib.sha256(json.dumps(x['rows'][:696],sort_keys=True,separators=(',',':')).encode()).hexdigest()=='6396fb845806b87099df0348578f2d359d212e9e9713c01130b912a122ebd394'
 expected=[(t,w,l)for t in[63,11]for w in[11,99]for l in[5,24,25,69,70,100]for _ in range(8)]
 expected +=[(t,w,l)for t in range(1,64)for w in[11,99]for l in[5,24]for _ in range(2)]
 higher=[1,11,6,36,58,59,62,63]
 expected +=[(t,w,l)for t in higher for w in[11,99]for l in[24,25,39,40,41,54,55,69,70,71,79,80,100,101,120,121,160,161,169,170,200,201]for _ in range(2)]
 party_expected=[(t,w,l)for t in range(1,64)for w in[11,99]for l in[5,24]for _ in range(2)]
 party_expected +=[(t,w,l)for t in higher for w in[11,99]for l in[25,40,41,55,71,80,101,121,161,170,201]for _ in range(2)]
-assert hashlib.sha256(json.dumps(x['parties'][:504],sort_keys=True,separators=(',',':')).encode()).hexdigest()=='d1338ea6f62bb3bbf0bf98cd1f5d13b851f459a1ed719819a630cf46f5bd2609'
+assert hashlib.sha256(json.dumps(x['parties'][:504],sort_keys=True,separators=(',',':')).encode()).hexdigest()=='3040c1734d92c441f41378e206cfc0e2ebd7199fd77f28bb78748a32aeeb7a3d'
 member_rows=[];group_rows=[]
 for full,groups in [(False,x['rows']),(True,x['parties'])]:
  for index,r in enumerate(groups):
@@ -90,7 +90,7 @@ for full,groups in [(False,x['rows']),(True,x['parties'])]:
   members=r['members']if full else [r];n=len(members);start=len(member_rows)
   assert n==(r['template']['size']if full else 1)
   if full: assert len(r['refreshed'])==n
-  for member,m in enumerate(members):
+  for member,(order,m) in enumerate(sorted(enumerate(members),key=lambda t:t[1].get('member',0))):   # slot order; order = the generation position (partyMemberFunc members are generated first)
    if full:
     assert set(m)=={'member','atMoves','atConstructor','finished'}and m['member']==member
     integer(m['member'],0,5)
@@ -101,7 +101,7 @@ for full,groups in [(False,x['rows']),(True,x['parties'])]:
    assert c['output']['moves']==a['output']['moves']
    refreshed=r['refreshed'][member]if full else m['finished'];frame(refreshed)
    assert {k:v for k,v in refreshed.items()if k not in ['stats','hp']}=={k:v for k,v in m['finished'].items()if k not in ['stats','hp']}
-   moves=a['output']['moves'];field=[str(p['species']),str(p['level']),str(p['slot']),str(p['ability']),str(p['tera']),gen(p),gen(m['finished']),arr(p['stats']),str(p['hp']),arr(refreshed['stats']),str(refreshed['hp']),str(len(moves)),arr([v['move']for v in moves]),arr([v['ppUp']for v in moves]),rng(c['before']),rng(a['before']),rng(a['after']),rng(c['after'])]
+   moves=a['output']['moves'];field=[str(p['species']),str(p['level']),str(p['slot']),str(p['ability']),str(p['tera']),gen(p),gen(m['finished']),arr(p['stats']),str(p['hp']),arr(refreshed['stats']),str(refreshed['hp']),str(len(moves)),arr([v['move']for v in moves]),arr([v['ppUp']for v in moves]),rng(c['before']),rng(a['before']),rng(a['after']),rng(c['after']),str(order)]
    member_rows.append('{'+','.join(field)+'},')
   fields=[str(index),str(r['type']),str(r['wave']),str(r['level']),str(r['double']).lower(),str(full).lower(),str(e['cycle']),str(e['allowEggMoves']).lower(),t,ambient,str(start),str(n)]
   group_rows.append('{'+','.join(fields)+'},')

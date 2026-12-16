@@ -1,5 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
-/* The trainer species filters that read species.getLevelMoves() (Baker, Doctor/Nurse, Firebreather, Musician, Parasol Lady) under the Moveset Randomizer.
+/* The trainer species filters that read species.getLevelMoves() (Doctor/Nurse and Musician: upstream 1.12.3.0 dropped the level-move reads of Baker, Firebreather and Parasol Lady) under the Moveset Randomizer.
  * run-core's random_species asks game-core whether a species learns one of the filter's moves in this run (run-core/tools/difftest.sh ... trainerspecies compares that
  * against upstream with a recorded answer); this is the wiring and the reader:
  *  1. gc_level_moves_have_any answers what a direct read of gc_species_level_moves (the randomized rows, the reader tools/movegendiff.sh and the moveset randomizer's
@@ -19,7 +19,7 @@ static gc_system sys;
 static int checks;
 #define CHECK(x) do { checks++; if (!(x)) { fprintf(stderr, "Trainer level moves line %d: %s\n", __LINE__, #x); exit(1); } } while (0)
 
-static const int FILTER_TRAINERS[5] = {TRAINER_TYPE_BAKER, TRAINER_TYPE_DOCTOR, TRAINER_TYPE_FIREBREATHER, TRAINER_TYPE_MUSICIAN, TRAINER_TYPE_PARASOL_LADY};
+static const int FILTER_TRAINERS[2] = {TRAINER_TYPE_DOCTOR, TRAINER_TYPE_MUSICIAN};
 
 static gc_challenge_set randomizer_set(int value)
 {
@@ -74,12 +74,12 @@ static double now_ms(void)
     return t.tv_sec * 1000.0 + t.tv_nsec / 1e6;
 }
 
-/* 1. the reader, over every species of the table and each of the five lists (a move no filter lists is read the long way) */
+/* 1. the reader, over every species of the table and each of the two lists (a move no filter lists is read the long way) */
 static unsigned answers[2][2][6];   /* [seed][value - 1][list]: how many species said yes */
 static void reader(void)
 {
     static const uint16_t untracked[1] = {MOVE_ID_TACKLE};
-    CHECK(pr_trainer_move_filter_count == 5);
+    CHECK(pr_trainer_move_filter_count == 2);
     for (int value = 1; value <= 2; value++) {
         for (int s = 0; s < 2; s++) {
             start_run(s ? "level-moves-seed-b" : "level-moves-seed-a", value, 30);
@@ -113,7 +113,7 @@ static void reader(void)
         /* a different seed gives other answers, the first one's give the same ones again */
         unsigned moved = 0;
         for (int f = 0; f < pr_trainer_move_filter_count; f++) moved += answers[0][value - 1][f] != answers[1][value - 1][f];
-        CHECK(moved >= 3);
+        CHECK(moved >= 2);   /* both lists (the pin's five needed three of them) */
         start_run("level-moves-seed-a", value, 30);
         for (int f = 0; f < pr_trainer_move_filter_count; f++) {
             const uint16_t *moves = &pr_trainer_move_filter_moves[pr_trainer_move_filters[f].moves_start];
@@ -174,7 +174,7 @@ static int root_of(int species)
 static unsigned parties_made, members_made, unported_seen;
 static void parties(int value)
 {
-    for (int t = 0; t < 5; t++) {
+    for (int t = 0; t < 2; t++) {
         const int type = FILTER_TRAINERS[t];
         const pr_trainer_species *ts = trainer_row(type);
         CHECK(ts && ts->mfilter >= 0 && ts->filter >= 0);

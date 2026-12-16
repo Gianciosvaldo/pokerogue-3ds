@@ -89,7 +89,7 @@ for full,groups in [(False,x['rows']),(True,x['parties'])]:
   members=r['members']if full else [r];n=len(members);start=len(member_rows)
   assert n==(r['template']['size']if full else 1)
   if full: assert len(r['refreshed'])==n
-  for member,m in enumerate(members):
+  for member,(order,m) in enumerate(sorted(enumerate(members),key=lambda t:t[1].get('member',0))):   # slot order; order = the generation position (partyMemberFunc members are generated first)
    if full:
     assert set(m)=={'member','atMoves','atConstructor','finished'}and m['member']==member
     integer(m['member'],0,5)
@@ -100,7 +100,7 @@ for full,groups in [(False,x['rows']),(True,x['parties'])]:
    assert c['output']['moves']==a['output']['moves']
    refreshed=r['refreshed'][member]if full else m['finished'];frame(refreshed)
    assert {k:v for k,v in refreshed.items()if k not in ['stats','hp']}=={k:v for k,v in m['finished'].items()if k not in ['stats','hp']}
-   moves=a['output']['moves'];field=[str(p['species']),str(p['level']),str(p['slot']),str(p['ability']),str(p['tera']),gen(p),gen(m['finished']),arr(p['stats']),str(p['hp']),arr(refreshed['stats']),str(refreshed['hp']),str(len(moves)),arr([v['move']for v in moves]),arr([v['ppUp']for v in moves]),rng(c['before']),rng(a['before']),rng(a['after']),rng(c['after'])]
+   moves=a['output']['moves'];field=[str(p['species']),str(p['level']),str(p['slot']),str(p['ability']),str(p['tera']),gen(p),gen(m['finished']),arr(p['stats']),str(p['hp']),arr(refreshed['stats']),str(refreshed['hp']),str(len(moves)),arr([v['move']for v in moves]),arr([v['ppUp']for v in moves]),rng(c['before']),rng(a['before']),rng(a['after']),rng(c['after']),str(order)]
    member_rows.append('{'+','.join(field)+'},')
   fields=[str(index),str(r['type']),str(r['wave']),str(r['level']),str(r['double']).lower(),str(full).lower(),str(e['cycle']),str(e['allowEggMoves']).lower(),str(r['variant']),t,ambient,str(start),str(n)]
   group_rows.append('{'+','.join(fields)+'},')

@@ -17,7 +17,7 @@ mutants=[
  ('disabled-owner',entry,'finish_trainer_constructor, &state','NULL, NULL'),
  ('partner-slot',party,'ec.trainer_slot = !ctx->is_double || !(e % 2) ? 1 : 2;','ec.trainer_slot = 1;'),
  ('couple-pool',party,'pool=couple[func_key];count=8','pool=couple[1-func_key];count=8'),
- ('same-seed',party,'((ts->same_seed ? 0 : e) + 1)','((e) + 1)'),
+ ('same-seed',party,'((ts->same_seed ? 0 : index) + 1)','((index) + 1)'),
  ('ambient-restore',party,'run->rng = saved;   /* each member rolled','/* fault */   /* each member rolled'),
  ('decline-output',party,'if (!handled) { run->rng = base_rng; out->mons[e] = base; }','if (!handled) { run->rng = base_rng; }'),
  ('reject-old-moves',move,'m->b.level < 1 || m->b.n_moves','m->b.level < 1'),
