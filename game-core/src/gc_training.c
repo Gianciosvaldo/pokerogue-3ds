@@ -18,16 +18,25 @@
  * as a custom nature and the dex unlocks it. Heavy: the ability index becomes the chosen slot. Then the Pokemon returns at the END of the
  * party with its items (added at the end of the item list) and the item update.
  *
- * Not ported: fusions (their ability index and dex rules), the 'MYSTERY_ENCOUNTER_POST_SUMMON' tag of the heavy training (it has nothing
+ * Fusions are not trained (upstream 1.12.3.0): the encounter is offered only to a party with a Pokemon that is not fused, and a fused one cannot be picked.
+ * Not ported: the fusions' ability index and dex rules (nothing reaches them now), the 'MYSTERY_ENCOUNTER_POST_SUMMON' tag of the heavy training (it has nothing
  * to do: the encounter sets no battle effects), the sprites. A party with nobody else able to fight is a lost game. */
 #include "internal.h"
 #include <math.h>
 #include <string.h>
 
 /* isPokemonValidForEncounterOptionSelection: allowed in challenge and in battle */
+/* PartyRequirement(pokemon => !pokemon.isFusion(), 1): one Pokemon of the whole party (fainted ones too) that is not fused */
+bool gc_training_party_ok(const gc_run *run)
+{
+    for (int k = 0; k < run->n_party; k++) if (!run->party[k].b.fusion_species) return true;
+    return false;
+}
+
 bool gc_training_pick_ok(const gc_run *run, int idx)
 {
-    return idx >= 0 && idx < run->n_party && gc_mon_allowed(run, &run->party[idx]);
+    /* validatePokemonSelection (8473de9f9): a fusion is refused ("noFusion"), then isPokemonValidForEncounterOptionSelection */
+    return idx >= 0 && idx < run->n_party && !run->party[idx].b.fusion_species && gc_mon_allowed(run, &run->party[idx]);
 }
 
 /* the dex entry of the species itself, not its root, answers checkSpeciesNatureUnlocked */

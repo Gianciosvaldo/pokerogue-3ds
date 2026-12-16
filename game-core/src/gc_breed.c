@@ -1,16 +1,17 @@
-/* Uncommon Breed (src/data/mystery-encounters/encounters/uncommon-breed-encounter.ts at pinned upstream 8555c08).
+/* Uncommon Breed (src/data/mystery-encounters/encounters/uncommon-breed-encounter.ts at pinned upstream 8555c08, then upstream 1.12.3.0's changes to it:
+ * 3234af2e6 "Uncommon Breed adjustments" and d80590309 "prevent duplicate egg moves"; the text below is the 1.12.3.0 encounter).
  *
  * onInit, in executeWithSeedOffset(.., waveIndex): the level is the party's highest level (fainted Pokemon count) minus 2; the Pokemon is
- * getRandomEncounterPokemon({level, isBoss: true}) (no timed event: no rerolls), then one of its four egg moves (randSeedInt(4); the root
- * species' list, unlocked or not) goes into its moveset: appended when it knows fewer than four moves, else in place of the first. The encounter
+ * getRandomEncounterPokemon({level, isBoss: true}) (no timed event: no rerolls), then one of its egg moves (randSeedItem of the root species' list, unlocked
+ * or not: no draw for a list of one) goes into its moveset as the last move: appended when it knows fewer than four moves, else in place of the fourth. The encounter
  * is for the common tier, waves 10..180, every biome; catching is allowed and fleeing is off.
  *
  * Option 1, battle (no await before initBattleWithEnemyConfig: the option's stream): the egg move starts the battle, used by the Pokemon with IGNORE_PP at
  * itself when it is a SelfStatusMove, else at the player's lead; setEncounterRewards({fillRemaining: true}); the Pokemon fights as a plain wild enemy
  * from its data source (isBoss false: no bars; the level and a new id on the option's stream, the items after the await on the run's RNG). Its
- * post-summon effect says its text and raises Def, SpDef and Spd (wave < 50) or Atk, Def, SpAtk, SpDef and Spd by one stage (battle-core).
+ * post-summon effect says its text and raises Def and SpDef (wave < 150) or Def, SpDef and Spd (from wave 150) by one stage (battle-core).
  * Option 2, food (needs 4 BerryModifier stacks): four random berries leave the party (randSeedInt over the berry items, one stack each), then
- * the Pokemon learns a second egg move (randSeedInt(4) until it differs; appended when it knows fewer than four moves, else in place of the second)
+ * the Pokemon learns a second egg move (randSeedItem of the egg moves but the first; appended when it knows fewer than four moves, else in place of the third)
  * and is caught, no ball thrown and no text (catchPokemon(.., POKEBALL, false)); the ordinary shop.
  * Option 3, charm (a Pokemon allowed in battle with a charming move; the primary Pokemon is the first): the same second egg move, every IV
  * rolled again (randSeedInt(31), the higher one stays), caught, setEncounterExp(primary, the Pokemon's exp value, no wave multiplier), the ordinary shop.
@@ -34,6 +35,9 @@ static int highest_level(const gc_run *run)
     return hi;
 }
 
+/* Utils.randSeedItem: no draw for a list of one, else Phaser's pick (integerInRange(0, n - 1)) */
+static int seed_item(pr_rng *r, int n) { return n == 1 ? 0 : pr_rng_integer_in_range(r, 0, n - 1); }
+
 /* PokemonMove pushed when the Pokemon knows fewer than four moves, else put in `replace` */
 static void put_move(gc_mon *m, int move, int replace)
 {
@@ -53,9 +57,8 @@ static bool breed_init(gc_run *run, breed_t *b)
     uint16_t eggs[4];
     const int n = gc_egg_moves(&b->mon, eggs);
     if (n > 0) {
-        const int index = pr_rng_seed_int(&r, 4, 0);
-        b->egg_move = index < n ? eggs[index] : 0;
-        if (b->egg_move) put_move(&b->mon, b->egg_move, 0);
+        b->egg_move = eggs[seed_item(&r, n)];
+        put_move(&b->mon, b->egg_move, 3);
     }
     return true;
 }
@@ -100,18 +103,15 @@ static int berry_stacks_held(const gc_run *run)
 
 bool gc_breed_food_ok(const gc_run *run) { return berry_stacks_held(run) >= 4; }
 
-/* givePokemonExtraEggMove: another egg move than the first (randSeedInt(4) until it differs), appended or put in the second place */
+/* givePokemonExtraEggMove: another egg move than the first (randSeedItem of the egg moves without it), appended or put in the third place */
 static void extra_egg_move(gc_mon *m, int previous, pr_rng *r)
 {
-    uint16_t eggs[4];
+    uint16_t eggs[4], rest[4];
     const int n = gc_egg_moves(m, eggs);
-    if (n <= 0) return;
-    int move = 0;
-    do {
-        const int index = pr_rng_seed_int(r, 4, 0);
-        move = index < n ? eggs[index] : 0;
-    } while (move == previous);
-    if (move) put_move(m, move, 1);
+    int k = 0;
+    for (int i = 0; i < n; i++) if (eggs[i] != previous) rest[k++] = eggs[i];
+    if (k <= 0) return;   /* upstream would put PokemonMove(undefined) there: no species has a single egg move */
+    put_move(m, rest[seed_item(r, k)], 2);
 }
 
 /* catchPokemon(pokemon, null, POKEBALL, false): the Pokemon as an enemy, RP_CATCH (c = 2: no "obtained" text) */
@@ -150,7 +150,7 @@ static void fight(gc_run *run, const breed_t *b)
         const bool self = !strcmp(pr_moves[b->egg_move].kind, "SelfStatusMove");
         gc_me_add_start_effect(run, 2, self ? 2 : 0, b->egg_move);
     }
-    gc_me_start_data_battle(run, &b->mon, b->level, run->wave < 50 ? PR_ME_POST_BREED_LOW : PR_ME_POST_BREED_HIGH, NULL, GC_ME_UNCOMMON_BREED);
+    gc_me_start_data_battle(run, &b->mon, b->level, run->wave < 150 ? PR_ME_POST_BREED_LOW : PR_ME_POST_BREED_HIGH, NULL, GC_ME_UNCOMMON_BREED);
 }
 
 /* option 2 */

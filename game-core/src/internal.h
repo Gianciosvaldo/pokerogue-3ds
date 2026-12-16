@@ -560,6 +560,7 @@ int gc_berries_fastest(const gc_run *run);                          /* getHighes
 void gc_training_execute(gc_run *run, int option, int member, int choice);
 void gc_training_return(gc_run *run);
 bool gc_training_pick_ok(const gc_run *run, int idx);
+bool gc_training_party_ok(const gc_run *run);
 bool gc_training_nature_new(const gc_run *run, int member, int nature);
 int gc_training_abilities(const gc_run *run, int member, int slots[3], bool is_new[3]);
 const char *gc_nature_key(int nature);

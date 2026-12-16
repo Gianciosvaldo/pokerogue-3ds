@@ -39,9 +39,9 @@ plant() {
 plant level-minus-one 's|    b->level = highest_level(run) - 2;|    b->level = highest_level(run) - 1;|'
 plant level-first-member 's|    for (int k = 0; k < run->n_party; k++) if (run->party\[k\].b.level > hi) hi = run->party\[k\].b.level;|    for (int k = 0; k < 1; k++) if (run->party[k].b.level > hi) hi = run->party[k].b.level;|'
 plant level-rolled 's|    return roll_boss(run, stream, boss, \&level, true);|    return roll_boss(run, stream, boss, \&level, false);|' gc_fof.c
-plant egg-index-range '/^static bool breed_init/,/^}/ s|pr_rng_seed_int(\&r, 4, 0)|pr_rng_seed_int(\&r, 3, 0)|'
-plant egg-slot '/^static bool breed_init/,/^}/ s|put_move(\&b->mon, b->egg_move, 0)|put_move(\&b->mon, b->egg_move, 1)|'
-plant egg-not-put 's|        if (b->egg_move) put_move(\&b->mon, b->egg_move, 0);|        (void)b;|'
+plant egg-index-range '/^static bool breed_init/,/^}/ s|seed_item(\&r, n)|seed_item(\&r, n > 1 ? n - 1 : n)|'
+plant egg-slot '/^static bool breed_init/,/^}/ s|put_move(\&b->mon, b->egg_move, 3)|put_move(\&b->mon, b->egg_move, 0)|'
+plant egg-not-put 's|        put_move(\&b->mon, b->egg_move, 3);|        (void)b;|'
 plant food-threshold 's|return berry_stacks_held(run) >= 4;|return berry_stacks_held(run) >= 3;|'
 plant food-counts-pouch 's|if (!strcmp(run->items\[k\].key, "BERRY")) n += run->items\[k\].stack;|if (strstr(run->items[k].key, "BERRY")) n += run->items[k].stack;|'
 plant food-option-always-on '/GC_ME_UNCOMMON_BREED) {/,/} else if/ s|        s->option_ok\[1\] = gc_breed_food_ok(run);|        s->option_ok[1] = true;|' gc_mystery.c
@@ -55,8 +55,9 @@ plant fight-egg-effect-lost 's|    if (b->egg_move) {|    if (0) {|'
 plant fight-egg-effect-target 's|gc_me_add_start_effect(run, 2, self ? 2 : 0, b->egg_move);|gc_me_add_start_effect(run, 2, self ? 0 : 0, b->egg_move);|'
 plant fight-egg-effect-source 's|gc_me_add_start_effect(run, 2, self ? 2 : 0, b->egg_move);|gc_me_add_start_effect(run, 3, self ? 2 : 0, b->egg_move);|'
 plant fight-egg-effect-kind 's|const bool self = !strcmp(pr_moves\[b->egg_move\].kind, "SelfStatusMove");|const bool self = !strcmp(pr_moves[b->egg_move].kind, "StatusMove");|'
-plant fight-post-summon-boundary 's|run->wave < 50 ? PR_ME_POST_BREED_LOW : PR_ME_POST_BREED_HIGH|run->wave < 60 ? PR_ME_POST_BREED_LOW : PR_ME_POST_BREED_HIGH|'
-plant fight-post-summon-swapped 's|run->wave < 50 ? PR_ME_POST_BREED_LOW : PR_ME_POST_BREED_HIGH|run->wave < 50 ? PR_ME_POST_BREED_HIGH : PR_ME_POST_BREED_LOW|'
+plant fight-post-summon-boundary 's|run->wave < 150 ? PR_ME_POST_BREED_LOW : PR_ME_POST_BREED_HIGH|run->wave < 160 ? PR_ME_POST_BREED_LOW : PR_ME_POST_BREED_HIGH|'
+plant fight-post-summon-pin-boundary 's|run->wave < 150 ? PR_ME_POST_BREED_LOW : PR_ME_POST_BREED_HIGH|run->wave < 50 ? PR_ME_POST_BREED_LOW : PR_ME_POST_BREED_HIGH|'
+plant fight-post-summon-swapped 's|run->wave < 150 ? PR_ME_POST_BREED_LOW : PR_ME_POST_BREED_HIGH|run->wave < 150 ? PR_ME_POST_BREED_HIGH : PR_ME_POST_BREED_LOW|'
 plant fight-boss 's|    e->b.is_boss = is_boss;|    e->b.is_boss = true;|' gc_fof.c
 plant fight-boss-bars 's|        e->b.boss_segments = e->b.boss_segment_index = 0;|        e->b.boss_segments = 2;|' gc_fof.c
 plant fight-flee-allowed 's|    in->me_no_flee = true;|    in->me_no_flee = false;|' gc_fof.c
@@ -67,8 +68,9 @@ plant food-list-not-shrunk 's|            for (int j = pick; j < n - 1; j++) idx
 plant food-pick-range 's|        const int pick = pr_rng_seed_int(\&r, n, 0);|        const int pick = pr_rng_seed_int(\&r, n > 1 ? n - 1 : n, 0);|'
 plant food-egg-stream 's|    extra_egg_move(\&b->mon, b->egg_move, \&after);|    extra_egg_move(\&b->mon, b->egg_move, \&r);|'
 plant food-run-rng-lost 's|    run->run.rng = after;|    (void)after;|'
-plant extra-egg-repeat 's|    } while (move == previous);|    } while (0);|'
-plant extra-egg-slot 's|    if (move) put_move(m, move, 1);|    if (move) put_move(m, move, 0);|'
+plant extra-egg-repeat 's|    for (int i = 0; i < n; i++) if (eggs\[i\] != previous) rest\[k++\] = eggs\[i\];|    for (int i = 0; i < n; i++) rest[k++] = eggs[i];|'
+plant extra-egg-slot 's|    put_move(m, rest\[seed_item(r, k)\], 2);|    put_move(m, rest[seed_item(r, k)], 1);|'
+plant extra-egg-index 's|    put_move(m, rest\[seed_item(r, k)\], 2);|    put_move(m, rest[seed_item(r, k > 1 ? k - 1 : k)], 2);|'
 plant charm-iv-range 's|        const int v = pr_rng_seed_int(\&r, 31, 0);|        const int v = pr_rng_seed_int(\&r, 32, 0);|'
 plant charm-iv-lower 's|        if (v > b->mon.b.ivs\[k\]) b->mon.b.ivs\[k\] = (uint8_t)v;|        b->mon.b.ivs[k] = (uint8_t)v;|'
 plant charm-no-ivs 's|        if (v > b->mon.b.ivs\[k\]) b->mon.b.ivs\[k\] = (uint8_t)v;|        (void)v;|'

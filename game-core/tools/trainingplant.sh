@@ -39,7 +39,7 @@ plant() {
   [ "$st" = 1 ] || [ "$ht" != 0 ] || fails=$((fails + 1))
 }
 plant segments-moderate 's|option == 0 ? 50 : option == 1 ? 40 : 30|option == 0 ? 50 : option == 1 ? 41 : 30|'
-plant pick-fainted 's|return idx >= 0 \&\& idx < run->n_party \&\& gc_mon_allowed(run, \&run->party\[idx\]);|return idx >= 0 \&\& idx < run->n_party;|'
+plant pick-fainted 's|!run->party\[idx\].b.fusion_species \&\& gc_mon_allowed(run, \&run->party\[idx\]);|!run->party[idx].b.fusion_species;|'
 plant nature-mask 's|(1u << (nature + 1))|(1u << nature)|'
 plant ability-dedupe 's|if (!is_new\[j\] \&\& ability_of_slot|if (ability_of_slot|'
 plant ability-count 's|f->ability_hidden == 0 ? 2 : 3|f->ability_hidden == 0 ? 3 : 3|'
@@ -75,5 +75,8 @@ plant returns-at-front 's|run->party_order\[run->n_party\] = (int8_t)run->n_part
 plant items-not-returned 's|run->items\[run->n_items++\] = in->training.kept\[i\];|(void)0;|'
 plant battle-party-stale 's|    run->bt.n_party\[0\] = (uint8_t)run->n_party;|    (void)0;|'
 plant leave-without-heal 's|if (option == 3) { gc_me_leave_with_heal_shop(run); return; }|if (option == 3) { gc_me_leave(run); return; }|'
+plant fusion-pickable 's|\&\& !run->party\[idx\].b.fusion_species \&\& gc_mon_allowed|\&\& gc_mon_allowed|'
+plant fusions-only-party-offered 's|!gc_training_party_ok(r)) return false;|0) return false;|' gc_mystery.c
+plant fusion-check-last-member-only 's|if (!run->party\[k\].b.fusion_species) return true;|if (k == run->n_party - 1) return !run->party[k].b.fusion_species;|' gc_training.c
 [ "$fails" = 0 ] || { echo "$fails of $total planted bug(s) not caught"; exit 1; }
 echo "all $total planted bugs caught"

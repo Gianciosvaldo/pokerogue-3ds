@@ -99,8 +99,8 @@ static void test_the_fight(void)
     assert(!e->b.is_boss && e->b.boss_segments == 0);
     assert(e->b.level == 38);   /* the party's highest level - 2 */
     assert(!run.screen.can_run && run.me_catch_allowed);
-    /* below wave 50: Def, SpDef and Spd up (a status egg move may add to its own stages, nothing takes them away) */
-    assert(e->b.stat_stages[STAT_DEF - 1] >= 1 && e->b.stat_stages[STAT_SPDEF - 1] >= 1 && e->b.stat_stages[STAT_SPD - 1] >= 1);
+    /* below wave 150 (upstream 1.12.3.0): Def and SpDef up (a status egg move may add to its own stages, nothing takes them away) */
+    assert(e->b.stat_stages[STAT_DEF - 1] >= 1 && e->b.stat_stages[STAT_SPDEF - 1] >= 1);
     assert(gc_int(&run)->n_me_start == 0);   /* the egg move's start effect has run */
     gc_choice run_away = {GC_CH_RUN, 0, 0, 0};
     assert(!gc_run_choose(&run, &run_away, &why));
@@ -116,15 +116,15 @@ static void test_the_fight(void)
 static void test_the_fight_high_waves(void)
 {
     puts("test_breed_the_fight_high_waves...");
-    start("brd-high", 83, FOUR, 4, 60, 0);
+    start("brd-high", 163, FOUR, 4, 60, 0);
     const char *why;
     gc_choice ch = {GC_CH_MYSTERY, 0, 0, 0};
     assert(gc_run_choose(&run, &ch, &why));
     const gc_mon *e = &run.enemy[0];
-    /* from wave 50: Atk, Def, SpAtk, SpDef and Spd up one stage each (Simple / Contrary / a self-targeted egg move aside) */
+    /* from wave 150: Def, SpDef and Spd up one stage each (Simple / Contrary aside) */
     const int ability = pr_get_ability(&e->b, false);
     if (ability != ABILITY_ID_SIMPLE && ability != ABILITY_ID_CONTRARY) {
-        for (int s = 0; s < 5; s++) assert(e->b.stat_stages[s] >= 1);
+        assert(e->b.stat_stages[STAT_DEF - 1] >= 1 && e->b.stat_stages[STAT_SPDEF - 1] >= 1 && e->b.stat_stages[STAT_SPD - 1] >= 1);
     }
     puts("ok");
 }

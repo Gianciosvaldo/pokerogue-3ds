@@ -54,6 +54,10 @@ flee fix (86649c6b4: a successful run gives no reward even after a kill, `Battle
 BattleEndPhase sets their pokemonId to -1 before Pickup, 3368c11f9), which the port takes too, and the flyout hunk (b0c17793d), which the port does not use. The fixtures regenerated with it: `final-boss-faint`, `final-boss-dialogue`, `turn-order`, `turn-actors` (their producers run in a tree with all five
 patches) and the closure capsule. `tools/doublesdiff.sh <checkout> [cases] [seed]` on that tree is the differential that found the port's differences.
 
+## Mystery encounters overlay (seventh patch)
+
+`mystery-encounters-overlay-1.12.3.0.patch` goes on top of the rules-fixes tree (`git apply`): upstream 3234af2e6 (Uncommon Breed: the egg move is drawn with `randSeedItem`, the extra egg move skips the first, stat stages Def/SpDef below wave 150 and Def/SpDef/Spd from 150), d80590309 (Clowning Around: 13 abilities, Mr. Mime knows Metronome instead of Ally Switch; the shiny commits d71fc74cc/6ed308fd7 net to nothing) and 8473de9f9 (Training Session: a fusion cannot be trained, and the encounter needs one unfused member, fainted ones counted). `game-core/tools/breeddiff.sh`, `clowndiff.sh` and `trainingdiff.sh` assert the exact pin HEAD, so they were run as copies without the `rev-parse HEAD` line (and `GC_MYS_OUT` an absolute path): seeds 777/4242/9001, 0 differences for Breed and Clowning Around; Training Session seed 777, 300 cases with fused members, 11,910 fields, 0 differences. The comparators' expectations for those three encounters now follow 1.12.3.0, not the pin.
+
 ## Known producer settings (not in the producers' own comments)
 
 - `tests/mystery-weird.producer.test.ts`: `GC_W=42 GC_WD_N=120 GC_MYS_SEED=777`

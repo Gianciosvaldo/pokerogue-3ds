@@ -81,7 +81,7 @@ static void read_boss(boss_row *b, bool is_x)
     b->tera = is_x ? 0 : (int)integer();
 }
 
-typedef struct { int species, form, level, nature, ivs[6], hp, max, stats[6], n_moves, moves[4], luck, ability, ability_index, gender, friendship, shiny, variant, tera, passive, pp[4]; } mon_row;
+typedef struct { int species, form, level, nature, ivs[6], hp, max, stats[6], n_moves, moves[4], luck, ability, ability_index, gender, friendship, shiny, variant, tera, passive, pp[4], fusion; } mon_row;
 typedef struct { int n, species[8], ivs[8][6]; long long nature_attr[8], caught[8], seen[8]; int root; long long ability_attr, passive_attr; } dex_row;
 
 static void read_dex(dex_row *d)
@@ -136,6 +136,7 @@ int main(int argc, char **argv)
             setup[m].ability_index = (int)integer(); setup[m].gender = (int)integer(); setup[m].friendship = (int)integer();
             setup[m].shiny = (int)integer(); setup[m].variant = (int)integer(); setup[m].tera = (int)integer(); setup[m].passive = (int)integer();
             for (int k = 0; k < setup[m].n_moves; k++) setup[m].pp[k] = (int)integer();
+            setup[m].fusion = (int)integer();
         }
         tag('H');
         int hps[6];
@@ -149,6 +150,8 @@ int main(int argc, char **argv)
         tag('A');
         int meets[5];
         for (int k = 0; k < 5; k++) meets[k] = (int)integer();
+        tag('Y');
+        const int up_requirements = (int)integer();   /* the encounter's scene requirements over the party (the Pokemon that are not fused, 1.12.3.0) */
         tag('D');
         dex_row dex_before;
         read_dex(&dex_before);
@@ -244,7 +247,7 @@ compare_picker_only:;
             mon->b.id = (uint32_t)(0x4000 + m);
             mon->b.species = (uint16_t)setup[m].species;
             mon->b.form = (uint8_t)setup[m].form;
-            mon->b.fusion_species = 0;
+            mon->b.fusion_species = (uint16_t)setup[m].fusion;
             mon->b.level = (uint8_t)setup[m].level;
             mon->b.n_moves = (uint8_t)setup[m].n_moves;
             memset(mon->b.moves, 0, sizeof mon->b.moves);
@@ -316,8 +319,10 @@ compare_picker_only:;
         sys.starters[dex_before.root].ability_attr = (uint32_t)dex_before.ability_attr;
         sys.starters[dex_before.root].passive_attr = (uint32_t)dex_before.passive_attr;
 
+        EQ("party requirement (not fused)", gc_training_party_ok(&run), up_requirements);
         CHECK(run.screen.n_options == 4, "%d options", run.screen.n_options);
-        for (int o = 0; o < 4; o++) CHECK(run.screen.option_ok[o] == (meets[o] != 0), "option %d enabled %d, upstream %d", o, run.screen.option_ok[o], meets[o]);
+        /* with every Pokemon fused the encounter is not offered: its options are not a state upstream produces */
+        if (up_requirements) for (int o = 0; o < 4; o++) CHECK(run.screen.option_ok[o] == (meets[o] != 0), "option %d enabled %d, upstream %d", o, run.screen.option_ok[o], meets[o]);
         int choice = 0;
         if (option < 3) {
             const int member = st[up_member];

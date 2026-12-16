@@ -1,6 +1,6 @@
 /* Clowning Around (src/data/mystery-encounters/encounters/clowning-around-encounter.ts, upstream 8555c08).
  *
- * onInit (the wave's stream): the ability Blacephalon will have, RANDOM_ABILITY_POOL[randSeedInt(15)], then its two types: firstType = randSeedInt(18),
+ * onInit (the wave's stream): the ability Blacephalon will have, RANDOM_ABILITY_POOL[randSeedInt(13)], then its two types: firstType = randSeedInt(18),
  * secondType = randSeedInt(17), plus one when it is not below firstType (never the same type twice). The dialogue tokens are the ability's name and
  * Blacephalon's name.
  *
@@ -28,17 +28,19 @@
 
 extern int pr_reward_generate(pr_reward_ctx *ctx, int item);   /* reward-core/src/reward_internal.h: generateType of a generator item; below 0 it makes nothing */
 
-static const uint16_t ABILITY_POOL[15] = {
-    ABILITY_ID_STURDY, ABILITY_ID_PICKUP, ABILITY_ID_INTIMIDATE, ABILITY_ID_GUTS, ABILITY_ID_DROUGHT, ABILITY_ID_DRIZZLE, ABILITY_ID_SNOW_WARNING,
-    ABILITY_ID_SAND_STREAM, ABILITY_ID_ELECTRIC_SURGE, ABILITY_ID_PSYCHIC_SURGE, ABILITY_ID_GRASSY_SURGE, ABILITY_ID_MISTY_SURGE, ABILITY_ID_MAGICIAN,
-    ABILITY_ID_SHEER_FORCE, ABILITY_ID_PRANKSTER,
+/* RANDOM_ABILITY_POOL as of upstream 1.12.3.0 (6ed308fd7 "Clowning Around Adjustments"; the pin's had 15: Pickup, the four weather and four terrain setters and Magician,
+ * with no Serene Grace, Download, Magic Guard, Mold Breaker, Unaware, Flare Boost, Regenerator or Opportunist) */
+#define ABILITY_POOL_N 13
+static const uint16_t ABILITY_POOL[ABILITY_POOL_N] = {
+    ABILITY_ID_STURDY, ABILITY_ID_INTIMIDATE, ABILITY_ID_SERENE_GRACE, ABILITY_ID_GUTS, ABILITY_ID_DOWNLOAD, ABILITY_ID_MAGIC_GUARD, ABILITY_ID_MOLD_BREAKER,
+    ABILITY_ID_UNAWARE, ABILITY_ID_SHEER_FORCE, ABILITY_ID_FLARE_BOOST, ABILITY_ID_REGENERATOR, ABILITY_ID_PRANKSTER, ABILITY_ID_OPPORTUNIST,
 };
 
 /* onInit on the wave's stream (a local copy: asking draws nothing from the run) */
 void gc_clown_roll(const gc_run *run, int *ability, int *first_type, int *second_type)
 {
     pr_rng r = pr_run_seed_offset_rng(&run->run, run->wave, NULL);
-    const int a = pr_rng_seed_int(&r, 15, 0);
+    const int a = pr_rng_seed_int(&r, ABILITY_POOL_N, 0);
     const int first = pr_rng_seed_int(&r, 18, 0);
     int second = pr_rng_seed_int(&r, 17, 0);
     if (second >= first) second++;
@@ -269,7 +271,7 @@ static bool build_fight(gc_run *run, int ability, int first, int second)
     run->run.rng = r;
 
     /* the configs, after each Pokemon is made: full HP, no status, no passive, the boss bars, the custom data, the moves */
-    static const int mime[4] = {MOVE_ID_TEETER_DANCE, MOVE_ID_ALLY_SWITCH, MOVE_ID_DAZZLING_GLEAM, MOVE_ID_PSYCHIC};
+    static const int mime[4] = {MOVE_ID_TEETER_DANCE, MOVE_ID_METRONOME, MOVE_ID_DAZZLING_GLEAM, MOVE_ID_PSYCHIC};
     static const int blacephalon[4] = {MOVE_ID_TRICK, MOVE_ID_HYPNOSIS, MOVE_ID_SHADOW_BALL, MOVE_ID_MIND_BLOWN};
     for (int e = 0; e < 2; e++) {
         gc_mon *m = &made[e];
