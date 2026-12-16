@@ -181,11 +181,15 @@ static void starter_costs(void)
     CHECK(gc_starter_value(&sys, SPECIES_ID_NINCADA) == 0.5);   /* 2 -> 1 (2 > 1) -> 0.5 (1 is not > 1) */
     sys.starters[SPECIES_ID_NINCADA].value_reduction = 0;
     CHECK(gc_starter_value(&sys, SPECIES_ID_BULBASAUR) == gc_starter_cost(SPECIES_ID_BULBASAUR));   /* every other species keeps its cost */
-    /* Fresh Start answers first (applyChallenges stops at the first challenge that does): the base cost, whatever the Ability Randomizer says */
+    /* Fresh Start (1e55f5b74) adds the stored reduction back, so the candy reductions cancel and the Ability Randomizer's change still applies */
     gc_challenge_set fs = only(CHALLENGES_FRESH_START, 1);
     fs.value[CHALLENGES_ABILITY_RANDOMIZER] = 1;
     CHECK(gc_run_set_challenges(&run, &fs, &why));
-    CHECK(gc_challenge_starter_cost(&sys, &fs, SPECIES_ID_NINCADA) == 4 && gc_starter_value(&sys, SPECIES_ID_NINCADA) == 4 && pr_ability_randomizer_value() == 1);
+    CHECK(gc_challenge_starter_cost(&sys, &fs, SPECIES_ID_NINCADA) == 2 && gc_challenge_starter_cost(&sys, &fs, SPECIES_ID_SLAKOTH) == 6
+          && gc_challenge_starter_cost(&sys, &fs, SPECIES_ID_BULBASAUR) == gc_starter_cost(SPECIES_ID_BULBASAUR) && pr_ability_randomizer_value() == 1);
+    sys.starters[SPECIES_ID_NINCADA].value_reduction = 2;   /* the profile's reductions do not count with Fresh Start */
+    CHECK(gc_challenge_starter_cost(&sys, &fs, SPECIES_ID_NINCADA) == 2);
+    sys.starters[SPECIES_ID_NINCADA].value_reduction = 0;
     CHECK(gc_run_set_challenges(&run, &s, &why) && gc_starter_value(&sys, SPECIES_ID_NINCADA) == 2);   /* Fresh Start off again */
 }
 

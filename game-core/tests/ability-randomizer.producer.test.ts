@@ -71,6 +71,20 @@ it("native Ability Randomizer", async () => {
   const valid = getEnumValues(AbilityId).filter((a: number) => !exclude.includes(a) && !(allAbilities[a] as any).unimplemented);
   const lines: string[] = [`V 1 ${SEED} ${N}`, `K ${valid.length} ${valid.join(" ")}`];
   const cover = { random: 0, lite: 0, passives: 0, exceptions: 0, fusions: 0, costs: 0, party: 0, wonderGuard: 0 };
+  // the abilities value 3 keeps (upstream 1.12.3.0: Shields Down too, 13f1139f0)
+  const KEPT = [AbilityId.SCHOOLING, AbilityId.POWER_CONSTRUCT, AbilityId.BATTLE_BOND, AbilityId.DISGUISE, AbilityId.ICE_FACE, AbilityId.SHIELDS_DOWN,
+    AbilityId.ZERO_TO_HERO, AbilityId.TERA_SHIFT, AbilityId.TERA_SHELL, AbilityId.TERAFORM_ZERO];
+  // every (species, form, slot) whose own ability is one of them, in a fixed order: value 3 cases walk through this list so none is left to chance
+  const keepers: [number, number, number][] = [];
+  for (const id of all) {
+    const sp = speciesDataRegistry.getSpecies(id);
+    const n = sp.forms.length || 1;
+    for (let f = 0; f < n; f++) {
+      const t: any = sp.forms.length ? sp.forms[f] : sp;
+      [t.ability1, t.ability2, t.abilityHidden].forEach((ab: number, slot: number) => { if (KEPT.includes(ab)) keepers.push([id, f, slot]); });
+    }
+  }
+  let keeperAt = 0;
   const FORM_SPECIES = [SpeciesId.PIKACHU, SpeciesId.EEVEE, SpeciesId.ROTOM, SpeciesId.MELOETTA, SpeciesId.CHARIZARD, SpeciesId.ARCEUS, SpeciesId.OGERPON,
     SpeciesId.NECROZMA, SpeciesId.PALAFIN, SpeciesId.GRENINJA, SpeciesId.TERAPAGOS, SpeciesId.ZYGARDE, SpeciesId.MINIOR, SpeciesId.WISHIWASHI];
   const COSTED = [SpeciesId.NINCADA, SpeciesId.MEDITITE, SpeciesId.AZURILL, SpeciesId.DEWPIDER, SpeciesId.ARCHEN, SpeciesId.SLAKOTH, SpeciesId.REGIGIGAS];
@@ -83,7 +97,7 @@ it("native Ability Randomizer", async () => {
     scene.seed = runSeed;
     scene.gameMode = getGameMode(GameModes.CHALLENGE);
     scene.gameMode.setChallengeValue(Challenges.ABILITY_RANDOMIZER, value);
-    // Fresh Start's STARTER_COST answers first (applyChallenges stops at the first true), so the randomizer's cost change is not applied with it on
+    // Fresh Start adds the stored value reduction to the cost (1e55f5b74), so the randomizer's cost change is applied with it on too
     const fresh = rnd(4) === 0 ? 1 + rnd(2) : 0;
     scene.gameMode.setChallengeValue(Challenges.FRESH_START, fresh);
     if (value) cover.random++;
@@ -100,16 +114,27 @@ it("native Ability Randomizer", async () => {
       const idx = rnd(3);
       const a = target.getAbility(idx);
       lines.push(`A ${id} ${form} ${idx} ${a}`);
-      if (value === 3 && [AbilityId.SCHOOLING, AbilityId.POWER_CONSTRUCT, AbilityId.BATTLE_BOND, AbilityId.DISGUISE, AbilityId.ICE_FACE,
-        AbilityId.ZERO_TO_HERO, AbilityId.TERA_SHIFT, AbilityId.TERA_SHELL, AbilityId.TERAFORM_ZERO].includes(a)) cover.exceptions++;
+      if (value === 3 && KEPT.includes(a)) cover.exceptions++;
       const pid = species.getPassiveAbility(form);
       lines.push(`P ${id} ${form} ${pid}`);
+    }
+
+    if (value === 3) {
+      for (let q = 0; q < 6; q++) {
+        const [id, form, idx] = keepers[keeperAt++ % keepers.length];
+        const species = speciesDataRegistry.getSpecies(id);
+        const target: any = species.forms.length ? species.forms[form] : species;
+        lines.push(`A ${id} ${form} ${idx} ${target.getAbility(idx)}`);
+        lines.push(`P ${id} ${form} ${species.getPassiveAbility(form)}`);
+        cover.exceptions++;
+      }
     }
 
     // STARTER_COST: the seven species the challenge re-prices and others, with a candy reduction of 0 to 2
     for (let q = 0; q < 10; q++) {
       const id = q < 7 ? COSTED[q] : ids[rnd(ids.length)];
-      const reduction = fresh ? 0 : rnd(3);   // the pin's Fresh Start sets the base cost and the reductions still follow it: head adds them back, so only 0 is common
+      const reduction = rnd(3);
+      scene.gameData.starterData[id].valueReduction = reduction;   // Fresh Start adds the stored reduction back, getSpeciesStarterValue takes it as its default
       const cost = scene.gameData.getSpeciesStarterValue(id, reduction);
       cover.costs++;
       lines.push(`Q ${id} ${reduction} ${cost}`);

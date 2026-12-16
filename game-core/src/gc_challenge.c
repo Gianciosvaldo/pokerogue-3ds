@@ -104,7 +104,6 @@ void gc_challenge_sync(gc_run *run)
     r->challenge_moveset_randomizer = set->value[CHALLENGES_MOVESET_RANDOMIZER];
     gc_moveset_randomizer_set(r->mode == GAME_MODES_CHALLENGE ? set->value[CHALLENGES_MOVESET_RANDOMIZER] : 0, &r->seed);
     pr_ability_randomizer_set(set->value[CHALLENGES_ABILITY_RANDOMIZER], &r->seed);   /* (a run that is not Challenge Mode has no values) */
-    pr_ability_randomizer_set_cost_applies(!set->value[CHALLENGES_FRESH_START]);   /* Fresh Start's STARTER_COST answers first */
     r->challenge_limited_support = set->value[CHALLENGES_LIMITED_SUPPORT];
     /* the battle rules (Inverse Battle, Flip Stat, Passives) are read from the battle: run->bt computes the stats of Pokemon made outside a
      * battle too (the starters, a Mystery Encounter's), so it carries them from here; a battle's setup sets them again */
@@ -159,7 +158,9 @@ static const gc_challenge_set none;
 /* GameData.getSpeciesStarterValue: the value reduction, then the challenges' STARTER_COST (FreshStartChallenge: the base cost) */
 double gc_challenge_starter_cost(const gc_system *sys, const gc_challenge_set *set, int species)
 {
-    if (set && set->value[CHALLENGES_FRESH_START]) return gc_starter_cost(species);
+    /* FreshStartChallenge.applyStarterCost adds the stored value reduction to the cost, so the reductions that follow cancel out; the Ability Randomizer's
+     * change (listed after it) still applies (1e55f5b74) */
+    if (set && set->value[CHALLENGES_FRESH_START]) return gc_starter_cost(species) + pr_ability_randomizer_cost_delta(species);
     return gc_starter_value(sys, species);
 }
 

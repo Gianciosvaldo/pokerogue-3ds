@@ -6,7 +6,7 @@
  *    with each value (1 abilities, 2 and passives, 3 and the form-change abilities kept);
  *  - Pokemon.getAbility() / getAbility(true) / getPassiveAbility() (H) of a Pokemon of any species, form and ability index, fused or not, are
  *    battle-core's pr_get_ability and pr_get_passive_ability (the NONE fallback comes after the roll);
- *  - GameData.getSpeciesStarterValue (Q) is gc_starter_value (the seven re-priced species, then the candy reductions; not re-priced with Fresh Start on);
+ *  - GameData.getSpeciesStarterValue (Q) is gc_starter_value (the seven re-priced species, then the candy reductions; with Fresh Start gc_challenge_starter_cost: the base cost plus the change);
  *  - the party gc_starters_build_party makes from the same starters on the same Phaser RNG state: species, form, ability, passive, HP and stats
  *    (a Wonder Guard Pokemon has 1 HP), and the RNG state afterwards.
  * Usage: ability_randomizer_diff_test <trace> */
@@ -101,7 +101,7 @@ int main(int argc, char **argv)
             const double want = num(&save);
             gc_system_init_defaults(&sys);
             sys.starters[species].value_reduction = (uint8_t)reduction;
-            const double got = gc_starter_value(&sys, species);
+            const double got = fresh_v ? gc_challenge_starter_cost(&sys, &run.challenges, species) : gc_starter_value(&sys, species);
             CHECK(got == want, "%s species %d reduction %d: cost %g, upstream %g", where, species, reduction, got, want);
             costs_checked++;
         } else if (!strcmp(kind, "B")) {

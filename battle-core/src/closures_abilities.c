@@ -347,7 +347,9 @@ static double battle_bond_greninja(ARGS)
 static double battle_bond_unused(ARGS)
 {
     UNUSED;
-    if (a->species == SPECIES_ID_BATTLE_BOND_GRENINJA || a->fusion_species == SPECIES_ID_BATTLE_BOND_GRENINJA) return 0;
+    /* upstream 1.12.3.0 (74b0ca961): ((species !== BATTLE_BOND_GRENINJA && !isFusion) || isFusion) && not applied yet: any fusion qualifies, a
+     * Pokemon that is not fused only when it is not the Battle Bond Greninja species */
+    if (!a->fusion_species && a->species == SPECIES_ID_BATTLE_BOND_GRENINJA) return 0;
     for (int i=0;i<a->n_ab_applied_summon;i++)
         if (a->ab_applied_summon[i] == ABILITY_ID_BATTLE_BOND) return 0;
     return 1;
@@ -493,7 +495,7 @@ const pr_closure_reg pr_ability_closures[] = {
     {"ability:210", "2fd10e40aa3a", battle_bond_greninja},
     {"ability:210", "10a1a4cf7c19", always},
     {"ability:210", "5e264af5663d", battle_bond_base_form},
-    {"ability:210", "dac5ef5fb1db", battle_bond_unused},
+    {"ability:210", "f08a116dd351", battle_bond_unused},
     {"ability:139", "9f8f86d8acdc", harvest_chance}, /* closure 527 */
     {"ability:100", "93207d9890eb", stall_priority},
     {"ability:298", "74fa5cb6b41e", mycelium_status_move},

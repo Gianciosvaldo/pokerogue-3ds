@@ -33,6 +33,14 @@ Training Session disallow, and the UI hunks. Order: balance overlay, egg-price o
 itself a passive, `getPassiveAbility` reads `summonData.passiveAbility` first, `setTempAbility` takes an ability id. It applies cleanly (`git apply`) on the
 pin with the balance overlay. `tools/trace-passive-diff.sh <checkout> [seed] [cases]` runs the producer (`tools/build-trace-passive-proof.py`) against it.
 
+## Ability Randomizer follow-ups (sixth patch)
+
+`ability-randomizer-followups-overlay-1.12.3.0.patch` goes on top of the Ability Randomizer overlay (`git apply`): Shields Down is one of the abilities value 3 keeps
+(13f1139f0), Fresh Start adds the stored reduction back to the cost instead of replacing it (1e55f5b74), and `applyChallenges` no longer stops at the first
+challenge that answers true (5b7646e69, `challenge-utils.ts`), so Fresh Start and the Ability Randomizer both change a starter's cost. `game-core/tools/abrdiff.sh` and
+`abrplant.sh` take that tree (the scratch checkout `up-abl` in the PR that made it): 100 cases, 18,263 checks, 0 differences; 49 plants caught. The producer walks a fixed list
+of every (species, form, slot) holding a kept ability in each value-3 case, so no kept ability depends on the random sample.
+
 ## Rules fixes overlay (fifth patch)
 
 `rules-fixes-overlay-1.12.3.0.patch` carries the upstream 1.12.3.0 rules fixes the port takes (all under `src/`, on top of the balance, egg-price and Trace overlays,
@@ -41,7 +49,8 @@ Sketch fails when transformed, No Retreat fails after one success, Gorilla Tacti
 ability (`PreLeaveFieldRemoveBattlerTagAbAttr`), Sticky Hold no longer works after faint, Protosynthesis/Quark Drive ignore their own boost when picking the highest stat,
 Cloud Nine/Air Lock count for fog's accuracy, a frenzy move keeps its last targets when no foe is left to roll, a multi-hit move stops when its user faints, Shell Bell is
 not triggered by Future Sight, Fusion Flare/Bolt stop at a Pokemon that left the field, and the summon data of a fainted Pokemon is reset after its post-faint and
-knock-out abilities. It also holds the loot fixes (Revival Blessing returns the revived enemy's banked loot, effbdcdba; the loot items keep their holder until the battle ends and
+knock-out abilities. It also holds the Battle Bond fusion fix (74b0ca961: any fusion qualifies for the stat boost after a knock-out; the closure `ability:210` has a new hash), the
+flee fix (86649c6b4: a successful run gives no reward even after a kill, `BattleEndPhase`) and the loot fixes (Revival Blessing returns the revived enemy's banked loot, effbdcdba; the loot items keep their holder until the battle ends and
 BattleEndPhase sets their pokemonId to -1 before Pickup, 3368c11f9), which the port takes too, and the flyout hunk (b0c17793d), which the port does not use. The fixtures regenerated with it: `final-boss-faint`, `final-boss-dialogue`, `turn-order`, `turn-actors` (their producers run in a tree with all five
 patches) and the closure capsule. `tools/doublesdiff.sh <checkout> [cases] [seed]` on that tree is the differential that found the port's differences.
 
