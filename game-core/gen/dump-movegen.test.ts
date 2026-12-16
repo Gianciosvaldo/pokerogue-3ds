@@ -27,7 +27,7 @@ import { TrainerType } from "#enums/trainer-type";
 import { TrainerSlot } from "#enums/trainer-slot";
 import { PokemonType } from "#enums/pokemon-type";
 import { WeatherType } from "#enums/weather-type";
-import { targetSleptOrComatoseCondition, userSleptOrComatoseCondition } from "#moves/move-condition";
+import { RequireTypeCondition, targetSleptOrComatoseCondition, userSleptOrComatoseCondition } from "#moves/move-condition";
 import { isWeatherInstantCharge } from "#moves/move-utils";
 import { GameManager } from "#test/framework/game-manager";
 import * as fs from "node:fs";
@@ -304,6 +304,14 @@ it("dump movegen", async () => {
     return levels;
   };
   const tmCaps = capLevels(MG.getMaxTmCount), eggCaps = capLevels(MG.getMaxEggMoveCount);
+  /* moves with a RequireTypeCondition (Burn Up, Double Shock): filterMovePool drops them for a boss or trainer that does not have the type */
+  const requireTypes: [number, number][] = [];
+  for (const m of allMoves) {
+    if (!m || m.id <= 0) continue;
+    let required = -1;
+    m.hasCondition((c: unknown) => { if (c instanceof RequireTypeCondition) required = c.requiredType; return false; });
+    if (required >= 0) requireTypes.push([m.id, required]);
+  }
   const tmForbidden = [...FORBIDDEN_TM_MOVES].sort((a, b) => a - b);
   // every trainer type up to the last rival: setBoss and setEggMovesAllowed are what turn egg moves on
   const trainerEgg = Array.from({length: TrainerType.RIVAL_6 + 1}, (_, type) => !!trainerConfigs[type]?.allowEggMoves);
@@ -313,9 +321,11 @@ it("dump movegen", async () => {
     '#include "gc/movegen.h"',
     "#include <math.h>",
     "",
-    `const gc_mg_constants gc_mg_const = {${MG.BASE_LEVEL_WEIGHT_OFFSET}, ${MG.EVO_MOVE_BP_THRESHOLD}, ${MG.EVOLUTION_MOVE_WEIGHT}, ${MG.RELEARN_MOVE_WEIGHT}, ${MG.BASE_WEIGHT_MULTIPLIER}, ${MG.MOVE_POWER_CEILING}, ${MG.FORCED_SIGNATURE_MOVE_CHANCE}, ${MG.LEVEL_BASED_DENYLIST_THRESHOLD}, ${MG.BOSS_EXTRA_WEIGHT_MULTIPLIER}, ${MG.COMMON_TIER_TM_LEVEL_REQUIREMENT}, ${MG.RELEARN_LEVEL_REQUIREMENT}};`,
+    `const gc_mg_constants gc_mg_const = {${MG.BASE_LEVEL_WEIGHT_OFFSET}, ${MG.EVO_MOVE_BP_THRESHOLD}, ${MG.EVOLUTION_MOVE_WEIGHT}, ${MG.RELEARN_MOVE_WEIGHT}, ${MG.BASE_WEIGHT_MULTIPLIER}, ${MG.MOVE_POWER_CEILING}, ${MG.FORCED_SIGNATURE_MOVE_CHANCE}, ${MG.LEVEL_BASED_DENYLIST_THRESHOLD}, ${MG.BOSS_EXTRA_WEIGHT_MULTIPLIER}, ${MG.COMMON_TIER_TM_LEVEL_REQUIREMENT}, ${MG.RELEARN_LEVEL_REQUIREMENT}, ${MG.PRIORITY_STAB_LEVEL_CUTOFF}};`,
     "",
     `const gc_mg_trainer_constants gc_mg_trainer_const = {{${MG.COMMON_TIER_TM_LEVEL_REQUIREMENT}, ${MG.GREAT_TIER_TM_LEVEL_REQUIREMENT}, ${MG.ULTRA_TIER_TM_LEVEL_REQUIREMENT}}, {${MG.COMMON_TM_MOVESET_WEIGHT}, ${MG.GREAT_TM_MOVESET_WEIGHT}, ${MG.ULTRA_TM_MOVESET_WEIGHT}}, {${tmCaps.join(", ")}}, ${MG.EGG_MOVE_LEVEL_REQUIREMENT}, ${MG.RARE_EGG_MOVE_LEVEL_REQUIREMENT}, ${MG.EGG_MOVE_WEIGHT_MAX}, ${MG.EGG_MOVE_TO_LEVEL_WEIGHT}, {${eggCaps.join(", ")}}};`,
+    `const int gc_mg_require_type_count = ${requireTypes.length};`,
+    `const gc_mg_require_type gc_mg_require_types[${requireTypes.length}] = {${requireTypes.map(([m, t]) => `{${m}, ${t}}`).join(", ")}};`,
     `const int gc_mg_tm_forbidden_count = ${tmForbidden.length};`,
     `const uint16_t gc_mg_tm_forbidden[${tmForbidden.length}] = {${tmForbidden.join(", ")}};`,
     `const int gc_mg_trainer_egg_count = ${trainerEgg.length};`,

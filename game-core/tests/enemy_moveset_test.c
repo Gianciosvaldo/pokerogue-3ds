@@ -8,6 +8,7 @@
 
 #include "fixtures/wild-movesets.native.inc"
 #include "fixtures/wild-boss-movesets.native.inc"
+#include "fixtures/adapter-legacy.native.inc"
 
 static gc_run run;
 static unsigned checks, supported, fallback, wild_supported, wild_fallback, wild_draws;
@@ -54,6 +55,26 @@ static const native_move_case *native_retained(int kind,int index)
     }
     return NULL;
 }
+/* 1.12.3.0 forces a STAB move of the Tera type and keeps two damaging moves, which run-core's clean factory (the pinned algorithm) does not know: it is the oracle
+ * for its two fixed movesets only. For Caterpie, Weedle, Magikarp and Ditto the weighted generator answers, and the oracle is what upstream's own generator makes
+ * (adapter-legacy.native.inc, tools/regen-moveset-fixtures.sh) for the rows the factory used to answer. */
+static bool factory_species(int id){return id==SPECIES_ID_SMEARGLE||id==SPECIES_ID_ETERNATUS;}
+static const adapter_native_case *adapter_native(int kind,int index)
+{
+    for (unsigned i=0;i<sizeof native_adapter_cases/sizeof *native_adapter_cases;i++)
+        if (native_adapter_cases[i].kind==kind && native_adapter_cases[i].index==index) return &native_adapter_cases[i];
+    return NULL;
+}
+static void check_adapter_native_moves(const gc_mon *m,const adapter_native_case *n)
+{
+    CHECK(m->b.n_moves==n->n);
+    for(int i=0;i<n->n;i++) {
+        CHECK(m->b.moves[i]==n->moves[i][0]);
+        CHECK(m->b.pp_used[i]==n->moves[i][1]);
+        CHECK(m->b.pp_up[i]==n->moves[i][2]);
+        CHECK(m->b.max_pp_override[i]==n->moves[i][3]);
+    }
+}
 static void check_native_moves(const gc_mon *m,const native_move_case *n)
 {
     CHECK(m->b.n_moves==n->n);
@@ -99,6 +120,13 @@ static void adapter_matrix(void)
         pr_rng expected_rng = run.run.rng;
         pr_generated_moveset out;
         bool expected = pr_run_enemy_moveset(&expected_rng, &c, &out) == PR_MOVESET_OK;
+        const adapter_native_case *adapter = NULL;
+        if (expected && !factory_species(id)) {   /* the factory answered it before 1.12.3.0: upstream's capture answers now */
+            adapter = adapter_native(0,current);
+            CHECK(adapter && same_native_rng(&run.run.rng,&adapter->before));
+            expected = false;
+            expected_rng = adapter->after; expected_rng.n = run.run.rng.n;
+        }
         gc_mon before = m;
         const native_move_case *native = native_retained(0,current);
         CHECK(!expected || !native); /* All original positive cases retain the old oracle. */
@@ -107,11 +135,12 @@ static void adapter_matrix(void)
             CHECK(!expected); /* Former rejection now has an independent native output. */
             expected_rng=native->after;expected_rng.n=run.run.rng.n;
         }
-        CHECK(gc_enemy_moveset(&run, &m, &g) == (expected || native));
+        CHECK(gc_enemy_moveset(&run, &m, &g) == (expected || native || adapter));
         CHECK(!memcmp(&run.run.rng, &expected_rng, sizeof expected_rng));
         CHECK(run.stubs[GC_STUB_ENEMY_MOVESET] == 0);
         if (expected) { check_moves(&m, &out); supported++; }
         else if(native) { check_native_moves(&m,native); supported++; }
+        else if(adapter) { check_adapter_native_moves(&m,adapter); supported++; }
         else { CHECK(!memcmp(&m, &before, sizeof m)); fallback++; }
     }
     CHECK(index==2100);CHECK(supported==2100);CHECK(fallback==0);
@@ -168,7 +197,7 @@ static void wild_constructor(void)
             .ability = m.b.ability, .attack = m.b.stats[STAT_ATK], .special_attack = m.b.stats[STAT_SPATK]};
         pr_generated_moveset out;
         pr_rng before_moves = expected.rng;
-        bool ok = pr_run_enemy_moveset(&expected.rng, &c, &out) == PR_MOVESET_OK;
+        bool ok = pr_run_enemy_moveset(&expected.rng, &c, &out) == PR_MOVESET_OK && factory_species(w.species);
         const native_move_case *native=native_retained(1,seed);
         CHECK(native && native->seed==seed);
         CHECK(same_native_rng(&before_moves,&native->before));
@@ -192,9 +221,9 @@ static void wild_constructor(void)
         check_native_moves(&run.enemy[0],native);
         if (ok) check_moves(&run.enemy[0], &out);
         wild_supported++;
-        if(!ok) wild_fallback++; /* Retain and count all 794 formerly rejected inputs. */
+        if(!ok) wild_fallback++; /* Retain and count all 800 inputs: the factory answered 6 of them before 1.12.3.0. */
     }
-    CHECK(wild_supported == 800 && wild_fallback == 794 && wild_draws > 0);
+    CHECK(wild_supported == 800 && wild_fallback == 800 && wild_draws > 0);
 }
 
 static void saved_fixed_moves(void)

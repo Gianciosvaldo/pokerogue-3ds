@@ -35,6 +35,7 @@ it("native retained wild moveset snapshots",async()=>{
  for(const row of inputs){
   const m=row.input;
   e.species=registry.getSpecies(m.species);e.formIndex=m.form;e.level=m.level;e.id=m.id;
+  e.teraType=m.tera; // 1.12.3.0 forces a STAB move of the Tera type, so the input's Tera type is part of the case
   e.nature=m.nature;e.gender=m.gender;e.abilityIndex=m.abilityIndex;e.ivs=m.ivs;
   e.fusionSpecies=null;e.fusionFormIndex=0;e.fusionAbilityIndex=0;e.fusionGender=-1;
   e.bossSegments=0;e.trainerSlot=0;e.passive=false;e.moveset=[];
@@ -51,6 +52,6 @@ it("native retained wild moveset snapshots",async()=>{
   rows.push({...row,pool,after:Phaser.Math.RND.state(),moves:e.moveset.map((v:any)=>({move:v.moveId,used:v.ppUsed,up:v.ppUp,max:v.maxPpOverride??-1}))});
  }
  e.destroy();
- expect(rows).toHaveLength(1025);
+ expect(rows).toHaveLength(inputs.length);
  fs.writeFileSync(process.env.LEGACY_MOVESET_OUT!,JSON.stringify({version:1,scope:"native generator from retained adapter/constructor snapshots; not a native full encounter capture",weather:0,terrain:0,double:false,rows})+"\n");
 },240000);

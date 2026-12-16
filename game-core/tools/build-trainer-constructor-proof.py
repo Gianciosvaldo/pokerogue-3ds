@@ -65,15 +65,15 @@ x=json.loads(data,object_pairs_hook=unique)
 assert set(x)=={'version','upstream','rows','parties'}and type(x['version'])==int and x['version']==2
 assert x['upstream']=='8555c08c823b856cbec4eb99ca84ea52a955836d'
 assert len(x['rows'])==1400 and len(x['parties'])==856
-# Original 696 actual constructor observations must remain intact. (Hash re-pinned 2026-12-13: same 696 inputs, re-observed with upstream 1.12.3.0 balance data.)
-assert hashlib.sha256(json.dumps(x['rows'][:696],sort_keys=True,separators=(',',':')).encode()).hexdigest()=='07caddc9a4bc0b1e9581ecf9e7d4b398d442367faa6075b2e93030d64f3fae12'
+# Original 696 actual constructor observations must remain intact. (Hash re-pinned 2026-12-13: same 696 inputs, re-observed with upstream 1.12.3.0 balance data. Re-pinned again 2026-12-16 with 1.12.3.0's moveset generator, tools/regen-moveset-fixtures.sh; the parties hash below the same.)
+assert hashlib.sha256(json.dumps(x['rows'][:696],sort_keys=True,separators=(',',':')).encode()).hexdigest()=='ea901d5918306f9ca5f8f2a3c2ba69f446b37f8d3cc0cb115ca264a4ead12856'
 expected=[(t,w,l)for t in[63,11]for w in[11,99]for l in[5,24,25,69,70,100]for _ in range(8)]
 expected +=[(t,w,l)for t in range(1,64)for w in[11,99]for l in[5,24]for _ in range(2)]
 higher=[1,11,6,36,58,59,62,63]
 expected +=[(t,w,l)for t in higher for w in[11,99]for l in[24,25,39,40,41,54,55,69,70,71,79,80,100,101,120,121,160,161,169,170,200,201]for _ in range(2)]
 party_expected=[(t,w,l)for t in range(1,64)for w in[11,99]for l in[5,24]for _ in range(2)]
 party_expected +=[(t,w,l)for t in higher for w in[11,99]for l in[25,40,41,55,71,80,101,121,161,170,201]for _ in range(2)]
-assert hashlib.sha256(json.dumps(x['parties'][:504],sort_keys=True,separators=(',',':')).encode()).hexdigest()=='c6b712c3effed5022ba3eb39484af2c6255c5b57f57bf0684007b0a46b8c05a3'
+assert hashlib.sha256(json.dumps(x['parties'][:504],sort_keys=True,separators=(',',':')).encode()).hexdigest()=='d1338ea6f62bb3bbf0bf98cd1f5d13b851f459a1ed719819a630cf46f5bd2609'
 member_rows=[];group_rows=[]
 for full,groups in [(False,x['rows']),(True,x['parties'])]:
  for index,r in enumerate(groups):

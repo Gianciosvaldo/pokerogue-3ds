@@ -20,6 +20,11 @@ static bool clean_enemy_moveset(gc_run *run, gc_mon *m, const pr_enemy_gen *g)
     const uint32_t rules = (1u << CHALLENGES_INVERSE_BATTLE) | (1u << CHALLENGES_FLIP_STAT);
     if (run->run.has_challenges && (run->run.challenge_flags & rules)) return false;
 
+    /* 1.12.3.0 forces a STAB move of the Tera type and keeps two damaging moves in every generated moveset (ai-moveset-gen.ts), which the factory's
+     * hand-written Caterpie/Weedle/Magikarp/Ditto pools (the pinned algorithm) do not know: only its fixed movesets (Smeargle, Eternatus) stay here, and
+     * those four species take the weighted generator (gc_movegen.c), validated against 1.12.3.0 by tools/movegendiff.sh. */
+    if (m->b.species != SPECIES_ID_SMEARGLE && m->b.species != SPECIES_ID_ETERNATUS) return false;
+
     /* Before enemy items/summon effects, calculate constructor stats on a copy.
      * run->bt still describes the previous battle and can contain its modifiers. */
     pr_battle constructor = {0};

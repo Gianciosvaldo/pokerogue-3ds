@@ -29,9 +29,10 @@ static void compare(void){
  for(int j=0;j<GC_STUB_COUNT_;j++)CHECK(!run.stubs[j]&&!loaded.stubs[j]);
 }
 static void same_save(void){const char *why=NULL;CHECK(gc_run_can_save(&run)&&gc_run_can_save(&loaded));size_t n=gc_run_save(&run,bytes,sizeof bytes),m=gc_run_save(&loaded,again,sizeof again);CHECK(n&&n==m&&!memcmp(bytes,again,n));(void)why;}
+/* 12 seeds per mode (8 until 2026-12-16, lorenzo's OK): with upstream 1.12.3.0's enemy movesets none of the first 8 Spliced Endless fights is won; the first 8 are unchanged and the win floor stays */
 int main(void){
  int wins[2]={0},losses[2]={0},doubles[2]={0},bosses[2]={0},locked=0;
- for(mode=0;mode<2;mode++)for(seed_index=0;seed_index<8;seed_index++){
+ for(mode=0;mode<2;mode++)for(seed_index=0;seed_index<12;seed_index++){
   char seed[48];snprintf(seed,sizeof seed,"endless-integration-%d",seed_index);const char *why=NULL;
   gc_run_new(&run,mode?GAME_MODES_SPLICED_ENDLESS:GAME_MODES_ENDLESS,seed,777);
   gc_starter s={.species=SPECIES_ID_BULBASAUR,.tera_type=-1,.moves={MOVE_ID_SEED_FLARE,MOVE_ID_EARTH_POWER,MOVE_ID_FLAMETHROWER,MOVE_ID_ICE_BEAM}};memset(s.ivs,31,6);
@@ -65,5 +66,5 @@ int main(void){
  }
  for(int j=0;j<2;j++)CHECK(wins[j]>=1&&losses[j]>=1&&doubles[j]>=1&&bosses[j]>=1);
  CHECK(locked>0&&exp_events>0&&level_events>0);
- printf("Endless journey: 16 retained contexts; wins %d/%d, losses %d/%d, doubles %d/%d, bosses %d/%d, locked stock %d, EXP %d, level events %d; %d checks passed\n",wins[0],wins[1],losses[0],losses[1],doubles[0],doubles[1],bosses[0],bosses[1],locked,exp_events,level_events,checks);return 0;
+ printf("Endless journey: 24 retained contexts; wins %d/%d, losses %d/%d, doubles %d/%d, bosses %d/%d, locked stock %d, EXP %d, level events %d; %d checks passed\n",wins[0],wins[1],losses[0],losses[1],doubles[0],doubles[1],bosses[0],bosses[1],locked,exp_events,level_events,checks);return 0;
 }

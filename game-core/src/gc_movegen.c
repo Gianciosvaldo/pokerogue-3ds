@@ -279,6 +279,8 @@ static int force_signature(mg_ctx *c, pr_rng *rng, mg_pool *base)
     return forced;
 }
 
+/* 1.12.3.0: typesForStab = new Set(pokemon.getTypes({ forMoveGen: true })). getTypes's includeTeraType defaults to true and forMoveGen makes it answer the Tera
+ * type alone, so EVERY Pokemon, wild or not, is forced a STAB move of its Tera type (the Pokemon's own types only if the Tera type is one of them) */
 static void force_stab(mg_ctx *c, pr_rng *rng, mg_pool *base)
 {
     static mg_ent chosen[MG_POOL_MAX];
@@ -287,8 +289,10 @@ static void force_stab(mg_ctx *c, pr_rng *rng, mg_pool *base)
     for (int i = 0; i < base->n; i++) {
         const int move = base->e[i].move;
         if (pr_moves[move].category == MOVE_CATEGORY_STATUS) continue;
-        if (!(mg_has_type(c, movegen_type(c, move)) || (c->will_tera && move == MOVE_ID_TERA_BLAST && c->p.tera_type != POKEMON_TYPE_STELLAR))
+        if (!(movegen_type(c, move) == pr_get_tera_type(&c->p) || (c->will_tera && move == MOVE_ID_TERA_BLAST && pr_get_tera_type(&c->p) != POKEMON_TYPE_STELLAR))
             || stab_blacklisted(move)) continue;
+        /* 1.12.3.0: priority moves are not forced as the STAB move above PRIORITY_STAB_LEVEL_CUTOFF */
+        if (c->p.level > gc_mg_const.priority_stab_level && pr_moves[move].priority > 0) continue;
         chosen[n++] = base->e[i];
         total += base->e[i].w;
     }
@@ -305,15 +309,16 @@ static bool matches_offensive_category(int move, int category)
         && !mg_flag(move, GC_MGF_FIXED_DAMAGE | GC_MGF_DEF_ATK | GC_MGF_PHOTON | GC_MGF_SHELL_SIDE | GC_MGF_TARGET_ATK_USER_ATK);
 }
 
-/* getExistingDamageMoveTypes(pokemon, false), as a bit per PokemonType */
-static uint32_t existing_damage_types(mg_ctx *c, bool tera)
+/* getExistingDamageMoveTypes(pokemon, willTera, filter), as a bit per PokemonType; priority_only is the 1.12.3.0 `m => m.priority > 0` filter */
+static uint32_t existing_damage_types(mg_ctx *c, bool tera, bool priority_only)
 {
     const bool saved = c->will_tera;
     c->will_tera = tera && saved;
     uint32_t set = 0;
     for (int i = 0; i < c->n_moves; i++) {
         const int move = c->moves[i];
-        if (pr_moves[move].category != MOVE_CATEGORY_STATUS && !mg_flag(move, GC_MGF_FIXED_DAMAGE)) set |= 1u << movegen_type(c, move);
+        if (pr_moves[move].category != MOVE_CATEGORY_STATUS && !mg_flag(move, GC_MGF_FIXED_DAMAGE) && (!priority_only || pr_moves[move].priority > 0))
+            set |= 1u << movegen_type(c, move);
     }
     c->will_tera = saved;
     return set;
@@ -327,7 +332,7 @@ static bool any_instant_charge(const mg_ctx *c, int weather)
 
 static bool should_remove_rain_dance(mg_ctx *c)
 {
-    if (existing_damage_types(c, false) & (1u << POKEMON_TYPE_WATER)) return false;
+    if (existing_damage_types(c, false, false) & (1u << POKEMON_TYPE_WATER)) return false;
     static const int abilities[] = {ABILITY_ID_RAIN_DISH, ABILITY_ID_FORECAST, ABILITY_ID_SWIFT_SWIM, ABILITY_ID_DRY_SKIN};
     for (int i = 0; i < 4; i++) if (mg_ability_is(c, abilities[i])) return false;
     return !any_instant_charge(c, WEATHER_TYPE_RAIN);
@@ -335,7 +340,7 @@ static bool should_remove_rain_dance(mg_ctx *c)
 
 static bool should_remove_sunny_day(mg_ctx *c)
 {
-    if (existing_damage_types(c, false) & (1u << POKEMON_TYPE_FIRE)) return false;
+    if (existing_damage_types(c, false, false) & (1u << POKEMON_TYPE_FIRE)) return false;
     static const int abilities[] = {ABILITY_ID_CHLOROPHYLL, ABILITY_ID_FLOWER_GIFT, ABILITY_ID_PROTOSYNTHESIS, ABILITY_ID_HARVEST, ABILITY_ID_FORECAST};
     for (int i = 0; i < 5; i++) if (mg_ability_is(c, abilities[i])) return false;
     const bool solar_power = mg_ability_is(c, ABILITY_ID_SOLAR_POWER);
@@ -369,7 +374,7 @@ static bool should_remove_sandstorm(mg_ctx *c)
     for (int i = 0; i < n; i++)
         if (t[i] == POKEMON_TYPE_ROCK && (!c->will_tera || c->p.tera_type == POKEMON_TYPE_STELLAR || c->p.tera_type == POKEMON_TYPE_ROCK)) return false;
     const uint32_t ground_steel_rock = (1u << POKEMON_TYPE_GROUND) | (1u << POKEMON_TYPE_STEEL) | (1u << POKEMON_TYPE_ROCK);
-    if (mg_ability_is(c, ABILITY_ID_SAND_FORCE) && (existing_damage_types(c, false) & ground_steel_rock)) return false;
+    if (mg_ability_is(c, ABILITY_ID_SAND_FORCE) && (existing_damage_types(c, false, false) & ground_steel_rock)) return false;
     static const int abilities[] = {ABILITY_ID_SAND_RUSH, ABILITY_ID_SAND_VEIL, ABILITY_ID_FORECAST};
     for (int i = 0; i < 3; i++) if (mg_ability_is(c, abilities[i])) return false;
     return !any_instant_charge(c, WEATHER_TYPE_SANDSTORM);
@@ -456,46 +461,68 @@ static int nonlevel_cap(int level, const int thresholds[4]);
 
 /* ---- fillInRemainingMovesetSlots ---- */
 
+/* getDamagingMoves(pokemon, false) (1.12.3.0): the moveset's damaging moves, not counting those that target the attacker (Counter, Mirror Coat) */
+static int damaging_moves(const mg_ctx *c)
+{
+    int n = 0;
+    for (int k = 0; k < c->n_moves; k++)
+        n += pr_moves[c->moves[k]].category != MOVE_CATEGORY_STATUS && pr_moves[c->moves[k]].target != MOVE_TARGET_ATTACKER;
+    return n;
+}
+
+/* 1.12.3.0: each pass filters baseWeights once and deletes from it what no longer qualifies (a move in the moveset, a TM or egg move past its
+ * cap), keeps only damaging moves (not Counter and the like) while the moveset has fewer than two and the pool has one, and a trainer's pool is
+ * reweighted by reWeightRemainingTrainerMovePool (priority moves count against priority moves only and get no STAB bonus) */
 static void fill_remaining(mg_ctx *c, pr_rng *rng, mg_pool *base)
 {
     while (c->n_moves < 4) {
         static mg_ent remaining[MG_POOL_MAX];
         int n = 0;
         double total = 0;
+        const int damage_in_moveset = damaging_moves(c);
+        int damaging_in_pool = 0;
+        const int nonlevel = c->tm_count + c->egg_count;
+        const int tm_cap = nonlevel_cap(c->p.level, gc_mg_trainer_const.tm_cap_level);
+        const int egg_cap = nonlevel_cap(c->p.level, gc_mg_trainer_const.egg_cap_level);
+        int kept = 0;
         for (int i = 0; i < base->n; i++) {
             const int move = base->e[i].move;
             bool taken = false;
             for (int k = 0; k < c->n_moves; k++)
                 if (c->moves[k] == move || (mg_flag(move, GC_MGF_SACRIFICIAL) && mg_flag(c->moves[k], GC_MGF_SACRIFICIAL))) taken = true;
-            const int nonlevel = c->tm_count + c->egg_count;
-            const int tm_cap = nonlevel_cap(c->p.level, gc_mg_trainer_const.tm_cap_level);
-            const int egg_cap = nonlevel_cap(c->p.level, gc_mg_trainer_const.egg_cap_level);
-            if (taken || (nonlevel >= tm_cap && c->source_of[move] == 1) || (nonlevel >= egg_cap && c->source_of[move] == 2)) continue;
+            if (taken || (nonlevel >= tm_cap && c->source_of[move] == 1) || (nonlevel >= egg_cap && c->source_of[move] == 2)) continue;   /* baseWeights.delete(move) */
+            base->e[kept++] = base->e[i];
             remaining[n++] = base->e[i];
-            total += base->e[i].w;
+            if (pr_moves[move].category != MOVE_CATEGORY_STATUS && pr_moves[move].target != MOVE_TARGET_ATTACKER) damaging_in_pool++;
+        }
+        base->n = kept;
+        if (damaging_in_pool > 0 && damage_in_moveset < 2) {
+            int m = 0;
+            for (int i = 0; i < n; i++)
+                if (pr_moves[remaining[i].move].category != MOVE_CATEGORY_STATUS && pr_moves[remaining[i].move].target != MOVE_TARGET_ATTACKER) remaining[m++] = remaining[i];
+            n = m;
         }
         if (!n) return;
         if (c->trainer) {
-            int damaging = 0;
-            for (int k = 0; k < c->n_moves; k++) damaging += pr_moves[c->moves[k]].power > 1;
-            const double denominator = fmax(js_pow(4, damaging) / 8, .5);
-            const uint32_t existing = existing_damage_types(c, true);
-            total = 0;
+            const double denominator = fmax(js_pow(4, damage_in_moveset) / 8, .5);
+            const uint32_t existing = existing_damage_types(c, true, false);
+            const uint32_t existing_priority = existing_damage_types(c, true, true);
             for (int k = 0; k < n; k++) {
                 const int move = remaining[k].move;
-                if (pr_moves[move].category != MOVE_CATEGORY_STATUS) {
-                    const int type = movegen_type(c, move);
-                    double weight = remaining[k].w;
-                    if (type >= 0 && (existing & (1u << type))) weight = sqrt(weight);
-                    else {
-                        weight /= denominator;
-                        if ((mg_has_type(c, type) || (c->will_tera && type == c->p.tera_type)) && !stab_blacklisted(move)) weight *= 20;
-                    }
-                    remaining[k].w = ceil(weight);
+                if (pr_moves[move].category == MOVE_CATEGORY_STATUS) continue;
+                const int type = movegen_type(c, move);
+                const bool priority = pr_moves[move].priority > 0;
+                double weight = remaining[k].w;
+                if (type >= 0 && ((priority ? existing_priority : existing) & (1u << type))) weight = sqrt(weight);
+                else {
+                    weight /= denominator;
+                    if ((mg_has_type(c, type) || (c->will_tera && type == c->p.tera_type)) && !(stab_blacklisted(move) || priority)) weight *= 20;
                 }
-                total += remaining[k].w;
+                remaining[k].w = ceil(weight);
             }
         }
+        total = 0;
+        for (int k = 0; k < n; k++) total += remaining[k].w;
         const int index = pick_weighted(rng, remaining, n, total);
         add_to_moveset(c, base, remaining[index].move);
     }
@@ -645,6 +672,17 @@ static int denied_offensive_stat(const mg_ctx *c)
     return -1;
 }
 
+/* move.hasCondition(c => c instanceof RequireTypeCondition && !types.includes(c.requiredType)) */
+static bool lacks_required_type(int move, const int8_t *types, int n)
+{
+    for (int i = 0; i < gc_mg_require_type_count; i++) {
+        if (gc_mg_require_types[i].move != move) continue;
+        for (int k = 0; k < n; k++) if (types[k] == gc_mg_require_types[i].type) return false;
+        return true;
+    }
+    return false;
+}
+
 /* filterMovePool(pool, isBoss, hasTrainer = false, pokemon, ignoreSoftBlocklists) */
 static void filter_move_pool(const mg_ctx *c, mg_pool *p, bool ignore_soft)
 {
@@ -652,6 +690,12 @@ static void filter_move_pool(const mg_ctx *c, mg_pool *p, bool ignore_soft)
     const bool block_weather = (bits & (GC_MGA_WEATHER_CHANGE | GC_MGA_SUPPRESS_WEATHER)) != 0;
     const bool block_terrain = (bits & GC_MGA_TERRAIN_SUMMON) != 0, gorilla = (bits & GC_MGA_GORILLA_TACTICS) != 0;
     const int denied = (c->boss || c->trainer) ? denied_offensive_stat(c) : -1;
+    /* getTypes({includeTeraType: willTera, forMoveGen: true, returnOriginalTypesIfStellar: true}): the Tera type alone when the Pokemon will Terastallize
+     * (unless it is Stellar), else its own types; a move with a RequireTypeCondition needs one of them */
+    int8_t cond_types[PR_MAX_TYPES];
+    int n_cond_types = 0;
+    if (c->will_tera && pr_get_tera_type(&c->p) != POKEMON_TYPE_STELLAR) cond_types[n_cond_types++] = (int8_t)pr_get_tera_type(&c->p);
+    else for (int k = 0; k < c->n_types; k++) cond_types[n_cond_types++] = c->types[k];
     int out = 0;
     for (int i = 0; i < p->n; i++) {
         const int move = p->e[i].move;
@@ -664,7 +708,7 @@ static void filter_move_pool(const mg_ctx *c, mg_pool *p, bool ignore_soft)
                         && denied >= 0 && matches_offensive_category(move, denied)));
             drop = (c->boss && mg_flag(move, GC_MGF_SACRIFICIAL | GC_MGF_HP_SPLIT)) || soft
                 || (mg_flag(move, GC_MGF_WEATHER_CHANGE) && block_weather) || (mg_flag(move, GC_MGF_TERRAIN_CHANGE) && block_terrain)
-                || (gorilla && pr_moves[move].category == MOVE_CATEGORY_STATUS);
+                || (gorilla && pr_moves[move].category == MOVE_CATEGORY_STATUS) || lacks_required_type(move, cond_types, n_cond_types);
         }
         if (!drop) p->e[out++] = p->e[i];
     }
@@ -918,11 +962,9 @@ static bool generate_moveset(gc_run *run, pr_rng *rng, gc_mon *m, const gc_mon *
             force_stab(&c, rng, &base);
 
         /* 6. the rest */
-        int outer = 0;
-        for (int i = 0; i < base.n; i++) if (!in_moveset(&c, base.e[i].move)) outer++;
         do {
             fill_remaining(&c, rng, &base);
-        } while (outer > 0 && filter_useless_moves(&c));
+        } while (base.n > 0 && filter_useless_moves(&c));   /* baseWeights.size > 0 (1.12.3.0; before: the pool the fill started from) */
     }
 
     /* An unsupported ability/stat operation must not publish a partial moveset

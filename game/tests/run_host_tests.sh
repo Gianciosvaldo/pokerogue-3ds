@@ -73,8 +73,10 @@ echo "== runtest (external event storage, custom save/resume) 100"
 RUNTEST_EVENT_STORE=1 RUNTEST_CUSTOM=strong RUNTEST_SAVE=resume build/runtest 100 0 || failed="$failed runtest-event-store-custom"
 # Keep the original first 100 cases and extend their deterministic sequence:
 # the smaller corpus can make every full-party choice Release, missing Cancel.
-echo "== runtest (system data, saves) 300"
-RUNTEST_SYS=1 RUNTEST_SAVE=1 build/runtest 300 0 || failed="$failed runtest-sys-save"
+# 400, not 300 (2026-12-16, lorenzo's OK): with upstream 1.12.3.0's moveset generator none of the first 300 runs catches with a full party, so the
+# floor "no full-party release reached" was not met by chance; the first 300 runs are unchanged and the floor stays as it was (400: 5 release lists).
+echo "== runtest (system data, saves) 400"
+RUNTEST_SYS=1 RUNTEST_SAVE=1 build/runtest 400 0 || failed="$failed runtest-sys-save"
 echo "== runtest (Save and Quit from the in-run menu, continued from the slot) 300"
 RUNTEST_SYS=1 RUNTEST_SAVE=quit build/runtest 300 0 || failed="$failed runtest-quit"
 # The app always runs with the SWITCH battle style (app_flow.c: ask_switch). The save lines above run without it, which let a wild battle's

@@ -1,5 +1,5 @@
 /* The generic wild moveset generator (src/gc_movegen.c) against upstream at 8555c08: replays the trace of
- * tests/movegen.producer.test.ts. "M" records are a random Pokemon (species, form, level, ability slot, gender, nature, IVs,
+ * tests/movegen.producer.test.ts. "M" records are a random Pokemon (species, form, level, ability slot, gender, nature, Tera type, IVs,
  * the arena's weather) whose moveset upstream's generateAndPopulateMoveset made in executeWithSeedOffset(.., offset, seed):
  * the moves in order and the next two draws of the RNG are compared, and the stats the Pokemon had. "E" records give the
  * Move.calculateEffectivePower(pokemon) of every damaging move for such a Pokemon with a given ability: each is compared
@@ -28,7 +28,7 @@ static void word(char *out, size_t cap)
 static int bad, shown;
 #define CHECK(cond, ...) do { if (!(cond)) { bad++; if (shown < 14) { shown++; fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } } while (0)
 
-typedef struct { int species, form, level, ability_index, gender, nature, ivs[6]; } shape;
+typedef struct { int species, form, level, ability_index, gender, nature, tera, ivs[6]; } shape;
 
 static void make_mon(gc_mon *m, const shape *s, int weather, int segments)
 {
@@ -41,6 +41,7 @@ static void make_mon(gc_mon *m, const shape *s, int weather, int segments)
     g.gender = s->gender;
     g.form = s->form;
     g.nature = s->nature;
+    g.tera_type = s->tera;
     g.friendship = -1;
     run.bt.weather = (uint8_t)weather;
     g.boss_segments = segments;
@@ -91,7 +92,7 @@ int main(int argc, char **argv)
             const int idx = (int)integer();
             s.species = (int)integer(); s.form = (int)integer(); s.level = (int)integer(); s.ability_index = (int)integer();
             const int forced = (int)integer(), ability = (int)integer();
-            s.gender = (int)integer(); s.nature = (int)integer();
+            s.gender = (int)integer(); s.nature = (int)integer(); s.tera = (int)integer();
             for (int k = 0; k < 6; k++) s.ivs[k] = (int)integer();
             const int weather = (int)integer(), offset = (int)integer();
             char seed_text[64];
@@ -135,7 +136,7 @@ int main(int argc, char **argv)
             const int idx = (int)integer();
             s.species = (int)integer(); s.form = (int)integer(); s.level = (int)integer(); s.ability_index = (int)integer();
             const int forced = (int)integer(), ability = (int)integer();
-            s.gender = (int)integer(); s.nature = (int)integer();
+            s.gender = (int)integer(); s.nature = (int)integer(); s.tera = (int)integer();
             for (int k = 0; k < 6; k++) s.ivs[k] = (int)integer();
             const int weather = (int)integer(), offset = (int)integer();
             char seed_text[64];
@@ -197,7 +198,7 @@ int main(int argc, char **argv)
             const int idx = (int)integer();
             s.species = (int)integer(); s.form = (int)integer(); s.level = (int)integer(); s.ability_index = (int)integer();
             const int ability = (int)integer();
-            s.gender = (int)integer(); s.nature = (int)integer();
+            s.gender = (int)integer(); s.nature = (int)integer(); s.tera = (int)integer();
             for (int k = 0; k < 6; k++) s.ivs[k] = (int)integer();
             const int weather = (int)integer();
             for (int k = 0; k < 6; k++) integer();
