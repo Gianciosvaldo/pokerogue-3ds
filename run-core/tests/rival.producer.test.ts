@@ -15,6 +15,25 @@ import * as fs from "node:fs";
 import Phaser from "phaser";
 import { it, vi } from "vitest";
 
+// 1.12.3.0 EncounterPhase: the members a partyMemberFunc fixes are generated first (with the function's key as the index), then the others in order; two named
+// trainers' double generates every slot in order. Returns [slot, genPartyMember index, usingPartyMemberFunc] in generation order.
+function genSteps(trainer: any, levels: number[]): [number, number, boolean][] {
+  const config = trainer.config;
+  const template = trainer.getPartyTemplate();
+  const isDoubleTrainer = !!config.trainerTypeDouble && trainer.isDouble() && !config.doubleOnly;
+  const steps: [number, number, boolean][] = [];
+  const leftover: number[] = [];
+  levels.forEach((_l, i) => {
+    if (isDoubleTrainer) steps.push([i, i, false]);
+    else if (Object.hasOwn(config.partyMemberFuncs, i)) steps.push([i, i, true]);
+    else if (Object.hasOwn(config.partyMemberFuncs, i - template.size)) steps.push([i, i - template.size, true]);
+    else leftover.push(i);
+  });
+  for (const i of leftover) steps.push([i, i, false]);
+  return steps;
+}
+
+
 it("rival fixed party producer", async () => {
   const N = Number(process.env.DIFF_N ?? 500);
   const OUT = process.env.DIFF_OUT ?? "/tmp/pr-rival-cases.txt";
@@ -68,9 +87,11 @@ it("rival fixed party producer", async () => {
       const levels: number[] = trainer.getPartyLevels(wave);
       battle.enemyLevels = levels;
       const members: any[] = [];
+      for (const [i, key, usingFunc] of genSteps(trainer, levels)) {
+        battle.enemyParty[i] = trainer.genPartyMember(key, levels[i], false, usingFunc);
+      }
       for (let i = 0; i < levels.length; i++) {
-        const p: any = trainer.genPartyMember(i);
-        battle.enemyParty.push(p);
+        const p: any = battle.enemyParty[i];
         members.push({
           species: p.species.speciesId,
           level: p.level,

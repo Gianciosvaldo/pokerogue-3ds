@@ -69,10 +69,28 @@ static bool guard_holds(const pr_evil_op *op, const pr_enemy_gen_ctx *ctx, const
     }
 }
 
+/* globalScene.gameMode.hasChallenge(Challenges.MOVESET_RANDOMIZER): a Challenge run with the rule on */
+static bool moveset_randomizer(const pr_run *run)
+{
+    return run->mode == GAME_MODES_CHALLENGE && run->challenge_moveset_randomizer;
+}
+
+/* the altMoveFilter of an ADD_IF_NOT op: m.id === alternative || (m.type === T && m.category === C && m.power > 1), each condition only when the op has it */
+static bool move_accepted(const pr_evil_op *op, int move)
+{
+    if (op->gv && move == op->gv) return true;
+    const int type = op->c & 31, category = (op->c >> 5) & 3;
+    const bool power = (op->c >> 8) & 1;
+    if (type == 31 && !category && !power) return false;   /* an alternative move alone */
+    if (type != 31 && pr_moves[move].type != type) return false;
+    if (category && pr_moves[move].category != category - 1) return false;
+    if (power && !(pr_moves[move].power > 1)) return false;
+    return true;
+}
+
 /* addEnemyPokemon's postProcess(pokemon), after the constructor: the closure's ops in order, each IF skipping its block when its condition fails */
 int pr_run_evil_finish(pr_run *run, const pr_enemy_gen_ctx *ctx, pr_enemy_gen *out)
 {
-    (void)run;
     if (!out->evil_pending) return 0;
     out->evil_pending = false;
     const pr_evil_closure *cl = &pr_evil_closures[out->evil_closure];
@@ -105,9 +123,30 @@ int pr_run_evil_finish(pr_run *run, const pr_enemy_gen_ctx *ctx, pr_enemy_gen *o
             out->moveset[op->a] = pr_evil_op_items[op->c + (n == 1 ? 0 : pr_rng_integer_in_range(rng, 0, n - 1))];
             break;
         }
-        case PR_EOP_REPLACE_MOVE:
-            for (int k = 0; k < 4; k++) if (out->moveset[k] == op->a) { out->moveset[k] = op->b; break; }
+        case PR_EOP_REPLACE_MOVE: {
+            /* 1.12.3.0 replaceInMoveset(target, replacement): nothing under the Moveset Randomizer, nothing when the replacement is already there */
+            if (moveset_randomizer(run)) break;
+            int found = -1;
+            bool has_replacement = false;
+            for (int k = 0; k < 4; k++) {
+                if (out->moveset[k] == op->a) found = k;
+                else if (out->moveset[k] == op->b) has_replacement = true;
+            }
+            if (found >= 0 && !has_replacement) out->moveset[found] = op->b;
             break;
+        }
+        case PR_EOP_ADD_IF_NOT: {
+            /* 1.12.3.0 addIfNotInMoveset(replacement, preferredSlot, altMoveFilter = () => false) */
+            if (moveset_randomizer(run)) break;
+            bool present = false;
+            for (int k = 0; k < 4 && !present; k++) {
+                const int m = out->moveset[k];
+                if (!m) continue;
+                present = m == op->a || (op->g && move_accepted(op, m));
+            }
+            if (!present) out->moveset[op->b] = op->a;
+            break;
+        }
         case PR_EOP_MOVESET:
             for (int k = 0; k < 4; k++) out->moveset[k] = pr_evil_op_items[op->a + k];
             break;

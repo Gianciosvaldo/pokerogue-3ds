@@ -47,6 +47,12 @@ static int required_prevo(const pr_species_evo *e, int level, int kind)
  *   if (randomLevel <= level) return determineEnemySpecies(evoSpecies, level, true, ..., tryForcePrevo = false);
  *   return species;
  * (strength and forTrainer only pick the default kind; they aren't read otherwise.) */
+/* 1.12.3.0 determineEnemySpecies: "if (currentBattle?.trainer && trainer.config.hasSpecialtyType())" keeps only the evolutions whose form isOfType the specialty
+ * type, when that leaves some but not all of them. A trainer battle's party generation sets the type for its duration (-1 = none: wild, Mystery Encounters, a trainer
+ * without one). */
+static int trainer_specialty = -1;
+void pr_run_set_trainer_specialty(int type) { trainer_specialty = type; }
+
 int pr_run_determine_enemy_species(pr_rng *rng, int species, int level, bool allow_evolving, int kind,
                                    bool try_force_prevo, bool classic_wave20_trainer)
 {
@@ -58,8 +64,18 @@ int pr_run_determine_enemy_species(pr_rng *rng, int species, int level, bool all
     }
     if (!allow_evolving || e->n_evo == 0 || classic_wave20_trainer) return species;
     int pool_level[PR_MAX_BIOME_LINKS * 4], pool_species[PR_MAX_BIOME_LINKS * 4], n = 0;
+    bool only_specialty = false;
+    if (trainer_specialty >= 0) {
+        int fit = 0;
+        for (int i = 0; i < e->n_evo; i++) {
+            const pr_evo *v = &pr_evo_data[e->evo_start + i];
+            fit += v->types[0] == trainer_specialty || v->types[1] == trainer_specialty;
+        }
+        only_specialty = fit > 0 && fit < e->n_evo;
+    }
     for (int i = 0; i < e->n_evo && n < PR_MAX_BIOME_LINKS * 4; i++) {
         const pr_evo *v = &pr_evo_data[e->evo_start + i];
+        if (only_specialty && v->types[0] != trainer_specialty && v->types[1] != trainer_specialty) continue;
         int t = v->threshold[kind] >= 0 ? v->threshold[kind] : 0;
         int threshold = v->level > t ? v->level : t;
         if (level < v->level || level < threshold || threshold <= 0) continue;

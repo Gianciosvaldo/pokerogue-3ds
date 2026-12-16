@@ -11,6 +11,8 @@ typedef struct {
     int stats[6], hp, refreshed_stats[6], refreshed_hp;
     int count, moves[4], up[4];
     pr_rng ctor_before, moves_before, moves_after, ctor_after;
+    int order;   /* the position the member was generated in: a partyMemberFunc's member comes first (1.12.3.0), the rows are in slot order */
+    int initial_team_index;   /* EnemyPokemon.initialTeamIndex */
 } trainer_member_case;
 typedef struct {
     int index, type, wave, level;
@@ -53,11 +55,16 @@ void __wrap_pr_calculate_stats(pr_battle *bt,pr_pokemon *p)
     __real_pr_calculate_stats(bt,p);
     if(inject_stats_failure)bt->n_unported++;
 }
+static const trainer_member_case *by_order(int order)
+{
+    for (int k=0;k<group->n;k++) if (trainer_members[group->start+k].order==order) return &trainer_members[group->start+k];
+    return NULL;
+}
 int __real_pr_run_enemy_pokemon_base(pr_run*,const pr_enemy_gen_ctx*,pr_enemy_gen*);
 int __wrap_pr_run_enemy_pokemon_base(pr_run *r,const pr_enemy_gen_ctx *e,pr_enemy_gen *g)
 {
     if (!observing) return __real_pr_run_enemy_pokemon_base(r,e,g);
-    CHECK(base_count<group->n);member=&trainer_members[group->start+base_count++];
+    CHECK(base_count<group->n);member=by_order(base_count++);CHECK(member);
     CHECK(e->species==member->species && e->level==member->level && e->trainer_slot==member->slot);
     CHECK(state(&r->rng,&member->ctor_before));
     int result=__real_pr_run_enemy_pokemon_base(r,e,g);
@@ -121,8 +128,10 @@ static void native_cases(void)
         observing=false;
         CHECK(run.n_enemy==group->n && base_count==group->n && move_count==group->n && finish_count==group->n);
         CHECK(state(&run.run.rng,&group->ambient));CHECK(!run.run.unported && !memcmp(run.stubs,stub_before,sizeof stub_before));
+        int8_t initial[PR_MAX_PARTY_TEMPLATE];pr_run_trainer_initial_indices(group->type,group->doubles,group->tpl.size,group->n,initial);
         for(int k=0;k<group->n;k++) {
             const trainer_member_case *n=&trainer_members[group->start+k];gc_mon *m=&run.enemy[k];
+            CHECK(initial[k]==n->initial_team_index);
             moves(m,n);CHECK(m->b.id==n->finished.id && m->trainer_slot==n->slot && m->b.trainer_slot==n->slot);
             for(int j=0;j<6;j++) CHECK(m->b.ivs[j]==n->finished.ivs[j]);
             CHECK(m->b.friendship==n->finished.friendship && m->b.shiny==n->finished.shiny && m->variant==n->finished.variant && m->luck==n->finished.luck);

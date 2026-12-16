@@ -91,8 +91,8 @@ int main(int argc, char **argv)
         ctx.evo_kind = (int)num(&save);
         ctx.balanced = num(&save) != 0;
         ctx.classic_wave20_trainer = num(&save) != 0;
-        ctx.n_party = (int)num(&save);
-        for (int i = 0; i < ctx.n_party; i++) ctx.party_roots[i] = (uint16_t)num(&save);
+        ctx.n_represented = (int)num(&save);
+        for (int i = 0; i < ctx.n_represented; i++) ctx.represented[i] = (uint16_t)num(&save);
         ctx.n_party_types = (int)num(&save);
         for (int i = 0; i < ctx.n_party_types; i++) ctx.party_types[i] = (int8_t)num(&save);
         pools += num(&save) != 0;
@@ -103,6 +103,8 @@ int main(int argc, char **argv)
         static pr_run run0;
         run0 = run;   /* for the same case without the callback */
         const int calls0 = lm_calls;
+        /* the battle's trainer, whose specialty type determineEnemySpecies reads */
+        pr_run_set_trainer_specialty(ctx.trainer_type >= 0 && ctx.trainer_type < pr_trainer_specialty_count ? pr_trainer_specialty[ctx.trainer_type] : -1);
         int mine = pr_run_gen_new_party_member_species(&run, &ctx);
         if (ctx.level_moves_have && lm_calls > calls0) {
             /* the filter was evaluated: with no callback to read the randomized level moves the species is not drawn from the generated rows, it is refused */
@@ -112,6 +114,7 @@ int main(int argc, char **argv)
             if (refused != -1 || !(run0.unported & PR_RUN_UNPORTED_TRAINER)) { if (++bare_fail <= 10) printf("MISMATCH line %d: no callback, species %d, not refused\n", line_no, refused); }
             else bare_refused++;
         }
+        pr_run_set_trainer_specialty(-1);
         if (run.unported) { uncovered++; continue; }
         bool ok = mine == up && run.rng.c == after.c && run.rng.s0 == after.s0 && run.rng.s1 == after.s1
                   && run.rng.s2 == after.s2;

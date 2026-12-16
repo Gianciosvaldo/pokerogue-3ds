@@ -91,9 +91,36 @@ int pr_run_gen_pair_closure_member(pr_run *run,const pr_trainer_party_ctx *ctx,
     *out_species=species;return 1;
 }
 
-int pr_run_gen_trainer_party_with_constructor(pr_run *run, const pr_trainer_party_ctx *ctx,
-                                              pr_trainer_party *out,
-                                              pr_trainer_constructor_owner owner, void *user)
+/* EncounterPhase's generation order: the slots with a partyMemberFunc first, then the others, each in slot order */
+static int gen_order(const pr_trainer_species *ts, int template_size, int n_members, bool named_double, int *order)
+{
+    int n_order = 0;
+    if (!named_double) for (int e = 0; e < n_members; e++) if (has_func(ts, e) || has_func(ts, e - template_size)) order[n_order++] = e;
+    for (int e = 0; e < n_members; e++) {
+        bool predetermined = false;
+        for (int k = 0; k < n_order; k++) predetermined |= order[k] == e;
+        if (!predetermined) order[n_order++] = e;
+    }
+    return n_order;
+}
+
+/* EnemyPokemon.initialTeamIndex: battle.enemyParty.length when the member was constructed, and the array has holes while predetermined members are made ahead of the
+ * others (a gym leader's last slots come first, so the first of them gets 0 and the next 6). instantTeras and the Illusion check read it. */
+void pr_run_trainer_initial_indices(int trainer_type, bool is_double, int template_size, int n, int8_t *out)
+{
+    const pr_trainer_species *ts = trainer_species(trainer_type);
+    for (int e = 0; e < n; e++) out[e] = (int8_t)e;
+    if (!ts || n > PR_MAX_PARTY_TEMPLATE) return;
+    int order[PR_MAX_PARTY_TEMPLATE];
+    const int n_order = gen_order(ts, template_size, n, ts->type_double && is_double && !ts->double_only, order);
+    int length = 0;
+    for (int k = 0; k < n_order; k++) {
+        out[order[k]] = (int8_t)length;
+        if (order[k] + 1 > length) length = order[k] + 1;
+    }
+}
+
+static int gen_party(pr_run *run, const pr_trainer_party_ctx *ctx, pr_trainer_party *out, pr_trainer_constructor_owner owner, void *user)
 {
     memset(out, 0, sizeof *out);
     const pr_trainer_species *ts = trainer_species(ctx->enemy.trainer_type);
@@ -112,20 +139,29 @@ int pr_run_gen_trainer_party_with_constructor(pr_run *run, const pr_trainer_part
     /* config.trainerTypeDouble && isDouble() && !config.doubleOnly: a double of two named trainers */
     const bool named_double = ts->type_double && ctx->is_double && !ts->double_only;
     const pr_rng saved = run->rng;
-    for (int e = 0; e < ctx->n_levels && e < PR_MAX_PARTY_TEMPLATE; e++) {
+    const int n_members = ctx->n_levels < PR_MAX_PARTY_TEMPLATE ? ctx->n_levels : PR_MAX_PARTY_TEMPLATE;
+    /* 1.12.3.0 EncounterPhase generates the predetermined members first (the slots with a partyMemberFunc, in slot order), then the others in slot order; a double of
+     * two named trainers generates every slot in order */
+    int order[PR_MAX_PARTY_TEMPLATE];
+    const int n_order = gen_order(ts, tpl->size, n_members, named_double, order);
+    /* battle.enemyParty is filled by slot, so while members are generated out of order it has holes: its length is the highest slot filled + 1 */
+    int party_length = 0;
+    for (int step = 0; step < n_order; step++) {
+        const int e = order[step];
         const int level = ctx->levels[e];
-        /* seedOffset: hasStaticParty ? derivedType + ((index + 1) << 8)
-         *   : waveIndex + (derivedType << 10) + (((useSameSeedForAllMembers ? 0 : index) + 1) << 8) */
-        const int offset = ts->static_party ? ts->derived_type + ((e + 1) << 8)
-                                            : ctx->enemy.wave + (ts->derived_type << 10)
-                                                  + (((ts->same_seed ? 0 : e) + 1) << 8);
-        run->rng = pr_run_seed_offset_rng(run, offset, NULL);
-
         int func_key = 99;
         if (!named_double) {
             if (has_func(ts, e)) func_key = e;
             else if (has_func(ts, e - tpl->size)) func_key = e - tpl->size;
         }
+        /* genPartyMember(index): a predetermined member passes its function's key (negative for a slot counted from the end) as `index`.
+         * seedOffset: hasStaticParty ? derivedType + ((index + 1) << 8)
+         *   : waveIndex + (derivedType << 10) + (((useSameSeedForAllMembers ? 0 : index) + 1) << 8) */
+        const int index = func_key != 99 ? func_key : e;
+        const int offset = ts->static_party ? ts->derived_type + (index + 1) * 256
+                                            : ctx->enemy.wave + (ts->derived_type << 10)
+                                                  + ((ts->same_seed ? 0 : index) + 1) * 256;
+        run->rng = pr_run_seed_offset_rng(run, offset, NULL);
 
         int species = -1;
         bool closure_generated = false;
@@ -170,7 +206,7 @@ int pr_run_gen_trainer_party_with_constructor(pr_run *run, const pr_trainer_part
         if (!closure_generated) {
             /* let species = this.genNewPartyMemberSpecies(level, strength): rolled even when a pool replaces it */
             sc.level = level;
-            sc.balanced = tpl->member[e] >> 1 & 1;   /* template.isBalanced(battle.enemyParty.length) */
+            sc.balanced = tpl->member[party_length] >> 1 & 1;   /* template.isBalanced(battle.enemyParty.length) */
             species = pr_run_gen_new_party_member_species(run, &sc);
             if (species < 0) { run->rng = saved; return -1; }
             if (n_pool) {
@@ -195,7 +231,7 @@ int pr_run_gen_trainer_party_with_constructor(pr_run *run, const pr_trainer_part
         }
         out->species[e] = (uint16_t)species;
         out->levels[e] = level;
-        out->n = e + 1;
+        if (e + 1 > out->n) out->n = e + 1;
 
         if (owner) {
             pr_enemy_gen_ctx ec = ctx->enemy;
@@ -211,22 +247,34 @@ int pr_run_gen_trainer_party_with_constructor(pr_run *run, const pr_trainer_part
             if (!handled) { run->rng = base_rng; out->mons[e] = base; }
         }
 
-        /* what the next members see: the root (checkDuplicateSpecies) and getTypes() of the new member
-         * (its fusion's types too, in spliced endless) */
+        /* what the next members see: registerRepresentedSpecies(species.speciesId) (the species the member was made from, with its prevolution chain) and
+         * getTypes() of the new member (its fusion's types too, in spliced endless) */
         int8_t types[2];
-        const int root = pr_run_species_root(species), n_types = pr_run_enemy_types(&out->mons[e], species, types);
+        const int n_types = pr_run_enemy_types(&out->mons[e], species, types);
         for (int i = 0; i < n_types && sc.n_party_types < PR_MAX_PARTY_TYPES; i++)
             sc.party_types[sc.n_party_types++] = types[i];
-        sc.party_roots[e] = (uint16_t)root;
-        if (root < 0 || n_types < 0) {
+        if (n_types < 0 || sc.n_represented >= (int)(sizeof sc.represented / sizeof *sc.represented)) {
             run->unported |= PR_RUN_UNDEFINED_UPSTREAM;
             run->rng = saved;
             return -1;
         }
-        sc.n_party = e + 1;
+        sc.represented[sc.n_represented++] = (uint16_t)species;
+        if (e + 1 > party_length) party_length = e + 1;
     }
     run->rng = saved;   /* each member rolled inside executeWithSeedOffset: RND comes back */
     return 0;
+}
+
+int pr_run_gen_trainer_party_with_constructor(pr_run *run, const pr_trainer_party_ctx *ctx,
+                                              pr_trainer_party *out,
+                                              pr_trainer_constructor_owner owner, void *user)
+{
+    /* determineEnemySpecies reads currentBattle.trainer.config.specialtyType for the whole battle */
+    const int type = ctx ? ctx->enemy.trainer_type : -1;
+    pr_run_set_trainer_specialty(type >= 0 && type < pr_trainer_specialty_count ? pr_trainer_specialty[type] : -1);
+    const int result = gen_party(run, ctx, out, owner, user);
+    pr_run_set_trainer_specialty(-1);
+    return result;
 }
 
 int pr_run_gen_trainer_party(pr_run *run, const pr_trainer_party_ctx *ctx, pr_trainer_party *out)

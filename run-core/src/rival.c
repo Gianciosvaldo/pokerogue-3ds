@@ -169,7 +169,7 @@ static void add_weaknesses(int species, int counts[PR_TYPE_COUNT])
         if(atk==POKEMON_TYPE_UNKNOWN||atk==POKEMON_TYPE_STELLAR)continue;
         if(atk==POKEMON_TYPE_GROUND&&ground_immune(f))continue;
         double m=chart_mult(atk,f->type1);
-        if(m>=2&&f->type2>=0)m*=chart_mult(atk,f->type2);
+        if(f->type2>=0)m*=chart_mult(atk,f->type2);   /* 1.12.3.0 (a8afde8af): the second type counts whatever the first one did (a resisted type could be weak to both) */
         if(m>=2)counts[atk]++;
     }
 }

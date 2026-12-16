@@ -2,7 +2,7 @@
  * Upstream half of run-core's trainer party test (tools/difftest.sh copies it into the upstream
  * checkout). Each case builds a real Trainer of a random type (a quarter of them the double named
  * trainers) and variant on a random run seed, wave, biome and game mode, sets the battle's enemy levels
- * from the trainer's own getPartyLevels, and calls upstream's own trainer.genPartyMember(e) for each
+ * from the trainer's own getPartyLevels, and calls upstream's own trainer.genPartyMember(index, level, isDoubleTrainer, usingPartyMemberFunc) for each (in EncounterPhase's 1.12.3.0 order)
  * member in turn, as the EncounterPhase does. The moveset isn't ported yet: generateAndPopulateMoveset
  * records a snapshot of the member instead (and makes no rolls). The case records the template the
  * trainer uses and, for each member, its species and snapshot. build/trainerpartytest replays the cases.
@@ -115,18 +115,33 @@ it("trainerparty producer", async () => {
     const levels: number[] = trainer.getPartyLevels(wave);
     battle.enemyLevels = levels;
     battle.enemyParty = [];
-    const members: string[] = [];
-    for (let e = 0; e < levels.length; e++) {
+    // 1.12.3.0 EncounterPhase: the members a partyMemberFunc fixes are generated first (with the function's key as the index), then the others in order;
+    // two named trainers' double generates every slot in order
+    const config = trainer.config;
+    const isDoubleTrainer = !!config.trainerTypeDouble && trainer.isDouble() && !config.doubleOnly;
+    const steps: [number, number, boolean][] = [];
+    const leftover: number[] = [];
+    levels.forEach((_l, i) => {
+      if (isDoubleTrainer) steps.push([i, i, false]);
+      else if (Object.hasOwn(config.partyMemberFuncs, i)) steps.push([i, i, true]);
+      else if (Object.hasOwn(config.partyMemberFuncs, i - template.size)) steps.push([i, i - template.size, true]);
+      else leftover.push(i);
+    });
+    for (const i of leftover) steps.push([i, i, false]);
+    const made: string[] = [];
+    for (const [e, key, usingFunc] of steps) {
       snap = "";
       try {
-        const p = trainer.genPartyMember(e);
+        const p = trainer.genPartyMember(key, levels[e], isDoubleTrainer, usingFunc);
         battle.enemyParty[e] = p;
-        members.push(`${p.species.speciesId} ${snap || "none"}`);
+        made[e] = `${p.species.speciesId} ${snap || "none"}`;
       } catch {
-        members.push("threw");
+        made[e] = "threw";
         break;
       }
     }
+    const members: string[] = [];
+    for (let e = 0; e < levels.length && made[e] !== undefined; e++) members.push(made[e]);
     lines.push(
       [
         "T", gm.modeId, scene.seed, wave, biome, scene.waveCycleOffset, type, trainer.isDouble() ? 1 : 0,

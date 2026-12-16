@@ -7,7 +7,7 @@
  * replays the cases.
  *
  * A third of the Challenge Mode cases have the Moveset Randomizer on (value 1 or 2, a random run seed) and half of those are a trainer whose species filter reads
- * species.getLevelMoves() (Baker, Doctor, Firebreather, Musician, Parasol Lady). A line before the case's T line says so:
+ * species.getLevelMoves() (Doctor, Musician; 1.12.3.0 gave the Baker, Firebreather and Parasol Lady species pools). A line before the case's T line says so:
  *   R value                                  the case is a Challenge run with the Moveset Randomizer at that value
  *   L value type n_moves moves... n_ids ids...   the same, and which species learn one of the filter's moves by level in this run (the real, randomized
  *                                            species.getLevelMoves(), what the callback of run-core's random_species answers)
@@ -52,11 +52,8 @@ it("trainerspecies producer", async () => {
   const realEnemyParty = battle.enemyParty;
   /* the trainers whose speciesFilter reads getLevelMoves(), and the moves it looks for (the source of each filter is in src/data/trainers/trainer-config.ts) */
   const moveFilters: Record<number, MoveId[]> = {
-    [TrainerType.BAKER]: [MoveId.SOFT_BOILED, MoveId.SPORE, MoveId.MILK_DRINK, MoveId.OVERHEAT, MoveId.TEATIME],
     [TrainerType.DOCTOR]: [MoveId.HEAL_PULSE],
-    [TrainerType.FIREBREATHER]: [MoveId.SMOG],
     [TrainerType.MUSICIAN]: [MoveId.SING],
-    [TrainerType.PARASOL_LADY]: [MoveId.RAIN_DANCE],
   };
   const moveTypes = Object.keys(moveFilters).map(Number);
   const allSpecies = speciesDataRegistry.getAllSpecies();
@@ -95,6 +92,9 @@ it("trainerspecies producer", async () => {
       party.push({ species: sp, getTypes: () => t });
     }
     battle.enemyParty = party;
+    // 1.12.3.0: genPartyMember registers each member's species (and its prevolution chain) in the trainer's representedSpecies
+    for (const m of party) trainer.registerRepresentedSpecies(m.species.speciesId);
+    const represented = Object.keys(trainer.representedSpecies).map(Number);
     const template = trainer.getPartyTemplate();
     const evoKind = template.evoLevelThresholdKind ?? 1;
     const balanced = template.isBalanced(party.length) ? 1 : 0;
@@ -122,8 +122,8 @@ it("trainerspecies producer", async () => {
     }
     lines.push(
       [
-        "T", gm.modeId, type, level, wave, evoKind, balanced, wave === 20 && gm.isClassic ? 1 : 0, party.length,
-        ...party.map(p => p.species.getRootSpeciesId()), partyTypes.length, ...partyTypes,
+        "T", gm.modeId, type, level, wave, evoKind, balanced, wave === 20 && gm.isClassic ? 1 : 0, represented.length,
+        ...represented, partyTypes.length, ...partyTypes,
         trainer.config.speciesPools ? 1 : 0, before, species, state(),
       ].join(" "),
     );

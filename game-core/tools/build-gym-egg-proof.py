@@ -23,7 +23,7 @@ def validate(p,member,initial=False):
  base={'slot','onField','trainer','boss','passive','willTera','species','form','level','id','abilityIndex','ability','gender','nature','ivs','stats','fusion','tera','hp','friendship','shiny','variant','luck','moves'}
  rich={'initialTeamIndex','passiveAbility','bossSegments','bossSegmentIndex','storedPassive'}
  assert set(p)<=base|rich and base|{'initialTeamIndex','passiveAbility'}<=set(p)
- assert p['initialTeamIndex']==member and type(p['initialTeamIndex'])==int
+ assert type(p['initialTeamIndex'])==int and 0<=p['initialTeamIndex']<=8   # enemyParty.length when it was made: not its slot once predetermined members are generated first (1.12.3.0)
  integer(p['passiveAbility'],0,65535)
  for k in ['bossSegments','bossSegmentIndex']:
   if k in p:assert type(p[k])==int and p[k]==0
@@ -74,8 +74,8 @@ expected=[(t,w,l,False)for t in[200,216,222,223]for w in[31,91,131]for l in[79,8
 expected +=[(t,w,l,True)for t in[222,223]for w in[31,91,131]for l in[79,80,120,121,169,170,200,201]for _ in range(2)]
 assert len(x['rows'])==len(x['parties'])==len(expected)==288
 assert len(x['api'])==18
-assert hashlib.sha256(json.dumps(x['rows'],sort_keys=True,separators=(',',':')).encode()).hexdigest()=='f947473fba17511953e18143774d3bee31186d563a645926a63e309581223c52'
-assert hashlib.sha256(json.dumps(x['parties'],sort_keys=True,separators=(',',':')).encode()).hexdigest()=='a989491d81ae7ccfab75ca299155516a0f579d8817136eedf0389a73b0c8497c'
+assert hashlib.sha256(json.dumps(x['rows'],sort_keys=True,separators=(',',':')).encode()).hexdigest()=='0ed95026655d9b433a836bac76687bee31d2b593d9cbfd13df1f394241f7d1f4'
+assert hashlib.sha256(json.dumps(x['parties'],sort_keys=True,separators=(',',':')).encode()).hexdigest()=='fefabea669dad0bed22dd1a0f9f47b4d748fc3d928640c5f90a3621ff7f8e05f'
 member_rows=[];group_rows=[]
 for full,groups in[(False,x['rows']),(True,x['parties'])]:
  for index,r in enumerate(groups):
@@ -93,7 +93,7 @@ for full,groups in[(False,x['rows']),(True,x['parties'])]:
   members=r['members']if full else[r];n=len(members);start=len(member_rows)
   assert n==(r['template']['size']if full else 1)
   if full:assert len(r['refreshed'])==n
-  for member,m in enumerate(members):
+  for member,(order,m) in enumerate(sorted(enumerate(members),key=lambda t:t[1].get('member',0))):   # slot order; order = the generation position (partyMemberFunc members are generated first)
    if full:assert set(m)=={'member','atMoves','atConstructor','finished'}and m['member']==member and type(m['member'])==int
    a,c=m['atMoves'],m['atConstructor']
    assert set(a)=={'before','input','after','output'}and set(c)=={'before','input','after','generations','output'}
@@ -108,7 +108,7 @@ for full,groups in[(False,x['rows']),(True,x['parties'])]:
    assert {k:v for k,v in a['output'].items()if k!='moves'}=={k:v for k,v in p.items()if k!='moves'}
    refreshed=r['refreshed'][member]if full else m['finished'];validate(refreshed,member)
    assert {k:v for k,v in refreshed.items()if k not in ['stats','hp']}=={k:v for k,v in m['finished'].items()if k not in ['stats','hp']}
-   moves=a['output']['moves'];fields=[p['species'],p['level'],p['slot'],p['ability'],p['tera'],gen(p),gen(m['finished']),arr(p['stats']),p['hp'],arr(refreshed['stats']),refreshed['hp'],len(moves),arr([v['move']for v in moves]),arr([v['ppUp']for v in moves]),rng(c['before']),rng(a['before']),rng(a['after']),rng(c['after'])]
+   moves=a['output']['moves'];fields=[p['species'],p['level'],p['slot'],p['ability'],p['tera'],gen(p),gen(m['finished']),arr(p['stats']),p['hp'],arr(refreshed['stats']),refreshed['hp'],len(moves),arr([v['move']for v in moves]),arr([v['ppUp']for v in moves]),rng(c['before']),rng(a['before']),rng(a['after']),rng(c['after']),order,p['initialTeamIndex']]
    member_rows.append('{'+','.join(map(str,fields))+'},')
   fields=[index,r['type'],r['wave'],r['level'],str(r['double']).lower(),str(full).lower(),e['cycle'],'true',t,ambient,start,n]
   group_rows.append('{'+','.join(map(str,fields))+'},')

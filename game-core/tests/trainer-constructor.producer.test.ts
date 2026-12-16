@@ -18,6 +18,20 @@ import Phaser from "phaser";
 import fs from "node:fs";
 import { gzipSync } from "node:zlib";
 import { it,expect,vi } from "vitest";
+// 1.12.3.0 EncounterPhase: the members a partyMemberFunc fixes are generated first (with the function's key as the index), then the others in order; two
+// named trainers' double generates every slot in order. [slot, genPartyMember index, usingPartyMemberFunc, isDoubleTrainer] in generation order.
+function genSteps(trainer:any,levels:number[]):[number,number,boolean,boolean][]{
+ const config=trainer.config,template=trainer.getPartyTemplate(),dt=!!config.trainerTypeDouble&&trainer.isDouble()&&!config.doubleOnly;
+ const steps:[number,number,boolean,boolean][]=[],leftover:number[]=[];
+ levels.forEach((_l,i)=>{
+  if(dt)steps.push([i,i,false,true]);
+  else if(Object.hasOwn(config.partyMemberFuncs,i))steps.push([i,i,true,false]);
+  else if(Object.hasOwn(config.partyMemberFuncs,i-template.size))steps.push([i,i-template.size,true,false]);
+  else leftover.push(i);
+ });
+ for(const i of leftover)steps.push([i,i,false,dt]);
+ return steps;
+}
 it('actual trainer member moveset and constructor finish',async()=>{
  const native=BattleScene.prototype.randBattleSeedInt;expect(vi.isMockFunction(native)).toBe(false);
  const nativeMoves=EnemyPokemon.prototype.generateAndPopulateMoveset,nativeBaseMoves=Pokemon.prototype.generateAndPopulateMoveset,nativePower=Move.prototype.calculateEffectivePower;
@@ -48,7 +62,7 @@ it('actual trainer member moveset and constructor finish',async()=>{
   const double=!!trainerConfigs[type].doubleOnly;s.currentBattle.double=double;
   const trainer:any=new Trainer(type,double?TrainerVariant.DOUBLE:TrainerVariant.DEFAULT,0);s.currentBattle.trainer=trainer;
   Phaser.Math.RND.sow([`trainer-full-ambient-${index}`]);const before=state();atMoves=null;atConstructor=null;
-  const p:any=trainer.genPartyMember(0);expect(atMoves).not.toBeNull();expect(state()).toEqual(before);
+  const [[,key0,func0,dt0]]=genSteps(trainer,[level]);const p:any=trainer.genPartyMember(key0,level,dt0,func0);expect(atMoves).not.toBeNull();expect(state()).toEqual(before);
   expect(atConstructor).not.toBeNull();const t=trainer.getPartyTemplate();
   const template={size:t.size,strength:t.strength,kind:t.evoLevelThresholdKind,subSizes:(t.templates??[]).map((v:any)=>v.size),members:Array.from({length:t.size},(_:any,k:number)=>({strength:t.getStrength(k),kind:t.getEvoThresholdKind(k),same:t.isSameSpecies(k),balanced:t.isBalanced(k)}))};
   const environment={trainerId:s.gameData.trainerId,secretId:s.gameData.secretId,biome:s.arena.biomeId,cycle:s.waveCycleOffset,weather:s.arena.weather?.weatherType??0,terrain:s.arena.terrain?.terrainType??0,allowEggMoves:trainer.config.allowEggMoves,eventActive:timedEventManager.isEventActive(),eventChance:timedEventManager.getClassicTrainerShinyChance(),eventMultiplier:timedEventManager.getShinyEncounterMultiplier()};
@@ -69,10 +83,10 @@ it('actual trainer member moveset and constructor finish',async()=>{
   const template={size:t.size,strength:t.strength,kind:t.evoLevelThresholdKind,subSizes:(t.templates??[]).map((v:any)=>v.size),members:Array.from({length:t.size},(_:any,k:number)=>({strength:t.getStrength(k),kind:t.getEvoThresholdKind(k),same:t.isSameSpecies(k),balanced:t.isBalanced(k)}))};
   const environment={trainerId:s.gameData.trainerId,secretId:s.gameData.secretId,biome:s.arena.biomeId,cycle:s.waveCycleOffset,weather:s.arena.weather?.weatherType??0,terrain:s.arena.terrain?.terrainType??0,allowEggMoves:trainer.config.allowEggMoves,eventActive:timedEventManager.isEventActive(),eventChance:timedEventManager.getClassicTrainerShinyChance(),eventMultiplier:timedEventManager.getShinyEncounterMultiplier()};
   Phaser.Math.RND.sow([`trainer-party-ambient-${index}`]);const ambient=state(),members:any[]=[];
-  for(let member=0;member<t.size;member++){
-   atMoves=null;atConstructor=null;const p:any=trainer.genPartyMember(member);
+  for(const [member,key,usingFunc,dt] of genSteps(trainer,s.currentBattle.enemyLevels)){
+   atMoves=null;atConstructor=null;const p:any=trainer.genPartyMember(key,level,dt,usingFunc);
    expect(atMoves).not.toBeNull();expect(atConstructor).not.toBeNull();expect(state()).toEqual(ambient);
-   members.push({member,atMoves,atConstructor,finished:snapshot(p)});s.currentBattle.enemyParty.push(p);
+   members.push({member,atMoves,atConstructor,finished:snapshot(p)});s.currentBattle.enemyParty[member]=p;
   }
   s.updateModifiers(false);expect(state()).toEqual(ambient);
   const refreshed=s.currentBattle.enemyParty.map(snapshot);

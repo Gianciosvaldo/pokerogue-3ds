@@ -72,6 +72,20 @@ table, `PRIORITY_STAB_LEVEL_CUTOFF`). `game-core/tools/regen-moveset-fixtures.sh
 boss, fused boss, constructor finish, Weird Dream, and `adapter-legacy.native.inc`: the rows run-core's pinned "clean factory" used to answer for Caterpie, Weedle, Magikarp and
 Ditto, which game-core no longer routes there). `MG_PLANT_PREBUILT=<build dir> tools/movegenplant.sh` reuses one build for every plant (about 3 minutes instead of hours).
 
+## Trainer config overlay (ninth patch)
+
+`trainer-config-overlay-1.12.3.0.patch` goes on top of the moveset-generator tree (`git apply`): upstream 1.12.3.0's trainer party generation. `trainer-config.ts` (balance:
+the pools, templates and closures; the Doctor and Musician level-move filters are the only ones left, Baker, Firebreather and Parasol Lady use species lists now),
+`trainer.ts` (`genPartyMember(index, level, isDoubleTrainer, usingPartyMemberFunc)`, `representedSpecies` instead of `checkDuplicateSpecies`, the retry rules with 25 attempts,
+the specialty-type rule), `encounter-phase.ts` and the mystery-encounter `initBattleWithEnemyConfig` (predetermined members first, with the function's key as the index, which
+moves the seed offset; `battle.enemyParty` has holes meanwhile, so `initialTeamIndex` and `isBalanced(length)` read the hole-ridden length), `ai-species-gen.ts` (a trainer's
+specialty type filters the evolutions), `rival-team-gen.ts` (the second type always counts in `getWeakTypes`), `evil-admin-trainer-pools.ts`, and `pokemon.ts`
+(`setMove` / `replaceInMoveset` / `addIfNotInMoveset`, the final 1.12.3.0 versions, not those of commit 87cf0f615). run-core reads it through `tools/redump.sh` (trainers,
+trainerspecies, evolutions, pokemongen: its specialty table lives in `run_pokemongen.c`) and `tools/gen-evil-closures.py` (the ops `REPLACE_MOVE` and `ADD_IF_NOT`).
+`run-core/tools/difftest.sh <tree> N seed <trainerspecies|trainerparty|rival|gym_e4>` has no pin assert; game-core's `tools/evildiff.sh` and `trtestdiff.sh` do, so run them as
+copies without the `rev-parse HEAD` line (`DIFF_MODE=gym` for the gym leaders and the Elite Four: `gymdiff.sh`'s producer has no post-process lines and so cannot see the
+closures that set `abilityIndex` after the constructor). `run-core/tools/trainerconfigplant.sh` plants the changed rules.
+
 ## Known producer settings (not in the producers' own comments)
 
 - `tests/mystery-weird.producer.test.ts`: `GC_W=42 GC_WD_N=120 GC_MYS_SEED=777`

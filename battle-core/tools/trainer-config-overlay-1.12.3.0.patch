@@ -1,0 +1,2053 @@
+diff --git a/src/ai/ai-species-gen.ts b/src/ai/ai-species-gen.ts
+--- a/src/ai/ai-species-gen.ts
++++ b/src/ai/ai-species-gen.ts
+@@ -119,7 +119,7 @@
+   if (requiredPrevo) {
+     return requiredPrevo;
+   }
+-  const evolutions = speciesDataRegistry.getEvolutions(species.speciesId);
++  let evolutions = speciesDataRegistry.getEvolutions(species.speciesId);
+   if (
+     // If evolutions shouldn't happen, add more cases here :)
+     !allowEvolving
+@@ -131,6 +131,17 @@
+     return species.speciesId;
+   }
+ 
++  // If this is for a trainer with a specialty type, and there's a possible evo with that type, filter for it
++  if (globalScene.currentBattle?.trainer && globalScene.currentBattle.trainer?.config.hasSpecialtyType()) {
++    const specialtyType = globalScene.currentBattle.trainer.config.specialtyType;
++    const filteredEvos = evolutions.filter(e => {
++      return speciesDataRegistry.getPokemonSpeciesForm(e.speciesId, e.evoFormKey ?? 0).isOfType(specialtyType);
++    });
++    if (filteredEvos.length > 0 && filteredEvos.length < evolutions.length) {
++      evolutions = filteredEvos;
++    }
++  }
++
+   const evoPool: [number, SpeciesId][] = [];
+ 
+   for (const e of evolutions) {
+diff --git a/src/ai/rival-team-gen.ts b/src/ai/rival-team-gen.ts
+--- a/src/ai/rival-team-gen.ts
++++ b/src/ai/rival-team-gen.ts
+@@ -97,7 +97,7 @@
+ 
+     let multiplier = getTypeDamageMultiplier(ty, species.type1);
+ 
+-    if (multiplier >= 2 && !exclude2ndType) {
++    if (!exclude2ndType) {
+       const type2 = species.type2;
+       if (type2 != null) {
+         multiplier *= getTypeDamageMultiplier(ty, type2);
+diff --git a/src/data/mystery-encounters/utils/encounter-phase-utils.ts b/src/data/mystery-encounters/utils/encounter-phase-utils.ts
+--- a/src/data/mystery-encounters/utils/encounter-phase-utils.ts
++++ b/src/data/mystery-encounters/utils/encounter-phase-utils.ts
+@@ -147,7 +147,7 @@
+   // Trainer
+   const trainerType = partyConfig?.trainerType;
+   const partyTrainerConfig = partyConfig?.trainerConfig;
+-  let trainerConfig: TrainerConfig;
++  let trainerConfig: TrainerConfig | null = null;
+   if (trainerType != null || partyTrainerConfig) {
+     globalScene.currentBattle.mysteryEncounter!.encounterMode = MysteryEncounterMode.TRAINER_BATTLE;
+     if (globalScene.currentBattle.trainer) {
+@@ -202,37 +202,67 @@
+   const additive = Math.max(Math.round((globalScene.currentBattle.waveIndex / 10) * mult), 0);
+   battle.enemyLevels = battle.enemyLevels.map(level => level + additive);
+ 
+-  battle.enemyLevels.forEach((level, e) => {
+-    let enemySpecies: PokemonSpecies | undefined;
+-    let dataSource: PokemonData | undefined;
+-    let isBoss = false;
+-    if (!loaded) {
+-      if ((trainerType != null || trainerConfig) && battle.trainer) {
+-        // Allows overriding a trainer's pokemon to use specific species/data
+-        if (partyConfig?.pokemonConfigs && e < partyConfig.pokemonConfigs.length) {
+-          const config = partyConfig.pokemonConfigs[e];
+-          level = config.level ? config.level : level;
+-          dataSource = config.dataSource;
+-          enemySpecies = config.species;
+-          isBoss = config.isBoss;
+-          battle.enemyParty[e] = globalScene.addEnemyPokemon(
+-            enemySpecies,
+-            level,
++  const trainer = battle.trainer;
++
++  if (!loaded) {
++    if ((trainerType != null || trainerConfig) && trainer) {
++      const config = trainer.config;
++      const isDoubleTrainer = !!config.trainerTypeDouble && trainer.isDouble() && !config.doubleOnly;
++      const template = trainer.getPartyTemplate();
++      const leftoverIndices: number[] = [];
++      let i = 0;
++
++      // Generate static members first
++      if (partyConfig?.pokemonConfigs) {
++        for (; i < partyConfig.pokemonConfigs.length; i++) {
++          const config = partyConfig.pokemonConfigs[i];
++          battle.enemyParty[i] = globalScene.addEnemyPokemon(
++            config.species,
++            config.level ? config.level : battle.enemyLevels[i],
+             TrainerSlot.TRAINER,
+-            isBoss,
++            config.isBoss,
+             false,
+-            dataSource,
++            config.dataSource,
+           );
+-        } else {
+-          battle.enemyParty[e] = battle.trainer.genPartyMember(e);
++          trainer.registerRepresentedSpecies(config.species.speciesId);
++        }
++      } else if (isDoubleTrainer) {
++        for (; i < battle.enemyLevels.length; i++) {
++          battle.enemyParty[i] = trainer.genPartyMember(i, battle.enemyLevels[i], isDoubleTrainer, false);
+         }
+       } else {
+-        if (partyConfig?.pokemonConfigs && e < partyConfig.pokemonConfigs.length) {
+-          const config = partyConfig.pokemonConfigs[e];
+-          level = config.level ? config.level : level;
+-          dataSource = config.dataSource;
+-          enemySpecies = config.species;
++        for (; i < battle.enemyLevels.length; i++) {
++          const hasOffsetIndex = Object.hasOwn(config.partyMemberFuncs, i - template.size);
++          const hasNormalIndex = Object.hasOwn(config.partyMemberFuncs, i);
++          if (hasOffsetIndex || hasNormalIndex) {
++            battle.enemyParty[i] = trainer.genPartyMember(
++              hasNormalIndex ? i : i - template.size,
++              battle.enemyLevels[i],
++              isDoubleTrainer,
++              true,
++            );
++          } else {
++            leftoverIndices.push(i);
++          }
++          for (const i of leftoverIndices) {
++            battle.enemyParty[i] = trainer.genPartyMember(i, battle.enemyLevels![i], isDoubleTrainer, false);
++          }
++        }
++      }
++    } else {
++      battle.enemyLevels.forEach((level, i) => {
++        let enemySpecies: PokemonSpecies | undefined;
++        let dataSource: PokemonData | undefined;
++        let isBoss = false;
++
++        if (partyConfig?.pokemonConfigs && i < partyConfig.pokemonConfigs.length) {
++          const config = partyConfig.pokemonConfigs[i];
++          if (config.level) {
++            level = config.level;
++          }
+           isBoss = config.isBoss;
++          enemySpecies = config.species;
++          dataSource = config.dataSource;
+           if (isBoss) {
+             globalScene.currentBattle.mysteryEncounter!.encounterMode = MysteryEncounterMode.BOSS_BATTLE;
+           }
+@@ -240,7 +270,7 @@
+           enemySpecies = globalScene.randomSpecies(battle.waveIndex, level, true);
+         }
+ 
+-        battle.enemyParty[e] = globalScene.addEnemyPokemon(
++        battle.enemyParty[i] = globalScene.addEnemyPokemon(
+           enemySpecies,
+           level,
+           TrainerSlot.NONE,
+@@ -248,10 +278,13 @@
+           false,
+           dataSource,
+         );
+-      }
++      });
+     }
++  }
+ 
+-    const enemyPokemon = globalScene.getEnemyParty()[e];
++  const enemyParty = globalScene.getEnemyParty();
++  battle.enemyLevels.forEach((level, e) => {
++    const enemyPokemon = enemyParty[e];
+ 
+     // Make sure basic data is clean
+     enemyPokemon.hp = enemyPokemon.getMaxHp();
+diff --git a/src/data/trainers/evil-admin-trainer-pools.ts b/src/data/trainers/evil-admin-trainer-pools.ts
+--- a/src/data/trainers/evil-admin-trainer-pools.ts
++++ b/src/data/trainers/evil-admin-trainer-pools.ts
+@@ -209,7 +209,6 @@
+   [TrainerPoolTier.UNCOMMON]: [
+     SpeciesId.SNOVER,
+     SpeciesId.BERGMITE,
+-    SpeciesId.EISCUE,
+     SpeciesId.ALOLA_SANDSHREW,
+     SpeciesId.GALAR_DARUMAKA,
+     SpeciesId.HISUI_ZORUA,
+@@ -226,14 +225,15 @@
+     SpeciesId.ROTOM,
+     SpeciesId.DWEBBLE,
+     SpeciesId.MUNNA,
++    SpeciesId.GOLETT,
+   ],
+   [TrainerPoolTier.UNCOMMON]: [
++    [SpeciesId.GRIMER, SpeciesId.ALOLA_GRIMER],
+     [SpeciesId.MAGBY, SpeciesId.ELEKID],
+     SpeciesId.BELDUM,
+-    SpeciesId.GOLETT,
+     [SpeciesId.TIRTOUGA, SpeciesId.ARCHEN],
++    SpeciesId.TYNAMO,
+     SpeciesId.VAROOM,
+-    SpeciesId.ALOLA_GRIMER,
+   ],
+   [TrainerPoolTier.RARE]: [SpeciesId.DURALUDON],
+ };
+@@ -242,21 +242,23 @@
+   [TrainerPoolTier.COMMON]: [
+     SpeciesId.ABSOL,
+     SpeciesId.CROAGUNK,
+-    SpeciesId.BUDEW,
+     SpeciesId.VENIPEDE,
+     [SpeciesId.SCRAGGY, SpeciesId.PANCHAM],
+     SpeciesId.FLETCHLING,
+     SpeciesId.ESPURR,
+     SpeciesId.HELIOPTILE,
+-    [SpeciesId.SKRELP, SpeciesId.CLAUNCHER],
++    SpeciesId.CLAUNCHER,
++    [SpeciesId.PHANTUMP, SpeciesId.PUMPKABOO],
+     SpeciesId.KLEFKI,
+   ],
+   [TrainerPoolTier.UNCOMMON]: [
+-    SpeciesId.LITWICK,
++    SpeciesId.NUMEL,
++    SpeciesId.BUDEW,
+     SpeciesId.FLABEBE,
+-    [SpeciesId.PHANTUMP, SpeciesId.PUMPKABOO],
++    SpeciesId.SKRELP,
+     SpeciesId.BINACLE,
+     SpeciesId.AVALUGG,
++    SpeciesId.NOIBAT,
+     SpeciesId.CAPSAKID,
+   ],
+   [TrainerPoolTier.RARE]: [SpeciesId.AERODACTYL, SpeciesId.HONEDGE, SpeciesId.SLIGGOO],
+@@ -265,20 +267,22 @@
+ const FLARE_XEROSIC: TrainerTierPools = {
+   [TrainerPoolTier.COMMON]: [
+     SpeciesId.SNUBBULL,
++    SpeciesId.FOONGUS,
+     SpeciesId.LITWICK,
+     SpeciesId.PANCHAM,
+     SpeciesId.BINACLE,
+-    [SpeciesId.SKRELP, SpeciesId.CLAUNCHER],
++    SpeciesId.SKRELP,
++    SpeciesId.CLAUNCHER,
+     SpeciesId.HELIOPTILE,
+     SpeciesId.KLEFKI,
+-    SpeciesId.CAPSAKID,
+   ],
+   [TrainerPoolTier.UNCOMMON]: [
+     SpeciesId.ROTOM, // Always Rotom-Heat, Xerosic has their specialty type set to fire
+     SpeciesId.LARVESTA,
+-    SpeciesId.FLABEBE,
+-    [SpeciesId.TYRUNT, SpeciesId.AMAURA],
++    SpeciesId.TYRUNT,
++    SpeciesId.AMAURA,
+     SpeciesId.NOIBAT,
++    SpeciesId.CAPSAKID,
+   ],
+   [TrainerPoolTier.RARE]: [SpeciesId.BELDUM, SpeciesId.HISUI_SLIGGOO, SpeciesId.HISUI_AVALUGG],
+ };
+@@ -286,7 +290,7 @@
+ const AETHER: TrainerTierPools = {
+   [TrainerPoolTier.COMMON]: [
+     SpeciesId.ABRA,
+-    SpeciesId.SLOWPOKE,
++    SpeciesId.SLOWBRO,
+     SpeciesId.EXEGGCUTE,
+     SpeciesId.MR_MIME,
+     SpeciesId.NATU,
+@@ -316,6 +320,7 @@
+     SpeciesId.FOMANTIS,
+     SpeciesId.TOXEL,
+     SpeciesId.PALDEA_WOOPER,
++    SpeciesId.SHROODLE,
+   ],
+   [TrainerPoolTier.UNCOMMON]: [
+     SpeciesId.NIDORAN_F,
+@@ -330,16 +335,22 @@
+ 
+ const MACRO_COSMOS: TrainerTierPools = {
+   [TrainerPoolTier.COMMON]: [
+-    SpeciesId.HAPPINY,
+     SpeciesId.MAWILE,
++    SpeciesId.BUNEARY,
+     SpeciesId.FROSLASS,
+     SpeciesId.GOTHITA,
+     SpeciesId.FLABEBE,
+     SpeciesId.SALANDIT,
+-    SpeciesId.INDEEDEE,
+     [SpeciesId.HATENNA, SpeciesId.GARDEVOIR],
++    SpeciesId.INDEEDEE,
++  ],
++  [TrainerPoolTier.UNCOMMON]: [
++    SpeciesId.SMOOCHUM,
++    SpeciesId.HAPPINY,
++    SpeciesId.VULLABY,
++    SpeciesId.TINKATINK,
++    SpeciesId.GALAR_PONYTA,
+   ],
+-  [TrainerPoolTier.UNCOMMON]: [SpeciesId.SMOOCHUM, SpeciesId.VULLABY, SpeciesId.TINKATINK, SpeciesId.GALAR_PONYTA],
+   [TrainerPoolTier.RARE]: [SpeciesId.HYDRAPPLE],
+ };
+ 
+diff --git a/src/data/trainers/trainer-config.ts b/src/data/trainers/trainer-config.ts
+--- a/src/data/trainers/trainer-config.ts
++++ b/src/data/trainers/trainer-config.ts
+@@ -10,6 +10,7 @@
+ import { AbilityId } from "#enums/ability-id";
+ import type { EvoLevelThresholdKind } from "#enums/evo-level-threshold-kind";
+ import { ClassicFixedBossWaves } from "#enums/fixed-boss-waves";
++import { MoveCategory } from "#enums/move-category";
+ import { MoveId } from "#enums/move-id";
+ import { PartyMemberStrength } from "#enums/party-member-strength";
+ import { PokeballType } from "#enums/pokeball";
+@@ -946,20 +947,6 @@
+ }
+ 
+ /**
+- * Iterate through the moveset and replace the first instance of the target move with the replacement move.
+- * @param moveset - The moveset to modify
+- * @param target - The id of the move that should be replaced
+- * @param replacement - The move that replaces `target`
+- */
+-function replaceInMoveset(moveset: PokemonMove[], target: MoveId, replacement: MoveId): void {
+-  for (const [idx, move] of moveset.entries()) {
+-    if (move.moveId === target) {
+-      moveset[idx] = new PokemonMove(replacement);
+-      return;
+-    }
+-  }
+-}
+-/**
+  * Randomly selects one of the `Species` from `speciesPool`, determines its evolution, level, and strength.
+  * Then adds Pokemon to globalScene.
+  * @param speciesPool - The pool of species to choose from. Can be a list of `SpeciesId` or a list of lists of `SpeciesId`.
+@@ -1130,31 +1117,61 @@
+   [TrainerType.BAKER]: new TrainerConfig(++t)
+     .setEncounterBgm(TrainerType.CLERK)
+     .setMoneyMultiplier(1.35)
+-    .setSpeciesFilter(
+-      s =>
+-        [s.ability1, s.ability2, s.abilityHidden].some(
+-          a =>
+-            !!a
+-            && [
+-              AbilityId.WHITE_SMOKE,
+-              AbilityId.GLUTTONY,
+-              AbilityId.HONEY_GATHER,
+-              AbilityId.HARVEST,
+-              AbilityId.CHEEK_POUCH,
+-              AbilityId.SWEET_VEIL,
+-              AbilityId.RIPEN,
+-              AbilityId.PURIFYING_SALT,
+-              AbilityId.WELL_BAKED_BODY,
+-              AbilityId.SUPERSWEET_SYRUP,
+-              AbilityId.HOSPITALITY,
+-            ].includes(a),
+-        )
+-        || s
+-          .getLevelMoves()
+-          .some(plm =>
+-            [MoveId.SOFT_BOILED, MoveId.SPORE, MoveId.MILK_DRINK, MoveId.OVERHEAT, MoveId.TEATIME].includes(plm[1]),
+-          ),
+-    ), // Mons with baking related abilities or who learn Overheat, Teatime, Milk Drink, Spore, or Soft-Boiled by level
++    .setSpecialtyType(PokemonType.FIRE) // Ensures Rotom is in Heat form
++    .setSpeciesPools({
++      [TrainerPoolTier.COMMON]: [
++        SpeciesId.IGGLYBUFF,
++        SpeciesId.SUNKERN,
++        SpeciesId.TEDDIURSA,
++        SpeciesId.COMBEE,
++        SpeciesId.PANSAGE,
++        SpeciesId.PANSEAR,
++        SpeciesId.PANPOUR,
++        SpeciesId.SWIRLIX,
++        SpeciesId.CUTIEFLY,
++        SpeciesId.SKWOVET,
++        SpeciesId.MILCERY,
++        SpeciesId.FIDOUGH,
++      ],
++      [TrainerPoolTier.UNCOMMON]: [
++        SpeciesId.PARAS,
++        SpeciesId.EXEGGCUTE,
++        SpeciesId.SHROOMISH,
++        SpeciesId.GULPIN,
++        SpeciesId.HAPPINY,
++        SpeciesId.DARUMAKA,
++        SpeciesId.FOONGUS,
++        SpeciesId.LITLEO,
++        SpeciesId.SKIDDO,
++        SpeciesId.MORELULL,
++        SpeciesId.SIZZLIPEDE,
++        SpeciesId.SMOLIV,
++        SpeciesId.TOEDSCOOL,
++      ],
++      [TrainerPoolTier.RARE]: [
++        SpeciesId.SLOWPOKE,
++        SpeciesId.MILTANK,
++        SpeciesId.TORKOAL,
++        SpeciesId.SPOINK,
++        SpeciesId.MUNCHLAX,
++        SpeciesId.LITWICK,
++        SpeciesId.HEATMOR,
++        SpeciesId.BOUNSWEET,
++        SpeciesId.APPLIN,
++        SpeciesId.SINISTEA,
++        SpeciesId.NACLI,
++        SpeciesId.CAPSAKID,
++        SpeciesId.POLTCHAGEIST,
++      ],
++      [TrainerPoolTier.SUPER_RARE]: [
++        SpeciesId.CYNDAQUIL,
++        SpeciesId.SHUCKLE,
++        SpeciesId.ROTOM,
++        SpeciesId.TEPIG,
++        SpeciesId.LARVESTA,
++        SpeciesId.GALAR_SLOWPOKE,
++      ],
++    }),
+   [TrainerType.BEAUTY]: new TrainerConfig(++t)
+     .setMoneyMultiplier(1.55)
+     .setEncounterBgm(TrainerType.PARASOL_LADY)
+@@ -1308,8 +1325,6 @@
+     )
+     .setSpeciesPools({
+       [TrainerPoolTier.COMMON]: [
+-        SpeciesId.NIDORAN_F,
+-        SpeciesId.NIDORAN_M,
+         SpeciesId.MACHOP,
+         SpeciesId.MAKUHITA,
+         SpeciesId.MEDITITE,
+@@ -1318,29 +1333,31 @@
+       ],
+       [TrainerPoolTier.UNCOMMON]: [
+         SpeciesId.MANKEY,
+-        SpeciesId.POLIWRATH,
++        SpeciesId.POLIWAG,
+         SpeciesId.TYROGUE,
+-        SpeciesId.BRELOOM,
+         SpeciesId.SCRAGGY,
+         SpeciesId.MIENFOO,
+         SpeciesId.PANCHAM,
+         SpeciesId.STUFFUL,
+         SpeciesId.CRABRAWLER,
++        SpeciesId.CLOBBOPUS,
+       ],
+       [TrainerPoolTier.RARE]: [
+         SpeciesId.HERACROSS,
++        SpeciesId.SHROOMISH,
+         SpeciesId.RIOLU,
+         SpeciesId.THROH,
+         SpeciesId.SAWK,
+         SpeciesId.PASSIMIAN,
+-        SpeciesId.CLOBBOPUS,
++        SpeciesId.FALINKS,
++        SpeciesId.PAWMI,
+       ],
+       [TrainerPoolTier.SUPER_RARE]: [
+-        SpeciesId.HITMONTOP,
+-        SpeciesId.INFERNAPE,
+-        SpeciesId.GALLADE,
++        SpeciesId.RALTS,
++        SpeciesId.CHIMCHAR,
+         SpeciesId.HAWLUCHA,
+-        SpeciesId.HAKAMO_O,
++        SpeciesId.JANGMO_O,
++        SpeciesId.PALDEA_TAUROS,
+       ],
+       [TrainerPoolTier.ULTRA_RARE]: [SpeciesId.KUBFU],
+     }),
+@@ -1402,6 +1419,7 @@
+         SpeciesId.HISUI_SNEASEL,
+         SpeciesId.HISUI_ZORUA,
+       ],
++      [TrainerPoolTier.ULTRA_RARE]: [SpeciesId.PHIONE],
+     }),
+   [TrainerType.BUG_CATCHER]: new TrainerConfig(++t)
+     .setMoneyMultiplier(0.9)
+@@ -1413,7 +1431,8 @@
+       trainerPartyTemplates.TWO_AVG,
+       trainerPartyTemplates.FOUR_WEAK,
+     )
+-    .setSpeciesFilter(s => s.isOfType(PokemonType.BUG)),
++    .setSpeciesFilter(s => s.isOfType(PokemonType.BUG))
++    .setSpecialtyType(PokemonType.BUG),
+   [TrainerType.CAMPER]: new TrainerConfig(++t)
+     .setHasGenders("Picnicker", "lass")
+     .setMoneyMultiplier(1.1)
+@@ -1424,9 +1443,90 @@
+       trainerPartyTemplates.THREE_AVG,
+       trainerPartyTemplates.TWO_AVG_ONE_STRONG,
+     )
+-    .setSpeciesFilter(
+-      s => s.isOfType(PokemonType.NORMAL) || s.isOfType(PokemonType.GROUND) || s.isOfType(PokemonType.BUG),
+-    ),
++    .setSpeciesPools({
++      [TrainerPoolTier.COMMON]: [
++        SpeciesId.RATTATA,
++        SpeciesId.PIDGEY,
++        SpeciesId.SPEAROW,
++        SpeciesId.SANDSHREW,
++        SpeciesId.EKANS,
++        SpeciesId.NIDORAN_F,
++        SpeciesId.NIDORAN_M,
++        SpeciesId.VULPIX,
++        SpeciesId.ODDISH,
++        SpeciesId.VENONAT,
++        SpeciesId.DIGLETT,
++        SpeciesId.MEOWTH,
++        SpeciesId.PSYDUCK,
++        SpeciesId.GROWLITHE,
++        SpeciesId.POLIWAG,
++        SpeciesId.GEODUDE,
++        SpeciesId.PONYTA,
++        SpeciesId.GOLDEEN,
++        SpeciesId.SENTRET,
++        SpeciesId.HOOTHOOT,
++        SpeciesId.CLEFFA,
++        SpeciesId.IGGLYBUFF,
++        SpeciesId.MAREEP,
++        SpeciesId.HOPPIP,
++        SpeciesId.AIPOM,
++        SpeciesId.ZIGZAGOON,
++        SpeciesId.WURMPLE,
++        SpeciesId.LOTAD,
++        SpeciesId.SEEDOT,
++        SpeciesId.TAILLOW,
++        SpeciesId.SHROOMISH,
++        SpeciesId.AZURILL,
++        SpeciesId.SKITTY,
++        SpeciesId.GULPIN,
++        SpeciesId.SPOINK,
++        SpeciesId.BIDOOF,
++        SpeciesId.STARLY,
++        SpeciesId.SHINX,
++        SpeciesId.BUDEW,
++        SpeciesId.BUIZEL,
++        SpeciesId.STUNKY,
++      ],
++      [TrainerPoolTier.UNCOMMON]: [
++        SpeciesId.MANKEY,
++        SpeciesId.TANGELA,
++        SpeciesId.HORSEA,
++        SpeciesId.PICHU,
++        SpeciesId.SLUGMA,
++        SpeciesId.SLAKOTH,
++        SpeciesId.MEDITITE,
++        SpeciesId.CACNEA,
++        SpeciesId.SWABLU,
++        SpeciesId.BALTOY,
++        SpeciesId.PACHIRISU,
++        SpeciesId.BONSLY,
++      ],
++      [TrainerPoolTier.RARE]: [
++        SpeciesId.BELLSPROUT,
++        SpeciesId.TENTACOOL,
++        SpeciesId.CUBONE,
++        SpeciesId.PINSIR,
++        SpeciesId.TAUROS,
++        SpeciesId.CHINCHOU,
++        SpeciesId.NATU,
++        SpeciesId.HERACROSS,
++        SpeciesId.MILTANK,
++        SpeciesId.PLUSLE,
++        SpeciesId.MINUN,
++        SpeciesId.VOLBEAT,
++        SpeciesId.ILLUMISE,
++        SpeciesId.KECLEON,
++        SpeciesId.CHERUBI,
++      ],
++      [TrainerPoolTier.SUPER_RARE]: [
++        SpeciesId.BULBASAUR,
++        SpeciesId.CHARMANDER,
++        SpeciesId.SQUIRTLE,
++        SpeciesId.TURTWIG,
++        SpeciesId.CHIMCHAR,
++        SpeciesId.PIPLUP,
++      ],
++    }),
+   [TrainerType.CLERK]: new TrainerConfig(++t)
+     .setHasGenders("Clerk Female")
+     .setHasDouble("Colleagues")
+@@ -1538,7 +1638,28 @@
+       trainerPartyTemplates.TWO_AVG_SAME_ONE_STRONG,
+       trainerPartyTemplates.FOUR_WEAK,
+     )
+-    .setSpeciesFilter(s => s.isOfType(PokemonType.DRAGON)),
++    .setSpecialtyType(PokemonType.DRAGON)
++    .setSpeciesPools([
++      SpeciesId.HORSEA,
++      SpeciesId.MAGIKARP,
++      SpeciesId.DRATINI,
++      SpeciesId.TRAPINCH,
++      SpeciesId.SWABLU,
++      SpeciesId.BAGON,
++      SpeciesId.GIBLE,
++      SpeciesId.AXEW,
++      SpeciesId.DRUDDIGON,
++      SpeciesId.DEINO,
++      SpeciesId.SKRELP,
++      SpeciesId.TYRUNT,
++      SpeciesId.GOOMY,
++      SpeciesId.NOIBAT,
++      SpeciesId.DRAMPA,
++      SpeciesId.JANGMO_O,
++      SpeciesId.APPLIN,
++      SpeciesId.DREEPY,
++      SpeciesId.FRIGIBAX,
++    ]),
+   [TrainerType.FAIRY_TALE_GIRL]: new TrainerConfig(++t)
+     .setMoneyMultiplier(1.2)
+     .setEncounterBgm(TrainerType.PSYCHIC)
+@@ -1550,11 +1671,13 @@
+       trainerPartyTemplates.TWO_STRONG,
+       trainerPartyTemplates.FOUR_WEAK,
+     )
++    .setSpecialtyType(PokemonType.FAIRY)
+     .setSpeciesFilter(s => s.isOfType(PokemonType.FAIRY)),
+   [TrainerType.FIREBREATHER]: new TrainerConfig(++t)
+     .setMoneyMultiplier(1.4)
+     .setEncounterBgm(TrainerType.ROUGHNECK)
+-    .setSpeciesFilter(s => !!s.getLevelMoves().find(plm => plm[1] === MoveId.SMOG) || s.isOfType(PokemonType.FIRE)),
++    .setSpeciesFilter(s => [SpeciesId.KOFFING, SpeciesId.WEEZING].includes(s.speciesId) || s.isOfType(PokemonType.FIRE))
++    .setSpecialtyType(PokemonType.FIRE),
+   [TrainerType.FISHERMAN]: new TrainerConfig(++t)
+     .setMoneyMultiplier(1.25)
+     .setEncounterBgm(TrainerType.BACKPACKER)
+@@ -1756,7 +1879,7 @@
+       trainerPartyTemplates.ONE_AVG,
+       trainerPartyTemplates.ONE_STRONG,
+       trainerPartyTemplates.TWO_AVG,
+-      trainerPartyTemplates.TWO_WEAK_SAME_ONE_AVG,
++      trainerPartyTemplates.TWO_WEAK_ONE_AVG,
+     )
+     .setSpeciesPools({
+       [TrainerPoolTier.COMMON]: [
+@@ -1769,7 +1892,7 @@
+         SpeciesId.YAMPER,
+         SpeciesId.FIDOUGH,
+       ],
+-      [TrainerPoolTier.UNCOMMON]: [SpeciesId.HOUNDOUR, SpeciesId.ROCKRUFF, SpeciesId.MASCHIFF],
++      [TrainerPoolTier.UNCOMMON]: [SpeciesId.HOUNDOUR, SpeciesId.ROCKRUFF, SpeciesId.MASCHIFF, SpeciesId.GREAVARD],
+       [TrainerPoolTier.RARE]: [SpeciesId.JOLTEON, SpeciesId.RIOLU],
+       [TrainerPoolTier.SUPER_RARE]: [SpeciesId.SLAKOTH],
+       [TrainerPoolTier.ULTRA_RARE]: [SpeciesId.ENTEI, SpeciesId.SUICUNE, SpeciesId.RAIKOU],
+@@ -1778,27 +1901,81 @@
+     .setMoneyMultiplier(1.55)
+     .setEncounterBgm(TrainerType.PARASOL_LADY)
+     .setPartyTemplates(
+-      trainerPartyTemplates.TWO_AVG_SAME_ONE_AVG,
+-      trainerPartyTemplates.TWO_AVG_SAME_ONE_STRONG,
++      trainerPartyTemplates.THREE_AVG,
++      trainerPartyTemplates.TWO_AVG_ONE_STRONG,
+       trainerPartyTemplates.TWO_AVG,
+       trainerPartyTemplates.FOUR_WEAK,
+       trainerPartyTemplates.ONE_STRONG,
+     )
+-    .setSpeciesFilter(
+-      s =>
+-        [s.ability1, s.ability2, s.abilityHidden].some(
+-          a =>
+-            !!a
+-            && [
+-              AbilityId.DRIZZLE,
+-              AbilityId.SWIFT_SWIM,
+-              AbilityId.HYDRATION,
+-              AbilityId.RAIN_DISH,
+-              AbilityId.DRY_SKIN,
+-              AbilityId.WIND_POWER,
+-            ].includes(a),
+-        ) || s.getLevelMoves().some(plm => plm[1] === MoveId.RAIN_DANCE),
+-    ), // Mons with rain abilities or who learn Rain Dance by level
++    .setSpeciesPools({
++      [TrainerPoolTier.COMMON]: [
++        SpeciesId.PSYDUCK,
++        SpeciesId.POLIWAG,
++        SpeciesId.SLOWPOKE,
++        SpeciesId.SEEL,
++        SpeciesId.GOLDEEN,
++        SpeciesId.WOOPER,
++        SpeciesId.FINNEON,
++        SpeciesId.LOTAD,
++        SpeciesId.WINGULL,
++        SpeciesId.SURSKIT,
++        SpeciesId.AZURILL,
++        SpeciesId.BUIZEL,
++        SpeciesId.SHELLOS,
++        SpeciesId.TYMPOLE,
++        SpeciesId.DUCKLETT,
++        SpeciesId.ARROKUDA,
++      ],
++      [TrainerPoolTier.UNCOMMON]: [
++        SpeciesId.PARAS,
++        SpeciesId.TENTACOOL,
++        SpeciesId.HORSEA,
++        SpeciesId.STARYU,
++        SpeciesId.WAILMER,
++        SpeciesId.SWABLU,
++        SpeciesId.BARBOACH,
++        SpeciesId.LUVDISC,
++        SpeciesId.BIDOOF,
++        SpeciesId.CROAGUNK,
++        SpeciesId.FRILLISH,
++        SpeciesId.HELIOPTILE,
++        SpeciesId.MORELULL,
++        SpeciesId.CHEWTLE,
++        SpeciesId.TADBULB,
++        SpeciesId.WATTREL,
++      ],
++      [TrainerPoolTier.RARE]: [
++        SpeciesId.MAGIKARP,
++        SpeciesId.JOLTEON,
++        SpeciesId.VAPOREON,
++        SpeciesId.OMANYTE,
++        SpeciesId.KABUTO,
++        SpeciesId.QWILFISH,
++        SpeciesId.FEEBAS,
++        SpeciesId.CASTFORM,
++        SpeciesId.CLAMPERL,
++        SpeciesId.BUDEW,
++        SpeciesId.MANTYKE,
++        SpeciesId.TIRTOUGA,
++        SpeciesId.ALOMOMOLA,
++        SpeciesId.SHELMET,
++        SpeciesId.STUNFISK,
++        SpeciesId.GALAR_SLOWPOKE,
++      ],
++      [TrainerPoolTier.SUPER_RARE]: [
++        SpeciesId.SQUIRTLE,
++        SpeciesId.LAPRAS,
++        SpeciesId.DRATINI,
++        SpeciesId.MUDKIP,
++        SpeciesId.RELICANTH,
++        SpeciesId.GOOMY,
++        SpeciesId.SOBBLE,
++        SpeciesId.DONDOZO,
++        SpeciesId.HISUI_QWILFISH,
++        SpeciesId.HISUI_BASCULIN,
++      ],
++      [TrainerPoolTier.ULTRA_RARE]: [SpeciesId.TORNADUS, SpeciesId.THUNDURUS],
++    }),
+   [TrainerType.PILOT]: new TrainerConfig(++t)
+     .setMoneyMultiplier(1.75)
+     .setEncounterBgm(TrainerType.CLERK)
+@@ -1864,6 +2041,7 @@
+       trainerPartyTemplates.TWO_WEAK_SAME_ONE_AVG,
+       trainerPartyTemplates.ONE_STRONGER,
+     )
++    .setSpecialtyType(PokemonType.PSYCHIC)
+     .setSpeciesPools({
+       [TrainerPoolTier.COMMON]: [
+         SpeciesId.ABRA,
+@@ -1872,28 +2050,21 @@
+         SpeciesId.SPOINK,
+         SpeciesId.GOTHITA,
+         SpeciesId.SOLOSIS,
+-        SpeciesId.BLIPBUG,
+         SpeciesId.ESPURR,
++        SpeciesId.BLIPBUG,
+         SpeciesId.HATENNA,
+       ],
+       [TrainerPoolTier.UNCOMMON]: [
+-        SpeciesId.MIME_JR,
+         SpeciesId.EXEGGCUTE,
+-        SpeciesId.MEDITITE,
+         SpeciesId.NATU,
+-        SpeciesId.EXEGGCUTE,
++        SpeciesId.MEDITITE,
++        SpeciesId.MIME_JR,
+         SpeciesId.WOOBAT,
+         SpeciesId.INKAY,
+         SpeciesId.ORANGURU,
+       ],
+-      [TrainerPoolTier.RARE]: [
+-        SpeciesId.ELGYEM,
+-        SpeciesId.SIGILYPH,
+-        SpeciesId.BALTOY,
+-        SpeciesId.GIRAFARIG,
+-        SpeciesId.MEOWSTIC,
+-      ],
+-      [TrainerPoolTier.SUPER_RARE]: [SpeciesId.BELDUM, SpeciesId.ESPEON, SpeciesId.STANTLER],
++      [TrainerPoolTier.RARE]: [SpeciesId.GIRAFARIG, SpeciesId.BALTOY, SpeciesId.SIGILYPH, SpeciesId.ELGYEM],
++      [TrainerPoolTier.SUPER_RARE]: [SpeciesId.ESPEON, SpeciesId.STANTLER, SpeciesId.BELDUM],
+     }),
+   [TrainerType.RANGER]: new TrainerConfig(++t)
+     .setMoneyMultiplier(1.4)
+@@ -3599,11 +3770,10 @@
+       1,
+       getRandomPartyMemberFunc([SpeciesId.SLOWBRO, SpeciesId.GALAR_SLOWBRO], TrainerSlot.TRAINER, true, p => {
+         // Tera Ice Slowbro/G-Slowbro
++        p.abilityIndex = p.species.speciesId === SpeciesId.GALAR_SLOWBRO ? 0 : 2; // Quick Draw Galar Slowbro, Regenerator Slowbro
+         p.generateAndPopulateMoveset();
+-        if (!p.moveset.some(move => move.moveId === MoveId.ICE_BEAM)) {
+-          // Check if Ice Beam is in the moveset, if not, replace the third move with Ice Beam.
+-          p.moveset[2] = new PokemonMove(MoveId.ICE_BEAM);
+-        }
++        // Check if Ice Beam or a damaging Ice move is in the moveset, if not, replace the third move with Ice Beam.
++        p.addIfNotInMoveset(MoveId.ICE_BEAM, 2, m => m.type === PokemonType.ICE && m.power > 1);
+       }),
+     )
+     .setPartyMemberFunc(
+@@ -3625,17 +3795,21 @@
+     .initForEliteFour(signatureSpecies["BRUNO"], true, PokemonType.FIGHTING, 1)
+     .setBattleBgm("battle_kanto_gym")
+     .setMixedBattleBgm("battle_kanto_gym")
+-    .setPartyMemberFunc(0, getRandomPartyMemberFunc([SpeciesId.HITMONLEE, SpeciesId.HITMONCHAN, SpeciesId.HITMONTOP]))
++    .setPartyMemberFunc(
++      0,
++      getRandomPartyMemberFunc([SpeciesId.HITMONLEE, SpeciesId.HITMONCHAN], TrainerSlot.TRAINER, true, p => {
++        p.abilityIndex = 1; // Reckless Hitmonlee, Iron Fist Hitmonchan
++        p.generateAndPopulateMoveset();
++      }),
++    )
+     .setPartyMemberFunc(
+       1,
+       getRandomPartyMemberFunc([SpeciesId.STEELIX], TrainerSlot.TRAINER, true, p => {
+         // Tera Fighting Steelix
+         p.abilityIndex = 1; // Sturdy
+         p.generateAndPopulateMoveset();
+-        if (!p.moveset.some(move => move.moveId === MoveId.BODY_PRESS)) {
+-          // Check if Body Press is in the moveset, if not, replace the third move with Body Press.
+-          p.moveset[2] = new PokemonMove(MoveId.BODY_PRESS);
+-        }
++        // Check if Body Press is in the moveset, if not, replace the third move with Body Press.
++        p.addIfNotInMoveset(MoveId.BODY_PRESS, 2);
+       }),
+     )
+     .setPartyMemberFunc(
+@@ -3663,10 +3837,8 @@
+       getRandomPartyMemberFunc([SpeciesId.ARBOK, SpeciesId.WEEZING], TrainerSlot.TRAINER, true, p => {
+         // Tera Ghost Arbok/Weezing
+         p.generateAndPopulateMoveset();
+-        if (!p.moveset.some(move => move.moveId === MoveId.TERA_BLAST)) {
+-          // Check if Tera Blast is in the moveset, if not, replace the third move with Tera Blast.
+-          p.moveset[2] = new PokemonMove(MoveId.TERA_BLAST);
+-        }
++        // Check if Tera Blast or a damaging Ghost move is in the moveset, if not, replace the third move with Tera Blast.
++        p.addIfNotInMoveset(MoveId.TERA_BLAST, 2, m => m.type === PokemonType.GHOST && m.power > 1);
+       }),
+     )
+     .setPartyMemberFunc(2, getRandomPartyMemberFunc([SpeciesId.ALOLA_MAROWAK]))
+@@ -3689,10 +3861,12 @@
+       getRandomPartyMemberFunc([SpeciesId.GYARADOS, SpeciesId.AERODACTYL], TrainerSlot.TRAINER, true, p => {
+         // Tera Dragon Gyarados/Aerodactyl
+         p.generateAndPopulateMoveset();
+-        if (!p.moveset.some(move => move.moveId === MoveId.TERA_BLAST)) {
+-          // Check if Tera Blast is in the moveset, if not, replace the third move with Tera Blast.
+-          p.moveset[2] = new PokemonMove(MoveId.TERA_BLAST);
+-        }
++        // Check if Tera Blast or a Phys Dragon move is in the moveset, if not, replace the third move with Tera Blast.
++        p.addIfNotInMoveset(
++          MoveId.TERA_BLAST,
++          2,
++          m => m.type === PokemonType.DRAGON && m.category === MoveCategory.PHYSICAL,
++        );
+       }),
+     )
+     .setPartyMemberFunc(2, getRandomPartyMemberFunc([SpeciesId.ALOLA_EXEGGUTOR]))
+@@ -3713,7 +3887,7 @@
+       1,
+       getRandomPartyMemberFunc([SpeciesId.SLOWKING, SpeciesId.GALAR_SLOWKING], TrainerSlot.TRAINER, true, p => {
+         // Tera Psychic Slowking/G-Slowking
+-        p.abilityIndex = 1; // Oblivious
++        p.abilityIndex = 2; // Regenerator
+         p.generateAndPopulateMoveset();
+       }),
+     )
+@@ -3729,6 +3903,7 @@
+       4,
+       getRandomPartyMemberFunc([SpeciesId.XATU], TrainerSlot.TRAINER, true, p => {
+         p.setBoss(true, 2);
++        p.abilityIndex = 2; // Magic Bounce
+         p.generateAndPopulateMoveset();
+       }),
+     ),
+@@ -3763,10 +3938,12 @@
+       getRandomPartyMemberFunc([SpeciesId.GENGAR], TrainerSlot.TRAINER, true, p => {
+         // Tera Dark Gengar
+         p.generateAndPopulateMoveset();
+-        if (!p.moveset.some(move => move.moveId === MoveId.DARK_PULSE)) {
+-          // Check if Dark Pulse is in the moveset, if not, replace the third move with Dark Pulse.
+-          p.moveset[2] = new PokemonMove(MoveId.DARK_PULSE);
+-        }
++        // Check if Dark Pulse or a special Dark move is in the moveset, if not, replace the third move with Dark Pulse.
++        p.addIfNotInMoveset(
++          MoveId.DARK_PULSE,
++          2,
++          m => m.type === PokemonType.DARK && m.category === MoveCategory.SPECIAL,
++        );
+       }),
+     )
+     .setPartyMemberFunc(2, getRandomPartyMemberFunc([SpeciesId.HONCHKROW]))
+@@ -3867,10 +4044,8 @@
+       getRandomPartyMemberFunc([SpeciesId.DHELMISE], TrainerSlot.TRAINER, true, p => {
+         // Tera Dragon Dhelmise
+         p.generateAndPopulateMoveset();
+-        if (!p.moveset.some(move => move.moveId === MoveId.TERA_BLAST)) {
+-          // Check if Tera Blast is in the moveset, if not, replace the third move with Tera Blast.
+-          p.moveset[2] = new PokemonMove(MoveId.TERA_BLAST);
+-        }
++        // Check if Tera Blast or a damaging Dragon move is in the moveset, if not, replace the third move with Tera Blast.
++        p.addIfNotInMoveset(MoveId.TERA_BLAST, 2, m => m.type === PokemonType.DRAGON && m.power > 1);
+       }),
+     )
+     .setPartyMemberFunc(2, getRandomPartyMemberFunc([SpeciesId.FLYGON]))
+@@ -3909,10 +4084,12 @@
+         p.setBoss(true, 2);
+         p.abilityIndex = 1; // Sniper
+         p.generateAndPopulateMoveset();
+-        if (!p.moveset.some(move => move.moveId === MoveId.X_SCISSOR)) {
+-          // Check if X-Scissor is in the moveset, if not, replace the third move with X-Scissor.
+-          p.moveset[2] = new PokemonMove(MoveId.X_SCISSOR);
+-        }
++        // Check if X-Scissor or a Physical Bug move is in the moveset, if not, replace the third move with X-Scissor.
++        p.addIfNotInMoveset(
++          MoveId.X_SCISSOR,
++          2,
++          m => m.type === PokemonType.BUG && m.category === MoveCategory.PHYSICAL,
++        );
+       }),
+     ),
+   [TrainerType.BERTHA]: new TrainerConfig(++t)
+@@ -3954,10 +4131,12 @@
+       getRandomPartyMemberFunc([SpeciesId.STEELIX, SpeciesId.LOPUNNY], TrainerSlot.TRAINER, true, p => {
+         // Tera Fire Steelix/Lopunny
+         p.generateAndPopulateMoveset();
+-        if (!p.moveset.some(move => move.moveId === MoveId.TERA_BLAST)) {
+-          // Check if Tera Blast is in the moveset, if not, replace the third move with Tera Blast.
+-          p.moveset[2] = new PokemonMove(MoveId.TERA_BLAST);
+-        }
++        // Check if Tera Blast or a Physical Fire move is in the moveset, if not, replace the third move with Tera Blast.
++        p.addIfNotInMoveset(
++          MoveId.TERA_BLAST,
++          2,
++          m => m.type === PokemonType.FIRE && m.category === MoveCategory.PHYSICAL,
++        );
+       }),
+     )
+     .setPartyMemberFunc(2, getRandomPartyMemberFunc([SpeciesId.INFERNAPE]))
+@@ -4024,6 +4203,8 @@
+       getRandomPartyMemberFunc([SpeciesId.CONKELDURR], TrainerSlot.TRAINER, true, p => {
+         p.setBoss(true, 2);
+         p.generateAndPopulateMoveset();
++        // Check if Stone Edge or a damaging Rock move is in the moveset, if not, replace the third move with Stone Edge.
++        p.addIfNotInMoveset(MoveId.STONE_EDGE, 2, m => m.type === PokemonType.ROCK && m.power > 1);
+       }),
+     ),
+   [TrainerType.GRIMSLEY]: new TrainerConfig(++t)
+@@ -4116,10 +4297,12 @@
+       getRandomPartyMemberFunc([SpeciesId.CHESNAUGHT], TrainerSlot.TRAINER, true, p => {
+         // Tera Steel Chesnaught
+         p.generateAndPopulateMoveset();
+-        if (!p.moveset.some(move => move.moveId === MoveId.IRON_HEAD)) {
+-          // Check if Iron Head is in the moveset, if not, replace the third move with Iron Head.
+-          p.moveset[2] = new PokemonMove(MoveId.IRON_HEAD);
+-        }
++        // Check if a physical Steel move is in the moveset, if not, replace the third move with Iron Head.
++        p.addIfNotInMoveset(
++          MoveId.IRON_HEAD,
++          2,
++          m => m.type === PokemonType.STEEL && m.category === MoveCategory.PHYSICAL,
++        );
+       }),
+     )
+     .setPartyMemberFunc(
+@@ -4238,7 +4421,18 @@
+     .setMixedBattleBgm("battle_alola_elite")
+     .setPartyMemberFunc(0, getRandomPartyMemberFunc([SpeciesId.DRIFBLIM]))
+     .setPartyMemberFunc(1, getRandomPartyMemberFunc([SpeciesId.MIMIKYU])) // Tera Ghost Mimikyu
+-    .setPartyMemberFunc(2, getRandomPartyMemberFunc([SpeciesId.DHELMISE]))
++    .setPartyMemberFunc(
++      2,
++      getRandomPartyMemberFunc([SpeciesId.DHELMISE], TrainerSlot.TRAINER, true, p => {
++        p.generateAndPopulateMoveset();
++        // Check if Anchor Shot or a physical Steel move is in the moveset, if not, replace the third move with Anchor Shot.
++        p.addIfNotInMoveset(
++          MoveId.ANCHOR_SHOT,
++          2,
++          m => m.type === PokemonType.STEEL && m.category === MoveCategory.PHYSICAL,
++        );
++      }),
++    )
+     .setPartyMemberFunc(3, getRandomPartyMemberFunc([SpeciesId.FROSLASS]))
+     .setPartyMemberFunc(
+       4,
+@@ -4256,10 +4450,8 @@
+       getRandomPartyMemberFunc([SpeciesId.MINIOR], TrainerSlot.TRAINER, true, p => {
+         // Tera Flying Minior
+         p.generateAndPopulateMoveset();
+-        if (!p.moveset.some(move => move.moveId === MoveId.TERA_BLAST)) {
+-          // Check if Tera Blast is in the moveset, if not, replace the third move with Tera Blast.
+-          p.moveset[2] = new PokemonMove(MoveId.TERA_BLAST);
+-        }
++        // Check if Tera Blast or a damaging Flying move is in the moveset, if not, replace the third move with Tera Blast.
++        p.addIfNotInMoveset(MoveId.TERA_BLAST, 2, m => m.type === PokemonType.FLYING && m.power > 1);
+       }),
+     )
+     .setPartyMemberFunc(2, getRandomPartyMemberFunc([SpeciesId.ORICORIO]))
+@@ -4294,10 +4486,8 @@
+       getRandomPartyMemberFunc([SpeciesId.TOXICROAK], TrainerSlot.TRAINER, true, p => {
+         // Tera Dark Toxicroak
+         p.generateAndPopulateMoveset();
+-        if (!p.moveset.some(move => move.moveId === MoveId.SUCKER_PUNCH)) {
+-          // Check if Sucker Punch is in the moveset, if not, replace the third move with Sucker Punch.
+-          p.moveset[2] = new PokemonMove(MoveId.SUCKER_PUNCH);
+-        }
++        // Check if Sucker Punch or a damaging Dark move is in the moveset, if not, replace the third move with Sucker Punch.
++        p.addIfNotInMoveset(MoveId.SUCKER_PUNCH, 2, m => m.type === PokemonType.DARK && m.power > 1);
+       }),
+     )
+     .setPartyMemberFunc(2, getRandomPartyMemberFunc([SpeciesId.SCRAFTY]))
+@@ -4327,10 +4517,12 @@
+         // Tera Fairy Reuniclus, Gothitelle
+         p.abilityIndex = 1; // Magic Guard, Competitive
+         p.generateAndPopulateMoveset();
+-        if (!p.moveset.some(move => move.moveId === MoveId.TERA_BLAST)) {
+-          // Check if Tera Blast is in the moveset, if not, replace the third move with Tera Blast.
+-          p.moveset[2] = new PokemonMove(MoveId.TERA_BLAST);
+-        }
++        // Check if Tera Blast or a special Fairy move is in the moveset, if not, replace the third move with Tera Blast.
++        p.addIfNotInMoveset(
++          MoveId.TERA_BLAST,
++          2,
++          m => m.type === PokemonType.FAIRY && m.category === MoveCategory.SPECIAL,
++        );
+       }),
+     )
+     .setPartyMemberFunc(2, getRandomPartyMemberFunc([SpeciesId.SYLVEON]))
+@@ -4427,10 +4619,8 @@
+         // Tera Dragon Torkoal
+         p.abilityIndex = p.species.speciesId === SpeciesId.TORKOAL ? 1 : 0; // Drought, Sand Spit
+         p.generateAndPopulateMoveset();
+-        if (!p.moveset.some(move => move.moveId === MoveId.TERA_BLAST)) {
+-          // Check if Tera Blast is in the moveset, if not, replace the third move with Tera Blast.
+-          p.moveset[2] = new PokemonMove(MoveId.TERA_BLAST);
+-        }
++        // Check if Tera Blast or a damaging Dragon move is in the moveset, if not, replace the third move with Tera Blast.
++        p.addIfNotInMoveset(MoveId.TERA_BLAST, 2, m => m.type === PokemonType.DRAGON && m.power > 1);
+       }),
+     )
+     .setPartyMemberFunc(2, getRandomPartyMemberFunc([SpeciesId.GOODRA]))
+@@ -4496,6 +4686,8 @@
+       getRandomPartyMemberFunc([SpeciesId.BOMBIRDIER], TrainerSlot.TRAINER, true, p => {
+         p.abilityIndex = 2; // Rocky Payload
+         p.generateAndPopulateMoveset();
++        // Check if Rock Slide or a damaging Rock move is in the moveset, if not, replace the third move with Rock Slide.
++        p.addIfNotInMoveset(MoveId.ROCK_SLIDE, 2, m => m.type === PokemonType.ROCK && m.power > 1);
+       }),
+     )
+     .setPartyMemberFunc(
+@@ -4552,10 +4744,8 @@
+       getRandomPartyMemberFunc([SpeciesId.EXEGGUTOR], TrainerSlot.TRAINER, true, p => {
+         // Tera Fire Exeggutor
+         p.generateAndPopulateMoveset();
+-        if (!p.moveset.some(move => move.moveId === MoveId.TERA_BLAST)) {
+-          // Check if Tera Blast is in the moveset, if not, replace the third move with Tera Blast.
+-          p.moveset[2] = new PokemonMove(MoveId.TERA_BLAST);
+-        }
++        // Check if Tera Blast or a damaging Fire move is in the moveset, if not, replace the third move with Tera Blast.
++        p.addIfNotInMoveset(MoveId.TERA_BLAST, 2, m => m.type === PokemonType.FIRE && m.power > 1);
+       }),
+     )
+     .setPartyMemberFunc(
+@@ -4588,10 +4778,12 @@
+       getRandomPartyMemberFunc([SpeciesId.REUNICLUS], TrainerSlot.TRAINER, true, p => {
+         // Tera Steel Reuniclus
+         p.generateAndPopulateMoveset();
+-        if (!p.moveset.some(move => move.moveId === MoveId.FLASH_CANNON)) {
+-          // Check if Flash Cannon is in the moveset, if not, replace the third move with Flash Cannon.
+-          p.moveset[2] = new PokemonMove(MoveId.FLASH_CANNON);
+-        }
++        // Check if Flash Cannon or a Special Steel move is in the moveset, if not, replace the third move with Flash Cannon.
++        p.addIfNotInMoveset(
++          MoveId.FLASH_CANNON,
++          2,
++          m => m.type === PokemonType.STEEL && m.category === MoveCategory.SPECIAL,
++        );
+       }),
+     )
+     .setPartyMemberFunc(
+@@ -4634,10 +4826,12 @@
+         // Tera Fairy Excadrill
+         p.setBoss(true, 2);
+         p.generateAndPopulateMoveset();
+-        if (!p.moveset.some(move => move.moveId === MoveId.TERA_BLAST)) {
+-          // Check if Tera Blast is in the moveset, if not, replace the third move with Tera Blast.
+-          p.moveset[2] = new PokemonMove(MoveId.TERA_BLAST);
+-        }
++        // Check if Tera Blast or a Physical Fairy move is in the moveset, if not, replace the third move with Tera Blast.
++        p.addIfNotInMoveset(
++          MoveId.TERA_BLAST,
++          2,
++          m => m.type === PokemonType.FAIRY && m.category === MoveCategory.PHYSICAL,
++        );
+       }),
+     ),
+   [TrainerType.DRAYTON]: new TrainerConfig(++t)
+@@ -4649,10 +4843,12 @@
+       getRandomPartyMemberFunc([SpeciesId.SCEPTILE], TrainerSlot.TRAINER, true, p => {
+         // Tera Dragon Sceptile
+         p.generateAndPopulateMoveset();
+-        if (!p.moveset.some(move => move.moveId === MoveId.DUAL_CHOP)) {
+-          // Check if Dual Chop is in the moveset, if not, replace the third move with Dual Chop.
+-          p.moveset[2] = new PokemonMove(MoveId.DUAL_CHOP);
+-        }
++        // Check if Tera Blast or a damaging Dragon move is in the moveset, if not, replace the third move with Dual Chop.
++        p.addIfNotInMoveset(
++          MoveId.DUAL_CHOP,
++          2,
++          m => m.id === MoveId.TERA_BLAST || (m.type === PokemonType.DRAGON && m.power > 1),
++        );
+       }),
+     )
+     .setPartyMemberFunc(2, getRandomPartyMemberFunc([SpeciesId.KINGDRA, SpeciesId.FLYGON]))
+@@ -4716,10 +4912,8 @@
+         p.generateName();
+         p.gender = Gender.MALE;
+         p.generateAndPopulateMoveset();
+-        if (!p.moveset.some(move => move.moveId === MoveId.HURRICANE)) {
+-          // Check if Hurricane is in the moveset, if not, replace the first move with Hurricane.
+-          p.moveset[0] = new PokemonMove(MoveId.HURRICANE);
+-        }
++        // Check if Hurricane is in the moveset, if not, replace the first move with Hurricane.
++        p.addIfNotInMoveset(MoveId.HURRICANE, 0);
+       }),
+     )
+     .setInstantTera(1), // Tera Fire Arcanine, Tera Grass Exeggutor, Tera Water Gyarados
+@@ -4744,10 +4938,10 @@
+       getRandomPartyMemberFunc([SpeciesId.ESPEON, SpeciesId.UMBREON], TrainerSlot.TRAINER, true, p => {
+         p.generateAndPopulateMoveset();
+         if (p.species.speciesId === SpeciesId.ESPEON) {
+-          replaceInMoveset(p.moveset, MoveId.PSYCHIC, MoveId.GLITZY_GLOW);
++          p.replaceInMoveset(MoveId.PSYCHIC, MoveId.GLITZY_GLOW);
+         } else if (p.species.speciesId === SpeciesId.UMBREON) {
+-          replaceInMoveset(p.moveset, MoveId.DARK_PULSE, MoveId.BADDY_BAD);
+-          replaceInMoveset(p.moveset, MoveId.CRUNCH, MoveId.FOUL_PLAY);
++          p.replaceInMoveset(MoveId.DARK_PULSE, MoveId.BADDY_BAD);
++          p.replaceInMoveset(MoveId.CRUNCH, MoveId.FOUL_PLAY);
+         }
+       }),
+     )
+@@ -4756,7 +4950,7 @@
+       getRandomPartyMemberFunc([SpeciesId.SNORLAX], TrainerSlot.TRAINER, true, p => {
+         p.generateAndPopulateMoveset();
+         p.abilityIndex = 1; // Thick Fat
+-        replaceInMoveset(p.moveset, MoveId.DOUBLE_EDGE, MoveId.BODY_SLAM);
++        p.replaceInMoveset(MoveId.DOUBLE_EDGE, MoveId.BODY_SLAM);
+       }),
+     )
+     .setPartyMemberFunc(
+@@ -4765,7 +4959,7 @@
+         p.generateAndPopulateMoveset();
+         p.pokeball = PokeballType.MASTER_BALL;
+         p.abilityIndex = 2; // Multiscale
+-        replaceInMoveset(p.moveset, MoveId.EXTRASENSORY, MoveId.PSYCHIC);
++        p.replaceInMoveset(MoveId.EXTRASENSORY, MoveId.PSYCHIC);
+       }),
+     )
+     .setPartyMemberFunc(
+@@ -4780,12 +4974,9 @@
+           p.generateAndPopulateMoveset();
+           p.generateName();
+           p.gender = Gender.MALE;
+-          if (
+-            p.species.speciesId === SpeciesId.BLASTOISE
+-            && !p.moveset.some(move => move.moveId === MoveId.WATER_PULSE)
+-          ) {
++          if (p.species.speciesId === SpeciesId.BLASTOISE) {
+             // Check if Water Pulse is in Blastoise's moveset, if not, replace the first move with Water Pulse.
+-            p.moveset[0] = new PokemonMove(MoveId.WATER_PULSE);
++            p.addIfNotInMoveset(MoveId.WATER_PULSE, 0);
+           }
+         },
+       ),
+@@ -4824,12 +5015,10 @@
+           p.generateAndPopulateMoveset();
+           p.teraType = PokemonType.DRAGON;
+           if (p.species.speciesId === SpeciesId.FERALIGATR) {
+-            // If Feraligatr, check for Dragon Claw and replace if missing. Else, Dragon Pulse.
+-            if (!p.moveset.some(move => move.moveId === MoveId.DRAGON_CLAW)) {
+-              p.moveset[2] = new PokemonMove(MoveId.DRAGON_CLAW);
+-            }
+-          } else if (!p.moveset.some(move => move.moveId === MoveId.DRAGON_PULSE)) {
+-            p.moveset[2] = new PokemonMove(MoveId.DRAGON_PULSE);
++            // If Feraligatr, check for Dragon Claw and replace third move if missing. Else, Dragon Pulse.
++            p.addIfNotInMoveset(MoveId.DRAGON_CLAW, 2);
++          } else {
++            p.addIfNotInMoveset(MoveId.DRAGON_PULSE, 2);
+           }
+         },
+       ),
+@@ -4841,7 +5030,7 @@
+         TrainerSlot.TRAINER,
+         true,
+         p => {
+-          p.abilityIndex = p.species.speciesId === SpeciesId.GARCHOMP ? 2 : 0; // Rough Skin Garchomp, Intimidate Salamence, Levitate  Hydreigon
++          p.abilityIndex = p.species.speciesId === SpeciesId.GARCHOMP ? 2 : 0; // Rough Skin Garchomp, Intimidate Salamence, Levitate Hydreigon
+           p.generateAndPopulateMoveset();
+         },
+       ),
+@@ -4852,7 +5041,7 @@
+         p.abilityIndex = 2; // Unnerve
+         p.generateAndPopulateMoveset();
+         p.generateName();
+-        replaceInMoveset(p.moveset, MoveId.SANDSTORM, MoveId.EARTHQUAKE); // No Sand is intentional
++        p.replaceInMoveset(MoveId.SANDSTORM, MoveId.EARTHQUAKE); // No Sand is intentional
+       }),
+     )
+     .setPartyMemberFunc(
+@@ -4861,7 +5050,7 @@
+         p.formIndex = 1; // Mega
+         p.setBoss(true, 2);
+         p.generateAndPopulateMoveset();
+-        replaceInMoveset(p.moveset, MoveId.HURRICANE, MoveId.HYPER_BEAM); // Aerilate Hyper Beam preferred over Hurricane
++        p.replaceInMoveset(MoveId.HURRICANE, MoveId.HYPER_BEAM); // Aerilate Hyper Beam preferred over Hurricane
+         p.generateName();
+         p.gender = Gender.MALE;
+       }),
+@@ -4893,7 +5082,7 @@
+       getRandomPartyMemberFunc([SpeciesId.AGGRON], TrainerSlot.TRAINER, true, p => {
+         p.abilityIndex = 0; // Sturdy
+         p.generateAndPopulateMoveset();
+-        replaceInMoveset(p.moveset, MoveId.DOUBLE_EDGE, MoveId.BODY_PRESS); // Avoid breaking self Sturdy
++        p.replaceInMoveset(MoveId.DOUBLE_EDGE, MoveId.BODY_PRESS); // Avoid breaking self Sturdy
+       }),
+     )
+     .setPartyMemberFunc(
+@@ -4976,7 +5165,7 @@
+         p.formIndex = 1; // Mega Swampert
+         p.generateAndPopulateMoveset();
+         p.generateName();
+-        replaceInMoveset(p.moveset, MoveId.MUD_BOMB, MoveId.EARTHQUAKE);
++        p.replaceInMoveset(MoveId.MUD_BOMB, MoveId.EARTHQUAKE);
+       }),
+     )
+     .setPartyMemberFunc(
+@@ -4986,6 +5175,8 @@
+         p.setBoss(true, 2);
+         p.generateAndPopulateMoveset();
+         p.gender = Gender.FEMALE;
++        // Check if Ice Beam or a damaging Ice move is in the moveset, if not, replace the third move with Ice Beam.
++        p.addIfNotInMoveset(MoveId.ICE_BEAM, 2, m => m.type === PokemonType.ICE && m.power > 1);
+       }),
+     )
+     .setInstantTera(5) // Tera Water Milotic
+@@ -5100,10 +5291,7 @@
+       3,
+       getRandomPartyMemberFunc([SpeciesId.KELDEO], TrainerSlot.TRAINER, true, p => {
+         p.generateAndPopulateMoveset();
+-        if (!p.moveset.some(move => move.moveId === MoveId.SECRET_SWORD)) {
+-          // Check if Secret Sword is in the moveset, if not, replace the third move with Secret Sword.
+-          p.moveset[2] = new PokemonMove(MoveId.SECRET_SWORD);
+-        }
++        p.addIfNotInMoveset(MoveId.SECRET_SWORD, 2);
+         p.formIndex = 1; // Resolute Form
+         p.pokeball = PokeballType.ROGUE_BALL;
+       }),
+@@ -5113,7 +5301,7 @@
+       getRandomPartyMemberFunc([SpeciesId.ZEKROM], TrainerSlot.TRAINER, true, p => {
+         p.generateAndPopulateMoveset();
+         p.pokeball = PokeballType.MASTER_BALL;
+-        replaceInMoveset(p.moveset, MoveId.THUNDER, MoveId.BOLT_STRIKE); // Bolt Strike overall better if wanting an inaccurate option
++        p.replaceInMoveset(MoveId.THUNDER, MoveId.BOLT_STRIKE); // Bolt Strike overall better if wanting an inaccurate option
+       }),
+     )
+     .setPartyMemberFunc(
+@@ -5145,7 +5333,7 @@
+       getRandomPartyMemberFunc([SpeciesId.AGGRON], TrainerSlot.TRAINER, true, p => {
+         p.abilityIndex = 0; // Sturdy
+         p.generateAndPopulateMoveset();
+-        replaceInMoveset(p.moveset, MoveId.DOUBLE_EDGE, MoveId.BODY_PRESS); // Avoid breaking self Sturdy
++        p.replaceInMoveset(MoveId.DOUBLE_EDGE, MoveId.BODY_PRESS); // Avoid breaking self Sturdy
+       }),
+     )
+     .setPartyMemberFunc(
+@@ -5162,7 +5350,8 @@
+       getRandomPartyMemberFunc([SpeciesId.RESHIRAM], TrainerSlot.TRAINER, true, p => {
+         p.generateAndPopulateMoveset();
+         p.pokeball = PokeballType.MASTER_BALL;
+-        replaceInMoveset(p.moveset, MoveId.FIRE_BLAST, MoveId.BLUE_FLARE); // Blue Flare overall better if wanting an inaccurate option
++        p.replaceInMoveset(MoveId.FIRE_FANG, MoveId.FUSION_FLARE); // Special Attacker
++        p.replaceInMoveset(MoveId.FIRE_BLAST, MoveId.BLUE_FLARE); // Blue Flare overall better if wanting an inaccurate option
+       }),
+     )
+     .setPartyMemberFunc(
+@@ -5172,10 +5361,7 @@
+         p.abilityIndex = 1; // Mold Breaker
+         p.generateAndPopulateMoveset();
+         p.gender = Gender.FEMALE;
+-        if (!p.moveset.some(move => move.moveId === MoveId.DRAGON_CLAW)) {
+-          // Check if Dragon Claw is in the moveset, if not, replace the first move with Dragon Claw.
+-          p.moveset[0] = new PokemonMove(MoveId.DRAGON_CLAW);
+-        }
++        p.addIfNotInMoveset(MoveId.DUAL_CHOP, 0);
+       }),
+     )
+     .setInstantTera(5), // Tera Dragon Haxorus
+@@ -5322,7 +5508,13 @@
+   [TrainerType.LEON]: new TrainerConfig(++t)
+     .initForChampion(true)
+     .setMixedBattleBgm("battle_galar_champion")
+-    .setPartyMemberFunc(0, getRandomPartyMemberFunc([SpeciesId.AEGISLASH]))
++    .setPartyMemberFunc(
++      0,
++      getRandomPartyMemberFunc([SpeciesId.AEGISLASH], TrainerSlot.TRAINER, true, p => {
++        p.generateAndPopulateMoveset();
++        p.addIfNotInMoveset(MoveId.KINGS_SHIELD, 3);
++      }),
++    )
+     .setPartyMemberFunc(
+       1,
+       getRandomPartyMemberFunc(
+@@ -5339,7 +5531,7 @@
+     .setPartyMemberFunc(3, getRandomPartyMemberFunc([SpeciesId.RILLABOOM, SpeciesId.CINDERACE, SpeciesId.INTELEON]))
+     .setPartyMemberFunc(
+       4,
+-      getRandomPartyMemberFunc([SpeciesId.ZACIAN], TrainerSlot.TRAINER, true, p => {
++      getRandomPartyMemberFunc([SpeciesId.ZACIAN, SpeciesId.ZAMAZENTA], TrainerSlot.TRAINER, true, p => {
+         p.generateAndPopulateMoveset();
+         p.pokeball = PokeballType.MASTER_BALL;
+       }),
+@@ -5434,10 +5626,12 @@
+         p.abilityIndex = 0; // Defiant
+         p.teraType = PokemonType.FLYING;
+         p.generateAndPopulateMoveset();
+-        if (!p.moveset.some(move => move.moveId === MoveId.TERA_BLAST)) {
+-          // Check if Tera Blast is in the moveset, if not, replace the third move with Tera Blast.
+-          p.moveset[2] = new PokemonMove(MoveId.TERA_BLAST);
+-        }
++        // Check if Tera Blast or a Physical Flying move is in the moveset, if not, replace the third move with Tera Blast.
++        p.addIfNotInMoveset(
++          MoveId.TERA_BLAST,
++          2,
++          m => m.type === PokemonType.FLYING && m.category === MoveCategory.PHYSICAL,
++        );
+       }),
+     )
+     .setPartyMemberFunc(
+@@ -5473,9 +5667,8 @@
+       getRandomPartyMemberFunc([SpeciesId.DUDUNSPARCE, SpeciesId.ORTHWORM], TrainerSlot.TRAINER, true, p => {
+         p.abilityIndex = 0; // Serene Grace Dudunsparce, Earth Earter Orthworm
+         p.generateAndPopulateMoveset();
+-        if (p.species.speciesId === SpeciesId.ORTHWORM && !p.moveset.some(move => move.moveId === MoveId.BODY_PRESS)) {
+-          // Check if Body Press is in Orthworm's moveset, if not, replace the third move with Body Press.
+-          p.moveset[3] = new PokemonMove(MoveId.BODY_PRESS);
++        if (p.species.speciesId === SpeciesId.ORTHWORM) {
++          p.addIfNotInMoveset(MoveId.BODY_PRESS, 2);
+         }
+       }),
+     )
+@@ -5546,10 +5739,7 @@
+       4,
+       getRandomPartyMemberFunc([SpeciesId.TERAPAGOS], TrainerSlot.TRAINER, true, p => {
+         p.generateAndPopulateMoveset();
+-        if (!p.moveset.some(move => move.moveId === MoveId.TERA_STARSTORM)) {
+-          // Check if Tera Starstorm is in the moveset, if not, replace the first move with Tera Starstorm.
+-          p.moveset[0] = new PokemonMove(MoveId.TERA_STARSTORM);
+-        }
++        p.addIfNotInMoveset(MoveId.TERA_STARSTORM, 0);
+         p.pokeball = PokeballType.MASTER_BALL;
+       }),
+     )
+@@ -5559,10 +5749,8 @@
+         p.setBoss(true, 2);
+         p.teraType = PokemonType.FIGHTING;
+         p.generateAndPopulateMoveset();
+-        if (!p.moveset.some(move => move.moveId === MoveId.TERA_BLAST)) {
+-          // Check if Tera Blast is in the moveset, if not, replace the third move with Tera Blast.
+-          p.moveset[2] = new PokemonMove(MoveId.TERA_BLAST);
+-        }
++        // Check if Tera Blast or a damaging Fighting move is in the moveset, if not, replace the third move with Tera Blast.
++        p.addIfNotInMoveset(MoveId.TERA_BLAST, 2, m => m.type === PokemonType.FIGHTING && m.power > 1);
+         p.gender = Gender.MALE;
+       }),
+     )
+@@ -5587,7 +5775,7 @@
+     .setName("Finn")
+     .setHasGenders("Ivy")
+     .setHasCharSprite()
+-    .setTitle("Rival")
++    .setTitle("Rival", "RivalFemale")
+     .setStaticParty()
+     .setEncounterBgm(TrainerType.RIVAL)
+     .setBattleBgm("battle_rival")
+@@ -5603,7 +5791,7 @@
+     .setName("Finn")
+     .setHasGenders("Ivy")
+     .setHasCharSprite()
+-    .setTitle("Rival")
++    .setTitle("Rival", "RivalFemale")
+     .setStaticParty()
+     .setMoneyMultiplier(1.25)
+     .setEncounterBgm(TrainerType.RIVAL)
+@@ -5618,7 +5806,7 @@
+     .setName("Finn")
+     .setHasGenders("Ivy")
+     .setHasCharSprite()
+-    .setTitle("Rival")
++    .setTitle("Rival", "RivalFemale")
+     .setStaticParty()
+     .setMoneyMultiplier(1.5)
+     .setEncounterBgm(TrainerType.RIVAL)
+@@ -5633,7 +5821,7 @@
+     .setName("Finn")
+     .setHasGenders("Ivy")
+     .setHasCharSprite()
+-    .setTitle("Rival")
++    .setTitle("Rival", "RivalFemale")
+     .setBoss()
+     .setStaticParty()
+     .setMoneyMultiplier(1.75)
+@@ -5652,7 +5840,7 @@
+     .setName("Finn")
+     .setHasGenders("Ivy")
+     .setHasCharSprite()
+-    .setTitle("Rival")
++    .setTitle("Rival", "RivalFemale")
+     .setBoss()
+     .setStaticParty()
+     .setMoneyMultiplier(2.5)
+@@ -5688,7 +5876,7 @@
+     .setName("Finn")
+     .setHasGenders("Ivy")
+     .setHasCharSprite()
+-    .setTitle("Rival")
++    .setTitle("Rival", "RivalFemale")
+     .setBoss()
+     .setStaticParty()
+     .setMoneyMultiplier(3)
+@@ -5731,10 +5919,7 @@
+         p.abilityIndex = 1; // Technician
+         p.gender = Gender.MALE;
+         p.generateAndPopulateMoveset();
+-        if (!p.moveset.some(move => move.moveId === MoveId.FAKE_OUT)) {
+-          // Check if Fake Out is in the moveset, if not, replace the third move with Fake Out.
+-          p.moveset[2] = new PokemonMove(MoveId.FAKE_OUT);
+-        }
++        p.addIfNotInMoveset(MoveId.FAKE_OUT, 2);
+       }),
+     )
+     .setPartyMemberFunc(1, getRandomPartyMemberFunc([SpeciesId.DUGTRIO, SpeciesId.ALOLA_DUGTRIO]))
+@@ -5781,10 +5966,7 @@
+       2,
+       getRandomPartyMemberFunc([SpeciesId.HONCHKROW], TrainerSlot.TRAINER, true, p => {
+         p.generateAndPopulateMoveset();
+-        if (!p.moveset.some(move => move.moveId === MoveId.SUCKER_PUNCH)) {
+-          // Check if Sucker Punch is in the moveset, if not, replace the third move with Sucker Punch.
+-          p.moveset[2] = new PokemonMove(MoveId.SUCKER_PUNCH);
+-        }
++        p.addIfNotInMoveset(MoveId.SUCKER_PUNCH, 2);
+       }),
+     )
+     .setPartyMemberFunc(
+@@ -5809,10 +5991,10 @@
+           p.pokeball = PokeballType.ULTRA_BALL;
+           if (p.species.speciesId === SpeciesId.ARTICUNO) {
+             // They set up their own weather, this covers their level up to prevent inaccurate Hurricanes or certain Physical Attacks
+-            replaceInMoveset(p.moveset, MoveId.HURRICANE, MoveId.AIR_SLASH);
++            p.replaceInMoveset(MoveId.HURRICANE, MoveId.AIR_SLASH);
+           } else if (p.species.speciesId === SpeciesId.MOLTRES) {
+-            replaceInMoveset(p.moveset, MoveId.HURRICANE, MoveId.AIR_SLASH);
+-            replaceInMoveset(p.moveset, MoveId.WING_ATTACK, MoveId.AIR_SLASH);
++            p.replaceInMoveset(MoveId.HURRICANE, MoveId.AIR_SLASH);
++            p.replaceInMoveset(MoveId.WING_ATTACK, MoveId.AIR_SLASH);
+           }
+         },
+       ),
+@@ -5823,6 +6005,7 @@
+         p.setBoss(true, 2);
+         p.generateAndPopulateMoveset();
+         p.pokeball = PokeballType.MASTER_BALL;
++        p.addIfNotInMoveset(MoveId.SHADOW_BALL, 2);
+       }),
+     ),
+   [TrainerType.MAXIE]: new TrainerConfig(++t)
+@@ -5868,7 +6051,7 @@
+         p.setBoss(true, 2);
+         p.generateAndPopulateMoveset();
+         p.pokeball = PokeballType.ULTRA_BALL;
+-        replaceInMoveset(p.moveset, MoveId.DOUBLE_EDGE, MoveId.SOLAR_BEAM); // Help out Typhlosion movegen
++        p.replaceInMoveset(MoveId.DOUBLE_EDGE, MoveId.SOLAR_BEAM); // Help out Typhlosion movegen
+       }),
+     )
+     .setPartyMemberFunc(
+@@ -5905,6 +6088,7 @@
+         p.generateAndPopulateMoveset();
+         p.pokeball = PokeballType.ULTRA_BALL;
+         p.gender = Gender.MALE;
++        p.replaceInMoveset(MoveId.ERUPTION, MoveId.FLAMETHROWER); // Too slow to use Eruption, ensures Sheer Force move
+       }),
+     )
+     .setPartyMemberFunc(
+@@ -5913,6 +6097,8 @@
+         p.setBoss(true, 2);
+         p.generateAndPopulateMoveset();
+         p.pokeball = PokeballType.MASTER_BALL;
++        // Check if Fire Punch or a damaging Fire move is in the moveset, if not, replace the third move with Fire Punch.
++        p.addIfNotInMoveset(MoveId.FIRE_PUNCH, 2, m => m.type === PokemonType.FIRE && m.power > 1);
+       }),
+     ),
+   [TrainerType.ARCHIE]: new TrainerConfig(++t)
+@@ -5988,6 +6174,7 @@
+         p.generateAndPopulateMoveset();
+         p.pokeball = PokeballType.ULTRA_BALL;
+         p.gender = Gender.MALE;
++        p.replaceInMoveset(MoveId.NIGHT_SLASH, MoveId.CRUNCH); // Ensure Strong Jaw move
+       }),
+     )
+     .setPartyMemberFunc(
+@@ -5996,7 +6183,10 @@
+         p.setBoss(true, 2);
+         p.generateAndPopulateMoveset();
+         p.pokeball = PokeballType.MASTER_BALL;
+-        replaceInMoveset(p.moveset, MoveId.AQUA_TAIL, MoveId.ORIGIN_PULSE); // Avoid generating with off stat move
++        // Check if Ice Beam or a damaging Ice move is in the moveset, if not, replace the third move with Ice Beam.
++        p.addIfNotInMoveset(MoveId.ICE_BEAM, 2, m => m.type === PokemonType.ICE && m.power > 1);
++        p.replaceInMoveset(MoveId.AQUA_TAIL, MoveId.ORIGIN_PULSE); // Avoid generating with off stat move
++        p.replaceInMoveset(MoveId.BLIZZARD, MoveId.ICE_BEAM); // Blizzard inaccurate in rain
+       }),
+     ),
+   [TrainerType.CYRUS]: new TrainerConfig(++t)
+@@ -6117,7 +6307,7 @@
+         p.generateAndPopulateMoveset();
+         p.pokeball = PokeballType.ULTRA_BALL;
+         p.gender = Gender.MALE;
+-        replaceInMoveset(p.moveset, MoveId.OUTRAGE, MoveId.DRAGON_PULSE);
++        p.replaceInMoveset(MoveId.OUTRAGE, MoveId.DRAGON_PULSE);
+       }),
+     ),
+   [TrainerType.GHETSIS_2]: new TrainerConfig(++t)
+@@ -6166,7 +6356,7 @@
+         } else if (p.species.speciesId === SpeciesId.IRON_JUGULIS) {
+           p.gender = Gender.GENDERLESS;
+         }
+-        replaceInMoveset(p.moveset, MoveId.OUTRAGE, MoveId.DRAGON_PULSE);
++        p.replaceInMoveset(MoveId.OUTRAGE, MoveId.DRAGON_PULSE);
+       }),
+     )
+     .setPartyMemberFunc(
+@@ -6184,7 +6374,16 @@
+     .setVictoryBgm("bw/victory_team_plasma")
+     .setPartyMemberFunc(0, getRandomPartyMemberFunc([SpeciesId.MIENSHAO]))
+     .setPartyMemberFunc(1, getRandomPartyMemberFunc([SpeciesId.HONCHKROW, SpeciesId.TALONFLAME]))
+-    .setPartyMemberFunc(2, getRandomPartyMemberFunc([SpeciesId.AEGISLASH, SpeciesId.FLORGES]))
++    .setPartyMemberFunc(
++      2,
++      getRandomPartyMemberFunc([SpeciesId.AEGISLASH, SpeciesId.FLORGES], TrainerSlot.TRAINER, true, p => {
++        p.generateAndPopulateMoveset();
++        if (p.species.speciesId === SpeciesId.AEGISLASH) {
++          // Check if King's Shield is in Aegislash's moveset, if not, replace the fourth move with King's Shield.
++          p.addIfNotInMoveset(MoveId.KINGS_SHIELD, 3);
++        }
++      }),
++    )
+     .setPartyMemberFunc(3, getRandomPartyMemberFunc([SpeciesId.MALAMAR]))
+     .setPartyMemberFunc(
+       4,
+@@ -6217,7 +6416,16 @@
+       }),
+     )
+     .setPartyMemberFunc(1, getRandomPartyMemberFunc([SpeciesId.MIENSHAO]))
+-    .setPartyMemberFunc(2, getRandomPartyMemberFunc([SpeciesId.AEGISLASH, SpeciesId.FLORGES]))
++    .setPartyMemberFunc(
++      2,
++      getRandomPartyMemberFunc([SpeciesId.AEGISLASH, SpeciesId.FLORGES], TrainerSlot.TRAINER, true, p => {
++        p.generateAndPopulateMoveset();
++        if (p.species.speciesId === SpeciesId.AEGISLASH) {
++          // Check if King's Shield is in Aegislash's moveset, if not, replace the fourth move with King's Shield.
++          p.addIfNotInMoveset(MoveId.KINGS_SHIELD, 3);
++        }
++      }),
++    )
+     .setPartyMemberFunc(
+       3,
+       getRandomPartyMemberFunc([SpeciesId.VOLCANION], TrainerSlot.TRAINER, true, p => {
+@@ -6276,20 +6484,20 @@
+     )
+     .setPartyMemberFunc(
+       3,
+-      getRandomPartyMemberFunc([SpeciesId.BEWEAR], TrainerSlot.TRAINER, true, p => {
+-        p.abilityIndex = 0; // Fluffy
++      getRandomPartyMemberFunc([SpeciesId.BEWEAR, SpeciesId.LOPUNNY], TrainerSlot.TRAINER, true, p => {
++        p.abilityIndex = 0; // Fluffy Bewear, Cute Charm Lopunny
+         p.generateAndPopulateMoveset();
+         p.pokeball = PokeballType.ULTRA_BALL;
+       }),
+     )
+-    .setPartyMemberFunc(4, getRandomPartyMemberFunc([SpeciesId.GALAR_SLOWBRO, SpeciesId.GALAR_SLOWKING]))
++    .setPartyMemberFunc(4, getRandomPartyMemberFunc([SpeciesId.MISMAGIUS]))
+     .setPartyMemberFunc(
+       5,
+       getRandomPartyMemberFunc([SpeciesId.NIHILEGO], TrainerSlot.TRAINER, true, p => {
+         p.setBoss(true, 2);
+         p.generateAndPopulateMoveset();
+         p.pokeball = PokeballType.ROGUE_BALL;
+-        replaceInMoveset(p.moveset, MoveId.HEAD_SMASH, MoveId.POWER_GEM);
++        p.replaceInMoveset(MoveId.HEAD_SMASH, MoveId.POWER_GEM);
+       }),
+     ),
+   [TrainerType.LUSAMINE_2]: new TrainerConfig(++t)
+@@ -6321,10 +6529,7 @@
+         p.formIndex = randSeedInt(18); // Random Silvally Form
+         p.generateAndPopulateMoveset();
+         p.pokeball = PokeballType.ROGUE_BALL;
+-        if (!p.moveset.some(move => move.moveId === MoveId.MULTI_ATTACK)) {
+-          // Check if Multi Attack is in the moveset, if not, replace the first move with Multi Attack.
+-          p.moveset[0] = new PokemonMove(MoveId.MULTI_ATTACK);
+-        }
++        p.addIfNotInMoveset(MoveId.MULTI_ATTACK, 0);
+       }),
+     )
+     .setPartyMemberFunc(
+@@ -6340,7 +6545,7 @@
+         p.setBoss(true, 2);
+         p.generateAndPopulateMoveset();
+         p.pokeball = PokeballType.ROGUE_BALL;
+-        replaceInMoveset(p.moveset, MoveId.HEAD_SMASH, MoveId.POWER_GEM);
++        p.replaceInMoveset(MoveId.HEAD_SMASH, MoveId.POWER_GEM);
+       }),
+     )
+     .setPartyMemberFunc(
+@@ -6349,10 +6554,7 @@
+         p.setBoss(true, 2);
+         p.pokeball = PokeballType.MASTER_BALL;
+         p.generateAndPopulateMoveset();
+-        if (!p.moveset.some(move => move.moveId === MoveId.PHOTON_GEYSER)) {
+-          // Check if Photon Geyser is in the moveset, if not, replace the first move with Photon Geyser.
+-          p.moveset[0] = new PokemonMove(MoveId.PHOTON_GEYSER);
+-        }
++        p.addIfNotInMoveset(MoveId.PHOTON_GEYSER, 0);
+       }),
+     ),
+   [TrainerType.GUZMA]: new TrainerConfig(++t)
+@@ -6407,10 +6609,7 @@
+         p.gender = Gender.MALE;
+         p.pokeball = PokeballType.ULTRA_BALL;
+         p.generateAndPopulateMoveset();
+-        if (!p.moveset.some(move => move.moveId === MoveId.FIRST_IMPRESSION)) {
+-          // Check if First Impression is in the moveset, if not, replace the third move with First Impression.
+-          p.moveset[2] = new PokemonMove(MoveId.FIRST_IMPRESSION);
+-        }
++        p.addIfNotInMoveset(MoveId.FIRST_IMPRESSION, 2);
+       }),
+     ),
+   [TrainerType.GUZMA_2]: new TrainerConfig(++t)
+@@ -6427,10 +6626,7 @@
+         p.pokeball = PokeballType.ULTRA_BALL;
+         p.generateName();
+         p.generateAndPopulateMoveset();
+-        if (!p.moveset.some(move => move.moveId === MoveId.FIRST_IMPRESSION)) {
+-          // Check if First Impression is in the moveset, if not, replace the third move with First Impression.
+-          p.moveset[2] = new PokemonMove(MoveId.FIRST_IMPRESSION);
+-        }
++        p.addIfNotInMoveset(MoveId.FIRST_IMPRESSION, 2);
+       }),
+     )
+     .setPartyMemberFunc(
+@@ -6472,6 +6668,7 @@
+         p.setBoss(true, 2);
+         p.generateAndPopulateMoveset();
+         p.pokeball = PokeballType.ROGUE_BALL;
++        p.replaceInMoveset(MoveId.SUPERPOWER, MoveId.HAMMER_ARM); // Ensure Iron Fist move
+       }),
+     )
+     .setGenModifiersFunc(party => {
+@@ -6619,11 +6816,7 @@
+         p.setBoss(true, 2);
+         p.abilityIndex = 2; // Pixilate
+         p.generateAndPopulateMoveset();
+-        if (!p.moveset.some(move => move.moveId === MoveId.HYPER_VOICE)) {
+-          // Check if Hyper Voice is in the moveset, if not, replace the first move with Hyper Voice.
+-          p.moveset[0] = new PokemonMove(MoveId.HYPER_VOICE);
+-          p.gender = Gender.FEMALE;
+-        }
++        p.addIfNotInMoveset(MoveId.HYPER_VOICE, 0);
+       }),
+     )
+     .setPartyMemberFunc(
+@@ -6635,7 +6828,7 @@
+         p.pokeball = PokeballType.ULTRA_BALL;
+         p.generateName();
+         p.friendship = 255; // In the case Veevee Volley generates
+-        replaceInMoveset(p.moveset, MoveId.DOUBLE_EDGE, MoveId.VEEVEE_VOLLEY);
++        p.replaceInMoveset(MoveId.DOUBLE_EDGE, MoveId.VEEVEE_VOLLEY);
+       }),
+     )
+     .setInstantTera(4), // Tera Fairy Sylveon
+@@ -6649,12 +6842,9 @@
+       getRandomPartyMemberFunc([SpeciesId.SYLVEON], TrainerSlot.TRAINER, true, p => {
+         p.setBoss(true, 2);
+         p.abilityIndex = 2; // Pixilate
++        p.gender = Gender.FEMALE;
+         p.generateAndPopulateMoveset();
+-        if (!p.moveset.some(move => move.moveId === MoveId.HYPER_VOICE)) {
+-          // Check if Hyper Voice is in the moveset, if not, replace the first move with Hyper Voice.
+-          p.moveset[0] = new PokemonMove(MoveId.HYPER_VOICE);
+-          p.gender = Gender.FEMALE;
+-        }
++        p.addIfNotInMoveset(MoveId.HYPER_VOICE, 0);
+       }),
+     )
+     .setPartyMemberFunc(
+@@ -6725,7 +6915,7 @@
+         p.generateName();
+         p.pokeball = PokeballType.ULTRA_BALL;
+         p.friendship = 255; // In the case Veevee Volley generates
+-        replaceInMoveset(p.moveset, MoveId.DOUBLE_EDGE, MoveId.VEEVEE_VOLLEY);
++        p.replaceInMoveset(MoveId.DOUBLE_EDGE, MoveId.VEEVEE_VOLLEY);
+       }),
+     )
+     .setInstantTera(0), // Tera Fairy Sylveon
+diff --git a/src/field/pokemon.ts b/src/field/pokemon.ts
+--- a/src/field/pokemon.ts
++++ b/src/field/pokemon.ts
+@@ -2024,6 +2024,52 @@
+     }
+   }
+ 
++  /**
++   * Iterate through the moveset and replace the first instance of the target move with the replacement move.
++   * Does nothing if the replacement move is already in the moveset
++   * @param target - The id of the move that should be replaced
++   * @param replacement - The move that replaces `target`
++   */
++  public replaceInMoveset(target: MoveId, replacement: MoveId): void {
++    if (globalScene.gameMode.hasChallenge(Challenges.MOVESET_RANDOMIZER)) {
++      return;
++    }
++    let foundIdx = -1;
++    for (const [idx, move] of this.moveset.entries()) {
++      if (move.moveId === target) {
++        foundIdx = idx;
++      } else if (move.moveId === replacement) {
++        // Replacement move already in moveset
++        return;
++      }
++    }
++    if (foundIdx > -1) {
++      this.setMove(foundIdx, replacement);
++    }
++    return;
++  }
++
++  /**
++   * Places a specified move in a specified slot unless the moveset contains an acceptable alternative move fulfilling the filter
++   * @param replacement - The move to insert in moveset
++   * @param preferredSlot - The preferred slot to put the move in
++   * @param altMoveFilter - (Optional) A filtering function mapping a Move to a boolean; if a move in the moveset fulfills it, the replacement is not done
++   */
++  public addIfNotInMoveset(
++    replacement: MoveId,
++    preferredSlot: 0 | 1 | 2 | 3,
++    altMoveFilter: (move: Move) => boolean = () => false,
++  ): void {
++    if (
++      globalScene.gameMode.hasChallenge(Challenges.MOVESET_RANDOMIZER)
++      || this.moveset.find(m => altMoveFilter(m.getMove()) || m.moveId === replacement)
++    ) {
++      return;
++    }
++    this.setMove(preferredSlot, replacement);
++    return;
++  }
++
+   // #endregion Moves/Moveset
+ 
+   /**
+diff --git a/src/field/trainer.ts b/src/field/trainer.ts
+--- a/src/field/trainer.ts
++++ b/src/field/trainer.ts
+@@ -29,6 +29,7 @@
+   public nameKey: string;
+   public partnerNameKey: string | undefined;
+   public originalIndexes: { [key: number]: number } = {};
++  private representedSpecies: Partial<Record<SpeciesId, SpeciesId[]>> = {};
+ 
+   /**
+    * Create a new Trainer.
+@@ -313,28 +314,55 @@
+     return ret;
+   }
+ 
+-  public genPartyMember(index: number): EnemyPokemon {
++  /**
++   * Creates an entry in the {@linkcode Trainer.representedSpecies} field
++   * using the {@linkcode SpeciesId} as the key and the corresponding prevolution
++   * chain (an array of {@linkcode SpeciesId}) as the value.
++   * @param speciesId - The {@linkcode SpeciesId} of the Pokemon to be registered
++   */
++  public registerRepresentedSpecies(speciesId: SpeciesId) {
++    this.representedSpecies[speciesId] = speciesDataRegistry.getPrevolutionChain(speciesId);
++  }
++
++  /**
++   * Generates party member for the trainer's team
++   * @param index - The slot of the generated Pokemon is expected to occupy; can
++   * be negative in the case that a signature species are set in {@linkcode
++   * TrainerConfig.partyMemberFuncs}
++   * @param level - The intended level of the generated Pokemon
++   * @param isDoubleTrainer - If the trainer is a double battle comprised of two
++   * named trainers
++   * @param usingPartyMemberFunc - If the current slot is to be filled by the
++   * Pokemon generated from a corresponding entry in {@linkcode
++   * TrainerConfig.partyMemberFuncs}
++   * @returns The generated {@linkcode EnemyPokemon} for the trainer's team
++   */
++  public genPartyMember(
++    index: number,
++    level: number,
++    isDoubleTrainer: boolean,
++    usingPartyMemberFunc: boolean,
++  ): EnemyPokemon {
+     const battle = globalScene.currentBattle;
+-    const level = battle.enemyLevels?.[index]!; // TODO: is this bang correct?
+ 
+     let ret!: EnemyPokemon;
+     const genMon = () => {
+       const template = this.getPartyTemplate();
+       const strength: PartyMemberStrength = template.getStrength(index);
+ 
+-      if (!(this.config.trainerTypeDouble && this.isDouble() && !this.config.doubleOnly)) {
+-        if (Object.hasOwn(this.config.partyMemberFuncs, index)) {
+-          ret = this.config.partyMemberFuncs[index](level, strength, template.getEvoThresholdKind(index));
+-          return;
+-        }
+-        if (Object.hasOwn(this.config.partyMemberFuncs, index - template.size)) {
+-          ret = this.config.partyMemberFuncs[index - template.size](
++      if (!isDoubleTrainer && usingPartyMemberFunc) {
++        if (index < 0) {
++          const correctedIndex = index + template.size;
++          ret = this.config.partyMemberFuncs[index](
+             level,
+-            template.getStrength(index),
+-            template.getEvoThresholdKind(index),
++            template.getStrength(correctedIndex),
++            template.getEvoThresholdKind(correctedIndex),
+           );
+-          return;
++        } else {
++          ret = this.config.partyMemberFuncs[index](level, strength, template.getEvoThresholdKind(index));
+         }
++        this.registerRepresentedSpecies(ret.species.speciesId);
++        return;
+       }
+       let offset = 0;
+ 
+@@ -352,7 +380,7 @@
+ 
+       // If we are in a double battle of named trainers,
+       // we need to use alternate species pools (generate half the party from each trainer)
+-      if (this.config.trainerTypeDouble && this.isDouble() && !this.config.doubleOnly) {
++      if (isDoubleTrainer) {
+         useNewSpeciesPool = true;
+ 
+         const speciesPoolPartner = signatureSpecies[TrainerType[this.config.trainerTypeDouble]];
+@@ -436,6 +464,7 @@
+         level,
+         !this.isDouble() || !(index % 2) ? TrainerSlot.TRAINER : TrainerSlot.TRAINER_PARTNER,
+       );
++      this.registerRepresentedSpecies(species.speciesId);
+     };
+     const seedOffset = this.config.hasStaticParty
+       ? this.config.getDerivedType() + ((index + 1) << 8)
+@@ -490,7 +519,14 @@
+ 
+     console.log(ret.getName());
+ 
+-    if (speciesDataRegistry.hasPrevolution(baseSpecies.speciesId) && ret.speciesId !== baseSpecies.speciesId) {
++    const specialtyType = this.config.specialtyType;
++    // Retry if a species that loses the specialty type on evolution is generated after it would evolve
++    if (this.config.hasSpecialtyType() && baseSpecies.isOfType(specialtyType) && !ret.isOfType(specialtyType)) {
++      retry = true;
++    }
++
++    // Retry if an evolved mon was rolled but it wouldn't be evolved at this point
++    if (speciesDataRegistry.getPrevolutionChain(baseSpecies.speciesId).includes(ret.speciesId)) {
+       retry = true;
+     } else if (template.isBalanced(battle.enemyParty.length)) {
+       const partyMemberTypes = battle.enemyParty.flatMap(p => p.getTypes());
+@@ -502,30 +538,30 @@
+       }
+     }
+ 
+-    // Prompts reroll of party member species if doesn't fit specialty type.
+-    // Can be removed by adding a type parameter to getTrainerSpeciesForLevel and filtering the list of evolutions for that type.
+-    if (!retry && this.config.hasSpecialtyType() && !ret.isOfType(this.config.specialtyType)) {
+-      retry = true;
+-      console.log("Attempting reroll of species evolution to fit specialty type...");
+-      let evoAttempt = 0;
+-      while (retry && evoAttempt++ < 10) {
+-        ret = speciesDataRegistry.getSpecies(
+-          baseSpecies.getTrainerSpeciesForLevel(level, true, strength, template.evoLevelThresholdKind),
+-        );
+-        console.log(ret.name);
+-        if (ret.isOfType(this.config.specialtyType)) {
+-          retry = false;
++    // Retry if a mon or its prevolution(s) is already in the party
++    if (!retry) {
++      let currentSpeciesId: SpeciesId | null = ret.speciesId;
++      while (currentSpeciesId !== null) {
++        if (currentSpeciesId in this.representedSpecies) {
++          retry = true;
++          break;
+         }
++        currentSpeciesId = speciesDataRegistry.getPrevolution(currentSpeciesId);
+       }
+     }
+ 
+-    // Prompts reroll of party member species if species already present in the enemy party
+-    if (this.checkDuplicateSpecies(baseSpecies.speciesId)) {
+-      console.log("Duplicate species detected, prompting reroll...");
+-      retry = true;
++    // Retry if the evolution of the mon is already in the party
++    if (!retry) {
++      const preEvolutionLines = Object.values(this.representedSpecies);
++      for (const line of preEvolutionLines) {
++        if (line.includes(ret.speciesId)) {
++          retry = true;
++          break;
++        }
++      }
+     }
+ 
+-    if (retry && (attempt ?? 0) < 10) {
++    if (retry && (attempt ?? 0) < 25) {
+       console.log("Rerolling party member...");
+       ret = this.genNewPartyMemberSpecies(level, strength, (attempt ?? 0) + 1);
+     }
+@@ -533,27 +569,6 @@
+     return ret;
+   }
+ 
+-  /**
+-   * Checks if the enemy trainer already has the Pokemon species in their party
+-   * @param baseSpecies - The base {@linkcode SpeciesId} of the current Pokemon
+-   * @returns `true` if the species is already present in the party
+-   */
+-  checkDuplicateSpecies(baseSpecies: SpeciesId): boolean {
+-    const staticSpecies = (signatureSpecies[TrainerType[this.config.trainerType]] ?? []).flat(1).map(s => {
+-      let root = s;
+-      while (speciesDataRegistry.hasPrevolution(root)) {
+-        root = speciesDataRegistry.getPrevolution(root)!;
+-      }
+-      return root;
+-    });
+-
+-    const currentSpecies = globalScene.getEnemyParty().map(p => {
+-      return p.species.getRootSpeciesId();
+-    });
+-
+-    return currentSpecies.includes(baseSpecies) || staticSpecies.includes(baseSpecies);
+-  }
+-
+   getPartyMemberMatchupScores(trainerSlot: TrainerSlot = TrainerSlot.NONE, forSwitch = false): [number, number][] {
+     if (trainerSlot && !this.isDouble()) {
+       trainerSlot = TrainerSlot.NONE;
+diff --git a/src/phases/encounter-phase.ts b/src/phases/encounter-phase.ts
+--- a/src/phases/encounter-phase.ts
++++ b/src/phases/encounter-phase.ts
+@@ -99,17 +99,40 @@
+       globalScene.field.add(mysteryEncounter.introVisuals!);
+     }
+ 
+-    let totalBst = 0;
+-
+-    battle.enemyLevels?.every((level, e) => {
+-      if (battle.isBattleMysteryEncounter()) {
+-        // Skip enemy loading for MEs, those are loaded elsewhere
+-        return false;
+-      }
+-      if (!this.loaded) {
+-        if (battle.battleType === BattleType.TRAINER) {
+-          battle.enemyParty[e] = battle.trainer?.genPartyMember(e)!; // TODO:: is the bang correct here?
++    if (!battle.isBattleMysteryEncounter() && !this.loaded) {
++      if (battle.battleType === BattleType.TRAINER) {
++        const trainer = battle.trainer!;
++        const config = trainer.config;
++        const isDoubleTrainer = !!config.trainerTypeDouble && trainer.isDouble() && !config.doubleOnly;
++        const template = trainer.getPartyTemplate();
++        const leftoverIndices: number[] = [];
++
++        // Generate static members first
++        if (isDoubleTrainer) {
++          battle.enemyLevels?.forEach((level, i) => {
++            battle.enemyParty[i] = trainer.genPartyMember(i, level, isDoubleTrainer, false);
++          });
+         } else {
++          battle.enemyLevels?.forEach((level, i) => {
++            const hasOffsetIndex = Object.hasOwn(config.partyMemberFuncs, i - template.size);
++            const hasNormalIndex = Object.hasOwn(config.partyMemberFuncs, i);
++            if (hasOffsetIndex || hasNormalIndex) {
++              battle.enemyParty[i] = trainer.genPartyMember(
++                hasNormalIndex ? i : i - template.size,
++                level,
++                isDoubleTrainer,
++                true,
++              );
++            } else {
++              leftoverIndices.push(i);
++            }
++          });
++          for (const i of leftoverIndices) {
++            battle.enemyParty[i] = trainer.genPartyMember(i, battle.enemyLevels![i], isDoubleTrainer, false);
++          }
++        }
++      } else {
++        battle.enemyLevels?.forEach((level, i) => {
+           let enemySpecies = globalScene.randomSpecies(battle.waveIndex, level, true);
+           // If player has golden bug net, rolls 10% chance to replace non-boss wave wild species from the golden bug net bug pool
+           if (
+@@ -120,7 +143,7 @@
+           ) {
+             enemySpecies = getGoldenBugNetSpecies(level);
+           }
+-          battle.enemyParty[e] = globalScene.addEnemyPokemon(
++          battle.enemyParty[i] = globalScene.addEnemyPokemon(
+             enemySpecies,
+             level,
+             TrainerSlot.NONE,
+@@ -128,19 +151,24 @@
+             this.isEncounterShinyLocked(),
+           );
+           if (globalScene.currentBattle.isClassicFinalBoss) {
+-            battle.enemyParty[e].ivs.fill(31);
++            battle.enemyParty[i].ivs.fill(31);
+           }
+           globalScene
+             .getPlayerParty()
+             .slice(0, battle.double ? 2 : 1)
+             .reverse()
+             .forEach(playerPokemon => {
+-              applyAbAttrs("SyncEncounterNatureAbAttr", { pokemon: playerPokemon, target: battle.enemyParty[e] });
++              applyAbAttrs("SyncEncounterNatureAbAttr", { pokemon: playerPokemon, target: battle.enemyParty[i] });
+             });
+-        }
++        });
+       }
+-      const enemyPokemon = globalScene.getEnemyParty()[e];
+-      if (e < (battle.double ? 2 : 1)) {
++    }
++
++    const enemyParty = globalScene.getEnemyParty();
++    let totalBst = 0;
++
++    enemyParty.forEach((enemyPokemon, i) => {
++      if (i < (battle.double ? 2 : 1)) {
+         enemyPokemon.setX(-66 + enemyPokemon.getFieldPositionOffset()[0]);
+         enemyPokemon.fieldSetup(true);
+       }
+@@ -193,7 +221,6 @@
+         `${enemyPokemon.isBoss() ? `| Boss Bars: ${enemyPokemon.bossSegments}` : ""}`,
+       );
+       console.log("Moveset:", moveset);
+-      return true;
+     });
+ 
+     if (globalScene.getPlayerParty().filter(p => p.isShiny()).length === PLAYER_PARTY_MAX_SIZE) {

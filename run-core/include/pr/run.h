@@ -219,7 +219,7 @@ int pr_run_random_trainer_type(pr_run *run, int biome, int wave, bool is_boss);
 /* ---- enemy species for a level (src/evolution.c; data in gen/out/run_evolutions.c) ---- */
 /* An evolution (target, level, evoLevelThreshold [STRONG, NORMAL, WILD], -1 = none), or a
  * getPrevolutionLevels(true) entry (prevolution, level, threshold) */
-typedef struct { uint16_t species; uint8_t level; int8_t threshold[3]; } pr_evo;
+typedef struct { uint16_t species; uint8_t level; int8_t threshold[3]; int8_t types[2]; } pr_evo;   /* types: type1/type2 of the evolution's target form (-2 = none; -2/-2 in a prevolution entry) */
 typedef struct {
     uint16_t id;
     bool has_prevolution;               /* speciesDataRegistry.hasPrevolution */
@@ -229,6 +229,8 @@ typedef struct {
 extern const pr_species_evo pr_species_evos[];   /* by SpeciesId */
 extern const int pr_species_evo_count;
 extern const pr_evo pr_evo_data[], pr_prevo_data[];
+/* The specialty type (config.specialtyType) of the trainer whose party is being generated, -1 for none; evolutions.c's determineEnemySpecies reads it. */
+void pr_run_set_trainer_specialty(int type);
 enum { PR_EVO_KIND_STRONG, PR_EVO_KIND_NORMAL, PR_EVO_KIND_WILD };   /* EvoLevelThresholdKind */
 /* determineEnemySpecies(species, level, allowEvolving, ..., encounterKind, tryForcePrevo) on `rng`.
  * classic_wave20_trainer: currentBattle.waveIndex === 20 && gameMode.isClassic && currentBattle.trainer
@@ -465,6 +467,7 @@ typedef struct {
     bool catchable;               /* isCatchable() */
     uint16_t root;                /* getRootSpeciesId() */
     int8_t types[2];              /* type1, type2 (-2 = null) */
+    uint16_t prevolution;         /* speciesDataRegistry.getPrevolution(), 0 = none (1.12.3.0 trainers compare whole prevolution chains) */
 } pr_species_trainer_info;
 extern const pr_species_trainer_info pr_species_trainer[];   /* in pr_species_gens order (ascending id) */
 typedef struct {
@@ -505,8 +508,8 @@ typedef struct {
     int evo_kind;                 /* template.evoLevelThresholdKind (EvoLevelThresholdKind), NORMAL when undefined */
     bool balanced;                /* template.isBalanced(currentBattle.enemyParty.length) */
     bool classic_wave20_trainer;  /* as for pr_run_determine_enemy_species */
-    int n_party;                  /* the enemy party so far: */
-    uint16_t party_roots[6];      /* each one's species.getRootSpeciesId() */
+    int n_represented;            /* trainer.representedSpecies (1.12.3.0): the species ids genPartyMember registered so far, each with its prevolution chain */
+    uint16_t represented[8];
     int n_party_types;
     int8_t party_types[PR_MAX_PARTY_TYPES];   /* enemyParty.flatMap(p => p.getTypes()) */
     /* PokemonSpecies.getLevelMoves() as the run sees it, for the filters that read it: does species `species` learn any of moves[0..n) by level?
@@ -541,6 +544,8 @@ typedef struct {
     int levels[PR_MAX_PARTY_TEMPLATE];          /* postProcess-adjusted level; normally ctx->levels */
     pr_enemy_gen mons[PR_MAX_PARTY_TEMPLATE];   /* each member's rolls up to its moveset */
 } pr_trainer_party;
+/* EnemyPokemon.initialTeamIndex of each member of a party of `n` generated for `trainer_type` (see trainerparty.c) */
+void pr_run_trainer_initial_indices(int trainer_type, bool is_double, int template_size, int n, int8_t *out);
 /* genPartyMember(e) for every level in turn, each on its own RNG (the run seed at the trainer's offset);
  * run->rng is left as it was. Returns 0, or -1 with a flag (partyMemberFuncs: PR_RUN_UNPORTED_TRAINER)
  * and the members made so far in out->n. */
@@ -577,12 +582,13 @@ int pr_run_gen_pair_closure_member(pr_run *run,const pr_trainer_party_ctx *ctx,
 typedef struct { uint16_t type; uint8_t slot, ignore_evolution; uint16_t start, n; uint16_t op_start, op_n; } pr_evil_closure;
 /* postProcess as data: ops run in order, each only when its guard holds */
 enum { PR_EOP_IF, PR_EOP_REGEN, PR_EOP_BALL, PR_EOP_BOSS, PR_EOP_ABILITY, PR_EOP_GENDER, PR_EOP_FORM, PR_EOP_FORM_RAND, PR_EOP_FRIENDSHIP,
-       PR_EOP_MOVE, PR_EOP_MOVE_RAND, PR_EOP_REPLACE_MOVE, PR_EOP_MOVESET, PR_EOP_TERA, PR_EOP_TERA_SPECIES, PR_EOP_JMP };
+       PR_EOP_MOVE, PR_EOP_MOVE_RAND, PR_EOP_REPLACE_MOVE, PR_EOP_ADD_IF_NOT, PR_EOP_MOVESET, PR_EOP_TERA, PR_EOP_TERA_SPECIES, PR_EOP_JMP };
 enum { PR_EG_NONE, PR_EG_SPECIES_EQ, PR_EG_SPECIES_NE, PR_EG_WAVE_EQ, PR_EG_WAVE_NE, PR_EG_FORM_EQ, PR_EG_LACKS_MOVE,
        PR_EG_SPECIES_EQ2, PR_EG_SPECIES_NE2, PR_EG_SPECIES_LACKS };
 /* op: a, b, c by kind. MOVE: slot a, move b. MOVE_RAND: slot a, then the n = b items at pr_evil_op_items[c]. REPLACE_MOVE: a -> b. MOVESET: four moves at
  * pr_evil_op_items[a]. FORM_RAND: randSeedInt(a, b). TERA: teraType = a. TERA_SPECIES: teraType = the species' type a (1 or 2). JMP: skip the next a ops.
- * IF: skip the next a ops when the guard (kind g, value gv; EQ2/NE2: gv or b; SPECIES_LACKS: species gv and no move b) fails */
+ * ADD_IF_NOT (Pokemon.addIfNotInMoveset): move a goes to slot b unless the moveset holds it or a move the filter accepts: g = 1 when there is a filter, gv = the alternative
+ * move id (0 none), c = type (bits 0-4, 31 = any) | (category + 1) << 5 | (power > 1) << 8. IF: skip the next a ops when the guard (kind g, value gv; EQ2/NE2: gv or b; SPECIES_LACKS: species gv and no move b) fails */
 typedef struct { uint8_t op, g; uint16_t gv; int16_t a, b, c; } pr_evil_op;
 extern const pr_evil_op pr_evil_ops[];
 extern const uint16_t pr_evil_op_items[];

@@ -2,7 +2,7 @@
  * Dumps what determineEnemySpecies reads, for run-core, as C: for every species (by SpeciesId),
  * speciesDataRegistry.hasPrevolution, getEvolutions (target, level, evoLevelThreshold) in order, and
  * getPrevolutionLevels(true) of the registry's species object (the list upstream derives from the
- * evolution table, in its order). Run with tools/redump.sh <upstream dir>; writes
+ * evolution table, in its order); an evolution also carries its target form's types. Run with tools/redump.sh <upstream dir>; writes
  * gen/out/run_evolutions.c. The output is generated: don't edit it.
  */
 import { speciesDataRegistry } from "#app/globals/global-species-data-registry";
@@ -24,12 +24,14 @@ it("dump evolutions", () => {
     const es = speciesDataRegistry.hasEvolutions(id) ? speciesDataRegistry.getEvolutions(id) : [];
     const evoStart = evos.length;
     for (const e of es) {
-      evos.push(`{${e.speciesId}, ${e.level}, ${thr(e.evoLevelThreshold)}}`);
+      // 1.12.3.0 (ai-species-gen.ts): a trainer with a specialty type keeps only the evolutions whose form isOfType it, so each target's type1/type2 (-2 = none)
+      const form = speciesDataRegistry.getPokemonSpeciesForm(e.speciesId, e.evoFormKey ?? 0) as any;
+      evos.push(`{${e.speciesId}, ${e.level}, ${thr(e.evoLevelThreshold)}, {${form.type1}, ${form.type2 ?? -2}}}`);
     }
     const ps = sp.getPrevolutionLevels(true) as any[];
     const prevoStart = prevos.length;
     for (const p of ps) {
-      prevos.push(`{${p[0]}, ${p[1]}, ${thr(p[2])}}`);
+      prevos.push(`{${p[0]}, ${p[1]}, ${thr(p[2])}, {-2, -2}}`);
     }
     rows.push(
       `    {${id}, ${speciesDataRegistry.hasPrevolution(id) ? "true" : "false"}, ${evoStart}, ${es.length}, ${prevoStart}, ${ps.length}},`,

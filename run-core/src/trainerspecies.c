@@ -30,6 +30,20 @@ static int species_index(int id)
 /* randSeedItem over n items: one item needs no roll */
 static int seed_item(pr_rng *rng, int n) { return n == 1 ? 0 : pr_rng_integer_in_range(rng, 0, n - 1); }
 
+/* speciesDataRegistry.getPrevolution(id), 0 = none */
+static int prevolution(int id)
+{
+    const int i = species_index(id);
+    return i < 0 ? 0 : pr_species_trainer[i].prevolution;
+}
+
+/* speciesDataRegistry.getPrevolutionChain(of).includes(id): the chain does not hold `of` itself */
+static bool in_chain(int of, int id)
+{
+    for (int p = prevolution(of); p; p = prevolution(p)) if (p == id) return true;
+    return false;
+}
+
 /* PokemonSpeciesForm.isOfType(type): type1 === type || (type2 !== null && type2 === type) */
 static bool is_of_type(int si, int type)
 {
@@ -111,7 +125,11 @@ int pr_run_gen_new_party_member_species(pr_run *run, const pr_party_species_ctx 
         int ri = species_index(ret);
         if (ri < 0) { run->unported |= PR_RUN_UNPORTED_SPECIES; return -1; }
         bool retry = false;
-        if (pr_species_trainer[bi].root != base && ret != base) {   /* hasPrevolution(baseSpecies) */
+        /* Retry if a species that loses the specialty type on evolution is generated after it would evolve:
+         * hasSpecialtyType() && baseSpecies.isOfType(specialtyType) && !ret.isOfType(specialtyType) */
+        if (specialty >= 0 && is_of_type(bi, specialty) && !is_of_type(ri, specialty)) retry = true;
+        /* Retry if an evolved mon was rolled but it wouldn't be evolved at this point: getPrevolutionChain(baseSpecies).includes(ret) */
+        if (in_chain(base, ret)) {
             retry = true;
         } else if (ctx->balanced) {
             /* partyMemberTypes.indexOf(ret.type1) > -1 || (ret.type2 !== null && indexOf(ret.type2) > -1) */
@@ -119,23 +137,16 @@ int pr_run_gen_new_party_member_species(pr_run *run, const pr_party_species_ctx 
             for (int i = 0; i < ctx->n_party_types; i++)
                 if (ctx->party_types[i] == t[0] || (t[1] != -2 && ctx->party_types[i] == t[1])) retry = true;
         }
-        /* a specialty-type trainer rerolls the evolution up to 10 times to fit its type */
-        if (!retry && specialty >= 0 && !is_of_type(ri, specialty)) {
-            retry = true;
-            int evo_attempt = 0;
-            while (retry && evo_attempt++ < 10) {
-                ret = pr_run_determine_enemy_species(&run->rng, base, ctx->level, true, ctx->evo_kind, true,
-                                                     ctx->classic_wave20_trainer);
-                ri = species_index(ret);
-                if (ri < 0) { run->unported |= PR_RUN_UNPORTED_SPECIES; return -1; }
-                if (is_of_type(ri, specialty)) retry = false;
-            }
+        /* Retry if a mon or its prevolution(s) is already in the party: ret, then each prevolution, in representedSpecies */
+        if (!retry) {
+            for (int cur = ret; cur && !retry; cur = prevolution(cur))
+                for (int i = 0; i < ctx->n_represented; i++) if (ctx->represented[i] == cur) retry = true;
         }
-        /* checkDuplicateSpecies(baseSpecies.speciesId): the enemy party's roots and the trainer's
-         * signature species' roots */
-        for (int i = 0; i < ctx->n_party; i++) if (ctx->party_roots[i] == base) retry = true;
-        for (int i = 0; i < ts->n_sig; i++) if (pr_trainer_signature_roots[ts->sig_start + i] == base) retry = true;
-        if (retry && attempt < 10) continue;
+        /* Retry if the evolution of the mon is already in the party: ret in a represented species' prevolution chain */
+        if (!retry) {
+            for (int i = 0; i < ctx->n_represented; i++) if (in_chain(ctx->represented[i], ret)) retry = true;
+        }
+        if (retry && attempt < 25) continue;
         return ret;
     }
 }
