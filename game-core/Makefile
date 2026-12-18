@@ -1260,6 +1260,14 @@ $(BUILD)/tera_move_category_host_test: tests/tera_move_category_host_test.c $(BU
 	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB) -lm -o $@
 .PHONY: tera-move-category-host-test
 
+all: $(BUILD)/conversion2_host_test
+test: conversion2-host-test
+conversion2-host-test: $(BUILD)/conversion2_host_test
+	$(BUILD)/conversion2_host_test
+$(BUILD)/conversion2_host_test: tests/conversion2_host_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB) -lm -o $@
+.PHONY: conversion2-host-test
+
 all: $(BUILD)/mega_abilities_host_test
 test: mega-abilities-host-test
 mega-abilities-host-test: $(BUILD)/mega_abilities_host_test

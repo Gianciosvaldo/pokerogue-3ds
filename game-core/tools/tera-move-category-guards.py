@@ -39,7 +39,7 @@ faults = [
      "case MOVE_ID_TERA_STARSTORM: return (pr_text_deviations & (PR_DEV_TERA_MOVE_CATEGORY | PR_DEV_SHELL_SIDE_ARM_CONTACT)) != 0;"),
     ("label-for-the-wrong-move", TX, "case MOVE_ID_SHELL_SIDE_ARM: return (pr_text_deviations & PR_DEV_SHELL_SIDE_ARM_CONTACT) != 0;",
      "case MOVE_ID_SHELL_SIDE_ARM: return (pr_text_deviations & PR_DEV_TERA_MOVE_CATEGORY) != 0;"),
-    ("real-runs-without-the-flag", GB, "| PR_DEV_SHELL_SIDE_ARM_CONTACT\n                     | PR_DEV_TERA_MOVE_CATEGORY;", "| PR_DEV_SHELL_SIDE_ARM_CONTACT;"),
+    ("real-runs-without-the-flag", GB, "| PR_DEV_TERA_MOVE_CATEGORY", ""),
     ("text-not-told-of-the-flag", GB, "    pr_text_deviations = bt->deviations;\n", ""),
 ]
 
