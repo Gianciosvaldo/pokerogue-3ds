@@ -837,6 +837,7 @@ static float fit_zoom(float z) {
   return z;
 }
 static float field_zoom_cur = 1;   /* the zoom field_zoom set last (draw_trainers draws a JoJo challenger without it) */
+float bv_field_zoom(void) { return field_zoom_cur; }
 static float field_zoom_on = FIELD_ZOOM;   /* the field's zoom when it was last on */
 static void field_zoom(bool on) {
   field_zoom_cur = on ? fit_zoom(B.field_scale * FIELD_ZOOM) : 1;

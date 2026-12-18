@@ -53,6 +53,12 @@ bool ba_release_graphics(void);
  * fails to load while its animation plays calls it once, forgets the failed load and loads the image again (what the battle screen
  * does for a Pokemon's sprite). Unset: no second try. */
 void ba_set_reclaim(int (*reclaim)(void));
+/* Clips the drawing to a rectangle of the field (its coordinates) and lifts the clip again; the battle screen gives them, because only it knows the
+ * field's zoom. With them a move's background is drawn as upstream draws it inside the 320 x 180 field, and the 40 px bands the top screen adds at the
+ * sides and the 30 px ones above and below hold that picture mirrored out from the field's edges (as the biome's background is: field_border.h).
+ * Upstream's backgrounds are tiles drawn for that one field (Giga Drain's and Misty Terrain's are 256 x 144, 1.25 times over exactly 320 x 180),
+ * so repeating them past the edge showed a hard seam where the bands begin. Unset: the tiles repeat, as before. */
+void ba_set_clip(void (*clip)(float x, float y, float w, float h), void (*clip_off)(void));
 /* One line about the last animation played (the file used, whether its images were found, how many sounds played), for the debug row. A "+"
  * after the background's "ok" or "MISS" says that its first load failed and the idle menu sheets were freed for a second try. */
 void ba_debug_text(char* out, size_t n);

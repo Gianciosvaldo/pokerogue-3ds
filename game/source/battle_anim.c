@@ -735,6 +735,41 @@ static const rr_frame* bg_frame(void) {
   return f ? f : img_frame(A.bg_key, NULL);
 }
 
+/* The field (320 x 180) and what the top screen shows around it (BATTLE field coordinates -40..360, -30..210) */
+#define FIELD_W 320.0f
+#define FIELD_H 180.0f
+#define BG_BAND_X 40.0f
+#define BG_BAND_Y 30.0f
+#define BG_SCALE 1.25f
+#define BG_SPRITE_W (896 * BG_SCALE) /* the tile sprite's size (AnimTimedAddBgEvent: tileSprite(.., 896, 576)) at its scale */
+#define BG_SPRITE_H (576 * BG_SCALE)
+
+static void (*g_clip)(float, float, float, float);
+static void (*g_clip_off)(void);
+void ba_set_clip(void (*clip)(float, float, float, float), void (*clip_off)(void)) {
+  g_clip = clip;
+  g_clip_off = clip_off;
+}
+
+/* The tiles of the background that touch the rectangle [x0, x1) x [y0, y1) of the field, inside the tile sprite. When mx / my are set each is drawn
+ * reflected about the vertical line x = ex / the horizontal line y = ey (a tile at X..X+w lands at 2 ex - X - w .. 2 ex - X, drawn from its right
+ * edge with a negative scale, which runs it leftwards: the renderer's flip). */
+static void bg_tiles(const rr_frame* f, const rr_draw_opts* base, float x0, float x1, float y0, float y1, bool mx, bool my, float ex, float ey) {
+  const float tw = f->src_w * BG_SCALE, th = f->src_h * BG_SCALE;
+  int i0 = (int)floorf((x0 - A.bg_x) / tw), i1 = (int)ceilf((x1 - A.bg_x) / tw);
+  int j0 = (int)floorf((y0 - A.bg_y) / th), j1 = (int)ceilf((y1 - A.bg_y) / th);
+  if (i0 < 0) i0 = 0;
+  if (j0 < 0) j0 = 0;
+  for (int j = j0; j < j1 && (float)j * th < BG_SPRITE_H; j++)
+    for (int i = i0; i < i1 && (float)i * tw < BG_SPRITE_W; i++) {
+      rr_draw_opts o = *base;
+      float x = A.bg_x + (float)i * tw, y = A.bg_y + (float)j * th;
+      if (mx) o.scale_x = -base->scale_x, x = 2 * ex - x;
+      if (my) o.scale_y = -base->scale_y, y = 2 * ey - y;
+      rr_draw(f, x, y, &o);
+    }
+}
+
 static void draw_bg(void) {
   rr_color tint = RR_RGBA(255, 255, 255, (int)(A.bg_alpha * 255 + 0.5f));
   if (!A.bg_key[0]) {
@@ -760,16 +795,29 @@ static void draw_bg(void) {
   }
   Dbg.bg_seen = true;
   /* a 896x576 tile sprite at scale 1.25: the image repeats every 1.25 x its size */
-  float tw = f->src_w * 1.25f, th = f->src_h * 1.25f;
   rr_draw_opts o = RR_DEFAULT_OPTS;
-  o.scale_x = o.scale_y = 1.25f;
+  o.scale_x = o.scale_y = BG_SCALE;
   o.tint = tint;
-  /* the 400x240 top screen shows 40 px more on each side and 30 px above and below the 320x180 field (field coordinates -40..360, -30..210) */
-  int i0 = A.bg_x < -40 ? (int)floorf((-40 - A.bg_x) / tw) : 0;
-  int j0 = A.bg_y < -30 ? (int)floorf((-30 - A.bg_y) / th) : 0;
-  for (int j = j0; (float)j * th < 576 * 1.25f && A.bg_y + (float)j * th < 210; j++)
-    for (int i = i0; (float)i * tw < 896 * 1.25f && A.bg_x + (float)i * tw < 360; i++)
-      rr_draw(f, A.bg_x + (float)i * tw, A.bg_y + (float)j * th, &o);
+  if (!g_clip || !g_clip_off) {
+    /* no clip to draw the bands with: the tiles repeat over them (the 400x240 top screen shows 40 px more on each side and 30 px above and
+     * below the 320x180 field: field coordinates -40..360, -30..210) */
+    bg_tiles(f, &o, -40, 360, -30, 210, false, false, 0, 0);
+    return;
+  }
+  /* The field's own picture of the background, then each band's mirror of it: the copy (tx, ty) is the field's picture reflected about the
+   * field's left / right edge (tx -1 / +1) and its top / bottom edge (ty -1 / +1), clipped to the band it lands on, so the bands meet the
+   * picture where it ends and nothing is drawn twice (the background fades, and two layers of it would not). */
+  for (int ty = -1; ty <= 1; ty++)
+    for (int tx = -1; tx <= 1; tx++) {
+      const float dx0 = tx < 0 ? -BG_BAND_X : tx > 0 ? FIELD_W : 0, dx1 = tx < 0 ? 0 : tx > 0 ? FIELD_W + BG_BAND_X : FIELD_W;
+      const float dy0 = ty < 0 ? -BG_BAND_Y : ty > 0 ? FIELD_H : 0, dy1 = ty < 0 ? 0 : ty > 0 ? FIELD_H + BG_BAND_Y : FIELD_H;
+      /* the part of the field that lands there: the band reflected about the edge (the edge itself is 0 or the field's size) */
+      const float ex = tx < 0 ? 0 : FIELD_W, ey = ty < 0 ? 0 : FIELD_H;
+      const float sx0 = tx ? 2 * ex - dx1 : dx0, sx1 = tx ? 2 * ex - dx0 : dx1, sy0 = ty ? 2 * ey - dy1 : dy0, sy1 = ty ? 2 * ey - dy0 : dy1;
+      g_clip(dx0, dy0, dx1 - dx0, dy1 - dy0);
+      bg_tiles(f, &o, sx0, sx1, sy0, sy1, tx != 0, ty != 0, ex, ey);
+    }
+  g_clip_off();
 }
 
 static void draw_spr(const spr_t* s, const rr_frame* f) {
