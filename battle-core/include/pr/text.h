@@ -64,6 +64,10 @@ static inline uint32_t pr_msg_pokemon(uint16_t species, uint8_t form, uint8_t fl
 
 #define PR_MSG_MOVE_BARE 0x80000000u
 
+/* The PR_DEV_* departures in force for the messages being formatted (the text layer has no battle to read them from): the moves they finish
+ * lose upstream's " (P)". 0 = the pin. game-core sets it with pr_battle.deviations. */
+extern uint32_t pr_text_deviations;
+
 /* Stats in order for PR_ARG_STATS: up to 7, 4 bits each, the count in the top 4 bits */
 static inline uint32_t pr_msg_stats(const int8_t *stats, int n)
 {

@@ -1252,6 +1252,14 @@ $(BUILD)/shell_side_arm_contact_host_test: tests/shell_side_arm_contact_host_tes
 	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB) -lm -o $@
 .PHONY: shell-side-arm-contact-host-test
 
+all: $(BUILD)/tera_move_category_host_test
+test: tera-move-category-host-test
+tera-move-category-host-test: $(BUILD)/tera_move_category_host_test
+	$(BUILD)/tera_move_category_host_test
+$(BUILD)/tera_move_category_host_test: tests/tera_move_category_host_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB) -lm -o $@
+.PHONY: tera-move-category-host-test
+
 all: $(BUILD)/mega_abilities_host_test
 test: mega-abilities-host-test
 mega-abilities-host-test: $(BUILD)/mega_abilities_host_test

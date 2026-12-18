@@ -673,6 +673,7 @@ typedef struct pr_battle {
 #define PR_DEV_ILLUSION           0x2u  /* Illusion works (the pin leaves it unimplemented): see DEVIATIONS.md */
 #define PR_DEV_FUSION_ABILITIES   0x4u  /* the abilities NoFusionAbilityAbAttr switches off work on a fusion: see DEVIATIONS.md */
 #define PR_DEV_SHELL_SIDE_ARM_CONTACT 0x8u  /* Shell Side Arm makes contact while it is physical (the pin marks it partial): see DEVIATIONS.md */
+#define PR_DEV_TERA_MOVE_CATEGORY 0x10u /* Tera Blast and Tera Starstorm pick their category from the stat stages alone (the pin marks Tera Starstorm partial): see DEVIATIONS.md */
 
 /* PR_DEV_ILLUSION: on entry, the disguise; after a damaging hit, its end (true when it broke) */
 void pr_illusion_on_summon(pr_battle *bt, pr_pokemon *p);
@@ -1080,6 +1081,9 @@ typedef struct {
     int move;
     bool ignore_ability, ignore_opp_ability, ignore_ally_ability, is_critical, ignore_held_items, for_defend;
     bool simulated;
+    /* PR_DEV_TERA_MOVE_CATEGORY: the games' getStat(stat, unboosted false, unmodified true): the stat stages and nothing else that modifies a
+     * stat, so the Ruin abilities and Slow Start (which getEffectiveStat never lets ignoreAbility switch off) are left out too. 0 = the pin. */
+    bool unmodified;
 } pr_stat_params;
 double pr_get_effective_stat_p(pr_battle *bt, const pr_pokemon *p, int stat, const pr_stat_params *sp);
 /* Shorthand for the common case (no ignore flags, simulated). */
