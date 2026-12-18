@@ -101,5 +101,17 @@ plant phantom-blood-no-logo     's/  case GC_ACHV_PHANTOM_BLOOD: return 1;/  cas
 plant jojolion-wrong-part       's/  case GC_ACHV_JOJOLION: return 8;/  case GC_ACHV_JOJOLION: return 7;/'
 plant jojolands-no-logo         's/  case GC_ACHV_JOJOLANDS: return 9;/  case GC_ACHV_JOJOLANDS: return 0;/'
 plant pillar-men-get-a-logo     's/  default: return 0;/  default: return id == 17 ? 2 : 0;/'
+# the points total of the header
+plant points-count-unlocked       '/^static void points_of_profile/,/^}/ s/    if (gc_up_achv_unlocked(A.args.sys, i)) e += gc_up_achv_defs\[i\].score;/    if (gc_up_achv_unlocked(A.args.sys, i)) e += 1;/'
+plant points-count-all            '/^static void points_of_profile/,/^}/ s/    if (gc_up_achv_unlocked(A.args.sys, i)) e += gc_up_achv_defs\[i\].score;/    e += gc_up_achv_defs[i].score;/'
+plant points-total-of-unlocked    '/^static void points_of_profile/,/^}/ s/    t += gc_up_achv_defs\[i\].score;/    t += gc_up_achv_unlocked(A.args.sys, i) ? gc_up_achv_defs[i].score : 0;/'
+plant points-skip-last            '/^static void points_of_profile/,/^}/ s/for (int i = 0; i < GC_UACHV_COUNT; i++) {/for (int i = 0; i < GC_UACHV_COUNT - 1; i++) {/'
+plant points-swapped              's/snprintf(pts, sizeof pts, "Points %d\/%d", earned, total);/snprintf(pts, sizeof pts, "Points %d\/%d", total, earned);/'
+plant points-words                's/snprintf(pts, sizeof pts, "Points %d\/%d", earned, total);/snprintf(pts, sizeof pts, "Pts %d\/%d", earned, total);/'
+plant points-hug-the-count        's/310 - text_width(TS_WINDOW, t, \&o) - 14, 5, pts/310 - text_width(TS_WINDOW, t, \&o) - 2, 5, pts/'
+plant points-over-the-title       's/310 - text_width(TS_WINDOW, t, \&o) - 14, 5, pts/310 - text_width(TS_WINDOW, t, \&o) - 100, 5, pts/'
+plant points-on-the-count         's/310 - text_width(TS_WINDOW, t, \&o) - 14, 5, pts/310, 5, pts/'
+plant points-other-line           's/310 - text_width(TS_WINDOW, t, \&o) - 14, 5, pts/310 - text_width(TS_WINDOW, t, \&o) - 14, 6, pts/'
+plant points-left-aligned         's/310 - text_width(TS_WINDOW, t, \&o) - 14, 5, pts, \&o/310 - text_width(TS_WINDOW, t, \&o) - 14, 5, pts, NULL/'
 echo "plants: $total run, $fails not caught"
 [ "$fails" = 0 ]

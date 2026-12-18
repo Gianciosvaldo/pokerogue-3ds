@@ -42,6 +42,7 @@ static int checks, failed;
 
 typedef struct {
   float x, y;
+  float origin_x;   /* 1 = right-aligned at x */
   int screen;
   char text[400];
 } drawn_t;
@@ -175,11 +176,12 @@ int hint_at(text_style st, float x0, const char* const* texts, int n, float x) {
   return -1;
 }
 float text_draw(text_style st, float x, float y, const char* s, const text_opts* o) {
-  (void)st, (void)o;
+  (void)st;
   if (n_drawn < DRAWN_MAX) {
     drawn_t* d = &g_drawn[n_drawn++];
     d->x = x;
     d->y = y;
+    d->origin_x = o ? o->origin_x : 0;
     d->screen = g_which;
     snprintf(d->text, sizeof d->text, "%s", s);
   }
@@ -897,6 +899,70 @@ int main(void) {
   press(BTN_CANCEL);
   press(BTN_ACTION);
   CHECK(n_vouch == 0, "once left, A does nothing");
+
+  /* the points total in the header (lorenzo 2026-12-19, "1 for now"): the score of every unlocked achievement of upstream's 76 over the score of all of them;
+   * the custom ones have none. It sits left of the count and right of the title. */
+  {
+    int sum_all = 0;
+    for (int i = 0; i < GC_UACHV_COUNT; i++) sum_all += gc_up_achv_defs[i].score;
+    CHECK(sum_all == 5700 && gc_up_achv_defs[GC_UACHV_10K_MONEY].score == 25 && gc_up_achv_defs[GC_UACHV_CLASSIC_VICTORY].score == 250,
+          "the pinned table: the scores add up to 5700 (%d), a money one is worth 25 and the Classic victory 250", sum_all);
+    static gc_system SQ;
+    gc_system_init_defaults(&SQ);
+    const achv_args aq = {&SQ, exited, &one};
+    char want[48];
+    reopen(&aq);
+    draw(1);
+    snprintf(want, sizeof want, "Points 0/%d", sum_all);
+    CHECK(has_text(1, want), "nothing unlocked: %s", want);
+    gc_up_achv_unlock(&SQ, GC_UACHV_10K_MONEY);
+    reopen(&aq);
+    draw(1);
+    snprintf(want, sizeof want, "Points 25/%d", sum_all);
+    CHECK(has_text(1, want) && !has_text(1, "Points 0/"), "one 25-point achievement: %s", want);
+    gc_up_achv_unlock(&SQ, GC_UACHV_CLASSIC_VICTORY);
+    reopen(&aq);
+    draw(1);
+    snprintf(want, sizeof want, "Points 275/%d", sum_all);
+    CHECK(has_text(1, want), "and the 250-point one: %s", want);
+    reopen(&au);
+    draw(1);
+    snprintf(want, sizeof want, "Points %d/%d", sum_all, sum_all);
+    CHECK(has_text(1, want), "all unlocked: %s", want);
+    /* the custom achievements add nothing: every one of them unlocked in a fresh profile is still 0 points */
+    static gc_system SC;
+    gc_system_init_defaults(&SC);
+    for (int i = 0; i < GC_ACHV_COUNT; i++) gc_system_unlock_achievement(&SC, gc_achv_slot(i));
+    const achv_args ac = {&SC, exited, &one};
+    reopen(&ac);
+    draw(1);
+    snprintf(want, sizeof want, "Points 0/%d", sum_all);
+    CHECK(has_text(1, want), "the custom ones are worth no points: %s", want);
+    /* no overlap with the title on the left or the count on the right (the widest strings: all unlocked, 4-digit points) */
+    static gc_system SA;
+    SA = SU;
+    for (int i = 0; i < GC_ACHV_COUNT; i++) gc_system_unlock_achievement(&SA, gc_achv_slot(i));
+    const achv_args aa = {&SA, exited, &one};
+    reopen(&aa);
+    draw(1);
+    char count[24], pts[48];
+    snprintf(count, sizeof count, "%d/%d", TOTAL, TOTAL);
+    snprintf(pts, sizeof pts, "Points %d/%d", sum_all, sum_all);
+    float x_pts = -1, x_count = -1, x_title = -1, y_pts = -1, y_count = -2, y_title = -3, o_pts = 0, o_count = -1;
+    for (int i = 0; i < n_drawn; i++) {
+      if (g_drawn[i].screen != 1) continue;
+      if (!strcmp(g_drawn[i].text, pts)) x_pts = g_drawn[i].x, y_pts = g_drawn[i].y, o_pts = g_drawn[i].origin_x;
+      if (!strcmp(g_drawn[i].text, count)) x_count = g_drawn[i].x, y_count = g_drawn[i].y, o_count = g_drawn[i].origin_x;
+      if (!strcmp(g_drawn[i].text, "Achievements")) x_title = g_drawn[i].x, y_title = g_drawn[i].y;
+    }
+    CHECK(y_pts == y_count && y_pts == y_title, "on the title's line (%.0f %.0f %.0f)", y_pts, y_count, y_title);
+    CHECK(o_pts == 1 && o_count == 1, "right-aligned like the count (%.0f %.0f)", o_pts, o_count);
+    CHECK(x_pts > 0 && x_count > 0 && x_title > 0, "the header's three texts are drawn (%.0f %.0f %.0f)", x_pts, x_count, x_title);
+    /* right-aligned at x: the count spans x_count - width .. x_count, the points x_pts - width .. x_pts, the title x_title .. x_title + width */
+    CHECK(x_pts <= x_count - text_width(TS_WINDOW, count, NULL) - 8, "a gap of 8 or more between the points and the count (%.0f, %.0f)", x_pts, x_count);
+    CHECK(x_pts - text_width(TS_WINDOW, pts, NULL) >= x_title + text_width(TS_WINDOW, "Achievements", NULL) + 8, "and between the title and the points");
+    CHECK(x_count <= 318, "the count stays inside the window");
+  }
 
   printf("achv_screen_test: %d checks, %d failed\n", checks, failed);
   return failed ? 1 : 0;
