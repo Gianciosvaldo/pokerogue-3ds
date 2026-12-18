@@ -11,10 +11,11 @@
 #include "ui_text.h"
 #include "ui_widgets.h"
 
-#define ROW_H 16.0f
+#define ROW_H 15.0f /* eleven rows have to fit above the message strip: 16 px rows would put the top of the window off the screen */
+#define LIST_GAP 4.0f /* between the window and the message strip */
 #define WIN_W 296.0f
 
-typedef enum { ROW_SPEED, ROW_BATTLE_STYLE, ROW_HP, ROW_EXP, ROW_ANIMS, ROW_AUDIO, ROW_MASTER, ROW_MUSIC, ROW_SOUND, ROW_UNINTERRUPTED, ROWS } row_id;
+typedef enum { ROW_SPEED, ROW_BATTLE_STYLE, ROW_HP, ROW_EXP, ROW_ANIMS, ROW_TYPES, ROW_AUDIO, ROW_MASTER, ROW_MUSIC, ROW_SOUND, ROW_UNINTERRUPTED, ROWS } row_id;
 
 static struct {
   settings_args a;
@@ -31,6 +32,7 @@ static int count_of(int row) {
     case ROW_HP:
     case ROW_EXP: return GSET_BAR_SKIP + 1;
     case ROW_ANIMS:
+    case ROW_TYPES:
     case ROW_AUDIO:
     case ROW_UNINTERRUPTED: return 2;
     default: return GSET_VOLUME_MAX + 1;
@@ -53,6 +55,7 @@ static int* int_of(int row) {
 static int value_of(int row) {
   if (row == ROW_SPEED) return S.speed - RSET_SPEED_SLOW;
   if (row == ROW_ANIMS) return S.v.move_anims ? 0 : 1; /* On first, as upstream lists it */
+  if (row == ROW_TYPES) return S.v.type_icons ? 0 : 1;
   if (row == ROW_AUDIO) return S.v.audio ? 0 : 1;
   if (row == ROW_UNINTERRUPTED) return S.v.uninterrupted_bgm ? 1 : 0; /* Off first: upstream's default */
   return *int_of(row);
@@ -65,6 +68,7 @@ static void set_value(int row, int idx) {
     return;
   }
   if (row == ROW_ANIMS) S.v.move_anims = idx == 0;
+  else if (row == ROW_TYPES) S.v.type_icons = idx == 0;
   else if (row == ROW_AUDIO) S.v.audio = idx == 0;
   else if (row == ROW_UNINTERRUPTED) S.v.uninterrupted_bgm = idx == 1;
   else *int_of(row) = idx;
@@ -84,7 +88,7 @@ static bool step(int row, int dir, bool wrap) {
 }
 
 static bool same_values(const gset_values* a, const gset_values* b) {
-  return a->battle_style == b->battle_style && a->hp_bar_speed == b->hp_bar_speed && a->exp_speed == b->exp_speed && a->move_anims == b->move_anims &&
+  return a->battle_style == b->battle_style && a->hp_bar_speed == b->hp_bar_speed && a->exp_speed == b->exp_speed && a->move_anims == b->move_anims && a->type_icons == b->type_icons &&
          a->audio == b->audio && a->uninterrupted_bgm == b->uninterrupted_bgm && a->master == b->master && a->music == b->music && a->sound == b->sound;
 }
 
@@ -127,7 +131,7 @@ static bool ss_input(ui_screen* s, ui_button b) {
 }
 
 static const char* const ROW_KEYS[ROWS] = {"settings:gameSpeed", "settings:battleStyle", "settings:hpBarSpeed", "settings:expGainsSpeed",
-                                           "settings:moveAnimations", "settings:enableAudio", "settings:masterVolume", "settings:bgmVolume", "settings:seVolume",
+                                           "settings:moveAnimations", "settings:typeIcons", "settings:enableAudio", "settings:masterVolume", "settings:bgmVolume", "settings:seVolume",
                                            "settings:uninterruptedBiomeBgm"};
 static const char* const BAR_KEYS[4] = {"settings:normal", "settings:fast", "settings:faster", "settings:skip"};
 
@@ -139,6 +143,7 @@ static void value_text(int row, char* out, int n) {
     case ROW_HP:
     case ROW_EXP: i18n_t(out, n, BAR_KEYS[v], NULL); break;
     case ROW_ANIMS:
+    case ROW_TYPES:
     case ROW_AUDIO: i18n_t(out, n, v == 0 ? "settings:on" : "settings:off", NULL); break;
     case ROW_UNINTERRUPTED: i18n_t(out, n, v == 0 ? "settings:off" : "settings:on", NULL); break;
     default:
@@ -154,6 +159,7 @@ static const char* const HELP[ROWS] = {
     "How fast the HP bar moves. Skip: it jumps.",
     "How fast the EXP bar fills. Skip: it jumps.",
     "Off: a move's animation is not played.",
+    "Off: the info boxes do not show the Pokemon's types.",
     "Off: no music and no sound effects.",
     "The volume of everything.",
     "The volume of the music.",
@@ -166,7 +172,7 @@ static void ss_draw(ui_screen* s, rr_screen which) {
   if (which != RR_BOTTOM) return;
   if (ui_space(UI_PHYS_BOTTOM)) rr_rect(0, 0, 320, 240, RR_RGBA(0x10, 0x10, 0x18, 255));
   if (!ui_space(UI_BOTTOM_UI)) return;
-  const float w = WIN_W, h = 16 + ROWS * ROW_H, x = 160 - w / 2, y = -48 - h - 8;
+  const float w = WIN_W, h = 16 + ROWS * ROW_H, x = 160 - w / 2, y = -48 - h - LIST_GAP;
   ui_window(x, y, w, h, WIN_NORMAL);
   text_opts right = text_defaults();
   right.origin_x = 1;
@@ -187,7 +193,7 @@ static void ss_draw(ui_screen* s, rr_screen which) {
 
 /* A tap on a row is the cursor on it and A */
 static bool ss_touch(ui_screen* s, float x, float y) {
-  const float w = WIN_W, h = 16 + ROWS * ROW_H, left = 160 - w / 2, top = -48 - h - 8, uy = ui_bottom_ui_y(y);
+  const float w = WIN_W, h = 16 + ROWS * ROW_H, left = 160 - w / 2, top = -48 - h - LIST_GAP, uy = ui_bottom_ui_y(y);
   if (x < left || x >= left + w || uy < top + 8 || uy >= top + 8 + ROWS * ROW_H) return false;
   S.cursor = (int)((uy - top - 8) / ROW_H);
   return ss_input(s, BTN_ACTION);

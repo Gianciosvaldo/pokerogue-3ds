@@ -13,9 +13,13 @@ int main(void)
     const char *name = own_text("ability:specialOrder.name"), *desc = own_text("ability:specialOrder.description");
     CHECK(name && !strcmp(name, "Special Order"));
     CHECK(desc && !strcmp(desc, "When the Pokémon enters a battle, its Sp. Atk stat is boosted by 1 stage."));   /* upstream 1.12.3.0 en/ability.json */
+    /* the Settings row of lorenzo's Type Icons switch (upstream has none, so no locale text) */
+    const char *types = own_text("settings:typeIcons");
+    CHECK(types && !strcmp(types, "Type Icons"));
+    CHECK(!own_text("settings:typeIcon") && !own_text("settings:typeIcons.name") && !own_text("settings:moveAnimations") && !own_text("settings:on"));
     /* what the locale pack holds is not ours */
     CHECK(!own_text("ability:intrepidSword.name") && !own_text("ability:waterCompaction.name") && !own_text("ability:waterCompaction.description"));
     CHECK(!own_text("ability:specialOrder") && !own_text("ability:specialOrder.name ") && !own_text("") && !own_text("move:tackle.name"));
-    printf("Own texts (Special Order name and description): %u checks passed\n", checks);
+    printf("Own texts (Special Order name and description, the Type Icons row): %u checks passed\n", checks);
     return 0;
 }

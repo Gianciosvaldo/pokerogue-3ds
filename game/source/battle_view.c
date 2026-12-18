@@ -1273,19 +1273,33 @@ static void draw_level(float lx, float ly, int level, bool red) {
   draw_numbers(red ? "images/ui/numbers_red" : "images/ui/numbers", s, lx + 9.5f, ly - 0.5f, 1);
 }
 
+/* Settings' Type Icons (bv_set_type_icons): the app gives the switch, none = shown, as upstream always shows them */
+static bool (*g_type_icons)(void);
+void bv_set_type_icons(bool (*shown)(void)) { g_type_icons = shown; }
+
+/* One type icon of the info box. Upstream 1.12.3.0 loads these atlases from text_images/<language>/battle_ui (loading-scene.ts), no longer from
+ * images/ui/pbinfo_*_type*: the art the port is packed from since 2026-12-13 (assets 2417b23) has no file at the old place, so the icons were
+ * blank on a console until this. A language without its own atlas falls back to English, as the stat panel's labels do. */
+static void draw_type_icon(const char* who, const char* variant, int type, float x, float y) {
+  char atlas[128], frame[24];
+  gm_enum_lower(GM_E_POKEMON_TYPE, type, frame, sizeof frame);
+  snprintf(atlas, sizeof atlas, "images/ui/text_images/%s/battle_ui/pbinfo_%s_type%s", i18n_language(), who, variant);
+  if (!img_frame(atlas, frame)) snprintf(atlas, sizeof atlas, "images/ui/text_images/en/battle_ui/pbinfo_%s_type%s", who, variant);
+  img_draw(atlas, frame, x, y, 0, 0);
+}
+
+/* BattleInfo.setTypes: the first icon is the "type1" atlas (wide, with the second one below it) when there are two or more types, else the plain
+ * "type" one; the second sits under it; a third (a type added in battle) has its own place, left of the player's box and right of the foe's. */
 static void draw_types(const bv_mon* m, bool player, bool mini, float bx, float by) {
-  char k[48], fr[24];
+  if (g_type_icons && !g_type_icons()) return;
   const char* who = player ? "player" : "enemy";
   float x1 = player ? -139 : -15, y1 = player ? -17 : -15.5f, y2 = player ? -1 : -2.5f;
-  if (player && mini) { x1 += 4; y1 -= 8; y2 -= 8; }   /* PlayerBattleInfo.setMini */
-  snprintf(k, sizeof k, "images/ui/pbinfo_%s_type%s", who, m->n_types > 1 ? "1" : "");
-  gm_enum_lower(GM_E_POKEMON_TYPE, m->types[0], fr, sizeof fr);
-  img_draw(k, fr, bx + x1, by + y1, 0, 0);
-  if (m->n_types > 1) {
-    snprintf(k, sizeof k, "images/ui/pbinfo_%s_type2", who);
-    gm_enum_lower(GM_E_POKEMON_TYPE, m->types[1], fr, sizeof fr);
-    img_draw(k, fr, bx + x1, by + y2, 0, 0);
-  }
+  float x3 = player ? -154 : 0, y3 = player ? -17 : -15.5f;
+  if (player && mini) { x1 += 4; y1 -= 8; y2 -= 8; x3 += 4; y3 -= 8; }   /* PlayerBattleInfo.setMini moves all three */
+  /* getTypes always has one: a Pokemon with none left (Burn Up) shows "unknown", as upstream does */
+  draw_type_icon(who, m->n_types > 1 ? "1" : "", m->n_types > 0 ? m->types[0] : -1, bx + x1, by + y1);
+  if (m->n_types > 1) draw_type_icon(who, "2", m->types[1], bx + x1, by + y2);
+  if (m->n_types > 2) draw_type_icon(who, "", m->types[2], bx + x3, by + y3);
 }
 
 /* The name and gender sign: upstream's BATTLE_INFO is emerald at 72 canvas px (12 px here), which smears at 1:1 on the 3DS. They

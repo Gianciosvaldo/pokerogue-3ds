@@ -5,6 +5,7 @@
  *   HP Bar Speed     Normal, Fast, Faster, Skip: the HP bar's tween takes its time / 2^speed, Skip none (battle-info.ts updatePokemonHp)
  *   EXP Gains Speed  the same for the EXP bar (player-battle-info.ts doUpdateExpAnimation)
  *   Move Animations  On (default) or Off: a move's animation is not played (battle-anims.ts: enableMoveAnimations)
+ *   Type Icons       On (default) or Off: the type icons on the battle info boxes (upstream always shows them: this switch is the port's own, lorenzo 2026-12-18)
  *   Master / Music / Sound Effects Volume   0 (Mute) .. 10 (steps of 10%); the music plays at master x music, the effects at master x effects. All three default to 10:
  *                    the game's own loudness (upstream's own defaults are lower: this is a handheld with its own volume slider)
  *   Enable Audio     On (default) or Off: no music and no sound effect is started, and what plays is stopped (upstream's audio.enableAudio; upstream loads no
@@ -37,6 +38,7 @@ typedef struct {
   int hp_bar_speed;   /* GSET_BAR_* */
   int exp_speed;      /* GSET_BAR_* */
   bool move_anims;
+  bool type_icons;          /* the type icons on the battle info boxes */
   bool audio;               /* Enable Audio */
   bool uninterrupted_bgm;   /* Uninterrupted Music */
   int master, music, sound;   /* 0..GSET_VOLUME_MAX */
@@ -59,6 +61,7 @@ void gset_set_sound_hook(void (*fn)(float music_gain, float sound_gain));
 /* What the game reads. */
 bool gset_ask_switch(void);            /* Battle Style is Switch */
 bool gset_move_anims(void);
+bool gset_type_icons(void);            /* Type Icons is On */
 bool gset_audio_enabled(void);         /* Enable Audio is On */
 bool gset_uninterrupted_bgm(void);     /* Uninterrupted Music is On */
 float gset_hp_ms(float ms);            /* the HP bar's tween of `ms` at the speed in force */
