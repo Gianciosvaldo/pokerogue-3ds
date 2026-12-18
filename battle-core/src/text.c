@@ -480,6 +480,7 @@ static bool move_finished(uint32_t id)
     case MOVE_ID_TERA_STARSTORM: return (pr_text_deviations & PR_DEV_TERA_MOVE_CATEGORY) != 0;
     case MOVE_ID_CONVERSION_2: return (pr_text_deviations & PR_DEV_CONVERSION_2) != 0;
     case MOVE_ID_ROLLOUT: case MOVE_ID_ICE_BALL: return (pr_text_deviations & PR_DEV_ROLLOUT) != 0;
+    case MOVE_ID_UPROAR: return (pr_text_deviations & PR_DEV_UPROAR) != 0;
     }
     return false;
 }

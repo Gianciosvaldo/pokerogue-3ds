@@ -390,6 +390,12 @@ bool pr_add_tag(pr_battle *bt, pr_engine *e, pr_pokemon *p, int type, int turn_c
 /* PR_DEV_ROLLOUT / PR_DEV_UPROAR: after a hit of Rollout, Ice Ball or Uproar, the user locks itself into the move the way Outrage's
  * AddBattlerTagAttr(FRENZY) does (see move_effects.c); nothing for any other move or with the flags cleared */
 void pr_apply_move_lock(pr_battle *bt, pr_engine *e, pr_pokemon *user, int move);
+
+/* PR_DEV_UPROAR: whether an uproar is going on: a Pokemon on the field holds Uproar's lock, or has used Uproar this turn (the lock is gone
+ * after the third use, but the uproar lasts to the end of that turn). While it is, nothing on the field falls asleep (pr_can_set_status). */
+bool pr_uproar_active(pr_battle *bt);
+/* PR_DEV_UPROAR: Uproar's onTryHit, every time it is used: every sleeping Pokemon on the field wakes up */
+void pr_uproar_wake(pr_battle *bt, pr_engine *e);
 void pr_lapse_tags(pr_battle *bt, pr_engine *e, pr_pokemon *p, int lapse_type);   /* lapseTags(type) */
 /* lapseTag(type, lapseType): whether the Pokemon had the tag (upstream's default lapse type is CUSTOM) */
 bool pr_lapse_tag(pr_battle *bt, pr_engine *e, pr_pokemon *p, int type, int lapse_type);
