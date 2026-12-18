@@ -387,6 +387,9 @@ bool pr_can_add_tag(pr_battle *bt, pr_pokemon *p, int type);
 /* pokemon.addTag(type, turnCount, sourceMove, sourceId): whether it was added (0 / -1 = none) */
 bool pr_add_tag(pr_battle *bt, pr_engine *e, pr_pokemon *p, int type, int turn_count, int source_move,
                 int64_t source_id);
+/* PR_DEV_ROLLOUT / PR_DEV_UPROAR: after a hit of Rollout, Ice Ball or Uproar, the user locks itself into the move the way Outrage's
+ * AddBattlerTagAttr(FRENZY) does (see move_effects.c); nothing for any other move or with the flags cleared */
+void pr_apply_move_lock(pr_battle *bt, pr_engine *e, pr_pokemon *user, int move);
 void pr_lapse_tags(pr_battle *bt, pr_engine *e, pr_pokemon *p, int lapse_type);   /* lapseTags(type) */
 /* lapseTag(type, lapseType): whether the Pokemon had the tag (upstream's default lapse type is CUSTOM) */
 bool pr_lapse_tag(pr_battle *bt, pr_engine *e, pr_pokemon *p, int type, int lapse_type);

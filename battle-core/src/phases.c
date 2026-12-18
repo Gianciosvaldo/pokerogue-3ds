@@ -2350,6 +2350,7 @@ static void apply_move_effects(pr_battle *bt, pr_engine *e, int ph, pr_pokemon *
         if (target->hp <= 0) on_faint_target(bt, e, ph, user, target);
     }
     trigger_move_effects(bt, e, ph, MOVE_EFFECT_TRIGGER_POST_APPLY, user, target, first_target, 1);
+    pr_apply_move_lock(bt, e, user, move);                               /* Rollout, Ice Ball (PR_DEV_ROLLOUT) */
     if (!pr_move_hits_substitute(bt, move, user, target)) apply_on_target_effects(bt, e, ph, user, target, first_target, d);
     if (PH(ph)->last_hit) {
         form_change(bt, user, PR_FCT_SpeciesFormChangePostMoveTrigger);

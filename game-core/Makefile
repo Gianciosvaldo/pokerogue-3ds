@@ -1268,6 +1268,14 @@ $(BUILD)/conversion2_host_test: tests/conversion2_host_test.c $(BUILD)/libgc.a $
 	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB) -lm -o $@
 .PHONY: conversion2-host-test
 
+all: $(BUILD)/rollout_host_test
+test: rollout-host-test
+rollout-host-test: $(BUILD)/rollout_host_test
+	$(BUILD)/rollout_host_test
+$(BUILD)/rollout_host_test: tests/rollout_host_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB) -lm -o $@
+.PHONY: rollout-host-test
+
 all: $(BUILD)/mega_abilities_host_test
 test: mega-abilities-host-test
 mega-abilities-host-test: $(BUILD)/mega_abilities_host_test
