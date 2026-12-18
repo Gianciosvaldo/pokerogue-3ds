@@ -120,7 +120,7 @@ static void rs_draw(ui_screen* s, rr_screen which) {
   ui_window(0, -48, 320, 48, WIN_NORMAL);
   const char* const HELP[ROWS] = {
     !R.a.bizarre_unlocked ? "Classic Pokemon with Nemesis rematches. More modes unlock after a Classic win."
-    : R.v.mode == RSET_MODE_BIZARRE ? "Classic rules, with JoJo trainers and the Pillar Men on top."
+    : R.v.mode == RSET_MODE_BIZARRE ? "Classic rules, with rivals from JoJo's Bizarre Adventures"
     : R.v.mode == GAME_MODES_CLASSIC ? "Classic rules with Nemesis rematches. Left and Right pick the mode."
     : R.v.mode == GAME_MODES_CHALLENGE ? "Classic with challenge modifiers, upstream's rules. No rematches."
     : R.v.mode == GAME_MODES_DAILY ? "Daily Run: set starters and 50 waves, the same for everyone on the same date."
