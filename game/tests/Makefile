@@ -845,6 +845,16 @@ $(BO_OUT): battle_options_test.c $(BO_SRC) ../source/tween.c ../gen/gm_enum_name
 battle_options_test: build/battle_options_test
 .PHONY: battle_options_test
 
+# The type icons on the battle info boxes and Settings' Type Icons (bv_set_type_icons). A plant runs it over a changed copy of the view:
+# make TI_SRC=<battle_view.c> TI_OUT=<exe> <exe> (tests/type_icons_plant.sh)
+TI_SRC ?= ../source/battle_view.c
+TI_OUT ?= build/type_icons_test
+$(TI_OUT): type_icons_test.c $(TI_SRC) ../source/tween.c ../gen/gm_enum_names.c
+	@mkdir -p $(dir $@)
+	$(CC) $(MAP_CPPFLAGS) -I../gen $(CFLAGS) -DBV_FILE='"$(TI_SRC)"' -ffunction-sections -fdata-sections type_icons_test.c ../source/tween.c ../gen/gm_enum_names.c $(BC)/gen/out/pr_data.c -Wl,--gc-sections -lm -o $@
+type_icons_test: build/type_icons_test
+.PHONY: type_icons_test
+
 # the final boss' Eternamax change on the battle screen: the white tween and the field zoom that keeps the 1.5x sprite inside the screen
 build/final_boss_form_anim_test: final_boss_form_anim_test.c ../source/battle_view.c ../source/tween.c ../gen/gm_enum_names.c
 	@mkdir -p build

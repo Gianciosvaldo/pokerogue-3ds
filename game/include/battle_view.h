@@ -304,6 +304,8 @@ void bv_set_field_view(void (*draw)(void));
 /* Settings' options (game_settings.h): the HP bar's and the EXP bar's tween lengths in ms (each function takes the length upstream would use and returns
  * the one at the chosen speed: 0 at Skip) and whether a move's animation plays (false: none does). NULL = upstream's defaults. */
 void bv_set_options(float (*hp_ms)(float), float (*exp_ms)(float), bool (*move_anims)(void));
+/* Settings' Type Icons (game_settings.h): whether the type icons are drawn on the info boxes. NULL = they are, as upstream always shows them. */
+void bv_set_type_icons(bool (*shown)(void));
 void bv_ask_command(const bv_command_opts* opts, void (*on_command)(bv_command c, void* arg), void* arg);
 
 /* Jobin's duel (lorenzo 2026-11-23: "the standard battle screen, where horn lock dig in flank and stand trick substitute the 4 moves of the pokemon"):

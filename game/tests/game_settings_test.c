@@ -58,7 +58,7 @@ static void put(const char* text) {
 }
 
 static bool same(const gset_values* a, const gset_values* b) {
-  return a->battle_style == b->battle_style && a->hp_bar_speed == b->hp_bar_speed && a->exp_speed == b->exp_speed && a->move_anims == b->move_anims && a->audio == b->audio && a->uninterrupted_bgm == b->uninterrupted_bgm &&
+  return a->battle_style == b->battle_style && a->hp_bar_speed == b->hp_bar_speed && a->exp_speed == b->exp_speed && a->move_anims == b->move_anims && a->type_icons == b->type_icons && a->audio == b->audio && a->uninterrupted_bgm == b->uninterrupted_bgm &&
          a->master == b->master && a->music == b->music && a->sound == b->sound;
 }
 
@@ -79,15 +79,15 @@ int main(void) {
   /* the defaults */
   gset_values d, v;
   gset_defaults(&d);
-  CHECK(d.battle_style == GSET_BATTLE_SWITCH && d.hp_bar_speed == GSET_BAR_NORMAL && d.exp_speed == GSET_BAR_NORMAL && d.move_anims && d.audio && !d.uninterrupted_bgm && d.master == 10 && d.music == 10 &&
+  CHECK(d.battle_style == GSET_BATTLE_SWITCH && d.hp_bar_speed == GSET_BAR_NORMAL && d.exp_speed == GSET_BAR_NORMAL && d.move_anims && d.type_icons && d.audio && !d.uninterrupted_bgm && d.master == 10 && d.music == 10 &&
             d.sound == 10,
-        "the defaults: Switch, Normal, Normal, animations on, audio on, music not locked, full volume");
+        "the defaults: Switch, Normal, Normal, animations on, type icons on, audio on, music not locked, full volume");
   CHECK(same(gset_get(), &d), "and in force before anything is set");
-  CHECK(gset_ask_switch() && gset_move_anims() && gset_hp_ms(1000) == 1000 && gset_exp_ms(1000) == 1000 && near(gset_music_gain(), 1.0f) && near(gset_sound_gain(), 1.0f),
+  CHECK(gset_ask_switch() && gset_move_anims() && gset_type_icons() && gset_hp_ms(1000) == 1000 && gset_exp_ms(1000) == 1000 && near(gset_music_gain(), 1.0f) && near(gset_sound_gain(), 1.0f),
         "which the game reads: ask to switch, animations, bars as they are, full gain");
 
   /* the file's text */
-  CHECK(gset_save(&d) && !strncmp(g_file, "battle_style=0\nhp_bar_speed=0\nexp_speed=0\nmove_anims=1\naudio=1\nuninterrupted_bgm=0\nmaster=10\nmusic=10\nsound=10\n", g_len) && g_len == strlen("battle_style=0\nhp_bar_speed=0\nexp_speed=0\nmove_anims=1\naudio=1\nuninterrupted_bgm=0\nmaster=10\nmusic=10\nsound=10\n"),
+  CHECK(gset_save(&d) && !strncmp(g_file, "battle_style=0\nhp_bar_speed=0\nexp_speed=0\nmove_anims=1\ntype_icons=1\naudio=1\nuninterrupted_bgm=0\nmaster=10\nmusic=10\nsound=10\n", g_len) && g_len == strlen("battle_style=0\nhp_bar_speed=0\nexp_speed=0\nmove_anims=1\ntype_icons=1\naudio=1\nuninterrupted_bgm=0\nmaster=10\nmusic=10\nsound=10\n"),
         "the file is lines of key=value");
 
   /* every combination written is read as it was */
@@ -102,15 +102,16 @@ int main(void) {
             for (int mu = 0; mu < 3; mu++)
               for (int s = 0; s < 3; s++)
                 for (int au = 0; au < 2; au++)
-                  for (int un = 0; un < 2; un++) {
-                const gset_values w = {.battle_style = b, .hp_bar_speed = h, .exp_speed = e, .move_anims = m == 1, .audio = au == 1, .uninterrupted_bgm = un == 1,
+                  for (int un = 0; un < 2; un++)
+                    for (int ty = 0; ty < 2; ty++) {
+                const gset_values w = {.battle_style = b, .hp_bar_speed = h, .exp_speed = e, .move_anims = m == 1, .type_icons = ty == 1, .audio = au == 1, .uninterrupted_bgm = un == 1,
                                        .master = VOL[a], .music = VOL[mu], .sound = VOL[s]};
                 gset_values r;
                 g_exists = false;
                 combos++;
                 all_ok &= gset_save(&w) && gset_load(&r) && same(&r, &w);
               }
-  CHECK(all_ok && combos == 6912, "%d combinations survive a save and a load", combos);
+  CHECK(all_ok && combos == 13824, "%d combinations survive a save and a load", combos);
   for (int vol = 0; vol <= 10; vol++) {
     gset_values w = d;
     w.master = vol;
@@ -138,6 +139,17 @@ int main(void) {
   CHECK(gset_load(&v) && v.master == 3 && v.music == 10 && v.sound == 10 && v.battle_style == 0 && v.move_anims, "a file with one key: that key, the defaults for the rest");
   put("battle_style=1\nhp_bar_speed=3\nexp_speed=2\nmove_anims=0\nmaster=0\nmusic=7\nsound=9");   /* no final newline */
   CHECK(gset_load(&v) && v.battle_style == 1 && v.hp_bar_speed == 3 && v.exp_speed == 2 && !v.move_anims && v.master == 0 && v.music == 7 && v.sound == 9, "a last line with no newline is read");
+  /* the type icons switch (lorenzo 2026-12-18): a file from before it has no key and shows them; 0 hides, 1 shows, anything else is the default */
+  put("master=3\n");
+  CHECK(gset_load(&v) && v.type_icons, "a file with no type_icons key (an older one): the icons are shown");
+  put("type_icons=0\n");
+  CHECK(gset_load(&v) && !v.type_icons && v.master == 10 && v.move_anims, "type_icons=0: hidden, nothing else changes");
+  put("type_icons=0\ntype_icons=1\n");
+  CHECK(gset_load(&v) && v.type_icons, "a key twice: the last one");
+  put("type_icons=2\n");
+  CHECK(gset_load(&v) && v.type_icons, "type_icons=2 is out of range: the default (shown)");
+  put("type_icons=\ntype_icons=-1\ntype_icons=x\ntype_icons=0x0\n");
+  CHECK(gset_load(&v) && v.type_icons, "an empty, a negative and a text value are not a 0: the default");
   put("battle_style=2\nhp_bar_speed=4\nexp_speed=9\nmove_anims=2\nmaster=11\nmusic=-1\nsound=99999\n");
   CHECK(gset_load(&v) && same(&v, &d), "every value out of its range is the default");
   put("battle_style=2\nhp_bar_speed=4\nexp_speed=4\nmove_anims=2\nmaster=11\nmusic=11\nsound=11\n");
@@ -297,6 +309,12 @@ int main(void) {
   v.move_anims = true;
   gset_set(&v);
   CHECK(gset_ask_switch() && gset_move_anims(), "Switch: the question; animations on");
+  v.type_icons = false;
+  gset_set(&v);
+  CHECK(!gset_type_icons() && gset_move_anims() && gset_ask_switch(), "Type Icons off: the getter says so and nothing else moves");
+  v.type_icons = true;
+  gset_set(&v);
+  CHECK(gset_type_icons(), "Type Icons on again");
 
   printf("game_settings_test: %d checks, %d failed\n", checks, failed);
   return failed ? 1 : 0;

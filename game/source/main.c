@@ -134,6 +134,7 @@ int main(void) {
     gset_set_sound_hook(on_gain);
     gset_set(&gv);
     bv_set_options(gset_hp_ms, gset_exp_ms, gset_move_anims);
+    bv_set_type_icons(gset_type_icons);
   }
   srand((unsigned)osGetTime());
   ui_init();

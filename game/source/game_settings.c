@@ -33,6 +33,7 @@ void gset_defaults(gset_values* v) {
   v->hp_bar_speed = GSET_BAR_NORMAL;
   v->exp_speed = GSET_BAR_NORMAL;
   v->move_anims = true;
+  v->type_icons = true;
   v->audio = true;
   v->uninterrupted_bgm = false;
   v->master = v->music = v->sound = GSET_VOLUME_MAX;
@@ -62,6 +63,7 @@ static void set_key(gset_values* v, const char* key, size_t kn, int val) {
   else if (IS("hp_bar_speed") && val >= GSET_BAR_NORMAL && val <= GSET_BAR_SKIP) v->hp_bar_speed = val;
   else if (IS("exp_speed") && val >= GSET_BAR_NORMAL && val <= GSET_BAR_SKIP) v->exp_speed = val;
   else if (IS("move_anims") && (val == 0 || val == 1)) v->move_anims = val == 1;
+  else if (IS("type_icons") && (val == 0 || val == 1)) v->type_icons = val == 1;
   else if (IS("audio") && (val == 0 || val == 1)) v->audio = val == 1;
   else if (IS("uninterrupted_bgm") && (val == 0 || val == 1)) v->uninterrupted_bgm = val == 1;
   else if (IS("master") && val >= 0 && val <= GSET_VOLUME_MAX) v->master = val;
@@ -94,8 +96,8 @@ bool gset_load(gset_values* v) {
 bool gset_save(const gset_values* v) {
   if (!v || !in_range(v)) return false;
   char buf[256];
-  const int n = snprintf(buf, sizeof buf, "battle_style=%d\nhp_bar_speed=%d\nexp_speed=%d\nmove_anims=%d\naudio=%d\nuninterrupted_bgm=%d\nmaster=%d\nmusic=%d\nsound=%d\n", v->battle_style,
-                         v->hp_bar_speed, v->exp_speed, v->move_anims ? 1 : 0, v->audio ? 1 : 0, v->uninterrupted_bgm ? 1 : 0, v->master, v->music, v->sound);
+  const int n = snprintf(buf, sizeof buf, "battle_style=%d\nhp_bar_speed=%d\nexp_speed=%d\nmove_anims=%d\ntype_icons=%d\naudio=%d\nuninterrupted_bgm=%d\nmaster=%d\nmusic=%d\nsound=%d\n", v->battle_style,
+                         v->hp_bar_speed, v->exp_speed, v->move_anims ? 1 : 0, v->type_icons ? 1 : 0, v->audio ? 1 : 0, v->uninterrupted_bgm ? 1 : 0, v->master, v->music, v->sound);
   if (n <= 0 || n >= (int)sizeof buf) return false;
   return do_write(buf, (size_t)n) == SAVE_OK;
 }
@@ -127,6 +129,7 @@ void gset_set(const gset_values* v) {
 
 bool gset_ask_switch(void) { return gset_get()->battle_style == GSET_BATTLE_SWITCH; }
 bool gset_move_anims(void) { return gset_get()->move_anims; }
+bool gset_type_icons(void) { return gset_get()->type_icons; }
 bool gset_audio_enabled(void) { return gset_get()->audio; }
 bool gset_uninterrupted_bgm(void) { return gset_get()->uninterrupted_bgm; }
 

@@ -9,6 +9,7 @@
 
 /* "ns:a.b.c" -> the compiled-in string, or NULL (the locale pack answers) */
 static inline const char* own_text(const char* key) {
+  if (!strcmp(key, "settings:typeIcons")) return "Type Icons"; /* the Settings row lorenzo asked for 2026-12-18: upstream always shows the icons, so it has no text */
   if (!strcmp(key, "ability:specialOrder.name")) return "Special Order";
   if (!strcmp(key, "ability:specialOrder.description")) return "When the Pokémon enters a battle, its Sp. Atk stat is boosted by 1 stage.";
   return NULL;
