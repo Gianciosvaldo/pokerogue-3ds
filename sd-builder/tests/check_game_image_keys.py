@@ -28,6 +28,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.request
 
 SOURCE_DIRS = ["game/source", "game/menus", "game/include"]
@@ -153,13 +154,15 @@ def fetch_tree(root):
     if os.environ.get("GITHUB_TOKEN"):
         req.add_header("Authorization", "Bearer " + os.environ["GITHUB_TOKEN"])
     last = None
-    for _ in range(4):
+    for attempt in range(4):
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
                 data = json.load(r)
             break
-        except Exception as e:  # network: try again
+        except Exception as e:  # network or rate limit: wait and try again
             last = e
+            if attempt < 3:
+                time.sleep(2 * 2**attempt)
     else:
         raise SystemExit(f"FAIL could not read the pack's file list from GitHub: {last}")
     if data.get("truncated"):

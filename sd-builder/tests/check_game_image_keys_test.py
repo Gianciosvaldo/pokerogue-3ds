@@ -272,11 +272,17 @@ class Fetch(unittest.TestCase):
         self.assertIn("pins.json says 2", str(e.exception))
 
     def test_network_errors_are_tried_again_then_fail(self):
-        with mock.patch.object(mod.urllib.request, "urlopen", side_effect=OSError("down")) as m:
+        with mock.patch.object(mod.urllib.request, "urlopen", side_effect=OSError("down")) as m, mock.patch.object(mod.time, "sleep") as sl:
             with self.assertRaises(SystemExit) as e:
                 mod.fetch_tree(self.c.root)
         self.assertEqual(m.call_count, 4)
+        self.assertEqual([c[0][0] for c in sl.call_args_list], [2, 4, 8])   # it waits between tries, not after the last
         self.assertIn("could not read", str(e.exception))
+
+    def test_a_second_try_can_succeed(self):
+        tree = [{"path": "images/a.png", "type": "blob"}, {"path": "images/b.png", "type": "blob"}]
+        with mock.patch.object(mod.urllib.request, "urlopen", side_effect=[OSError("busy"), self.reply(tree)]), mock.patch.object(mod.time, "sleep"):
+            self.assertEqual(mod.fetch_tree(self.c.root), ["images/a.png", "images/b.png"])
 
     def test_a_token_is_sent_when_there_is_one(self):
         tree = [{"path": "images/a.png", "type": "blob"}, {"path": "images/b.png", "type": "blob"}]
