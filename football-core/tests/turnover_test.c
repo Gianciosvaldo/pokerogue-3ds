@@ -16,6 +16,7 @@ static int own_spot(unsigned side,float x){int s=(int)roundf(side==FB_HOME?x-10:
 static void play(uint32_t seed,bool human)
 {
     assert(football_live_begin(&m,&roster,seed,1));m.autoplay=human?0:1;
+    for(unsigned side_=0;side_<2;++side_)for(unsigned n_=0;n_<22;++n_)m.ability[side_][n_]=0; /* no summoners: these tests are about something else, weather has its own */
     bool turned=false;unsigned taker=0,thrower=0,snaps=0;uint16_t score_taker=0;float catch_x=0;unsigned guard=0;
     while(m.phase!=FB_LIVE_END){
         assert(++guard<600000);
@@ -75,6 +76,7 @@ static void play(uint32_t seed,bool human)
 static void dead_ball_cases(void)
 {
     assert(football_live_begin(&m,&roster,5,1));m.autoplay=1;m.phase=FB_LIVE_CALL;
+    for(unsigned side_=0;side_<2;++side_)for(unsigned n_=0;n_<22;++n_)m.ability[side_][n_]=0; /* no summoners: these tests are about something else, weather has its own */
     assert(football_live_defend(&m,FB_DEF_MAN));
     unsigned guard=0;while(m.phase!=FB_LIVE_PLAY){assert(++guard<400);football_live_tick(&m,17,(FootballLiveInput){.receiver=-1});}
     /* The ball comes down on top of an AWAY defender in his own end zone, with no receiver near. */

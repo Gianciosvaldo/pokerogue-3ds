@@ -1,4 +1,5 @@
 #include "football_career.h"
+#include "football_weather.h"
 #include <stdlib.h>
 #include <string.h>
 typedef struct { unsigned char *p;size_t n,cap;bool read,ok;unsigned version; } Stream;
@@ -76,6 +77,12 @@ static void state(Stream *s,FootballCareer *c)
         for(unsigned i=0;i<22;++i){N(m->away_species[i],UINT16_MAX);N(m->away_form[i],255);
             if(s->read){bool found=false;for(unsigned j=0;j<PR_FORM_COUNT;++j)if(pr_forms[j].species==m->away_species[i] && pr_forms[j].form_index==m->away_form[i])found=true;if(!found)s->ok=false;}
         }
+        if(s->version>=5){
+            /* The field (version 5): what is in force and who has used their ability; an older save has none. */
+            FootballField *f=&m->field;N(f->weather,FB_WEATHER_COUNT-1);N(f->terrain,FB_TERRAIN_COUNT-1);N(f->locked,1);N(f->half,2);N(f->weather_side,1);N(f->terrain_side,1);
+            N(f->used[0],0x3fffffu);N(f->used[1],0x3fffffu);
+            if((f->locked && !f->weather) || ((f->weather || f->terrain)!=(f->half!=0)))s->ok=false;
+        }
         r->td_points=6;m->phase=FB_LIVE_CALL;m->pending_receiver=-1;c->seen_snaps=m->snaps;
         if(s->read){
             /* Setting up the formation draws from the match RNG (run lane, CPU scheme); a resumed match must continue from the saved stream. */
@@ -94,14 +101,14 @@ bool football_career_save_ready(const FootballCareer *c)
 size_t football_career_save(FootballCareer *c,void *buffer,size_t capacity)
 {
     if(!football_career_save_ready(c) || !buffer || capacity<4096 || capacity>FB_CAREER_SAVE_MAX)return 0;
-    Stream s={buffer,20,capacity,false,true,4};state(&s,c);if(!s.ok)return 0;
-    Stream header={buffer,8,20,false,true,4};number(&header,4,4);number(&header,(uint32_t)s.n,FB_CAREER_SAVE_MAX);number(&header,crc((unsigned char *)buffer+20,s.n-20),UINT32_MAX);memcpy(buffer,"PRFBLIVE",8);c->scratch->sys=c->profile;return s.n;
+    Stream s={buffer,20,capacity,false,true,5};state(&s,c);if(!s.ok)return 0;
+    Stream header={buffer,8,20,false,true,5};number(&header,5,5);number(&header,(uint32_t)s.n,FB_CAREER_SAVE_MAX);number(&header,crc((unsigned char *)buffer+20,s.n-20),UINT32_MAX);memcpy(buffer,"PRFBLIVE",8);c->scratch->sys=c->profile;return s.n;
 }
 bool football_career_load(FootballCareer *c,gc_run *scratch,gc_system *profile,const void *buffer,size_t length)
 {
     if(!c || !scratch || !profile || !buffer || length<20 || length>FB_CAREER_SAVE_MAX || memcmp(buffer,"PRFBLIVE",8))return false;
-    Stream s={(unsigned char *)buffer,8,length,true,true,0};unsigned version=number(&s,0,4),size=number(&s,0,FB_CAREER_SAVE_MAX),sum=number(&s,0,UINT32_MAX);
-    if(!s.ok || version<1 || version>4 || size!=length || sum!=crc((const unsigned char *)buffer+20,length-20))return false;
+    Stream s={(unsigned char *)buffer,8,length,true,true,0};unsigned version=number(&s,0,5),size=number(&s,0,FB_CAREER_SAVE_MAX),sum=number(&s,0,UINT32_MAX);
+    if(!s.ok || version<1 || version>5 || size!=length || sum!=crc((const unsigned char *)buffer+20,length-20))return false;
     FootballCareer *copy=calloc(1,sizeof *copy);if(!copy)return false;
     s.version=version;bool valid=football_career_new(copy,scratch,NULL,1);state(&s,copy);
     valid=valid && s.ok && s.n==length && copy->round>0 && copy->seed && football_career_save_ready(copy) && copy->wins<=copy->round;
@@ -114,6 +121,15 @@ bool football_career_load(FootballCareer *c,gc_run *scratch,gc_system *profile,c
         if(copy->roster.mega_item[i]){gc_football_new(scratch,NULL,"check-mega",1);scratch->party[0]=copy->roster.mon[i];scratch->n_party=1;if(!gc_football_mega_form(scratch,0,copy->roster.mega_item[i]))valid=false;}
     }
     if(valid && copy->mega>=0 && !copy->roster.mega_item[copy->mega])valid=false;
+    if(valid && copy->phase==FB_CAREER_MATCH){
+        /* Each member's ability is worked out again from the roster, the opponent's forms and the round's seed (the same seed football_career_start gave the match). */
+        football_weather_prepare(&copy->live,&copy->roster,copy->seed+copy->round*104729u);
+        if(copy->mega>=0){
+            gc_football_new(scratch,NULL,"match-mega",1);scratch->party[0]=copy->roster.mon[copy->mega];scratch->n_party=1;
+            const pr_form *mega_form=gc_football_mega_form(scratch,0,copy->roster.mega_item[copy->mega]);
+            if(!mega_form)valid=false;else football_weather_set_form(&copy->live,FB_HOME,(unsigned)copy->mega,mega_form->type1,mega_form->type2,mega_form->ability1);
+        }
+    }
     for(unsigned offer=2;valid && offer<2+FB_SHOP_STONES;++offer){
         const int target=football_career_stone_target(copy,offer);
         if(target<0)continue;

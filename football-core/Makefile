@@ -194,7 +194,7 @@ live-screen-test: core-libs
 	$(BUILD)/live_screen_test
 test: live-screen-test
 
-LIVE_SRCS = src/football_live.c src/football_live_ai.c src/football_live_defense.c src/football_live_physics.c src/football_live_special.c src/football_live_film.c
+LIVE_SRCS = src/football_live.c src/football_live_ai.c src/football_live_defense.c src/football_live_physics.c src/football_live_special.c src/football_weather.c src/football_live_film.c
 
 .PHONY: live-systems-test
 live-systems-test: core-libs
@@ -436,9 +436,37 @@ vitamin-test: core-libs
 	$(BUILD)/vitamin_test
 test: vitamin-test
 
+.PHONY: weather-test
+weather-test: core-libs
+	mkdir -p $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/weather_test.c src/football_roster.c $(LIVE_SRCS) src/football_stats.c src/football_rules.c src/football_playbook.c $(CORE_LIBS) -lm -o $(BUILD)/weather_test
+	$(BUILD)/weather_test
+test: weather-test
+
+.PHONY: weather-save-test
+weather-save-test: core-libs
+	mkdir -p $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/weather_save_test.c src/football_career.c src/football_career_save.c src/football_roster.c $(LIVE_SRCS) src/football_stats.c src/football_rules.c src/football_playbook.c $(CORE_LIBS) -lm -o $(BUILD)/weather_save_test
+	$(BUILD)/weather_save_test
+test: weather-save-test
+
 .PHONY: film-test
 film-test: core-libs
 	mkdir -p $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/film_test.c src/football_roster.c $(LIVE_SRCS) src/football_stats.c src/football_rules.c src/football_playbook.c $(CORE_LIBS) -lm -o $(BUILD)/film_test
 	$(BUILD)/film_test
 test: film-test
+
+.PHONY: weather-effects-test
+weather-effects-test: core-libs
+	mkdir -p $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/weather_effects_test.c src/football_roster.c $(LIVE_SRCS) src/football_stats.c src/football_rules.c src/football_playbook.c $(CORE_LIBS) -lm -o $(BUILD)/weather_effects_test
+	$(BUILD)/weather_effects_test
+test: weather-effects-test
+
+# Not part of `make test`: plays whole games with one condition forced and prints what it does to the match (see tests/weather_tune.c).
+.PHONY: weather-tune
+weather-tune: core-libs
+	mkdir -p $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/weather_tune.c src/football_roster.c $(LIVE_SRCS) src/football_stats.c src/football_rules.c src/football_playbook.c $(CORE_LIBS) -lm -o $(BUILD)/weather_tune
+	$(BUILD)/weather_tune $(GAMES)

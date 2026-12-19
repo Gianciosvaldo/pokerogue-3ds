@@ -1,5 +1,6 @@
 #include "football_live.h"
 #include "football_live_systems.h"
+#include "football_weather.h"
 #include <math.h>
 #include <string.h>
 static float limit(float v,float a,float b){return v<a?a:v>b?b:v;}
@@ -15,6 +16,7 @@ static void arrange(FootballLive *m)
     static const float oy[11]={26.67f,28,4,49,13,39,21,24,26.67f,29,32};
     static const float dx[11]={2,2,2,2,7,7,7,2,2,15,15};
     static const float dy[11]={20,24,29,33,15,26.67f,38,5,48,18,36};
+    football_weather_expire(m);
     m->credit_count=0;m->credited=FB_NO_ACTOR;m->return_yards=0;m->turnover=false;
     m->snap_offense=m->rules.offense;m->event=FB_EVENT_NONE;m->snap_score[0]=m->rules.score[0];m->snap_score[1]=m->rules.score[1];
     float dir=direction(m);m->los=m->rules.offense==FB_HOME?10+m->rules.ball:110-m->rules.ball;
@@ -28,6 +30,7 @@ static void arrange(FootballLive *m)
         *a=(FootballLiveActor){.attributes=m->units[m->rules.offense][os],.x=m->los+dir*depth,.y=oy[i],.roster=(uint8_t)os,.block_peer=255,.facing=(int8_t)dir,.home=off==0};
         *b=(FootballLiveActor){.attributes=m->units[1-m->rules.offense][ds],.x=m->los+dir*dx[i],.y=dy[i],.roster=(uint8_t)ds,.block_peer=255,.facing=(int8_t)-dir,.home=def==0};
     }
+    football_weather_apply(m);          /* the field's changes first, then Film Study's on the defense */
     football_live_film_apply(m,def);
     m->hand_to=FB_NO_ACTOR;m->align=FB_ALIGN_SPREAD;m->flip=0;
     int run_side=random32(m)&1?1:-1;
@@ -122,20 +125,21 @@ bool football_live_begin(FootballLive *m,const FootballRoster *r,uint32_t seed,u
         const double mean=sum/(22.0*sizeof(FootballAttributes)),factor=mean>0?FB_LEADER_ATTRIBUTE_BASE*(1+(round-1)*.0625)/mean:1;
         for(unsigned i=0;i<22;++i){uint8_t *a=(uint8_t *)&m->units[FB_AWAY][i];for(unsigned k=0;k<sizeof(FootballAttributes);++k)a[k]=(uint8_t)limit((float)(a[k]*factor),1,99);}
     }
+    football_weather_prepare(m,r,seed);
     m->pending_receiver=-1;m->phase=FB_LIVE_CALL;m->play=FB_PASS_SLANTS;arrange(m);return true;
 }
 /* The human snaps the ball, so the human may change his mind until he does. */
 static void remember_call(FootballLive *m)
 {
     m->undo_valid=!football_live_cpu(m,(FootballSide)m->rules.offense);
-    m->undo_rules=m->rules;m->undo_rng=m->rng;m->undo_play=(uint8_t)m->play;m->undo_defense=(uint8_t)m->defense;
+    m->undo_field=m->field;m->undo_rules=m->rules;m->undo_rng=m->rng;m->undo_play=(uint8_t)m->play;m->undo_defense=(uint8_t)m->defense;
     m->undo_film=m->film;
 }
 bool football_live_can_undo(const FootballLive *m){return m && m->phase==FB_LIVE_SET && m->undo_valid && !football_live_cpu(m,(FootballSide)m->rules.offense);}
 bool football_live_undo(FootballLive *m)
 {
     if(!football_live_can_undo(m))return false;
-    m->rules=m->undo_rules;m->play=(FootballPlayId)m->undo_play;m->defense=(FootballDefenseId)m->undo_defense;
+    m->field=m->undo_field;m->rules=m->undo_rules;m->play=(FootballPlayId)m->undo_play;m->defense=(FootballDefenseId)m->undo_defense;
     m->special=FB_SPECIAL_NONE;m->phase=FB_LIVE_CALL;
     m->film=m->undo_film;m->film_stacks=0; /* the call is taken back: so is what it told the defense */
     arrange(m); /* the picture the playcall shows, as before the call; its random draws do not count */
@@ -145,7 +149,7 @@ bool football_live_undo(FootballLive *m)
 bool football_live_call(FootballLive *m,FootballPlayId play)
 {
     if(!m || m->phase!=FB_LIVE_CALL || m->conversion==1 || !football_playbook_get(play))return false;
-    remember_call(m);
+    remember_call(m);football_weather_commit(m);
     if(football_live_cpu(m,(FootballSide)(1-m->rules.offense))){
         /* Scheme depends on situation/seed, never the selected offensive play. */
         m->defense=football_live_ai_defense(m);
@@ -157,7 +161,7 @@ bool football_live_call(FootballLive *m,FootballPlayId play)
 bool football_live_special(FootballLive *m,FootballSpecial kind)
 {
     if(!football_live_special_allowed(m,kind))return false;
-    remember_call(m);
+    remember_call(m);football_weather_commit(m);
     /* The extra point is kicked from the 15, where the formation and the kick distance are those of a field goal. */
     if(kind==FB_SPECIAL_EXTRA_POINT){m->rules.ball=85;m->rules.first_down_at=100;}
     football_live_film_reset(m); /* a kick ends the drive */
@@ -288,7 +292,7 @@ static void finish(FootballLive *m,FootballResultKind kind,float x)
 void football_live_move(FootballLiveActor *a,float tx,float ty,bool sprint)
 {
     float length=sqrtf(tx*tx+ty*ty);if(length>1){tx/=length;ty/=length;}
-    float speed=(4.3f+a->attributes.spd*.045f)*(sprint?1.08f:1);
+    float speed=(4.3f+a->attributes.spd*.045f)*(sprint?1.08f:1)*football_weather_zap_scale(a->zap);
     if(a->stun>0){a->stun-=FB_LIVE_STEP;tx=ty=0;}
     float accel=(10+a->attributes.agi*.1f)*FB_LIVE_STEP;
     a->vx+=limit(tx*speed-a->vx,-accel,accel);a->vy+=limit(ty*speed-a->vy,-accel,accel);
@@ -304,6 +308,7 @@ static void throw_ball(FootballLive *m,unsigned receiver)
     float range=distance(qb->x,qb->y,target->x,target->y),arm=12+qb->attributes.thp*.36f;
     float duration=limit(range/(18+qb->attributes.thp*.1f),.25f,2.4f);
     float error=(1-qb->attributes.tha/110.0f)*(.4f+range*.04f)+fmaxf(0,range-arm)*.4f;
+    error=football_weather_pass_error(m,qb,range,error);
     float jitter=((int)(random32(m)%2001)-1000)/1000.0f;
     m->from_x=qb->x;m->from_y=qb->y;
     m->to_x=limit(target->x+target->vx*duration+jitter*error,0,120);
@@ -356,7 +361,7 @@ static void ball_step(FootballLive *m)
             /* The credit is made with the dead ball, as for every play, so a run-back that ends in a fumble is still his interception. */
             if(!begin_turnover(m,defender)){football_live_credit(m,defender,FB_CREDIT_INTERCEPTION);finish(m,FB_RESULT_INTERCEPTION,m->ball_x);}return;}
     }
-    if(receiver==22 || (defender<22 && random32(m)%100<12u+m->actors[defender].attributes.cth/8u) || random32(m)%100>55u+m->actors[receiver].attributes.cth/3){
+    if(receiver==22 || (defender<22 && random32(m)%100<12u+m->actors[defender].attributes.cth/8u+football_weather_contested_drop(m,&m->actors[receiver])) || random32(m)%100>55u+m->actors[receiver].attributes.cth/3){
         /* The ball drops: the receiver it was for (the closest one, or the target when nobody was near), and the defender who was there. */
         football_live_fx(m,FB_FX_INCOMPLETE,receiver<22?receiver:m->target,defender,direction(m)>0?1:-1);
         finish(m,FB_RESULT_INCOMPLETE,m->los);return;}
@@ -395,7 +400,7 @@ static void step(FootballLive *m,FootballLiveInput input)
     if(m->phase==FB_LIVE_SET){
         if((input.pressed&FB_LIVE_UNDO) && football_live_undo(m))return;
         if((!cpu && (input.pressed&FB_LIVE_ACTION)) || (cpu && m->elapsed>=1.2f)){
-            m->phase=FB_LIVE_PLAY;m->elapsed=0;m->undo_valid=false;
+            m->phase=FB_LIVE_PLAY;m->elapsed=0;m->undo_valid=false;football_weather_snap(m);
             if(!m->special && p->type==FB_PLAY_RUN)m->hand_to=(uint8_t)(off+football_playbook_runner(p)); /* the ball is the QB's until the handoff */
         }
         return;
@@ -465,6 +470,7 @@ static void step(FootballLive *m,FootballLiveInput input)
     football_live_update_facing(m);
     if(!m->thrown && m->carrier==off && (carrier->x-m->los)*dir>0)m->thrown=true; /* QB scramble past LOS */
     ball_step(m);if(m->phase!=FB_LIVE_PLAY)return;
+    football_weather_step(m);
     carrier=&m->actors[m->carrier];
     if(!m->flying){
         if(carrier->x<=0 || carrier->x>=120 || carrier->y<=0 || carrier->y>=53.333f || (carrier->x>=110 && dir>0) || (carrier->x<=10 && dir<0)){
@@ -478,7 +484,7 @@ static void step(FootballLive *m,FootballLiveInput input)
             if(a->contact>0 || distance(a->x,a->y,carrier->x,carrier->y)>(dive?2.6f:1.7f))continue;
             a->contact=.35f;float chance=limit(53+(a->attributes.tak-carrier->attributes.agi)*.35f+(dive?15:0)-(m->juke>0?35:0),15,95);
             if(random32(m)%100<chance){
-                if(random32(m)%1000<8){
+                if(random32(m)%1000<football_weather_fumble(m,carrier)){
                     /* Recovery belongs to the nearest actor at the actual loose-ball spot. */
                     unsigned recover=m->carrier;float nearest=2.5f;
                     for(unsigned j=0;j<22;++j)if(j!=m->carrier){float dist=distance(carrier->x,carrier->y,m->actors[j].x,m->actors[j].y);if(dist<nearest){nearest=dist;recover=j;}}

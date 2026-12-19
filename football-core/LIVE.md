@@ -305,6 +305,58 @@ run (the sweep's back, the wing) has no line. They are gone from the first frame
 Dots off the screen are skipped; in the test field no play adds more than 131 rectangles to a frame (a plain frame is 163), and only while the play is set. `football_live_mesh_point_for` lets the screen ask for the handoff point
 before the snap, when `hand_to` is still empty. `tests/route_line_test.c` (every play, 40 spread seeds, both sides) and `tests/live_art_test.c` cover them.
 
+## Weather and terrain (lorenzo's design 2026-12-19)
+
+`football_weather.c` (types in `football_field.h`) holds when a condition is in force and what it does to the players; every screen for it comes in a later part.
+Nothing is in force at kickoff, there is no stadium weather, and a match with nothing in force plays exactly as it did before. A Pokemon whose ability can set one (`football_field_ability`:
+Drizzle rain, Drought and Orichalcum Pulse sun, Sand Stream and Sand Spit sandstorm, the Surges, Hadron Engine and Seed Sower a terrain, Desolate Land, Primordial Sea and Delta
+Stream a *locked* weather, Cloud Nine and Air Lock clear the weather) may do it **once a game**, at the playcall: `football_weather_options` lists what a team can do,
+`football_weather_choose` records one pick (a team makes one a play, a weather or a terrain), and `football_live_call` / `football_live_special` resolve it
+(`football_weather_commit`) before the line-up is set. The condition lasts **the half it was set in** (`football_weather_half`: overtime is the second half;
+`football_weather_expire` runs whenever a play lines up). Either team can override the other's, a weather and a terrain never conflict, and what is already in force cannot be set again.
+If both teams pick a weather (or both a terrain) in the same play the **slowest summoner** (lowest `spd` attribute) stays, a tie is a coin from the match's random
+stream, and a locked weather beats an unlocked one; every Pokemon that picked has used its turn. A locked weather (Desolate Land and the others) cannot be overridden or
+cleared until the half ends. `field.note[]` lists what happened for the message before the snap (the overridden one first, the one that stays last).
+
+The abilities are per match (`FootballLive.ability[side][member]`, not saved, worked out again on load): the home team's from the roster form and its ability slot (a mega holder's
+from the mega form), the opponent's one of its form's distinct abilities picked by a hash of the round's seed, never the match's random stream. The CPU (`cpu_pick`) sets a weather when none is in
+force or the other team set it, then a terrain on the same rule, never clears one and never reads the human's pick. A call taken back (`football_live_undo`) takes the pick, the used
+marks and the CPU's choice back with it (`undo_field`). The field is in the checkpoint from save version 5 (`weather`, `terrain`, `locked`, `half`, who set each, and the used
+masks; an older save loads with an empty field).
+
+The conditions: Harsh sunlight, Rain, Sandstorm, Snow (Snow Warning; no Hail) and Strong winds, and the terrains Electric, Grassy, Misty and Psychic. Forecast does nothing.
+
+### What they do
+
+Every number is in `FootballWeatherTuning` (`football_weather.h`, defaults in `football_weather.c`). **His** are lorenzo's; **mine** he left to me ("plausible numbers that don't make the
+game broken") and were set by `make -C football-core weather-tune GAMES=300` (`tests/weather_tune.c`): whole AI-vs-AI games on mirrored attributes, one condition forced, against the
+same seeds in clear weather. A percent is of the attribute (like Film Study's) and points are added after it, capped 1..99 (`football_weather_attributes`, applied to the 22 on the
+field in `arrange`, before Film Study's read). A terrain only touches **grounded** Pokemon: not Flying types, not Levitate.
+
+| Condition | Effect |
+|---|---|
+| Harsh sunlight | Water types (not part Fire, not with Chlorophyll, Solar Power, Leaf Guard, Flower Gift, Protosynthesis, Heatproof, Thick Fat, Flash Fire or Well-Baked Body: **mine**, "their ability overrides this") lose 5 points on every attribute (**his**). Throws of 20 yards or more get 0.20 yards of extra error per yard thrown, none for a Fire-type QB (**mine**, the 12% he asked for in "10-15%": the deep completion rate falls from 56% to 49%). Chlorophyll +20% spd. Dry Skin -15% tak and sta |
+| Rain | Fire types (not part Water) lose 5 points on every attribute. A tackle makes the carrier fumble 30 in 1000 times instead of 8 (**mine**: about 1 a game instead of 0.3), a contested catch is dropped 6 points more often (**mine**, about 2 points of completions), a field goal counts 5 yards longer and its range is 5 yards shorter (**mine**; short kicks keep their odds). Water types are unaffected by these three. Lightning on 7% of the plays (**his**): it strikes the ball carrier in the first one to one and a half seconds, waits for a catch if the ball is in the air, and halves his speed, or 1.3x if he is an Electric type or has Lightning Rod or Volt Absorb. Swift Swim +20% spd, Rain Dish and Dry Skin +15% tak and sta. **No Water speed boost** (his decision) |
+| Sandstorm | Everybody but Ground, Rock and Steel: cth, tak and tha -20% (**mine**). Ground and Rock: +15% on spd, agi, str, tak and sta (**his**). Sand Rush +20% spd |
+| Snow | Ice types +20% tak and sta, everybody else -5% spd (**his**). Slush Rush +20% spd, Ice Body +15% tak and sta |
+| Strong winds | Flying types +20% spd (**his**). Throws of 20 yards or more: error x1.5 plus 0.40 yards per yard thrown (**mine**: deep completions fall from 56% to about 39%, interceptions up half). A punt's length swings up to 8 yards either way, a goal kick's real chance up to 20 points either way around the one shown (**mine**) |
+| Grassy terrain | Grass +15% spd, every other grounded Pokemon -15% (**his**) |
+| Electric terrain | Grounded Pokemon +5% spd and agi, Electric types +15% instead (**his**, after his correction of 0.5 to 0.05). Surge Surfer +20% spd |
+| Misty terrain | Fairy types +5 points on every attribute (**his**, "flat 5 point"); grounded Dragons -20% on every attribute (**his**) |
+| Psychic terrain | Psychic types +30% cth and tha (**his**). No block of priority moves: football has none |
+
+The ability speed boosts (Swift Swim, Chlorophyll, Sand Rush, Slush Rush, Surge Surfer) are +20% spd for the holder (**mine**). Measured as a whole team holding the ability, in mirrored
+games: +10% wins 64% of the games, +20% 75%, +30% 83%, so a single holder's +20% is small and a team full of them is not.
+
+The summary cheat sheet for the screen: `football_weather_actor_trend(m, actor)` is +1, -1 or 0 by the sum of what the conditions change in an actor's attributes (buffed, debuffed, untouched).
+
+### Tests
+
+`tests/weather_test.c` (activation), `tests/weather_save_test.c` (the field, abilities and types after a save) and `tests/weather_effects_test.c` (the table above, one line per row, plus throws,
+catches, kicks, lightning and 60 whole games in rain). `tests/weather_plant.sh` plants 21 faults in the activation and `tests/weather_effects_plant.sh` 50 in the effects; every one must fail
+its test. The draft draws the ability of the first unlocked slot, so a species whose summoner sits in a later slot (Pelipper's Drizzle is slot 2) does not summon for the human until the
+draft can pick the ability.
+
 ## Special teams
 
 `football_live_special.c` plays punts and field goals. The playcall has a third page, SPECIAL TEAMS (Left/Right

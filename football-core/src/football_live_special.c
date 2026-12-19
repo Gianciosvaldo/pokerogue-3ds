@@ -1,5 +1,6 @@
 #include "football_live_systems.h"
 #include "football_goal.h"
+#include "football_weather.h"
 #include <math.h>
 /* Punts, field goals, extra points and kickoffs on the live field. The kicking team is rules.offense until the ball
  * is caught; a return then flips rules.offense to the receiving team, so its carrier, blockers and the kicking
@@ -24,22 +25,23 @@ static int spot_for(unsigned side,float x)
     return s<1?1:s>99?99:s;
 }
 unsigned football_live_fg_distance(const FootballLive *m){return m?(unsigned)(100-m->rules.ball)+17u:0;}
-static unsigned make_chance(const FootballLive *m,float distance)
+static unsigned make_chance(const FootballLive *m,float distance,bool field_goal)
 {
     const FootballLiveActor *k=&m->actors[base(m->rules.offense)];
+    if(field_goal)distance+=football_weather_fg_yards(m,k); /* rain: the ball is slick, the same kick counts as longer */
     float p=.98f-fmaxf(0,distance-20)*.0155f+((int)k->attributes.thp-50)*.004f+((int)k->attributes.tha-50)*.003f;
     return (unsigned)limit(p*100,3,99);
 }
-unsigned football_live_fg_chance(const FootballLive *m){return m?make_chance(m,(float)football_live_fg_distance(m)):0;}
+unsigned football_live_fg_chance(const FootballLive *m){return m?make_chance(m,(float)football_live_fg_distance(m),true):0;}
 /* The extra point is a short kick: it never loses to distance, only to a weak or wild leg. */
-unsigned football_live_extra_point_chance(const FootballLive *m){return m?make_chance(m,20):0;}
+unsigned football_live_extra_point_chance(const FootballLive *m){return m?make_chance(m,20,false):0;}
 bool football_live_special_allowed(const FootballLive *m,FootballSpecial kind)
 {
     if(!m || m->phase!=FB_LIVE_CALL || m->rules.finished)return false;
     if(kind==FB_SPECIAL_EXTRA_POINT)return m->conversion==1;
     if(m->conversion)return false;
     if(kind==FB_SPECIAL_PUNT)return true;
-    return kind==FB_SPECIAL_FIELD_GOAL && football_live_fg_distance(m)<=FG_MAX_DISTANCE;
+    return kind==FB_SPECIAL_FIELD_GOAL && (float)football_live_fg_distance(m)+football_weather_fg_yards(m,&m->actors[base(m->rules.offense)])<=FG_MAX_DISTANCE;
 }
 void football_live_special_arrange(FootballLive *m)
 {
@@ -142,7 +144,8 @@ static void begin_return(FootballLive *m,unsigned returner)
 static void kick_punt(FootballLive *m,FootballLiveInput input)
 {
     unsigned ks=m->kick_side,kb=base(ks);float d=dir(ks);const FootballLiveActor *k=&m->actors[kb];
-    float length=limit(34+k->attributes.thp*.25f+jitter(m)*4,22,68);
+    const float swing=football_weather_punt_swing(m); /* strong winds: the kick gets away from him either way; 0 and no draw otherwise */
+    float length=limit(34+k->attributes.thp*.25f+jitter(m)*4+swing,22,68);
     /* A punter near the goal line kicks for the corner of the field rather than the end zone, unless the kick gets away from him. */
     float room=(d>0?110-m->los:m->los-10)-7;
     if(length>room && room>=12 && football_live_random(m)%100>=12u)length=limit(room+jitter(m)*3,12,length);
@@ -162,7 +165,8 @@ static void kick_punt(FootballLive *m,FootballLiveInput input)
 static void kick_goal(FootballLive *m)
 {
     unsigned ks=m->kick_side,kb=base(ks);float d=dir(ks);const FootballLiveActor *k=&m->actors[kb];
-    m->kick_good=football_live_random(m)%100<(m->special==FB_SPECIAL_EXTRA_POINT?football_live_extra_point_chance(m):football_live_fg_chance(m));
+    const float swing=football_weather_goal_swing(m); /* strong winds: the chance moves either way; 0 and no draw otherwise */
+    m->kick_good=(float)(football_live_random(m)%100)<(float)(m->special==FB_SPECIAL_EXTRA_POINT?football_live_extra_point_chance(m):football_live_fg_chance(m))+swing;
     float spread=jitter(m);
     m->from_x=k->x;m->from_y=k->y;m->to_x=d>0?120.0f-FB_GOAL_POST_INSET:FB_GOAL_POST_INSET;
     /* Good kicks split the posts (the half width between the uprights is FB_GOAL_HALF_WIDTH); a miss goes wide, left or right. */
