@@ -193,8 +193,9 @@ jobs:
       - name: Animation player host test (needs libjansson; every move's animation file loads, not Tackle's)
         run: |
           sd-builder/tests/apt_install.sh libjansson-dev
-          make -C game/tests anim_details_test
+          make -C game/tests anim_details_test anim_bg_extension_test
           game/tests/build/anim_details_test
+          game/tests/build/anim_bg_extension_test
       - name: Check final-boss dialogue converter and playback failure controls
         run: python3 game/tests/check_final_boss_dialogue.py
       - name: Check controller event storage failure controls

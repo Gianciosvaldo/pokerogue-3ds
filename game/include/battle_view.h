@@ -306,6 +306,10 @@ void bv_set_field_view(void (*draw)(void));
 void bv_set_options(float (*hp_ms)(float), float (*exp_ms)(float), bool (*move_anims)(void));
 /* Settings' Type Icons (game_settings.h): whether the type icons are drawn on the info boxes. NULL = they are, as upstream always shows them. */
 void bv_set_type_icons(bool (*shown)(void));
+
+/* The zoom the field is drawn at (about (160, 132), in field coordinates) right now: what main.c's clip for a move's background needs to find a field rectangle
+ * on the screen (battle_anim.h: ba_set_clip). 1 when the field is not zoomed. */
+float bv_field_zoom(void);
 void bv_ask_command(const bv_command_opts* opts, void (*on_command)(bv_command c, void* arg), void* arg);
 
 /* Jobin's duel (lorenzo 2026-11-23: "the standard battle screen, where horn lock dig in flank and stand trick substitute the 4 moves of the pokemon"):
