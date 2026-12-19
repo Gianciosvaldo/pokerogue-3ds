@@ -5,6 +5,7 @@
 #include "football_menu.h"
 #include "football_shop_render.h"
 #include "gm_item_ui.h"
+#include "pr_enums.h"
 #include "save.h"
 #include "ui.h"
 #include "mui.h"
@@ -76,6 +77,10 @@ const char *gm_trainer_sprite_key(int type,int variant,int partner){(void)varian
 const rr_frame *img_anim_frame(const char *key,int i){assert(!strcmp(key,"images/trainer/fake_trainer") && i==0);++portraits;return &portrait_frame;}
 static unsigned icons_drawn;void rr_draw(const rr_frame *f,float x,float y,const rr_draw_opts *o){assert(f && o && o->scale_x>0 && x>=0 && x<320 && y>=0 && y<240);++icons_drawn;}
 void football_live_art_top(FootballRenderer *r,const FootballCareer *c,const FootballCamera *cam,unsigned ms){(void)r;(void)c;(void)cam;(void)ms;++draws;}
+/* the line over the field before the snap (the summon messages) */
+static char notice[96];
+void football_live_art_notice(FootballRenderer *r,const char *line){assert(r && line && line[0] && strlen(line)<sizeof notice);snprintf(notice,sizeof notice,"%s",line);}
+const char *i18n_ability_name(int id){static char name[24];snprintf(name,sizeof name,"Ability %d",id);return name;}
 static uint32_t offense_cards,defense_cards;
 void football_live_art_card(FootballRenderer *r,FootballPlayId p,float x,float y,float w,float h,bool selected){(void)r;assert(p<FB_PLAY_COUNT);offense_cards|=1u<<p;(void)x;(void)y;(void)w;(void)h;(void)selected;}
 static unsigned special_cards;
@@ -102,7 +107,7 @@ static void press(ui_button button){assert(top->input);top->input(top,button);}
 static char top_texts[FAKE_CAP][128];static unsigned top_text_count;
 static void draw_both(void)
 {
-    fake_begin(RR_TOP);game_screen->draw(game_screen,RR_TOP);fake_check();
+    notice[0]=0;fake_begin(RR_TOP);game_screen->draw(game_screen,RR_TOP);fake_check();
     top_text_count=fake.text_count;for(unsigned i=0;i<fake.text_count;++i)snprintf(top_texts[i],sizeof top_texts[i],"%s",fake.texts[i].text);
     fake_begin(RR_BOTTOM);game_screen->draw(game_screen,RR_BOTTOM);fake_check();
 }
@@ -116,6 +121,8 @@ static bool bottom_is(const char *text){for(unsigned i=0;i<fake.text_count;++i)i
 static bool on_bottom(const char *prefix){for(unsigned i=0;i<fake.text_count;++i)if(!strncmp(fake.texts[i].text,prefix,strlen(prefix)))return true;return false;}
 static void tick(void){game_screen->update(game_screen,17);if(top==game_screen)draw_both();down=0;}
 static void answer(int n){top=game_screen;answer_fn(n,answer_arg);}
+/* A summon message holds the snap; A goes on to the next one (at most FB_FIELD_NOTES of them). */
+static void skip_notes(void){for(unsigned i=0;i<FB_FIELD_NOTES+1 && notice[0];++i){down=KEY_A;tick();}}
 static gc_system profile,locked_profile;
 int main(void)
 {
@@ -180,8 +187,13 @@ int main(void)
     assert(career()->phase==FB_CAREER_READY);press(BTN_ACTION);tick();assert(career()->phase==FB_CAREER_MATCH && career()->live.phase==FB_LIVE_CALL && loads==22);
     assert(match_music==1 && music_round==1 && !title_music); /* the match's music started with the kickoff screen, once */
     down=KEY_A;press(BTN_ACTION);tick();assert(career()->live.phase==FB_LIVE_SET); /* play selection must not also snap */
+    /* The opponent's Tyranitar (Sand Stream) summoned a sandstorm with that call: its message is over the field and on the header, and the snap waits for it. */
+    assert(career()->live.field.notes==1 && career()->live.field.weather==FB_WEATHER_SAND && !strncmp(notice,"Opposing ",9) && strstr(notice,"whipped up a sandstorm"));
+    assert(on_bottom("A: go on") && on_bottom("A: Go on")); /* (the header may be an achievement's just then) */
+    {const unsigned held_steps=career()->live.steps;for(unsigned i=0;i<30;++i)tick();assert(career()->live.steps==held_steps && notice[0] && career()->live.phase==FB_LIVE_SET);}
+    skip_notes();assert(!notice[0] && !on_bottom("A: go on"));
     for(unsigned i=0;i<30;++i){tick();}
-    assert(career()->live.phase==FB_LIVE_SET);
+    assert(career()->live.phase==FB_LIVE_SET && career()->live.steps>0);
     /* The stadium's beds: three looping voices began with the match (murmur, roar and claps, his sound keys), silent at first and fading in as the screen ticks;
      * the calm crowd is a murmur, the roar and the clapping wait for excitement. */
     assert(loop_starts==3 && loops_on()==3 && !strcmp(loops[0].key,"se/football/crowd_murmur") && !strcmp(loops[1].key,"se/football/crowd_roar") && !strcmp(loops[2].key,"se/football/crowd_claps"));
@@ -191,9 +203,9 @@ int main(void)
     const unsigned snaps_before=career()->live.snaps;const uint32_t rng_before=career()->live.undo_rng;
     down=KEY_B;tick();assert(career()->live.phase==FB_LIVE_CALL && career()->live.snaps==snaps_before && career()->live.rng==rng_before);
     down=KEY_A;press(BTN_ACTION);tick();assert(career()->live.phase==FB_LIVE_SET);
-    game_screen->touch(game_screen,40,FM_FOOT_Y+10);tick();assert(career()->live.phase==FB_LIVE_CALL); /* the left button does the same */
-    down=KEY_A;press(BTN_ACTION);tick();assert(career()->live.phase==FB_LIVE_SET);
-    for(unsigned i=0;i<30;++i){tick();}
+    game_screen->touch(game_screen,40,FM_FOOT_Y+10);tick();assert(career()->live.phase==FB_LIVE_CALL && !career()->live.field.weather && !notice[0]); /* the left button does the same, even with a message up: the summon goes back with the call */
+    down=KEY_A;press(BTN_ACTION);tick();assert(career()->live.phase==FB_LIVE_SET && notice[0]);
+    skip_notes();for(unsigned i=0;i<30;++i){tick();}
     sounds_clear();
     game_screen->touch(game_screen,260,FM_FOOT_Y+10);tick();assert(career()->live.phase==FB_LIVE_PLAY); /* the right button snaps */
     assert(heard("se/football/snap")==1 && sound_total==1); /* the snap is heard once, and nothing else yet */
@@ -301,7 +313,7 @@ int main(void)
     assert(sound_total==2 && !strcmp(sounds[0],"se/football/ui_move") && !strcmp(sounds[1],"se/football/ui_error")); /* the cursor clicks, the kick out of range is refused */
     press(BTN_UP);down=KEY_A;press(BTN_ACTION);tick();
     assert(career()->live.phase==FB_LIVE_SET && career()->live.special==FB_SPECIAL_PUNT && career()->live.controlled==0); /* the same press does not also snap */
-    for(unsigned i=0;i<30;++i){tick();}
+    skip_notes();for(unsigned i=0;i<30;++i){tick();}
     assert(career()->live.phase==FB_LIVE_SET);
     sounds_clear();down=KEY_A;tick();assert(career()->live.phase==FB_LIVE_PLAY);
     for(unsigned i=0;i<3000 && career()->live.phase==FB_LIVE_PLAY;++i)tick();
@@ -405,6 +417,115 @@ int main(void)
         #undef TAG
         w->live.special=FB_SPECIAL_NONE;w->live.film_stacks=0;memset(&w->live.film,0,sizeof w->live.film);
         w->live.phase=FB_LIVE_CALL;w->live.rules.offense=FB_HOME;
+    }
+    /* The Field page (weather and terrain). The last page of the playcall, there only when a Pokemon of the human's has a summoning ability left or something is
+     * in force; A arms a summoner for the coming play (A again takes it back, another replaces it), the call makes it happen, and its message holds the snap. */
+    {
+        FootballCareer *w=(FootballCareer *)career();FootballLive *m=&w->live;
+        #define GO_TO_FIELD() do{for(unsigned n_=0;n_<12;++n_){tick();if(on_bottom("Field conditions"))break;press(BTN_RIGHT);}assert(on_bottom("Field conditions"));}while(0)
+        #define PAGES_OF(prefix) ({unsigned got_=0;for(unsigned t_=0;t_<fake.text_count;++t_){const char *x_=fake.texts[t_].text;if(!strncmp(x_,prefix,strlen(prefix))){const char *slash_=strchr(x_,'/');if(slash_)got_=(unsigned)atoi(slash_+1);}}got_;})
+        #define NO_FIELD_PAGE() do{for(unsigned n_=0;n_<12;++n_){tick();assert(!on_bottom("Field conditions"));press(BTN_RIGHT);}}while(0)
+        const unsigned plays=(FB_PLAY_COUNT+3)/4,defends=(FB_DEF_COUNT+3)/4;
+        m->phase=FB_LIVE_CALL;m->special=FB_SPECIAL_NONE;m->conversion=0;m->rules.offense=FB_HOME;m->field=(FootballField){0};m->film_stacks=0;
+        for(unsigned i=0;i<22;++i){m->ability[FB_HOME][i]=0;m->ability[FB_AWAY][i]=0;}
+        /* nothing to use and nothing in force: no Field page (a punt page and the plays only) */
+        for(unsigned n=0;n<plays+2;++n){tick();if(on_bottom("Playbook 1/"))break;press(BTN_RIGHT);}
+        tick();assert(PAGES_OF("Playbook ")==plays+1);NO_FIELD_PAGE();
+        /* Pelipper-like (Drizzle, member 3) and a Surge (Electric Surge, member 5): the page is there, after special teams, with a row for each */
+        m->ability[FB_HOME][3]=ABILITY_ID_DRIZZLE;m->ability[FB_HOME][5]=ABILITY_ID_ELECTRIC_SURGE;m->ability[FB_HOME][9]=ABILITY_ID_CLOUD_NINE;
+        for(unsigned n=0;n<plays+3;++n){tick();if(on_bottom("Playbook 1/"))break;press(BTN_RIGHT);}
+        tick();assert(PAGES_OF("Playbook ")==plays+2);
+        GO_TO_FIELD();
+        char want[96];
+        snprintf(want,sizeof want,"%s (Ability %d): Rain",football_live_art_species(w->roster.mon[3].b.species),ABILITY_ID_DRIZZLE);assert(bottom_is(want));
+        snprintf(want,sizeof want,"%s (Ability %d): Electric Terrain",football_live_art_species(w->roster.mon[5].b.species),ABILITY_ID_ELECTRIC_SURGE);assert(bottom_is(want));
+        assert(on_bottom("A: use it with your next play") && bottom_is("Clear") && !bottom_is("Armed") && !on_bottom("Cloud") && m->field.pending[FB_HOME]==0); /* Cloud Nine has nothing to clear yet */
+        snprintf(want,sizeof want,"%s (Ability %d): Clear the weather",football_live_art_species(w->roster.mon[9].b.species),ABILITY_ID_CLOUD_NINE);assert(!bottom_is(want));
+        /* A arms the first row, and A again takes it back */
+        sounds_clear();press(BTN_ACTION);tick();assert(m->field.pending[FB_HOME]==4 && bottom_is("Armed") && on_bottom("Armed for your next play") && last_sound_is(SND("se/football/ui_choose","ui/select")));
+        press(BTN_ACTION);tick();assert(m->field.pending[FB_HOME]==0 && !bottom_is("Armed") && on_bottom("A: use it with your next play"));
+        /* another row replaces the armed one; its footer says so before it is chosen */
+        press(BTN_ACTION);press(BTN_DOWN);tick();assert(m->field.pending[FB_HOME]==4 && on_bottom("A: use this one instead"));
+        press(BTN_ACTION);tick();assert(m->field.pending[FB_HOME]==6 && on_bottom("Armed for your next play"));
+        /* a tap on a row works the same way (the first row is 7 px under the list's top, 18 px a row) */
+        game_screen->touch(game_screen,100,FM_LIST_Y+FM_LIST_PAD+4);tick();assert(m->field.pending[FB_HOME]==4);
+        game_screen->touch(game_screen,100,FM_LIST_Y+FM_LIST_PAD+4+FM_ROW_PITCH);tick();assert(m->field.pending[FB_HOME]==6);
+        game_screen->touch(game_screen,100,FM_LIST_Y+FM_LIST_PAD+4+FM_ROW_PITCH);tick();assert(m->field.pending[FB_HOME]==0);
+        game_screen->touch(game_screen,100,FM_LIST_Y+FM_LIST_PAD+4+5*FM_ROW_PITCH);tick();assert(m->field.pending[FB_HOME]==0); /* below the last row: nothing */
+        /* a tap on the bar below goes round the pages, and Left comes back to this one */
+        game_screen->touch(game_screen,160,FM_FOOT_Y+10);tick();assert(on_bottom("Playbook 1/") && !on_bottom("Field conditions"));press(BTN_LEFT);tick();assert(on_bottom("Field conditions"));
+        /* arm Drizzle and call a play: the weather is rain from the call, and the message holds the snap */
+        press(BTN_ACTION);assert(m->field.pending[FB_HOME]==4);
+        for(unsigned n=0;n<12;++n){tick();if(on_bottom("Playbook 1/"))break;press(BTN_RIGHT);}
+        sounds_clear();down=KEY_A;press(BTN_ACTION);tick();
+        assert(m->phase==FB_LIVE_SET && m->field.weather==FB_WEATHER_RAIN && m->field.half && m->field.weather_side==FB_HOME && (m->field.used[FB_HOME]&(1u<<3)) && !m->field.pending[FB_HOME]);
+        snprintf(want,sizeof want,"%s summoned the rain",football_live_art_species(w->roster.mon[3].b.species));assert(m->field.notes==1 && !strcmp(notice,want));
+        {const unsigned held_steps=m->steps;for(unsigned i=0;i<30;++i)tick();assert(m->steps==held_steps && !strcmp(notice,want));}
+        down=KEY_A;tick();assert(!notice[0] && m->phase==FB_LIVE_SET); /* A goes on: one message, then the snap is the player's */
+        /* B takes the call back, summon and all: the field is as it was, the Pokemon is armed again and may use its ability */
+        down=KEY_B;tick();assert(m->phase==FB_LIVE_CALL && !m->field.weather && !(m->field.used[FB_HOME]&(1u<<3)) && m->field.pending[FB_HOME]==4);
+        down=KEY_A;press(BTN_ACTION);tick();assert(m->phase==FB_LIVE_SET && m->field.weather==FB_WEATHER_RAIN && notice[0]);
+        game_screen->touch(game_screen,40,FM_FOOT_Y+10);tick();assert(m->phase==FB_LIVE_CALL && !m->field.weather && !notice[0] && m->field.pending[FB_HOME]==4); /* the left button too, while the message is up */
+        press(BTN_ACTION);skip_notes();
+        assert(m->phase==FB_LIVE_SET && m->field.weather==FB_WEATHER_RAIN && !notice[0]);
+        /* the message goes by itself after a while (1.6 s), and the snap is the player's again */
+        m->phase=FB_LIVE_CALL;m->special=FB_SPECIAL_NONE;m->field=(FootballField){0};m->ability[FB_HOME][9]=ABILITY_ID_CLOUD_NINE;m->field.weather=FB_WEATHER_RAIN;m->field.half=1;m->field.weather_side=FB_AWAY;
+        for(unsigned n=0;n<12;++n){tick();if(on_bottom("Playbook 1/"))break;press(BTN_RIGHT);}
+        press(BTN_ACTION);down=0;tick();assert(m->phase==FB_LIVE_SET);skip_notes();
+        m->phase=FB_LIVE_CALL;m->field=(FootballField){0};m->ability[FB_HOME][3]=ABILITY_ID_DRIZZLE;m->field.pending[FB_HOME]=4;
+        press(BTN_ACTION);tick();assert(m->phase==FB_LIVE_SET && notice[0]);
+        {unsigned t=0;for(;t<200 && notice[0];++t)tick();assert(t>85 && t<110 && !notice[0] && m->phase==FB_LIVE_SET);}
+        /* Cloud Nine only shows once there is a weather, and its message says what it did; the page then keeps what is in force */
+        m->phase=FB_LIVE_CALL;m->field=(FootballField){0};m->field.weather=FB_WEATHER_RAIN;m->field.half=1;m->field.weather_side=FB_AWAY;m->field.used[FB_HOME]=1u<<3;
+        GO_TO_FIELD();
+        snprintf(want,sizeof want,"%s (Ability %d): Clear the weather",football_live_art_species(w->roster.mon[9].b.species),ABILITY_ID_CLOUD_NINE);assert(bottom_is(want) && bottom_is("Rain"));
+        press(BTN_DOWN);press(BTN_ACTION);tick();assert(m->field.pending[FB_HOME]==10);
+        for(unsigned n=0;n<12;++n){tick();if(on_bottom("Playbook 1/"))break;press(BTN_RIGHT);}
+        down=KEY_A;press(BTN_ACTION);tick();
+        snprintf(want,sizeof want,"%s cleared the weather",football_live_art_species(w->roster.mon[9].b.species));assert(m->field.weather==FB_WEATHER_CLEAR && !strcmp(notice,want));skip_notes();
+        /* a terrain, and then nothing left to use: the page is the status alone (A is refused), and a locked weather says nothing can change it */
+        m->phase=FB_LIVE_CALL;m->field.pending[FB_HOME]=6;
+        for(unsigned n=0;n<12;++n){tick();if(on_bottom("Playbook 1/"))break;press(BTN_RIGHT);}
+        press(BTN_ACTION);tick();
+        snprintf(want,sizeof want,"%s charged the field with electricity",football_live_art_species(w->roster.mon[5].b.species));assert(m->field.terrain==FB_TERRAIN_ELECTRIC && !strcmp(notice,want));skip_notes();
+        m->phase=FB_LIVE_CALL;GO_TO_FIELD();
+        assert(bottom_is("Electric Terrain") && bottom_is("Electric Terrain, until halftime") && bottom_is("None of your Pokemon can change the field now.") && !on_bottom("Armed"));
+        sounds_clear();press(BTN_ACTION);assert(last_sound_is("se/football/ui_error") && !m->field.pending[FB_HOME]);
+        game_screen->touch(game_screen,100,FM_LIST_Y+FM_LIST_PAD+4);tick();assert(!m->field.pending[FB_HOME] && on_bottom("Field conditions")); /* a tap on the status does nothing */
+        m->field.locked=1;m->field.weather=FB_WEATHER_SUN;m->field.half=2;tick();assert(bottom_is("Harsh sunlight + Electric Terrain") && bottom_is("Harsh sunlight, until the end of the game") && bottom_is("Nothing can change this weather."));
+        m->field.locked=0;
+        /* the try after a touchdown has no Field page, a two-point try does (the plays, no special teams, then the field) */
+        m->field=(FootballField){0};m->ability[FB_HOME][3]=ABILITY_ID_DRIZZLE;m->conversion=1;NO_FIELD_PAGE();
+        m->conversion=2;for(unsigned n=0;n<plays+2;++n){tick();if(on_bottom("Playbook 1/"))break;press(BTN_RIGHT);}tick();assert(PAGES_OF("Playbook ")==plays+1);GO_TO_FIELD();
+        m->conversion=0;
+        /* the human defends: the page follows the defensive schemes, and a call with a summoner armed sets it off before the CPU's snap */
+        m->rules.offense=FB_AWAY;m->field=(FootballField){0};
+        for(unsigned n=0;n<defends+2;++n){tick();if(on_bottom("Defense 1/"))break;press(BTN_RIGHT);}
+        tick();assert(PAGES_OF("Defense ")==defends+1);GO_TO_FIELD();
+        press(BTN_ACTION);assert(m->field.pending[FB_HOME]==4);
+        for(unsigned n=0;n<12;++n){tick();if(on_bottom("Defense 1/"))break;press(BTN_RIGHT);}
+        down=KEY_A;press(BTN_ACTION);tick();
+        snprintf(want,sizeof want,"%s summoned the rain",football_live_art_species(w->roster.mon[3].b.species));assert(m->phase==FB_LIVE_SET && m->field.weather==FB_WEATHER_RAIN && !strcmp(notice,want));
+        {const unsigned held_steps=m->steps;for(unsigned i=0;i<30;++i)tick();assert(m->steps==held_steps);} /* the CPU's snap waits too */
+        down=KEY_A;tick();assert(!notice[0]);for(unsigned i=0;i<120;++i)tick();assert(m->phase!=FB_LIVE_SET && m->phase!=FB_LIVE_CALL); /* then it snaps */
+        /* both teams summon: both messages, the overridden one first; a locked weather says what it is */
+        m->phase=FB_LIVE_CALL;m->rules.offense=FB_HOME;m->field=(FootballField){0};m->special=FB_SPECIAL_NONE;
+        m->ability[FB_HOME][3]=ABILITY_ID_DRIZZLE;m->ability[FB_AWAY][12]=ABILITY_ID_DESOLATE_LAND;m->units[FB_HOME][3].spd=99;m->units[FB_AWAY][12].spd=10;m->field.pending[FB_HOME]=4;
+        for(unsigned n=0;n<12;++n){tick();if(on_bottom("Playbook 1/"))break;press(BTN_RIGHT);}
+        press(BTN_ACTION);tick();
+        assert(m->field.notes==2 && m->field.weather==FB_WEATHER_SUN && m->field.locked);
+        snprintf(want,sizeof want,"%s summoned the rain",football_live_art_species(w->roster.mon[3].b.species));assert(!strcmp(notice,want));
+        down=KEY_A;tick();
+        snprintf(want,sizeof want,"Opposing %s made the sunlight extremely harsh",football_live_art_species(m->away_species[12]));assert(!strcmp(notice,want) && m->phase==FB_LIVE_SET);
+        down=KEY_A;tick();assert(!notice[0]);
+        /* a call nobody answers with a summoner has no message at all (the last play's notes are not told again) */
+        m->phase=FB_LIVE_CALL;m->field=(FootballField){0};m->field.notes=2;m->ability[FB_HOME][3]=0;m->ability[FB_AWAY][12]=0;
+        for(unsigned n=0;n<12;++n){tick();if(on_bottom("Playbook 1/"))break;press(BTN_RIGHT);}
+        press(BTN_ACTION);tick();assert(m->phase==FB_LIVE_SET && !m->field.notes && !notice[0]);
+        #undef GO_TO_FIELD
+        #undef PAGES_OF
+        #undef NO_FIELD_PAGE
+        (void)defends;
     }
     /* Every other menu, drawn: the result, the experience, evolution, shop and end screens, the checkpoint error, and a failed save on top. */
     {

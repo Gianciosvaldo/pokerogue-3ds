@@ -6,7 +6,9 @@
 #include "football_sound.h"
 #include "football_crowd.h"
 #include "football_shop_render.h"
+#include "football_weather.h"
 #include "gm_item_ui.h"
+#include "i18n.h"
 #include "mui.h"
 #include "gc/data.h"
 #include "save.h"
@@ -34,6 +36,7 @@ static struct {
     FootballPlayer evo_player;unsigned evo_key;bool evo_after; /* the evolved player the highlighted evolution offer would make */
     gc_run *scratch;
     uint16_t catalog[PR_SPECIES_COUNT];unsigned catalog_count,cursor,member,play_page,preview,preview_after,ms;
+    unsigned field_note,field_ms;char field_text[96]; /* the summon message being told before the snap (field_ms left to show; 0 none) and its text */
     unsigned achv_ms;int achv_id; /* the football achievement being told in the header (achv_id -1 none), for achv_ms more milliseconds */
     int asset_offense;bool editing,save_bad,save_failed,leaving,ignore_keys;
     unsigned held; /* the lineup screen: while editing is set, the position whose Pokemon was picked up (it moves only when A is pressed on another position) */
@@ -287,14 +290,25 @@ static void shop_assets(void)
 }
 /* Four cards per page; the final offensive page is special teams. */
 static unsigned offensive_pages(void){return (FB_PLAY_COUNT+3)/4;}
-static unsigned pages(void)
+/* The Field page (weather and terrain): the playcall's last page lists what the human's Pokemon can set off with this play and shows what is in
+ * force. It exists only when there is something to use or to read, and never on the try after a touchdown. */
+static bool field_wanted(void)
 {
     const FootballLive *m=&L.career.live;
-    if(m->rules.offense!=FB_HOME)return (FB_DEF_COUNT+3)/4;
+    if(m->phase!=FB_LIVE_CALL || (m->rules.offense==FB_HOME && m->conversion==1))return false;
+    FootballFieldOption o[22];
+    return m->field.weather || m->field.terrain || football_weather_options(m,FB_HOME,o)>0;
+}
+static unsigned field_options(FootballFieldOption o[22]){return football_weather_options(&L.career.live,FB_HOME,o);}
+static unsigned pages(void)
+{
+    const FootballLive *m=&L.career.live;const unsigned field=field_wanted()?1:0;
+    if(m->rules.offense!=FB_HOME)return (FB_DEF_COUNT+3)/4+field;
     if(m->conversion==1)return 1;
-    return offensive_pages()+(m->conversion?0:1);
+    return offensive_pages()+(m->conversion?0:1)+field;
 }
 static bool special_page(void){return L.career.live.rules.offense==FB_HOME&&!L.career.live.conversion&&L.play_page==offensive_pages();}
+static bool field_page(void){return field_wanted() && L.play_page==pages()-1;}
 static unsigned option_count(void)
 {
     switch(L.career.phase){
@@ -304,6 +318,7 @@ static unsigned option_count(void)
     case FB_CAREER_SHOP:return FB_SHOP_FIXED+L.career.evo_count+1;
     case FB_CAREER_MATCH:{
         L.play_page%=pages();const FootballLive *m=&L.career.live;
+        if(field_page()){FootballFieldOption o[22];const unsigned n=field_options(o)?field_options(o):1;if(L.cursor>=n)L.cursor=0;return n;}
         if(m->rules.offense==FB_HOME&&(m->conversion==1||special_page())){if(L.cursor>=2)L.cursor=0;return 2;}
         unsigned count=m->rules.offense==FB_HOME?FB_PLAY_COUNT:FB_DEF_COUNT;
         unsigned remaining=count-L.play_page*4,visible=remaining<4?remaining:4;if(L.cursor>=visible)L.cursor=0;return visible;
@@ -315,6 +330,69 @@ static void cycle_mega(int direction)
 {
     for(unsigned n=0;n<23;++n){L.career.mega+=direction;if(L.career.mega>21)L.career.mega=-1;if(L.career.mega< -1)L.career.mega=21;
         if(L.career.mega==-1 || L.career.roster.mega_item[L.career.mega])break;}
+}
+/* What a summoner did, in the words of its message ("Pelipper summoned the rain"). A weather that nothing overrides says so. */
+static const char *field_phrase(const FootballLive *m,const FootballFieldNote *n)
+{
+    FootballFieldOption o={0};const bool locked=football_field_ability(m->ability[n->side&1][n->member%22],&o) && o.locked;
+    if(n->action==FB_FIELD_CLEAR_WEATHER)return "cleared the weather";
+    if(n->action==FB_FIELD_SET_TERRAIN){
+        switch(n->value){
+        case FB_TERRAIN_ELECTRIC:return "charged the field with electricity";
+        case FB_TERRAIN_GRASSY:return "grew grass over the field";
+        case FB_TERRAIN_MISTY:return "wrapped the field in mist";
+        case FB_TERRAIN_PSYCHIC:return "made the field strange";
+        default:return "changed the field";
+        }
+    }
+    switch(n->value){
+    case FB_WEATHER_SUN:return locked?"made the sunlight extremely harsh":"turned the sunlight harsh";
+    case FB_WEATHER_RAIN:return locked?"called down a heavy rain":"summoned the rain";
+    case FB_WEATHER_SAND:return "whipped up a sandstorm";
+    case FB_WEATHER_SNOW:return "summoned the snow";
+    case FB_WEATHER_WINDS:return "called mysterious strong winds";
+    default:return "changed the weather";
+    }
+}
+/* The summon messages play one after another before the snap, the snap waiting for them: the call has been made, the field has changed (the
+ * rules are in the engine) and the screen tells it. A or a tap goes on to the next, B takes the call back. */
+enum { FIELD_NOTE_MS=1600 };
+static void field_say(unsigned i)
+{
+    const FootballLive *m=&L.career.live;const FootballFieldNote *n=&m->field.note[i%FB_FIELD_NOTES];
+    const unsigned species=n->side==FB_HOME?L.career.roster.mon[n->member%22].b.species:m->away_species[n->member%22];
+    snprintf(L.field_text,sizeof L.field_text,"%s%s %s",n->side==FB_HOME?"":"Opposing ",name(species),field_phrase(m,n));
+    L.field_note=i;L.field_ms=FIELD_NOTE_MS;
+}
+static void announce_begin(void)
+{
+    const FootballLive *m=&L.career.live;
+    L.field_note=0;L.field_ms=0;L.field_text[0]=0;
+    if(m->phase==FB_LIVE_SET && m->field.notes)field_say(0);
+}
+/* True while a message holds the snap (the match does not advance this frame); `controls` is what the player did, which the message answers. */
+static bool field_step(unsigned ms,FootballLiveInput *controls)
+{
+    FootballLive *m=&L.career.live;
+    if(!L.field_ms)return false;
+    if(L.career.phase!=FB_CAREER_MATCH || m->phase!=FB_LIVE_SET){L.field_ms=0;return false;}
+    const bool undo=(controls->pressed&FB_LIVE_UNDO)!=0,skip=(controls->pressed&FB_LIVE_ACTION)!=0;
+    controls->pressed=0;controls->receiver=-1;
+    if(undo && football_live_undo(m)){L.field_ms=0;return false;} /* back to the playcall, the summon still armed */
+    if(skip || ms>=L.field_ms){
+        if(L.field_note+1<m->field.notes)field_say(L.field_note+1);else L.field_ms=0;
+        return L.field_ms>0;
+    }
+    L.field_ms-=ms;return true;
+}
+/* A on a row of the Field page: arm that Pokemon's ability for the coming play, or take it back if it is the one armed (one a play: arming another
+ * replaces it). */
+static bool field_use(void)
+{
+    FootballLive *m=&L.career.live;FootballFieldOption o[22];const unsigned n=field_options(o);
+    if(L.cursor>=n)return false;
+    const unsigned member=o[L.cursor].member;
+    return football_weather_choose(m,FB_HOME,m->field.pending[FB_HOME]==member+1u?-1:(int)member);
 }
 static bool choose_current(void)
 {
@@ -331,7 +409,9 @@ static bool choose_current(void)
         break;
     case FB_CAREER_READY:if(!football_career_start(c))return false;L.cursor=0;L.asset_offense=-1;L.camera.ready=false;break;
     case FB_CAREER_MATCH:
-        if(c->live.phase==FB_LIVE_CALL){FootballPlayId id=(FootballPlayId)(L.play_page*4+L.cursor);if(c->live.rules.offense==FB_AWAY){if(!football_live_defend(&c->live,(FootballDefenseId)(L.play_page*4+L.cursor)))return false;}
+        if(c->live.phase==FB_LIVE_CALL){FootballPlayId id=(FootballPlayId)(L.play_page*4+L.cursor);
+            if(field_page())return field_use();
+            if(c->live.rules.offense==FB_AWAY){if(!football_live_defend(&c->live,(FootballDefenseId)(L.play_page*4+L.cursor)))return false;}
             else if(c->live.conversion==1){
                 /* The try after a touchdown: kick it, or play it from the 4 with the ordinary playcall. */
                 if(L.cursor==0){if(!football_live_special(&c->live,FB_SPECIAL_EXTRA_POINT))return false;}
@@ -339,6 +419,7 @@ static bool choose_current(void)
             }
             else if(special_page()){if(!football_live_special(&c->live,L.cursor?FB_SPECIAL_FIELD_GOAL:FB_SPECIAL_PUNT))return false;}
             else if(!football_live_call(&c->live,id))return false;
+            announce_begin();
             L.ignore_keys=true;
         }break;
     case FB_CAREER_RESULT:football_career_continue(c);L.cursor=0;break;
@@ -395,7 +476,16 @@ static bool touch(ui_screen *s,float x,float y)
         else if(y>=FM_FOOT_Y-4){if(x<160)L.pending|=FB_LIVE_JUKE|FB_LIVE_SWITCH;else L.pending|=FB_LIVE_ACTION;}
         return true;
     }
-    if(c->phase==FB_CAREER_MATCH){if(y>=38 && y<FM_FOOT_Y-2){L.cursor=(x>=160?1:0)+(y>=127?2:0);if(L.cursor<option_count())choose_sound();}else if(y>=FM_FOOT_Y-2 && (c->live.rules.offense!=FB_HOME || c->live.conversion!=1)){L.play_page=(L.play_page+1)%pages();L.cursor=0;sound(FB_SND_UI_MOVE);}return true;}
+    if(c->phase==FB_CAREER_MATCH){
+        if(field_page()){ /* the Field page is a list: a tap on a row arms it */
+            const int row=football_menu_row_at(x,y);FootballFieldOption o[22];
+            if(row>=0){const unsigned option=L.cursor/FM_ROWS*FM_ROWS+(unsigned)row;if(option<field_options(o)){L.cursor=option;choose_sound();}}
+            else if(y>=FM_FOOT_Y-2){L.play_page=(L.play_page+1)%pages();L.cursor=0;sound(FB_SND_UI_MOVE);}
+            return true;
+        }
+        if(y>=38 && y<FM_FOOT_Y-2){L.cursor=(x>=160?1:0)+(y>=127?2:0);if(L.cursor<option_count())choose_sound();}else if(y>=FM_FOOT_Y-2 && (c->live.rules.offense!=FB_HOME || c->live.conversion!=1)){L.play_page=(L.play_page+1)%pages();L.cursor=0;sound(FB_SND_UI_MOVE);}
+        return true;
+    }
     if(c->phase==FB_CAREER_READY){if(y>=124 && y<FM_FOOT_Y-4){cycle_mega(1);sound(FB_SND_UI_MOVE);}else if(y>=FM_FOOT_Y-4){if(x<160){c->phase=FB_CAREER_LINEUP;L.cursor=0;sound(FB_SND_UI_CHOOSE);}else choose_sound();}return true;}
     if(c->phase==FB_CAREER_LINEUP && y>=FM_FOOT_Y-4){sound(FB_SND_UI_CHOOSE);if(x<160){if(L.editing)L.editing=false;else football_roster_autofill(&c->roster);}else {c->phase=FB_CAREER_READY;L.editing=false;L.cursor=0;}return true;}
     if(c->phase==FB_CAREER_SHOP && y>=FM_FOOT_Y-4){L.member=(L.member+1)%22;sound(FB_SND_UI_MOVE);return true;}
@@ -433,7 +523,8 @@ static void update(ui_screen *s,float dt)
      * transition. The camera continues easing; neither game clock nor AI advances. */
     float focus_x=0,focus_y=0,focus_vx=0;if(c->phase==FB_CAREER_MATCH)football_live_focus(&c->live,&focus_x,&focus_y,&focus_vx);
     bool framing=c->phase==FB_CAREER_MATCH && c->live.phase==FB_LIVE_SET && L.camera.ready && fabsf(L.camera.x-focus_x)>14;
-    football_career_tick(c,framing?0:ms,controls);
+    const bool telling=field_step(ms,&controls); /* a summon message holds the snap */
+    football_career_tick(c,framing || telling?0:ms,controls);
     /* The sounds of the match: the first look at a match is silent, then every frame says what happened since the last. A finished match is
      * already in the result phase when its last sounds are told, so the watch goes on through it. */
     if(c->phase==FB_CAREER_MATCH && !L.sound_armed){football_sound_reset(&L.sound,&c->live);L.sound_armed=true;}
@@ -563,9 +654,45 @@ static void film_tag(float x,float y,float h,FootballPlayId id)
     football_menu_panel(tx,ty,FILM_TAG_W,FILM_TAG_H);
     football_menu_text(TS_STATS_LABEL,FM_PX_TINY,tx+3,ty+2,FILM_TAG_W-6,text);
 }
+static char field_label[FM_ROWS][72];
+/* The Field page: the conditions in force at the right of the header, and a row for each Pokemon of the human's that could change them this play. */
+static void field_menu(void)
+{
+    FootballCareer *c=&L.career;const FootballLive *m=&c->live;const FootballField *f=&m->field;
+    char right[48]="Clear";
+    if(f->weather && f->terrain)snprintf(right,sizeof right,"%s + %s",football_weather_name(f->weather),football_terrain_name(f->terrain));
+    else if(f->weather)snprintf(right,sizeof right,"%s",football_weather_name(f->weather));
+    else if(f->terrain)snprintf(right,sizeof right,"%s",football_terrain_name(f->terrain));
+    football_menu_head("Field conditions",right);
+    FootballFieldOption o[22];const unsigned n=field_options(o);
+    if(!n){ /* something is in force and none of the human's Pokemon can change it */
+        const char *until=f->half==1?"until halftime":"until the end of the game";char line[64];float y=FM_LIST_Y+14;
+        football_menu_panel(FM_LIST_X,FM_LIST_Y,FM_LIST_W,FM_LIST_H);
+        if(f->weather){snprintf(line,sizeof line,"%s, %s",football_weather_name(f->weather),until);football_menu_text(TS_SUMMARY_GOLD,FM_PX_BODY,FM_LIST_X+14,y,FM_LIST_W-28,line);y+=24;}
+        if(f->terrain){snprintf(line,sizeof line,"%s, %s",football_terrain_name(f->terrain),until);football_menu_text(TS_SUMMARY_GOLD,FM_PX_BODY,FM_LIST_X+14,y,FM_LIST_W-28,line);y+=24;}
+        football_menu_text(TS_WINDOW,FM_PX_SMALL,FM_LIST_X+14,y+8,FM_LIST_W-28,f->locked?"Nothing can change this weather.":"None of your Pokemon can change the field now.");
+        football_menu_foot(pages()>1?"L/R or tap: page":"");
+        return;
+    }
+    const unsigned first=L.cursor/FM_ROWS*FM_ROWS;unsigned rows=0;
+    for(;rows<FM_ROWS && first+rows<n;++rows){
+        const FootballFieldOption *op=&o[first+rows];FootballMenuRow *r=&page_rows[rows];
+        const char *effect=op->action==FB_FIELD_SET_WEATHER?football_weather_name(op->value):op->action==FB_FIELD_SET_TERRAIN?football_terrain_name(op->value):"Clear the weather";
+        const char *ability=i18n_ability_name(op->ability);
+        *r=(FootballMenuRow){.label=field_label[rows]};
+        snprintf(field_label[rows],sizeof field_label[rows],"%s (%s): %s",name(c->roster.mon[op->member%22].b.species),ability && ability[0]?ability:"ability",effect);
+        if(f->pending[FB_HOME]==op->member+1u){r->value="Armed";r->value_style=TS_SUMMARY_GOLD;}
+    }
+    football_menu_list(page_rows,rows,(int)(L.cursor-first),first,n);
+    const FootballFieldOption *now=&o[L.cursor<n?L.cursor:0];
+    if(f->pending[FB_HOME]==now->member+1u)football_menu_foot("Armed for your next play    A: take it back");
+    else football_menu_foot(f->pending[FB_HOME]?"A: use this one instead    L/R: page":now->locked?"A: use it with your next play    Nothing can override it":"A: use it with your next play    L/R: page");
+}
 static void match_call(void)
 {
-    FootballCareer *c=&L.career;L.play_page%=pages();bool home=c->live.rules.offense==FB_HOME,attempt=home && c->live.conversion==1;
+    FootballCareer *c=&L.career;L.play_page%=pages();
+    if(field_page()){field_menu();return;}
+    bool home=c->live.rules.offense==FB_HOME,attempt=home && c->live.conversion==1;
     const char *heading=!home?(c->live.conversion?"Set the defense for the try":"Choose a defensive scheme"):attempt?"Touchdown!  The try":c->live.conversion?"Go for two: choose a play":special_page()?"Special teams":"Choose your play";
     char right[24]="";
     if(home && !c->live.conversion && c->live.rules.down>=1 && c->live.rules.down<=4)snprintf(right,sizeof right,"%s & %u",down_names[c->live.rules.down-1],football_rules_distance(&c->live.rules));
@@ -616,7 +743,8 @@ static void match_live(void)
     /* Film Study: the snap says who has read the call, from the human's side. */
     char read[32]="";
     if(m->film_stacks && !m->special)snprintf(read,sizeof read,m->snap_offense==FB_HOME?"They read it x%u":"You read it x%u",m->film_stacks);
-    football_menu_head(m->phase==FB_LIVE_SET?"A or tap: snap the ball":"Live play",read[0]?read:NULL);
+    const bool telling=L.field_ms>0 && m->phase==FB_LIVE_SET; /* a summon message is up: the snap waits for it */
+    football_menu_head(telling?L.field_text:m->phase==FB_LIVE_SET?"A or tap: snap the ball":"Live play",read[0]?read:NULL);
     const char *help;
     if(kicking)help=m->special==FB_SPECIAL_PUNT?"Circle Pad up/down aims the punt":m->special==FB_SPECIAL_KICKOFF?"Circle Pad up/down aims the kick":"The kicker takes the snap and kicks";
     else if(receiving && free_kick)help=m->stage==FB_STAGE_RETURN?"Circle Pad: run     B: juke":m->special==FB_SPECIAL_KICKOFF?"Circle Pad: get under it, then run it back":"Circle Pad: get under it     A: fair catch";
@@ -624,6 +752,7 @@ static void match_live(void)
     else if(covering || m->special)help="Circle Pad: chase the returner     L/R: switch     A: dive";
     else help=m->rules.offense==FB_HOME?"Circle Pad: run     B: juke":"Circle Pad: move     L/R: switch defender";
     if(football_live_can_undo(m))help="A: snap the ball     B: choose another play";
+    if(telling)help=football_live_can_undo(m)?"A: go on     B: choose another play":"A: go on";
     football_menu_panel(FM_HEAD_X,32,FM_HEAD_W,30);football_menu_text(TS_WINDOW,FM_PX_SMALL,FM_HEAD_X+12,32+FM_TEXT_PAD+1,FM_HEAD_W-24,help);
     if(kicking){
         football_menu_panel(FM_HEAD_X,68,FM_HEAD_W,100);
@@ -649,7 +778,7 @@ static void match_live(void)
     bool offense=kicking || (!m->special && m->rules.offense==FB_HOME);
     bool fair=receiving && m->special==FB_SPECIAL_PUNT && m->stage!=FB_STAGE_RETURN;
     const char *kick_label=m->special==FB_SPECIAL_KICKOFF?"A: Kick":"A: Snap";
-    const char *action=offense?kick_label:fair?"A: Fair catch":receiving && free_kick && m->stage!=FB_STAGE_RETURN?"":"A: Dive";
+    const char *action=telling?"A: Go on":offense?kick_label:fair?"A: Fair catch":receiving && free_kick && m->stage!=FB_STAGE_RETURN?"":"A: Dive";
     buttons(football_live_can_undo(m)?"B: Change play":offense?"B: Juke":"L/R: Switch",action,action[0]!=0);
 }
 static void bottom_menu(void)
@@ -860,7 +989,10 @@ static void draw(ui_screen *s,rr_screen which)
     (void)s;FootballCareer *c=&L.career;if(!L.renderer.text)return;
     if(!ui_space(which==RR_TOP?UI_PHYS_TOP:UI_PHYS_BOTTOM))return;
     if(which==RR_TOP){
-        if(c->phase==FB_CAREER_MATCH || c->phase==FB_CAREER_RESULT)football_live_art_top(&L.renderer,c,&L.camera,L.ms);
+        if(c->phase==FB_CAREER_MATCH || c->phase==FB_CAREER_RESULT){
+            football_live_art_top(&L.renderer,c,&L.camera,L.ms);
+            if(L.field_ms && c->phase==FB_CAREER_MATCH && c->live.phase==FB_LIVE_SET)football_live_art_notice(&L.renderer,L.field_text);
+        }
         else top_menu();
         return;
     }

@@ -89,6 +89,24 @@ static bool banner(const FootballLive *m,char *out,size_t size)
     }
     return true;
 }
+/* The short names of the conditions in force, for the scoreboard's second line ("RAIN + GRASSY"). */
+static void field_tag(const FootballField *f,char *out,size_t size)
+{
+    static const char *const weather[FB_WEATHER_COUNT]={[FB_WEATHER_SUN]="SUN",[FB_WEATHER_RAIN]="RAIN",[FB_WEATHER_SAND]="SAND",[FB_WEATHER_SNOW]="SNOW",[FB_WEATHER_WINDS]="WINDS"};
+    static const char *const terrain[FB_TERRAIN_COUNT]={[FB_TERRAIN_ELECTRIC]="ELECTRIC",[FB_TERRAIN_GRASSY]="GRASSY",[FB_TERRAIN_MISTY]="MISTY",[FB_TERRAIN_PSYCHIC]="PSYCHIC"};
+    const char *w=f->weather<FB_WEATHER_COUNT?weather[f->weather]:NULL,*t=f->terrain<FB_TERRAIN_COUNT?terrain[f->terrain]:NULL;
+    if(w && t)snprintf(out,size,"%s + %s",w,t);else snprintf(out,size,"%s",w?w:t?t:"");
+}
+void football_live_art_notice(FootballRenderer *r,const char *line)
+{
+    if(!r || !r->text || !line || !line[0])return;
+    const u32 white=C2D_Color32(238,244,234,255),navy=C2D_Color32(20,26,46,255),gold=C2D_Color32(255,210,63,255);
+    float scale=.55f,width=(float)strlen(line)*16.25f*scale; /* the banner's text is about 13 px a letter at .8 */
+    if(width>360){scale*=360/width;width=360;}
+    const float top=94;
+    rect(200-width/2-14,top,width+28,34,.85f,navy);rect(200-width/2-14,top,width+28,3,.86f,gold);rect(200-width/2-14,top+31,width+28,3,.86f,gold);
+    label(r,line,200-width/2,top+9,scale,white);
+}
 void football_live_art_top(FootballRenderer *r,const FootballCareer *c,const FootballCamera *camera,unsigned ms)
 {
     if(!r || !r->text || !c || !camera)return;
@@ -174,6 +192,8 @@ void football_live_art_top(FootballRenderer *r,const FootballCareer *c,const Foo
     else if(m->conversion)snprintf(situation,sizeof situation,"ROUND %u/%u   %s",c->round,(unsigned)FB_CAREER_ROUNDS,m->conversion==1?"TRY AFTER TOUCHDOWN":"TWO-POINT TRY");
     else snprintf(situation,sizeof situation,"ROUND %u/%u   %s  DOWN %u / %u YD",c->round,(unsigned)FB_CAREER_ROUNDS,dir>0?">>>":"<<<",m->rules.down,football_rules_distance(&m->rules));
     label(r,score,12,2,.53f,white);label(r,situation,12,23,.40f,gold);
+    char tag[32];field_tag(&m->field,tag,sizeof tag); /* the weather and terrain in force, at the right of the situation line */
+    if(tag[0])label(r,tag,392-(float)strlen(tag)*6.5f,23,.40f,gold);
 }
 /* The cards of the playcall are classic windows with the emerald font: the window is the card, a yellow frame marks the one chosen, and
  * the diagram is drawn over it in plain rectangles. */

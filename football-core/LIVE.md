@@ -307,7 +307,8 @@ before the snap, when `hand_to` is still empty. `tests/route_line_test.c` (every
 
 ## Weather and terrain (lorenzo's design 2026-12-19)
 
-`football_weather.c` (types in `football_field.h`) holds when a condition is in force and what it does to the players; every screen for it comes in a later part.
+`football_weather.c` (types in `football_field.h`) holds when a condition is in force and what it does to the players; the screens for it (`game/source/football_live_screen.c`) come one PR at a
+time: the Field page and the summon message (below) first, then the base colours, the visuals and the draft tags.
 Nothing is in force at kickoff, there is no stadium weather, and a match with nothing in force plays exactly as it did before. A Pokemon whose ability can set one (`football_field_ability`:
 Drizzle rain, Drought and Orichalcum Pulse sun, Sand Stream and Sand Spit sandstorm, the Surges, Hadron Engine and Seed Sower a terrain, Desolate Land, Primordial Sea and Delta
 Stream a *locked* weather, Cloud Nine and Air Lock clear the weather) may do it **once a game**, at the playcall: `football_weather_options` lists what a team can do,
@@ -349,6 +350,21 @@ The ability speed boosts (Swift Swim, Chlorophyll, Sand Rush, Slush Rush, Surge 
 games: +10% wins 64% of the games, +20% 75%, +30% 83%, so a single holder's +20% is small and a team full of them is not.
 
 The summary cheat sheet for the screen: `football_weather_actor_trend(m, actor)` is +1, -1 or 0 by the sum of what the conditions change in an actor's attributes (buffed, debuffed, untouched).
+
+### The Field page and the summon message (screen)
+
+The playcall (offense and defense, not the try after a touchdown) gets one more page, **Field conditions**, after the plays (and after special teams on offense). It is there only when a
+Pokemon of the human's has a summoning ability left (`football_weather_options`) or a weather or terrain is in force, so a match with neither shows no extra page. Its header's right side
+names what is in force ("Rain", "Rain + Grassy Terrain"); each row is a Pokemon of the human's that could change it this play ("Pelipper (Drizzle): Rain", "Clear the weather" for Cloud Nine
+and Air Lock while a weather is up). A, or a tap on a row, **arms** that Pokemon for the coming play (value "Armed"); A on the armed one takes it back, and A on another replaces it: one
+pick a play (`football_weather_choose`). With nothing left to use, the page is a status: what is in force and until when ("until halftime", "until the end of the game"; "Nothing can
+change this weather" for a locked one). The pick is resolved by the call, together with the CPU's own.
+
+After the call the **summon message** plays on the top screen in the banner's frame, once for each thing that happened (`field.note[]`, the overridden one first): "Pelipper summoned the
+rain", "Opposing Tyranitar whipped up a sandstorm", "Groudon made the sunlight extremely harsh", "Pelipper cleared the weather", "Tapu Koko charged the field with electricity". The snap waits
+for them (the sim does not advance): each shows for 1.6 s, A or a tap goes on to the next, and B (or the left button) takes the whole call back, summon included (the Pokemon is armed again).
+While a human defends, the CPU's snap waits the same way. The scoreboard's second line names what is in force at its right edge ("RAIN + GRASSY"). The tests are the Field page block of
+`tests/live_screen_test.c` and the tag and notice block of `tests/live_art_test.c`; `tests/field_screen_plant.sh` plants 48 faults, every one must fail them.
 
 ### Tests
 

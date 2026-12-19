@@ -18,11 +18,15 @@ unsigned football_live_art_candy_milli(const FootballCareer *c,unsigned member,u
 void C2D_TextBufClear(C2D_TextBuf b){assert(b);}
 /* The yard numbers are painted on the turf: every all-digit text is drawn behind the banner's window (z .85), and nothing but them is. */
 static char parsed[64],round_text[64];static unsigned field_numbers,numbers_over_banner,words_under_banner;
-void C2D_TextParse(C2D_Text *t,C2D_TextBuf b,const char *s){(void)t;assert(b && s);snprintf(parsed,sizeof parsed,"%s",s);if(!strncmp(s,"ROUND ",6))snprintf(round_text,sizeof round_text,"%s",s);}
+/* every text of the frames since texts_n was last cleared, with where and how large it was drawn */
+static char seen[128][64];static float seen_x[128],seen_scale[128];static unsigned texts_n;
+void C2D_TextParse(C2D_Text *t,C2D_TextBuf b,const char *s){(void)t;assert(b && s);snprintf(parsed,sizeof parsed,"%s",s);if(!strncmp(s,"ROUND ",6))snprintf(round_text,sizeof round_text,"%s",s);
+    if(texts_n<128){snprintf(seen[texts_n],sizeof seen[0],"%s",s);seen_x[texts_n]=0;seen_scale[texts_n]=0;++texts_n;}}
 void C2D_TextOptimize(C2D_Text *t){(void)t;}
 void C2D_DrawText(const C2D_Text *t,unsigned flags,float x,float y,float z,float sx,float sy,u32 color)
 {
-    (void)t;(void)flags;(void)x;(void)y;(void)sx;(void)sy;(void)color;
+    (void)t;(void)flags;(void)y;(void)sy;(void)color;
+    if(texts_n && texts_n<=128){seen_x[texts_n-1]=x;seen_scale[texts_n-1]=sx;}
     bool digits=strlen(parsed)>=2;for(const char *p=parsed;*p;++p)if(*p<'0' || *p>'9')digits=false; /* two digits: a yard number, not a target's 1-5 */
     if(digits && z<.85f)++field_numbers;
     if(digits && z>=.85f)++numbers_over_banner;
@@ -80,6 +84,31 @@ int main(void)
     for(unsigned kind=FB_CREDIT_SACK;kind<=FB_CREDIT_TOUCHDOWN;++kind){m->credits[0]=(FootballCredit){FB_HOME,3,(uint8_t)kind};named=0;priced=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);assert(named==1 && priced==1);}
     m->credits[0].member=22;named=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);assert(!named);
     m->credit_count=0;
+    /* The conditions in force are named at the right of the scoreboard's second line, and a notice before the snap sits in the banner's frame, whatever its length. */
+    {
+        static const char *const weather[FB_WEATHER_COUNT]={"","SUN","RAIN","SAND","SNOW","WINDS"};
+        static const char *const terrain[FB_TERRAIN_COUNT]={"","ELECTRIC","GRASSY","MISTY","PSYCHIC"};
+        m->phase=FB_LIVE_CALL;m->event=FB_EVENT_NONE;m->special=FB_SPECIAL_NONE;m->conversion=0;
+        for(unsigned w=0;w<FB_WEATHER_COUNT;++w)for(unsigned t=0;t<FB_TERRAIN_COUNT;++t){
+            char want[40];if(w && t)snprintf(want,sizeof want,"%s + %s",weather[w],terrain[t]);else snprintf(want,sizeof want,"%s",w?weather[w]:terrain[t]);
+            m->field.weather=(uint8_t)w;m->field.terrain=(uint8_t)t;texts_n=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);
+            unsigned found=0;
+            for(unsigned i=0;i<texts_n;++i)if(want[0] && !strcmp(seen[i],want)){++found;assert(fabsf(seen_x[i]+(float)strlen(want)*6.5f-392)<.01f && seen_scale[i]>.39f && seen_scale[i]<.41f && seen_x[i]>=150);}
+            assert(found==(want[0]?1u:0u));
+            /* nothing else in the frame is a condition's name */
+            for(unsigned i=0;i<texts_n;++i)for(unsigned k=1;k<FB_WEATHER_COUNT;++k)assert(strcmp(seen[i],weather[k]) || !strcmp(seen[i],want));
+        }
+        m->field=(FootballField){0};
+        capture=true;cap_x0=cap_y0=1e9f;cap_x1=cap_y1=-1e9f;rects=0;texts_n=0;
+        football_live_art_notice(&renderer,"Pelipper summoned the rain");
+        assert(rects==3 && texts_n==1 && !strcmp(seen[0],"Pelipper summoned the rain") && seen_scale[0]>.54f && seen_scale[0]<.56f && cap_x0>=0 && cap_x1<=400 && cap_y0>=44 && cap_y1<=240);
+        assert(fabsf((cap_x0+cap_x1)/2-200)<.01f && fabsf((seen_x[0]+strlen(seen[0])*16.25f*seen_scale[0]/2)-200)<.01f); /* centred */
+        const char *longest="Opposing Tapu Koko charged the field with electricity";
+        cap_x0=cap_y0=1e9f;cap_x1=cap_y1=-1e9f;texts_n=0;football_live_art_notice(&renderer,longest);
+        assert(!strcmp(seen[0],longest) && seen_scale[0]<.55f && seen_x[0]>=20 && seen_x[0]+strlen(longest)*16.25f*seen_scale[0]<=380.01f && cap_x0>=0 && cap_x1<=400); /* shrunk to fit */
+        rects=0;texts_n=0;football_live_art_notice(&renderer,"");football_live_art_notice(&renderer,NULL);assert(!rects && !texts_n);
+        capture=false;
+    }
     unsigned worst=0;
     /* Motion: no moment recorded draws the plain scene; every kind of moment stays inside sane bounds all through its life. */
     memset(m->fx,0,sizeof m->fx);m->fx_next=0;m->phase=FB_LIVE_PLAY;m->event=FB_EVENT_NONE;m->steps=1000;

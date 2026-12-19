@@ -1,0 +1,101 @@
+#!/bin/sh
+# The Field page and the summon messages: show live_screen_test and live_art_test can fail. Each plant changes one thing in game/source/football_live_screen.c
+# or football_live_art.c (restored afterwards, even on an interrupt), rebuilds the test that covers it and runs it; every changed copy must fail it (a
+# non-zero exit from a test that built). The Makefile's live-screen-test and live-art-test targets are the ones it runs.
+# Usage: football-core/tests/field_screen_plant.sh   (from any folder; needs the game-core libraries built, as make -C football-core test does)
+set -u
+HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+ROOT=$(CDPATH= cd -- "$HERE/../.." && pwd)
+S="$ROOT/game/source/football_live_screen.c"
+A="$ROOT/game/source/football_live_art.c"
+WORK=${WORK:-/tmp/field-screen-plant}
+rm -rf "$WORK"; mkdir -p "$WORK"
+cp "$S" "$WORK/screen.orig"; cp "$A" "$WORK/art.orig"
+restore() { cp "$WORK/screen.orig" "$S"; cp "$WORK/art.orig" "$A"; }
+trap 'restore' EXIT
+trap 'restore; exit 130' INT TERM HUP PIPE
+fails=0; total=0
+plant() { # name file old new target
+  NAME=$1; FILE=$2; OLD=$3; NEW=$4; TARGET=$5
+  if [ -n "${ONLY:-}" ] && ! echo " $ONLY " | grep -q " $NAME "; then return; fi   # ONLY="name name": try just those while writing a plant
+  restore
+  python3 -I - "$FILE" "$OLD" "$NEW" <<'PY' || { echo "$NAME: the change didn't apply exactly once"; exit 2; }
+import sys
+p, old, new = sys.argv[1:4]
+s = open(p).read()
+if s.count(old) != 1:
+    sys.exit(1)
+open(p, "w").write(s.replace(old, new))
+PY
+  rm -rf "$WORK/build"
+  make -C "$ROOT/football-core" BUILD="$WORK/build" "$TARGET" >"$WORK/out.txt" 2>&1
+  st=$?
+  if grep -q 'error:' "$WORK/out.txt"; then echo "$NAME: the changed copy doesn't build"; grep 'error:' "$WORK/out.txt" | head -3; exit 2; fi
+  total=$((total + 1))
+  echo "$NAME: exit $st, $(grep -m1 'Assertion\|Abort\|got ' "$WORK/out.txt" | cut -c1-140)"
+  [ "$st" != 0 ] || fails=$((fails + 1))
+}
+LS=live-screen-test; LA=live-art-test
+# Which pages there are
+plant page-always        "$S" 'return m->field.weather || m->field.terrain || football_weather_options(m,FB_HOME,o)>0;' 'return (void)o,true;' $LS
+plant page-never         "$S" 'return m->field.weather || m->field.terrain || football_weather_options(m,FB_HOME,o)>0;' 'return (void)o,false;' $LS
+plant page-in-force-only "$S" 'return m->field.weather || m->field.terrain || football_weather_options(m,FB_HOME,o)>0;' 'return (void)o,m->field.weather || m->field.terrain;' $LS
+plant page-options-only  "$S" 'return m->field.weather || m->field.terrain || football_weather_options(m,FB_HOME,o)>0;' 'return football_weather_options(m,FB_HOME,o)>0;' $LS
+plant page-on-the-try    "$S" 'if(m->phase!=FB_LIVE_CALL || (m->rules.offense==FB_HOME && m->conversion==1))return false;' 'if(m->phase!=FB_LIVE_CALL)return false;' $LS
+plant offense-not-counted "$S" 'return offensive_pages()+(m->conversion?0:1)+field;' 'return offensive_pages()+(m->conversion?0:1)+field*0;' $LS
+plant defense-not-counted "$S" 'return (FB_DEF_COUNT+3)/4+field;' 'return (FB_DEF_COUNT+3)/4+field*0;' $LS
+plant field-before-special "$S" 'static bool special_page(void){return L.career.live.rules.offense==FB_HOME&&!L.career.live.conversion&&L.play_page==offensive_pages();}' 'static bool special_page(void){return L.career.live.rules.offense==FB_HOME&&!L.career.live.conversion&&L.play_page==offensive_pages()+(field_wanted()?1:0);}' $LS
+plant empty-page-no-cursor "$S" 'const unsigned n=field_options(o)?field_options(o):1;' 'const unsigned n=field_options(o);' $LS
+# Arming
+plant arm-never-off      "$S" 'm->field.pending[FB_HOME]==member+1u?-1:(int)member' '(int)member' $LS
+plant arm-first-row      "$S" 'const unsigned member=o[L.cursor].member;' 'const unsigned member=o[0].member;' $LS
+plant arm-info-page-ok   "$S" '    if(L.cursor>=n)return false;
+    const unsigned member' '    if(L.cursor>=n)return true;
+    const unsigned member' $LS
+plant call-with-field    "$S" '            if(field_page())return field_use();' '            if(field_page()&&0)return field_use();' $LS
+plant armed-not-shown    "$S" 'if(f->pending[FB_HOME]==op->member+1u){r->value="Armed";' 'if(0&&f->pending[FB_HOME]==op->member+1u){r->value="Armed";' $LS
+plant tap-row-ignored    "$S" 'if(option<field_options(o)){L.cursor=option;choose_sound();}}' 'if(option<field_options(o)){L.cursor=option;}}' $LS
+plant tap-bar-ignored    "$S" 'else if(y>=FM_FOOT_Y-2){L.play_page=(L.play_page+1)%pages();L.cursor=0;sound(FB_SND_UI_MOVE);}
+            return true;' 'return true;' $LS
+# The messages
+plant no-message         "$S" '            announce_begin();
+            L.ignore_keys=true;' '            if(0)announce_begin();
+            L.ignore_keys=true;' $LS
+plant snap-not-held      "$S" 'football_career_tick(c,framing || telling?0:ms,controls);' 'football_career_tick(c,framing || (telling&&0)?0:ms,controls);' $LS
+plant a-does-not-skip    "$S" 'skip=(controls->pressed&FB_LIVE_ACTION)!=0;' 'skip=false;' $LS
+plant b-ignored          "$S" 'if(undo && football_live_undo(m)){L.field_ms=0;return false;}' 'if(0 && undo && football_live_undo(m)){L.field_ms=0;return false;}' $LS
+plant never-goes-by      "$S" 'if(skip || ms>=L.field_ms){' 'if(skip){' $LS
+plant too-short          "$S" 'enum { FIELD_NOTE_MS=1600 };' 'enum { FIELD_NOTE_MS=800 };' $LS
+plant too-long           "$S" 'enum { FIELD_NOTE_MS=1600 };' 'enum { FIELD_NOTE_MS=3200 };' $LS
+plant input-leaks        "$S" 'controls->pressed=0;controls->receiver=-1;
+    if(undo' 'controls->receiver=-1;
+    if(undo' $LS
+plant second-never       "$S" 'if(L.field_note+1<m->field.notes)field_say(L.field_note+1);else L.field_ms=0;' 'L.field_ms=0;' $LS
+plant first-again        "$S" 'field_say(L.field_note+1);else L.field_ms=0;' 'field_say(0);else L.field_ms=0;' $LS
+plant old-notes-told     "$S" 'if(m->phase==FB_LIVE_SET && m->field.notes)field_say(0);' 'if(m->phase==FB_LIVE_SET)field_say(0);' $LS
+plant opponent-unmarked  "$S" 'n->side==FB_HOME?"":"Opposing "' '""' $LS
+plant own-marked         "$S" 'n->side==FB_HOME?"":"Opposing "' '"Opposing "' $LS
+plant wrong-team-name    "$S" 'const unsigned species=n->side==FB_HOME?L.career.roster.mon[n->member%22].b.species:m->away_species[n->member%22];' 'const unsigned species=n->side==FB_HOME?m->away_species[n->member%22]:L.career.roster.mon[n->member%22].b.species;' $LS
+plant locked-plain       "$S" 'locked?"made the sunlight extremely harsh"' 'false?"made the sunlight extremely harsh"' $LS
+plant rain-words         "$S" '"summoned the rain"' '"summoned the rainfall"' $LS
+plant clear-words        "$S" 'return "cleared the weather";' 'return "changed the weather";' $LS
+plant terrain-words      "$S" 'case FB_TERRAIN_ELECTRIC:return "charged the field with electricity";' 'case FB_TERRAIN_ELECTRIC:return "changed the field";' $LS
+plant help-not-changed   "$S" '    if(telling)help=football_live_can_undo(m)?"A: go on     B: choose another play":"A: go on";' '    if(telling&&0)help="A: go on";' $LS
+plant button-not-changed "$S" 'const char *action=telling?"A: Go on":' 'const char *action=' $LS
+plant notice-not-drawn   "$S" 'if(L.field_ms && c->phase==FB_CAREER_MATCH && c->live.phase==FB_LIVE_SET)football_live_art_notice(&L.renderer,L.field_text);' 'if(0)football_live_art_notice(&L.renderer,L.field_text);' $LS
+plant status-not-shown   "$S" 'football_menu_text(TS_WINDOW,FM_PX_SMALL,FM_LIST_X+14,y+8,FM_LIST_W-28,f->locked?"Nothing can change this weather.":"None of your Pokemon can change the field now.");' 'football_menu_text(TS_WINDOW,FM_PX_SMALL,FM_LIST_X+14,y+8,FM_LIST_W-28,"None of your Pokemon can change the field now.");' $LS
+plant half-wrong         "$S" 'const char *until=f->half==1?"until halftime":"until the end of the game";' 'const char *until="until halftime";' $LS
+# The top screen
+plant tag-left           "$A" 'label(r,tag,392-(float)strlen(tag)*6.5f,23,.40f,gold);' 'label(r,tag,12,23,.40f,gold);' $LA
+plant tag-no-terrain     "$A" 'snprintf(out,size,"%s",w?w:t?t:"")' 'snprintf(out,size,"%s",w?w:"")' $LA
+plant tag-no-weather     "$A" 'if(w && t)snprintf(out,size,"%s + %s",w,t);else snprintf(out,size,"%s",w?w:t?t:"");' 'if(w && t)snprintf(out,size,"%s + %s",t,w);else snprintf(out,size,"%s",w?w:t?t:"");' $LA
+plant tag-never          "$A" 'if(tag[0])label(r,tag,392-(float)strlen(tag)*6.5f,23,.40f,gold);' 'if(0)label(r,tag,392-(float)strlen(tag)*6.5f,23,.40f,gold);' $LA
+plant tag-name           "$A" '[FB_WEATHER_RAIN]="RAIN"' '[FB_WEATHER_RAIN]="WET"' $LA
+plant notice-too-wide    "$A" 'if(width>360){scale*=360/width;width=360;}' 'if(0){scale*=360/width;width=360;}' $LA
+plant notice-off-centre  "$A" 'label(r,line,200-width/2,top+9,scale,white);' 'label(r,line,190-width/2,top+9,scale,white);' $LA
+plant notice-empty       "$A" 'if(!r || !r->text || !line || !line[0])return;
+    const u32 white' 'if(!r || !r->text || !line)return;
+    const u32 white' $LA
+plant notice-low         "$A" 'const float top=94;' 'const float top=230;' $LA
+echo "$((total - fails)) of $total plants were caught"
+[ "$fails" = 0 ]
