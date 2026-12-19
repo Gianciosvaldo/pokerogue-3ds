@@ -2421,6 +2421,7 @@ static void move_effect_end(pr_battle *bt, pr_engine *e, int ph)
         PH(nx)->targets = fx->targets;
         PH(nx)->move_id = fx->move_id;
         PH(nx)->use_mode = fx->use_mode;
+        PH(nx)->smart_target = fx->smart_target;                 /* PR_DEV_DRAGON_DARTS */
         pr_target_list *tl = tlist(e, fx->targets);
         PH(nx)->n_hit_checks = tl ? tl->n : 0;
         pr_phase_unshift(bt, e, nx);
@@ -2540,6 +2541,22 @@ static bool await_combined_pledge(pr_battle *bt, pr_engine *e, pr_pokemon *user,
         pr_arg_pokemon(bt, "userPokemonName", user),
         pr_arg_pokemon(bt, "allyPokemonName", next->pokemon)));
     pr_force_move_next(e, pr_get_ally(bt, user));
+    return true;
+}
+
+/* PR_DEV_DRAGON_DARTS (Showdown's smartTarget): when the move is aimed at one Pokemon whose partner is on the field and is not the user, the hits are
+ * checked against both of them, in the order [target, partner], and each hit goes to one of them (hit n to entry n). Aimed at the user's own partner,
+ * or at a lone foe, nothing changes: both hits go to the one target. Returns whether the target list grew. */
+static bool dragon_darts_widen(pr_battle *bt, pr_engine *e, int ph, pr_pokemon *user, pr_pokemon *target)
+{
+    int b = pr_battler_index(bt, target);
+    pr_pokemon *mate = slot(bt, (b & 2) | ((b & 1) ^ 1));
+    if (!mate || mate == user || !is_active_on_field(bt, mate)) return false;
+    int8_t both[2] = {(int8_t)b, (int8_t)pr_battler_index(bt, mate)};
+    int nl = pr_targets_new(e, both, 2);
+    if (nl < 0) return false;
+    PH(ph)->targets = nl;
+    PH(ph)->smart_target = 1;
     return true;
 }
 
@@ -2678,6 +2695,14 @@ static void move_effect_phase(pr_battle *bt, pr_engine *e, int ph)
     pr_pokemon *targets[4];
     int nt = active_in_list(bt, tlist(e, fx->targets), targets);
     if (nt > 0 && move == MOVE_ID_UPROAR && (bt->deviations & PR_DEV_UPROAR)) pr_uproar_wake(bt, e);   /* onTryHit, before the hit checks */
+    /* PR_DEV_DRAGON_DARTS, Showdown's smartTarget: aimed at a foe whose partner is on the field too, the first hit's checks run against both and
+     * the two hits go one to each; see dragon_darts_widen */
+    if (user->hit_count == user->hits_left && move == MOVE_ID_DRAGON_DARTS && (bt->deviations & PR_DEV_DRAGON_DARTS)) {
+        if (nt == 1 && dragon_darts_widen(bt, e, ph, user, targets[0])) {
+            fx = PH(ph);
+            nt = active_in_list(bt, tlist(e, fx->targets), targets);
+        }
+    }
     bool any_success = false, all_miss = true;
     fx->perfect_blocked = 0;
     for (int i = 0; i < nt; i++) {
@@ -2698,6 +2723,17 @@ static void move_effect_phase(pr_battle *bt, pr_engine *e, int ph)
         else all_miss = all_miss || hc == HIT_CHECK_RESULT_MISS;
         if (i < 4) { fx->hit_check[i] = (uint8_t)hc; fx->hit_eff[i] = eff; }
     }
+    /* PR_DEV_DRAGON_DARTS: a target that was missed, protected from or is immune to the move ends the aiming: both hits go to the others */
+    if (fx->smart_target && user->hit_count == user->hits_left) {
+        int8_t keep[4];
+        int nk = 0;
+        for (int i = 0; i < nt && i < 4; i++)
+            if (fx->hit_check[i] == HIT_CHECK_RESULT_HIT) keep[nk++] = (int8_t)pr_battler_index(bt, targets[i]);
+        if (nk < nt && nk > 0) {
+            int nl = pr_targets_new(e, keep, nk);
+            if (nl >= 0) { fx = PH(ph); fx->targets = nl; fx->smart_target = 0; }
+        }
+    }
     if (any_success) fx->entry.result = MOVE_RESULT_SUCCESS;
     else {
         user->hit_count = 1;
@@ -2705,6 +2741,8 @@ static void move_effect_phase(pr_battle *bt, pr_engine *e, int ph)
         fx->entry.result = all_miss ? MOVE_RESULT_MISS : MOVE_RESULT_FAIL;
     }
     fx->first_hit = user->hit_count == user->hits_left;
+    /* PR_DEV_DRAGON_DARTS: this hit is aimed at one of the two, entry (hit number) of the list: the aimed one first, its partner second */
+    int smart_want = fx->smart_target ? tlist(e, fx->targets)->v[(user->hit_count - user->hits_left) & 1] : -1;
     bool any_active = false;
     for (int i = 0; i < nt; i++) any_active |= is_active_on_field(bt, targets[i]);
     fx->last_hit = user->hits_left == 1 || !any_active;
@@ -2725,7 +2763,7 @@ static void move_effect_phase(pr_battle *bt, pr_engine *e, int ph)
         for (int b = 0; b < 4; b++) {
             bool listed = false;
             for (int k = 0; atl && k < atl->n; k++) listed |= atl->v[k] == b;
-            if (!listed || !is_active_on_field(bt, bt->field[b])) continue;
+            if (!listed || !is_active_on_field(bt, bt->field[b]) || (smart_want >= 0 && b != smart_want)) continue;
             pr_event_add(bt, e, PR_EV_MOVE_ANIM, ub, b, move, 0, NULL);
             shown++;
         }
@@ -2741,6 +2779,7 @@ static void move_effect_phase(pr_battle *bt, pr_engine *e, int ph)
     /* applyToTargets */
     bool first_target = true;
     for (int i = 0; i < nt; i++) {
+        if (smart_want >= 0 && pr_battler_index(bt, targets[i]) != smart_want) continue;   /* PR_DEV_DRAGON_DARTS: the other one's hit */
         switch (fx->hit_check[i]) {
         case HIT_CHECK_RESULT_HIT:
             apply_move_effects(bt, e, ph, targets[i], fx->hit_eff[i], first_target);
