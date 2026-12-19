@@ -282,6 +282,19 @@ static int unlocked_count(void)
   return c;
 }
 
+/* The points of upstream's 76 (the "250pt" of each row): what the unlocked ones add up to and what all of them would. Upstream shows only each one's own score and
+ * uses it for the tier; the total is the port's own (lorenzo 2026-12-19, "1 for now"): it changes nothing in play. Your own custom achievements have no points. */
+static void points_of_profile(int* earned, int* total)
+{
+  int e = 0, t = 0;
+  for (int i = 0; i < GC_UACHV_COUNT; i++) {
+    t += gc_up_achv_defs[i].score;
+    if (gc_up_achv_unlocked(A.args.sys, i)) e += gc_up_achv_defs[i].score;
+  }
+  *earned = e;
+  *total = t;
+}
+
 /* words in a column: wraps `s` to `w`, draws it at (x, y) and returns the y below it */
 static float paragraph(text_style st, const char* s, float x, float y, float w, rr_color color)
 {
@@ -467,6 +480,12 @@ static void draw_bottom(void)
   text_opts o = text_defaults();
   o.origin_x = 1.0f;
   text_draw(TS_WINDOW, 310, 5, t, &o);
+  /* the points total, to the left of the count (the title is on the left: 3-digit counts and 4-digit points still leave a gap between them) */
+  int earned, total;
+  points_of_profile(&earned, &total);
+  char pts[40];
+  snprintf(pts, sizeof pts, "Points %d/%d", earned, total);
+  text_draw(TS_WINDOW, 310 - text_width(TS_WINDOW, t, &o) - 14, 5, pts, &o);
   ui_window(1, LIST_Y, 318, VISIBLE * ROW_H + 10, WIN_NORMAL);
   for (int i = 0; i < VISIBLE && A.scroll + i < A.n_rows; i++) draw_row(A.scroll + i, (float)(LIST_Y + 6 + i * ROW_H));
   for (int i = 0; i < 4; i++) text_draw(TS_INSTRUCTIONS_TEXT, hint_x(TS_INSTRUCTIONS_TEXT, HINT_X, HINTS, i), HINT_Y, HINTS[i], NULL);
