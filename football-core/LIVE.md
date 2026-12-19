@@ -363,8 +363,12 @@ change this weather" for a locked one). The pick is resolved by the call, togeth
 After the call the **summon message** plays on the top screen in the banner's frame, once for each thing that happened (`field.note[]`, the overridden one first): "Pelipper summoned the
 rain", "Opposing Tyranitar whipped up a sandstorm", "Groudon made the sunlight extremely harsh", "Pelipper cleared the weather", "Tapu Koko charged the field with electricity". The snap waits
 for them (the sim does not advance): each shows for 1.6 s, A or a tap goes on to the next, and B (or the left button) takes the whole call back, summon included (the Pokemon is armed again).
-While a human defends, the CPU's snap waits the same way. The scoreboard's second line names what is in force at its right edge ("RAIN + GRASSY"). The tests are the Field page block of
-`tests/live_screen_test.c` and the tag and notice block of `tests/live_art_test.c`; `tests/field_screen_plant.sh` plants 48 faults, every one must fail them.
+While a human defends, the CPU's snap waits the same way. The scoreboard's second line names what is in force at its right edge ("RAIN + GRASSY"). **Base colours** (lorenzo: "a color change to their base before the snap, so you can see who is being debuffed and buffed in both your team and the opponents"; no arrows): at the
+playcall and the set formation, the turf shadow under each of the 22 players turns **green** when the conditions in force help him and **red** when they hurt him
+(`football_weather_actor_trend`: the sum of what they change in his attributes), a little larger so it reads. The screen puts it in `FootballRenderer.base[]` every frame, so the art
+needs no engine; it is plain while a summon message is up (the field changes after the message), once the ball is snapped, and when nothing is in force. The colours are mine
+(green and a red that is not the away team's bar under the feet); the status page of the Field page says what they mean. The tests are the Field page and base blocks of
+`tests/live_screen_test.c` and the tag, notice and base blocks of `tests/live_art_test.c`; `tests/field_screen_plant.sh` plants 64 faults, every one must fail them.
 
 ### Tests
 

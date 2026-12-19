@@ -97,5 +97,24 @@ plant notice-empty       "$A" 'if(!r || !r->text || !line || !line[0])return;
     const u32 white' 'if(!r || !r->text || !line)return;
     const u32 white' $LA
 plant notice-low         "$A" 'const float top=94;' 'const float top=230;' $LA
+# The base colours before the snap
+plant base-home-only     "$S" 'for(unsigned i=0;i<FB_RENDER_ACTOR_CAP;++i)L.renderer.base[i]' 'for(unsigned i=0;i<11;++i)L.renderer.base[i]' $LS
+plant base-away-only     "$S" 'for(unsigned i=0;i<FB_RENDER_ACTOR_CAP;++i)L.renderer.base[i]' 'for(unsigned i=11;i<FB_RENDER_ACTOR_CAP;++i)L.renderer.base[i]' $LS
+plant base-inverted      "$S" '(int8_t)(before_snap?football_weather_actor_trend(m,i):0)' '(int8_t)(before_snap?-football_weather_actor_trend(m,i):0)' $LS
+plant base-over-message  "$S" '(m->phase==FB_LIVE_CALL || m->phase==FB_LIVE_SET) && !L.field_ms;' '(m->phase==FB_LIVE_CALL || m->phase==FB_LIVE_SET);' $LS
+plant base-in-play       "$S" '(m->phase==FB_LIVE_CALL || m->phase==FB_LIVE_SET) && !L.field_ms;' '(m->phase==FB_LIVE_CALL || m->phase==FB_LIVE_SET || m->phase==FB_LIVE_PLAY) && !L.field_ms;' $LS
+plant base-not-at-call   "$S" '(m->phase==FB_LIVE_CALL || m->phase==FB_LIVE_SET) && !L.field_ms;' '(m->phase==FB_LIVE_SET) && !L.field_ms;' $LS
+plant base-not-set       "$S" '(m->phase==FB_LIVE_CALL || m->phase==FB_LIVE_SET) && !L.field_ms;' '(m->phase==FB_LIVE_CALL) && !L.field_ms;' $LS
+plant base-never         "$S" '            field_bases();
+' '            if(0)field_bases();
+' $LS
+plant legend-green       "$S" 'football_menu_text(TS_SUMMARY_GREEN,FM_PX_SMALL,FM_LIST_X+14,y+40,FM_LIST_W-28,"Green base: the conditions help that player");' '' $LS
+plant legend-red         "$S" 'football_menu_text(TS_SUMMARY_RED,FM_PX_SMALL,FM_LIST_X+14,y+58,FM_LIST_W-28,"Red base: they hurt him");' '' $LS
+plant art-colours-swapped "$A" 'r->base[i]>0?BASE_HELPED:BASE_HURT' 'r->base[i]>0?BASE_HURT:BASE_HELPED' $LA
+plant art-red-missing    "$A" 'if(r->base[i]!=0)rect(' 'if(r->base[i]>0)rect(' $LA
+plant art-green-missing  "$A" 'if(r->base[i]!=0)rect(' 'if(r->base[i]<0)rect(' $LA
+plant art-base-same-size "$A" 'rect(x-shadow/2-2,y+7,shadow+4,6,.10f,' 'rect(x-shadow/2,y+8,shadow,4,.10f,' $LA
+plant art-base-ignored   "$A" 'if(r->base[i]!=0)rect(' 'if(0)rect(' $LA
+plant art-dark-lost      "$A" 'else rect(x-shadow/2,y+8,shadow,4,.10f,C2D_Color32(15,50,23,220));' 'else rect(x-shadow/2,y+8,shadow,4,.10f,C2D_Color32(15,50,23,200));' $LA
 echo "$((total - fails)) of $total plants were caught"
 [ "$fails" = 0 ]

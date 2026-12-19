@@ -15,6 +15,8 @@ static void label_at(FootballRenderer *r,const char *s,float x,float y,float z,f
 }
 static void label(FootballRenderer *r,const char *s,float x,float y,float scale,u32 color){label_at(r,s,x,y,.9f,scale,color);}
 #define FIELD_NUMBER_Z .045f
+#define BASE_HELPED C2D_Color32(86,226,110,240)
+#define BASE_HURT C2D_Color32(238,70,70,240)
 static float bound(float x,float a,float b){return x<a?a:x>b?b:x;}
 static void rect(float x,float y,float w,float h,float z,u32 color)
 {
@@ -147,7 +149,9 @@ void football_live_art_top(FootballRenderer *r,const FootballCareer *c,const Foo
         u32 team=C2D_Color32(a->home?76:232,a->home?201:53,a->home?240:74,255);
         FootballFxPose pose=football_live_fx_pose(m,i);
         float lift=pose.dy<0?-pose.dy:0,shadow=20-lift*.7f;
-        rect(x-shadow/2,y+8,shadow,4,.10f,C2D_Color32(15,50,23,220));
+        /* A player's base is the turf's shadow, and the colour of the weather's or the terrain's effect on him before the snap (football_weather_actor_trend): green helped, red hurt, a little larger so it reads. */
+        if(r->base[i]!=0)rect(x-shadow/2-2,y+7,shadow+4,6,.10f,r->base[i]>0?BASE_HELPED:BASE_HURT);
+        else rect(x-shadow/2,y+8,shadow,4,.10f,C2D_Color32(15,50,23,220));
         if(selected){rect(x-16,y+10,32,3,.11f,gold);rect(x-16,y-17,3,29,.11f,gold);rect(x+13,y-17,3,29,.11f,gold);}
         const rr_frame *frame=football_render_front_frame(r,i,ms);
         float scale=frame && frame->src_w>0 && frame->src_h>0?fminf(38.0f/frame->src_w,38.0f/frame->src_h):1;
