@@ -194,7 +194,7 @@ live-screen-test: core-libs
 	$(BUILD)/live_screen_test
 test: live-screen-test
 
-LIVE_SRCS = src/football_live.c src/football_live_ai.c src/football_live_defense.c src/football_live_physics.c src/football_live_special.c
+LIVE_SRCS = src/football_live.c src/football_live_ai.c src/football_live_defense.c src/football_live_physics.c src/football_live_special.c src/football_live_film.c
 
 .PHONY: live-systems-test
 live-systems-test: core-libs
@@ -435,3 +435,10 @@ vitamin-test: core-libs
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/vitamin_test.c src/football_career.c src/football_career_save.c src/football_roster.c $(LIVE_SRCS) src/football_stats.c src/football_rules.c src/football_playbook.c $(CORE_LIBS) -lm -o $(BUILD)/vitamin_test
 	$(BUILD)/vitamin_test
 test: vitamin-test
+
+.PHONY: film-test
+film-test: core-libs
+	mkdir -p $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/film_test.c src/football_roster.c $(LIVE_SRCS) src/football_stats.c src/football_rules.c src/football_playbook.c $(CORE_LIBS) -lm -o $(BUILD)/film_test
+	$(BUILD)/film_test
+test: film-test
