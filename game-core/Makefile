@@ -1292,6 +1292,14 @@ $(BUILD)/dragon_darts_host_test: tests/dragon_darts_host_test.c $(BUILD)/libgc.a
 	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB) -lm -o $@
 .PHONY: dragon-darts-host-test
 
+all: $(BUILD)/pursuit_host_test
+test: pursuit-host-test
+pursuit-host-test: $(BUILD)/pursuit_host_test
+	$(BUILD)/pursuit_host_test
+$(BUILD)/pursuit_host_test: tests/pursuit_host_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB) -lm -o $@
+.PHONY: pursuit-host-test
+
 all: $(BUILD)/mega_abilities_host_test
 test: mega-abilities-host-test
 mega-abilities-host-test: $(BUILD)/mega_abilities_host_test
