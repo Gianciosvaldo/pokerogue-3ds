@@ -207,6 +207,9 @@ typedef struct pr_turn_move {
     uint8_t result;                /* MoveResult, or PR_MOVE_RESULT_UNDEFINED */
     int8_t targets[4];             /* BattlerIndex; the damage-path difftest leaves them empty */
     uint8_t n_targets;
+    /* PR_DEV_CONVERSION_2: the move's type as it was used (Normalize, Pixilate, Weather Ball, Tera Blast...), PokemonType + 1; 0 = not
+     * recorded, which is every entry at the pin and any entry loaded from a save. Not saved. */
+    uint8_t type_used;
 } pr_turn_move;
 /* The newest entries kept per Pokemon. The deepest ported read is Rollout's (limit + 1 = 6);
  * a read past the kept entries reports PR_FEAT_MOVE_HISTORY instead of guessing. */
@@ -674,6 +677,7 @@ typedef struct pr_battle {
 #define PR_DEV_FUSION_ABILITIES   0x4u  /* the abilities NoFusionAbilityAbAttr switches off work on a fusion: see DEVIATIONS.md */
 #define PR_DEV_SHELL_SIDE_ARM_CONTACT 0x8u  /* Shell Side Arm makes contact while it is physical (the pin marks it partial): see DEVIATIONS.md */
 #define PR_DEV_TERA_MOVE_CATEGORY 0x10u /* Tera Blast and Tera Starstorm pick their category from the stat stages alone (the pin marks Tera Starstorm partial): see DEVIATIONS.md */
+#define PR_DEV_CONVERSION_2       0x20u /* Conversion 2 reads the type its target's last move had when it was used (the pin marks it partial): see DEVIATIONS.md */
 
 /* PR_DEV_ILLUSION: on entry, the disguise; after a damaging hit, its end (true when it broke) */
 void pr_illusion_on_summon(pr_battle *bt, pr_pokemon *p);

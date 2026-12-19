@@ -997,7 +997,8 @@ void pr_apply_move_effect(pr_battle *bt, pr_engine *e, int ph, int attr_index, p
         if (!effect_can_apply(ef, user, target)) return;
         const pr_turn_move *last = pr_last_move(bt, target, 0);
         if (!last) return;
-        int attack_type = pr_moves[last->move].type;
+        /* PR_DEV_CONVERSION_2: the type the move had when it was used, where it was recorded; else the move's own, as the pin reads it */
+        int attack_type = last->type_used ? last->type_used - 1 : pr_moves[last->move].type;
         if (attack_type == POKEMON_TYPE_STELLAR || attack_type == POKEMON_TYPE_UNKNOWN) return;
         int8_t current[PR_MAX_TYPES], choices[PR_TYPE_COUNT];
         int n = pr_get_types(user, current, PR_TYPES_ORIGINAL_IF_STELLAR), count = 0;

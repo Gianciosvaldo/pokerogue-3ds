@@ -649,6 +649,9 @@ void pr_push_history_shared(pr_battle *bt, pr_engine *e, pr_pokemon *p, pr_turn_
 {
     /* pushMoveHistory: only while the Pokemon is on the field */
     if (!p->on_field || p->switch_out_status) return;
+    /* PR_DEV_CONVERSION_2: remember the type the move has now, for Conversion 2 (the pin's reads the move's own) */
+    if ((bt->deviations & PR_DEV_CONVERSION_2) && tm.move > 0 && tm.move < PR_MOVE_COUNT)
+        tm.type_used = (uint8_t)(pr_get_move_type(bt, p, tm.move) + 1);
     if (list >= 0) {
         if (list >= e->n_target_lists) { limit(bt, e); return; }
         memcpy(tm.targets, e->target_lists[list].v, 4);
