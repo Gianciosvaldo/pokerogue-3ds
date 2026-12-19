@@ -56,6 +56,25 @@ typedef struct { float x,y;unsigned pressed;int receiver; } FootballLiveInput;
  * Formation setup clears it; checkpoints rebuild actors rather than storing it. */
 typedef struct { FootballAttributes attributes;float x,y,vx,vy,stun,contact,block_time,block_cooldown,block_edge,route_y;
     uint8_t roster,block_peer,route_peer;int8_t route_side,facing;bool home; } FootballLiveActor;
+/* Film Study (lorenzo 2026-12-18, "Defensive Adaptation"): each drive remembers what the team with the ball has called. Call a category
+ * (Run or Pass, the playbook's own types) a third time and the other team's eleven have seen it: for that snap their speed, agility, tackling
+ * and hands are FB_FILM_BONUS_PERCENT higher per stack, the third call of the drive being one stack, the fourth two, the fifth and later three
+ * (FB_FILM_STACK_MAX). It works the same both ways: the Kanto trainer's defense reads the human's offense, and the human's defense reads the
+ * trainer's. Kicks and the two-point play are not tallied. The tally belongs to one drive: it starts again when the ball changes hands, after
+ * any kick, and at the half. The defense's calls are kept too (Man, Zone, Blitz) so the screen can show the trainer's lean; they give no bonus.
+ * Not serialized: a checkpoint is taken at a call, and a drive resumed from a save starts clean. */
+#define FB_FILM_PIPS 8
+#define FB_FILM_STACK_MAX 3
+#define FB_FILM_BONUS_PERCENT 8
+/* The call a pip stands for: offense 0 Run, 1 Pass; defense 0 Man (and Cover 1), 1 Zone (Cover 2/3/4), 2 Blitz (and Cover 0). */
+enum { FB_FILM_RUN,FB_FILM_PASS };
+enum { FB_FILM_MAN,FB_FILM_ZONE,FB_FILM_BLITZ };
+typedef struct {
+    bool live;         /* a drive is being tallied */
+    uint8_t side,half; /* the team with the ball in it, and the half it began in (0 first, 1 second and overtime) */
+    uint8_t calls[2];  /* Run and Pass calls this drive */
+    uint8_t off_n,def_n,off[FB_FILM_PIPS],def[FB_FILM_PIPS]; /* the latest calls, oldest first, for the screen */
+} FootballFilm;
 typedef struct {
     FootballRules rules;
     FootballLiveActor actors[22];
@@ -97,6 +116,9 @@ typedef struct {
     /* Not serialized. What the human's playcall changed, kept until the snap so football_live_undo can put it back: the rules (a kick from the
      * try moves the ball), the call's random state (so the same call, or any other, meets the same defense), the last play and defense. */
     FootballRules undo_rules;uint32_t undo_rng;uint8_t undo_play,undo_defense;bool undo_valid;
+    /* Film Study (see FootballFilm). film is the tally of the drive being played; film_stacks is how many stacks the defense of THIS snap carries
+     * (set by the call, used by the formation, 0 for kicks and the try); undo_film is the tally as it was before the human's call. */
+    FootballFilm film,undo_film;uint8_t film_stacks;
     FootballResolvedPlay result;
     unsigned snaps;
 } FootballLive;
@@ -107,6 +129,16 @@ bool football_live_call(FootballLive *m,FootballPlayId play);
  * is snapped, for the CPU's plays, and for a kickoff (there is no playcall before it). */
 bool football_live_undo(FootballLive *m);
 bool football_live_can_undo(const FootballLive *m);
+/* Film Study. stacks: how many stacks the defense would carry if the team with the ball called this category now (0 when this drive has not
+ * yet called it twice, or when no drive is being tallied for the team with the ball). The trends are the latest calls of the team with the ball
+ * (Run/Pass kinds) and of the team defending (Man/Zone/Blitz kinds) this drive, oldest first, up to max; 0 when the tally is not for this possession. */
+unsigned football_live_film_stacks(const FootballLive *m,FootballPlayType category);
+unsigned football_live_film_offense_trend(const FootballLive *m,uint8_t *kinds,unsigned max);
+unsigned football_live_film_defense_trend(const FootballLive *m,uint8_t *kinds,unsigned max);
+/* The category of a defensive call. */
+unsigned football_live_film_scheme(FootballDefenseId id);
+/* Forget the drive (a checkpoint load, a kick, a kickoff). */
+void football_live_film_reset(FootballLive *m);
 /* Input axes are screen/world axes, normalized; receiver -1 or 0..4.
  * Edges consumed once even when a frame advances several fixed steps. */
 void football_live_tick(FootballLive *m,unsigned milliseconds,FootballLiveInput input);

@@ -159,6 +159,15 @@ int main(void)
                 assert(rects==depth_rects && fake.rect_count>frame && fake.text_count>=1); /* the diagram is classic-UI rectangles (depth 0), so a window over the card covers it */
                 fake_check(); /* the name (and the detail) inside the window, clear of each other */
                 for(unsigned r=frame;r<fake.rect_count;++r)assert(fake.rects[r].x>=x && fake.rects[r].y>=y && fake.rects[r].x+fake.rects[r].w<=x+w && fake.rects[r].y+fake.rects[r].h<=y+h); /* the diagram stays in the card */
+                /* Film Study's READ tag sits in the card's bottom left corner (football_live_screen.c: 40 x 14, 6 px in and 24 px up from the
+                 * bottom): no play's diagram, and no name, reaches into it. */
+                if(kind==0)for(unsigned r=frame;r<fake.rect_count;++r){
+                    const FakeRect *q=&fake.rects[r];
+                    const bool apart=q->x+q->w<=x+6 || q->x>=x+6+40 || q->y+q->h<=y+h-24 || q->y>=y+h-24+14;
+                    if(!apart)fprintf(stderr,"card %u: a diagram rectangle at %.0f,%.0f %.0fx%.0f is under the READ tag\n",id,q->x,q->y,q->w,q->h);
+                    assert(apart);
+                }
+                if(kind==0)for(unsigned t=0;t<fake.text_count;++t)assert(fake.texts[t].box.y+fake.texts[t].box.h<=y+h-24+.01f);
                 ++cards;
             }
         }

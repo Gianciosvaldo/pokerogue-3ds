@@ -346,6 +346,66 @@ int main(void)
         }
         assert(offense_cards==((1u<<FB_PLAY_COUNT)-1));assert(defense_cards==((1u<<FB_DEF_COUNT)-1));
     }
+    /* Film Study: pips for what the trainer has called this drive in the playcall's header (its schemes while the human attacks, its Run and Pass
+     * calls while the human defends), a READ tag on each play card the trainer's defense has read, and the read named on the snap. */
+    {
+        FootballCareer *w=(FootballCareer *)career();
+        static const uint8_t schemes[5]={FB_FILM_MAN,FB_FILM_ZONE,FB_FILM_BLITZ,FB_FILM_ZONE,FB_FILM_MAN},calls[5]={FB_FILM_RUN,FB_FILM_PASS,FB_FILM_PASS,FB_FILM_PASS,FB_FILM_RUN};
+        const uint8_t half=w->live.rules.quarter>=3;
+        #define PIPS(count,first_x,last_right) do{count=0;first_x=1e9f;last_right=-1e9f;for(unsigned r_=0;r_<fake.rect_count;++r_){const FakeRect *q_=&fake.rects[r_]; \
+            if(q_->w==8 && q_->h==8 && q_->y==FM_HEAD_Y+10){++count;if(q_->x<first_x)first_x=q_->x;if(q_->x+q_->w>last_right)last_right=q_->x+q_->w;}}}while(0)
+        #define TEXTS(prefix,count) do{count=0;for(unsigned t_=0;t_<fake.text_count;++t_)count+=!strcmp(fake.texts[t_].text,prefix);}while(0)
+        unsigned pips,reads;float first,last;
+        /* the tag of card 0..3 of the page (2 x 2, football_live_screen.c: 6 px in and 56 px down in its card, the text 3 and 2 px inside it) */
+        #define TAG(card) ({const char *found_=NULL;for(unsigned t_=0;t_<fake.text_count;++t_)if(fake.texts[t_].box.x==10+((card)%2)*155+6+3 && fake.texts[t_].box.y==40+((card)/2)*87+56+2)found_=fake.texts[t_].text;found_;})
+        w->live.phase=FB_LIVE_CALL;w->live.special=FB_SPECIAL_NONE;w->live.conversion=0;w->live.film_stacks=0;
+        /* the human attacks: five scheme pips right-aligned at 232 (two px of gap after the last), READ x2 on the two runs of page one, READ x1 on the two passes */
+        w->live.rules.offense=FB_HOME;
+        w->live.film=(FootballFilm){.live=true,.side=FB_HOME,.half=half,.calls={3,2},.off_n=5,.def_n=5};
+        memcpy(w->live.film.def,schemes,5);memcpy(w->live.film.off,calls,5);
+        for(unsigned n=0;n<8;++n){tick();if(on_bottom("Playbook 1/"))break;press(BTN_RIGHT);}
+        assert(on_bottom("Playbook 1/"));
+        PIPS(pips,first,last);assert(pips==5 && first==182 && last==230);
+        TEXTS("READ x2",reads);assert(reads==2);TEXTS("READ x1",reads);assert(reads==2);
+        /* a run is the first and third card of page one, a pass the second and fourth: each carries its own category's stacks */
+        assert(!strcmp(TAG(0),"READ x2") && !strcmp(TAG(1),"READ x1") && !strcmp(TAG(2),"READ x2") && !strcmp(TAG(3),"READ x1"));
+        w->live.film.calls[0]=0;tick();assert(!TAG(0) && !TAG(2) && !strcmp(TAG(1),"READ x1") && !strcmp(TAG(3),"READ x1")); /* only the passes are a habit */
+        w->live.film.calls[0]=3;
+        /* no habit yet: the pips stay (they are the trainer's calls), the tags go */
+        w->live.film.calls[0]=1;w->live.film.calls[1]=1;tick();
+        PIPS(pips,first,last);assert(pips==5);TEXTS("READ x1",reads);assert(!reads && !on_bottom("READ"));
+        /* never more than FB_FILM_PIPS */
+        w->live.film.def_n=FB_FILM_PIPS;tick();PIPS(pips,first,last);assert(pips==FB_FILM_PIPS && first==152);
+        /* the tally of another possession shows nothing, and neither does the other half */
+        w->live.film.side=FB_AWAY;tick();PIPS(pips,first,last);assert(!pips);
+        w->live.film.side=FB_HOME;w->live.film.half=(uint8_t)!half;tick();PIPS(pips,first,last);assert(!pips && !on_bottom("READ"));
+        w->live.film.half=half;w->live.film.calls[0]=4;
+        /* the try and the special teams page are not drives */
+        w->live.conversion=2;tick();PIPS(pips,first,last);assert(!pips && !on_bottom("READ"));w->live.conversion=0;
+        for(unsigned n=0;n<8;++n){tick();if(on_bottom("Special teams"))break;press(BTN_RIGHT);}
+        assert(on_bottom("Special teams"));PIPS(pips,first,last);assert(!pips && !on_bottom("READ"));
+        for(unsigned n=0;n<8;++n){tick();if(on_bottom("Playbook 1/"))break;press(BTN_RIGHT);}
+        /* the human defends: the trainer's calls, right-aligned at the header's edge; no tags (a defense is not a play to read) */
+        w->live.rules.offense=FB_AWAY;
+        w->live.film=(FootballFilm){.live=true,.side=FB_AWAY,.half=half,.calls={2,3},.off_n=4,.def_n=2};
+        memcpy(w->live.film.off,calls,4);
+        for(unsigned n=0;n<8;++n){tick();if(on_bottom("Defense 1/"))break;press(BTN_RIGHT);}
+        assert(on_bottom("Defense 1/"));
+        PIPS(pips,first,last);assert(pips==4 && first==264 && last==302);assert(!on_bottom("READ"));
+        w->live.film.side=FB_HOME;tick();PIPS(pips,first,last);assert(!pips);
+        /* the snap names the read from the human's side */
+        w->live.rules.offense=FB_HOME;w->live.snap_offense=FB_HOME;w->live.phase=FB_LIVE_SET;w->live.film_stacks=2;tick();assert(on_bottom("They read it x2") && !on_bottom("You read it"));
+        w->live.rules.offense=FB_AWAY;w->live.snap_offense=FB_AWAY;tick();assert(on_bottom("You read it x2") && !on_bottom("They read it"));
+        /* after an interception the ball is the other team's, but the read was made on the human's snap */
+        w->live.rules.offense=FB_AWAY;w->live.snap_offense=FB_HOME;tick();assert(on_bottom("They read it x2") && !on_bottom("You read it"));
+        w->live.film_stacks=0;tick();assert(!on_bottom("They read it") && !on_bottom("You read it"));
+        w->live.film_stacks=3;w->live.special=FB_SPECIAL_PUNT;tick();assert(!on_bottom("They read it") && !on_bottom("You read it"));
+        #undef PIPS
+        #undef TEXTS
+        #undef TAG
+        w->live.special=FB_SPECIAL_NONE;w->live.film_stacks=0;memset(&w->live.film,0,sizeof w->live.film);
+        w->live.phase=FB_LIVE_CALL;w->live.rules.offense=FB_HOME;
+    }
     /* Every other menu, drawn: the result, the experience, evolution, shop and end screens, the checkpoint error, and a failed save on top. */
     {
         FootballCareer *w=(FootballCareer *)career();
