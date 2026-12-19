@@ -171,6 +171,8 @@ jobs:
         run: python3 game-core/tools/uproar-guards.py
       - name: Check the Dragon Darts test catches its planted faults
         run: python3 game-core/tools/dragon-darts-guards.py
+      - name: Check the Pursuit test catches its planted faults
+        run: python3 game-core/tools/pursuit-guards.py
       - name: Check mystery encounter UI and reward failure controls
         run: python3 game/tests/check_mystery_ui_faults.py
       - name: Check the app's nickname tests catch their planted faults

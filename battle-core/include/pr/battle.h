@@ -391,6 +391,7 @@ typedef struct pr_pokemon {
     pr_received_history received_history;
     bool switched_in_this_turn, summoned_this_turn, failed_run_away;
     bool acted, stat_stages_increased, stat_stages_decreased, joined_round;
+    bool ambushed;                     /* PR_DEV_PURSUIT: a Pursuit is aimed at it as it switches out (turn data, never saved): double power, never misses */
     int32_t damage_taken, total_damage_dealt, single_hit_damage_dealt;
     uint16_t combining_pledge;         /* MoveId, 0 = none */
     int8_t hit_count, hits_left;       /* defaults 0 and -1 */
@@ -681,6 +682,7 @@ typedef struct pr_battle {
 #define PR_DEV_ROLLOUT            0x40u /* Rollout and Ice Ball lock the user in for five uses and double properly, Defense Curl included (the pin marks both partial): see DEVIATIONS.md */
 #define PR_DEV_UPROAR             0x80u /* Uproar locks the user in for three uses, wakes every sleeper on the field and keeps all of them awake (the pin marks it partial): see DEVIATIONS.md */
 #define PR_DEV_DRAGON_DARTS       0x100u /* Dragon Darts aims its two hits at both foes when it can, else both at the one it can hit (the pin marks it partial): see DEVIATIONS.md */
+#define PR_DEV_PURSUIT            0x200u /* Pursuit hits a foe that is switching out before it goes, at double power and without missing (the pin gives it no effect): see DEVIATIONS.md */
 
 /* PR_DEV_ILLUSION: on entry, the disguise; after a damaging hit, its end (true when it broke) */
 void pr_illusion_on_summon(pr_battle *bt, pr_pokemon *p);

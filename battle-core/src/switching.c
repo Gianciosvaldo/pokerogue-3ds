@@ -485,6 +485,9 @@ void pr_switch_summon_phase(pr_battle *bt, pr_engine *e, int ph)
         return;
     }
     pr_pokemon *last = bt->party[side][field];                             /* getPokemon() */
+    /* PR_DEV_PURSUIT: a leaver (withdrawn by its own switch command) that the Pursuit hit knocked out does not switch: the faint takes its place and
+     * the player picks the replacement. (The faint's own replacement phase is not do_return, so it is not stopped here.) */
+    if ((bt->deviations & PR_DEV_PURSUIT) && do_return && last->hp <= 0) return;
     int tslot = field % 2 ? TRAINER_SLOT_TRAINER_PARTNER : TRAINER_SLOT_TRAINER;
 
     /* SummonPhase.start: PreSummonAbAttr for getPokemon(), the Pokemon still in the field slot */

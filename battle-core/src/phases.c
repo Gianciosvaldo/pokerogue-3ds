@@ -640,6 +640,40 @@ static void handle_fight_command(pr_battle *bt, pr_engine *e, pr_pokemon *p, int
     pr_phase_push(bt, e, ph);
 }
 
+/* PR_DEV_PURSUIT: a Pokemon of the other side that chose Pursuit this turn (and so has not moved yet) strikes the one that is switching out, before
+ * the switch: its move phase is made now, aimed at the leaver, ahead of the leaver's switch phase, and its own turn is taken (the move is used once,
+ * its PP spent once). The leaver is marked for double power and no miss (`ambushed`, turn data: gone when the turn data is reset) */
+static void pursuit_ambush(pr_battle *bt, pr_engine *e, pr_pokemon *leaving)
+{
+    int leaving_b = pr_battler_index(bt, leaving);
+    pr_pokemon *hunters[2];
+    int slots[2], nh = 0;
+    pr_speed_iter it;
+    pr_pokemon *y;
+    pr_speed_iter_init(bt, &it, leaving->is_player ? ARENA_TAG_SIDE_ENEMY : ARENA_TAG_SIDE_PLAYER);
+    while ((y = pr_speed_iter_next(bt, &it)) && nh < 2) {
+        int yb = pr_battler_index(bt, y);
+        struct pr_turn_command *yc = &bt->commands[yb];
+        if (yb < 0 || yc->command != COMMAND_FIGHT || yc->skip || yc->no_move || yc->move != MOVE_ID_PURSUIT || !is_active_on_field(bt, y)) continue;
+        int slot = -1;
+        for (int k = 0; k < PR_N_MOVES(y); k++)
+            if (PR_MOVES(y)[k] == MOVE_ID_PURSUIT
+                && PR_PP_USED(y)[k] < move_pp(&pr_moves[MOVE_ID_PURSUIT], PR_PP_UP(y)[k], PR_MAX_PP(y)[k])) {
+                slot = k;
+                break;
+            }
+        if (slot < 0) continue;
+        yc->skip = true;
+        hunters[nh] = y;
+        slots[nh++] = slot;
+    }
+    if (!nh) return;
+    leaving->ambushed = true;
+    const int8_t aim[1] = {(int8_t)leaving_b};
+    for (int k = 0; k < nh; k++)            /* move phases come out in speed order whichever way they are queued */
+        pr_unshift_move_phase(bt, e, hunters[k], MOVE_ID_PURSUIT, slots[k], aim, 1, MOVE_USE_MODE_NORMAL, MOVE_PHASE_TIMING_MODIFIER_FIRST);
+}
+
 static void made_in_heaven_turn_start(pr_battle *bt, pr_engine *e);
 static void the_world_turn_start(pr_battle *bt, pr_engine *e);
 static void perfect_being_phase(pr_battle *bt, pr_engine *e, int battler, int value);
@@ -714,6 +748,8 @@ static void turn_start(pr_battle *bt, pr_engine *e)
             s->sw_slot = c->cursor;
             s->sw_do_return = true;
             s->sw_player = mon->is_player;
+            /* a level keeps insertion order, so the ambush is queued first and strikes before the switch */
+            if (bt->deviations & PR_DEV_PURSUIT) pursuit_ambush(bt, e, mon);
             pr_phase_unshift(bt, e, q);
             break;
         }
@@ -1933,6 +1969,7 @@ double pr_calculate_battle_accuracy(pr_battle *bt, pr_pokemon *user, pr_pokemon 
             pr_note_unported(bt, cls);
         }
     }
+    if ((bt->deviations & PR_DEV_PURSUIT) && move == MOVE_ID_PURSUIT && target->ambushed) acc = -1;   /* Pursuit on a foe that is leaving never misses */
     pr_ab_params wonder = {.pokemon = target, .opponent = user, .move = move, .value = &acc};
     pr_apply_ab_attrs(bt, PR_AC_WonderSkinAbAttr, &wonder);
     if (acc == -1) return acc;
@@ -2858,6 +2895,7 @@ static void reset_turn_data(pr_pokemon *p)
     p->combining_pledge = 0;
     p->failed_run_away = p->joined_round = false;
     p->acted = false;
+    p->ambushed = false;
     p->order = -1;
     p->switched_in_this_turn = p->summoned_this_turn = false;
     p->pending_status = STATUS_EFFECT_NONE;

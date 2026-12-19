@@ -220,6 +220,7 @@ double pr_calculate_battle_power(pr_battle *bt, const pr_pokemon *src, const pr_
     if (m->category == MOVE_CATEGORY_STATUS) return -1;
     double power = m->power;
     pr_apply_variable_power(bt, src, def, move, &power);
+    if ((bt->deviations & PR_DEV_PURSUIT) && move == MOVE_ID_PURSUIT && def && def->ambushed) power *= 2;   /* Pursuit on a foe that is leaving */
 
     /* The ability type change only (no VariableMoveTypeAttr): Flash Fire, the sports
      * and type-boosting items look at this type. */
