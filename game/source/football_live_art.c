@@ -92,12 +92,73 @@ static bool banner(const FootballLive *m,char *out,size_t size)
     return true;
 }
 /* The short names of the conditions in force, for the scoreboard's second line ("RAIN + GRASSY"). */
-static void field_tag(const FootballField *f,char *out,size_t size)
+static void field_tag(unsigned weather_in_force,unsigned terrain_in_force,char *out,size_t size)
 {
     static const char *const weather[FB_WEATHER_COUNT]={[FB_WEATHER_SUN]="SUN",[FB_WEATHER_RAIN]="RAIN",[FB_WEATHER_SAND]="SAND",[FB_WEATHER_SNOW]="SNOW",[FB_WEATHER_WINDS]="WINDS"};
     static const char *const terrain[FB_TERRAIN_COUNT]={[FB_TERRAIN_ELECTRIC]="ELECTRIC",[FB_TERRAIN_GRASSY]="GRASSY",[FB_TERRAIN_MISTY]="MISTY",[FB_TERRAIN_PSYCHIC]="PSYCHIC"};
-    const char *w=f->weather<FB_WEATHER_COUNT?weather[f->weather]:NULL,*t=f->terrain<FB_TERRAIN_COUNT?terrain[f->terrain]:NULL;
+    const char *w=weather_in_force<FB_WEATHER_COUNT?weather[weather_in_force]:NULL,*t=terrain_in_force<FB_TERRAIN_COUNT?terrain[terrain_in_force]:NULL;
     if(w && t)snprintf(out,size,"%s + %s",w,t);else snprintf(out,size,"%s",w?w:t?t:"");
+}
+/* ---- Weather and terrain over the field, in plain rectangles (nothing is drawn from art): a tint of the field's hue, and a few small things moving
+ * through it, none more than WEATHER_PARTICLES of a kind. They move with the animation clock, so they go on while a message is up. ---- */
+enum { WEATHER_PARTICLES=36,TERRAIN_PARTICLES=14 };
+static uint32_t scramble(uint32_t x){x^=x>>16;x*=0x7feb352du;x^=x>>15;x*=0x846ca68bu;x^=x>>16;return x;}
+static float wrapped(float v,float lo,float hi){const float span=hi-lo;v=fmodf(v-lo,span);if(v<0)v+=span;return lo+v;}
+/* `count` things of w x h px, each placed by its number and moving at about (vx, vy) px a second after `seconds`; sway makes them wander sideways, blink makes them flicker. */
+static void drift(unsigned count,unsigned salt,float vx,float vy,float w,float h,u32 color,float seconds,float sway,bool blink)
+{
+    for(unsigned i=0;i<count;++i){
+        const uint32_t k=scramble(salt*7919u+i*104729u+1u);
+        const float speed=.75f+(float)((k>>24)&15)/30.0f; /* a quarter slower to a quarter faster */
+        float x=wrapped((float)(k%420u)+vx*speed*seconds,-10,410),y=wrapped(44+(float)((k>>9)%196u)+vy*speed*seconds,44,240);
+        x+=sway*sinf(seconds*1.7f+(float)i);
+        if(blink && (((unsigned)(seconds*9+(float)((k>>4)&7)))&3)==0)continue;
+        rect(x,y,w,h,.46f,color);
+    }
+}
+static void tint(unsigned r,unsigned g,unsigned b,unsigned a){rect(0,44,400,196,.44f,C2D_Color32(r,g,b,a));}
+static void field_effects(FootballRenderer *r,const FootballLive *m,const FootballCamera *cam,unsigned ms)
+{
+    const float t=(float)(ms%100000u)*.001f;
+    switch(r->weather){
+    case FB_WEATHER_SUN:
+        tint(255,200,90,34);
+        rect(280,44,120,70,.45f,C2D_Color32(255,240,170,26));rect(320,44,80,46,.45f,C2D_Color32(255,240,170,30));rect(352,44,48,26,.45f,C2D_Color32(255,250,200,40));
+        break;
+    case FB_WEATHER_RAIN:tint(30,50,90,70);drift(WEATHER_PARTICLES,1,-40,520,2,6,C2D_Color32(150,190,255,170),t,0,false);break;
+    case FB_WEATHER_SAND:tint(200,150,80,64);drift(WEATHER_PARTICLES-6,2,420,40,3,1,C2D_Color32(235,200,140,200),t,0,false);break;
+    case FB_WEATHER_SNOW:tint(190,210,240,40);drift(WEATHER_PARTICLES,3,10,48,2,2,C2D_Color32(250,252,255,230),t,6,false);break;
+    case FB_WEATHER_WINDS:tint(160,170,185,26);drift(WEATHER_PARTICLES/2,4,-560,18,15,1,C2D_Color32(230,235,240,150),t,0,false);break;
+    default:break;
+    }
+    switch(r->terrain){
+    case FB_TERRAIN_ELECTRIC:tint(255,230,60,40);drift(TERRAIN_PARTICLES,5,30,-20,2,2,C2D_Color32(255,245,120,230),t,3,true);break;
+    case FB_TERRAIN_GRASSY:tint(80,200,90,38);drift(TERRAIN_PARTICLES,6,18,-26,3,2,C2D_Color32(140,230,110,220),t,5,false);break;
+    case FB_TERRAIN_MISTY:tint(255,150,210,40);drift(TERRAIN_PARTICLES/2,7,14,-6,8,3,C2D_Color32(255,205,235,90),t,4,false);break;
+    case FB_TERRAIN_PSYCHIC:tint(170,90,230,40);drift(TERRAIN_PARTICLES,8,6,-30,2,2,C2D_Color32(225,175,255,210),t,4,false);break;
+    default:break;
+    }
+    /* Lightning: the strike's flash over the whole field, a bolt down to the player it hit, and what it did to him for the rest of the play. */
+    if(r->flash>0 && m->zap_actor<22){
+        const FootballLiveActor *a=&m->actors[m->zap_actor];const float x=football_camera_x(cam,a->x),y=football_camera_y(cam,a->y)-6;
+        rect(0,44,400,196,.55f,C2D_Color32(255,255,255,(unsigned)(190*(r->flash>1?1:r->flash))));
+        const u32 bolt=C2D_Color32(255,252,200,255);
+        static const float zig[5]={0,9,-7,6,0};
+        float cx=x,top=44,step=(y-44)/5;if(step<6)step=6;
+        for(unsigned i=0;i<5;++i){
+            const float nx=x+zig[i];
+            rect(fminf(cx,nx),top,fabsf(nx-cx)+3,3,.56f,bolt);rect(nx,top,3,step,.56f,bolt);
+            cx=nx;top+=step;
+        }
+    }
+    for(unsigned i=0;i<22;++i){
+        const FootballLiveActor *a=&m->actors[i];if(!a->zap)continue;
+        const float x=football_camera_x(cam,a->x),y=football_camera_y(cam,a->y)-36;
+        const char *word=a->zap==2?"OVERCHARGED":"PARALYZED";
+        const float width=(float)strlen(word)*5.7f;
+        rect(x-width/2-4,y-1,width+8,11,.7f,C2D_Color32(20,26,46,230));
+        label_at(r,word,x-width/2,y-2,.72f,.35f,a->zap==2?C2D_Color32(90,230,255,255):C2D_Color32(250,215,60,255));
+    }
 }
 void football_live_art_notice(FootballRenderer *r,const char *line)
 {
@@ -172,6 +233,7 @@ void football_live_art_top(FootballRenderer *r,const FootballCareer *c,const Foo
         world(cam,m->to_x-.6f,m->to_y-1.4f,1.2f,2.8f,.07f,C2D_Color32(255,210,63,200));
         if(m->kick_side==FB_AWAY && m->special==FB_SPECIAL_PUNT)label(r,"A: FAIR CATCH",138,218,.45f,gold);
     }
+    field_effects(r,m,cam,ms);
     char line[40];
     if(banner(m,line,sizeof line)){
         float pop=football_live_fx_banner_scale(m),width=(float)strlen(line)*13*pop,top=70-18*pop; /* high up, so the players it is about stay in view */
@@ -196,7 +258,7 @@ void football_live_art_top(FootballRenderer *r,const FootballCareer *c,const Foo
     else if(m->conversion)snprintf(situation,sizeof situation,"ROUND %u/%u   %s",c->round,(unsigned)FB_CAREER_ROUNDS,m->conversion==1?"TRY AFTER TOUCHDOWN":"TWO-POINT TRY");
     else snprintf(situation,sizeof situation,"ROUND %u/%u   %s  DOWN %u / %u YD",c->round,(unsigned)FB_CAREER_ROUNDS,dir>0?">>>":"<<<",m->rules.down,football_rules_distance(&m->rules));
     label(r,score,12,2,.53f,white);label(r,situation,12,23,.40f,gold);
-    char tag[32];field_tag(&m->field,tag,sizeof tag); /* the weather and terrain in force, at the right of the situation line */
+    char tag[32];field_tag(r->weather,r->terrain,tag,sizeof tag); /* the weather and terrain in force, at the right of the situation line */
     if(tag[0])label(r,tag,392-(float)strlen(tag)*6.5f,23,.40f,gold);
 }
 /* The cards of the playcall are classic windows with the emerald font: the window is the card, a yellow frame marks the one chosen, and

@@ -65,8 +65,8 @@ plant snap-not-held      "$S" 'football_career_tick(c,framing || telling?0:ms,co
 plant a-does-not-skip    "$S" 'skip=(controls->pressed&FB_LIVE_ACTION)!=0;' 'skip=false;' $LS
 plant b-ignored          "$S" 'if(undo && football_live_undo(m)){L.field_ms=0;return false;}' 'if(0 && undo && football_live_undo(m)){L.field_ms=0;return false;}' $LS
 plant never-goes-by      "$S" 'if(skip || ms>=L.field_ms){' 'if(skip){' $LS
-plant too-short          "$S" 'enum { FIELD_NOTE_MS=1600 };' 'enum { FIELD_NOTE_MS=800 };' $LS
-plant too-long           "$S" 'enum { FIELD_NOTE_MS=1600 };' 'enum { FIELD_NOTE_MS=3200 };' $LS
+plant too-short          "$S" 'enum { FIELD_NOTE_MS=1600,FLASH_MS=500 };' 'enum { FIELD_NOTE_MS=800,FLASH_MS=500 };' $LS
+plant too-long           "$S" 'enum { FIELD_NOTE_MS=1600,FLASH_MS=500 };' 'enum { FIELD_NOTE_MS=3200,FLASH_MS=500 };' $LS
 plant input-leaks        "$S" 'controls->pressed=0;controls->receiver=-1;
     if(undo' 'controls->receiver=-1;
     if(undo' $LS
@@ -105,8 +105,8 @@ plant base-over-message  "$S" '(m->phase==FB_LIVE_CALL || m->phase==FB_LIVE_SET)
 plant base-in-play       "$S" '(m->phase==FB_LIVE_CALL || m->phase==FB_LIVE_SET) && !L.field_ms;' '(m->phase==FB_LIVE_CALL || m->phase==FB_LIVE_SET || m->phase==FB_LIVE_PLAY) && !L.field_ms;' $LS
 plant base-not-at-call   "$S" '(m->phase==FB_LIVE_CALL || m->phase==FB_LIVE_SET) && !L.field_ms;' '(m->phase==FB_LIVE_SET) && !L.field_ms;' $LS
 plant base-not-set       "$S" '(m->phase==FB_LIVE_CALL || m->phase==FB_LIVE_SET) && !L.field_ms;' '(m->phase==FB_LIVE_CALL) && !L.field_ms;' $LS
-plant base-never         "$S" '            field_bases();
-' '            if(0)field_bases();
+plant base-never         "$S" '            field_look();
+' '            if(0)field_look();
 ' $LS
 plant legend-green       "$S" 'football_menu_text(TS_SUMMARY_GREEN,FM_PX_SMALL,FM_LIST_X+14,y+40,FM_LIST_W-28,"Green base: the conditions help that player");' '' $LS
 plant legend-red         "$S" 'football_menu_text(TS_SUMMARY_RED,FM_PX_SMALL,FM_LIST_X+14,y+58,FM_LIST_W-28,"Red base: they hurt him");' '' $LS
@@ -116,5 +116,33 @@ plant art-green-missing  "$A" 'if(r->base[i]!=0)rect(' 'if(r->base[i]<0)rect(' $
 plant art-base-same-size "$A" 'rect(x-shadow/2-2,y+7,shadow+4,6,.10f,' 'rect(x-shadow/2,y+8,shadow,4,.10f,' $LA
 plant art-base-ignored   "$A" 'if(r->base[i]!=0)rect(' 'if(0)rect(' $LA
 plant art-dark-lost      "$A" 'else rect(x-shadow/2,y+8,shadow,4,.10f,C2D_Color32(15,50,23,220));' 'else rect(x-shadow/2,y+8,shadow,4,.10f,C2D_Color32(15,50,23,200));' $LA
+# What the field shows: the old field under a message, the weather and terrain over it, lightning
+plant look-no-hold       "$S" 'const FootballField *shown=held?&m->undo_field:&m->field;' 'const FootballField *shown=(held&&0)?&m->undo_field:&m->field;' $LS
+plant look-held-wrong    "$S" 'const FootballField *shown=held?&m->undo_field:&m->field;' 'const FootballField *shown=held?&m->field:&m->undo_field;' $LS
+plant look-weather-lost  "$S" 'L.renderer.weather=shown->weather;' 'L.renderer.weather=0;' $LS
+plant look-terrain-lost  "$S" 'L.renderer.terrain=shown->terrain;' 'L.renderer.terrain=0;' $LS
+plant flash-never        "$S" 'if(!L.zapped){L.zapped=true;L.flash_ms=FLASH_MS;}' 'if(!L.zapped){L.zapped=true;L.flash_ms=0;}' $LS
+plant flash-repeats      "$S" 'if(!L.zapped){L.zapped=true;L.flash_ms=FLASH_MS;}' 'if(1){L.zapped=true;L.flash_ms=FLASH_MS;}' $LS
+plant flash-stays        "$S" '    L.flash_ms=L.flash_ms>ms?L.flash_ms-ms:0;
+' '' $LS
+plant flash-next-play    "$S" '}else L.zapped=false;' '}' $LS
+plant flash-short        "$S" 'FIELD_NOTE_MS=1600,FLASH_MS=500' 'FIELD_NOTE_MS=1600,FLASH_MS=100' $LS
+plant flash-not-scaled   "$S" 'L.renderer.flash=(float)L.flash_ms/FLASH_MS;' 'L.renderer.flash=L.flash_ms?1.0f:0.0f;' $LS
+plant tag-ignores-hold   "$A" 'field_tag(r->weather,r->terrain,tag,sizeof tag);' 'field_tag(0,0,tag,sizeof tag);' $LA
+plant rain-no-tint       "$A" 'case FB_WEATHER_RAIN:tint(30,50,90,70);' 'case FB_WEATHER_RAIN:' $LA
+plant terrain-no-tint    "$A" 'case FB_TERRAIN_PSYCHIC:tint(170,90,230,40);' 'case FB_TERRAIN_PSYCHIC:' $LA
+plant too-many-particles "$A" 'enum { WEATHER_PARTICLES=36,TERRAIN_PARTICLES=14 };' 'enum { WEATHER_PARTICLES=90,TERRAIN_PARTICLES=14 };' $LA
+plant particles-frozen   "$A" 'const float t=(float)(ms%100000u)*.001f;' 'const float t=0*(float)(ms%100000u);' $LA
+plant no-particles-snow  "$A" 'drift(WEATHER_PARTICLES,3,10,48,2,2,' 'drift(0,3,10,48,2,2,' $LA
+plant sun-no-glare       "$A" 'rect(352,44,48,26,.45f,C2D_Color32(255,250,200,40));' '' $LA
+plant sun-particles      "$A" 'rect(280,44,120,70,.45f,C2D_Color32(255,240,170,26));' 'drift(4,9,0,0,2,2,C2D_Color32(255,255,255,255),t,0,false);rect(280,44,120,70,.45f,C2D_Color32(255,240,170,26));' $LA
+plant no-flash           "$A" 'if(r->flash>0 && m->zap_actor<22){' 'if(0 && r->flash>0 && m->zap_actor<22){' $LA
+plant flash-at-rest      "$A" 'if(r->flash>0 && m->zap_actor<22){' 'if(m->zap_actor<22){' $LA
+plant flash-no-fade      "$A" '(unsigned)(190*(r->flash>1?1:r->flash))' '190' $LA
+plant bolt-short         "$A" 'for(unsigned i=0;i<5;++i){
+            const float nx=x+zig[i];' 'for(unsigned i=0;i<4;++i){
+            const float nx=x+zig[i];' $LA
+plant marker-never       "$A" 'const FootballLiveActor *a=&m->actors[i];if(!a->zap)continue;' 'const FootballLiveActor *a=&m->actors[i];if(1||!a->zap)continue;' $LA
+plant marker-words       "$A" 'a->zap==2?"OVERCHARGED":"PARALYZED"' 'a->zap==2?"PARALYZED":"OVERCHARGED"' $LA
 echo "$((total - fails)) of $total plants were caught"
 [ "$fails" = 0 ]

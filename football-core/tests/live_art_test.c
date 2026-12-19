@@ -34,6 +34,7 @@ void C2D_DrawText(const C2D_Text *t,unsigned flags,float x,float y,float z,float
 }
 static unsigned rects,line_rects;
 /* the bases of the players: the rectangles at depth .10 (the shadow under each), by colour */
+static unsigned tint_rects,glare_rects,particle_rects,flash_rects,bolt_rects;static float particle_x,particle_y;static unsigned flash_alpha;
 static unsigned base_dark,base_green,base_red,base_other;static float base_w_dark,base_w_green,base_h_dark,base_h_green;
 static bool capture;static float cap_x0,cap_y0,cap_x1,cap_y1; /* the extent of the rectangles drawn while a card is being drawn */
 /* The engine records these (football_live_fx); the art only reads them, so the test writes them itself. */
@@ -45,6 +46,11 @@ bool C2D_DrawRectSolid(float x,float y,float z,float w,float h,u32 color){
         else if(color==C2D_Color32(238,70,70,240))++base_red;
         else ++base_other;
     }
+    if(z>.4395f && z<.4405f)++tint_rects;
+    if(z>.4495f && z<.4505f)++glare_rects;
+    if(z>.4595f && z<.4605f){++particle_rects;particle_x+=x;particle_y+=y;assert(x>=0 && x+w<=400.01f && y>=44 && y+h<=240.01f);}
+    if(z>.5495f && z<.5505f){++flash_rects;flash_alpha=color>>24;}
+    if(z>.5595f && z<.5605f)++bolt_rects;
     line_rects+=z>.0595f && z<.0655f;assert(isfinite(w) && w>0 && isfinite(h) && h>0 && isfinite(x) && isfinite(y));++rects;
     if(capture){cap_x0=fminf(cap_x0,x);cap_y0=fminf(cap_y0,y);cap_x1=fmaxf(cap_x1,x+w);cap_y1=fmaxf(cap_y1,y+h);}return true;}
 const rr_frame *football_render_front_frame(const FootballRenderer *r,unsigned slot,uint32_t ms){(void)r;(void)ms;assert(slot<22);return &frame;}
@@ -100,14 +106,14 @@ int main(void)
         m->phase=FB_LIVE_CALL;m->event=FB_EVENT_NONE;m->special=FB_SPECIAL_NONE;m->conversion=0;
         for(unsigned w=0;w<FB_WEATHER_COUNT;++w)for(unsigned t=0;t<FB_TERRAIN_COUNT;++t){
             char want[40];if(w && t)snprintf(want,sizeof want,"%s + %s",weather[w],terrain[t]);else snprintf(want,sizeof want,"%s",w?weather[w]:terrain[t]);
-            m->field.weather=(uint8_t)w;m->field.terrain=(uint8_t)t;texts_n=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);
+            renderer.weather=(uint8_t)w;renderer.terrain=(uint8_t)t;texts_n=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);
             unsigned found=0;
             for(unsigned i=0;i<texts_n;++i)if(want[0] && !strcmp(seen[i],want)){++found;assert(fabsf(seen_x[i]+(float)strlen(want)*6.5f-392)<.01f && seen_scale[i]>.39f && seen_scale[i]<.41f && seen_x[i]>=150);}
             assert(found==(want[0]?1u:0u));
             /* nothing else in the frame is a condition's name */
             for(unsigned i=0;i<texts_n;++i)for(unsigned k=1;k<FB_WEATHER_COUNT;++k)assert(strcmp(seen[i],weather[k]) || !strcmp(seen[i],want));
         }
-        m->field=(FootballField){0};
+        renderer.weather=renderer.terrain=0;
         capture=true;cap_x0=cap_y0=1e9f;cap_x1=cap_y1=-1e9f;rects=0;texts_n=0;
         football_live_art_notice(&renderer,"Pelipper summoned the rain");
         assert(rects==3 && texts_n==1 && !strcmp(seen[0],"Pelipper summoned the rain") && seen_scale[0]>.54f && seen_scale[0]<.56f && cap_x0>=0 && cap_x1<=400 && cap_y0>=44 && cap_y1<=240);
@@ -126,6 +132,38 @@ int main(void)
         renderer.base[0]=1;renderer.base[5]=1;renderer.base[7]=-1;base_dark=base_green=base_red=base_other=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);
         assert(base_dark==19 && base_green==2 && base_red==1 && !base_other && base_w_green==base_w_dark+4 && base_h_green==6 && base_h_dark==4);
         memset(renderer.base,0,sizeof renderer.base);
+    }
+    /* Weather and terrain over the field: a tint of its hue and a bounded number of small moving things, only what the renderer is told to show; lightning is a flash,
+     * a bolt to the player it struck and a word over him. */
+    {
+        m->phase=FB_LIVE_PLAY;m->event=FB_EVENT_NONE;m->special=FB_SPECIAL_NONE;m->zap_actor=22;for(unsigned i=0;i<22;++i)m->actors[i].zap=0;
+        renderer.weather=renderer.terrain=0;renderer.flash=0;
+        tint_rects=glare_rects=particle_rects=flash_rects=bolt_rects=0;rects=0;drawn=0;football_live_art_top(&renderer,&career,&camera,5000);
+        const unsigned clear_rects=rects;assert(!tint_rects && !glare_rects && !particle_rects && !flash_rects && !bolt_rects);
+        for(unsigned w=1;w<FB_WEATHER_COUNT+FB_TERRAIN_COUNT-1;++w){
+            const bool is_weather=w<FB_WEATHER_COUNT;renderer.weather=(uint8_t)(is_weather?w:0);renderer.terrain=(uint8_t)(is_weather?0:w-FB_WEATHER_COUNT+1);
+            tint_rects=glare_rects=particle_rects=flash_rects=bolt_rects=0;particle_x=particle_y=0;rects=0;drawn=0;football_live_art_top(&renderer,&career,&camera,5000);
+            assert(tint_rects==1 && !flash_rects && !bolt_rects && rects>clear_rects && rects<=clear_rects+1+3+36); /* a tint, its glare or particles, never more than 40 rectangles */
+            assert(particle_rects<=36 && (renderer.weather==FB_WEATHER_SUN?particle_rects==0 && glare_rects==3:!glare_rects && particle_rects>=6));
+            const float x_then=particle_x,y_then=particle_y;
+            tint_rects=glare_rects=particle_rects=0;particle_x=particle_y=0;drawn=0;football_live_art_top(&renderer,&career,&camera,5000);
+            assert(particle_x==x_then && particle_y==y_then); /* the same moment, the same picture */
+            if(renderer.weather!=FB_WEATHER_SUN){particle_rects=0;particle_x=particle_y=0;drawn=0;football_live_art_top(&renderer,&career,&camera,5600);assert(particle_x!=x_then || particle_y!=y_then);} /* and it moves */
+        }
+        renderer.weather=FB_WEATHER_RAIN;renderer.terrain=FB_TERRAIN_GRASSY;tint_rects=particle_rects=0;drawn=0;football_live_art_top(&renderer,&career,&camera,5000);assert(tint_rects==2 && particle_rects<=36+14); /* both at once */
+        renderer.weather=renderer.terrain=0;
+        /* lightning: nothing without a strike; with one, the flash fades with the renderer's number, the bolt goes down to the struck player, a word stays over him */
+        m->zap_actor=22;renderer.flash=1;flash_rects=bolt_rects=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);assert(!flash_rects && !bolt_rects);
+        m->zap_actor=3;m->actors[3].zap=1;renderer.flash=1;flash_rects=bolt_rects=0;texts_n=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);
+        assert(flash_rects==1 && bolt_rects==10 && flash_alpha==190);
+        renderer.flash=.5f;flash_rects=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);assert(flash_rects==1 && flash_alpha>=94 && flash_alpha<=96); /* it fades with the number */
+        renderer.flash=1;
+        {bool word=false;for(unsigned i=0;i<texts_n;++i)word|=!strcmp(seen[i],"PARALYZED");assert(word);}
+        renderer.flash=0;flash_rects=bolt_rects=0;texts_n=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);assert(!flash_rects && !bolt_rects);
+        {bool word=false;for(unsigned i=0;i<texts_n;++i)word|=!strcmp(seen[i],"PARALYZED");assert(word);} /* the word stays after the flash */
+        m->actors[3].zap=2;texts_n=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);
+        {bool word=false,old=false;for(unsigned i=0;i<texts_n;++i){word|=!strcmp(seen[i],"OVERCHARGED");old|=!strcmp(seen[i],"PARALYZED");}assert(word && !old);}
+        m->actors[3].zap=0;m->zap_actor=22;
     }
     unsigned worst=0;
     /* Motion: no moment recorded draws the plain scene; every kind of moment stays inside sane bounds all through its life. */

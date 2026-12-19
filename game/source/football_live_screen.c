@@ -36,7 +36,7 @@ static struct {
     FootballPlayer evo_player;unsigned evo_key;bool evo_after; /* the evolved player the highlighted evolution offer would make */
     gc_run *scratch;
     uint16_t catalog[PR_SPECIES_COUNT];unsigned catalog_count,cursor,member,play_page,preview,preview_after,ms;
-    unsigned field_note,field_ms;char field_text[96]; /* the summon message being told before the snap (field_ms left to show; 0 none) and its text */
+    unsigned field_note,field_ms;char field_text[96];unsigned flash_ms;bool zapped; /* the lightning's flash (flash_ms left) and whether this play's strike has been shown */ /* the summon message being told before the snap (field_ms left to show; 0 none) and its text */
     unsigned achv_ms;int achv_id; /* the football achievement being told in the header (achv_id -1 none), for achv_ms more milliseconds */
     int asset_offense;bool editing,save_bad,save_failed,leaving,ignore_keys;
     unsigned held; /* the lineup screen: while editing is set, the position whose Pokemon was picked up (it moves only when A is pressed on another position) */
@@ -356,7 +356,7 @@ static const char *field_phrase(const FootballLive *m,const FootballFieldNote *n
 }
 /* The summon messages play one after another before the snap, the snap waiting for them: the call has been made, the field has changed (the
  * rules are in the engine) and the screen tells it. A or a tap goes on to the next, B takes the call back. */
-enum { FIELD_NOTE_MS=1600 };
+enum { FIELD_NOTE_MS=1600,FLASH_MS=500 }; /* a summon message, and the lightning's flash */
 static void field_say(unsigned i)
 {
     const FootballLive *m=&L.career.live;const FootballFieldNote *n=&m->field.note[i%FB_FIELD_NOTES];
@@ -525,6 +525,9 @@ static void update(ui_screen *s,float dt)
     bool framing=c->phase==FB_CAREER_MATCH && c->live.phase==FB_LIVE_SET && L.camera.ready && fabsf(L.camera.x-focus_x)>14;
     const bool telling=field_step(ms,&controls); /* a summon message holds the snap */
     football_career_tick(c,framing || telling?0:ms,controls);
+    /* Lightning: the flash starts the frame the match says the strike came (once a play) and fades in half a second. */
+    L.flash_ms=L.flash_ms>ms?L.flash_ms-ms:0;
+    if(c->phase==FB_CAREER_MATCH && c->live.zap_actor<22){if(!L.zapped){L.zapped=true;L.flash_ms=FLASH_MS;}}else L.zapped=false;
     /* The sounds of the match: the first look at a match is silent, then every frame says what happened since the last. A finished match is
      * already in the result phase when its last sounds are told, so the watch goes on through it. */
     if(c->phase==FB_CAREER_MATCH && !L.sound_armed){football_sound_reset(&L.sound,&c->live);L.sound_armed=true;}
@@ -986,11 +989,15 @@ static void top_menu(void)
     const char *tip=(c->phase==FB_CAREER_SHOP || c->phase==FB_CAREER_DRAFT) && shop_tip[0]?shop_tip:c->phase==FB_CAREER_ERROR?"Your checkpoint is kept exactly as it was.":c->phase==FB_CAREER_LINEUP?"Assign your lineup. Control every snap.":c->phase==FB_CAREER_SHOP?"Spend your winnings before the next round.":c->phase==FB_CAREER_EXP || c->phase==FB_CAREER_EVOLVE?"Level-ups and evolutions from the match.":"Thirteen trainers stand between you and the title.";
     football_menu_text_center(TS_WINDOW,FM_PX_SMALL,200,196+FM_TEXT_PAD+1,356,tip);
 }
-/* Before the snap each player's base shows what the weather and terrain do to him (green helped, red hurt, plain none), for both teams. It waits for
- * the summon message, so the field changes after it has been told, and it goes with the snap. */
-static void field_bases(void)
+/* What the top screen shows of the field, put in the renderer every frame. The weather and terrain in force, but while a summon message is up the ones from
+ * before the call (the field changes after the message has been told); the lightning's flash; and before the snap each player's base: green when the weather
+ * and terrain help him, red when they hurt him, plain otherwise, for both teams (it waits for the message too, and goes with the snap). */
+static void field_look(void)
 {
     const FootballLive *m=&L.career.live;
+    const bool held=L.field_ms>0 && L.career.phase==FB_CAREER_MATCH && m->phase==FB_LIVE_SET;
+    const FootballField *shown=held?&m->undo_field:&m->field;
+    L.renderer.weather=shown->weather;L.renderer.terrain=shown->terrain;L.renderer.flash=(float)L.flash_ms/FLASH_MS;
     const bool before_snap=L.career.phase==FB_CAREER_MATCH && (m->phase==FB_LIVE_CALL || m->phase==FB_LIVE_SET) && !L.field_ms;
     for(unsigned i=0;i<FB_RENDER_ACTOR_CAP;++i)L.renderer.base[i]=(int8_t)(before_snap?football_weather_actor_trend(m,i):0);
 }
@@ -1000,7 +1007,7 @@ static void draw(ui_screen *s,rr_screen which)
     if(!ui_space(which==RR_TOP?UI_PHYS_TOP:UI_PHYS_BOTTOM))return;
     if(which==RR_TOP){
         if(c->phase==FB_CAREER_MATCH || c->phase==FB_CAREER_RESULT){
-            field_bases();
+            field_look();
             football_live_art_top(&L.renderer,c,&L.camera,L.ms);
             if(L.field_ms && c->phase==FB_CAREER_MATCH && c->live.phase==FB_LIVE_SET)football_live_art_notice(&L.renderer,L.field_text);
         }
