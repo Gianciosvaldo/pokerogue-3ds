@@ -674,6 +674,30 @@ static void pursuit_ambush(pr_battle *bt, pr_engine *e, pr_pokemon *leaving)
         pr_unshift_move_phase(bt, e, hunters[k], MOVE_ID_PURSUIT, slots[k], aim, 1, MOVE_USE_MODE_NORMAL, MOVE_PHASE_TIMING_MODIFIER_FIRST);
 }
 
+/* PR_DEV_SKY_DROP: p is in the air when a Pokemon on the field took it on turn T (the turn of the lift) and the turn is T or T + 1: the lift turn and
+ * the turn of the drop. Anything that ends the carrying earlier (the drop itself, the carrier asleep or stopped) clears `sky_drop`; the turn limit is
+ * what ends it for every other way it can fail to happen. (`sky_drop` is only ever set with the bit on, so the bit is not asked again here.) */
+pr_pokemon *pr_sky_drop_carrier(const pr_battle *bt, const pr_pokemon *p)
+{
+    if (!p) return NULL;
+    for (int b = 0; b < 4; b++) {
+        pr_pokemon *c = bt->field[b];
+        if (c && c->sky_drop && c->sky_drop_target == p->id && c != p && bt->turn <= c->sky_drop_turn + 1) return c;
+    }
+    return NULL;
+}
+
+/* PR_DEV_SKY_DROP, the lift (the turn the move charges): not an ally, nothing in the way (a Substitute is the pin's own condition), not too heavy
+ * (200 kg), not already in the air, not out of reach (in the air or underground, or protected: the lift is the move's hit) */
+static bool sky_drop_can_lift(pr_battle *bt, const pr_pokemon *user, pr_pokemon *target)
+{
+    if (target->is_player == user->is_player) return false;
+    if (pr_get_weight(bt, target) >= 200.0) return false;
+    if (pr_sky_drop_carrier(bt, target)) return false;
+    if (pr_find_battler_tag_class(target, PR_TAGCLASS_SEMI_INVULNERABLE) || pr_find_battler_tag_class(target, PR_TAGCLASS_PROTECTED)) return false;
+    return true;
+}
+
 static void made_in_heaven_turn_start(pr_battle *bt, pr_engine *e);
 static void the_world_turn_start(pr_battle *bt, pr_engine *e);
 static void perfect_being_phase(pr_battle *bt, pr_engine *e, int battler, int value);
@@ -915,6 +939,7 @@ static void handle_pre_move_failures(pr_battle *bt, pr_engine *e, int ph)
     pr_phase *m = PH(ph);
     if (!m->cancelled && !m->failed) return;
     m->entry.result = MOVE_RESULT_FAIL;
+    m->pokemon->sky_drop = false;                              /* PR_DEV_SKY_DROP: a carrier that cannot move lets go */
     pr_push_history_shared(bt, e, m->pokemon, m->entry, entry_list(m));
     pr_lapse_tags(bt, e, m->pokemon, BATTLER_TAG_LAPSE_TYPE_MOVE_EFFECT);
     move_queue_shift(m->pokemon, NULL);
@@ -1277,6 +1302,7 @@ static void obtain_status_effect_phase(pr_battle *bt, pr_engine *e, int ph)
         /* doSetStatus shifts once when any matching tag existed, even if several
          * tags were removed. An unrelated queued move is otherwise preserved. */
         if (was_invulnerable) move_queue_shift(p, NULL);
+        p->sky_drop = false;                                 /* PR_DEV_SKY_DROP: asleep, it lets its target go */
     }
     p->status = (uint8_t)effect;
     p->status_toxic_turns = 0;
@@ -1306,6 +1332,8 @@ static bool first_failure_check(pr_battle *bt, pr_engine *e, int ph)
     pr_pokemon *user = m->pokemon;
     const pr_move *mv = &pr_moves[m->move.id];
     if (check_sleep(bt, e, ph) || check_freeze(bt, e, ph)) return true;
+    /* PR_DEV_SKY_DROP: a Pokemon held in the air does not move (silently: no PP, no message) */
+    if (pr_sky_drop_carrier(bt, user)) { move_cancel(m); return true; }
     /* checkPP */
     if (mv->pp != -1 && m->use_mode < MOVE_USE_MODE_IGNORE_PP && ref_pp_used(m) >= ref_move_pp(m)) {
         move_cancel(m);
@@ -1585,6 +1613,10 @@ static void use_move(pr_battle *bt, pr_engine *e, int ph, bool charging)
         fail_move(bt, e, ph, false);
         return;
     }
+    if (charging && (bt->deviations & PR_DEV_SKY_DROP) && m->move.id == MOVE_ID_SKY_DROP && nt && !sky_drop_can_lift(bt, user, targets[0])) {
+        fail_move(bt, e, ph, false);
+        return;
+    }
     if (charging) {
         /* chargeMove: MoveChargePhase(battlerIndex, targets[0], move, NORMAL ? IGNORE_PP : useMode) */
         int c = new_pokemon_phase(e, PH_MOVE_CHARGE, (int8_t)pr_battler_index(bt, user));   /* user.getBattlerIndex() */
@@ -1843,6 +1875,11 @@ static void move_charge_phase(pr_battle *bt, pr_engine *e, int ph)
         if (pr_attr_is(pr_attrs[mv->cattr0 + i].cls, PR_AC_MoveEffectAttr))
             pr_apply_move_effect(bt, e, ph, mv->cattr0 + i, user, target);
     pr_add_tag(bt, e, user, BATTLER_TAG_TYPE_CHARGING, 1, move, user->id);
+    if ((bt->deviations & PR_DEV_SKY_DROP) && move == MOVE_ID_SKY_DROP) {            /* the target is taken into the sky with the user */
+        user->sky_drop = true;
+        user->sky_drop_target = target->id;
+        user->sky_drop_turn = bt->turn;
+    }
 
     /* end(): applyMoveChargeAttrs("InstantChargeAttr", user, null, move, instantCharge) */
     c = PH(ph);
@@ -2018,11 +2055,15 @@ static int hit_check(pr_battle *bt, pr_engine *e, int ph, pr_pokemon *target, do
     }
     bool bypass = field_targeted || check_bypass_acc_and_invuln(bt, user, target, move);
     const pr_battler_tag *semi = pr_find_battler_tag_class(target, PR_TAGCLASS_SEMI_INVULNERABLE);
-    if (semi && !bypass) {
+    /* PR_DEV_SKY_DROP: a Pokemon held in the air is out of reach like one that flew up (Gust, Thunder... still hit it), for everything but the Sky Drop
+     * of the one holding it (it is locked into that move, so whatever it uses on the Pokemon it holds is the drop) */
+    pr_pokemon *carrier = pr_sky_drop_carrier(bt, target);
+    int semi_type = semi ? semi->type : carrier && carrier != user ? BATTLER_TAG_TYPE_FLYING : -1;
+    if (semi_type >= 0 && !bypass) {
         bool hits_tag = false;
         for (unsigned i = 0; i < mv->nattr; i++) {
             const pr_attr *a = &pr_attrs[mv->attr0 + i];
-            if (pr_attr_is(a->cls, PR_AC_HitsTagAttr) && ((const pr_attr_HitsTagAttr *)a->p)->tagType == semi->type)
+            if (pr_attr_is(a->cls, PR_AC_HitsTagAttr) && ((const pr_attr_HitsTagAttr *)a->p)->tagType == semi_type)
                 hits_tag = true;
         }
         if (!hits_tag) return HIT_CHECK_RESULT_MISS;
@@ -2058,6 +2099,8 @@ static int hit_check(pr_battle *bt, pr_engine *e, int ph, pr_pokemon *target, do
         return HIT_CHECK_RESULT_REFLECTED;
     }
     if (field_targeted) { *eff_out = 1; return HIT_CHECK_RESULT_HIT; }
+    /* PR_DEV_SKY_DROP: the drop does nothing to a Flying type (it was lifted all the same) */
+    if (move == MOVE_ID_SKY_DROP && carrier == user && pr_is_of_type(target, POKEMON_TYPE_FLYING)) return HIT_CHECK_RESULT_NO_EFFECT;
     bool cancel_msg = false;
     double eff = pr_get_move_effectiveness_ex(bt, target, user, move, false, &cancel_msg);
     if (eff == 0) return cancel_msg ? HIT_CHECK_RESULT_NO_EFFECT_NO_MESSAGE : HIT_CHECK_RESULT_NO_EFFECT;
@@ -2870,6 +2913,7 @@ static void move_end_phase(pr_battle *bt, pr_engine *e, int ph)
     pr_phase *me = PH(ph);
     pr_pokemon *p = slot(bt, me->battler);
     if (p) p->hits_left = -1;
+    if (p && p->sky_drop && !pr_get_battler_tag(p, BATTLER_TAG_TYPE_CHARGING)) p->sky_drop = false;   /* PR_DEV_SKY_DROP: the drop is done, the target is let go */
     if (!me->was_follow_up && is_active_on_field(bt, p)) pr_lapse_tags(bt, e, p, BATTLER_TAG_LAPSE_TYPE_AFTER_MOVE);
     bt->ignore_abilities = false;
     bt->ignoring_effect_source = -1;
@@ -2948,6 +2992,9 @@ static void reset_summon_data(pr_pokemon *p)
     pr_rebuild_all_history(p);
     p->temp_turn_count = p->temp_wave_turn_count = 1;
     p->n_ab_applied_summon = 0;
+    p->sky_drop = false;                                    /* PR_DEV_SKY_DROP */
+    p->sky_drop_target = 0;
+    p->sky_drop_turn = 0;
 }
 
 void pr_reset_turn_data(pr_pokemon *p) { reset_turn_data(p); }

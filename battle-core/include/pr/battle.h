@@ -392,6 +392,9 @@ typedef struct pr_pokemon {
     bool switched_in_this_turn, summoned_this_turn, failed_run_away;
     bool acted, stat_stages_increased, stat_stages_decreased, joined_round;
     bool ambushed;                     /* PR_DEV_PURSUIT: a Pursuit is aimed at it as it switches out (turn data, never saved): double power, never misses */
+    bool sky_drop;                     /* PR_DEV_SKY_DROP (summon data, never saved): this Pokemon took `sky_drop_target` (a Pokemon id) into the sky on `sky_drop_turn` */
+    uint32_t sky_drop_target;
+    int32_t sky_drop_turn;
     int32_t damage_taken, total_damage_dealt, single_hit_damage_dealt;
     uint16_t combining_pledge;         /* MoveId, 0 = none */
     int8_t hit_count, hits_left;       /* defaults 0 and -1 */
@@ -682,6 +685,7 @@ typedef struct pr_battle {
 #define PR_DEV_ROLLOUT            0x40u /* Rollout and Ice Ball lock the user in for five uses and double properly, Defense Curl included (the pin marks both partial): see DEVIATIONS.md */
 #define PR_DEV_UPROAR             0x80u /* Uproar locks the user in for three uses, wakes every sleeper on the field and keeps all of them awake (the pin marks it partial): see DEVIATIONS.md */
 #define PR_DEV_DRAGON_DARTS       0x100u /* Dragon Darts aims its two hits at both foes when it can, else both at the one it can hit (the pin marks it partial): see DEVIATIONS.md */
+#define PR_DEV_SKY_DROP           0x400u /* Sky Drop carries its target for the two turns: it cannot move, switch or be hit by others, a Flying type takes nothing and a heavy one is not lifted (the pin marks it partial): see DEVIATIONS.md */
 #define PR_DEV_PURSUIT            0x200u /* Pursuit hits a foe that is switching out before it goes, at double power and without missing (the pin gives it no effect): see DEVIATIONS.md */
 
 /* PR_DEV_ILLUSION: on entry, the disguise; after a damaging hit, its end (true when it broke) */
@@ -837,6 +841,8 @@ void pr_shell_side_arm_forecast(pr_battle *bt, const pr_pokemon *user, const pr_
 bool pr_move_hits_substitute(pr_battle *bt, int move, const pr_pokemon *user, const pr_pokemon *target);
 bool pr_is_opponent(const pr_battle *bt, const pr_pokemon *a, const pr_pokemon *b);
 const pr_pokemon *pr_get_ally(const pr_battle *bt, const pr_pokemon *p);
+/* PR_DEV_SKY_DROP: the Pokemon holding p in the air right now (NULL when none, or the bit is off) */
+pr_pokemon *pr_sky_drop_carrier(const pr_battle *bt, const pr_pokemon *p);
 bool pr_weather_effect_suppressed(pr_battle *bt);
 /* Weather.isImmutable(): the primal weathers (Heavy Rain, Harsh Sun, Strong Winds) */
 bool pr_weather_immutable(int weather);

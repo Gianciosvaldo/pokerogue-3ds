@@ -1299,6 +1299,13 @@ pursuit-host-test: $(BUILD)/pursuit_host_test
 $(BUILD)/pursuit_host_test: tests/pursuit_host_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB) -lm -o $@
 .PHONY: pursuit-host-test
+all: $(BUILD)/sky_drop_host_test
+test: sky-drop-host-test
+sky-drop-host-test: $(BUILD)/sky_drop_host_test
+	$(BUILD)/sky_drop_host_test
+$(BUILD)/sky_drop_host_test: tests/sky_drop_host_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB) -lm -o $@
+.PHONY: sky-drop-host-test
 
 all: $(BUILD)/mega_abilities_host_test
 test: mega-abilities-host-test

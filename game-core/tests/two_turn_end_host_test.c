@@ -40,7 +40,7 @@ void __wrap_gc_battle_end_cleanup(gc_run*run){
 }
 static int first_target(const gc_screen*s,int wanted){if(wanted>=0&&s->target_ok[wanted])return wanted;for(int k=0;k<4;k++)if(s->target_ok[k])return k;return-1;}
 static void play(int move,int slot,int target,int seed){
- setup(seed);CHECK(r.double_battle&&r.battle_type==BATTLE_TYPE_WILD);r.n_items=0;gc_items_to_battle(&r);r.bt.weather=WEATHER_TYPE_NONE;r.bt.terrain=TERRAIN_NONE;
+ setup(seed);CHECK(r.double_battle&&r.battle_type==BATTLE_TYPE_WILD);r.bt.deviations&=~PR_DEV_SKY_DROP;/* the native frames are the pin's: Sky Drop charges alone there (PR_DEV_SKY_DROP has its own test) */r.n_items=0;gc_items_to_battle(&r);r.bt.weather=WEATHER_TYPE_NONE;r.bt.terrain=TERRAIN_NONE;
  watched_move=move;watched_slot=slot;int starts=cleanups;
  for(int k=0;k<4;k++){
   pr_pokemon*p=r.bt.field[k];CHECK(p);p->hp=p->stats[STAT_HP]=k<2?100000:1;
