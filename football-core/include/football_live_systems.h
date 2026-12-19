@@ -35,6 +35,11 @@ bool football_live_run_path(const FootballLive *match,float depth,float lat,floa
 bool football_live_fake_active(const FootballLive *match);
 void football_live_fake_point(const FootballLive *match,float *x,float *y);
 bool football_live_screen_wall(const FootballLive *match,unsigned rank,float *x,float *y);
+/* Film Study (football_live_film.c). note: a scrimmage call was made with the defense already chosen (counts is false for the try's
+ * two-point play); it sets film_stacks for the snap and tallies the call. apply: the stacks make the eleven defenders (actors from
+ * defense_base) better for this snap, called by the formation. */
+void football_live_film_note(FootballLive *match,FootballPlayId play,bool counts);
+void football_live_film_apply(FootballLive *match,unsigned defense_base);
 /* Shared movement step for a player's intended direction (-1..1 per axis). */
 void football_live_move(FootballLiveActor *actor,float x,float y,bool sprint);
 /* Kick plays (football_live_special.c): formation, one fixed step, and the end of the dead ball. */

@@ -152,6 +152,39 @@ and for a kickoff (it follows the dead ball without a playcall). `tests/undo_tes
 two-point play, the kickoff, the CPU's offense, and 12 whole games each played straight and with every human call taken back and made
 again, which end in the same rules, random state, snaps, steps and stats.
 
+## Film Study
+
+lorenzo 2026-12-18 ("Defensive Adaptation"): a drive remembers what the team with the ball has called, and a team that keeps calling the same
+kind is read. The rules are his approved proposal, written out here so that retuning them is a decision and not an accident.
+
+- **What is tallied.** Each scrimmage call of the team with the ball, by the playbook's own type: Run or Pass (`FootballFilm.calls[2]`).
+  Kicks (`football_live_special`, which also ends the drive) and the two-point play are not tallied. The defense's scheme is kept as well,
+  as Man (Man, Cover 1 Robber), Zone (Cover 2, 3, 4) or Blitz (Blitz, Zone Blitz, Cover 0) (`football_live_film_scheme`), for the screen only.
+- **When a drive starts and ends.** The tally belongs to the team that began it in one half. It starts again when the other team has the ball, in
+  the second half, after any kick, and at a kickoff (`football_live_film_reset`, `football_live_film_note`). It is not saved in a
+  checkpoint: a drive resumed from a save starts clean (the call that sets the picture up on load is wiped, `football_career_save.c`).
+- **Stacks.** A call is read by the number of earlier calls of its kind this drive, less one, at most `FB_FILM_STACK_MAX` (3): the third Run or Pass
+  of a drive is one stack, the fourth two, the fifth and later three. A kind called once or twice is no habit (`football_live_film_stacks`).
+- **The bonus.** For that snap each of the other team's eleven has speed, agility, tackling and hands raised by `FB_FILM_BONUS_PERCENT` (8) per
+  stack, never above 99 (`football_live_film_apply`, run by the formation, so a defender who takes the ball on an interception keeps it for the play).
+  Strength, stamina and the throwing numbers are not touched, nor is the offense. It is the same both ways: the trainer's defense reads the
+  human's calls, and the human's defense reads the trainer's. Nothing draws a random number, so a seed replays the same game.
+- **Undo.** `remember_call` keeps the tally as it was (`undo_film`), and taking the call back restores it with no stacks, so changing one's mind
+  cannot be used to probe the defense and does not count a call twice.
+- **Screen** (`football_live_screen.c`). The playcall header carries up to `FB_FILM_PIPS` (8) pips for the trainer's calls this drive, oldest at the
+  left: its schemes while the human attacks (orange Man, blue Zone, red Blitz; right edge 232, left of the down and distance) and its Run (orange) and Pass
+  (blue) calls while the human defends (right edge 304). A play card the trainer's defense has already read carries a "READ x2" tag in its bottom
+  left corner, the one spot no diagram reaches (`live_art_test` checks all twenty cards). On the snap the header names the read from the human's side:
+  "They read it x2" or "You read it x2". None of it shows on the special teams page or for the try.
+- **Sizing** (throwaway runs before the build, equal teams, round 1, first and ten at midfield, 5,000 snaps): a run gains 1.19 yd and a pass 7.88 yd with
+  no read; with three stacks (`tests/film_test.c`, 1,440 snaps each) 1.37 yd falls to 0.72 and 7.87 to 6.96. Against two CPU sides about 28% of calls meet one
+  stack or more, 13% two or more and 7% three; drives average 3.9 scrimmage snaps.
+- **Not included.** Reads against a repeated defensive scheme, and any use of the trainer's trend by the CPU's own play calling.
+
+`tests/film_test.c` pins the ladder, the drive boundaries, the bonus on the actors in both directions (and its 99 ceiling), kicks, undo, the
+trends, that nothing draws a random number, and that three stacks cost yards. `tests/live_screen_test.c` and `tests/live_art_test.c` cover the
+pips, the tags and the geometry.
+
 ## Interceptions stay live
 
 An intercepted pass is not a dead ball. `begin_turnover` (in `football_live.c`) hands the ball to the defender who caught it, the way a kick

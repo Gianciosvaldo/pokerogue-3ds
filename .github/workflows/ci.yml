@@ -161,6 +161,8 @@ jobs:
         run: python3 game-core/tools/egg-pity-guards.py
       - name: Check the Shell Side Arm contact test catches its planted faults
         run: python3 game-core/tools/shell-side-arm-guards.py
+      - name: Check the Tera move category test catches its planted faults
+        run: python3 game-core/tools/tera-move-category-guards.py
       - name: Check mystery encounter UI and reward failure controls
         run: python3 game/tests/check_mystery_ui_faults.py
       - name: Check the app's nickname tests catch their planted faults
@@ -180,7 +182,7 @@ jobs:
       - name: Check the weather and terrain tests catch their planted faults
         run: football-core/tests/weather_plant.sh
       - name: Sanitize football match rules and replay tests
-        run: make -C football-core BUILD="$RUNNER_TEMP/football-sanitize" CFLAGS="-O1 -g -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer" rules-test match-test contact-test defense-test pass-test tactics-test live-test career-test shop-evo-test live-screen-test live-systems-test expanded-playbook-test movement-regression-test mega-career-test mega-split-test ai-test run-game-test pass-game-test route-line-test undo-test turnover-test stadium-test defense-goal-line-test defense-squat-test defense-overload-test special-test kickoff-test return-camera-test candy-test voucher-test opponent-test vitamin-test friendship-test pace-test evolve-all-test fx-test live-art-test menu-test menu-abi-test form-item-shop-test sound-test crowd-test weather-test weather-save-test
+        run: make -C football-core BUILD="$RUNNER_TEMP/football-sanitize" CFLAGS="-O1 -g -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer" rules-test match-test contact-test defense-test pass-test tactics-test live-test career-test shop-evo-test live-screen-test live-systems-test expanded-playbook-test movement-regression-test mega-career-test mega-split-test ai-test film-test run-game-test pass-game-test route-line-test undo-test turnover-test stadium-test defense-goal-line-test defense-squat-test defense-overload-test special-test kickoff-test return-camera-test candy-test voucher-test opponent-test vitamin-test friendship-test pace-test evolve-all-test fx-test live-art-test menu-test menu-abi-test form-item-shop-test sound-test crowd-test weather-test weather-save-test
       - name: Build encounter and money native comparison runners
         run: make -C game-core build/sync_nature_test build/wide_money_test build/endless_terminal_test build/tm_compat_diff_test build/egg_hatch_diff_test
 
@@ -195,8 +197,9 @@ jobs:
       - name: Animation player host test (needs libjansson; every move's animation file loads, not Tackle's)
         run: |
           sd-builder/tests/apt_install.sh libjansson-dev
-          make -C game/tests anim_details_test
+          make -C game/tests anim_details_test anim_bg_extension_test
           game/tests/build/anim_details_test
+          game/tests/build/anim_bg_extension_test
       - name: Check final-boss dialogue converter and playback failure controls
         run: python3 game/tests/check_final_boss_dialogue.py
       - name: Check controller event storage failure controls

@@ -30,6 +30,7 @@ static void arrange(FootballLive *m)
         *a=(FootballLiveActor){.attributes=m->units[m->rules.offense][os],.x=m->los+dir*depth,.y=oy[i],.roster=(uint8_t)os,.block_peer=255,.facing=(int8_t)dir,.home=off==0};
         *b=(FootballLiveActor){.attributes=m->units[1-m->rules.offense][ds],.x=m->los+dir*dx[i],.y=dy[i],.roster=(uint8_t)ds,.block_peer=255,.facing=(int8_t)-dir,.home=def==0};
     }
+    football_live_film_apply(m,def);
     m->hand_to=FB_NO_ACTOR;m->align=FB_ALIGN_SPREAD;m->flip=0;
     int run_side=random32(m)&1?1:-1;
     if(!m->special && play){
@@ -131,6 +132,7 @@ static void remember_call(FootballLive *m)
 {
     m->undo_valid=!football_live_cpu(m,(FootballSide)m->rules.offense);
     m->undo_field=m->field;m->undo_rules=m->rules;m->undo_rng=m->rng;m->undo_play=(uint8_t)m->play;m->undo_defense=(uint8_t)m->defense;
+    m->undo_film=m->film;
 }
 bool football_live_can_undo(const FootballLive *m){return m && m->phase==FB_LIVE_SET && m->undo_valid && !football_live_cpu(m,(FootballSide)m->rules.offense);}
 bool football_live_undo(FootballLive *m)
@@ -138,6 +140,7 @@ bool football_live_undo(FootballLive *m)
     if(!football_live_can_undo(m))return false;
     m->field=m->undo_field;m->rules=m->undo_rules;m->play=(FootballPlayId)m->undo_play;m->defense=(FootballDefenseId)m->undo_defense;
     m->special=FB_SPECIAL_NONE;m->phase=FB_LIVE_CALL;
+    m->film=m->undo_film;m->film_stacks=0; /* the call is taken back: so is what it told the defense */
     arrange(m); /* the picture the playcall shows, as before the call; its random draws do not count */
     m->rng=m->undo_rng;m->undo_valid=false;m->pending=0;
     return true;
@@ -150,7 +153,9 @@ bool football_live_call(FootballLive *m,FootballPlayId play)
         /* Scheme depends on situation/seed, never the selected offensive play. */
         m->defense=football_live_ai_defense(m);
     }
-    m->special=FB_SPECIAL_NONE;m->play=play;m->phase=FB_LIVE_SET;arrange(m);return true;
+    m->special=FB_SPECIAL_NONE;m->play=play;
+    football_live_film_note(m,play,m->conversion==0); /* before the formation: the stacks it lines the defense up with */
+    m->phase=FB_LIVE_SET;arrange(m);return true;
 }
 bool football_live_special(FootballLive *m,FootballSpecial kind)
 {
@@ -158,6 +163,7 @@ bool football_live_special(FootballLive *m,FootballSpecial kind)
     remember_call(m);football_weather_commit(m);
     /* The extra point is kicked from the 15, where the formation and the kick distance are those of a field goal. */
     if(kind==FB_SPECIAL_EXTRA_POINT){m->rules.ball=85;m->rules.first_down_at=100;}
+    football_live_film_reset(m); /* a kick ends the drive */
     m->special=(uint8_t)kind;m->play=FB_RUN_TOSS;m->phase=FB_LIVE_SET;arrange(m);return true;
 }
 bool football_live_go_for_two(FootballLive *m)
@@ -365,12 +371,14 @@ static void begin_next(FootballLive *m)
 {
     unsigned after=m->after;FootballRules *r=&m->rules;
     m->after=FB_AFTER_NONE;m->special=FB_SPECIAL_NONE;m->conversion=0;m->phase=FB_LIVE_CALL;m->undo_valid=false;
+    m->film_stacks=0;
     if(after==FB_AFTER_CONVERSION){
         /* The scorer lines up on the 4 for the try (a straight run from the 2 scored 93% of the time here, from the 4
          * 62%); the other team's drive waits in next_offense. */
         m->next_offense=r->offense;r->offense=m->after_side;r->ball=96;r->down=1;r->first_down_at=100;m->conversion=1;
     }else if(after==FB_AFTER_KICKOFF){
         r->offense=m->after_side;r->ball=35;r->down=1;r->first_down_at=45;
+        football_live_film_reset(m); /* the scoring drive is over */
         m->special=FB_SPECIAL_KICKOFF;m->play=FB_RUN_TOSS;m->phase=FB_LIVE_SET;
     }
     arrange(m);

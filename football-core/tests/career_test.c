@@ -37,11 +37,14 @@ int main(void)
     {
         static unsigned char checkpoint[FB_CAREER_SAVE_MAX];
         size_t base=football_career_save(&career,checkpoint,sizeof checkpoint);assert(base);
+        /* Film Study's tally is not saved: a resumed drive starts clean (the call that sets the picture up on load must not leave a Pass in it). */
+        career.live.film=(FootballFilm){.live=true,.side=FB_HOME,.half=1,.calls={3,2}};
         for(unsigned id=0;id<FB_PLAY_COUNT;++id)for(unsigned d=0;d<FB_DEF_COUNT;++d){
             career.live.play=(FootballPlayId)id;career.live.defense=(FootballDefenseId)d;
             n=football_career_save(&career,bytes,sizeof bytes);assert(n==base && !memcmp(checkpoint,bytes,n));
             assert(football_career_load(&loaded,&other,&profile,bytes,n));
             assert(loaded.live.phase==FB_LIVE_CALL && loaded.live.rng==career.live.rng);
+            assert(!loaded.live.film.live && loaded.live.film_stacks==0 && !loaded.live.film.calls[0] && !loaded.live.film.calls[1] && !loaded.live.film.off_n && !loaded.live.film.def_n);
             assert(football_live_call(&loaded.live,(FootballPlayId)id));loaded.live.defense=(FootballDefenseId)d;
         }
     }

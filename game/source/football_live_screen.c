@@ -538,6 +538,31 @@ static void save_failed_notice(void)
     football_menu_text(TS_SETTINGS_SELECTED,FM_PX_SMALL,FM_HEAD_X+12,FM_HEAD_Y+FM_TEXT_PAD+1,FM_HEAD_W-24,"Save failed: press START to retry or return");
 }
 static const char *const down_names[4]={"1st","2nd","3rd","4th"};
+/* Film Study (lorenzo 2026-12-18). The header of the playcall carries small pips for what the Kanto trainer has called this drive: its
+ * defensive schemes while the human has the ball (orange Man, blue Zone, red Blitz), its Run and Pass calls while the human defends (orange
+ * Run, blue Pass), oldest at the left and the latest FB_FILM_PIPS at most. They sit between the header's text and its right edge: right of
+ * "Choose your play" and left of the down and distance, or at the right edge of "Choose a defensive scheme", which has nothing there.
+ * A play the trainer's defense has already read (the third call of a kind this drive) carries a small READ tag in the bottom left corner of its card. */
+enum { FILM_PIP=8,FILM_PIP_PITCH=10,FILM_PIP_Y=FM_HEAD_Y+10,FILM_RIGHT_ATTACK=232,FILM_RIGHT_DEFEND=304,FILM_TAG_W=40,FILM_TAG_H=14 };
+static void film_pips(float right,const uint8_t *kinds,unsigned n,bool schemes)
+{
+    const rr_color orange=RR_RGBA(240,150,48,255),blue=RR_RGBA(76,201,240,255),red=RR_RGBA(232,53,74,255);
+    for(unsigned i=0;i<n;++i){
+        const rr_color color=kinds[i]==0?orange:kinds[i]==1?blue:schemes?red:blue;
+        rr_rect(right-(n-i)*FILM_PIP_PITCH,FILM_PIP_Y,FILM_PIP,FILM_PIP,color);
+    }
+}
+static void film_tag(float x,float y,float h,FootballPlayId id)
+{
+    const FootballLive *m=&L.career.live;const FootballPlayDefinition *p=football_playbook_get(id);
+    if(!p || m->conversion)return;
+    const unsigned stacks=football_live_film_stacks(m,p->type);
+    if(!stacks)return;
+    char text[24];snprintf(text,sizeof text,"READ x%u",stacks);
+    const float tx=x+6,ty=y+h-24; /* the bottom left corner is the one place no play's diagram reaches (live_art_test) */
+    football_menu_panel(tx,ty,FILM_TAG_W,FILM_TAG_H);
+    football_menu_text(TS_STATS_LABEL,FM_PX_TINY,tx+3,ty+2,FILM_TAG_W-6,text);
+}
 static void match_call(void)
 {
     FootballCareer *c=&L.career;L.play_page%=pages();bool home=c->live.rules.offense==FB_HOME,attempt=home && c->live.conversion==1;
@@ -545,6 +570,11 @@ static void match_call(void)
     char right[24]="";
     if(home && !c->live.conversion && c->live.rules.down>=1 && c->live.rules.down<=4)snprintf(right,sizeof right,"%s & %u",down_names[c->live.rules.down-1],football_rules_distance(&c->live.rules));
     football_menu_head(heading,right);
+    if(!attempt && !c->live.conversion && !special_page()){
+        uint8_t kinds[FB_FILM_PIPS];
+        if(home)film_pips(FILM_RIGHT_ATTACK,kinds,football_live_film_defense_trend(&c->live,kinds,FB_FILM_PIPS),true);
+        else film_pips(FILM_RIGHT_DEFEND,kinds,football_live_film_offense_trend(&c->live,kinds,FB_FILM_PIPS),false);
+    }
     if(attempt){
         char detail[48];
         snprintf(detail,sizeof detail,"+1   %u%% to make it",football_live_extra_point_chance(&c->live));
@@ -563,7 +593,11 @@ static void match_call(void)
         snprintf(detail,sizeof detail,"%s down, %u yd to go",down_names[c->live.rules.down>=1 && c->live.rules.down<=4?c->live.rules.down-1:3],football_rules_distance(&c->live.rules));
         football_menu_panel(FM_HEAD_X,126,FM_HEAD_W,FM_HEAD_H);football_menu_text(TS_MONEY,FM_PX_BODY,FM_HEAD_X+12,126+FM_TEXT_PAD,FM_HEAD_W-24,detail);
     }else for(unsigned i=0;i<option_count();++i){
-        if(home)football_live_art_card(&L.renderer,(FootballPlayId)(L.play_page*4+i),10+(i%2)*155,40+(i/2)*87,145,80,i==L.cursor);
+        if(home){
+            const FootballPlayId id=(FootballPlayId)(L.play_page*4+i);
+            football_live_art_card(&L.renderer,id,10+(i%2)*155,40+(i/2)*87,145,80,i==L.cursor);
+            film_tag(10+(i%2)*155,40+(i/2)*87,80,id);
+        }
         else football_live_art_defense_card(&L.renderer,(FootballDefenseId)(L.play_page*4+i),10+(i%2)*155,40+(i/2)*87,145,80,i==L.cursor);
     }
     char footer[80];
@@ -579,7 +613,10 @@ static void match_live(void)
     bool covering=m->special && ((m->stage==FB_STAGE_RETURN && m->rules.offense==FB_AWAY));
     bool receiving=m->special && ((m->stage!=FB_STAGE_RETURN && m->kick_side==FB_AWAY) || (m->stage==FB_STAGE_RETURN && m->rules.offense==FB_HOME));
     bool free_kick=m->special==FB_SPECIAL_PUNT || m->special==FB_SPECIAL_KICKOFF;
-    football_menu_head(m->phase==FB_LIVE_SET?"A or tap: snap the ball":"Live play",NULL);
+    /* Film Study: the snap says who has read the call, from the human's side. */
+    char read[32]="";
+    if(m->film_stacks && !m->special)snprintf(read,sizeof read,m->snap_offense==FB_HOME?"They read it x%u":"You read it x%u",m->film_stacks);
+    football_menu_head(m->phase==FB_LIVE_SET?"A or tap: snap the ball":"Live play",read[0]?read:NULL);
     const char *help;
     if(kicking)help=m->special==FB_SPECIAL_PUNT?"Circle Pad up/down aims the punt":m->special==FB_SPECIAL_KICKOFF?"Circle Pad up/down aims the kick":"The kicker takes the snap and kicks";
     else if(receiving && free_kick)help=m->stage==FB_STAGE_RETURN?"Circle Pad: run     B: juke":m->special==FB_SPECIAL_KICKOFF?"Circle Pad: get under it, then run it back":"Circle Pad: get under it     A: fair catch";

@@ -44,7 +44,7 @@ faults = [
     ("gooey-arguments-swapped", CA, "return pr_move_has_contact_flag(bt, m, b, a); }", "return pr_move_has_contact_flag(bt, m, a, b); }"),
     ("unseen-fist-without-target", AB, "flag_effect_applies(bt, move, MOVE_FLAGS_MAKES_CONTACT, user, NULL, vs, false))\n            return true;",
      "flag_effect_applies(bt, move, MOVE_FLAGS_MAKES_CONTACT, user, NULL, NULL, false))\n            return true;"),
-    ("real-runs-without-the-flag", GB, "PR_DEV_FUSION_ABILITIES | PR_DEV_SHELL_SIDE_ARM_CONTACT;", "PR_DEV_FUSION_ABILITIES;"),
+    ("real-runs-without-the-flag", GB, "| PR_DEV_SHELL_SIDE_ARM_CONTACT", ""),
 ]
 
 test = root / "tests/shell_side_arm_contact_host_test.c"

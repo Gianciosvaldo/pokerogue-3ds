@@ -682,9 +682,9 @@ double pr_get_effective_stat_p(pr_battle *bt, const pr_pokemon *p, int stat, con
     double v = pr_get_stat(p, stat, false);
     if (!sp->ignore_held_items) pr_apply_stat_booster_modifiers(bt, p, stat, &v);
 
-    /* Ruin abilities: getField(true) in field order, stop once one applied. Never ignored. */
+    /* Ruin abilities: getField(true) in field order, stop once one applied. Never ignored (but not read at all when sp->unmodified). */
     bool field_applied = false;
-    for (int i = 0; i < 4 && !field_applied; i++) {
+    for (int i = 0; i < 4 && !field_applied && !sp->unmodified; i++) {
         const pr_pokemon *f = bt->field[i];
         if (!pr_allowed_in_battle(bt, f)) continue;
         pr_ab_params fp = {.pokemon = f, .opponent = p, .move = -1, .simulated = sp->simulated, .stat = stat,
@@ -714,7 +714,7 @@ double pr_get_effective_stat_p(pr_battle *bt, const pr_pokemon *p, int stat, con
                                                   sp->is_critical, sp->simulated, sp->ignore_held_items);
     switch (stat) {
     case STAT_ATK:
-        if (pr_has_battler_tag(bt, p, BATTLER_TAG_TYPE_SLOW_START)) ret = (double)(effective_stat_int32(ret) >> 1);
+        if (!sp->unmodified && pr_has_battler_tag(bt, p, BATTLER_TAG_TYPE_SLOW_START)) ret = (double)(effective_stat_int32(ret) >> 1);
         break;
     case STAT_DEF:
         if (pr_is_of_type(p, POKEMON_TYPE_ICE) && weather == WEATHER_TYPE_SNOW) ret *= 1.5;

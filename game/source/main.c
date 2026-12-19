@@ -19,6 +19,7 @@
  * START + SELECT quits.
  */
 #include <3ds.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -111,6 +112,18 @@ static const char* speed_key(bool step) {
 }
 
 /* Settings' volumes (game_settings.h) reach the sound layer: the music (the player multiplies it with its fade) and the effects */
+/* A rectangle of the field (its coordinates) for the GPU's scissor on the top screen, which a move's background uses to draw the bands round the field
+ * (battle_anim.h: ba_set_clip). The field is drawn zoomed about (160, 132) at the origin (40, 30), as rr_draw does it; mui_clip adds the menus' origin. */
+static void field_clip(float x, float y, float w, float h) {
+  const float z = bv_field_zoom();
+  /* every edge is rounded the same way, so two rectangles that share one (the field and its band) share the pixel: none is drawn into twice */
+  const float x0 = roundf(160 + (x - 160) * z), x1 = roundf(160 + (x + w - 160) * z);
+  const float y0 = roundf(132 + (y - 132) * z), y1 = roundf(132 + (y + h - 132) * z);
+  mui_set_origin(RR_TOP, 40, 30);
+  mui_clip(x0, y0, x1 - x0, y1 - y0);
+}
+static void field_clip_off(void) { mui_clip_off(); }
+
 static void on_gain(float music, float sound) {
   (void)music;
   bgm_refresh_volume();
@@ -142,6 +155,7 @@ int main(void) {
   bv_set_speed_hook(speed_key);
   bv_set_field_view(fp_draw);
   ba_set_reclaim(mui_reclaim_images);   /* a move's background that will not load frees the menus' idle icon sheets and tries again (battle_anim.h) */
+  ba_set_clip(field_clip, field_clip_off);   /* a move's background is mirrored out over the top screen's bands instead of repeating (battle_anim.h) */
   mui_set_window_style(ui_window_style());
   ps_init();
   rs_config cfg;

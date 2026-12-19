@@ -29,6 +29,15 @@ build/anim_details_test: $(DETAILS_SRCS)
 anim_details_test: build/anim_details_test
 .PHONY: anim_details_test
 
+# a move's background over the top screen's bands: mirrored out from the field's edges, not repeated (needs libjansson; ABG_SRC / ABG_OUT for the plants)
+ABG_SRC := ../source/battle_anim.c
+ABG_OUT := build/anim_bg_extension_test
+$(ABG_OUT): anim_bg_extension_test.c $(ABG_SRC) ../source/tween.c ../gen/gm_enum_names.c $(BC)/gen/out/pr_data.c
+	@mkdir -p $(dir $(ABG_OUT))
+	$(CC) $(CPPFLAGS) -I../gen -I../../assets-pipeline/app-src/include $(CFLAGS) -fsanitize=address,undefined anim_bg_extension_test.c $(ABG_SRC) ../source/tween.c ../gen/gm_enum_names.c $(BC)/gen/out/pr_data.c -ljansson -lm -o $(ABG_OUT)
+anim_bg_extension_test: $(ABG_OUT)
+.PHONY: anim_bg_extension_test
+
 # a TurnInitPhase mid-turn keeps the phases still queued (a stale dynamic marker; Commander)
 PENDING_SRCS := pending_phases_test.c battle_setup.c $(wildcard $(BC)/src/*.c $(BC)/gen/out/*.c) $(wildcard $(AI)/src/*.c $(AI)/gen/out/*.c)
 build/pending_phases_test: $(PENDING_SRCS)

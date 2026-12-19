@@ -89,6 +89,7 @@ static void state(Stream *s,FootballCareer *c)
             uint32_t rng=m->rng;
             if(!football_live_call(m,FB_PASS_SLANTS))s->ok=false;
             m->rng=rng;m->phase=FB_LIVE_CALL;
+            football_live_film_reset(m); /* the call above only set the picture up: a resumed drive starts with a clean tally */
         }
     }
 }
