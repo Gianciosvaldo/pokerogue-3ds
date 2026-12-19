@@ -2,6 +2,7 @@
 #include "football_live_systems.h"
 #include "pr_enums.h"
 #include <math.h>
+#include <stdio.h>
 const char *football_weather_name(unsigned weather)
 {
     static const char *const names[FB_WEATHER_COUNT]={"Clear","Harsh sunlight","Rain","Sandstorm","Snow","Strong winds"};
@@ -39,13 +40,18 @@ static const pr_form *find_form(unsigned species,unsigned form)
     for(unsigned j=0;j<PR_FORM_COUNT;++j)if(pr_forms[j].species==species && pr_forms[j].form_index==form)return &pr_forms[j];
     return NULL;
 }
+unsigned football_weather_slot_ability(unsigned species,unsigned form,unsigned slot)
+{
+    const pr_form *f=find_form(species,form);
+    return !f?0:slot==2 && f->ability_hidden?f->ability_hidden:slot>=1 && f->ability2?f->ability2:f->ability1;
+}
 void football_weather_prepare(FootballLive *m,const FootballRoster *r,uint32_t seed)
 {
     if(!m || !r)return;
     for(unsigned i=0;i<22;++i){
         const pr_form *f=find_form(r->mon[i].b.species,r->mon[i].b.form);
         unsigned slot=r->mon[i].ability_index;
-        m->ability[FB_HOME][i]=!f?0:slot==2 && f->ability_hidden?f->ability_hidden:slot>=1 && f->ability2?f->ability2:f->ability1;
+        m->ability[FB_HOME][i]=(uint16_t)football_weather_slot_ability(r->mon[i].b.species,r->mon[i].b.form,slot);
         m->type[FB_HOME][i][0]=f?f->type1:-1;m->type[FB_HOME][i][1]=f?f->type2:-1;
         /* The opponent's Pokemon have no slot of their own: one of the form's distinct abilities, by a hash of the seed. */
         f=find_form(m->away_species[i],m->away_form[i]);
@@ -331,4 +337,33 @@ float football_weather_punt_swing(FootballLive *m)
 {
     if(m->field.weather!=FB_WEATHER_WINDS)return 0;
     return ((int)(football_live_random(m)%2001)-1000)/1000.0f*football_weather_tuning.winds_punt_yards;
+}
+
+/* ---- What an ability brings to the field, for the draft ---- */
+unsigned football_weather_ability_role(unsigned ability,char *phrase,size_t psize,char *tag,size_t tsize)
+{
+    static const char *const weather_tag[FB_WEATHER_COUNT]={"","Sun","Rain","Sand","Snow","Wind"};
+    static const char *const terrain_tag[FB_TERRAIN_COUNT]={"","Electric","Grassy","Misty","Psychic"};
+    static const struct { uint16_t ability;const char *phrase,*tag; } uses[]={
+        {ABILITY_ID_SWIFT_SWIM,"Faster in Rain","Rain"},{ABILITY_ID_CHLOROPHYLL,"Faster in Harsh sunlight","Sun"},{ABILITY_ID_SAND_RUSH,"Faster in a Sandstorm","Sand"},
+        {ABILITY_ID_SLUSH_RUSH,"Faster in Snow","Snow"},{ABILITY_ID_SURGE_SURFER,"Faster on Electric Terrain","Electric"},
+        {ABILITY_ID_RAIN_DISH,"Tougher in Rain","Rain"},{ABILITY_ID_DRY_SKIN,"Tougher in Rain, weaker in sun","Rain"},{ABILITY_ID_ICE_BODY,"Tougher in Snow","Snow"},
+        {ABILITY_ID_SOLAR_POWER,"Shrugs off the sun","Sun"},{ABILITY_ID_LEAF_GUARD,"Shrugs off the sun","Sun"},{ABILITY_ID_FLOWER_GIFT,"Shrugs off the sun","Sun"},
+        {ABILITY_ID_PROTOSYNTHESIS,"Shrugs off the sun","Sun"},{ABILITY_ID_HEATPROOF,"Shrugs off the sun","Sun"},{ABILITY_ID_THICK_FAT,"Shrugs off the sun","Sun"},
+        {ABILITY_ID_FLASH_FIRE,"Shrugs off the sun","Sun"},{ABILITY_ID_WELL_BAKED_BODY,"Shrugs off the sun","Sun"},
+        {ABILITY_ID_LEVITATE,"Ignores every terrain","Terrain"},{ABILITY_ID_LIGHTNING_ROD,"Charged by lightning","Rain"},{ABILITY_ID_VOLT_ABSORB,"Charged by lightning","Rain"}
+    };
+    const char *p="",*t="";unsigned role=FB_ROLE_NONE;char buffer[48];
+    FootballFieldOption o;
+    if(football_field_ability(ability,&o)){
+        if(o.action==FB_FIELD_CLEAR_WEATHER){role=FB_ROLE_CLEARS;p="Clears the weather";t="Clear";}
+        else{
+            role=FB_ROLE_SETS;
+            snprintf(buffer,sizeof buffer,"Sets %s",o.action==FB_FIELD_SET_WEATHER?football_weather_name(o.value):football_terrain_name(o.value));p=buffer;
+            t=o.action==FB_FIELD_SET_WEATHER?(o.value<FB_WEATHER_COUNT?weather_tag[o.value]:""):(o.value<FB_TERRAIN_COUNT?terrain_tag[o.value]:"");
+        }
+    }else for(unsigned i=0;i<sizeof uses/sizeof *uses;++i)if(uses[i].ability==ability){role=FB_ROLE_USES;p=uses[i].phrase;t=uses[i].tag;break;}
+    if(phrase && psize)snprintf(phrase,psize,"%s",p);
+    if(tag && tsize)snprintf(tag,tsize,"%s",t);
+    return role;
 }

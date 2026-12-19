@@ -1,0 +1,120 @@
+#!/bin/sh
+# The draft's weather marks and ability picker: show weather_draft_test and live_screen_test can fail. Each plant changes one thing in football-core/src (football_weather.c,
+# football_weather_draft.c, football_roster.c) or game/source/football_live_screen.c (all restored afterwards, even on an interrupt), rebuilds the test that covers it and
+# runs it; every changed copy must fail it (a non-zero exit from a test that built). The Makefile's weather-draft-test and live-screen-test targets are the ones it runs.
+# Usage: football-core/tests/weather_draft_plant.sh   (from any folder; needs the game-core libraries built, as make -C football-core test does)
+set -u
+HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+ROOT=$(CDPATH= cd -- "$HERE/../.." && pwd)
+S="$ROOT/game/source/football_live_screen.c"
+D="$ROOT/football-core/src/football_weather_draft.c"
+W="$ROOT/football-core/src/football_weather.c"
+R="$ROOT/football-core/src/football_roster.c"
+WORK=${WORK:-/tmp/weather-draft-plant}
+rm -rf "$WORK"; mkdir -p "$WORK"
+cp "$S" "$WORK/screen.orig"; cp "$D" "$WORK/draft.orig"; cp "$W" "$WORK/weather.orig"; cp "$R" "$WORK/roster.orig"
+restore() { cp "$WORK/screen.orig" "$S"; cp "$WORK/draft.orig" "$D"; cp "$WORK/weather.orig" "$W"; cp "$WORK/roster.orig" "$R"; }
+trap 'restore' EXIT
+trap 'restore; exit 130' INT TERM HUP PIPE
+fails=0; total=0
+plant() { # name file old new target
+  NAME=$1; FILE=$2; OLD=$3; NEW=$4; TARGET=$5
+  if [ -n "${ONLY:-}" ] && ! echo " $ONLY " | grep -q " $NAME "; then return; fi   # ONLY="name name": try just those while writing a plant
+  restore
+  python3 -I - "$FILE" "$OLD" "$NEW" <<'PY' || { echo "$NAME: the change didn't apply exactly once"; exit 2; }
+import sys
+p, old, new = sys.argv[1:4]
+s = open(p).read()
+if s.count(old) != 1:
+    sys.exit(1)
+open(p, "w").write(s.replace(old, new))
+PY
+  rm -rf "$WORK/build"
+  make -C "$ROOT/football-core" BUILD="$WORK/build" "$TARGET" >"$WORK/out.txt" 2>&1
+  st=$?
+  if grep -q 'error:' "$WORK/out.txt"; then echo "$NAME: the changed copy doesn't build"; grep 'error:' "$WORK/out.txt" | head -3; exit 2; fi
+  total=$((total + 1))
+  echo "$NAME: exit $st, $(grep -m1 'Assertion\|Abort\|got ' "$WORK/out.txt" | cut -c1-140)"
+  [ "$st" != 0 ] || fails=$((fails + 1))
+}
+WD=weather-draft-test; LS=live-screen-test
+# What an ability brings
+plant role-sets-as-uses   "$W" '            role=FB_ROLE_SETS;' '            role=FB_ROLE_USES;' $WD
+plant role-clears-as-sets "$W" 'role=FB_ROLE_CLEARS;p="Clears the weather";t="Clear";' 'role=FB_ROLE_SETS;p="Clears the weather";t="Clear";' $WD
+plant role-uses-lost      "$W" '{role=FB_ROLE_USES;p=uses[i].phrase;t=uses[i].tag;break;}' '{role=FB_ROLE_NONE;p=uses[i].phrase;t=uses[i].tag;break;}' $WD
+plant phrase-sets         "$W" '"Sets %s"' '"Set %s"' $WD
+plant phrase-clear        "$W" 'p="Clears the weather"' 'p="Clears weather"' $WD
+plant tag-swift-swim      "$W" '{ABILITY_ID_SWIFT_SWIM,"Faster in Rain","Rain"}' '{ABILITY_ID_SWIFT_SWIM,"Faster in Rain","Sun"}' $WD
+plant tag-terrain         "$W" '"","Electric","Grassy","Misty","Psychic"' '"","Grassy","Electric","Misty","Psychic"' $WD
+plant tag-weather         "$W" '"","Sun","Rain","Sand","Snow","Wind"' '"","Rain","Sun","Sand","Snow","Wind"' $WD
+plant uses-no-levitate    "$W" '{ABILITY_ID_LEVITATE,"Ignores every terrain","Terrain"},' '' $WD
+plant uses-no-rain-dish   "$W" '{ABILITY_ID_RAIN_DISH,"Tougher in Rain","Rain"},' '' $WD
+plant uses-no-flash-fire  "$W" '{ABILITY_ID_FLASH_FIRE,"Shrugs off the sun","Sun"},' '' $WD
+plant text-not-cut        "$W" 'if(phrase && psize)snprintf(phrase,psize,"%s",p);' 'if(phrase && psize)snprintf(phrase,psize+8,"%s",p);' $WD
+plant text-no-tag         "$W" 'if(tag && tsize)snprintf(tag,tsize,"%s",t);' 'if(tag && tsize)snprintf(tag,tsize,"%s",t[0]?"":t);' $WD
+# Which ability a slot is, and which ones can be drafted
+plant slot-no-hidden      "$W" 'return !f?0:slot==2 && f->ability_hidden?f->ability_hidden:slot>=1 && f->ability2?f->ability2:f->ability1;' 'return !f?0:slot>=1 && f->ability2?f->ability2:f->ability1;' $WD
+plant slot-no-second      "$W" 'return !f?0:slot==2 && f->ability_hidden?f->ability_hidden:slot>=1 && f->ability2?f->ability2:f->ability1;' 'return !f?0:slot==2 && f->ability_hidden?f->ability_hidden:f->ability1;' $WD
+plant starter-slot-zero   "$R" 'starter.ability_index=(uint8_t)slot;' 'starter.ability_index=(uint8_t)0;' $WD
+plant starter-first-only  "$R" 'for(unsigned slot=0;slot<3;++slot)if(football_roster_starter_slot' 'for(unsigned slot=0;slot<1;++slot)if(football_roster_starter_slot' $WD
+plant starter-bad-slot    "$R" '!profile || !out || slot>2 ||' '!profile || !out ||' $WD
+plant abilities-repeat    "$D" '        if(seen)continue;' '        if(seen&&0)continue;' $WD
+plant abilities-no-slot   "$D" '        gc_starter starter;
+        if(!football_roster_starter_slot(profile,species,slot,&starter))continue;' '        gc_starter starter;
+        if(0&&!football_roster_starter_slot(profile,species,slot,&starter))continue;' $WD
+plant abilities-from-form "$D" 'football_weather_slot_ability(species,0,slot);
+        bool seen' 'football_weather_slot_ability(species,0,0);
+        bool seen' $WD
+# What it evolves into
+plant later-one-step      "$D" '    if(depth>=4)return;' '    if(depth>=1)return;' $WD
+plant later-wrong-slot    "$D" 'e->evo_form>0?(unsigned)e->evo_form:0,slot)' 'e->evo_form>0?(unsigned)e->evo_form:0,0)' $WD
+plant later-weakest       "$D" 'if(role>out->later){' 'if(role<out->later){' $WD
+plant later-not-deeper    "$D" '            later(e->species,slot,depth+1,out);' '' $WD
+plant note-no-now         "$D" 'out->now=(uint8_t)role_of(ability);out->now_ability=(uint16_t)ability;' 'out->now=0;out->now_ability=(uint16_t)ability;' $WD
+plant summary-first-slot  "$D" '    for(unsigned i=0;i<n;++i){
+        FootballWeatherNote note;' '    for(unsigned i=0;i<1 && i<n;++i){
+        FootballWeatherNote note;' $WD
+plant summary-no-later    "$D" '        if(note.later>out->later){' '        if(0&&note.later>out->later){' $WD
+plant summary-no-now      "$D" '        if(note.now>out->now){' '        if(0&&note.now>out->now){' $WD
+# The list's marks
+plant mark-never          "$S" '    if(!role)return;
+    football_weather_ability_role' '    if(1||!role)return;
+    football_weather_ability_role' $LS
+plant mark-no-later       "$S" 'later?" later":"");' '"");' $LS
+plant mark-brackets-swap  "$S" 'role==FB_ROLE_USES?"(%s%s)":"[%s%s]"' 'role==FB_ROLE_USES?"[%s%s]":"(%s%s)"' $LS
+plant mark-later-always   "$S" 'const bool later=note->later>note->now;' 'const bool later=note->later>0;' $LS
+plant mark-now-always     "$S" 'const bool later=note->later>note->now;' 'const bool later=false;' $LS
+plant mark-wrong-ability  "$S" 'football_weather_ability_role(later?note->later_ability:note->now_ability,NULL,0,tag,sizeof tag);' 'football_weather_ability_role(note->now_ability,NULL,0,tag,sizeof tag);' $LS
+plant mark-wrong-row      "$S" 'draft_mark(draft_note(i),mark,sizeof mark);' 'draft_mark(draft_note(0),mark,sizeof mark);' $LS
+# The ability picker
+plant cycle-stays         "$S" 'L.draft_slot_pick=slots[(pick+1)%n];' 'L.draft_slot_pick=slots[pick];' $LS
+plant cycle-no-wrap       "$S" 'L.draft_slot_pick=slots[(pick+1)%n];' 'L.draft_slot_pick=slots[pick+1<n?pick+1:pick];' $LS
+plant cycle-single        "$S" '    if(n<2)return false;' '    if(n<1)return false;' $LS
+plant cycle-forgotten     "$S" 'L.draft_for=species;L.draft_slot_pick' 'L.draft_for=0;L.draft_slot_pick' $LS
+plant pick-ignored        "$S" 'return football_roster_starter_slot(L.args.profile,species,slots[pick],out);' 'return football_roster_starter_slot(L.args.profile,species,slots[0],out);' $LS
+plant pick-any-species    "$S" 'if(L.draft_for==species)for(unsigned i=0;i<n;++i)' 'if(1)for(unsigned i=0;i<n;++i)' $LS
+plant select-only         "$S" '(button==BTN_STATS || button==BTN_CYCLE_ABILITY) && c->phase==FB_CAREER_DRAFT' '(button==BTN_STATS) && c->phase==FB_CAREER_DRAFT' $LS
+plant zr-only             "$S" '(button==BTN_STATS || button==BTN_CYCLE_ABILITY) && c->phase==FB_CAREER_DRAFT' '(button==BTN_CYCLE_ABILITY) && c->phase==FB_CAREER_DRAFT' $LS
+plant cycle-silent        "$S" 'sound(draft_cycle()?FB_SND_UI_MOVE:FB_SND_UI_ERROR);
+    else if(button==BTN_ACTION' 'sound(draft_cycle()?FB_SND_UI_MOVE:FB_SND_UI_MOVE);
+    else if(button==BTN_ACTION' $LS
+plant tap-footer-ignored  "$S" 'if(c->phase==FB_CAREER_DRAFT && y>=FM_FOOT_Y-4){sound(draft_cycle()' 'if(0&&c->phase==FB_CAREER_DRAFT && y>=FM_FOOT_Y-4){sound(draft_cycle()' $LS
+plant footer-never        "$S" 'draft_abilities(L.catalog[L.cursor%L.catalog_count],slots,abilities,NULL)>1)' 'draft_abilities(L.catalog[L.cursor%L.catalog_count],slots,abilities,NULL)>7)' $LS
+plant footer-always       "$S" 'draft_abilities(L.catalog[L.cursor%L.catalog_count],slots,abilities,NULL)>1)' 'draft_abilities(L.catalog[L.cursor%L.catalog_count],slots,abilities,NULL)>0)' $LS
+plant line-never          "$S" '            if(n){ /* the ability it will be drafted with' '            if(0&&n){ /* the ability it will be drafted with' $LS
+plant line-no-count       "$S" '                if(n>1)snprintf(line,sizeof line,"%.18s (%u/%u)"' '                if(0&&n>1)snprintf(line,sizeof line,"%.18s (%u/%u)"' $LS
+plant line-wrong-number   "$S" '"%.18s (%u/%u)",ability && ability[0]?ability:"Ability",pick+1,n)' '"%.18s (%u/%u)",ability && ability[0]?ability:"Ability",pick,n)' $LS
+plant line-wrong-ability  "$S" 'const char *ability=i18n_ability_name(abilities[pick]);' 'const char *ability=i18n_ability_name(abilities[0]);' $LS
+# The tip
+plant tip-never           "$S" '        if(draft_abilities(id,slots,abilities,&pick)){ /* what the ability brings' '        if(0&&draft_abilities(id,slots,abilities,&pick)){ /* what the ability brings' $LS
+plant tip-no-now          "$S" '            else if(note.now)snprintf(shop_tip' '            else if(0&&note.now)snprintf(shop_tip' $LS
+plant tip-no-later        "$S" '            else if(note.later)snprintf(shop_tip' '            else if(0&&note.later)snprintf(shop_tip' $LS
+plant tip-no-once         "$S" 'once_later=note.later==FB_ROLE_USES?"":", once a game";' 'once_later="";' $LS
+plant tip-later-once-always "$S" 'once_later=note.later==FB_ROLE_USES?"":", once a game";' 'once_later=", once a game";' $LS
+plant tip-uses-once       "$S" 'const char *once_now=note.now==FB_ROLE_USES?"":", once a game",' 'const char *once_now=", once a game",' $LS
+plant tip-set-no-once     "$S" 'const char *once_now=note.now==FB_ROLE_USES?"":", once a game",' 'const char *once_now="",' $LS
+plant tip-wrong-species   "$S" 'phrase,once_now,name(note.later_species)' 'phrase,once_now,name(id)' $LS
+plant tip-later-species   "$S" '"As %.14s (%.14s): %.40s%s.",name(note.later_species)' '"As %.14s (%.14s): %.40s%s.",name(id)' $LS
+plant tip-other-slot      "$S" 'football_weather_draft_note(id,slots[pick],&note);' 'football_weather_draft_note(id,slots[0],&note);' $LS
+echo "$((total - fails)) of $total plants were caught"
+[ "$fails" = 0 ]

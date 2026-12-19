@@ -1,5 +1,6 @@
 #include "football_screen.h"
 #include "football_live_systems.h"
+#include "football_weather_draft.h"
 #include "football_sound.h"
 #include "football_live_art.h"
 #include "football_menu.h"
@@ -82,7 +83,7 @@ void football_live_art_top(FootballRenderer *r,const FootballCareer *c,const Foo
 /* the line over the field before the snap (the summon messages) */
 static char notice[96];
 void football_live_art_notice(FootballRenderer *r,const char *line){assert(r && line && line[0] && strlen(line)<sizeof notice);snprintf(notice,sizeof notice,"%s",line);}
-const char *i18n_ability_name(int id){static char name[24];snprintf(name,sizeof name,"Ability %d",id);return name;}
+const char *i18n_ability_name(int id){static char names[4][24];static unsigned at;char *name=names[at++%4];snprintf(name,24,"Ability %d",id);return name;} /* a few buffers, as the real names are all alive at once */
 static uint32_t offense_cards,defense_cards;
 void football_live_art_card(FootballRenderer *r,FootballPlayId p,float x,float y,float w,float h,bool selected){(void)r;assert(p<FB_PLAY_COUNT);offense_cards|=1u<<p;(void)x;(void)y;(void)w;(void)h;(void)selected;}
 static unsigned special_cards;
@@ -120,6 +121,7 @@ static unsigned total(const uint8_t *boost){unsigned sum=0;for(unsigned i=0;i<22
 static bool on_top_has(const char *part){for(unsigned i=0;i<top_text_count;++i)if(strstr(top_texts[i],part))return true;return false;}
 static bool on_top_change(void){for(unsigned i=0;i<top_text_count;++i){const char *t=top_texts[i];for(;t[0] && t[1] && t[2];++t)if(t[0]>='0' && t[0]<='9' && t[1]=='>' && t[2]>='0' && t[2]<='9')return true;}return false;}
 static bool bottom_is(const char *text){for(unsigned i=0;i<fake.text_count;++i)if(!strcmp(fake.texts[i].text,text))return true;return false;}
+static bool bottom_has(const char *part){for(unsigned i=0;i<fake.text_count;++i)if(strstr(fake.texts[i].text,part))return true;return false;}
 static bool on_bottom(const char *prefix){for(unsigned i=0;i<fake.text_count;++i)if(!strncmp(fake.texts[i].text,prefix,strlen(prefix)))return true;return false;}
 static void tick(void){game_screen->update(game_screen,17);if(top==game_screen)draw_both();down=0;}
 static void answer(int n){top=game_screen;answer_fn(n,answer_arg);}
@@ -138,6 +140,68 @@ int main(void)
     assert(football_screen_open(&args));game_screen=top;assert(speed==1);
     /* The draft list pages with Left/Right and draws on every page; paging back and forth returns to the first row. */
     game_screen->update(game_screen,17);draw_both();for(unsigned i=0;i<3;++i){press(BTN_RIGHT);draw_both();}for(unsigned i=0;i<3;++i)press(BTN_LEFT);draw_both();
+    /* Weather in the draft (lorenzo 2026-12-19): a mark on each row that sets or uses a condition, now or after it evolves; the ability is picked with SELECT, ZR or a tap
+     * on the footer and the pick is what the player is drafted with. A small catalog so each species is a few presses away. */
+    press(BTN_MENU);answer(4);assert(top==&title);
+    {
+        static gc_system few;few=profile;
+        static const unsigned wanted[]={SPECIES_ID_WINGULL,SPECIES_ID_TORKOAL,SPECIES_ID_LARVITAR,SPECIES_ID_GOLDEEN,SPECIES_ID_RATTATA,SPECIES_ID_POLIWAG,SPECIES_ID_CLAMPERL};
+        unsigned others=0;
+        for(int i=0;i<gc_starter_cost_count;++i){
+            const unsigned id=gc_starter_costs[i].id;if(id>GC_MAX_SPECIES_ID)continue;
+            bool want=false,base=false;for(unsigned k=0;k<sizeof wanted/sizeof *wanted;++k)want|=wanted[k]==id;
+            for(unsigned j=0;j<PR_SPECIES_COUNT;++j)if(pr_species_table[j].id==id)base=pr_species_table[j].prevolution<=0;
+            gc_starter probe;
+            if(want || (base && others<24 && football_roster_starter(&profile,id,&probe))){others+=!want;continue;}
+            few.dex[id].caught_attr=0;
+        }
+        few.starters[SPECIES_ID_RATTATA].ability_attr=1; /* one ability only */
+        args.profile=&few;assert(football_screen_open(&args));game_screen=top;tick();
+        #define GO_TO(species) do{bool found_=false;for(unsigned k_=0;k_<40 && !found_;++k_){draw_both();if(on_top(football_live_art_species(species)))found_=true;else press(BTN_DOWN);}assert(found_);}while(0)
+        char want[96];uint8_t slots[3];uint16_t abilities[3];
+        /* Wingull: Pelipper's Drizzle sits in the second slot, so the row says "Rain later" and the ability can be cycled. */
+        GO_TO(SPECIES_ID_WINGULL);
+        const unsigned wingull=football_draft_abilities(&few,SPECIES_ID_WINGULL,slots,abilities);assert(wingull==3);
+        snprintf(want,sizeof want,"%s  [Rain later]",football_live_art_species(SPECIES_ID_WINGULL));assert(on_bottom(want));
+        snprintf(want,sizeof want,"Ability %u (1/3)",abilities[0]);assert(on_top(want));
+        assert(on_bottom("A: pick for QB    B: undo    SELECT or tap here: ability"));
+        sounds_clear();press(BTN_STATS);assert(last_sound_is(SND("se/football/ui_move","ui/select")) && sound_total==1);draw_both();
+        snprintf(want,sizeof want,"Ability %u (2/3)",abilities[1]);assert(on_top(want));
+        assert(on_top("As ") && on_top_has("Sets Rain, once a game.") && on_top_has("Pelipper")); /* the tip: what it becomes */
+        press(BTN_CYCLE_ABILITY);draw_both();snprintf(want,sizeof want,"Ability %u (3/3)",abilities[2]);assert(on_top(want));
+        press(BTN_STATS);draw_both();snprintf(want,sizeof want,"Ability %u (1/3)",abilities[0]);assert(on_top(want)); /* round again */
+        assert(!on_top("As ") && on_top("Choose who plays")); /* nothing to say of the first ability */
+        assert(game_screen->touch);sounds_clear();game_screen->touch(game_screen,100,FM_FOOT_Y+10);draw_both(); /* a tap on the footer */
+        snprintf(want,sizeof want,"Ability %u (2/3)",abilities[1]);assert(on_top(want) && last_sound_is(SND("se/football/ui_move","ui/select")) && sound_total==1);
+        {uint8_t other_slots[3];uint16_t other[3];GO_TO(SPECIES_ID_TORKOAL);assert(football_draft_abilities(&few,SPECIES_ID_TORKOAL,other_slots,other)==3);
+         snprintf(want,sizeof want,"Ability %u (1/3)",other[0]);assert(on_top(want)); /* another species starts at its own first ability */}
+        GO_TO(SPECIES_ID_WINGULL);snprintf(want,sizeof want,"Ability %u (2/3)",abilities[1]);assert(on_top(want)); /* and the pick stays while the cursor comes back */
+        press(BTN_ACTION);assert(career()->roster.count==1 && career()->roster.mon[0].b.species==SPECIES_ID_WINGULL && career()->roster.mon[0].ability_index==1); /* drafted with it */
+        /* Torkoal sets the sun itself: a mark in brackets; its second ability is Drought. */
+        GO_TO(SPECIES_ID_TORKOAL);
+        snprintf(want,sizeof want,"%s  [Sun]",football_live_art_species(SPECIES_ID_TORKOAL));assert(on_bottom(want));
+        for(unsigned k=0;k<2 && !on_top_has("Sets Harsh sunlight, once a game.");++k){press(BTN_STATS);draw_both();}
+        assert(on_top_has("Sets Harsh sunlight, once a game.") && !on_top("As "));
+        press(BTN_ACTION);assert(career()->roster.count==2 && career()->roster.mon[1].b.species==SPECIES_ID_TORKOAL);
+        assert(football_weather_slot_ability(SPECIES_ID_TORKOAL,0,career()->roster.mon[1].ability_index)==ABILITY_ID_DROUGHT);
+        /* Larvitar brings Tyranitar's Sand Stream two evolutions on; Goldeen has Swift Swim, which only does something in rain (parentheses, nothing to set). */
+        GO_TO(SPECIES_ID_LARVITAR);snprintf(want,sizeof want,"%s  [Sand later]",football_live_art_species(SPECIES_ID_LARVITAR));assert(on_bottom(want));
+        GO_TO(SPECIES_ID_GOLDEEN);snprintf(want,sizeof want,"%s  (Rain)",football_live_art_species(SPECIES_ID_GOLDEEN));assert(on_bottom(want));
+        GO_TO(SPECIES_ID_GOLDEEN);assert(on_top_has("Faster in Rain.") && !on_top_has("once a game")); /* an ability that only does something in rain: nothing to call */
+        /* Clamperl has nothing for the weather, the Huntail it becomes has Swift Swim: said, with nothing to call. */
+        GO_TO(SPECIES_ID_CLAMPERL);assert(on_top("As ") && on_top_has("Huntail") && on_top_has("Faster in Rain.") && !on_top_has("once a game"));
+        /* Poliwag's hidden Swift Swim does something in rain, and the Politoed it becomes sets it. */
+        GO_TO(SPECIES_ID_POLIWAG);for(unsigned k=0;k<2;++k){press(BTN_STATS);draw_both();}
+        assert(!on_top_has("Faster in Rain, once a game") && on_top_has("Faster in Rain. As Politoed") && on_top_has("Sets Rain, once a game."));
+        /* One ability: no choice to make, the footer keeps its page hint, SELECT only says no. */
+        GO_TO(SPECIES_ID_RATTATA);assert(on_bottom("A: pick for ") && bottom_has("Left/Right: page") && !bottom_has("SELECT"));
+        snprintf(want,sizeof want,"Ability %u",football_weather_slot_ability(SPECIES_ID_RATTATA,0,0));assert(on_top(want) && !on_top_has("/1)"));
+        sounds_clear();press(BTN_STATS);assert(last_sound_is(SND("se/football/ui_error","ui/error")) && sound_total==1);draw_both();assert(on_top(want));
+        {char rattata[96];snprintf(rattata,sizeof rattata,"%s  ",football_live_art_species(SPECIES_ID_RATTATA));assert(!on_bottom(rattata));} /* and no mark */
+        press(BTN_MENU);answer(4);assert(top==&title);
+        #undef GO_TO
+    }
+    args.profile=&profile;assert(football_screen_open(&args));game_screen=top;assert(speed==1);game_screen->update(game_screen,17);draw_both();
     /* The draft is a pick for each position, in order: the header names the slot, each pick lands in it, B takes the last one back. */
     {
         tick();assert(on_bottom("Pick your Quarterback") && on_top("QB  0/22") && on_top("Best at ") && on_top("SPD") && on_bottom("A: pick for QB"));

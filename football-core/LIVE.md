@@ -378,6 +378,22 @@ change after the message. The scoreboard's tag follows the same. **Lightning**: 
 him for the rest of the play. There is no sound for it (no thunder sound in the pack). The tests are the Field page, base and visuals blocks of
 `tests/live_screen_test.c` and the tag, notice, base and weather blocks of `tests/live_art_test.c`; `tests/field_screen_plant.sh` plants 88 faults, every one must fail them.
 
+### The draft: weather marks and the ability picker (screen)
+
+lorenzo (2026-12-19): the draft shows "if a Pokemon (or a future evolution) can set weather or carries a weather-related ability", and he chose an **ability picker in the draft**
+(before it, the draft took the first ability the profile allowed, so a Wingull could never be a Drizzle Pelipper). `football_weather_draft.c` has the engine side:
+`football_draft_abilities` (the abilities a profile lets a species be drafted with: slot 0 first, 1 second, 2 hidden, an ability once), `football_weather_draft_note` (what the ability of a
+slot brings now, and the best a form it evolves into brings in the **same slot**, the way an evolution keeps its slot; the walk goes up to four steps) and `football_weather_draft_summary`
+(the best over the allowed slots, for the list). `football_weather_ability_role` says what an ability does: sets a weather or terrain (`FB_ROLE_SETS`), clears the weather (Cloud Nine, Air Lock:
+`FB_ROLE_CLEARS`) or does something in one (`FB_ROLE_USES`: the speed abilities, Rain Dish, Dry Skin, Ice Body, the sun-proof list, Levitate in a terrain, Lightning Rod and Volt Absorb in
+lightning), with the words for the tip and a one-word tag. `football_roster_starter_slot` is the starter of one slot; `football_roster_starter` still takes the first allowed.
+The screen: each draft row says it after the name, **[Rain]** for a Pokemon that sets it, **(Rain)** for one that does something in it, with **later** when it is what a form it evolves into
+brings (the stronger of now and later is the one told); the top panel has the ability that will be drafted at the right of "Best at", with "(2/3)" when there is a choice; the tip bar says
+what the ability brings ("Drizzle: Sets Rain, once a game", "As Pelipper (Drizzle): Sets Rain, once a game"); **SELECT, ZR or a tap on the footer** go to the next ability (SELECT, because the
+Old 3DS has no ZR), A drafts it (`ability_index` of the roster member), and a pick is kept for a species while the cursor is away. `tests/weather_draft_test.c` (engine, 2,809 checks over every
+draftable species, and a drafted Wingull reaching the match as a Pelipper with Drizzle only from its second slot), the draft block of `tests/live_screen_test.c` and
+`tests/weather_draft_plant.sh` (62 faults, every one must fail them). The list's notes are worked out once a species is on screen and kept (about 10 KB; the cost on a console is **not measured**).
+
 ### Tests
 
 `tests/weather_test.c` (activation), `tests/weather_save_test.c` (the field, abilities and types after a save) and `tests/weather_effects_test.c` (the table above, one line per row, plus throws,
