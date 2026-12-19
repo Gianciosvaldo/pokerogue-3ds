@@ -469,6 +469,19 @@ static const char *nest_at(obuf *o, const char *p, const pr_msg *m, const pr_tex
     return close + 1;
 }
 
+uint32_t pr_text_deviations;
+
+/* The pin names a partial move with " (P)". A departure that finishes the move (PR_DEV_*, set in pr_text_deviations by whoever sets
+ * pr_battle.deviations) takes the suffix off: the move is no longer partial. */
+static bool move_finished(uint32_t id)
+{
+    switch (id) {
+    case MOVE_ID_SHELL_SIDE_ARM: return (pr_text_deviations & PR_DEV_SHELL_SIDE_ARM_CONTACT) != 0;
+    case MOVE_ID_TERA_STARSTORM: return (pr_text_deviations & PR_DEV_TERA_MOVE_CATEGORY) != 0;
+    }
+    return false;
+}
+
 static void put_arg(obuf *o, const pr_msg_arg *a, const pr_msg *m, const pr_text_source *src, int depth)
 {
     char key[96];
@@ -502,7 +515,7 @@ static void put_arg(obuf *o, const pr_msg_arg *a, const pr_msg *m, const pr_text
         if (!id || id >= PR_MOVE_COUNT) break;   /* MoveId.NONE's name is "" */
         snprintf(key, sizeof key, "move:%s.name", pr_move_text[id].key);
         lookup_into(o, src, key);
-        if (!(a->v & PR_MSG_MOVE_BARE)) puts_(o, pr_move_text[id].name_append);
+        if (!(a->v & PR_MSG_MOVE_BARE) && !move_finished(id)) puts_(o, pr_move_text[id].name_append);
         break;
     }
     case PR_ARG_ABILITY:

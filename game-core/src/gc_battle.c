@@ -299,7 +299,9 @@ static bool setup_field(gc_run *run, bool reset_arena, bool restoring)
     bt->event_sink = battle_event_chunk; bt->event_sink_ctx = run;
     bt->game_stat = battle_game_stat; bt->game_stat_ctx = run;
     bt->achievement_check = battle_achievement_check; bt->achievement_check_ctx = run;
-    bt->deviations = PR_DEV_ENEMY_ZERO_TO_HERO | PR_DEV_ILLUSION | PR_DEV_FUSION_ABILITIES | PR_DEV_SHELL_SIDE_ARM_CONTACT;   /* lorenzo's departures from the pin */
+    bt->deviations = PR_DEV_ENEMY_ZERO_TO_HERO | PR_DEV_ILLUSION | PR_DEV_FUSION_ABILITIES | PR_DEV_SHELL_SIDE_ARM_CONTACT
+                     | PR_DEV_TERA_MOVE_CATEGORY;   /* lorenzo's departures from the pin */
+    pr_text_deviations = bt->deviations;
     bt->player_teras_used_known = true;
     bt->player_teras_used = player_teras_used;
     bt->illusion_species = wild_illusion_species; bt->illusion_species_ctx = run;

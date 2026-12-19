@@ -457,7 +457,8 @@ int pr_apply_variable_move_category(pr_battle *bt, const pr_pokemon *user, const
         }
         case PR_AC_TeraMoveCategoryAttr: {
             pr_stat_params sp = {.opponent = target, .move = move, .ignore_ability = true, .ignore_opp_ability = true,
-                                 .ignore_ally_ability = true, .ignore_held_items = true, .simulated = true};
+                                 .ignore_ally_ability = true, .ignore_held_items = true, .simulated = true,
+                                 .unmodified = (bt->deviations & PR_DEV_TERA_MOVE_CATEGORY) != 0};   /* the pin leaves Ruin and Slow Start in */
             if (user->terastallized
                 && pr_get_effective_stat_p(bt, user, STAT_ATK, &sp) > pr_get_effective_stat_p(bt, user, STAT_SPATK, &sp))
                 category = MOVE_CATEGORY_PHYSICAL;

@@ -161,6 +161,8 @@ jobs:
         run: python3 game-core/tools/egg-pity-guards.py
       - name: Check the Shell Side Arm contact test catches its planted faults
         run: python3 game-core/tools/shell-side-arm-guards.py
+      - name: Check the Tera move category test catches its planted faults
+        run: python3 game-core/tools/tera-move-category-guards.py
       - name: Check mystery encounter UI and reward failure controls
         run: python3 game/tests/check_mystery_ui_faults.py
       - name: Check the app's nickname tests catch their planted faults
