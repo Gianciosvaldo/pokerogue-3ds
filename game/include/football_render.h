@@ -29,6 +29,7 @@ typedef struct {
     rr_tex *compact[FB_RENDER_ACTOR_CAP];
     rr_frame compact_frame[FB_RENDER_ACTOR_CAP];
     size_t sprite_bytes[FB_RENDER_ACTOR_CAP], total_sprite_bytes;
+    int8_t base[FB_RENDER_ACTOR_CAP]; /* the colour of each player's base before the snap: +1 green (the weather or terrain helps him), -1 red (it hurts him), 0 plain; the screen sets it every frame */
 } FootballRenderer;
 
 /* After rr_init; renderer should be static/heap, zero initialized.

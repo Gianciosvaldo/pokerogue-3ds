@@ -76,7 +76,9 @@ static int portrait_trainer=-1;static unsigned portraits;static const rr_frame p
 const char *gm_trainer_sprite_key(int type,int variant,int partner){(void)variant;(void)partner;portrait_trainer=type;return "fake_trainer";}
 const rr_frame *img_anim_frame(const char *key,int i){assert(!strcmp(key,"images/trainer/fake_trainer") && i==0);++portraits;return &portrait_frame;}
 static unsigned icons_drawn;void rr_draw(const rr_frame *f,float x,float y,const rr_draw_opts *o){assert(f && o && o->scale_x>0 && x>=0 && x<320 && y>=0 && y<240);++icons_drawn;}
-void football_live_art_top(FootballRenderer *r,const FootballCareer *c,const FootballCamera *cam,unsigned ms){(void)r;(void)c;(void)cam;(void)ms;++draws;}
+/* the colour of each player's base the art was told to draw (+1 green, -1 red) */
+static int8_t bases[22];
+void football_live_art_top(FootballRenderer *r,const FootballCareer *c,const FootballCamera *cam,unsigned ms){(void)c;(void)cam;(void)ms;++draws;memcpy(bases,r->base,sizeof bases);}
 /* the line over the field before the snap (the summon messages) */
 static char notice[96];
 void football_live_art_notice(FootballRenderer *r,const char *line){assert(r && line && line[0] && strlen(line)<sizeof notice);snprintf(notice,sizeof notice,"%s",line);}
@@ -489,7 +491,7 @@ int main(void)
         press(BTN_ACTION);tick();
         snprintf(want,sizeof want,"%s charged the field with electricity",football_live_art_species(w->roster.mon[5].b.species));assert(m->field.terrain==FB_TERRAIN_ELECTRIC && !strcmp(notice,want));skip_notes();
         m->phase=FB_LIVE_CALL;GO_TO_FIELD();
-        assert(bottom_is("Electric Terrain") && bottom_is("Electric Terrain, until halftime") && bottom_is("None of your Pokemon can change the field now.") && !on_bottom("Armed"));
+        assert(bottom_is("Electric Terrain") && bottom_is("Electric Terrain, until halftime") && bottom_is("None of your Pokemon can change the field now.") && !on_bottom("Armed") && bottom_is("Green base: the conditions help that player") && bottom_is("Red base: they hurt him"));
         sounds_clear();press(BTN_ACTION);assert(last_sound_is("se/football/ui_error") && !m->field.pending[FB_HOME]);
         game_screen->touch(game_screen,100,FM_LIST_Y+FM_LIST_PAD+4);tick();assert(!m->field.pending[FB_HOME] && on_bottom("Field conditions")); /* a tap on the status does nothing */
         m->field.locked=1;m->field.weather=FB_WEATHER_SUN;m->field.half=2;tick();assert(bottom_is("Harsh sunlight + Electric Terrain") && bottom_is("Harsh sunlight, until the end of the game") && bottom_is("Nothing can change this weather."));
@@ -522,6 +524,27 @@ int main(void)
         m->phase=FB_LIVE_CALL;m->field=(FootballField){0};m->field.notes=2;m->ability[FB_HOME][3]=0;m->ability[FB_AWAY][12]=0;
         for(unsigned n=0;n<12;++n){tick();if(on_bottom("Playbook 1/"))break;press(BTN_RIGHT);}
         press(BTN_ACTION);tick();assert(m->phase==FB_LIVE_SET && !m->field.notes && !notice[0]);
+        /* The base of each player before the snap: green when the conditions help him, red when they hurt him, for both teams; plain while a summon message is
+         * up, once the ball is snapped and when nothing is in force. Rain: a Fire type of the human's is hurt, an opponent with Swift Swim is helped. */
+        {
+            m->phase=FB_LIVE_CALL;m->special=FB_SPECIAL_NONE;m->conversion=0;m->rules.offense=FB_HOME;m->field=(FootballField){0};
+            for(unsigned i=0;i<22;++i){m->ability[FB_HOME][i]=0;m->ability[FB_AWAY][i]=0;m->type[FB_HOME][i][0]=m->type[FB_HOME][i][1]=m->type[FB_AWAY][i][0]=m->type[FB_AWAY][i][1]=-1;}
+            const unsigned mine=m->actors[1].roster,theirs=m->actors[12].roster;
+            m->type[FB_HOME][mine][0]=POKEMON_TYPE_FIRE;m->ability[FB_AWAY][theirs]=ABILITY_ID_SWIFT_SWIM;
+            tick();for(unsigned i=0;i<22;++i)assert(!bases[i]); /* nothing in force */
+            m->field.weather=FB_WEATHER_RAIN;m->field.half=1;m->field.weather_side=FB_AWAY;
+            tick();for(unsigned i=0;i<22;++i)assert(bases[i]==(i==1?-1:i==12?1:0)); /* at the playcall: the formation shows who is helped and hurt */
+            m->field=(FootballField){0};m->ability[FB_HOME][3]=ABILITY_ID_DRIZZLE;m->field.pending[FB_HOME]=4;
+            for(unsigned n=0;n<12;++n){tick();if(on_bottom("Playbook 1/"))break;press(BTN_RIGHT);}
+            down=KEY_A;press(BTN_ACTION);tick();
+            assert(m->phase==FB_LIVE_SET && m->field.weather==FB_WEATHER_RAIN && notice[0]);
+            for(unsigned i=0;i<22;++i)assert(!bases[i]); /* the message first: the field changes after it */
+            skip_notes();tick();assert(!notice[0] && bases[1]==-1 && bases[12]==1);
+            for(unsigned i=0;i<22;++i)assert(bases[i]==(i==1?-1:i==12?1:0));
+            for(unsigned i=0;i<30;++i){tick();}
+            assert(m->phase==FB_LIVE_SET && bases[1]==-1);
+            down=KEY_A;tick();assert(m->phase==FB_LIVE_PLAY);for(unsigned i=0;i<22;++i)assert(!bases[i]); /* gone with the snap */
+        }
         #undef GO_TO_FIELD
         #undef PAGES_OF
         #undef NO_FIELD_PAGE

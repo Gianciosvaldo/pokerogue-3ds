@@ -671,6 +671,8 @@ static void field_menu(void)
         if(f->weather){snprintf(line,sizeof line,"%s, %s",football_weather_name(f->weather),until);football_menu_text(TS_SUMMARY_GOLD,FM_PX_BODY,FM_LIST_X+14,y,FM_LIST_W-28,line);y+=24;}
         if(f->terrain){snprintf(line,sizeof line,"%s, %s",football_terrain_name(f->terrain),until);football_menu_text(TS_SUMMARY_GOLD,FM_PX_BODY,FM_LIST_X+14,y,FM_LIST_W-28,line);y+=24;}
         football_menu_text(TS_WINDOW,FM_PX_SMALL,FM_LIST_X+14,y+8,FM_LIST_W-28,f->locked?"Nothing can change this weather.":"None of your Pokemon can change the field now.");
+        football_menu_text(TS_SUMMARY_GREEN,FM_PX_SMALL,FM_LIST_X+14,y+40,FM_LIST_W-28,"Green base: the conditions help that player");
+        football_menu_text(TS_SUMMARY_RED,FM_PX_SMALL,FM_LIST_X+14,y+58,FM_LIST_W-28,"Red base: they hurt him");
         football_menu_foot(pages()>1?"L/R or tap: page":"");
         return;
     }
@@ -984,12 +986,21 @@ static void top_menu(void)
     const char *tip=(c->phase==FB_CAREER_SHOP || c->phase==FB_CAREER_DRAFT) && shop_tip[0]?shop_tip:c->phase==FB_CAREER_ERROR?"Your checkpoint is kept exactly as it was.":c->phase==FB_CAREER_LINEUP?"Assign your lineup. Control every snap.":c->phase==FB_CAREER_SHOP?"Spend your winnings before the next round.":c->phase==FB_CAREER_EXP || c->phase==FB_CAREER_EVOLVE?"Level-ups and evolutions from the match.":"Thirteen trainers stand between you and the title.";
     football_menu_text_center(TS_WINDOW,FM_PX_SMALL,200,196+FM_TEXT_PAD+1,356,tip);
 }
+/* Before the snap each player's base shows what the weather and terrain do to him (green helped, red hurt, plain none), for both teams. It waits for
+ * the summon message, so the field changes after it has been told, and it goes with the snap. */
+static void field_bases(void)
+{
+    const FootballLive *m=&L.career.live;
+    const bool before_snap=L.career.phase==FB_CAREER_MATCH && (m->phase==FB_LIVE_CALL || m->phase==FB_LIVE_SET) && !L.field_ms;
+    for(unsigned i=0;i<FB_RENDER_ACTOR_CAP;++i)L.renderer.base[i]=(int8_t)(before_snap?football_weather_actor_trend(m,i):0);
+}
 static void draw(ui_screen *s,rr_screen which)
 {
     (void)s;FootballCareer *c=&L.career;if(!L.renderer.text)return;
     if(!ui_space(which==RR_TOP?UI_PHYS_TOP:UI_PHYS_BOTTOM))return;
     if(which==RR_TOP){
         if(c->phase==FB_CAREER_MATCH || c->phase==FB_CAREER_RESULT){
+            field_bases();
             football_live_art_top(&L.renderer,c,&L.camera,L.ms);
             if(L.field_ms && c->phase==FB_CAREER_MATCH && c->live.phase==FB_LIVE_SET)football_live_art_notice(&L.renderer,L.field_text);
         }

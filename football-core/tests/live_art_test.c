@@ -33,10 +33,19 @@ void C2D_DrawText(const C2D_Text *t,unsigned flags,float x,float y,float z,float
     if(!digits && z<.85f)++words_under_banner;
 }
 static unsigned rects,line_rects;
+/* the bases of the players: the rectangles at depth .10 (the shadow under each), by colour */
+static unsigned base_dark,base_green,base_red,base_other;static float base_w_dark,base_w_green,base_h_dark,base_h_green;
 static bool capture;static float cap_x0,cap_y0,cap_x1,cap_y1; /* the extent of the rectangles drawn while a card is being drawn */
 /* The engine records these (football_live_fx); the art only reads them, so the test writes them itself. */
 static void put_fx(FootballLive *m,unsigned kind,unsigned actor,unsigned other,int side){m->fx[m->fx_next]=(FootballFx){(uint8_t)kind,(uint8_t)actor,(uint8_t)other,(int8_t)side,m->steps,m->actors[actor].x,m->actors[actor].y};m->fx_next=(uint8_t)((m->fx_next+1)%FB_FX_COUNT);}
-bool C2D_DrawRectSolid(float x,float y,float z,float w,float h,u32 color){(void)color;line_rects+=z>.0595f && z<.0655f;assert(isfinite(w) && w>0 && isfinite(h) && h>0 && isfinite(x) && isfinite(y));++rects;
+bool C2D_DrawRectSolid(float x,float y,float z,float w,float h,u32 color){
+    if(z>.0995f && z<.1005f){
+        if(color==C2D_Color32(15,50,23,220)){++base_dark;base_w_dark=w;base_h_dark=h;}
+        else if(color==C2D_Color32(86,226,110,240)){++base_green;base_w_green=w;base_h_green=h;}
+        else if(color==C2D_Color32(238,70,70,240))++base_red;
+        else ++base_other;
+    }
+    line_rects+=z>.0595f && z<.0655f;assert(isfinite(w) && w>0 && isfinite(h) && h>0 && isfinite(x) && isfinite(y));++rects;
     if(capture){cap_x0=fminf(cap_x0,x);cap_y0=fminf(cap_y0,y);cap_x1=fmaxf(cap_x1,x+w);cap_y1=fmaxf(cap_y1,y+h);}return true;}
 const rr_frame *football_render_front_frame(const FootballRenderer *r,unsigned slot,uint32_t ms){(void)r;(void)ms;assert(slot<22);return &frame;}
 static float last_angle,last_sx=1,last_sy=1,last_x,last_y;
@@ -108,6 +117,15 @@ int main(void)
         assert(!strcmp(seen[0],longest) && seen_scale[0]<.55f && seen_x[0]>=20 && seen_x[0]+strlen(longest)*16.25f*seen_scale[0]<=380.01f && cap_x0>=0 && cap_x1<=400); /* shrunk to fit */
         rects=0;texts_n=0;football_live_art_notice(&renderer,"");football_live_art_notice(&renderer,NULL);assert(!rects && !texts_n);
         capture=false;
+    }
+    /* A player's base: the turf's dark shadow, or green when the conditions help him before the snap and red when they hurt him (and a little larger). */
+    {
+        m->phase=FB_LIVE_SET;m->event=FB_EVENT_NONE;m->special=FB_SPECIAL_NONE;
+        memset(renderer.base,0,sizeof renderer.base);base_dark=base_green=base_red=base_other=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);
+        assert(base_dark==22 && !base_green && !base_red && !base_other);
+        renderer.base[0]=1;renderer.base[5]=1;renderer.base[7]=-1;base_dark=base_green=base_red=base_other=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);
+        assert(base_dark==19 && base_green==2 && base_red==1 && !base_other && base_w_green==base_w_dark+4 && base_h_green==6 && base_h_dark==4);
+        memset(renderer.base,0,sizeof renderer.base);
     }
     unsigned worst=0;
     /* Motion: no moment recorded draws the plain scene; every kind of moment stays inside sane bounds all through its life. */
