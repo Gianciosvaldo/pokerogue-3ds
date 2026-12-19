@@ -1,0 +1,3 @@
+# Picture names the game asks for that the art pack and sd-builder/extra-images do not hold, on purpose (sd-builder/tests/check_game_image_keys.py).
+# One name per line, then why. A name nobody asks for any more is reported as a note.
+images/trainer/custom/jobin_screen   # Jobin seated at the table: game/source/me_flow.c falls back to images/trainer/custom/jobin where it is missing (lorenzo's art for it has not come)

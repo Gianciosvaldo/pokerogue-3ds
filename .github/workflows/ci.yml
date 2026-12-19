@@ -198,6 +198,13 @@ jobs:
           make -C game/tests anim_details_test anim_bg_extension_test
           game/tests/build/anim_details_test
           game/tests/build/anim_bg_extension_test
+      - name: The game's picture names are in the pinned art pack (the 2026-12-13 pin moved the type icons and nothing failed)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 -I sd-builder/tests/check_game_image_keys_test.py
+          sd-builder/tests/check_game_image_keys_plant.sh
+          python3 -I sd-builder/tests/check_game_image_keys.py . --fetch-pins
       - name: Check final-boss dialogue converter and playback failure controls
         run: python3 game/tests/check_final_boss_dialogue.py
       - name: Check controller event storage failure controls
