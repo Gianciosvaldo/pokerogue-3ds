@@ -680,6 +680,7 @@ typedef struct pr_battle {
 #define PR_DEV_CONVERSION_2       0x20u /* Conversion 2 reads the type its target's last move had when it was used (the pin marks it partial): see DEVIATIONS.md */
 #define PR_DEV_ROLLOUT            0x40u /* Rollout and Ice Ball lock the user in for five uses and double properly, Defense Curl included (the pin marks both partial): see DEVIATIONS.md */
 #define PR_DEV_UPROAR             0x80u /* Uproar locks the user in for three uses, wakes every sleeper on the field and keeps all of them awake (the pin marks it partial): see DEVIATIONS.md */
+#define PR_DEV_DRAGON_DARTS       0x100u /* Dragon Darts aims its two hits at both foes when it can, else both at the one it can hit (the pin marks it partial): see DEVIATIONS.md */
 
 /* PR_DEV_ILLUSION: on entry, the disguise; after a damaging hit, its end (true when it broke) */
 void pr_illusion_on_summon(pr_battle *bt, pr_pokemon *p);

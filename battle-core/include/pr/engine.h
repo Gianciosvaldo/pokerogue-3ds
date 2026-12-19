@@ -94,6 +94,9 @@ typedef struct pr_phase {
     double hit_eff[4];
     uint8_t n_hit_checks;
     bool first_hit, last_hit;
+    /* PR_DEV_DRAGON_DARTS: 1 while the move's two hits go to two targets, one each (the list holds the target and its partner; hit n is aimed at
+     * entry n of it); 0 otherwise, the pin's way (every hit at every target) */
+    uint8_t smart_target;
     uint8_t perfect_blocked;   /* MoveEffectPhase: bit i = hit_check[i] is a physical move Perfect Being stopped (custom content) */
     /* StatStageChangePhase options: the changes, sourcePokemon (source_p), whether a message was
      * given, ignoreAbilities, sourceEffectType (StatChangeSource, 0 = none), processed; and
