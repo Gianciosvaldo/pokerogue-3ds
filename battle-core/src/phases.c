@@ -1004,6 +1004,15 @@ static void cure_status(pr_battle *bt, pr_engine *e, pr_pokemon *p, int effect, 
     clear_status(bt, e, p, false);
 }
 
+/* PR_DEV_UPROAR, Uproar's onTryHit: every sleeping Pokemon on the field wakes, whichever side it is on */
+void pr_uproar_wake(pr_battle *bt, pr_engine *e)
+{
+    for (int b = 0; b < 4; b++) {
+        pr_pokemon *p = bt->field[b];
+        if (p && p->hp > 0 && p->status == STATUS_EFFECT_SLEEP) cure_status(bt, e, p, STATUS_EFFECT_SLEEP, NULL);
+    }
+}
+
 /* Status.incrementTurn(): the counters count down while truthy (undefined is -1 here) */
 static void status_increment_turn(pr_pokemon *p)
 {
@@ -1149,6 +1158,8 @@ bool pr_can_set_status(pr_battle *bt, pr_engine *e, pr_pokemon *p, int effect, b
                                                                       : pr_msg_p(bt, "abilityTriggers:moveImmunity", p));
         return false;
     }
+    /* PR_DEV_UPROAR: nothing falls asleep during an uproar (Showdown's onAnySetStatus; the pinned locales have no text for it) */
+    if (effect == STATUS_EFFECT_SLEEP && pr_uproar_active(bt)) return false;
     /* the Pokemon's own abilities (Limber, Insomnia...), then its side's (itself included) */
     bool cancelled = false;
     pr_ab_params pp = {.pokemon = p, .move = -1, .flag = &cancelled, .effect = effect, .simulated = quiet};
@@ -2666,6 +2677,7 @@ static void move_effect_phase(pr_battle *bt, pr_engine *e, int ph)
     bool field_move = is_field_targeted(move);
     pr_pokemon *targets[4];
     int nt = active_in_list(bt, tlist(e, fx->targets), targets);
+    if (nt > 0 && move == MOVE_ID_UPROAR && (bt->deviations & PR_DEV_UPROAR)) pr_uproar_wake(bt, e);   /* onTryHit, before the hit checks */
     bool any_success = false, all_miss = true;
     fx->perfect_blocked = 0;
     for (int i = 0; i < nt; i++) {

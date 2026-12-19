@@ -241,8 +241,24 @@ void pr_apply_move_lock(pr_battle *bt, pr_engine *e, pr_pokemon *user, int move)
 {
     int turns = 0;
     if ((bt->deviations & PR_DEV_ROLLOUT) && (move == MOVE_ID_ROLLOUT || move == MOVE_ID_ICE_BALL)) turns = 5;
+    if ((bt->deviations & PR_DEV_UPROAR) && move == MOVE_ID_UPROAR) turns = 3;
     if (!turns || user->hp <= 0 || pr_get_battler_tag(user, BATTLER_TAG_TYPE_FRENZY) || user->status == STATUS_EFFECT_SLEEP) return;
     pr_add_tag(bt, e, user, BATTLER_TAG_TYPE_FRENZY, turns, move, (int64_t)user->id);
+}
+
+bool pr_uproar_active(pr_battle *bt)
+{
+    if (!(bt->deviations & PR_DEV_UPROAR)) return false;
+    for (int b = 0; b < 4; b++) {
+        pr_pokemon *p = bt->field[b];
+        if (!p || p->hp <= 0) continue;
+        const pr_battler_tag *t = pr_get_battler_tag(p, BATTLER_TAG_TYPE_FRENZY);
+        if (t && t->source_move == MOVE_ID_UPROAR) return true;
+        /* the third use takes the lock with it, the uproar stays until the turn is over (Showdown's volatile ends at the residual) */
+        const pr_turn_move *last = pr_last_move(bt, p, 0);
+        if (p->acted && last && last->move == MOVE_ID_UPROAR && last->result == MOVE_RESULT_SUCCESS) return true;
+    }
+    return false;
 }
 
 void pr_apply_move_effect(pr_battle *bt, pr_engine *e, int ph, int attr_index, pr_pokemon *user, pr_pokemon *target)
