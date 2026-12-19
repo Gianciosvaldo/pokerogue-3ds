@@ -1,5 +1,6 @@
 #include "football_career.h"
 #include "gc/data.h"
+#include "football_weather.h"
 #include <stdio.h>
 #include <string.h>
 static void prepare(FootballCareer *c,unsigned member)
@@ -19,18 +20,18 @@ bool football_career_new(FootballCareer *c,gc_run *scratch,gc_system *profile,un
 bool football_career_start(FootballCareer *c)
 {
     if(!c || (c->phase!=FB_CAREER_READY && c->phase!=FB_CAREER_LINEUP) || c->roster.count!=22)return false;
-    FootballPlayer mega_player;
+    FootballPlayer mega_player;const pr_form *form=NULL;
     bool mega=c->mega>=0;
     if(mega){
         if(c->mega>=22 || !c->roster.mega_item[c->mega])return false;
         prepare(c,(unsigned)c->mega);
-        const pr_form *form=gc_football_mega_form(c->scratch,0,c->roster.mega_item[c->mega]);
+        form=gc_football_mega_form(c->scratch,0,c->roster.mega_item[c->mega]);
         if(!form || !football_stats_generate(&mega_player,c->roster.mon[c->mega].b.id,form,&c->roster.maxima))return false;
         football_roster_apply_boosts(&c->roster,(unsigned)c->mega,&mega_player.attributes);
     }
     if(!football_live_begin(&c->live,&c->roster,c->seed+c->round*104729u,c->round))return false;
     if(mega){
-        c->live.units[FB_HOME][c->mega]=mega_player.attributes;
+        c->live.units[FB_HOME][c->mega]=mega_player.attributes;football_weather_set_form(&c->live,FB_HOME,(unsigned)c->mega,form->type1,form->type2,form->ability1);
         /* begin() already copied the first formation. Update the active actor too,
          * including a selected defensive player and a rearranged lineup. */
         for(unsigned i=0;i<22;++i)if(c->live.actors[i].home && c->live.actors[i].roster==c->mega)

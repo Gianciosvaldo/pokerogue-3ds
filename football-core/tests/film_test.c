@@ -16,6 +16,7 @@ static const FootballPlayId PASSES[3]={FB_PASS_SLANTS,FB_PASS_CURLS,FB_PASS_STIC
 static void begin(FootballLive *x,uint32_t seed,FootballSide offense)
 {
     assert(football_live_begin(x,&roster,seed,1));
+    for(unsigned side_=0;side_<2;++side_)for(unsigned n_=0;n_<22;++n_)x->ability[side_][n_]=0; /* no summoners: these tests are about something else, weather has its own */
     x->autoplay=0;x->rules.offense=(uint8_t)offense;x->rules.down=1;x->rules.ball=40;x->rules.first_down_at=50;x->rules.quarter=2;x->rules.seconds_left=600;
     x->phase=FB_LIVE_CALL;
 }
@@ -207,6 +208,7 @@ static double mean_yards(bool passes,unsigned calls_before,unsigned seeds,unsign
         const FootballPlayDefinition *p=football_playbook_get((FootballPlayId)id);
         if((p->type==FB_PLAY_PASS)!=passes)continue;
         assert(football_live_begin(&m,&roster,1+seed*7717u,1));
+        for(unsigned side_=0;side_<2;++side_)for(unsigned n_=0;n_<22;++n_)m.ability[side_][n_]=0; /* no summoners: these tests are about something else, weather has its own */
         for(unsigned i=0;i<22;++i)m.units[0][i]=m.units[1][i]; /* a mirror match: equal teams */
         m.autoplay=1;m.rules.offense=FB_HOME;m.rules.down=1;m.rules.ball=50;m.rules.first_down_at=60;m.rules.quarter=2;m.rules.seconds_left=600;
         m.rng^=id*2654435761u;if(!m.rng)m.rng=1;
