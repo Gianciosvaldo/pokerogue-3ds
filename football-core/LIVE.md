@@ -272,6 +272,28 @@ run (the sweep's back, the wing) has no line. They are gone from the first frame
 Dots off the screen are skipped; in the test field no play adds more than 131 rectangles to a frame (a plain frame is 163), and only while the play is set. `football_live_mesh_point_for` lets the screen ask for the handoff point
 before the snap, when `hand_to` is still empty. `tests/route_line_test.c` (every play, 40 spread seeds, both sides) and `tests/live_art_test.c` cover them.
 
+## Weather and terrain (activation; lorenzo's design 2026-12-19)
+
+`football_weather.c` (types in `football_field.h`) holds when a condition is in force. What a condition does to the players, and every screen for it, come in later
+parts: **this part changes no play.** Nothing is in force at kickoff and there is no stadium weather. A Pokemon whose ability can set one (`football_field_ability`:
+Drizzle rain, Drought and Orichalcum Pulse sun, Sand Stream and Sand Spit sandstorm, the Surges, Hadron Engine and Seed Sower a terrain, Desolate Land, Primordial Sea and Delta
+Stream a *locked* weather, Cloud Nine and Air Lock clear the weather) may do it **once a game**, at the playcall: `football_weather_options` lists what a team can do,
+`football_weather_choose` records one pick (a team makes one a play, a weather or a terrain), and `football_live_call` / `football_live_special` resolve it
+(`football_weather_commit`) before the line-up is set. The condition lasts **the half it was set in** (`football_weather_half`: overtime is the second half;
+`football_weather_expire` runs whenever a play lines up). Either team can override the other's, a weather and a terrain never conflict, and what is already in force cannot be set again.
+If both teams pick a weather (or both a terrain) in the same play the **slowest summoner** (lowest `spd` attribute) stays, a tie is a coin from the match's random
+stream, and a locked weather beats an unlocked one; every Pokemon that picked has used its turn. A locked weather (Desolate Land and the others) cannot be overridden or
+cleared until the half ends. `field.note[]` lists what happened for the message before the snap (the overridden one first, the one that stays last).
+
+The abilities are per match (`FootballLive.ability[side][member]`, not saved, worked out again on load): the home team's from the roster form and its ability slot (a mega holder's
+from the mega form), the opponent's one of its form's distinct abilities picked by a hash of the round's seed, never the match's random stream. The CPU (`cpu_pick`) sets a weather when none is in
+force or the other team set it, then a terrain on the same rule, never clears one and never reads the human's pick. A call taken back (`football_live_undo`) takes the pick, the used
+marks and the CPU's choice back with it (`undo_field`). The field is in the checkpoint from save version 5 (`weather`, `terrain`, `locked`, `half`, who set each, and the used
+masks; an older save loads with an empty field).
+
+`tests/weather_test.c` and `tests/weather_save_test.c`; `tests/weather_plant.sh` plants 21 faults and every one must fail the test. The draft draws the ability of the first
+unlocked slot, so a species whose summoner sits in a later slot (Pelipper's Drizzle is slot 2) does not summon for the human until the draft can pick the ability.
+
 ## Special teams
 
 `football_live_special.c` plays punts and field goals. The playcall has a third page, SPECIAL TEAMS (Left/Right

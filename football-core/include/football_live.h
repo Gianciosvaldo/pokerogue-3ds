@@ -5,6 +5,7 @@
 #include "football_playbook.h"
 #include "football_defense.h"
 #include "football_opponent.h"
+#include "football_field.h"
 #define FB_LIVE_ACTORS 22
 #define FB_LIVE_STEP (1.0f/60.0f)
 typedef enum { FB_LIVE_CALL,FB_LIVE_SET,FB_LIVE_PLAY,FB_LIVE_DEAD,FB_LIVE_END } FootballLivePhase;
@@ -99,6 +100,9 @@ typedef struct {
     FootballRules undo_rules;uint32_t undo_rng;uint8_t undo_play,undo_defense;bool undo_valid;
     FootballResolvedPlay result;
     unsigned snaps;
+    /* Weather and terrain (football_weather.h): what is in force, who may still set one, and the ability each of the 22 of a side has this match
+     * (derived, not saved). undo_field is the field as the call found it, for football_live_undo. */
+    FootballField field,undo_field;uint16_t ability[2][22];
 } FootballLive;
 bool football_live_begin(FootballLive *m,const FootballRoster *roster,uint32_t seed,unsigned round);
 bool football_live_call(FootballLive *m,FootballPlayId play);

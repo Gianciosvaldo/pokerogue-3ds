@@ -69,8 +69,10 @@ int main(void)
     }
     CHECK(active==1,"selected member is active");
     CHECK(c.roster.mon[0].b.form==0,"underlying roster stays in regular form");
+    CHECK(c.live.ability[FB_HOME][0]==form->ability1,"the Mega form's ability is the member's for the match (weather and terrain read it)");
     size_t n=football_career_save(&c,bytes,sizeof bytes);
     CHECK(n && football_career_load(&loaded,&other,&profile,bytes,n),"owned stone and match selection resume");
+    CHECK(loaded.live.ability[FB_HOME][0]==form->ability1 && !memcmp(loaded.live.ability,c.live.ability,sizeof c.live.ability),"resumed Mega ability and every other ability as before the save");
     CHECK(loaded.mega==0 && loaded.roster.mega_item[0]==FORM_CHANGE_ITEM_MAWILITE &&
         !memcmp(&loaded.live.units[0][0],&expected.attributes,sizeof expected.attributes),"resumed Mega attributes and ownership");
     /* Two stone offers a round, each for a different holder; with more holders than offers the stones cycle from round to round. */

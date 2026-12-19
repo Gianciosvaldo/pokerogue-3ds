@@ -1,0 +1,64 @@
+#include "football_career.h"
+#include "football_weather.h"
+#include "gc/data.h"
+#include "football_profile_fixture.h"
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+/* The field in a checkpoint (save version 5): what is in force and who has used their ability come back, abilities are worked out again from the roster and the
+ * round's seed, a bad field is refused, and a version 4 save (no field) still loads with an empty one. */
+static FootballCareer career,loaded;
+static gc_run scratch,other;
+static gc_system profile;
+static unsigned char bytes[FB_CAREER_SAVE_MAX];
+static uint32_t crc(const unsigned char *p,size_t n){uint32_t v=~0u;while(n--){v^=*p++;for(unsigned i=0;i<8;++i)v=(v>>1)^(0xedb88320u & (0u-(v&1)));}return ~v;}
+static void put32(unsigned offset,uint32_t value){for(unsigned i=0;i<4;++i)bytes[offset+i]=(unsigned char)(value>>(8*i));}
+static uint32_t get32(unsigned offset){return bytes[offset]|bytes[offset+1]<<8|bytes[offset+2]<<16|(uint32_t)bytes[offset+3]<<24;}
+static void refresh(size_t n){put32(16,crc(bytes+20,n-20));}
+/* The eight words of the field in the stream, found by their values (they are unique enough in a save). */
+static long field_offset(size_t n,const uint32_t w[8])
+{
+    for(size_t at=20;at+32<=n;at+=4){bool same=true;for(unsigned i=0;i<8 && same;++i)same=get32((unsigned)at+i*4)==w[i];if(same)return (long)at;}
+    return -1;
+}
+int main(void)
+{
+    football_test_unlock_all(&profile);
+    assert(football_career_new(&career,&scratch,&profile,7));
+    for(int i=0;i<gc_starter_cost_count && career.roster.count<22;++i){if(gc_starter_costs[i].cost>1)continue;gc_starter s={.species=gc_starter_costs[i].id,.tera_type=-1};football_roster_add(&career.roster,&scratch,&s,&profile,NULL);}
+    assert(career.roster.count==22);football_roster_autofill(&career.roster);career.phase=FB_CAREER_READY;
+    assert(football_career_start(&career));
+    /* The abilities are the roster's own (home) and one of the form's (away). */
+    for(unsigned i=0;i<22;++i){
+        const pr_form *f=NULL;for(unsigned j=0;j<PR_FORM_COUNT;++j)if(pr_forms[j].species==career.roster.mon[i].b.species && pr_forms[j].form_index==career.roster.mon[i].b.form)f=&pr_forms[j];
+        assert(f && (career.live.ability[FB_HOME][i]==f->ability1 || career.live.ability[FB_HOME][i]==f->ability2 || career.live.ability[FB_HOME][i]==f->ability_hidden));
+    }
+    FootballField *f=&career.live.field;
+    /* A save in the second half with rain from the away team and its Pokemon used. */
+    career.live.rules.quarter=3;f->weather=FB_WEATHER_SAND;f->terrain=FB_TERRAIN_MISTY;f->locked=1;f->half=2;f->weather_side=FB_AWAY;f->terrain_side=FB_HOME;f->used[FB_HOME]=0x2a5;f->used[FB_AWAY]=0x10001;
+    size_t n=football_career_save(&career,bytes,sizeof bytes);assert(n);
+    assert(football_career_load(&loaded,&other,&profile,bytes,n));
+    const FootballField *g=&loaded.live.field;
+    assert(g->weather==FB_WEATHER_SAND && g->terrain==FB_TERRAIN_MISTY && g->locked==1 && g->half==2 && g->weather_side==FB_AWAY && g->terrain_side==FB_HOME && g->used[FB_HOME]==0x2a5 && g->used[FB_AWAY]==0x10001);
+    assert(!g->pending[0] && !g->pending[1] && !g->notes);
+    assert(!memcmp(career.live.ability,loaded.live.ability,sizeof career.live.ability));   /* worked out again, the same */
+    /* A save that cannot be real is refused, with the checksum made valid again. */
+    const uint32_t words[8]={FB_WEATHER_SAND,FB_TERRAIN_MISTY,1,2,FB_AWAY,FB_HOME,0x2a5,0x10001};
+    long at=field_offset(n,words);assert(at>0);
+    static const struct { unsigned word;uint32_t value; } bad[]={{0,FB_WEATHER_COUNT},{1,FB_TERRAIN_COUNT},{2,2},{3,3},{4,2},{5,2},{6,0x400000},{7,0x400000},{0,0},{3,0}};
+    for(unsigned i=0;i<sizeof bad/sizeof *bad;++i){
+        unsigned char copy[FB_CAREER_SAVE_MAX];memcpy(copy,bytes,n);
+        put32((unsigned)at+bad[i].word*4,bad[i].value);refresh(n);
+        if(i==8){put32((unsigned)at+8,1);refresh(n);}   /* weather none but locked */
+        assert(!football_career_load(&loaded,&other,&profile,bytes,n));
+        memcpy(bytes,copy,n);
+    }
+    assert(football_career_load(&loaded,&other,&profile,bytes,n));
+    /* A version 4 save has no field: take the eight words out, say version 4. It loads with an empty field and the same abilities. */
+    memmove(bytes+at,bytes+at+32,n-(size_t)at-32);n-=32;put32(8,4);put32(12,(uint32_t)n);refresh(n);
+    assert(football_career_load(&loaded,&other,&profile,bytes,n));
+    assert(!loaded.live.field.weather && !loaded.live.field.terrain && !loaded.live.field.half && !loaded.live.field.used[0] && !loaded.live.field.used[1]);
+    assert(!memcmp(career.live.ability,loaded.live.ability,sizeof career.live.ability));
+    puts("football weather save: field, used mask and abilities round-trip, bad fields refused, a version 4 save still loads");
+    return 0;
+}

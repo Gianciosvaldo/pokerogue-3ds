@@ -1,5 +1,6 @@
 #include "football_live.h"
 #include "football_live_systems.h"
+#include "football_weather.h"
 #include <math.h>
 #include <string.h>
 static float limit(float v,float a,float b){return v<a?a:v>b?b:v;}
@@ -15,6 +16,7 @@ static void arrange(FootballLive *m)
     static const float oy[11]={26.67f,28,4,49,13,39,21,24,26.67f,29,32};
     static const float dx[11]={2,2,2,2,7,7,7,2,2,15,15};
     static const float dy[11]={20,24,29,33,15,26.67f,38,5,48,18,36};
+    football_weather_expire(m);
     m->credit_count=0;m->credited=FB_NO_ACTOR;m->return_yards=0;m->turnover=false;
     m->snap_offense=m->rules.offense;m->event=FB_EVENT_NONE;m->snap_score[0]=m->rules.score[0];m->snap_score[1]=m->rules.score[1];
     float dir=direction(m);m->los=m->rules.offense==FB_HOME?10+m->rules.ball:110-m->rules.ball;
@@ -121,19 +123,20 @@ bool football_live_begin(FootballLive *m,const FootballRoster *r,uint32_t seed,u
         const double mean=sum/(22.0*sizeof(FootballAttributes)),factor=mean>0?FB_LEADER_ATTRIBUTE_BASE*(1+(round-1)*.0625)/mean:1;
         for(unsigned i=0;i<22;++i){uint8_t *a=(uint8_t *)&m->units[FB_AWAY][i];for(unsigned k=0;k<sizeof(FootballAttributes);++k)a[k]=(uint8_t)limit((float)(a[k]*factor),1,99);}
     }
+    football_weather_prepare(m,r,seed);
     m->pending_receiver=-1;m->phase=FB_LIVE_CALL;m->play=FB_PASS_SLANTS;arrange(m);return true;
 }
 /* The human snaps the ball, so the human may change his mind until he does. */
 static void remember_call(FootballLive *m)
 {
     m->undo_valid=!football_live_cpu(m,(FootballSide)m->rules.offense);
-    m->undo_rules=m->rules;m->undo_rng=m->rng;m->undo_play=(uint8_t)m->play;m->undo_defense=(uint8_t)m->defense;
+    m->undo_field=m->field;m->undo_rules=m->rules;m->undo_rng=m->rng;m->undo_play=(uint8_t)m->play;m->undo_defense=(uint8_t)m->defense;
 }
 bool football_live_can_undo(const FootballLive *m){return m && m->phase==FB_LIVE_SET && m->undo_valid && !football_live_cpu(m,(FootballSide)m->rules.offense);}
 bool football_live_undo(FootballLive *m)
 {
     if(!football_live_can_undo(m))return false;
-    m->rules=m->undo_rules;m->play=(FootballPlayId)m->undo_play;m->defense=(FootballDefenseId)m->undo_defense;
+    m->field=m->undo_field;m->rules=m->undo_rules;m->play=(FootballPlayId)m->undo_play;m->defense=(FootballDefenseId)m->undo_defense;
     m->special=FB_SPECIAL_NONE;m->phase=FB_LIVE_CALL;
     arrange(m); /* the picture the playcall shows, as before the call; its random draws do not count */
     m->rng=m->undo_rng;m->undo_valid=false;m->pending=0;
@@ -142,7 +145,7 @@ bool football_live_undo(FootballLive *m)
 bool football_live_call(FootballLive *m,FootballPlayId play)
 {
     if(!m || m->phase!=FB_LIVE_CALL || m->conversion==1 || !football_playbook_get(play))return false;
-    remember_call(m);
+    remember_call(m);football_weather_commit(m);
     if(football_live_cpu(m,(FootballSide)(1-m->rules.offense))){
         /* Scheme depends on situation/seed, never the selected offensive play. */
         m->defense=football_live_ai_defense(m);
@@ -152,7 +155,7 @@ bool football_live_call(FootballLive *m,FootballPlayId play)
 bool football_live_special(FootballLive *m,FootballSpecial kind)
 {
     if(!football_live_special_allowed(m,kind))return false;
-    remember_call(m);
+    remember_call(m);football_weather_commit(m);
     /* The extra point is kicked from the 15, where the formation and the kick distance are those of a field goal. */
     if(kind==FB_SPECIAL_EXTRA_POINT){m->rules.ball=85;m->rules.first_down_at=100;}
     m->special=(uint8_t)kind;m->play=FB_RUN_TOSS;m->phase=FB_LIVE_SET;arrange(m);return true;
