@@ -238,6 +238,11 @@ static double consecutive_use(ARGS)
     bool reset_on_fail = self->vals[1], reset_on_limit = self->vals[2];
     const int16_t *combo = self->vals + 3;
     int n_combo = self->n_vals - 3;
+    /* PR_DEV_ROLLOUT: Rollout and Ice Ball double with each consecutive use of the move only. The pin counts Defense Curl as one more step of the
+     * chain, so a Defense Curl before five Rollouts resets the fifth to 30; in the games it is a flat x2 for as long as the user has used it
+     * since it came in. */
+    const bool rolling = (bt->deviations & PR_DEV_ROLLOUT) && (m == MOVE_ID_ROLLOUT || m == MOVE_ID_ICE_BALL);
+    if (rolling) n_combo = 0;
     int count = 0;
     for (int k = 1;; k++) {
         /* moveHistory.shift(): entry k of getLastXMoves(limit + 1), undefined past the end */
@@ -260,7 +265,7 @@ static double consecutive_use(ARGS)
         const pr_attr *a = &pr_attrs[pr_moves[m].attr0 + i];
         if (a->cls == PR_AC_ConsecutiveUseDoublePowerAttr
             && ((const pr_attr_ConsecutiveUseDoublePowerAttr *)a->p)->powerMultiplierFunc == id)
-            return js_pow(2, count);
+            return js_pow(2, count) * (rolling && pr_history_used_move(u, MOVE_ID_DEFENSE_CURL) ? 2 : 1);
         if (a->cls == PR_AC_ConsecutiveUseMultiBasePowerAttr
             && ((const pr_attr_ConsecutiveUseMultiBasePowerAttr *)a->p)->powerMultiplierFunc == id)
             return count + 1;

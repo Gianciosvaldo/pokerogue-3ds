@@ -233,6 +233,18 @@ void pr_apply_pre_damage_stat_changes(pr_battle *bt, pr_engine *e, pr_pokemon *u
     }
 }
 
+/* PR_DEV_ROLLOUT, PR_DEV_UPROAR: the lock the pin leaves out. It is Outrage's: a FRENZY tag (MoveLockTag) that queues the next use of the move
+ * until it has been used `turns` times in a row or one use fails, misses or is stopped. Applied as AddBattlerTagAttr(FRENZY, selfTarget) is:
+ * only while the user lives and has no lock yet (so the repeat uses leave the count alone). Not while asleep (Sleep Talk calling Rollout does not
+ * lock: Showdown's rollout checks the user's status). A lock that runs its course does not confuse (battler_tags.c: FRENZY's onRemove). */
+void pr_apply_move_lock(pr_battle *bt, pr_engine *e, pr_pokemon *user, int move)
+{
+    int turns = 0;
+    if ((bt->deviations & PR_DEV_ROLLOUT) && (move == MOVE_ID_ROLLOUT || move == MOVE_ID_ICE_BALL)) turns = 5;
+    if (!turns || user->hp <= 0 || pr_get_battler_tag(user, BATTLER_TAG_TYPE_FRENZY) || user->status == STATUS_EFFECT_SLEEP) return;
+    pr_add_tag(bt, e, user, BATTLER_TAG_TYPE_FRENZY, turns, move, (int64_t)user->id);
+}
+
 void pr_apply_move_effect(pr_battle *bt, pr_engine *e, int ph, int attr_index, pr_pokemon *user, pr_pokemon *target)
 {
     const pr_attr *a = &pr_attrs[attr_index];

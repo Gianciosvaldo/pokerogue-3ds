@@ -1528,8 +1528,9 @@ static void on_remove(pr_battle *bt, pr_engine *e, pr_pokemon *p, const pr_battl
         say(bt, e, "battlerTags:substituteOnRemove", p);
         return;
     case BATTLER_TAG_TYPE_FRENZY:
-        /* a frenzy that ran its course confuses: addTag(CONFUSED, randBattleSeedIntRange(2, 5)) */
-        if (t->turn_count <= 0) {
+        /* a frenzy that ran its course confuses: addTag(CONFUSED, randBattleSeedIntRange(2, 5)); not the locks the pin lacks
+         * (Rollout, Ice Ball: PR_DEV_ROLLOUT, Uproar: PR_DEV_UPROAR), which no pinned move can have put here */
+        if (t->turn_count <= 0 && t->source_move != MOVE_ID_ROLLOUT && t->source_move != MOVE_ID_ICE_BALL && t->source_move != MOVE_ID_UPROAR) {
             int turns = pr_battle_rand_seed_int(bt, 4, 2);
             pr_add_tag(bt, e, p, BATTLER_TAG_TYPE_CONFUSED, turns, 0, -1);
         }

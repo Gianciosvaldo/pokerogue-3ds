@@ -678,6 +678,7 @@ typedef struct pr_battle {
 #define PR_DEV_SHELL_SIDE_ARM_CONTACT 0x8u  /* Shell Side Arm makes contact while it is physical (the pin marks it partial): see DEVIATIONS.md */
 #define PR_DEV_TERA_MOVE_CATEGORY 0x10u /* Tera Blast and Tera Starstorm pick their category from the stat stages alone (the pin marks Tera Starstorm partial): see DEVIATIONS.md */
 #define PR_DEV_CONVERSION_2       0x20u /* Conversion 2 reads the type its target's last move had when it was used (the pin marks it partial): see DEVIATIONS.md */
+#define PR_DEV_ROLLOUT            0x40u /* Rollout and Ice Ball lock the user in for five uses and double properly, Defense Curl included (the pin marks both partial): see DEVIATIONS.md */
 
 /* PR_DEV_ILLUSION: on entry, the disguise; after a damaging hit, its end (true when it broke) */
 void pr_illusion_on_summon(pr_battle *bt, pr_pokemon *p);
