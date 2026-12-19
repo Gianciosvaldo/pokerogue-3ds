@@ -31,7 +31,7 @@ bool football_career_start(FootballCareer *c)
     }
     if(!football_live_begin(&c->live,&c->roster,c->seed+c->round*104729u,c->round))return false;
     if(mega){
-        c->live.units[FB_HOME][c->mega]=mega_player.attributes;football_weather_set_ability(&c->live,FB_HOME,(unsigned)c->mega,form->ability1);
+        c->live.units[FB_HOME][c->mega]=mega_player.attributes;football_weather_set_form(&c->live,FB_HOME,(unsigned)c->mega,form->type1,form->type2,form->ability1);
         /* begin() already copied the first formation. Update the active actor too,
          * including a selected defensive player and a rearranged lineup. */
         for(unsigned i=0;i<22;++i)if(c->live.actors[i].home && c->live.actors[i].roster==c->mega)

@@ -31,13 +31,14 @@ static void ability_map(void)
         {ABILITY_ID_ELECTRIC_SURGE,FB_FIELD_SET_TERRAIN,FB_TERRAIN_ELECTRIC,0},{ABILITY_ID_HADRON_ENGINE,FB_FIELD_SET_TERRAIN,FB_TERRAIN_ELECTRIC,0},
         {ABILITY_ID_GRASSY_SURGE,FB_FIELD_SET_TERRAIN,FB_TERRAIN_GRASSY,0},{ABILITY_ID_SEED_SOWER,FB_FIELD_SET_TERRAIN,FB_TERRAIN_GRASSY,0},
         {ABILITY_ID_MISTY_SURGE,FB_FIELD_SET_TERRAIN,FB_TERRAIN_MISTY,0},{ABILITY_ID_PSYCHIC_SURGE,FB_FIELD_SET_TERRAIN,FB_TERRAIN_PSYCHIC,0},
+        {ABILITY_ID_SNOW_WARNING,FB_FIELD_SET_WEATHER,FB_WEATHER_SNOW,0},
         {ABILITY_ID_CLOUD_NINE,FB_FIELD_CLEAR_WEATHER,0,0},{ABILITY_ID_AIR_LOCK,FB_FIELD_CLEAR_WEATHER,0,0}};
     for(unsigned i=0;i<sizeof t/sizeof *t;++i){
         FootballFieldOption o;assert(football_field_ability(t[i].id,&o));
         assert(o.action==t[i].action && o.value==t[i].value && o.locked==t[i].locked && o.ability==t[i].id);
     }
-    /* Abilities that touch weather in the classic game but are not on lorenzo's list do nothing here (Snow Warning waits for his snow spec). */
-    static const unsigned none[]={0,ABILITY_ID_STATIC,ABILITY_ID_SWIFT_SWIM,ABILITY_ID_SNOW_WARNING,ABILITY_ID_FORECAST,ABILITY_ID_LIGHTNING_ROD};
+    /* Abilities that touch weather in the classic game but are not on lorenzo's list do nothing here (Swift Swim and the other speed abilities work through the attributes, see effects). */
+    static const unsigned none[]={0,ABILITY_ID_STATIC,ABILITY_ID_SWIFT_SWIM,ABILITY_ID_FORECAST,ABILITY_ID_LIGHTNING_ROD};
     for(unsigned i=0;i<sizeof none/sizeof *none;++i)assert(!football_field_ability(none[i],NULL));
 }
 static void prepared(void)

@@ -127,7 +127,7 @@ bool football_career_load(FootballCareer *c,gc_run *scratch,gc_system *profile,c
         if(copy->mega>=0){
             gc_football_new(scratch,NULL,"match-mega",1);scratch->party[0]=copy->roster.mon[copy->mega];scratch->n_party=1;
             const pr_form *mega_form=gc_football_mega_form(scratch,0,copy->roster.mega_item[copy->mega]);
-            if(!mega_form)valid=false;else football_weather_set_ability(&copy->live,FB_HOME,(unsigned)copy->mega,mega_form->ability1);
+            if(!mega_form)valid=false;else football_weather_set_form(&copy->live,FB_HOME,(unsigned)copy->mega,mega_form->type1,mega_form->type2,mega_form->ability1);
         }
     }
     for(unsigned offer=2;valid && offer<2+FB_SHOP_STONES;++offer){

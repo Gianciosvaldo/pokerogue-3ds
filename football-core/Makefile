@@ -456,3 +456,17 @@ film-test: core-libs
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/film_test.c src/football_roster.c $(LIVE_SRCS) src/football_stats.c src/football_rules.c src/football_playbook.c $(CORE_LIBS) -lm -o $(BUILD)/film_test
 	$(BUILD)/film_test
 test: film-test
+
+.PHONY: weather-effects-test
+weather-effects-test: core-libs
+	mkdir -p $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/weather_effects_test.c src/football_roster.c $(LIVE_SRCS) src/football_stats.c src/football_rules.c src/football_playbook.c $(CORE_LIBS) -lm -o $(BUILD)/weather_effects_test
+	$(BUILD)/weather_effects_test
+test: weather-effects-test
+
+# Not part of `make test`: plays whole games with one condition forced and prints what it does to the match (see tests/weather_tune.c).
+.PHONY: weather-tune
+weather-tune: core-libs
+	mkdir -p $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/weather_tune.c src/football_roster.c $(LIVE_SRCS) src/football_stats.c src/football_rules.c src/football_playbook.c $(CORE_LIBS) -lm -o $(BUILD)/weather_tune
+	$(BUILD)/weather_tune $(GAMES)

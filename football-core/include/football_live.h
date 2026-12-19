@@ -56,7 +56,8 @@ typedef struct { float x,y;unsigned pressed;int receiver; } FootballLiveInput;
 /* route_* is snap-local release state: route_peer is defender + 1, or 0.
  * Formation setup clears it; checkpoints rebuild actors rather than storing it. */
 typedef struct { FootballAttributes attributes;float x,y,vx,vy,stun,contact,block_time,block_cooldown,block_edge,route_y;
-    uint8_t roster,block_peer,route_peer;int8_t route_side,facing;bool home; } FootballLiveActor;
+    uint8_t roster,block_peer,route_peer;int8_t route_side,facing;bool home;
+    uint8_t zap; /* a lightning strike this play: 0 none, 1 paralysis (speed halved), 2 overcharge (speed up); see football_weather.h */ } FootballLiveActor;
 /* Film Study (lorenzo 2026-12-18, "Defensive Adaptation"): each drive remembers what the team with the ball has called. Call a category
  * (Run or Pass, the playbook's own types) a third time and the other team's eleven have seen it: for that snap their speed, agility, tackling
  * and hands are FB_FILM_BONUS_PERCENT higher per stack, the third call of the drive being one stack, the fourth two, the fifth and later three
@@ -125,6 +126,9 @@ typedef struct {
     /* Weather and terrain (football_weather.h): what is in force, who may still set one, and the ability each of the 22 of a side has this match
      * (derived, not saved). undo_field is the field as the call found it, for football_live_undo. */
     FootballField field,undo_field;uint16_t ability[2][22];
+    /* The two types of each of the 22 of a side (-1 for none), derived like the ability. Lightning of the play in rain: zap_at is the time it
+     * strikes (negative for none), zap_actor who it struck (22 for nobody yet) and zap_kind what it did (as FootballLiveActor.zap). Not saved. */
+    int8_t type[2][22][2];float zap_at;uint8_t zap_actor,zap_kind;
 } FootballLive;
 bool football_live_begin(FootballLive *m,const FootballRoster *roster,uint32_t seed,unsigned round);
 bool football_live_call(FootballLive *m,FootballPlayId play);

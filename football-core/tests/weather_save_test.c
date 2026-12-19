@@ -42,6 +42,7 @@ int main(void)
     assert(g->weather==FB_WEATHER_SAND && g->terrain==FB_TERRAIN_MISTY && g->locked==1 && g->half==2 && g->weather_side==FB_AWAY && g->terrain_side==FB_HOME && g->used[FB_HOME]==0x2a5 && g->used[FB_AWAY]==0x10001);
     assert(!g->pending[0] && !g->pending[1] && !g->notes);
     assert(!memcmp(career.live.ability,loaded.live.ability,sizeof career.live.ability));   /* worked out again, the same */
+    assert(career.live.type[FB_HOME][0][0]>=0 && career.live.type[FB_AWAY][0][0]>=0 && !memcmp(career.live.type,loaded.live.type,sizeof career.live.type));   /* and so are the types */
     /* A save that cannot be real is refused, with the checksum made valid again. */
     const uint32_t words[8]={FB_WEATHER_SAND,FB_TERRAIN_MISTY,1,2,FB_AWAY,FB_HOME,0x2a5,0x10001};
     long at=field_offset(n,words);assert(at>0);
@@ -58,7 +59,7 @@ int main(void)
     memmove(bytes+at,bytes+at+32,n-(size_t)at-32);n-=32;put32(8,4);put32(12,(uint32_t)n);refresh(n);
     assert(football_career_load(&loaded,&other,&profile,bytes,n));
     assert(!loaded.live.field.weather && !loaded.live.field.terrain && !loaded.live.field.half && !loaded.live.field.used[0] && !loaded.live.field.used[1]);
-    assert(!memcmp(career.live.ability,loaded.live.ability,sizeof career.live.ability));
-    puts("football weather save: field, used mask and abilities round-trip, bad fields refused, a version 4 save still loads");
+    assert(!memcmp(career.live.ability,loaded.live.ability,sizeof career.live.ability) && !memcmp(career.live.type,loaded.live.type,sizeof career.live.type));
+    puts("football weather save: field, used mask and abilities and types round-trip, bad fields refused, a version 4 save still loads");
     return 0;
 }

@@ -4,7 +4,7 @@
 /* The field's weather and terrain: lorenzo's own design (2026-12-19), see LIVE.md "Weather and terrain".
  * Nothing is in force at kickoff. A Pokemon whose ability can set one (Drizzle, Surge...) may do it once a game, from the playcall; the condition
  * then lasts the half it was set in, and either team can override the other's. */
-typedef enum { FB_WEATHER_CLEAR,FB_WEATHER_SUN,FB_WEATHER_RAIN,FB_WEATHER_SAND,FB_WEATHER_WINDS,FB_WEATHER_COUNT } FootballWeather;
+typedef enum { FB_WEATHER_CLEAR,FB_WEATHER_SUN,FB_WEATHER_RAIN,FB_WEATHER_SAND,FB_WEATHER_SNOW,FB_WEATHER_WINDS,FB_WEATHER_COUNT } FootballWeather;
 typedef enum { FB_TERRAIN_NONE,FB_TERRAIN_ELECTRIC,FB_TERRAIN_GRASSY,FB_TERRAIN_MISTY,FB_TERRAIN_PSYCHIC,FB_TERRAIN_COUNT } FootballTerrain;
 /* What an ability does to the field: set a weather, set a terrain, or (Cloud Nine, Air Lock) clear the weather. */
 typedef enum { FB_FIELD_SET_WEATHER,FB_FIELD_SET_TERRAIN,FB_FIELD_CLEAR_WEATHER } FootballFieldAction;
