@@ -32,6 +32,7 @@ static void probe(int move){
 static void native_cases(const char *file){
  FILE *f=fopen(file,"r");CHECK(f);char tag[32];int ver,total;CHECK(fscanf(f,"%31s%d%d",tag,&ver,&total)==3&&!strcmp(tag,"CHAIN_POWER")&&ver==1&&total==256);
  setup(1);pr_pokemon *p=r.bt.field[0];
+ r.bt.deviations&=~PR_DEV_ROLLOUT; /* the native histories are the pin's: Defense Curl a step of Rollout's chain (PR_DEV_ROLLOUT has its own test) */
  for(int i=0;i<total;i++){
   int move,n,mode;double expected;CHECK(fscanf(f,"%31s%d%d%d%lf",tag,&move,&n,&mode,&expected)==5&&!strcmp(tag,"C"));
   pr_reset_summon_data(p);
