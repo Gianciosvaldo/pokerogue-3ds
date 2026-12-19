@@ -301,7 +301,7 @@ static bool setup_field(gc_run *run, bool reset_arena, bool restoring)
     bt->achievement_check = battle_achievement_check; bt->achievement_check_ctx = run;
     bt->deviations = PR_DEV_ENEMY_ZERO_TO_HERO | PR_DEV_ILLUSION | PR_DEV_FUSION_ABILITIES | PR_DEV_SHELL_SIDE_ARM_CONTACT
                      | PR_DEV_TERA_MOVE_CATEGORY | PR_DEV_CONVERSION_2 | PR_DEV_ROLLOUT | PR_DEV_UPROAR | PR_DEV_DRAGON_DARTS
-                     | PR_DEV_PURSUIT;   /* lorenzo's departures from the pin */
+                     | PR_DEV_PURSUIT | PR_DEV_SKY_DROP;   /* lorenzo's departures from the pin */
     pr_text_deviations = bt->deviations;
     bt->player_teras_used_known = true;
     bt->player_teras_used = player_teras_used;

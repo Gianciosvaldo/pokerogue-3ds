@@ -355,7 +355,8 @@ bool pr_ai_is_trapped(pr_battle *bt, pr_ai *ai, pr_pokemon *p)
         if (!opp->switch_out_status) check_trapped(bt, opp, p, &trapped);
     int side = p->is_player ? ARENA_TAG_SIDE_PLAYER : ARENA_TAG_SIDE_ENEMY;
     return trapped || pr_find_battler_tag_class(p, PR_TAGCLASS_TRAPPED)
-           || pr_arena_get_tag_on_side(bt, ARENA_TAG_TYPE_FAIRY_LOCK, side);
+           || pr_arena_get_tag_on_side(bt, ARENA_TAG_TYPE_FAIRY_LOCK, side)
+           || pr_sky_drop_carrier(bt, p) != NULL;            /* PR_DEV_SKY_DROP: held in the air */
 }
 
 /* ---- matchup scores ---- */
