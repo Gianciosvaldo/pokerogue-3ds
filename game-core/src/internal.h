@@ -51,6 +51,7 @@ enum {
     RP_WINSTRATE,        /* The Winstrate Challenge's MysteryEncounterRewardsPhase: doContinueEncounter, the next trainer or the end */
     RP_DARBY,            /* D'Arby the Gambler's stages (custom content): a = gc_darby_stage; waits on a MYSTERY screen, except the shop stage */
     RP_JOBIN,            /* Jobin's duel stages (custom content): a = GC_JOBIN_STAGE_*, b = the stage's own argument; waits on a MYSTERY screen, except the give stage */
+    RP_TONIO,            /* Tonio's Trattoria menu after a meal (custom content): waits on a MYSTERY screen (gc_tonio.c) */
     RP_COUNT_
 };
 typedef struct { uint8_t type; int32_t a, b, c; double d; const char *key; } gc_rphase;
@@ -192,6 +193,9 @@ typedef struct {
     /* D'Arby's chips (lorenzo 2026-11-18): the souls of an accepted loss, sealed with their held items until his rematch. Saved (gc_save.c "darby_chips").
      * battle: the rematch is being fought (his team holds them); taken: the chips the win's screens have answered */
     gc_jobin_state jobin;   /* Jobin's beetle duel and the fight after it */
+    /* Tonio's Trattoria (gc_tonio.c): the Pokemon that ate (their stable ids, so a release or a swap never moves the effect to another member) and the wave they
+     * ate in; resolved when the next wave's battle ends. Saved (gc_save.c "tonio_fed") */
+    struct { uint8_t n; uint16_t wave; uint32_t id[6]; } tonio;
     struct { uint8_t n, n_items, taken; bool battle; uint8_t level[3]; gc_mon mon[3]; gc_item items[GC_DARBY_CHIP_ITEMS]; } chips;   /* level: the one each fought at (it comes back with it) */
     /* Weird Dream (gc_weird.c): the species onInit chose for each party position (party order), once, with the wave stream as it stood after that (the Pokemon are made from it each time they are
      * asked for: the process-wide BST ranges widen when a draw is short, so the choice itself is made once per encounter). Not saved: gc_weird_plan makes it again after a load */
@@ -715,6 +719,17 @@ void gc_jobin_setup_screen(gc_run *run);                  /* the first screen's 
 void gc_jobin_execute(gc_run *run, int option, int member);
 bool gc_jobin_stage_start(gc_run *run, const gc_rphase *p);
 bool gc_jobin_stage_choose(gc_run *run, const gc_rphase *p, const gc_choice *c, const char **why, bool *ok);
+/* Tonio's Trattoria (src/gc_tonio.c, Bizarre runs only, lorenzo's spec 2026-12-20). The fee for one Pokemon's meal is the wave's money amount times this: lorenzo
+ * said "a multiple of the wave's money amount" without the multiple, so 1.0 is my default (the encounter also needs that much money to be offered at all) */
+#define GC_TONIO_MONEY_MULTIPLIER 1.0
+double gc_tonio_price(const gc_run *run);                  /* the fee for one Pokemon's meal: the wave's money amount times TONIO_MONEY_MULTIPLIER */
+bool gc_tonio_pick_ok(const gc_run *run, int option, int idx);   /* option 0: a member that is not fainted, has not eaten, and the money is there */
+void gc_tonio_setup_screen(gc_run *run);                   /* the first screen's pick and args */
+void gc_tonio_execute(gc_run *run, int option, int member);   /* the first screen: a meal for `member` (option 0) or leaving (option 1) */
+bool gc_tonio_stage_start(gc_run *run, const gc_rphase *p);
+bool gc_tonio_stage_choose(gc_run *run, const gc_rphase *p, const gc_choice *c, const char **why, bool *ok);
+void gc_tonio_resolve(gc_run *run);                        /* the wave after the meals has ended: those still standing are healed and gain 2 levels */
+bool gc_tonio_fed(const gc_run *run, uint32_t pokemon_id);
 bool gc_jobin_team(gc_custom_team *team);                 /* his four, checked */
 void gc_jobin_victory(gc_run *run);                       /* the punishment fight is won */
 bool gc_jobin_trainer_line(gc_run *run, int kind, const char **key);   /* his team's fight: his line before it (key), none after; false: the class's own lines */

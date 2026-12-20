@@ -116,6 +116,21 @@
   "\"suspicion\":\"Suspicion\"},\"outro\":{\"win\":\"Jobin walks off, already looking for his next bet.\",\"lose\":\"Jobin whistles and carries his beetles away.\"}" \
   "}"
 
+/* Tonio's Trattoria (game-core gc_tonio.c). lorenzo gave the mechanics (2026-12-20), no wording: every line here is the wording proposed to him for his review, under
+ * "mysteryEncounters/tonio:". Tokens: price (the fee for one meal, money), pokemonName (the Pokemon that eats or comes through). The first screen and "again" (the menu
+ * after each meal) share the options' wording; the core says the meal, the way out and the two results itself. */
+#define CUSTOM_TONIO_JSON \
+  "{\"intro\":\"A cosy trattoria sits at the side of the road, and the smell drifting out of its kitchen is impossible to ignore.\"," \
+  "\"title\":\"Tonio's Trattoria\",\"description\":\"\\\"Benvenuti! Sit, sit! My cooking works wonders on a Pokemon. It is not a gentle meal," \
+  " I will not lie to you.\\\" A chef in a tall hat is already setting the table.\",\"query\":\"Who would like a plate?\",\"option\":" \
+  "{\"1\":{\"label\":\"Order a meal\",\"tooltip\":\"(-) Pay {{price}} for each Pokemon that eats (-) It drops to 1 HP until the next wave is over (+) If it is still standing then:" \
+  " full HP and +2 levels\",\"disabledTooltip\":\"(-) Nobody can eat: no Pokemon able to fight, or you cannot pay {{price}}" \
+  "\"},\"2\":{\"label\":\"Leave\",\"tooltip\":\"(-) Nothing happens\"}},\"again\":{\"description\":\"Tonio is already wiping the table for the next plate.\"," \
+  "\"query\":\"Another plate?\",\"option\":{\"1\":{\"label\":\"Another plate\",\"tooltip\":\"(-) Pay {{price}} for each Pokemon that eats (-) It drops to 1 HP until the next wave is over (+) If it is still standing then:" \
+  " full HP and +2 levels\"},\"2\":{\"label\":\"That's enough\",\"tooltip\":\"(-) Nothing more happens\"}}},\"meal\":\"{{pokemonName}" \
+  "} wolfs down Tonio's plate and drops to 1 HP!\",\"fed\":{\"survived\":\"Tonio's meal has done wonders for {{pokemonName}" \
+  "}: back at full HP!\",\"fainted\":\"{{pokemonName}} could not keep Tonio's meal down...\"},\"outro\":\"Tonio waves you off. \\\"Come back soon!\\\"\"}"
+
 /* The dialogue file of a custom encounter by the name the text source asks for, or NULL (an upstream file: the locale pack answers). */
 static inline const char* custom_text_file(const char* file, size_t* len) {
   static const struct {
@@ -124,6 +139,7 @@ static inline const char* custom_text_file(const char* file, size_t* len) {
   } FILES[] = {
       {"mystery-encounters/darby-dialogue", CUSTOM_DARBY_JSON},
       {"mystery-encounters/jobin-dialogue", CUSTOM_JOBIN_JSON},
+      {"mystery-encounters/tonio-dialogue", CUSTOM_TONIO_JSON},
   };
   for (size_t i = 0; i < sizeof FILES / sizeof FILES[0]; i++)
     if (!strcmp(file, FILES[i].file)) {

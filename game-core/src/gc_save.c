@@ -114,6 +114,10 @@ static const sfield darby_fields[]={SF(sv_darby,n),SF(sv_darby,n_items),SF(sv_da
  * to the next wave's arena), so older saves load with none */
 typedef struct { uint8_t weather; int16_t turns_left, max_duration; } sv_fight_weather;
 static const sfield fight_weather_fields[]={SF(sv_fight_weather,weather),SF(sv_fight_weather,turns_left),SF(sv_fight_weather,max_duration)};
+/* Tonio's Trattoria (gc_tonio.c): the Pokemon that ate (their ids) and the wave they ate in, until the wave after it ends. A section of its own, written only
+ * while some are pending, so older saves load with none */
+typedef struct { uint8_t n; uint16_t wave; uint32_t id[6]; } sv_tonio;
+static const sfield tonio_fields[]={SF(sv_tonio,n),SF(sv_tonio,wave),SF(sv_tonio,id)};
 typedef struct { uint8_t terminal_result; } sv_terminal;
 static const sfield terminal_fields[]={SF(sv_terminal,terminal_result)};
 /* Challenge Mode's values (gc_run.challenges): a section of its own, written only in that mode, so a save from before it loads as it was written
@@ -749,6 +753,10 @@ size_t gc_run_save(const gc_run *run, void *buf, size_t cap)
     if (in->fight_weather.pending) {
         sv_fight_weather fw={in->fight_weather.weather,in->fight_weather.turns_left,in->fight_weather.max_duration};
         s=section_start(&w,"fight_weather");put_block(&w,fight_weather_fields,NF(fight_weather_fields),&fw,sizeof fw,1);section_end(&w,s);
+    }
+    if (in->tonio.n) {
+        sv_tonio t;memset(&t,0,sizeof t);t.n=in->tonio.n;t.wave=in->tonio.wave;memcpy(t.id,in->tonio.id,sizeof t.id);
+        s=section_start(&w,"tonio_fed");put_block(&w,tonio_fields,NF(tonio_fields),&t,sizeof t,1);section_end(&w,s);
     }
     if (run->run.mode == GAME_MODES_CHALLENGE) {
         s=section_start(&w,"challenges");put_block(&w,challenge_fields,NF(challenge_fields),&run->challenges,sizeof run->challenges,1);section_end(&w,s);
@@ -1399,6 +1407,20 @@ bool gc_run_load(gc_run *run, const void *buf, size_t len, const char **why)
             memset(run,0,sizeof *run);*why="the stored fight weather is damaged";return false;
         }
         in->fight_weather.pending=true;in->fight_weather.weather=fw.weather;in->fight_weather.turns_left=fw.turns_left;in->fight_weather.max_duration=fw.max_duration;
+    }
+
+    /* Tonio's meals still to be settled: none in an older save */
+    memset(&in->tonio,0,sizeof in->tonio);
+    reader tonio_r=section(&body,"tonio_fed");
+    if(!tonio_r.bad){
+        sv_tonio t;memset(&t,0,sizeof t);
+        bool ok_t=get_block(&tonio_r,tonio_fields,NF(tonio_fields),&t,sizeof t,1,&dropped)==1&&!tonio_r.bad&&tonio_r.pos==tonio_r.n&&t.n>=1&&t.n<=6&&t.n<=run->n_party&&t.wave>=1;
+        for(int i=0;ok_t&&i<t.n;i++){
+            ok_t=t.id[i]!=0;
+            for(int j=0;ok_t&&j<i;j++)ok_t=t.id[j]!=t.id[i];
+        }
+        if(!ok_t){memset(run,0,sizeof *run);*why="the stored Tonio's meals are damaged";return false;}
+        in->tonio.n=t.n;in->tonio.wave=t.wave;memcpy(in->tonio.id,t.id,sizeof in->tonio.id);
     }
 
     reader multi_storage=section(&body,"multi_lens_storage");

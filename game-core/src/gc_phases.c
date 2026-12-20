@@ -521,6 +521,7 @@ static void battle_end(gc_run *run, gc_rphase *p)
     in->last_battle_type = run->battle_type;
     in->last_final_boss = gc_is_classic_mode(run->run.mode) && pr_run_is_wave_final(run->run.mode, run->wave);
     in->last_max_exp_level = bt->max_exp_level;
+    gc_tonio_resolve(run);   /* Tonio's Trattoria (custom content): the wave after the meals is over, the Pokemon still standing are healed and level up, before the rewards */
     gc_battle_end_cleanup(run);
 }
 
@@ -759,6 +760,12 @@ bool gc_phase_start(gc_run *run, gc_rphase *p)
         bool any = false;
         for (int i = 0; i < run->n_party; i++) any |= gc_mon_allowed(run, &run->party[i]);
         if (!any) { gc_rq_unshift(run, gc_rp(RP_GAME_OVER, 0, 0, 0)); return true; }
+        if (in->tonio.n && run->wave > in->tonio.wave) {
+            /* Tonio's Trattoria: the wave after the meals had no battle of its own to end (an encounter without a fight): it ends here, the level ups first and then this phase again */
+            gc_tonio_resolve(run);
+            gc_rq_unshift(run, gc_rp(RP_NEW_BATTLE, 0, 0, 0));
+            return true;
+        }
         gc_new_battle(run);
         return true;
     }
@@ -988,6 +995,8 @@ bool gc_phase_start(gc_run *run, gc_rphase *p)
         return gc_darby_stage_start(run, p);
     case RP_JOBIN:
         return gc_jobin_stage_start(run, p);
+    case RP_TONIO:
+        return gc_tonio_stage_start(run, p);
     case RP_FG_KO:
         gc_fg_lose(run);
         return true;
@@ -1145,6 +1154,8 @@ bool gc_phase_choose(gc_run *run, gc_rphase *p, const gc_choice *c, const char *
         return gc_darby_stage_choose(run, p, c, why, ok);
     case RP_JOBIN:
         return gc_jobin_stage_choose(run, p, c, why, ok);
+    case RP_TONIO:
+        return gc_tonio_stage_choose(run, p, c, why, ok);
     case RP_CATCH:
         return gc_catch_choose(run, p, c, why, ok);
     default:

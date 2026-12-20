@@ -177,7 +177,8 @@ static pr_rng safari_rng_run, safari_rng_battle; /* the run's streams when the q
 extern bool (*me_fake_before_open)(void);
 static int n_intro_foe0_down;   /* loaded wild doubles that began with only the second foe standing */
 static int n_me_saves, n_me_resumes;   /* save points that were an encounter's first question, and the ones the run was continued from */
-static uint32_t me_types_saved, me_types_resumed;   /* which encounters (a bit each) those were */
+static int n_tonio_questions, n_tonio_menus, n_tonio_fed_seen, n_tonio_survived, n_tonio_fainted;   /* RUNTEST_TONIO */
+static uint64_t me_types_saved, me_types_resumed;   /* which encounters (a bit each) those were */
 static bool me_cycle;   /* RUNTEST_ME=cycle: every run is given one upstream encounter from wave 3 on, a different one each run */
 static int me_fixed = -1;   /* RUNTEST_ME=<number>: the same one every run */
 static int n_shops, n_maps, n_item_opens, n_seamless, n_level_ups, n_level_windows, n_foe_bars, n_foe_hidden, n_foe_benched, n_foe_named_bars, n_key_bars, n_trays, n_fainted_balls, n_reordered_trays;
@@ -746,6 +747,8 @@ void bv_play(const bv_event* ev, int n, void (*on_done)(void*), void* arg) {
       case BEV_MESSAGE:
         if (!e->text) BAD("a message with no text");
         else {
+          if (strstr(e->text, "Tonio's meal has done wonders for")) n_tonio_survived++;       /* the wave after the meals ended: the Pokemon still standing */
+          if (strstr(e->text, "could not keep Tonio's meal down")) n_tonio_fainted++;         /* ... and one that fainted in it */
           /* game-core's copy of the farewell must not reach the screen: the party screen said it (party_fake.c counts those) */
           static const char* const K[] = {"goodbye", "byebye", "farewell", "soLong", "thisIsWhereWePart",
                                           "illMissYou", "illNeverForgetYou", "untilWeMeetAgain", "sayonara", "smellYaLater"};
@@ -1111,7 +1114,7 @@ static bool save_point_asked(const gc_run* r) {
     W.sp_open = true;
     W.expected_saves++;
     W.save_points++;
-    if (r->screen.kind == GC_SCREEN_MYSTERY) { n_me_saves++; me_types_saved |= 1u << r->screen.mystery_type; }
+    if (r->screen.kind == GC_SCREEN_MYSTERY) { n_me_saves++; me_types_saved |= 1ull << r->screen.mystery_type; }
   }
   const rs_stats* st = rs_stats_get();
   if (st->saves != W.expected_saves) BAD("a save point was asked with %d saves written, %d expected", st->saves, W.expected_saves);
@@ -1130,7 +1133,7 @@ static bool save_point_asked(const gc_run* r) {
   }
   if (resume_on && !just_resumed && W.save_points % 4 == 0) {
     W.resume_now = true; /* the player quits to the title and continues: the main loop does it */
-    if (r->screen.kind == GC_SCREEN_MYSTERY) { n_me_resumes++; me_types_resumed |= 1u << r->screen.mystery_type; }
+    if (r->screen.kind == GC_SCREEN_MYSTERY) { n_me_resumes++; me_types_resumed |= 1ull << r->screen.mystery_type; }
     return true;
   }
   return false;
@@ -1141,6 +1144,15 @@ static bool save_point_asked(const gc_run* r) {
 static bool me_screen_reached(void) {
   safari_actions_reached();
   const gc_run* r = rs_run();
+  if (r->screen.kind == GC_SCREEN_MYSTERY && r->screen.mystery_type == GC_ME_TONIO) {   /* Tonio's Trattoria: the first question, and the menu after each meal */
+    if (r->screen.me_stage == GC_ME_STAGE_TONIO_MENU) n_tonio_menus++; else n_tonio_questions++;
+    for (int i = 0; i < r->n_party; i++)
+      if (gc_tonio_fed(r, r->party[i].b.id)) {   /* whoever ate is at 1 HP while the encounter is up, and cannot be offered a second plate */
+        n_tonio_fed_seen++;
+        if (r->party[i].b.hp != 1) BAD("Tonio: a Pokemon that ate has %d HP at his table", (int)r->party[i].b.hp);
+        if (gc_tonio_pick_ok(r, 0, i)) BAD("Tonio: a Pokemon that ate may eat again");
+      }
+  }
   if (save_on && gc_run_can_save(r) && save_point_asked(r)) return false;
   return true;
 }
@@ -2538,6 +2550,8 @@ int main(int argc, char** argv) {
   if (getenv("RUNTEST_DARBY")) gc_debug_force_mystery(GC_ME_DARBY, 5);
   /* RUNTEST_JOBIN (with RUNTEST_CUSTOM): the same hook forces Jobin's beetle duel from wave 5 so the drum, the meters and his end poses are played */
   if (getenv("RUNTEST_JOBIN")) gc_debug_force_mystery(GC_ME_JOBIN, 5);
+  /* RUNTEST_TONIO (with RUNTEST_CUSTOM): the same hook forces Tonio's Trattoria from wave 20 (his first wave) so the plates, the 1 HP waves and the boosts are played */
+  if (getenv("RUNTEST_TONIO")) gc_debug_force_mystery(GC_ME_TONIO, 20);
   /* RUNTEST_SAFARI: the same hook forces the Safari Zone from wave 5 (rundriver "mystery=safariZone,5"), where the question for each Pokemon is checked */
   safari_forced = getenv("RUNTEST_SAFARI") != NULL;
   const char* me_mode = getenv("RUNTEST_ME");
@@ -2847,6 +2861,9 @@ int main(int argc, char** argv) {
   printf("Jobin's duel: %d started, %d meter moves, %d move animations (%d rounds his first), %d ended, %d by a Grip at 0 with %d faints\n", n_jobin_starts, n_jobin_sets, n_jobin_anims, n_jobin_his_first, n_jobin_ends, n_jobin_flips, n_jobin_faints);
   if (n_jobin_anims % 2) BAD("%d duel animations: a round without its pair", n_jobin_anims);
   if (n_jobin_faints != n_jobin_flips) BAD("%d duels decided by a Grip at 0, %d faints", n_jobin_flips, n_jobin_faints);
+  if (getenv("RUNTEST_TONIO") && custom_on) printf("Tonio's table: %d questions, %d menus after a meal, %d fed Pokemon seen at 1 HP; the wave after: %d came through, %d fainted\n", n_tonio_questions, n_tonio_menus, n_tonio_fed_seen, n_tonio_survived, n_tonio_fainted);
+  if (getenv("RUNTEST_TONIO") && custom_on && runs >= 10 && (!n_tonio_questions || !n_tonio_menus || !n_tonio_fed_seen)) BAD("Tonio's meals were not played (no plate was eaten)");
+  if (getenv("RUNTEST_TONIO") && custom_on && runs >= 10 && !n_tonio_survived) BAD("nobody came through the wave after Tonio's meal (the boosts were never given)");
   if (getenv("RUNTEST_JOBIN") && custom_on && runs >= 10 && (!n_jobin_starts || !n_jobin_sets || !n_jobin_anims)) BAD("Jobin's duel was not played (no move animations)");
   if (getenv("RUNTEST_JOBIN") && custom_on && runs >= 30 && !n_jobin_punish_scenes) BAD("nobody was caught cheating in %d runs: his team was not fought", runs);
   if (n_jobin_starts < n_jobin_ends || n_jobin_starts > n_jobin_ends + 1) BAD("%d duels started, %d ended", n_jobin_starts, n_jobin_ends);
@@ -2873,9 +2890,9 @@ int main(int argc, char** argv) {
     if (!W.expected_saves) BAD("no save points were reached");
     if (resume_on && !n_resumes) BAD("no run was resumed");
     if (me_cycle || me_fixed >= 0) {
-      printf("encounters: %d kinds saved at their question, %d continued from it\n", __builtin_popcount(me_types_saved), __builtin_popcount(me_types_resumed));
-      if (runs >= 300 && __builtin_popcount(me_types_saved) < 20) BAD("only %d kinds of encounter were saved at their question", __builtin_popcount(me_types_saved));
-      if (runs >= 300 && resume_on && __builtin_popcount(me_types_resumed) < 10) BAD("only %d kinds of encounter were continued from their question", __builtin_popcount(me_types_resumed));
+      printf("encounters: %d kinds saved at their question, %d continued from it\n", __builtin_popcountll(me_types_saved), __builtin_popcountll(me_types_resumed));
+      if (runs >= 300 && __builtin_popcountll(me_types_saved) < 20) BAD("only %d kinds of encounter were saved at their question", __builtin_popcountll(me_types_saved));
+      if (runs >= 300 && resume_on && __builtin_popcountll(me_types_resumed) < 10) BAD("only %d kinds of encounter were continued from their question", __builtin_popcountll(me_types_resumed));
     }
     if (runs >= 100 && me_cycle && !n_me_saves) BAD("no encounter's first question was saved");
     if (runs >= 100 && me_cycle && resume_on && !n_me_resumes) BAD("no run was continued from an encounter's first question");

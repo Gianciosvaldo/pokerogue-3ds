@@ -242,7 +242,11 @@ typedef struct {
 enum { GC_ME_STAGE_FIRST = 0, GC_ME_STAGE_TUTOR = 1, GC_ME_STAGE_SAFARI = 2, GC_ME_STAGE_ABILITY = 3,
        GC_ME_STAGE_DARBY_SOUL = 4, GC_ME_STAGE_DARBY_CARD = 5, GC_ME_STAGE_DARBY_ACCUSE = 6, GC_ME_STAGE_DARBY_VITAMIN = 7,
        GC_ME_STAGE_DARBY_RETURN = 8,
-       GC_ME_STAGE_JOBIN_ROUND = 9, GC_ME_STAGE_JOBIN_KEEP = 10, GC_ME_STAGE_JOBIN_CHARCOAL = 11 };
+       GC_ME_STAGE_JOBIN_ROUND = 9, GC_ME_STAGE_JOBIN_KEEP = 10, GC_ME_STAGE_JOBIN_CHARCOAL = 11,
+       GC_ME_STAGE_TONIO_MENU = 12 };
+/* Tonio's Trattoria (gc_tonio.c): the first screen and GC_ME_STAGE_TONIO_MENU (after each meal) both have two options, 0 = a meal for one more Pokemon (asks for a
+ * party member; greyed out when nobody can eat or the money is short), 1 = leave; me_args "price" (PR_ARG_MONEY, the fee for one meal) and, on the menu, "fed"
+ * (how many have eaten so far). */
 /* Jobin's beetle duel (gc_jobin.c): the first screen is 0 Use your own beetle (asks for a party member; greyed out without a pool beetle that is not the species
  * Jobin drew), 1 Borrow one of his, 2 Walk away; me_args "jobinBeetle" (PR_ARG_POKEMON_NAME). GC_ME_STAGE_JOBIN_ROUND is one round: options 0..3 = Horn Lock,
  * Dig In, Flank, Stand Trick; me_args "yourBeetle" and "jobinBeetle" (PR_ARG_POKEMON_NAME), "gripYou", "gripJobin", "suspicion" (0..100) and "telegraph" (the Speed
@@ -324,6 +328,7 @@ enum gc_mystery_type {
     GC_ME_PILLAR_MEN,   /* custom content only (gc/custom.h, pillar): not an upstream encounter */
     GC_ME_DARBY,        /* D'Arby the Gambler (Soul Poker): custom content only, Bizarre runs, lorenzo's spec */
     GC_ME_JOBIN,        /* Jobin's beetle duel: custom content only, Bizarre runs, lorenzo's spec (2026-11-23) */
+    GC_ME_TONIO,        /* Tonio's Trattoria: custom content only, Bizarre runs, lorenzo's spec (2026-12-20) */
     GC_ME_COUNT
 };
 /* every encounter from here on is lorenzo's own and is offered only when the app's pillar hook says the run is a Bizarre one (gc/custom.h) */
