@@ -77,8 +77,8 @@ const char *gm_trainer_sprite_key(int type,int variant,int partner){(void)varian
 const rr_frame *img_anim_frame(const char *key,int i){assert(!strcmp(key,"images/trainer/fake_trainer") && i==0);++portraits;return &portrait_frame;}
 static unsigned icons_drawn;void rr_draw(const rr_frame *f,float x,float y,const rr_draw_opts *o){assert(f && o && o->scale_x>0 && x>=0 && x<320 && y>=0 && y<240);++icons_drawn;}
 /* the colour of each player's base the art was told to draw (+1 green, -1 red) */
-static int8_t bases[22];
-void football_live_art_top(FootballRenderer *r,const FootballCareer *c,const FootballCamera *cam,unsigned ms){(void)c;(void)cam;(void)ms;++draws;memcpy(bases,r->base,sizeof bases);}
+static int8_t bases[22];static unsigned shown_weather,shown_terrain;static float shown_flash;
+void football_live_art_top(FootballRenderer *r,const FootballCareer *c,const FootballCamera *cam,unsigned ms){(void)c;(void)cam;(void)ms;++draws;memcpy(bases,r->base,sizeof bases);shown_weather=r->weather;shown_terrain=r->terrain;shown_flash=r->flash;}
 /* the line over the field before the snap (the summon messages) */
 static char notice[96];
 void football_live_art_notice(FootballRenderer *r,const char *line){assert(r && line && line[0] && strlen(line)<sizeof notice);snprintf(notice,sizeof notice,"%s",line);}
@@ -539,11 +539,37 @@ int main(void)
             down=KEY_A;press(BTN_ACTION);tick();
             assert(m->phase==FB_LIVE_SET && m->field.weather==FB_WEATHER_RAIN && notice[0]);
             for(unsigned i=0;i<22;++i)assert(!bases[i]); /* the message first: the field changes after it */
-            skip_notes();tick();assert(!notice[0] && bases[1]==-1 && bases[12]==1);
+            assert(shown_weather==FB_WEATHER_CLEAR); /* and so does what the field shows: it is still dry until the message is told */
+            skip_notes();tick();assert(!notice[0] && bases[1]==-1 && bases[12]==1 && shown_weather==FB_WEATHER_RAIN);
             for(unsigned i=0;i<22;++i)assert(bases[i]==(i==1?-1:i==12?1:0));
             for(unsigned i=0;i<30;++i){tick();}
             assert(m->phase==FB_LIVE_SET && bases[1]==-1);
             down=KEY_A;tick();assert(m->phase==FB_LIVE_PLAY);for(unsigned i=0;i<22;++i)assert(!bases[i]); /* gone with the snap */
+        }
+        /* What the field shows follows what is in force, but an override waits for its message: sun is up, a summoned rain takes over after the message. A terrain is
+         * shown by itself. The lightning's flash starts when the match says a player was struck, once a play, and fades in half a second. */
+        {
+            m->phase=FB_LIVE_CALL;m->special=FB_SPECIAL_NONE;m->conversion=0;m->rules.offense=FB_HOME;m->field=(FootballField){0};m->zap_actor=22;
+            m->field.weather=FB_WEATHER_SUN;m->field.half=1;m->field.weather_side=FB_AWAY;m->field.terrain=FB_TERRAIN_GRASSY;m->field.terrain_side=FB_AWAY;
+            m->ability[FB_HOME][3]=ABILITY_ID_DRIZZLE;m->field.pending[FB_HOME]=4;
+            tick();assert(shown_weather==FB_WEATHER_SUN && shown_terrain==FB_TERRAIN_GRASSY && shown_flash==0);
+            for(unsigned n=0;n<12;++n){tick();if(on_bottom("Playbook 1/"))break;press(BTN_RIGHT);}
+            down=KEY_A;press(BTN_ACTION);tick();
+            assert(m->phase==FB_LIVE_SET && m->field.weather==FB_WEATHER_RAIN && notice[0] && shown_weather==FB_WEATHER_SUN && shown_terrain==FB_TERRAIN_GRASSY);
+            skip_notes();tick();assert(shown_weather==FB_WEATHER_RAIN && shown_terrain==FB_TERRAIN_GRASSY);
+            /* a call taken back brings the old field back with it */
+            down=KEY_B;tick();assert(m->phase==FB_LIVE_CALL && shown_weather==FB_WEATHER_SUN);
+            /* lightning */
+            m->phase=FB_LIVE_CALL;m->zap_actor=22;tick();assert(shown_flash==0);
+            m->zap_actor=5;tick();assert(shown_flash>.99f && shown_flash<=1.0f);
+            tick();tick();tick();assert(shown_flash>.8f && shown_flash<.95f); /* fading */
+            for(unsigned i=0;i<40;++i){tick();}
+            assert(shown_flash==0); /* gone after half a second, and not struck again by the same strike */
+            for(unsigned i=0;i<40;++i){tick();}
+            assert(shown_flash==0);
+            m->zap_actor=22;tick();m->zap_actor=9;tick();assert(shown_flash>.99f); /* the next play's strike flashes again */
+            for(unsigned i=0;i<40;++i){tick();}
+            m->zap_actor=22;
         }
         #undef GO_TO_FIELD
         #undef PAGES_OF

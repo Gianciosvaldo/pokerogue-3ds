@@ -29,6 +29,8 @@ typedef struct {
     rr_tex *compact[FB_RENDER_ACTOR_CAP];
     rr_frame compact_frame[FB_RENDER_ACTOR_CAP];
     size_t sprite_bytes[FB_RENDER_ACTOR_CAP], total_sprite_bytes;
+    uint8_t weather,terrain;          /* what the field shows (FootballWeather, FootballTerrain; the screen holds the old ones while a summon message is up) */
+    float flash;                      /* a lightning strike's flash: 1 at the strike, fading to 0 (set by the screen) */
     int8_t base[FB_RENDER_ACTOR_CAP]; /* the colour of each player's base before the snap: +1 green (the weather or terrain helps him), -1 red (it hurts him), 0 plain; the screen sets it every frame */
 } FootballRenderer;
 

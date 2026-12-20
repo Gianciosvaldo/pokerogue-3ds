@@ -367,8 +367,16 @@ While a human defends, the CPU's snap waits the same way. The scoreboard's secon
 playcall and the set formation, the turf shadow under each of the 22 players turns **green** when the conditions in force help him and **red** when they hurt him
 (`football_weather_actor_trend`: the sum of what they change in his attributes), a little larger so it reads. The screen puts it in `FootballRenderer.base[]` every frame, so the art
 needs no engine; it is plain while a summon message is up (the field changes after the message), once the ball is snapped, and when nothing is in force. The colours are mine
-(green and a red that is not the away team's bar under the feet); the status page of the Field page says what they mean. The tests are the Field page and base blocks of
-`tests/live_screen_test.c` and the tag, notice and base blocks of `tests/live_art_test.c`; `tests/field_screen_plant.sh` plants 64 faults, every one must fail them.
+(green and a red that is not the away team's bar under the feet); the status page of the Field page says what they mean. **What the field looks like** (lorenzo: "terrains ... a change of hue of the field, with some further particle effects"; no art from him, everything is plain rectangles in
+`football_live_art.c`, `field_effects`): a tint over the field (Harsh sunlight warm, Rain dark blue, Sandstorm tan, Snow pale blue, Strong winds grey; Electric yellow, Grassy green,
+Misty pink, Psychic purple) and small things moving through it, from the animation clock so they go on during a message: rain streaks, sand specks, snow flakes (swaying), wind
+streaks, electric sparks (flickering), leaves, mist puffs, psychic motes; the sun is a tint and a glare in the corner. At most 36 particles of a weather and 14 of a terrain (both can be
+up), so a frame gains at most about 52 rectangles; the Old 3DS cost of them is **not measured**. A weather and a terrain stack. The screen puts what to show in
+`FootballRenderer.weather/terrain`: what is in force, except under a summon message, which shows the field from before the call (`undo_field`) until it has been told, so the visuals
+change after the message. The scoreboard's tag follows the same. **Lightning**: the frame the match says a player was struck (`zap_actor`) the screen starts a half-second flash
+(`FootballRenderer.flash`, once a play): a white wash over the field, a bolt down to the player, and PARALYZED (speed halved) or OVERCHARGED (Electric, Lightning Rod, Volt Absorb) in a box over
+him for the rest of the play. There is no sound for it (no thunder sound in the pack). The tests are the Field page, base and visuals blocks of
+`tests/live_screen_test.c` and the tag, notice, base and weather blocks of `tests/live_art_test.c`; `tests/field_screen_plant.sh` plants 88 faults, every one must fail them.
 
 ### Tests
 
