@@ -530,6 +530,23 @@ const cc_jojo_char cc_jojo_chars[] = {
         {68, 0, 1, 0, 0, {223, 444, 282, 418}, 2, {{"SCOPE_LENS", -1, 1}, {"ATTACK_TYPE_BOOSTER", 1, 1}}, 0, 0, 0},   /* Machamp (No Guard), Scope Lens, Black Belt; Dynamic Punch, Stone Edge, Knock Off, Bullet Punch */
         {774, 7, 0, 0, 0, {504, 444, 89, 153}, 1, {{"BERRY", 1, 1}}, 0, 0, 0},   /* Minior (Red Core) (Shields Down), Lum Berry; Shell Smash, Stone Edge, Earthquake, Explosion */
     }, 0, {0}, 0, 0, NULL},
+    {"straizo", "Straizo", "I, Straizo will show you no mercy!", 22 /* Ruins */, -1, 3, {
+        {42, 0, 0, 0, 0, {413, 305, 141, 878}, 4, {{"EVIOLITE", -1, 1}, {"LEFTOVERS", -1, 1}, {"SHELL_BELL", -1, 1}, {"BERRY", 0, 2}}, 0, 0, 0},   /* Golbat (Inner Focus), Eviolite, Leftovers, Shell Bell, Sitrus Berry x2; Brave Bird, Poison Fang, Leech Life, Collision Course */
+        {308, 0, 0, 0, 0, {823, 722, 418, 389}, 1, {{"ATTACK_TYPE_BOOSTER", 1, 2}}, 0, 0, 0},   /* Medicham (Pure Power), Black Belt x2; Thunderous Kick, Photon Geyser, Bullet Punch, Sucker Punch */
+        {472, 0, 2, 0, 0, {615, 910, 731, 596}, 2, {{"TOXIC_ORB", -1, 1}, {"LEFTOVERS", -1, 2}}, 0, 0, 0},   /* Gliscor (Poison Heal), Toxic Orb, Leftovers x2; Thousand Waves, Mighty Cleave, Floaty Fall, Spiky Shield */
+    }, 0, {0}, 0, 0, NULL},
+    {"keinijimura", "Kei Nijimura", "The Higashikata Family... that family has secrets...", 11 /* Mountain */, -1, 4, {
+        {967, 0, 2, 0, 0, {880, 229, 282, 434}, 3, {{"BERRY", 0, 1}, {"BATON", -1, 1}, {"ATTACK_TYPE_BOOSTER", 15, 1}}, 0, 0, 0},   /* Cyclizar (Regenerator), Sitrus Berry, Baton, Dragon Fang; Shed Tail, Rapid Spin, Knock Off, Draco Meteor */
+        {461, 0, 0, 0, 0, {813, 282, 420, 14}, 2, {{"ATTACK_TYPE_BOOSTER", 14, 2}, {"FOCUS_BAND", -1, 1}}, 0, 0, 0},   /* Weavile (Pressure), Never-Melt Ice x2, Focus Band; Triple Axel, Knock Off, Ice Shard, Swords Dance */
+        {478, 0, 2, 0, 0, {191, 58, 247, 194}, 4, {{"ATTACK_TYPE_BOOSTER", 7, 1}, {"ATTACK_TYPE_BOOSTER", 14, 1}, {"BERRY", 0, 1}, {"BERRY", 1, 1}}, 0, 0, 0},   /* Froslass (Cursed Body), Spell Tag, Never-Melt Ice, Sitrus Berry, Lum Berry; Spikes, Ice Beam, Shadow Ball, Destiny Bond */
+        {876, 1, 2, 0, 0, {797, 304, 595, 361}, 2, {{"ATTACK_TYPE_BOOSTER", 13, 1}, {"ATTACK_TYPE_BOOSTER", 0, 1}}, 0, 0, 0},   /* Indeedee (Female) (Psychic Surge), Twisted Spoon, Silk Scarf; Expanding Force, Hyper Voice, Mystical Fire, Healing Wish */
+    }, 0, {0}, 0, 0, NULL},
+    {"pacolaburantes", "Paco Laburantes", "The Hustle! Time to do your stuff!", 18 /* Volcano */, -1, 4, {
+        {560, 0, 2, 0, 0, {409, 282, 349, 813}, 3, {{"LEFTOVERS", -1, 1}, {"BERRY", 0, 1}, {"BERRY", 1, 1}}, 0, 0, 0},   /* Scrafty (Intimidate), Leftovers, Sitrus Berry, Lum Berry; Drain Punch, Knock Off, Dragon Dance, Triple Axel */
+        {67, 0, 1, 0, 0, {223, 282, 418, 339}, 3, {{"EVIOLITE", -1, 1}, {"ATTACK_TYPE_BOOSTER", 1, 1}, {"BERRY", 1, 1}}, 0, 0, 0},   /* Machoke (No Guard), Eviolite, Black Belt, Lum Berry; Dynamic Punch, Knock Off, Bullet Punch, Bulk Up */
+        {828, 0, 2, 0, 0, {417, 399, 575, 807}, 3, {{"GRIP_CLAW", -1, 1}, {"GOLDEN_PUNCH", -1, 1}, {"ATTACK_TYPE_BOOSTER", 16, 1}}, 0, 0, 0},   /* Thievul (Stakeout), Grip Claw, Golden Punch, Black Glasses; Nasty Plot, Dark Pulse, Parting Shot, Burning Jealousy */
+        {794, 0, 0, 0, 0, {409, 141, 8, 339}, 1, {{"SHELL_BELL", -1, 2}}, 0, 0, 0},   /* Buzzwole (Beast Boost), Shell Bell x2; Drain Punch, Leech Life, Ice Punch, Bulk Up */
+    }, 0, {0}, 0, 0, NULL},
 };
 
 const unsigned cc_jojo_count = sizeof cc_jojo_chars / sizeof *cc_jojo_chars;

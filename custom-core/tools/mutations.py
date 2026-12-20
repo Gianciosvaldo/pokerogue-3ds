@@ -1245,6 +1245,12 @@ mut(JT, "{472, 0, 2, 0, 0, {89, 263", "{472, 0, 0, 0, 0, {89, 263", "Santana's G
 mut(JT, "prisoner!\", 18 /* Volcano */", "prisoner!\", 19 /* Volcano */", "Westwood moves out of the Volcano")
 mut(JT, "{774, 7, 0, 0, 0,", "{774, 0, 0, 0, 0,", "Westwood's Minior is a Meteor, not the Red Core")
 mut(JT, "{68, 0, 1, 0, 0, {223,", "{68, 0, 0, 0, 0, {223,", "Westwood's Machamp loses No Guard")
+mut(JT, "no mercy!\", 22 /* Ruins */", "no mercy!\", 23 /* Ruins */", "Straizo moves out of the Ruins")
+mut(JT, "{472, 0, 2, 0, 0, {615,", "{472, 0, 0, 0, 0, {615,", "Straizo's Gliscor loses Poison Heal")
+mut(JT, "has secrets...\", 11 /* Mountain */", "has secrets...\", 12 /* Mountain */", "Kei Nijimura moves out of the Mountain")
+mut(JT, "{876, 1, 2, 0, 0,", "{876, 0, 2, 0, 0,", "Kei Nijimura's Indeedee is not the Female form")
+mut(JT, "do your stuff!\", 18 /* Volcano */", "do your stuff!\", 19 /* Volcano */", "Paco Laburantes moves out of the Volcano")
+mut(JT, "{67, 0, 1, 0, 0, {223,", "{67, 0, 0, 0, 0, {223,", "Paco's Machoke loses No Guard")
 
 # ---------------------------------------------------------------- tevents.c and tevents_table.c (the timed events)
 TE, TH, TT = "src/tevents.c", "include/cc/tevents.h", "src/tevents_table.c"
