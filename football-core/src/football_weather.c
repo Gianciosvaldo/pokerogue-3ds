@@ -1,6 +1,8 @@
 #include "football_weather.h"
 #include "football_live_systems.h"
 #include "pr_enums.h"
+#include "pr/battle.h"
+#include "pr/ability_randomizer.h"
 #include <math.h>
 #include <stdio.h>
 const char *football_weather_name(unsigned weather)
@@ -45,6 +47,11 @@ unsigned football_weather_slot_ability(unsigned species,unsigned form,unsigned s
     const pr_form *f=find_form(species,form);
     return !f?0:slot==2 && f->ability_hidden?f->ability_hidden:slot>=1 && f->ability2?f->ability2:f->ability1;
 }
+unsigned football_weather_form_passive(unsigned species,unsigned form)
+{
+    const pr_form *f=find_form(species,form);
+    return f?pr_species_passive(f->species,f->passive):0;
+}
 void football_weather_prepare(FootballLive *m,const FootballRoster *r,uint32_t seed)
 {
     if(!m || !r)return;
@@ -52,6 +59,7 @@ void football_weather_prepare(FootballLive *m,const FootballRoster *r,uint32_t s
         const pr_form *f=find_form(r->mon[i].b.species,r->mon[i].b.form);
         unsigned slot=r->mon[i].ability_index;
         m->ability[FB_HOME][i]=(uint16_t)football_weather_slot_ability(r->mon[i].b.species,r->mon[i].b.form,slot);
+        m->passive[FB_HOME][i]=r->mon[i].b.passive_flag?pr_get_passive_ability(&r->mon[i].b):0;
         m->type[FB_HOME][i][0]=f?f->type1:-1;m->type[FB_HOME][i][1]=f?f->type2:-1;
         /* The opponent's Pokemon have no slot of their own: one of the form's distinct abilities, by a hash of the seed. */
         f=find_form(m->away_species[i],m->away_form[i]);
@@ -61,6 +69,7 @@ void football_weather_prepare(FootballLive *m,const FootballRoster *r,uint32_t s
             for(unsigned k=0;k<3;++k){bool seen=!all[k];for(unsigned j=0;j<n;++j)seen|=list[j]==all[k];if(!seen)list[n++]=all[k];}
         }
         m->ability[FB_AWAY][i]=n?list[mix(seed^((i+1)*0x9E3779B1u))%n]:0;
+        m->passive[FB_AWAY][i]=0; /* the opponent's Pokemon have none */
         m->type[FB_AWAY][i][0]=f?f->type1:-1;m->type[FB_AWAY][i][1]=f?f->type2:-1;
     }
 }
@@ -79,13 +88,21 @@ void football_weather_expire(FootballLive *m)
     FootballField *f=&m->field;
     if((f->weather || f->terrain) && f->half!=football_weather_half(m)){f->weather=FB_WEATHER_CLEAR;f->terrain=FB_TERRAIN_NONE;f->locked=0;f->half=0;}
 }
+bool football_weather_summoner(const FootballLive *m,unsigned side,unsigned member,FootballFieldOption *out)
+{
+    if(!m || side>1 || member>=22)return false;
+    FootballFieldOption o;
+    if(football_field_ability(m->ability[side][member],&o)){if(out)*out=o;return true;}
+    if(m->passive[side][member] && football_field_ability(m->passive[side][member],&o)){o.passive=1;if(out)*out=o;return true;}
+    return false;
+}
 unsigned football_weather_options(const FootballLive *m,unsigned side,FootballFieldOption out[22])
 {
     if(!m || side>1 || !out)return 0;
     const FootballField *f=&m->field;unsigned n=0;
     for(unsigned i=0;i<22;++i){
         FootballFieldOption o;
-        if((f->used[side]>>i)&1u || !football_field_ability(m->ability[side][i],&o))continue;
+        if((f->used[side]>>i)&1u || !football_weather_summoner(m,side,i,&o))continue;
         o.member=(uint8_t)i;
         if(o.action==FB_FIELD_SET_WEATHER && (f->locked || f->weather==o.value))continue;
         if(o.action==FB_FIELD_SET_TERRAIN && f->terrain==o.value)continue;
@@ -180,7 +197,8 @@ static uint8_t *attr(FootballAttributes *a,unsigned k)
     return f[k];
 }
 static bool is_type(const FootballLive *m,unsigned side,unsigned member,int type){return m->type[side][member][0]==type || m->type[side][member][1]==type;}
-static bool has_ability(const FootballLive *m,unsigned side,unsigned member,unsigned ability){return m->ability[side][member]==ability;}
+/* The ability or the passive: a passive does what the same ability does. */
+static bool has_ability(const FootballLive *m,unsigned side,unsigned member,unsigned ability){return m->ability[side][member]==ability || m->passive[side][member]==ability;}
 /* A terrain only touches the feet on the ground: not Flying types, not Levitate. */
 static bool grounded(const FootballLive *m,unsigned side,unsigned member)
 {
@@ -208,30 +226,29 @@ static unsigned best_attribute(const FootballLive *m,unsigned side,unsigned memb
 static void weather_mods(const FootballLive *m,unsigned s,unsigned i,Mods *x)
 {
     const FootballWeatherTuning *t=&football_weather_tuning;
-    const unsigned ab=m->ability[s][i];
     switch(m->field.weather){
     case FB_WEATHER_SUN:
         if(is_type(m,s,i,POKEMON_TYPE_WATER) && !is_type(m,s,i,POKEMON_TYPE_FIRE) && !sun_proof(m,s,i))all_points(x,-t->sun_water_points);
-        if(ab==ABILITY_ID_CHLOROPHYLL)percent(x,A_SPD,t->speed_ability);
-        if(ab==ABILITY_ID_PROTOSYNTHESIS)percent(x,best_attribute(m,s,i),t->best_ability);
-        if(ab==ABILITY_ID_DRY_SKIN){percent(x,A_TAK,-t->heal_ability);percent(x,A_STA,-t->heal_ability);}
+        if(has_ability(m,s,i,ABILITY_ID_CHLOROPHYLL))percent(x,A_SPD,t->speed_ability);
+        if(has_ability(m,s,i,ABILITY_ID_PROTOSYNTHESIS))percent(x,best_attribute(m,s,i),t->best_ability);
+        if(has_ability(m,s,i,ABILITY_ID_DRY_SKIN)){percent(x,A_TAK,-t->heal_ability);percent(x,A_STA,-t->heal_ability);}
         break;
     case FB_WEATHER_RAIN:
         if(is_type(m,s,i,POKEMON_TYPE_FIRE) && !is_type(m,s,i,POKEMON_TYPE_WATER))all_points(x,-t->rain_fire_points);
-        if(ab==ABILITY_ID_SWIFT_SWIM)percent(x,A_SPD,t->speed_ability);
-        if(ab==ABILITY_ID_RAIN_DISH || ab==ABILITY_ID_DRY_SKIN){percent(x,A_TAK,t->heal_ability);percent(x,A_STA,t->heal_ability);}
+        if(has_ability(m,s,i,ABILITY_ID_SWIFT_SWIM))percent(x,A_SPD,t->speed_ability);
+        if(has_ability(m,s,i,ABILITY_ID_RAIN_DISH) || has_ability(m,s,i,ABILITY_ID_DRY_SKIN)){percent(x,A_TAK,t->heal_ability);percent(x,A_STA,t->heal_ability);}
         break;
     case FB_WEATHER_SAND:
         if(is_type(m,s,i,POKEMON_TYPE_GROUND) || is_type(m,s,i,POKEMON_TYPE_ROCK)){
             for(unsigned k=A_SPD;k<=A_STA;++k)percent(x,k,t->sand_bonus);
         }else if(!is_type(m,s,i,POKEMON_TYPE_STEEL)){percent(x,A_CTH,-t->sand_penalty);percent(x,A_TAK,-t->sand_penalty);percent(x,A_THA,-t->sand_penalty);}
-        if(ab==ABILITY_ID_SAND_RUSH)percent(x,A_SPD,t->speed_ability);
+        if(has_ability(m,s,i,ABILITY_ID_SAND_RUSH))percent(x,A_SPD,t->speed_ability);
         break;
     case FB_WEATHER_SNOW:
         if(is_type(m,s,i,POKEMON_TYPE_ICE)){percent(x,A_TAK,t->snow_ice);percent(x,A_STA,t->snow_ice);}
         else percent(x,A_SPD,-t->snow_others_speed);
-        if(ab==ABILITY_ID_SLUSH_RUSH)percent(x,A_SPD,t->speed_ability);
-        if(ab==ABILITY_ID_ICE_BODY){percent(x,A_TAK,t->heal_ability);percent(x,A_STA,t->heal_ability);}
+        if(has_ability(m,s,i,ABILITY_ID_SLUSH_RUSH))percent(x,A_SPD,t->speed_ability);
+        if(has_ability(m,s,i,ABILITY_ID_ICE_BODY)){percent(x,A_TAK,t->heal_ability);percent(x,A_STA,t->heal_ability);}
         break;
     case FB_WEATHER_WINDS:
         if(is_type(m,s,i,POKEMON_TYPE_FLYING))percent(x,A_SPD,t->winds_flying_speed);

@@ -391,7 +391,7 @@ movement-regression-test: $(BUILD)/movement_regression_test
 	$(BUILD)/movement_regression_test
 $(BUILD)/movement_regression_test: tests/movement_regression_test.c $(LIVE_SRCS) src/football_stats.c src/football_rules.c src/football_playbook.c
 	mkdir -p $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) $^ ../battle-core/gen/out/pr_data.c -lm -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) $^ $(CORE_LIBS) -lm -o $@
 test: movement-regression-test
 
 .PHONY: mega-career-test

@@ -40,17 +40,17 @@ PY
 plant sun-water-raised          "$W" 'all_points(x,-t->sun_water_points);' 'all_points(x,t->sun_water_points);'
 plant sun-water-fire-hit        "$W" ' && !is_type(m,s,i,POKEMON_TYPE_FIRE) && !sun_proof(m,s,i))' ' && !sun_proof(m,s,i))'
 plant sun-proof-ignored         "$W" ' && !sun_proof(m,s,i))all_points' ' && (sun_proof(m,s,i) || 1))all_points'
-plant chlorophyll-missing       "$W" 'if(ab==ABILITY_ID_CHLOROPHYLL)percent(x,A_SPD,t->speed_ability);' ''
+plant chlorophyll-missing       "$W" 'if(has_ability(m,s,i,ABILITY_ID_CHLOROPHYLL))percent(x,A_SPD,t->speed_ability);' ''
 plant dry-skin-sun-gains        "$W" 'percent(x,A_TAK,-t->heal_ability);percent(x,A_STA,-t->heal_ability);' 'percent(x,A_TAK,t->heal_ability);percent(x,A_STA,t->heal_ability);'
 plant rain-fire-water-hit       "$W" ' && !is_type(m,s,i,POKEMON_TYPE_WATER))all_points(x,-t->rain_fire_points);' ')all_points(x,-t->rain_fire_points);'
-plant swift-swim-missing        "$W" 'if(ab==ABILITY_ID_SWIFT_SWIM)percent(x,A_SPD,t->speed_ability);' ''
-plant rain-dish-missing         "$W" 'if(ab==ABILITY_ID_RAIN_DISH || ab==ABILITY_ID_DRY_SKIN){' 'if(ab==ABILITY_ID_DRY_SKIN){'
+plant swift-swim-missing        "$W" 'if(has_ability(m,s,i,ABILITY_ID_SWIFT_SWIM))percent(x,A_SPD,t->speed_ability);' ''
+plant rain-dish-missing         "$W" 'if(has_ability(m,s,i,ABILITY_ID_RAIN_DISH) || has_ability(m,s,i,ABILITY_ID_DRY_SKIN)){' 'if(has_ability(m,s,i,ABILITY_ID_DRY_SKIN)){'
 plant sand-steel-hit            "$W" 'else if(!is_type(m,s,i,POKEMON_TYPE_STEEL)){' 'else{'
 plant sand-bonus-too-wide       "$W" 'for(unsigned k=A_SPD;k<=A_STA;++k)percent(x,k,t->sand_bonus);' 'for(unsigned k=A_SPD;k<=A_CTH;++k)percent(x,k,t->sand_bonus);'
-plant sand-rush-missing         "$W" 'if(ab==ABILITY_ID_SAND_RUSH)percent(x,A_SPD,t->speed_ability);' ''
+plant sand-rush-missing         "$W" 'if(has_ability(m,s,i,ABILITY_ID_SAND_RUSH))percent(x,A_SPD,t->speed_ability);' ''
 plant snow-ice-slowed           "$W" 'else percent(x,A_SPD,-t->snow_others_speed);' 'percent(x,A_SPD,-t->snow_others_speed);'
-plant slush-rush-missing        "$W" 'if(ab==ABILITY_ID_SLUSH_RUSH)percent(x,A_SPD,t->speed_ability);' ''
-plant ice-body-missing          "$W" 'if(ab==ABILITY_ID_ICE_BODY){' 'if(0){'
+plant slush-rush-missing        "$W" 'if(has_ability(m,s,i,ABILITY_ID_SLUSH_RUSH))percent(x,A_SPD,t->speed_ability);' ''
+plant ice-body-missing          "$W" 'if(has_ability(m,s,i,ABILITY_ID_ICE_BODY)){' 'if(0){'
 plant winds-flying-slower       "$W" 'percent(x,A_SPD,t->winds_flying_speed);' 'percent(x,A_SPD,-t->winds_flying_speed);'
 # Terrain
 plant terrain-ungrounded-hit    "$W" 'if(!m->field.terrain || !grounded(m,s,i))return;' 'if(!m->field.terrain || !(grounded(m,s,i) || 1))return;'
@@ -98,11 +98,11 @@ plant wind-draws-always         "$W" 'float football_weather_goal_swing(Football
 plant apply-not-called          "$L" '    football_weather_apply(m);          /* the field'"'"'s changes first, then Film Study'"'"'s on the defense */
 ' ''
 # Protosynthesis, Quark Drive and Flash Fire (his card, 2026-12-20)
-plant protosynthesis-missing    "$W" '        if(ab==ABILITY_ID_PROTOSYNTHESIS)percent(x,best_attribute(m,s,i),t->best_ability);
+plant protosynthesis-missing    "$W" '        if(has_ability(m,s,i,ABILITY_ID_PROTOSYNTHESIS))percent(x,best_attribute(m,s,i),t->best_ability);
 ' ''
-plant protosynthesis-wrong-size "$W" 'if(ab==ABILITY_ID_PROTOSYNTHESIS)percent(x,best_attribute(m,s,i),t->best_ability);' 'if(ab==ABILITY_ID_PROTOSYNTHESIS)percent(x,best_attribute(m,s,i),t->heal_ability);'
-plant protosynthesis-speed-only "$W" 'if(ab==ABILITY_ID_PROTOSYNTHESIS)percent(x,best_attribute(m,s,i),t->best_ability);' 'if(ab==ABILITY_ID_PROTOSYNTHESIS)percent(x,A_SPD,t->best_ability);'
-plant drive-boosts-in-sun       "$W" 'if(ab==ABILITY_ID_PROTOSYNTHESIS)percent' 'if(ab==ABILITY_ID_PROTOSYNTHESIS || ab==ABILITY_ID_QUARK_DRIVE)percent'
+plant protosynthesis-wrong-size "$W" 'if(has_ability(m,s,i,ABILITY_ID_PROTOSYNTHESIS))percent(x,best_attribute(m,s,i),t->best_ability);' 'if(has_ability(m,s,i,ABILITY_ID_PROTOSYNTHESIS))percent(x,best_attribute(m,s,i),t->heal_ability);'
+plant protosynthesis-speed-only "$W" 'if(has_ability(m,s,i,ABILITY_ID_PROTOSYNTHESIS))percent(x,best_attribute(m,s,i),t->best_ability);' 'if(has_ability(m,s,i,ABILITY_ID_PROTOSYNTHESIS))percent(x,A_SPD,t->best_ability);'
+plant drive-boosts-in-sun       "$W" 'if(has_ability(m,s,i,ABILITY_ID_PROTOSYNTHESIS))percent' 'if(has_ability(m,s,i,ABILITY_ID_PROTOSYNTHESIS) || has_ability(m,s,i,ABILITY_ID_QUARK_DRIVE))percent'
 plant protosynthesis-exempt     "$W" 'ABILITY_ID_FLOWER_GIFT,
         ABILITY_ID_HEATPROOF' 'ABILITY_ID_FLOWER_GIFT,ABILITY_ID_PROTOSYNTHESIS,
         ABILITY_ID_HEATPROOF'
@@ -117,5 +117,24 @@ plant quark-drive-any-terrain   "$W" 'if(m->field.terrain==FB_TERRAIN_ELECTRIC &
 plant quark-drive-grounded-only "$W" '    if(m->field.terrain==FB_TERRAIN_ELECTRIC && has_ability(m,s,i,ABILITY_ID_QUARK_DRIVE))percent(x,best_attribute(m,s,i),t->best_ability);
     if(!m->field.terrain || !grounded(m,s,i))return;' '    if(!m->field.terrain || !grounded(m,s,i))return;
     if(m->field.terrain==FB_TERRAIN_ELECTRIC && has_ability(m,s,i,ABILITY_ID_QUARK_DRIVE))percent(x,best_attribute(m,s,i),t->best_ability);'
+# A passive does what the same ability does (lorenzo 2026-12-20): every place the effects read an ability reads the passive too.
+plant passive-ignored         "$W" 'return m->ability[side][member]==ability || m->passive[side][member]==ability;}' 'return m->ability[side][member]==ability;}'
+plant passive-only            "$W" 'return m->ability[side][member]==ability || m->passive[side][member]==ability;}' 'return m->passive[side][member]==ability;}'
+plant passive-wrong-slot      "$W" 'return m->ability[side][member]==ability || m->passive[side][member]==ability;}' 'return m->ability[side][member]==ability || m->passive[side][0]==ability;}'
+plant passive-chlorophyll     "$W" 'if(has_ability(m,s,i,ABILITY_ID_CHLOROPHYLL))' 'if(m->ability[s][i]==ABILITY_ID_CHLOROPHYLL)'
+plant passive-protosynthesis  "$W" 'if(has_ability(m,s,i,ABILITY_ID_PROTOSYNTHESIS))' 'if(m->ability[s][i]==ABILITY_ID_PROTOSYNTHESIS)'
+plant passive-swift-swim      "$W" 'if(has_ability(m,s,i,ABILITY_ID_SWIFT_SWIM))' 'if(m->ability[s][i]==ABILITY_ID_SWIFT_SWIM)'
+plant passive-rain-dish       "$W" 'if(has_ability(m,s,i,ABILITY_ID_RAIN_DISH) ||' 'if(m->ability[s][i]==ABILITY_ID_RAIN_DISH ||'
+plant passive-dry-skin-rain   "$W" '|| has_ability(m,s,i,ABILITY_ID_DRY_SKIN)){' '|| m->ability[s][i]==ABILITY_ID_DRY_SKIN){'
+plant passive-dry-skin-sun    "$W" 'if(has_ability(m,s,i,ABILITY_ID_DRY_SKIN)){percent(x,A_TAK,-t->heal_ability)' 'if(m->ability[s][i]==ABILITY_ID_DRY_SKIN){percent(x,A_TAK,-t->heal_ability)'
+plant passive-sand-rush       "$W" 'if(has_ability(m,s,i,ABILITY_ID_SAND_RUSH))' 'if(m->ability[s][i]==ABILITY_ID_SAND_RUSH)'
+plant passive-slush-rush      "$W" 'if(has_ability(m,s,i,ABILITY_ID_SLUSH_RUSH))' 'if(m->ability[s][i]==ABILITY_ID_SLUSH_RUSH)'
+plant passive-ice-body        "$W" 'if(has_ability(m,s,i,ABILITY_ID_ICE_BODY)){' 'if(m->ability[s][i]==ABILITY_ID_ICE_BODY){'
+plant passive-surge-surfer    "$W" 'if(has_ability(m,s,i,ABILITY_ID_SURGE_SURFER))' 'if(m->ability[s][i]==ABILITY_ID_SURGE_SURFER)'
+plant passive-quark-drive     "$W" 'm->field.terrain==FB_TERRAIN_ELECTRIC && has_ability(m,s,i,ABILITY_ID_QUARK_DRIVE)' 'm->field.terrain==FB_TERRAIN_ELECTRIC && m->ability[s][i]==ABILITY_ID_QUARK_DRIVE'
+plant passive-levitate        "$W" '&& !has_ability(m,side,member,ABILITY_ID_LEVITATE);' '&& m->ability[side][member]!=ABILITY_ID_LEVITATE;'
+plant passive-sun-proof       "$W" 'if(has_ability(m,side,member,list[i]))return true;' 'if(m->ability[side][member]==list[i])return true;'
+plant passive-lightning-rod   "$W" 'has_ability(m,side,a->roster,ABILITY_ID_LIGHTNING_ROD) ||' 'm->ability[side][a->roster]==ABILITY_ID_LIGHTNING_ROD ||'
+plant passive-volt-absorb     "$W" '|| has_ability(m,side,a->roster,ABILITY_ID_VOLT_ABSORB);' '|| m->ability[side][a->roster]==ABILITY_ID_VOLT_ABSORB;'
 echo "$((total - fails)) of $total planted changes were caught"
 [ "$fails" = 0 ]

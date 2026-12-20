@@ -75,24 +75,24 @@ static void notes(void)
 {
     FootballWeatherNote note;
     /* Torkoal brings Drought from its second slot now, and nothing later (it does not evolve). */
-    football_weather_draft_note(SPECIES_ID_TORKOAL,1,&note);
+    football_weather_draft_note(SPECIES_ID_TORKOAL,1,false,&note);
     CHECK(note.now==FB_ROLE_SETS && note.now_ability==ABILITY_ID_DROUGHT && note.later==0 && note.later_species==0);
     /* Wingull: nothing now in its first slot, and Pelipper's Drizzle only from the second slot on (the slot is kept when it evolves). */
-    football_weather_draft_note(SPECIES_ID_WINGULL,0,&note);CHECK(note.now==FB_ROLE_NONE && note.later==FB_ROLE_NONE);
-    football_weather_draft_note(SPECIES_ID_WINGULL,1,&note);
+    football_weather_draft_note(SPECIES_ID_WINGULL,0,false,&note);CHECK(note.now==FB_ROLE_NONE && note.later==FB_ROLE_NONE);
+    football_weather_draft_note(SPECIES_ID_WINGULL,1,false,&note);
     CHECK(note.now==FB_ROLE_NONE && note.later==FB_ROLE_SETS && note.later_ability==ABILITY_ID_DRIZZLE && note.later_species==SPECIES_ID_PELIPPER);
     /* Larvitar: Tyranitar is two evolutions away. */
-    football_weather_draft_note(SPECIES_ID_LARVITAR,0,&note);
+    football_weather_draft_note(SPECIES_ID_LARVITAR,0,false,&note);
     CHECK(note.now==FB_ROLE_NONE && note.later==FB_ROLE_SETS && note.later_ability==ABILITY_ID_SAND_STREAM && note.later_species==SPECIES_ID_TYRANITAR);
     /* Snover: Abomasnow's Snow Warning in the first slot. */
-    football_weather_draft_note(SPECIES_ID_SNOVER,0,&note);CHECK(note.later==FB_ROLE_SETS && note.later_species==SPECIES_ID_ABOMASNOW);
+    football_weather_draft_note(SPECIES_ID_SNOVER,0,false,&note);CHECK(note.later==FB_ROLE_SETS && note.later_species==SPECIES_ID_ABOMASNOW);
     CHECK(note.later_ability==ABILITY_ID_SNOW_WARNING);
     /* Poliwag's hidden ability is Swift Swim (it does something in rain) and Politoed's, in the same slot, Drizzle: both are told. */
-    football_weather_draft_note(SPECIES_ID_POLIWAG,2,&note);
+    football_weather_draft_note(SPECIES_ID_POLIWAG,2,false,&note);
     CHECK(note.now==FB_ROLE_USES && note.now_ability==ABILITY_ID_SWIFT_SWIM && note.later==FB_ROLE_SETS && note.later_ability==ABILITY_ID_DRIZZLE && note.later_species==SPECIES_ID_POLITOED);
     /* Nothing at all: Rattata. NULL is safe. */
-    football_weather_draft_note(SPECIES_ID_RATTATA,0,&note);CHECK(note.now==0 && note.later==0 && note.now_ability!=0);
-    football_weather_draft_note(SPECIES_ID_RATTATA,0,NULL);
+    football_weather_draft_note(SPECIES_ID_RATTATA,0,false,&note);CHECK(note.now==0 && note.later==0 && note.now_ability!=0);
+    football_weather_draft_note(SPECIES_ID_RATTATA,0,false,NULL);
 }
 static void summary(void)
 {
@@ -141,10 +141,93 @@ static void reaches_the_match(void)
         CHECK(sets==(slot?1u:0u));   /* only the second slot can summon */
     }
 }
+
+/* The passive (lorenzo 2026-12-20: Regieleki's Electric Surge is its passive and it could not use it): on when the profile has it unlocked AND enabled, as Classic
+ * has it; the drafted Pokemon carries it; a member offers its ability when that sets or clears something, else its passive; a mega keeps it; the opponent has none. */
+static void passives(void)
+{
+    gc_starter s;FootballWeatherNote note;
+    /* The profile's bits: 1 unlocked, 2 enabled, both = on. */
+    for(unsigned bits=0;bits<4;++bits){
+        gc_system p=profile;p.starters[SPECIES_ID_REGIELEKI].passive_attr=bits;
+        CHECK(football_roster_passive_on(&p,SPECIES_ID_REGIELEKI)==(bits==3));
+        for(unsigned slot=0;slot<3;++slot)if(football_roster_starter_slot(&p,SPECIES_ID_REGIELEKI,slot,&s))CHECK(s.passive==(bits==3) && s.species==SPECIES_ID_REGIELEKI);
+        CHECK(football_roster_starter(&p,SPECIES_ID_REGIELEKI,&s) && s.passive==(bits==3));
+    }
+    CHECK(!football_roster_passive_on(NULL,SPECIES_ID_REGIELEKI) && !football_roster_passive_on(&profile,0xffff) && !football_roster_passive_on(&profile,SPECIES_ID_RATTATA));
+    CHECK(football_weather_form_passive(SPECIES_ID_REGIELEKI,0)==ABILITY_ID_ELECTRIC_SURGE && football_weather_form_passive(0xffff,0)==0);
+    /* The draft's notes: Regieleki's own ability (Transistor) does nothing, its passive sets a terrain. */
+    football_weather_draft_note(SPECIES_ID_REGIELEKI,0,false,&note);CHECK(note.now==FB_ROLE_NONE && !note.now_passive && note.now_ability==ABILITY_ID_TRANSISTOR);
+    football_weather_draft_note(SPECIES_ID_REGIELEKI,0,true,&note);
+    CHECK(note.now==FB_ROLE_SETS && note.now_passive==1 && note.now_ability==ABILITY_ID_ELECTRIC_SURGE && note.later==0 && !note.later_passive);
+    gc_system p=profile;
+    football_weather_draft_summary(&p,SPECIES_ID_REGIELEKI,&note);CHECK(note.now==FB_ROLE_NONE);                   /* not unlocked: nothing */
+    p.starters[SPECIES_ID_REGIELEKI].passive_attr=1;football_weather_draft_summary(&p,SPECIES_ID_REGIELEKI,&note);CHECK(note.now==FB_ROLE_NONE);   /* unlocked but not enabled */
+    p.starters[SPECIES_ID_REGIELEKI].passive_attr=3;football_weather_draft_summary(&p,SPECIES_ID_REGIELEKI,&note);
+    CHECK(note.now==FB_ROLE_SETS && note.now_passive && note.now_ability==ABILITY_ID_ELECTRIC_SURGE);
+    /* An ability that sets something beats the passive (Wingull's second slot is Pelipper's Drizzle; Pelipper's passive is Swift Swim). */
+    football_weather_draft_note(SPECIES_ID_WINGULL,1,true,&note);
+    CHECK(note.later==FB_ROLE_SETS && note.later_ability==ABILITY_ID_DRIZZLE && !note.later_passive && note.later_species==SPECIES_ID_PELIPPER);
+    /* ... and the first slot, Keen Eye, does nothing, so the passive shows: what Pelipper does in rain. */
+    football_weather_draft_note(SPECIES_ID_WINGULL,0,true,&note);
+    CHECK(note.now==FB_ROLE_NONE && note.later==FB_ROLE_USES && note.later_passive==1 && note.later_ability==ABILITY_ID_SWIFT_SWIM && note.later_species==SPECIES_ID_PELIPPER);
+    football_weather_draft_note(SPECIES_ID_WINGULL,0,false,&note);CHECK(note.later==FB_ROLE_NONE && !note.later_passive);
+    /* A passive that does nothing for the weather is not shown (Rattata's, Wingull's Water Absorb), and nothing is flagged as one. */
+    football_weather_draft_note(SPECIES_ID_RATTATA,0,true,&note);
+    CHECK(note.now==0 && note.later==0 && !note.now_passive && !note.later_passive && note.now_ability==football_weather_slot_ability(SPECIES_ID_RATTATA,0,0));
+    /* The summary says it too: Wingull's first ability alone does nothing, what Pelipper's passive does in rain is what shows (and only with the passive on). */
+    {
+        gc_system only=profile;only.starters[SPECIES_ID_WINGULL].ability_attr=1;only.starters[SPECIES_ID_WINGULL].passive_attr=3;
+        football_weather_draft_summary(&only,SPECIES_ID_WINGULL,&note);
+        CHECK(note.now==FB_ROLE_NONE && !note.now_passive && note.later==FB_ROLE_USES && note.later_passive==1 && note.later_ability==ABILITY_ID_SWIFT_SWIM && note.later_species==SPECIES_ID_PELIPPER);
+        only.starters[SPECIES_ID_WINGULL].passive_attr=1;football_weather_draft_summary(&only,SPECIES_ID_WINGULL,&note);CHECK(note.later==FB_ROLE_NONE && !note.later_passive);
+    }
+    /* The match: the roster mon's passive_flag decides, the opponent has none. */
+    static FootballRoster roster;static gc_run scratch;static FootballLive match;
+    for(unsigned on=0;on<2;++on){
+        gc_system q=profile;q.starters[SPECIES_ID_REGIELEKI].passive_attr=on?3:0;
+        const char *why=NULL;
+        CHECK(football_roster_init(&roster) && football_roster_starter_slot(&q,SPECIES_ID_REGIELEKI,0,&s));
+        gc_football_new(&scratch,NULL,"draft",1);
+        CHECK(football_roster_add(&roster,&scratch,&s,&q,&why) && roster.count==1 && roster.mon[0].b.passive_flag==(on==1));
+        roster.count=22;for(unsigned i=0;i<22;++i)roster.player[i].attributes=(FootballAttributes){60,60,60,60,60,60,60,60};
+        CHECK(football_live_begin(&match,&roster,7,1));
+        CHECK(match.ability[FB_HOME][0]==ABILITY_ID_TRANSISTOR && match.passive[FB_HOME][0]==(on?ABILITY_ID_ELECTRIC_SURGE:0));
+        for(unsigned i=0;i<22;++i)CHECK(match.passive[FB_AWAY][i]==0 && (i==0 || match.passive[FB_HOME][i]==0));
+        FootballFieldOption options[22],one;
+        const unsigned n=football_weather_options(&match,FB_HOME,options);unsigned found=0;
+        for(unsigned i=0;i<n;++i)if(options[i].member==0){
+            ++found;CHECK(options[i].passive==1 && options[i].ability==ABILITY_ID_ELECTRIC_SURGE && options[i].action==FB_FIELD_SET_TERRAIN && options[i].value==FB_TERRAIN_ELECTRIC);
+        }
+        CHECK(found==(on?1u:0u) && football_weather_summoner(&match,FB_HOME,0,&one)==(on==1));
+        CHECK(!football_weather_summoner(&match,FB_AWAY,0,NULL) || match.ability[FB_AWAY][0]);   /* the opponent's own ability only */
+        if(on){ /* armed, committed, and the terrain is up for the half (the opponent has none to answer it) */
+            CHECK(football_weather_choose(&match,FB_HOME,0));
+            for(unsigned i=0;i<22;++i)match.ability[FB_AWAY][i]=0;
+            football_weather_commit(&match);
+            CHECK(match.field.terrain==FB_TERRAIN_ELECTRIC && match.field.notes==1 && match.field.note[0].member==0 && (match.field.used[FB_HOME]&1u));
+            CHECK(football_weather_options(&match,FB_HOME,options)==0 || options[0].member!=0);   /* once a game */
+        }
+    }
+    /* What a member offers: the ability when it sets or clears something (whatever the passive), else the passive. */
+    FootballFieldOption one;
+    match.ability[FB_HOME][3]=ABILITY_ID_CLOUD_NINE;match.passive[FB_HOME][3]=ABILITY_ID_DRIZZLE;
+    CHECK(football_weather_summoner(&match,FB_HOME,3,&one) && one.action==FB_FIELD_CLEAR_WEATHER && !one.passive && one.ability==ABILITY_ID_CLOUD_NINE);
+    match.ability[FB_HOME][3]=ABILITY_ID_DROUGHT;match.passive[FB_HOME][3]=ABILITY_ID_SAND_STREAM;
+    CHECK(football_weather_summoner(&match,FB_HOME,3,&one) && one.value==FB_WEATHER_SUN && !one.passive && one.ability==ABILITY_ID_DROUGHT);
+    match.ability[FB_HOME][3]=ABILITY_ID_SWIFT_SWIM;match.passive[FB_HOME][3]=ABILITY_ID_SAND_STREAM;
+    CHECK(football_weather_summoner(&match,FB_HOME,3,&one) && one.value==FB_WEATHER_SAND && one.passive==1 && one.ability==ABILITY_ID_SAND_STREAM);
+    match.ability[FB_HOME][3]=ABILITY_ID_SWIFT_SWIM;match.passive[FB_HOME][3]=ABILITY_ID_SWIFT_SWIM;
+    CHECK(!football_weather_summoner(&match,FB_HOME,3,&one) && !football_weather_summoner(&match,FB_HOME,22,&one) && !football_weather_summoner(&match,2,3,&one) && !football_weather_summoner(NULL,FB_HOME,3,&one));
+    match.ability[FB_HOME][3]=0;match.passive[FB_HOME][3]=0;
+    /* Mega: the member's passive stays when the form changes (only the form's ability and types are set). */
+    match.passive[FB_HOME][0]=ABILITY_ID_ELECTRIC_SURGE;football_weather_set_form(&match,FB_HOME,0,POKEMON_TYPE_FIRE,-1,ABILITY_ID_LEVITATE);
+    CHECK(match.passive[FB_HOME][0]==ABILITY_ID_ELECTRIC_SURGE && match.ability[FB_HOME][0]==ABILITY_ID_LEVITATE);
+}
 int main(void)
 {
     football_test_unlock_all(&profile);
-    roles();drafted();notes();summary();reaches_the_match();
+    roles();drafted();notes();summary();reaches_the_match();passives();
     printf("weather-draft-test: %u checks passed\n",checks);
     return 0;
 }

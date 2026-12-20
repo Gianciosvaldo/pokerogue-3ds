@@ -64,6 +64,11 @@ const char *football_boost_name(FootballBoost kind)
     static const char *const names[FB_BOOST_COUNT]={"Speed","Strength","Stamina","Tackling","Throw accuracy","Catching"};
     return (unsigned)kind<FB_BOOST_COUNT?names[kind]:"";
 }
+/* Classic's rule: the passive is on when the profile has it unlocked (1) and enabled (2). */
+bool football_roster_passive_on(const gc_system *profile,unsigned species)
+{
+    return profile && species<=GC_MAX_SPECIES_ID && (profile->starters[species].passive_attr&3u)==3u;
+}
 /* The starter the profile would draft `species` as, with the ability in slot `slot` (0 the first, 1 the second, 2 the hidden one); false when the profile does not allow it. */
 bool football_roster_starter_slot(const gc_system *profile,unsigned species,unsigned slot,gc_starter *out)
 {
@@ -78,6 +83,7 @@ bool football_roster_starter_slot(const gc_system *profile,unsigned species,unsi
     if(!nature)return false;
     memcpy(starter.ivs,profile->dex[species].ivs,sizeof starter.ivs);
     starter.ability_index=(uint8_t)slot;
+    starter.passive=football_roster_passive_on(profile,species);
     if(gc_starter_is_available(profile,&starter,NULL,NULL)){*out=starter;return true;}
     return false;
 }

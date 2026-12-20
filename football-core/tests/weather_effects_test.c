@@ -15,7 +15,7 @@ static void start(uint32_t seed)
 {
     assert(football_live_begin(&m,&roster,seed,1));
     for(unsigned side=0;side<2;++side)for(unsigned i=0;i<22;++i){
-        m.units[side][i]=SIXTY;m.type[side][i][0]=m.type[side][i][1]=-1;m.ability[side][i]=0;
+        m.units[side][i]=SIXTY;m.type[side][i][0]=m.type[side][i][1]=-1;m.ability[side][i]=0;m.passive[side][i]=0;
     }
 }
 static void set(unsigned side,unsigned i,int t1,int t2,unsigned ability){football_weather_set_form(&m,side,i,t1,t2,ability);}
@@ -203,6 +203,15 @@ static void lightning(void)
         assert(m.zap_actor==3 && m.zap_kind==cases[k].want && m.actors[3].zap==cases[k].want);
         const unsigned first=m.actors[3].zap;m.carrier=4;m.actors[4].home=true;football_weather_step(&m);assert(m.actors[4].zap==0 && m.actors[3].zap==first); /* once a play */
     }
+    /* ... a passive is read like the ability (Lightning Rod as a passive overcharges, Motor Drive does not) */
+    for(unsigned k=0;k<3;++k){
+        static const unsigned passive[3]={ABILITY_ID_LIGHTNING_ROD,ABILITY_ID_MOTOR_DRIVE,ABILITY_ID_VOLT_ABSORB};
+        start(9);field(FB_WEATHER_RAIN,0);
+        m.phase=FB_LIVE_PLAY;m.special=0;m.flying=false;m.carrier=3;m.actors[3].home=true;m.actors[3].roster=7;m.actors[3].zap=0;
+        set(FB_HOME,7,POKEMON_TYPE_NORMAL,-1,0);m.passive[FB_HOME][7]=passive[k];
+        m.zap_at=.8f;m.zap_actor=22;m.zap_kind=0;m.elapsed=.9f;football_weather_step(&m);
+        assert(m.zap_actor==3 && m.zap_kind==(k==1?1u:2u) && m.actors[3].zap==(k==1?1u:2u));
+    }
     start(9);field(FB_WEATHER_RAIN,0);m.special=0;m.zap_at=-1;m.zap_actor=22;m.elapsed=5;football_weather_step(&m);assert(m.zap_actor==22);
     /* The speed itself. */
     assert(football_weather_zap_scale(0)==1.0f && fabsf(football_weather_zap_scale(1)-.5f)<1e-6f && fabsf(football_weather_zap_scale(2)-1.3f)<1e-6f);
@@ -388,11 +397,40 @@ static void kicks(void)
     kick(0,FB_SPECIAL_PUNT,&unused,&spread_clear);kick(FB_WEATHER_WINDS,FB_SPECIAL_PUNT,&unused,&spread_wind);kick(FB_WEATHER_RAIN,FB_SPECIAL_PUNT,&unused,&spread_rain);
     assert(spread_clear>1.0f && spread_wind>spread_clear*1.6f && spread_rain<spread_clear*1.2f);      /* a punt is much harder to judge */
 }
+/* A passive does what the same ability does (lorenzo 2026-12-20): in sun, rain, sand, snow and on terrain, and the ability and the passive never add up twice. */
+static void passives(void)
+{
+    start(3);
+    field(FB_WEATHER_RAIN,0);
+    set(0,0,POKEMON_TYPE_NORMAL,-1,0);m.passive[0][0]=ABILITY_ID_SWIFT_SWIM;is(of(0,0),72,60,60,60,60,60,60,60);
+    set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_SWIFT_SWIM);is(of(0,0),72,60,60,60,60,60,60,60);                   /* both: once, not twice */
+    set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_SWIFT_SWIM);m.passive[0][0]=0;is(of(0,0),72,60,60,60,60,60,60,60);
+    m.passive[0][0]=ABILITY_ID_RAIN_DISH;set(0,0,POKEMON_TYPE_NORMAL,-1,0);is(of(0,0),60,60,60,69,69,60,60,60);
+    m.passive[0][0]=ABILITY_ID_DRY_SKIN;is(of(0,0),60,60,60,69,69,60,60,60);
+    field(FB_WEATHER_SUN,0);
+    m.passive[0][0]=ABILITY_ID_CHLOROPHYLL;is(of(0,0),72,60,60,60,60,60,60,60);
+    m.passive[0][0]=ABILITY_ID_DRY_SKIN;is(of(0,0),60,60,60,51,51,60,60,60);
+    m.passive[0][0]=ABILITY_ID_PROTOSYNTHESIS;is(of(0,0),72,60,60,60,60,60,60,60);
+    set(0,0,POKEMON_TYPE_WATER,-1,0);m.passive[0][0]=ABILITY_ID_THICK_FAT;SAME;                                   /* a sun-proof passive keeps a Water type's stats */
+    m.passive[0][0]=0;is(of(0,0),55,55,55,55,55,55,55,55);
+    field(FB_WEATHER_SAND,0);set(0,0,POKEMON_TYPE_NORMAL,-1,0);m.passive[0][0]=ABILITY_ID_SAND_RUSH;is(of(0,0),72,60,60,48,60,60,48,48);
+    field(FB_WEATHER_SNOW,0);m.passive[0][0]=ABILITY_ID_SLUSH_RUSH;is(of(0,0),68,60,60,60,60,60,60,60);          /* 60 * .95 * 1.2 */
+    m.passive[0][0]=ABILITY_ID_ICE_BODY;is(of(0,0),57,60,60,69,69,60,60,60);
+    /* Terrain: Surge Surfer and Quark Drive as passives, and Levitate as a passive keeps the feet off it. */
+    field(FB_WEATHER_CLEAR,FB_TERRAIN_ELECTRIC);set(0,0,POKEMON_TYPE_NORMAL,-1,0);m.passive[0][0]=ABILITY_ID_SURGE_SURFER;is(of(0,0),76,63,60,60,60,60,60,60);
+    m.passive[0][0]=ABILITY_ID_QUARK_DRIVE;is(of(0,0),76,63,60,60,60,60,60,60);                                  /* 60 * 1.05 * 1.2 = 75.6, the best (spd, first of a tie) */
+    m.passive[0][0]=ABILITY_ID_LEVITATE;SAME;
+    set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_LEVITATE);m.passive[0][0]=0;SAME;
+    field(FB_WEATHER_CLEAR,FB_TERRAIN_GRASSY);set(0,0,POKEMON_TYPE_NORMAL,-1,0);m.passive[0][0]=0;is(of(0,0),51,60,60,60,60,60,60,60);
+    m.passive[0][0]=ABILITY_ID_LEVITATE;SAME;
+    /* The opponent's passive slot is read the same way (the match never fills it, but a test or a later feature may) */
+    field(FB_WEATHER_RAIN,0);m.passive[1][2]=ABILITY_ID_SWIFT_SWIM;assert(of(1,2).spd==72 && of(1,3).spd==60);
+}
 int main(void)
 {
     assert(football_roster_init(&roster));roster.count=22;
     for(unsigned i=0;i<22;++i)roster.player[i].attributes=SIXTY;
-    clear_leaves_everything();sun();rain();sand();snow();winds();terrains();formation();lightning();slick_ball();deep_passes();wind_on_kicks();throws();catches();kicks();whole();
+    clear_leaves_everything();sun();rain();passives();sand();snow();winds();terrains();formation();lightning();slick_ball();deep_passes();wind_on_kicks();throws();catches();kicks();whole();
     puts("football weather effects: attributes by type and ability, grounded terrain, lightning, slick ball, field goals, deep passes, wind, thrown and caught balls, kicks and whole games passed");
     return 0;
 }

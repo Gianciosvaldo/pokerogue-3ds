@@ -6,12 +6,14 @@ const char *football_weather_name(unsigned weather);
 const char *football_terrain_name(unsigned terrain);
 /* What an ability does to the field. False for an ability that does nothing there. `out` gets action, value, locked and ability (member is the caller's). */
 bool football_field_ability(unsigned ability,FootballFieldOption *out);
-/* Works out each member's ability for the match: the home team's from its roster form and ability slot, the away team's drawn from the form's abilities
+/* Works out each member's ability (and, for the home team, passive: the roster mon's, when it has it on) for the match: the home team's from its roster form and ability slot, the away team's drawn from the form's abilities
  * with a hash of `seed` (never the match's own random stream). Call after football_live_begin; a mega holder's is set with football_weather_set_ability. */
 void football_weather_prepare(FootballLive *match,const FootballRoster *roster,uint32_t seed);
 void football_weather_set_ability(FootballLive *match,unsigned side,unsigned member,unsigned ability);
 /* The ability a form has in the roster's ability slot (0 the first, 1 the second, 2 the hidden one), as football_weather_prepare reads a member's. */
 unsigned football_weather_slot_ability(unsigned species,unsigned form,unsigned slot);
+/* The passive a form has (0 for none), whether or not a Pokemon has it on: football_weather_prepare reads a member's from the roster mon (pr_get_passive_ability) when it does. */
+unsigned football_weather_form_passive(unsigned species,unsigned form);
 /* What an ability brings to the field, for the draft's tags: FB_ROLE_SETS (a summoner: sets a weather or terrain), FB_ROLE_CLEARS (Cloud Nine, Air Lock), FB_ROLE_USES (does
  * something in a weather or terrain, as the effects below say) or FB_ROLE_NONE; phrase ("Sets Rain", "Faster in Rain") and tag ("Rain") are filled when given. */
 enum { FB_ROLE_NONE,FB_ROLE_USES,FB_ROLE_CLEARS,FB_ROLE_SETS };
@@ -21,7 +23,10 @@ void football_weather_set_form(FootballLive *match,unsigned side,unsigned member
 /* The half of the match (1 or 2; overtime is the second) and the field once it has changed, called whenever a play lines up. */
 unsigned football_weather_half(const FootballLive *match);
 void football_weather_expire(FootballLive *match);
-/* What `side` could do at this playcall, in member order (at most 22): unused members whose ability would change the field. */
+/* What `member` of `side` could do to the field: its ability if that sets or clears something, else its passive (an `out` with passive set). False for neither.
+ * `out`'s member is not filled. Whether it has been used already is football_weather_options' business. */
+bool football_weather_summoner(const FootballLive *match,unsigned side,unsigned member,FootballFieldOption *out);
+/* What `side` could do at this playcall, in member order (at most 22): unused members whose ability (or passive) would change the field. */
 unsigned football_weather_options(const FootballLive *match,unsigned side,FootballFieldOption out[22]);
 /* The human's pick for the coming play: `member` among the options, or -1 to take it back. False when it is not one of them. */
 bool football_weather_choose(FootballLive *match,unsigned side,int member);

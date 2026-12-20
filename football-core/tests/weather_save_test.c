@@ -1,6 +1,7 @@
 #include "football_career.h"
 #include "football_weather.h"
 #include "gc/data.h"
+#include "pr_enums.h"
 #include "football_profile_fixture.h"
 #include <assert.h>
 #include <stdio.h>
@@ -60,6 +61,25 @@ int main(void)
     assert(football_career_load(&loaded,&other,&profile,bytes,n));
     assert(!loaded.live.field.weather && !loaded.live.field.terrain && !loaded.live.field.half && !loaded.live.field.used[0] && !loaded.live.field.used[1]);
     assert(!memcmp(career.live.ability,loaded.live.ability,sizeof career.live.ability) && !memcmp(career.live.type,loaded.live.type,sizeof career.live.type));
-    puts("football weather save: field, used mask and abilities and types round-trip, bad fields refused, a version 4 save still loads");
+    /* A passive comes back with the roster: Regieleki drafted with its passive on is a Pokemon with Electric Surge after a save, with no weather save field of its own. */
+    {
+        static FootballCareer with,back;static gc_run scratch2,other2;static gc_system on;
+        on=profile;on.starters[SPECIES_ID_REGIELEKI].passive_attr=3;
+        assert(football_career_new(&with,&scratch2,&on,7));
+        gc_starter r;assert(football_roster_starter_slot(&on,SPECIES_ID_REGIELEKI,0,&r) && r.passive);
+        assert(football_roster_add(&with.roster,&scratch2,&r,&on,NULL));
+        for(int i=0;i<gc_starter_cost_count && with.roster.count<22;++i){if(gc_starter_costs[i].cost>1)continue;gc_starter s={.species=gc_starter_costs[i].id,.tera_type=-1};football_roster_add(&with.roster,&scratch2,&s,&on,NULL);}
+        assert(with.roster.count==22);football_roster_autofill(&with.roster);with.phase=FB_CAREER_READY;
+        assert(football_career_start(&with));
+        assert(with.roster.mon[0].b.passive_flag && with.live.passive[FB_HOME][0]==ABILITY_ID_ELECTRIC_SURGE);
+        for(unsigned i=1;i<22;++i)assert(!with.live.passive[FB_HOME][i] && !with.live.passive[FB_AWAY][i]);
+        size_t k=football_career_save(&with,bytes,sizeof bytes);assert(k);
+        assert(football_career_load(&back,&other2,&on,bytes,k));
+        assert(back.roster.mon[0].b.passive_flag && !memcmp(with.live.passive,back.live.passive,sizeof with.live.passive) && back.live.passive[FB_HOME][0]==ABILITY_ID_ELECTRIC_SURGE);
+        FootballFieldOption o[22];unsigned count=football_weather_options(&back.live,FB_HOME,o),found=0;
+        for(unsigned i=0;i<count;++i)found+=o[i].member==0 && o[i].passive;
+        assert(found==1);
+    }
+    puts("football weather save: field, used mask and abilities, passives and types round-trip, bad fields refused, a version 4 save still loads");
     return 0;
 }
