@@ -117,6 +117,39 @@ static void drift(unsigned count,unsigned salt,float vx,float vy,float w,float h
     }
 }
 static void tint(unsigned r,unsigned g,unsigned b,unsigned a){rect(0,44,400,196,.44f,C2D_Color32(r,g,b,a));}
+/* A terrain is on the GROUND (lorenzo 2026-12-20: over the Pokemon it read as weather): its colour is laid over the turf under everything that stands on it (the
+ * field's lines and numbers are .04 and up, the players' bases .10, so the LOS, the first-down line and what each condition does to a player stay readable),
+ * and its specks stay on the pitch. Weather stays over everything. */
+#define TERRAIN_TINT_Z .035f
+#define TERRAIN_SPECK_Z .0355f
+typedef struct { float x0,y0,x1,y1; } Pitch;
+/* The pitch as the screen shows it now: the 120 x 53.3 yard field, cut to the window below the scoreboard. */
+static Pitch pitch_on_screen(const FootballCamera *cam)
+{
+    Pitch p={football_camera_x(cam,0),football_camera_y(cam,0),football_camera_x(cam,120),football_camera_y(cam,53.333f)};
+    if(p.x0<0)p.x0=0;
+    if(p.y0<44)p.y0=44;
+    if(p.x1>400)p.x1=400;
+    if(p.y1>240)p.y1=240;
+    return p;
+}
+static void ground_tint(const Pitch *p,unsigned r,unsigned g,unsigned b,unsigned a){if(p->x1>p->x0 && p->y1>p->y0)rect(p->x0,p->y0,p->x1-p->x0,p->y1-p->y0,TERRAIN_TINT_Z,C2D_Color32(r,g,b,a));}
+/* drift(), over the pitch only and on the ground. */
+static void ground_specks(const Pitch *p,unsigned count,unsigned salt,float vx,float vy,float w,float h,u32 color,float seconds,float sway,bool blink)
+{
+    const float width=p->x1-p->x0,height=p->y1-p->y0;
+    if(width<w+2 || height<h+2)return;
+    for(unsigned i=0;i<count;++i){
+        const uint32_t k=scramble(salt*7919u+i*104729u+1u);
+        const float speed=.75f+(float)((k>>24)&15)/30.0f;
+        float x=wrapped(p->x0+(float)(k%(unsigned)width)+vx*speed*seconds,p->x0,p->x1-w),y=wrapped(p->y0+(float)((k>>9)%(unsigned)height)+vy*speed*seconds,p->y0,p->y1-h);
+        x+=sway*sinf(seconds*1.7f+(float)i);
+        if(x<p->x0)x=p->x0;
+        if(x>p->x1-w)x=p->x1-w;
+        if(blink && (((unsigned)(seconds*9+(float)((k>>4)&7)))&3)==0)continue;
+        rect(x,y,w,h,TERRAIN_SPECK_Z,color);
+    }
+}
 static void field_effects(FootballRenderer *r,const FootballLive *m,const FootballCamera *cam,unsigned ms)
 {
     const float t=(float)(ms%100000u)*.001f;
@@ -131,11 +164,13 @@ static void field_effects(FootballRenderer *r,const FootballLive *m,const Footba
     case FB_WEATHER_WINDS:tint(160,170,185,26);drift(WEATHER_PARTICLES/2,4,-560,18,15,1,C2D_Color32(230,235,240,150),t,0,false);break;
     default:break;
     }
+    const Pitch pitch=pitch_on_screen(cam);
     switch(r->terrain){
-    case FB_TERRAIN_ELECTRIC:tint(255,230,60,40);drift(TERRAIN_PARTICLES,5,30,-20,2,2,C2D_Color32(255,245,120,230),t,3,true);break;
-    case FB_TERRAIN_GRASSY:tint(80,200,90,38);drift(TERRAIN_PARTICLES,6,18,-26,3,2,C2D_Color32(140,230,110,220),t,5,false);break;
-    case FB_TERRAIN_MISTY:tint(255,150,210,40);drift(TERRAIN_PARTICLES/2,7,14,-6,8,3,C2D_Color32(255,205,235,90),t,4,false);break;
-    case FB_TERRAIN_PSYCHIC:tint(170,90,230,40);drift(TERRAIN_PARTICLES,8,6,-30,2,2,C2D_Color32(225,175,255,210),t,4,false);break;
+    case FB_TERRAIN_ELECTRIC:ground_tint(&pitch,255,230,40,110);ground_specks(&pitch,TERRAIN_PARTICLES,5,30,-20,2,2,C2D_Color32(255,250,150,240),t,3,true);break;
+    case FB_TERRAIN_GRASSY:ground_tint(&pitch,70,210,80,70);ground_specks(&pitch,TERRAIN_PARTICLES,6,18,-26,3,2,C2D_Color32(170,245,130,230),t,5,false);break;
+    /* Misty is pink: a pale pink over green turf only greys it into fog, so the tint is a strong rose (it reads over the stripes) with hot-pink specks. */
+    case FB_TERRAIN_MISTY:ground_tint(&pitch,255,90,180,150);ground_specks(&pitch,TERRAIN_PARTICLES*2/3,7,14,-6,3,3,C2D_Color32(255,70,165,235),t,4,true);break;
+    case FB_TERRAIN_PSYCHIC:ground_tint(&pitch,200,60,240,140);ground_specks(&pitch,TERRAIN_PARTICLES,8,6,-30,2,2,C2D_Color32(235,190,255,225),t,4,false);break;
     default:break;
     }
     /* Lightning: the strike's flash over the whole field, a bolt down to the player it hit, and what it did to him for the rest of the play. */

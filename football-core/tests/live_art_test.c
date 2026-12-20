@@ -35,6 +35,9 @@ void C2D_DrawText(const C2D_Text *t,unsigned flags,float x,float y,float z,float
 static unsigned rects,line_rects;
 /* the bases of the players: the rectangles at depth .10 (the shadow under each), by colour */
 static unsigned tint_rects,glare_rects,particle_rects,flash_rects,bolt_rects;static float particle_x,particle_y;static unsigned flash_alpha;
+/* The terrain is on the ground: a tint at depth .035 and specks at .0355 (under the field's lines at .04 and up and the players' bases at .10); the extents of what was drawn there. */
+static unsigned ground_tint_rects,ground_speck_rects;static float ground_x,ground_y,ground_left,ground_top,ground_right,ground_bottom;static u32 ground_color;
+static float speck_left,speck_top,speck_right,speck_bottom;
 static unsigned base_dark,base_green,base_red,base_other;static float base_w_dark,base_w_green,base_h_dark,base_h_green;
 static bool capture;static float cap_x0,cap_y0,cap_x1,cap_y1; /* the extent of the rectangles drawn while a card is being drawn */
 /* The engine records these (football_live_fx); the art only reads them, so the test writes them itself. */
@@ -46,6 +49,9 @@ bool C2D_DrawRectSolid(float x,float y,float z,float w,float h,u32 color){
         else if(color==C2D_Color32(238,70,70,240))++base_red;
         else ++base_other;
     }
+    if(z>.0349f && z<.0351f){++ground_tint_rects;ground_color=color;ground_left=x;ground_top=y;ground_right=x+w;ground_bottom=y+h;}
+    if(z>.0354f && z<.0356f){++ground_speck_rects;ground_x+=x;ground_y+=y;speck_left=fminf(speck_left,x);speck_top=fminf(speck_top,y);speck_right=fmaxf(speck_right,x+w);speck_bottom=fmaxf(speck_bottom,y+h);}
+    if(z>.0345f && z<.0365f && !(z>.0349f && z<.0351f) && !(z>.0354f && z<.0356f))assert(!"nothing else lives at the terrain's depths");
     if(z>.4395f && z<.4405f)++tint_rects;
     if(z>.4495f && z<.4505f)++glare_rects;
     if(z>.4595f && z<.4605f){++particle_rects;particle_x+=x;particle_y+=y;assert(x>=0 && x+w<=400.01f && y>=44 && y+h<=240.01f);}
@@ -140,17 +146,45 @@ int main(void)
         renderer.weather=renderer.terrain=0;renderer.flash=0;
         tint_rects=glare_rects=particle_rects=flash_rects=bolt_rects=0;rects=0;drawn=0;football_live_art_top(&renderer,&career,&camera,5000);
         const unsigned clear_rects=rects;assert(!tint_rects && !glare_rects && !particle_rects && !flash_rects && !bolt_rects);
+        #define RESET_COUNTS() do{tint_rects=glare_rects=particle_rects=flash_rects=bolt_rects=0;ground_tint_rects=ground_speck_rects=0;particle_x=particle_y=ground_x=ground_y=0;speck_left=speck_top=1e9f;speck_right=speck_bottom=-1e9f;rects=0;drawn=0;}while(0)
+        /* where the pitch is on the screen (the 120 x 53.3 yard field cut to the window under the scoreboard) */
+        #define PITCH_LEFT fmaxf(0,football_camera_x(&camera,0))
+        #define PITCH_TOP fmaxf(44,football_camera_y(&camera,0))
+        #define PITCH_RIGHT fminf(400,football_camera_x(&camera,120))
+        #define PITCH_BOTTOM fminf(240,football_camera_y(&camera,53.333f))
         for(unsigned w=1;w<FB_WEATHER_COUNT+FB_TERRAIN_COUNT-1;++w){
             const bool is_weather=w<FB_WEATHER_COUNT;renderer.weather=(uint8_t)(is_weather?w:0);renderer.terrain=(uint8_t)(is_weather?0:w-FB_WEATHER_COUNT+1);
-            tint_rects=glare_rects=particle_rects=flash_rects=bolt_rects=0;particle_x=particle_y=0;rects=0;drawn=0;football_live_art_top(&renderer,&career,&camera,5000);
-            assert(tint_rects==1 && !flash_rects && !bolt_rects && rects>clear_rects && rects<=clear_rects+1+3+36); /* a tint, its glare or particles, never more than 40 rectangles */
-            assert(particle_rects<=36 && (renderer.weather==FB_WEATHER_SUN?particle_rects==0 && glare_rects==3:!glare_rects && particle_rects>=6));
-            const float x_then=particle_x,y_then=particle_y;
-            tint_rects=glare_rects=particle_rects=0;particle_x=particle_y=0;drawn=0;football_live_art_top(&renderer,&career,&camera,5000);
-            assert(particle_x==x_then && particle_y==y_then); /* the same moment, the same picture */
-            if(renderer.weather!=FB_WEATHER_SUN){particle_rects=0;particle_x=particle_y=0;drawn=0;football_live_art_top(&renderer,&career,&camera,5600);assert(particle_x!=x_then || particle_y!=y_then);} /* and it moves */
+            RESET_COUNTS();football_live_art_top(&renderer,&career,&camera,5000);
+            if(is_weather){ /* weather is over everything: a tint at .44, its glare or particles, never more than 40 rectangles, nothing on the ground */
+                assert(tint_rects==1 && !flash_rects && !bolt_rects && !ground_tint_rects && !ground_speck_rects && rects>clear_rects && rects<=clear_rects+1+3+36);
+                assert(particle_rects<=36 && (renderer.weather==FB_WEATHER_SUN?particle_rects==0 && glare_rects==3:!glare_rects && particle_rects>=6));
+            }else{ /* a terrain is on the ground: one tint over the pitch and up to 14 specks inside it, nothing at the weather's depths */
+                assert(!tint_rects && !glare_rects && !particle_rects && !flash_rects && !bolt_rects);
+                assert(ground_tint_rects==1 && ground_speck_rects>=6 && ground_speck_rects<=14 && rects>clear_rects && rects<=clear_rects+1+14);
+                assert(fabsf(ground_left-PITCH_LEFT)<.01f && fabsf(ground_top-PITCH_TOP)<.01f && fabsf(ground_right-PITCH_RIGHT)<.01f && fabsf(ground_bottom-PITCH_BOTTOM)<.01f);
+                assert(speck_left>=PITCH_LEFT-.01f && speck_top>=PITCH_TOP-.01f && speck_right<=PITCH_RIGHT+.01f && speck_bottom<=PITCH_BOTTOM+.01f);
+            }
+            const float x_then=is_weather?particle_x:ground_x,y_then=is_weather?particle_y:ground_y;
+            RESET_COUNTS();football_live_art_top(&renderer,&career,&camera,5000);
+            assert(is_weather?particle_x==x_then && particle_y==y_then:ground_x==x_then && ground_y==y_then); /* the same moment, the same picture */
+            if(renderer.weather!=FB_WEATHER_SUN){RESET_COUNTS();football_live_art_top(&renderer,&career,&camera,5600);assert(is_weather?particle_x!=x_then || particle_y!=y_then:ground_x!=x_then || ground_y!=y_then);} /* and it moves */
         }
-        renderer.weather=FB_WEATHER_RAIN;renderer.terrain=FB_TERRAIN_GRASSY;tint_rects=particle_rects=0;drawn=0;football_live_art_top(&renderer,&career,&camera,5000);assert(tint_rects==2 && particle_rects<=36+14); /* both at once */
+        /* Misty Terrain is pink on the turf (a pale pink greys the green into fog), Psychic purple: the tint colours are pinned. */
+        renderer.weather=0;renderer.terrain=FB_TERRAIN_MISTY;RESET_COUNTS();football_live_art_top(&renderer,&career,&camera,5000);assert(ground_color==C2D_Color32(255,90,180,150));
+        renderer.terrain=FB_TERRAIN_PSYCHIC;RESET_COUNTS();football_live_art_top(&renderer,&career,&camera,5000);assert(ground_color==C2D_Color32(200,60,240,140));
+        renderer.terrain=FB_TERRAIN_ELECTRIC;RESET_COUNTS();football_live_art_top(&renderer,&career,&camera,5000);assert(ground_color==C2D_Color32(255,230,40,110));
+        renderer.terrain=FB_TERRAIN_GRASSY;RESET_COUNTS();football_live_art_top(&renderer,&career,&camera,5000);assert(ground_color==C2D_Color32(70,210,80,70));
+        /* the pitch follows the camera: the specks stay on it wherever the field ends (the far end line, the near one, the middle) */
+        {
+            const FootballCamera saved=camera;
+            for(unsigned k=0;k<5;++k){
+                camera.x=k*30.0f;camera.y=20.0f+(float)k*7.0f;renderer.terrain=FB_TERRAIN_MISTY;RESET_COUNTS();football_live_art_top(&renderer,&career,&camera,5000);
+                assert(ground_tint_rects==1 && fabsf(ground_left-PITCH_LEFT)<.01f && fabsf(ground_right-PITCH_RIGHT)<.01f && fabsf(ground_top-PITCH_TOP)<.01f && fabsf(ground_bottom-PITCH_BOTTOM)<.01f);
+                assert(!ground_speck_rects || (speck_left>=PITCH_LEFT-.01f && speck_top>=PITCH_TOP-.01f && speck_right<=PITCH_RIGHT+.01f && speck_bottom<=PITCH_BOTTOM+.01f));
+            }
+            camera=saved;
+        }
+        renderer.weather=FB_WEATHER_RAIN;renderer.terrain=FB_TERRAIN_GRASSY;RESET_COUNTS();football_live_art_top(&renderer,&career,&camera,5000);assert(tint_rects==1 && ground_tint_rects==1 && particle_rects<=36 && ground_speck_rects<=14); /* both at once, each at its own depth */
         renderer.weather=renderer.terrain=0;
         /* lightning: nothing without a strike; with one, the flash fades with the renderer's number, the bolt goes down to the struck player, a word stays over him */
         m->zap_actor=22;renderer.flash=1;flash_rects=bolt_rects=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);assert(!flash_rects && !bolt_rects);
