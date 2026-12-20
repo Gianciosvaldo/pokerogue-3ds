@@ -21,7 +21,8 @@ static void roles(void)
         {ABILITY_ID_SWIFT_SWIM,FB_ROLE_USES,"Faster in Rain","Rain"},{ABILITY_ID_SAND_RUSH,FB_ROLE_USES,"Faster in a Sandstorm","Sand"},
         {ABILITY_ID_SLUSH_RUSH,FB_ROLE_USES,"Faster in Snow","Snow"},{ABILITY_ID_CHLOROPHYLL,FB_ROLE_USES,"Faster in Harsh sunlight","Sun"},
         {ABILITY_ID_SURGE_SURFER,FB_ROLE_USES,"Faster on Electric Terrain","Electric"},{ABILITY_ID_RAIN_DISH,FB_ROLE_USES,"Tougher in Rain","Rain"},
-        {ABILITY_ID_ICE_BODY,FB_ROLE_USES,"Tougher in Snow","Snow"},{ABILITY_ID_FLASH_FIRE,FB_ROLE_USES,"Shrugs off the sun","Sun"},
+        {ABILITY_ID_ICE_BODY,FB_ROLE_USES,"Tougher in Snow","Snow"},{ABILITY_ID_SOLAR_POWER,FB_ROLE_USES,"Shrugs off the sun","Sun"},{ABILITY_ID_PROTOSYNTHESIS,FB_ROLE_USES,"Best attribute up in Harsh sunlight","Sun"},
+        {ABILITY_ID_QUARK_DRIVE,FB_ROLE_USES,"Best attribute up on Electric Terrain","Electric"},{ABILITY_ID_FLASH_FIRE,FB_ROLE_NONE,"",""},
         {ABILITY_ID_LEVITATE,FB_ROLE_USES,"Ignores every terrain","Terrain"},{ABILITY_ID_LIGHTNING_ROD,FB_ROLE_USES,"Charged by lightning","Rain"},
         {ABILITY_ID_STATIC,FB_ROLE_NONE,"",""},{0,FB_ROLE_NONE,"",""}};
     for(unsigned i=0;i<sizeof t/sizeof *t;++i){
