@@ -145,7 +145,7 @@ int main(void)
     press(BTN_MENU);answer(4);assert(top==&title);
     {
         static gc_system few;few=profile;
-        static const unsigned wanted[]={SPECIES_ID_WINGULL,SPECIES_ID_TORKOAL,SPECIES_ID_LARVITAR,SPECIES_ID_GOLDEEN,SPECIES_ID_RATTATA,SPECIES_ID_POLIWAG,SPECIES_ID_CLAMPERL};
+        static const unsigned wanted[]={SPECIES_ID_WINGULL,SPECIES_ID_TORKOAL,SPECIES_ID_LARVITAR,SPECIES_ID_GOLDEEN,SPECIES_ID_RATTATA,SPECIES_ID_POLIWAG,SPECIES_ID_CLAMPERL,SPECIES_ID_REGIELEKI};
         unsigned others=0;
         for(int i=0;i<gc_starter_cost_count;++i){
             const unsigned id=gc_starter_costs[i].id;if(id>GC_MAX_SPECIES_ID)continue;
@@ -156,6 +156,7 @@ int main(void)
             few.dex[id].caught_attr=0;
         }
         few.starters[SPECIES_ID_RATTATA].ability_attr=1; /* one ability only */
+        few.starters[SPECIES_ID_REGIELEKI].passive_attr=3; /* its passive (Electric Surge) is unlocked and enabled */
         args.profile=&few;assert(football_screen_open(&args));game_screen=top;tick();
         #define GO_TO(species) do{bool found_=false;for(unsigned k_=0;k_<40 && !found_;++k_){draw_both();if(on_top(football_live_art_species(species)))found_=true;else press(BTN_DOWN);}assert(found_);}while(0)
         char want[96];uint8_t slots[3];uint16_t abilities[3];
@@ -193,6 +194,10 @@ int main(void)
         /* Poliwag's hidden Swift Swim does something in rain, and the Politoed it becomes sets it. */
         GO_TO(SPECIES_ID_POLIWAG);for(unsigned k=0;k<2;++k){press(BTN_STATS);draw_both();}
         assert(!on_top_has("Faster in Rain, once a game") && on_top_has("Faster in Rain. As Politoed") && on_top_has("Sets Rain, once a game."));
+        /* Regieleki's own ability (Transistor) does nothing to the field, its passive sets the Electric Terrain: the row's mark and the tip say so, and it is drafted with it. */
+        GO_TO(SPECIES_ID_REGIELEKI);snprintf(want,sizeof want,"%s  [Electric]",football_live_art_species(SPECIES_ID_REGIELEKI));assert(on_bottom(want));
+        snprintf(want,sizeof want,"Passive Ability %u: Sets Electric Terrain, once a game.",ABILITY_ID_ELECTRIC_SURGE);assert(on_top_has(want));
+        {const unsigned before=career()->roster.count;press(BTN_ACTION);assert(career()->roster.count==before+1 && career()->roster.mon[before].b.species==SPECIES_ID_REGIELEKI && career()->roster.mon[before].b.passive_flag);}
         /* One ability: no choice to make, the footer keeps its page hint, SELECT only says no. */
         GO_TO(SPECIES_ID_RATTATA);assert(on_bottom("A: pick for ") && bottom_has("Left/Right: page") && !bottom_has("SELECT"));
         snprintf(want,sizeof want,"Ability %u",football_weather_slot_ability(SPECIES_ID_RATTATA,0,0));assert(on_top(want) && !on_top_has("/1)"));
@@ -560,6 +565,20 @@ int main(void)
         game_screen->touch(game_screen,100,FM_LIST_Y+FM_LIST_PAD+4);tick();assert(!m->field.pending[FB_HOME] && on_bottom("Field conditions")); /* a tap on the status does nothing */
         m->field.locked=1;m->field.weather=FB_WEATHER_SUN;m->field.half=2;tick();assert(bottom_is("Harsh sunlight + Electric Terrain") && bottom_is("Harsh sunlight, until the end of the game") && bottom_is("Nothing can change this weather."));
         m->field.locked=0;
+        /* a passive summoner (member 7: its own ability does nothing to the field, its passive sets the Electric Terrain): a row that says so, armed like any other */
+        {
+            uint16_t keep_ability[22],keep_passive[22];memcpy(keep_ability,m->ability[FB_HOME],sizeof keep_ability);memcpy(keep_passive,m->passive[FB_HOME],sizeof keep_passive);
+            const FootballField keep_field=m->field;
+            m->phase=FB_LIVE_CALL;m->rules.offense=FB_HOME;m->special=FB_SPECIAL_NONE;m->conversion=0;m->field=(FootballField){0};
+            for(unsigned i=0;i<22;++i){m->ability[FB_HOME][i]=0;m->passive[FB_HOME][i]=0;}
+            m->passive[FB_HOME][7]=ABILITY_ID_ELECTRIC_SURGE;
+            for(unsigned n=0;n<plays+3;++n){tick();if(on_bottom("Playbook 1/"))break;press(BTN_RIGHT);}
+            tick();assert(PAGES_OF("Playbook ")==plays+2);GO_TO_FIELD();
+            snprintf(want,sizeof want,"%s (Ability %d, passive): Electric Terrain",football_live_art_species(w->roster.mon[7].b.species),ABILITY_ID_ELECTRIC_SURGE);assert(bottom_is(want));
+            press(BTN_ACTION);tick();assert(m->field.pending[FB_HOME]==8 && bottom_is("Armed"));
+            m->field.pending[FB_HOME]=0;
+            memcpy(m->ability[FB_HOME],keep_ability,sizeof keep_ability);memcpy(m->passive[FB_HOME],keep_passive,sizeof keep_passive);m->field=keep_field;
+        }
         /* the try after a touchdown has no Field page, a two-point try does (the plays, no special teams, then the field) */
         m->field=(FootballField){0};m->ability[FB_HOME][3]=ABILITY_ID_DRIZZLE;m->conversion=1;NO_FIELD_PAGE();
         m->conversion=2;for(unsigned n=0;n<plays+2;++n){tick();if(on_bottom("Playbook 1/"))break;press(BTN_RIGHT);}tick();assert(PAGES_OF("Playbook ")==plays+1);GO_TO_FIELD();

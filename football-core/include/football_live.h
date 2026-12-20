@@ -124,8 +124,8 @@ typedef struct {
     FootballResolvedPlay result;
     unsigned snaps;
     /* Weather and terrain (football_weather.h): what is in force, who may still set one, and the ability each of the 22 of a side has this match
-     * (derived, not saved). undo_field is the field as the call found it, for football_live_undo. */
-    FootballField field,undo_field;uint16_t ability[2][22];
+     * (derived, not saved), and the passive of each (0 for none: only the home team's, when the profile has it on). undo_field is the field as the call found it, for football_live_undo. */
+    FootballField field,undo_field;uint16_t ability[2][22],passive[2][22];
     /* The two types of each of the 22 of a side (-1 for none), derived like the ability. Lightning of the play in rain: zap_at is the time it
      * strikes (negative for none), zap_actor who it struck (22 for nobody yet) and zap_kind what it did (as FootballLiveActor.zap). Not saved. */
     int8_t type[2][22][2];float zap_at;uint8_t zap_actor,zap_kind;

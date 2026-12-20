@@ -10,9 +10,11 @@
  * species that cannot be drafted). */
 unsigned football_draft_abilities(const gc_system *profile,unsigned species,uint8_t slots[3],uint16_t abilities[3]);
 /* What drafting `species` with the ability in `slot` brings: `now` the role (FB_ROLE_*) of that ability and `later` the best role that a form it evolves into
- * (at any depth) has in the same slot, with that ability and the species it is found in; all 0 for nothing. */
-typedef struct { uint8_t now,later;uint16_t now_ability,later_ability,later_species; } FootballWeatherNote;
-void football_weather_draft_note(unsigned species,unsigned slot,FootballWeatherNote *out);
-/* The best of football_weather_draft_note over the abilities the profile allows: for the list's tag. */
+ * (at any depth) has in the same slot, with that ability and the species it is found in; all 0 for nothing. With `passive` (the profile has the species' passive
+ * on) the passive counts too, by the same rules as in the match: a Pokemon offers its ability when that is the better role, else its passive; now_passive and
+ * later_passive say that the ability named is the passive. */
+typedef struct { uint8_t now,later,now_passive,later_passive;uint16_t now_ability,later_ability,later_species; } FootballWeatherNote;
+void football_weather_draft_note(unsigned species,unsigned slot,bool passive,FootballWeatherNote *out);
+/* The best of football_weather_draft_note over the abilities the profile allows (and its passive when the profile has it on): for the list's tag. */
 void football_weather_draft_summary(const gc_system *profile,unsigned species,FootballWeatherNote *out);
 #endif

@@ -37,7 +37,7 @@ plant fastest-summoner-stays   "$W" 'else if(s0!=s1)win=s0<s1?0:1;' 'else if(s0!
 plant tie-always-first         "$W" 'else win=football_live_random(m)&1;' 'else win=0;'
 plant locked-not-preferred     "$W" 'if(locked0!=locked1)win=locked0?0:1;' 'if(locked0!=locked1 && locked0==locked1)win=locked0?0:1;'
 plant used-not-recorded        "$W" 'for(unsigned i=0;i<k;++i)f->used[mine[i].side]|=1u<<mine[i].o.member;' ''
-plant used-not-checked         "$W" 'if((f->used[side]>>i)&1u || !football_field_ability(m->ability[side][i],&o))continue;' 'if(!football_field_ability(m->ability[side][i],&o))continue;'
+plant used-not-checked         "$W" 'if((f->used[side]>>i)&1u || !football_weather_summoner(m,side,i,&o))continue;' 'if(!football_weather_summoner(m,side,i,&o))continue;'
 plant locked-can-be-overridden "$W" 'if(o.action==FB_FIELD_SET_WEATHER && (f->locked || f->weather==o.value))continue;' 'if(o.action==FB_FIELD_SET_WEATHER && f->weather==o.value)continue;'
 plant same-weather-allowed     "$W" '(f->locked || f->weather==o.value))continue;' '(f->locked))continue;'
 plant cloud-nine-needs-no-weather "$W" 'if(o.action==FB_FIELD_CLEAR_WEATHER && (!f->weather || f->locked))continue;' 'if(o.action==FB_FIELD_CLEAR_WEATHER && f->locked)continue;'

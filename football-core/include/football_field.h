@@ -9,8 +9,9 @@ typedef enum { FB_TERRAIN_NONE,FB_TERRAIN_ELECTRIC,FB_TERRAIN_GRASSY,FB_TERRAIN_
 /* What an ability does to the field: set a weather, set a terrain, or (Cloud Nine, Air Lock) clear the weather. */
 typedef enum { FB_FIELD_SET_WEATHER,FB_FIELD_SET_TERRAIN,FB_FIELD_CLEAR_WEATHER } FootballFieldAction;
 /* One thing a team can do this play: `member` of the side's 22 uses its ability (action, value = the weather or terrain). locked: Desolate Land,
- * Primordial Sea and Delta Stream, whose weather nothing overrides while the half lasts. */
-typedef struct { uint8_t member,action,value,locked;uint16_t ability; } FootballFieldOption;
+ * Primordial Sea and Delta Stream, whose weather nothing overrides while the half lasts. `ability` is the one that does it: the member's own, or
+ * (`passive` set) its passive when its own does nothing to the field. */
+typedef struct { uint8_t member,action,value,locked,passive;uint16_t ability; } FootballFieldOption;
 /* What happened at the last call, in the order the messages play before the snap: the fastest summoner first, the slowest (whose condition stays,
  * `stuck`) last, weather before terrain. */
 #define FB_FIELD_NOTES 4

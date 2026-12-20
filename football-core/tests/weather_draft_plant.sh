@@ -70,10 +70,10 @@ plant abilities-from-form "$D" 'football_weather_slot_ability(species,0,slot);
         bool seen' $WD
 # What it evolves into
 plant later-one-step      "$D" '    if(depth>=4)return;' '    if(depth>=1)return;' $WD
-plant later-wrong-slot    "$D" 'e->evo_form>0?(unsigned)e->evo_form:0,slot)' 'e->evo_form>0?(unsigned)e->evo_form:0,0)' $WD
+plant later-wrong-slot    "$D" 'e->evo_form>0?(unsigned)e->evo_form:0,slot,passive,' 'e->evo_form>0?(unsigned)e->evo_form:0,0,passive,' $WD
 plant later-weakest       "$D" 'if(role>out->later){' 'if(role<out->later){' $WD
-plant later-not-deeper    "$D" '            later(e->species,slot,depth+1,out);' '' $WD
-plant note-no-now         "$D" 'out->now=(uint8_t)role_of(ability);out->now_ability=(uint16_t)ability;' 'out->now=0;out->now_ability=(uint16_t)ability;' $WD
+plant later-not-deeper    "$D" '            later(e->species,slot,passive,depth+1,out);' '' $WD
+plant note-no-now         "$D" 'out->now=(uint8_t)best_of(species,0,slot,passive,&ability,&is_passive);' 'out->now=0;best_of(species,0,slot,passive,&ability,&is_passive);' $WD
 plant summary-first-slot  "$D" '    for(unsigned i=0;i<n;++i){
         FootballWeatherNote note;' '    for(unsigned i=0;i<1 && i<n;++i){
         FootballWeatherNote note;' $WD
@@ -117,7 +117,33 @@ plant tip-later-once-always "$S" 'once_later=note.later==FB_ROLE_USES?"":", once
 plant tip-uses-once       "$S" 'const char *once_now=note.now==FB_ROLE_USES?"":", once a game",' 'const char *once_now=", once a game",' $LS
 plant tip-set-no-once     "$S" 'const char *once_now=note.now==FB_ROLE_USES?"":", once a game",' 'const char *once_now="",' $LS
 plant tip-wrong-species   "$S" 'phrase,once_now,name(note.later_species)' 'phrase,once_now,name(id)' $LS
-plant tip-later-species   "$S" '"As %.14s (%.14s): %.40s%s.",name(note.later_species)' '"As %.14s (%.14s): %.40s%s.",name(id)' $LS
-plant tip-other-slot      "$S" 'football_weather_draft_note(id,slots[pick],&note);' 'football_weather_draft_note(id,slots[0],&note);' $LS
+plant tip-later-species   "$S" '"As %.14s (%s%.14s): %.40s%s.",name(note.later_species)' '"As %.14s (%s%.14s): %.40s%s.",name(id)' $LS
+plant tip-other-slot      "$S" 'football_weather_draft_note(id,slots[pick],football_roster_passive_on(L.args.profile,id),&note);' 'football_weather_draft_note(id,slots[0],football_roster_passive_on(L.args.profile,id),&note);' $LS
+# The passive (lorenzo 2026-12-20): on when unlocked AND enabled, carried by the drafted Pokemon, shown in the notes and the tip, offered by a member only
+# when its own ability does nothing to the field, read from the roster mon for the home team only.
+plant passive-not-drafted     "$R" '    starter.passive=football_roster_passive_on(profile,species);' '    starter.passive=false;' $WD
+plant passive-unlocked-only   "$R" '(profile->starters[species].passive_attr&3u)==3u' '(profile->starters[species].passive_attr&1u)==1u' $WD
+plant passive-enabled-only    "$R" '(profile->starters[species].passive_attr&3u)==3u' '(profile->starters[species].passive_attr&2u)==2u' $WD
+plant passive-any-bit         "$R" '(profile->starters[species].passive_attr&3u)==3u' '(profile->starters[species].passive_attr&3u)!=0u' $WD
+plant passive-always-on       "$R" 'return profile && species<=GC_MAX_SPECIES_ID && (profile->starters[species].passive_attr&3u)==3u;' 'return profile && species<=GC_MAX_SPECIES_ID;' $WD
+plant note-ignores-passive    "$D" '    if(passive){ /* the passive shows' '    if(0&&passive){ /* the passive shows' $WD
+plant note-passive-ties       "$D" 'if(other_role>role){id=other;' 'if(other_role>=role){id=other;' $WD
+plant note-passive-lower      "$D" 'if(other_role>role){id=other;' 'if(other_role<role){id=other;' $WD
+plant note-now-flag-lost      "$D" 'out->now_ability=(uint16_t)ability;out->now_passive=is_passive;' 'out->now_ability=(uint16_t)ability;out->now_passive=0;' $WD
+plant note-later-flag-lost    "$D" 'out->later_species=e->species;out->later_passive=is_passive;' 'out->later_species=e->species;out->later_passive=0;' $WD
+plant summary-passive-off     "$D" '    const bool passive=football_roster_passive_on(profile,species);' '    const bool passive=false;' $WD
+plant summary-now-flag-lost   "$D" 'out->now_ability=note.now_ability;out->now_passive=note.now_passive;' 'out->now_ability=note.now_ability;' $WD
+plant summary-later-flag-lost "$D" 'out->later_species=note.later_species;out->later_passive=note.later_passive;' 'out->later_species=note.later_species;' $WD
+plant form-passive-none       "$W" '    return f?pr_species_passive(f->species,f->passive):0;' '    return 0*(f?1u:0u);' $WD
+plant prepare-no-passive      "$W" 'm->passive[FB_HOME][i]=r->mon[i].b.passive_flag?pr_get_passive_ability(&r->mon[i].b):0;' 'm->passive[FB_HOME][i]=0;' $WD
+plant prepare-passive-flag-ignored "$W" 'm->passive[FB_HOME][i]=r->mon[i].b.passive_flag?pr_get_passive_ability' 'm->passive[FB_HOME][i]=1?pr_get_passive_ability' $WD
+plant away-has-passive        "$W" "m->passive[FB_AWAY][i]=0; /* the opponent's Pokemon have none */" 'm->passive[FB_AWAY][i]=m->passive[FB_HOME][i];' $WD
+plant summoner-passive-never  "$W" '    if(m->passive[side][member] && football_field_ability(m->passive[side][member],&o)){o.passive=1;' '    if(0 && football_field_ability(m->passive[side][member],&o)){o.passive=1;' $WD
+plant summoner-passive-unmarked "$W" 'football_field_ability(m->passive[side][member],&o)){o.passive=1;' 'football_field_ability(m->passive[side][member],&o)){o.passive=0;' $WD
+plant summoner-passive-first  "$W" '    if(football_field_ability(m->ability[side][member],&o)){if(out)*out=o;return true;}' '    if(0 && football_field_ability(m->ability[side][member],&o)){if(out)*out=o;return true;}' $WD
+plant options-ability-only    "$W" '|| !football_weather_summoner(m,side,i,&o))continue;' '|| !football_field_ability(m->ability[side][i],&o))continue;' $WD
+plant tip-passive-not-said    "$S" 'const char *passive_now=note.now_passive?"Passive ":"",' 'const char *passive_now="",' $LS
+plant tip-passive-flag        "$S" 'football_weather_draft_note(id,slots[pick],football_roster_passive_on(L.args.profile,id),&note);' 'football_weather_draft_note(id,slots[pick],false,&note);' $LS
+plant row-passive-not-said    "$S" 'op->passive?"%s (%s, passive): %s":"%s (%s): %s"' '"%s (%s): %s"' $LS
 echo "$((total - fails)) of $total plants were caught"
 [ "$fails" = 0 ]

@@ -381,7 +381,7 @@ static void cycle_mega(int direction)
 /* What a summoner did, in the words of its message ("Pelipper summoned the rain"). A weather that nothing overrides says so. */
 static const char *field_phrase(const FootballLive *m,const FootballFieldNote *n)
 {
-    FootballFieldOption o={0};const bool locked=football_field_ability(m->ability[n->side&1][n->member%22],&o) && o.locked;
+    FootballFieldOption o={0};const bool locked=football_weather_summoner(m,n->side&1,n->member%22,&o) && o.locked;
     if(n->action==FB_FIELD_CLEAR_WEATHER)return "cleared the weather";
     if(n->action==FB_FIELD_SET_TERRAIN){
         switch(n->value){
@@ -735,7 +735,7 @@ static void field_menu(void)
         const char *effect=op->action==FB_FIELD_SET_WEATHER?football_weather_name(op->value):op->action==FB_FIELD_SET_TERRAIN?football_terrain_name(op->value):"Clear the weather";
         const char *ability=i18n_ability_name(op->ability);
         *r=(FootballMenuRow){.label=field_label[rows]};
-        snprintf(field_label[rows],sizeof field_label[rows],"%s (%s): %s",name(c->roster.mon[op->member%22].b.species),ability && ability[0]?ability:"ability",effect);
+        snprintf(field_label[rows],sizeof field_label[rows],op->passive?"%s (%s, passive): %s":"%s (%s): %s",name(c->roster.mon[op->member%22].b.species),ability && ability[0]?ability:"ability",effect);
         if(f->pending[FB_HOME]==op->member+1u){r->value="Armed";r->value_style=TS_SUMMARY_GOLD;}
     }
     football_menu_list(page_rows,rows,(int)(L.cursor-first),first,n);
@@ -1047,13 +1047,14 @@ static void top_menu(void)
         snprintf(shop_tip,sizeof shop_tip,"Choose who plays %s. Its stats are on the right.",football_slot_titles[draft_slot()]);
         uint8_t slots[3];uint16_t abilities[3];unsigned pick;
         if(draft_abilities(id,slots,abilities,&pick)){ /* what the ability brings to the weather, for this Pokemon and for what it evolves into */
-            FootballWeatherNote note;char phrase[48],later[48];football_weather_draft_note(id,slots[pick],&note);
+            FootballWeatherNote note;char phrase[48],later[48];football_weather_draft_note(id,slots[pick],football_roster_passive_on(L.args.profile,id),&note);
             football_weather_ability_role(note.now_ability,phrase,sizeof phrase,NULL,0);football_weather_ability_role(note.later_ability,later,sizeof later,NULL,0);
             const char *ability=i18n_ability_name(note.now_ability),*after=i18n_ability_name(note.later_ability);
             const char *once_now=note.now==FB_ROLE_USES?"":", once a game",*once_later=note.later==FB_ROLE_USES?"":", once a game"; /* a summoner or a clearer is used once a game */
-            if(note.now && note.later>note.now)snprintf(shop_tip,sizeof shop_tip,"%.14s: %.26s%s. As %.14s (%.14s): %.26s%s.",ability?ability:"",phrase,once_now,name(note.later_species),after?after:"",later,once_later);
-            else if(note.now)snprintf(shop_tip,sizeof shop_tip,"%.18s: %.40s%s.",ability?ability:"",phrase,once_now);
-            else if(note.later)snprintf(shop_tip,sizeof shop_tip,"As %.14s (%.14s): %.40s%s.",name(note.later_species),after?after:"",later,once_later);
+            const char *passive_now=note.now_passive?"Passive ":"",*passive_later=note.later_passive?"passive ":""; /* a passive says so */
+            if(note.now && note.later>note.now)snprintf(shop_tip,sizeof shop_tip,"%s%.14s: %.26s%s. As %.14s (%s%.14s): %.26s%s.",passive_now,ability?ability:"",phrase,once_now,name(note.later_species),passive_later,after?after:"",later,once_later);
+            else if(note.now)snprintf(shop_tip,sizeof shop_tip,"%s%.18s: %.40s%s.",passive_now,ability?ability:"",phrase,once_now);
+            else if(note.later)snprintf(shop_tip,sizeof shop_tip,"As %.14s (%s%.14s): %.40s%s.",name(note.later_species),passive_later,after?after:"",later,once_later);
         }
     }
     const char *tip=(c->phase==FB_CAREER_SHOP || c->phase==FB_CAREER_DRAFT) && shop_tip[0]?shop_tip:c->phase==FB_CAREER_ERROR?"Your checkpoint is kept exactly as it was.":c->phase==FB_CAREER_LINEUP?"Assign your lineup. Control every snap.":c->phase==FB_CAREER_SHOP?"Spend your winnings before the next round.":c->phase==FB_CAREER_EXP || c->phase==FB_CAREER_EVOLVE?"Level-ups and evolutions from the match.":"Thirteen trainers stand between you and the title.";
