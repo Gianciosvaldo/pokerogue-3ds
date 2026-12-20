@@ -49,6 +49,7 @@ static const char* const NS[GC_ME_COUNT] = {
     [GC_ME_PILLAR_MEN] = "pillarMen",
     [GC_ME_DARBY] = "darby",              /* lorenzo's own: D'Arby the Gambler, its dialogue compiled in (custom_texts.h) */
     [GC_ME_JOBIN] = "jobin",              /* lorenzo's own: Jobin's beetle duel, its dialogue compiled in (custom_texts.h) */
+    [GC_ME_TONIO] = "tonio",              /* lorenzo's own: Tonio's Trattoria, its dialogue compiled in (custom_texts.h) */
 };
 
 /* The Pillar Men are lorenzo's own encounter (custom runs): no upstream locale file, so their texts are here. The three silhouettes are
@@ -237,6 +238,7 @@ static const struct {
     {GC_ME_DARK_DEAL, 2, {{'M', "dark_deal_scientist", 0, 0, 0, 0}, {'M', "dark_deal_porygon", 0, 0, 0, 0}}},
     {GC_ME_JOBIN, 1, {{'T', "custom/jobin", 0, 0, 0, 0}}},   /* lorenzo's own sprite (sd-builder/extra-images/trainer/custom/jobin.png) */
     {GC_ME_DARBY, 1, {{'T', "custom/darby", 0, 0, 0, 0}}},   /* lorenzo's own sprite (sd-builder/extra-images/trainer/custom/darby.png) */
+    {GC_ME_TONIO, 1, {{'T', "custom/tonio", 0, 0, 0, 0}}},   /* lorenzo's own sprite (sd-builder/extra-images/trainer/custom/tonio.png); no extra sprite for the screen (his answer 2026-12-20) */
     {GC_ME_MYSTERIOUS_CHEST, 1, {{'M', "mysterious_chest_blue", 0, 8, 0, 0}}},
     {GC_ME_DEPARTMENT_STORE_SALE, 2, {{'M', "department_store_sale_lady", -20, 0, 0, 0}, {0, "", 30, 0, 0, 0}}},
     {GC_ME_SHADY_VITAMIN_DEALER, 2, {{0, "", 24, 0, 1.1f, 0}, {'M', "shady_vitamin_dealer", -12, 3, 0, 0}}},
@@ -996,9 +998,36 @@ static void open_jobin(int cursor)
   if (!me_screen_open(&a)) finish(0, 0, 0);
 }
 
+/* Tonio's Trattoria after a meal (custom content): the same two options as the first screen (another plate, which asks for a Pokemon, or leaving), with the
+ * wording of a second round; Tonio at the table, as on the first screen. The core says every line itself (the meal, the fee, the way out). */
+static void open_tonio(int cursor)
+{
+  const gc_screen* s = gc_run_screen(F.run);
+  static me_args a; /* static, as the others: me_screen_open copies it */
+  memset(&a, 0, sizeof a);
+  fill_title(&a);
+  fmt("again.description", NULL, 0, false, a.description, sizeof a.description);
+  fmt("again.query", NULL, 0, false, a.query, sizeof a.query);
+  for (int i = 0; i < s->n_options && i < 2; i++) {
+    char sub[48];
+    me_option* o = &a.options[a.n++];
+    o->ok = s->option_ok[i];
+    snprintf(sub, sizeof sub, "again.option.%d.label", i + 1);
+    fmt(sub, NULL, 0, false, o->label, sizeof o->label);
+    snprintf(sub, sizeof sub, "again.option.%d.tooltip", i + 1);
+    fmt(sub, NULL, 0, false, o->tooltip, sizeof o->tooltip);
+  }
+  a.n_intro = me_flow_intro_sprites(GC_ME_TONIO, 160, 164, a.intro, ME_MAX_INTRO);
+  a.cursor = cursor >= 0 && cursor < a.n ? cursor : 0;
+  a.can_back = false;
+  a.on_pick = on_option;
+  if (!me_screen_open(&a)) finish(1, 0, 0);
+}
+
 static void open_question(int cursor)
 {
   const gc_screen* s = gc_run_screen(F.run);
+  if (s->me_stage == GC_ME_STAGE_TONIO_MENU) { open_tonio(cursor); return; }
   if (s->me_stage >= GC_ME_STAGE_JOBIN_ROUND) { open_jobin(cursor); return; }
   if (s->me_stage >= GC_ME_STAGE_DARBY_SOUL) { open_darby(cursor); return; }
   if (s->me_stage == GC_ME_STAGE_ABILITY) { open_ability(cursor); return; }

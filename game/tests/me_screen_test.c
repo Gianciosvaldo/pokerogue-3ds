@@ -687,6 +687,68 @@ int main(void) {
   CHECK(n_got == 0, "jobin: the Charcoal's party screen cannot be backed out of");
   g_depth = n_got = 0;
 
+
+  /* Tonio's Trattoria (lorenzo 2026-12-20): the first screen (his sprite, the title and query, the two options with the price in the tooltip, a Pokemon to eat),
+   * then the menu after a meal (the same two options in the words of a second round, no intro, his sprite still there) */
+  run_at(GC_ME_TONIO, 2);
+  R.money = 5000;                   /* the party screen only lets a Pokemon eat when the money is there (gc_tonio_pick_ok) */
+  R.screen.option_pick[0] = GC_PICK_MEMBER;
+  money_arg(0, "price", 710);
+  me_flow_intro(&R, intro, sizeof intro);
+  CHECK(strstr(intro, "trattoria") != NULL, "tonio intro: %s", intro);
+  CHECK(me_flow_open(&R, chosen, NULL), "tonio opens");
+  n_sil = 0;
+  draw(0);
+  CHECK(n_sil >= 1 && !strcmp(g_sil_key[0], "images/trainer/custom/tonio"), "tonio: the encounter screen draws his sprite: %d %s", n_sil, g_sil_key[0]);
+  CHECK(has_text(0, "Tonio's Trattoria") && has_text(0, "Who would like a plate?"), "tonio: title and query");
+  draw(1);
+  CHECK(has_text(1, "Order a meal") && has_text(1, "Leave") && !find_text(1, "{{"), "tonio: the two options");
+  CHECK(has_text(1, "710") && has_text(1, "1 HP") && has_text(1, "+2 levels"), "tonio: the first option's tooltip names the price, the 1 HP and the 2 levels");
+  press(BTN_ACTION);                /* a party screen: Pikachu is slot 0 */
+  press(BTN_ACTION);
+  CHECK(n_got == 1 && got.option == 0 && got.b == 0 && !got.selected[0], "tonio: Pikachu eats (the core says the line): %d %d '%s'", got.option, got.b, got.selected);
+  g_depth = n_got = 0;
+  run_at(GC_ME_TONIO, 2);
+  R.money = 5000;
+  R.screen.option_pick[0] = GC_PICK_MEMBER;
+  money_arg(0, "price", 710);
+  CHECK(me_flow_open(&R, chosen, NULL), "tonio opens again");
+  press(BTN_DOWN);
+  press(BTN_ACTION);
+  CHECK(n_got == 1 && got.option == 1 && !got.selected[0], "tonio: leaving says nothing here (the core's outro does) '%s'", got.selected);
+  g_depth = n_got = 0;
+  run_at(GC_ME_TONIO, 2);
+  R.money = 5000;
+  R.screen.me_stage = GC_ME_STAGE_TONIO_MENU;
+  R.screen.option_pick[0] = GC_PICK_MEMBER;
+  money_arg(0, "price", 710);
+  me_flow_intro(&R, intro, sizeof intro);
+  CHECK(!intro[0], "tonio menu has no intro: %s", intro);
+  CHECK(me_flow_open(&R, chosen, NULL), "tonio menu opens");
+  n_sil = 0;
+  draw(0);
+  CHECK(n_sil >= 1 && !strcmp(g_sil_key[0], "images/trainer/custom/tonio") && has_text(0, "Another plate?"), "tonio menu: his sprite and the second-round query: %d %s", n_sil, g_sil_key[0]);
+  draw(1);
+  CHECK(has_text(1, "Another plate") && has_text(1, "That's enough") && !find_text(1, "{{") && has_text(1, "710"), "tonio menu: the two options with the price");
+  press(BTN_ACTION);
+  press(BTN_DOWN);
+  press(BTN_ACTION);                /* Lapras (slot 1) for another plate */
+  CHECK(n_got == 1 && got.option == 0 && got.b == 1 && !got.selected[0], "tonio menu: another plate for Lapras: %d %d", got.option, got.b);
+  g_depth = n_got = 0;
+  run_at(GC_ME_TONIO, 2);
+  R.screen.me_stage = GC_ME_STAGE_TONIO_MENU;
+  R.screen.option_pick[0] = GC_PICK_MEMBER;
+  R.screen.option_ok[0] = false;    /* nobody left who can eat or pay */
+  money_arg(0, "price", 710);
+  CHECK(me_flow_open(&R, chosen, NULL), "tonio menu opens with nobody left");
+  press(BTN_UP);                    /* the cursor starts on the first row that can be taken ("That's enough"); up goes to the greyed-out plate */
+  press(BTN_ACTION);
+  CHECK(n_got == 0 && g_depth == 1, "tonio menu: a greyed-out plate cannot be chosen: %d opt %d b %d depth %d", n_got, got.option, got.b, g_depth);
+  press(BTN_DOWN);
+  press(BTN_ACTION);
+  CHECK(n_got == 1 && got.option == 1, "tonio menu: only leaving is left: %d", got.option);
+  g_depth = n_got = 0;
+
   /* the Pillar Men: their own texts, three plain options, and three black silhouettes of the fighters on the top screen */
   run_at(GC_ME_PILLAR_MEN, 3);
   me_flow_intro(&R, intro, sizeof intro);
@@ -769,7 +831,7 @@ int main(void) {
                   (!strncmp(sp[i].key, "images/", 7) || !strcmp(sp[i].key, "items")),
               "sprite %d of encounter %d placed on the screen: %s %g %g", i, t, sp[i].key, sp[i].x, sp[i].y);
     }
-    CHECK(drawn == 26, "26 encounters draw an intro (24 upstream ones, D'Arby and Jobin): %d", drawn);
+    CHECK(drawn == 27, "27 encounters draw an intro (24 upstream ones, D'Arby, Jobin and Tonio): %d", drawn);
   }
 
   /* Training Session: the Pokemon, then one of the 25 natures (scrolling list) or its abilities */

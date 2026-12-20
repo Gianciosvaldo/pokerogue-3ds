@@ -2243,7 +2243,11 @@ static void test_pillar(void) {
   gc_custom_team t;
   CHECK(!h->pillar(NULL, R, 3, &t), "no fourth fighter");
   /* every encounter after the Pillar Men rides on the same hook: a Bizarre run is dealt them (D'Arby wants a party of four: a fourth member for the draw) */
-  CHECK(times_drawn(GC_ME_PILLAR_MEN, 400) > 0 && times_drawn_four(GC_ME_DARBY, 400) > 0 && times_drawn_four(GC_ME_JOBIN, 400) > 0, "a Bizarre run draws the Pillar Men, D'Arby and Jobin");
+  const double money_was = R->money;
+  R->money = 1e6;   /* Tonio's Trattoria is only offered with the money for one meal */
+  CHECK(times_drawn(GC_ME_PILLAR_MEN, 400) > 0 && times_drawn_four(GC_ME_DARBY, 400) > 0 && times_drawn_four(GC_ME_JOBIN, 400) > 0 && times_drawn(GC_ME_TONIO, 400) > 0,
+        "a Bizarre run draws the Pillar Men, D'Arby, Jobin and Tonio");
+  R->money = money_was;
   R->battle_type = BATTLE_TYPE_WILD;
   CHECK(cr_save(slot_used, R) == RSV_SAVED, "a run with a Pillar Man dealt saves");
   char why[RSV_WHY_LEN];
@@ -2323,7 +2327,11 @@ static void test_classic_plain(void) {
   gc_custom_team t;
   memset(&t, 0, sizeof t);
   CHECK(!h->pillar(NULL, R, 0, &t), "and no Pillar Man hands in a team");
-  CHECK(times_drawn(GC_ME_PILLAR_MEN, 400) == 0 && times_drawn_four(GC_ME_DARBY, 400) == 0 && times_drawn_four(GC_ME_JOBIN, 400) == 0, "a plain Classic run is never dealt the Pillar Men, D'Arby or Jobin");
+  const double plain_money = R->money;
+  R->money = 1e6;
+  CHECK(times_drawn(GC_ME_PILLAR_MEN, 400) == 0 && times_drawn_four(GC_ME_DARBY, 400) == 0 && times_drawn_four(GC_ME_JOBIN, 400) == 0 && times_drawn(GC_ME_TONIO, 400) == 0,
+        "a plain Classic run is never dealt the Pillar Men, D'Arby, Jobin or Tonio");
+  R->money = plain_money;
   const gc_custom_encounter e = {.wave = 5, .biome = 14 /* Desert: Gyro's */, .kind = GC_ENC_TRAINER, .flags = GC_ENF_RANDOM_TRAINER, .level = 20, .species = 1};
   for (int i = 0; i < 400; i++) CHECK(!h->trainer(NULL, R, &e, &t), "an eligible trainer wave never becomes a JoJo trainer (%d)", i);
   CHECK(cr_stats_get()->jojo_waves == 0, "the roll was not even asked");

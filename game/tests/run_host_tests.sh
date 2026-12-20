@@ -45,6 +45,9 @@ done
 # battle-core's own and not Jobin's, so this one stays small: 50 (was 30; the balance data's RNG stream moved "somebody was caught cheating" out of the first 30 runs, 50 passes before and after).
 echo "== runtest (Jobin's duel forced from wave 5) 50"
 RUNTEST_JOBIN=1 RUNTEST_CUSTOM=strong build/runtest 50 0 || failed="$failed runtest-jobin"
+# Tonio's Trattoria (custom, Bizarre only), forced from wave 20: a meal drops the Pokemon to 1 HP, it cannot be picked again, the wave after it comes through or has fainted.
+echo "== runtest (Tonio's Trattoria forced from wave 20) 100"
+RUNTEST_TONIO=1 RUNTEST_CUSTOM=strong build/runtest 100 0 || failed="$failed runtest-tonio"
 echo "== runtest (IV Scanner encounter prompt and assessment) 350"
 RUNTEST_SCANNER=1 build/runtest 350 0 || failed="$failed runtest-scanner"
 echo "== runtest (IV Scanner in the Safari Zone: forced from wave 5, asked once per Pokemon, the window with its own IVs, no RNG drawn) 60"
