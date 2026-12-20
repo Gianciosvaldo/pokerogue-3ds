@@ -130,7 +130,26 @@ plant flash-short        "$S" 'FIELD_NOTE_MS=1600,FLASH_MS=500' 'FIELD_NOTE_MS=1
 plant flash-not-scaled   "$S" 'L.renderer.flash=(float)L.flash_ms/FLASH_MS;' 'L.renderer.flash=L.flash_ms?1.0f:0.0f;' $LS
 plant tag-ignores-hold   "$A" 'field_tag(r->weather,r->terrain,tag,sizeof tag);' 'field_tag(0,0,tag,sizeof tag);' $LA
 plant rain-no-tint       "$A" 'case FB_WEATHER_RAIN:tint(30,50,90,70);' 'case FB_WEATHER_RAIN:' $LA
-plant terrain-no-tint    "$A" 'case FB_TERRAIN_PSYCHIC:tint(170,90,230,40);' 'case FB_TERRAIN_PSYCHIC:' $LA
+plant terrain-no-tint    "$A" 'case FB_TERRAIN_PSYCHIC:ground_tint(&pitch,200,60,240,140);' 'case FB_TERRAIN_PSYCHIC:' $LA
+# A terrain is on the ground (lorenzo 2026-12-20): under the lines at .04 and the bases at .10, over the turf, on the pitch only; weather stays over everything.
+plant terrain-over-pokemon "$A" '#define TERRAIN_TINT_Z .035f' '#define TERRAIN_TINT_Z .44f' $LA
+plant terrain-specks-over  "$A" '#define TERRAIN_SPECK_Z .0355f' '#define TERRAIN_SPECK_Z .46f' $LA
+plant terrain-over-lines   "$A" '#define TERRAIN_TINT_Z .035f' '#define TERRAIN_TINT_Z .0452f' $LA
+plant terrain-specks-lines "$A" '#define TERRAIN_SPECK_Z .0355f' '#define TERRAIN_SPECK_Z .0452f' $LA
+plant terrain-whole-screen "$A" '    Pitch p={football_camera_x(cam,0),football_camera_y(cam,0),football_camera_x(cam,120),football_camera_y(cam,53.333f)};' '    Pitch p={0*football_camera_x(cam,0),44,400,240};' $LA
+plant terrain-pitch-length "$A" 'football_camera_x(cam,120),football_camera_y(cam,53.333f)};' 'football_camera_x(cam,110),football_camera_y(cam,53.333f)};' $LA
+plant terrain-pitch-width  "$A" 'football_camera_x(cam,120),football_camera_y(cam,53.333f)};' 'football_camera_x(cam,120),football_camera_y(cam,50)};' $LA
+plant terrain-tint-twice   "$A" 'case FB_TERRAIN_GRASSY:ground_tint(&pitch,70,210,80,70);' 'case FB_TERRAIN_GRASSY:ground_tint(&pitch,70,210,80,70);ground_tint(&pitch,70,210,80,70);' $LA
+plant terrain-no-specks    "$A" 'case FB_TERRAIN_GRASSY:ground_tint(&pitch,70,210,80,70);ground_specks(&pitch,TERRAIN_PARTICLES,6,' 'case FB_TERRAIN_GRASSY:ground_tint(&pitch,70,210,80,70);ground_specks(&pitch,0,6,' $LA
+plant terrain-specks-frozen "$A" 'ground_specks(&pitch,TERRAIN_PARTICLES,5,30,-20,2,2,C2D_Color32(255,250,150,240),t,3,true)' 'ground_specks(&pitch,TERRAIN_PARTICLES,5,30,-20,2,2,C2D_Color32(255,250,150,240),0,3,true)' $LA
+plant terrain-too-many     "$A" 'ground_specks(&pitch,TERRAIN_PARTICLES,8,6,-30,' 'ground_specks(&pitch,TERRAIN_PARTICLES*3,8,6,-30,' $LA
+plant misty-fog            "$A" 'ground_tint(&pitch,255,90,180,150)' 'ground_tint(&pitch,255,150,210,40)' $LA
+plant misty-pale           "$A" 'ground_tint(&pitch,255,90,180,150)' 'ground_tint(&pitch,255,150,210,150)' $LA
+plant psychic-fog          "$A" 'ground_tint(&pitch,200,60,240,140)' 'ground_tint(&pitch,170,90,230,40)' $LA
+plant electric-faint       "$A" 'ground_tint(&pitch,255,230,40,110)' 'ground_tint(&pitch,255,230,60,40)' $LA
+plant grassy-faint         "$A" 'ground_tint(&pitch,70,210,80,70)' 'ground_tint(&pitch,80,200,90,38)' $LA
+plant weather-on-ground    "$A" 'static void tint(unsigned r,unsigned g,unsigned b,unsigned a){rect(0,44,400,196,.44f,' 'static void tint(unsigned r,unsigned g,unsigned b,unsigned a){rect(0,44,400,196,.035f,' $LA
+plant weather-specks-ground "$A" '        rect(x,y,w,h,.46f,color);' '        rect(x,y,w,h,.0355f,color);' $LA
 plant too-many-particles "$A" 'enum { WEATHER_PARTICLES=36,TERRAIN_PARTICLES=14 };' 'enum { WEATHER_PARTICLES=90,TERRAIN_PARTICLES=14 };' $LA
 plant particles-frozen   "$A" 'const float t=(float)(ms%100000u)*.001f;' 'const float t=0*(float)(ms%100000u);' $LA
 plant no-particles-snow  "$A" 'drift(WEATHER_PARTICLES,3,10,48,2,2,' 'drift(0,3,10,48,2,2,' $LA
