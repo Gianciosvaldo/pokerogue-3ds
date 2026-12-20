@@ -51,6 +51,16 @@ static void sun(void)
     set(0,0,POKEMON_TYPE_WATER,-1,ABILITY_ID_THICK_FAT);SAME;                     /* an ability that stands against the heat: no */
     set(0,0,POKEMON_TYPE_WATER,-1,ABILITY_ID_HEATPROOF);SAME;
     set(0,0,POKEMON_TYPE_WATER,-1,ABILITY_ID_WATER_VEIL);is(of(0,0),55,55,55,55,55,55,55,55);
+    set(0,0,POKEMON_TYPE_WATER,-1,ABILITY_ID_FLASH_FIRE);is(of(0,0),55,55,55,55,55,55,55,55);     /* Flash Fire is nothing to the sun (his card, 2026-12-20) */
+    /* Protosynthesis: +20% on the best attribute (the first of them on a tie), and nothing else */
+    set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_PROTOSYNTHESIS);is(of(0,0),72,60,60,60,60,60,60,60);
+    m.units[0][0]=(FootballAttributes){40,50,60,70,45,75,55,45};is(of(0,0),40,50,60,70,45,90,55,45);   /* the best is thp: 75 * 1.2 */
+    m.units[0][0]=(FootballAttributes){40,50,60,70,45,70,55,45};is(of(0,0),40,50,60,84,45,70,55,45);   /* a tie keeps the first, tackling */
+    set(0,0,POKEMON_TYPE_WATER,POKEMON_TYPE_DRAGON,ABILITY_ID_PROTOSYNTHESIS);                         /* Walking Wake: Water, so 5 points off, then the boost */
+    m.units[0][0]=(FootballAttributes){40,50,60,70,45,75,55,45};is(of(0,0),35,45,55,65,40,85,50,40);   /* 75 * 1.2 - 5 */
+    m.units[0][0]=(FootballAttributes){99,60,60,60,60,60,60,60};set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_PROTOSYNTHESIS);assert(of(0,0).spd==99);   /* never above 99 */
+    m.units[0][0]=SIXTY;
+    set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_QUARK_DRIVE);SAME;                   /* Quark Drive is for the terrain */
     set(0,0,POKEMON_TYPE_GRASS,-1,ABILITY_ID_CHLOROPHYLL);is(of(0,0),72,60,60,60,60,60,60,60);
     set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_DRY_SKIN);is(of(0,0),60,60,60,51,51,60,60,60); /* Dry Skin loses 15% of tackling and stamina */
     m.units[0][0].spd=3;m.units[0][0].cth=99;set(0,0,POKEMON_TYPE_WATER,-1,0);
@@ -67,6 +77,8 @@ static void rain(void)
     set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_RAIN_DISH);is(of(0,0),60,60,60,69,69,60,60,60);
     set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_DRY_SKIN);is(of(0,0),60,60,60,69,69,60,60,60);
     set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_CHLOROPHYLL);SAME;                   /* only in its own weather */
+    set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_PROTOSYNTHESIS);SAME;
+    set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_QUARK_DRIVE);SAME;
     m.units[0][0].tak=90;set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_RAIN_DISH);assert(of(0,0).tak==99);
 }
 static void sand(void)
@@ -110,7 +122,14 @@ static void terrains(void)
     set(0,0,POKEMON_TYPE_ELECTRIC,-1,0);is(of(0,0),69,69,60,60,60,60,60,60);     /* Electric types: +15% instead */
     set(0,0,POKEMON_TYPE_ELECTRIC,POKEMON_TYPE_FLYING,0);SAME;
     set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_SURGE_SURFER);is(of(0,0),76,63,60,60,60,60,60,60); /* 60 * 1.05 * 1.2 = 75.6 */
+    /* Quark Drive: +20% on the best attribute while the terrain is up, grounded or not (Iron Jugulis flies) */
+    m.units[0][0]=(FootballAttributes){40,52,60,70,45,75,55,45};
+    set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_QUARK_DRIVE);is(of(0,0),42,55,60,70,45,90,55,45);   /* speed and agility +5%, thp 75 * 1.2 */
+    set(0,0,POKEMON_TYPE_DARK,POKEMON_TYPE_FLYING,ABILITY_ID_QUARK_DRIVE);is(of(0,0),40,52,60,70,45,90,55,45);
+    set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_PROTOSYNTHESIS);is(of(0,0),42,55,60,70,45,75,55,45);   /* not its terrain */
+    m.units[0][0]=SIXTY;
     set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_LEVITATE);SAME;
+    field(0,FB_TERRAIN_GRASSY);set(0,0,POKEMON_TYPE_GRASS,POKEMON_TYPE_FLYING,ABILITY_ID_QUARK_DRIVE);SAME;   /* only the Electric one */
     field(0,FB_TERRAIN_MISTY);
     set(0,0,POKEMON_TYPE_FAIRY,-1,0);is(of(0,0),65,65,65,65,65,65,65,65);        /* Fairy: a flat 5 points on every attribute */
     set(0,0,POKEMON_TYPE_DRAGON,-1,0);is(of(0,0),48,48,48,48,48,48,48,48);       /* a grounded Dragon: -20% on every one */

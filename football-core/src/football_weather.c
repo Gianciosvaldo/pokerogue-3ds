@@ -169,7 +169,8 @@ FootballWeatherTuning football_weather_tuning={
     .winds_flying_speed=20,                    /* his */
     .winds_pass_scale=.5f,.winds_pass_extra=.40f,.winds_punt_yards=8,.winds_kick_points=20, /* mine */
     .grassy=15,.electric_all=5,.electric_type=15,.misty_points=5,.misty_dragon=20,.psychic=30, /* his */
-    .lightning_per_mille=70,.paralysis=.5f,.overcharge=1.3f /* his */
+    .lightning_per_mille=70,.paralysis=.5f,.overcharge=1.3f, /* his */
+    .best_ability=20                           /* his choice (card, 2026-12-20): the same size as the speed abilities */
 };
 enum { A_SPD,A_AGI,A_STR,A_TAK,A_STA,A_THP,A_THA,A_CTH,A_COUNT };
 typedef struct { float mul[A_COUNT],add[A_COUNT]; } Mods;
@@ -192,10 +193,17 @@ static void all_points(Mods *x,float p){for(unsigned k=0;k<A_COUNT;++k)points(x,
 /* Abilities that already stand against the sun's heat: a Water type that has one keeps its stats. */
 static bool sun_proof(const FootballLive *m,unsigned side,unsigned member)
 {
-    static const uint16_t list[]={ABILITY_ID_CHLOROPHYLL,ABILITY_ID_SOLAR_POWER,ABILITY_ID_LEAF_GUARD,ABILITY_ID_FLOWER_GIFT,ABILITY_ID_PROTOSYNTHESIS,
-        ABILITY_ID_HEATPROOF,ABILITY_ID_THICK_FAT,ABILITY_ID_FLASH_FIRE,ABILITY_ID_WELL_BAKED_BODY};
+    static const uint16_t list[]={ABILITY_ID_CHLOROPHYLL,ABILITY_ID_SOLAR_POWER,ABILITY_ID_LEAF_GUARD,ABILITY_ID_FLOWER_GIFT,
+        ABILITY_ID_HEATPROOF,ABILITY_ID_THICK_FAT,ABILITY_ID_WELL_BAKED_BODY};
     for(unsigned i=0;i<sizeof list/sizeof *list;++i)if(has_ability(m,side,member,list[i]))return true;
     return false;
+}
+/* The attribute a Pokemon is best at (the first of them on a tie), for Protosynthesis and Quark Drive. */
+static unsigned best_attribute(const FootballLive *m,unsigned side,unsigned member)
+{
+    FootballAttributes base=m->units[side][member];unsigned best=A_SPD;
+    for(unsigned k=A_AGI;k<A_COUNT;++k)if(*attr(&base,k)>*attr(&base,best))best=k;
+    return best;
 }
 static void weather_mods(const FootballLive *m,unsigned s,unsigned i,Mods *x)
 {
@@ -205,6 +213,7 @@ static void weather_mods(const FootballLive *m,unsigned s,unsigned i,Mods *x)
     case FB_WEATHER_SUN:
         if(is_type(m,s,i,POKEMON_TYPE_WATER) && !is_type(m,s,i,POKEMON_TYPE_FIRE) && !sun_proof(m,s,i))all_points(x,-t->sun_water_points);
         if(ab==ABILITY_ID_CHLOROPHYLL)percent(x,A_SPD,t->speed_ability);
+        if(ab==ABILITY_ID_PROTOSYNTHESIS)percent(x,best_attribute(m,s,i),t->best_ability);
         if(ab==ABILITY_ID_DRY_SKIN){percent(x,A_TAK,-t->heal_ability);percent(x,A_STA,-t->heal_ability);}
         break;
     case FB_WEATHER_RAIN:
@@ -233,6 +242,8 @@ static void weather_mods(const FootballLive *m,unsigned s,unsigned i,Mods *x)
 static void terrain_mods(const FootballLive *m,unsigned s,unsigned i,Mods *x)
 {
     const FootballWeatherTuning *t=&football_weather_tuning;
+    /* Quark Drive answers to the terrain being up, not to the feet being on it */
+    if(m->field.terrain==FB_TERRAIN_ELECTRIC && has_ability(m,s,i,ABILITY_ID_QUARK_DRIVE))percent(x,best_attribute(m,s,i),t->best_ability);
     if(!m->field.terrain || !grounded(m,s,i))return;
     switch(m->field.terrain){
     case FB_TERRAIN_GRASSY:percent(x,A_SPD,is_type(m,s,i,POKEMON_TYPE_GRASS)?t->grassy:-t->grassy);break;
@@ -349,8 +360,8 @@ unsigned football_weather_ability_role(unsigned ability,char *phrase,size_t psiz
         {ABILITY_ID_SLUSH_RUSH,"Faster in Snow","Snow"},{ABILITY_ID_SURGE_SURFER,"Faster on Electric Terrain","Electric"},
         {ABILITY_ID_RAIN_DISH,"Tougher in Rain","Rain"},{ABILITY_ID_DRY_SKIN,"Tougher in Rain, weaker in sun","Rain"},{ABILITY_ID_ICE_BODY,"Tougher in Snow","Snow"},
         {ABILITY_ID_SOLAR_POWER,"Shrugs off the sun","Sun"},{ABILITY_ID_LEAF_GUARD,"Shrugs off the sun","Sun"},{ABILITY_ID_FLOWER_GIFT,"Shrugs off the sun","Sun"},
-        {ABILITY_ID_PROTOSYNTHESIS,"Shrugs off the sun","Sun"},{ABILITY_ID_HEATPROOF,"Shrugs off the sun","Sun"},{ABILITY_ID_THICK_FAT,"Shrugs off the sun","Sun"},
-        {ABILITY_ID_FLASH_FIRE,"Shrugs off the sun","Sun"},{ABILITY_ID_WELL_BAKED_BODY,"Shrugs off the sun","Sun"},
+        {ABILITY_ID_HEATPROOF,"Shrugs off the sun","Sun"},{ABILITY_ID_THICK_FAT,"Shrugs off the sun","Sun"},{ABILITY_ID_WELL_BAKED_BODY,"Shrugs off the sun","Sun"},
+        {ABILITY_ID_PROTOSYNTHESIS,"Best attribute up in Harsh sunlight","Sun"},{ABILITY_ID_QUARK_DRIVE,"Best attribute up on Electric Terrain","Electric"},
         {ABILITY_ID_LEVITATE,"Ignores every terrain","Terrain"},{ABILITY_ID_LIGHTNING_ROD,"Charged by lightning","Rain"},{ABILITY_ID_VOLT_ABSORB,"Charged by lightning","Rain"}
     };
     const char *p="",*t="";unsigned role=FB_ROLE_NONE;char buffer[48];

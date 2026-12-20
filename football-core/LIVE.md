@@ -336,7 +336,7 @@ field in `arrange`, before Film Study's read). A terrain only touches **grounded
 
 | Condition | Effect |
 |---|---|
-| Harsh sunlight | Water types (not part Fire, not with Chlorophyll, Solar Power, Leaf Guard, Flower Gift, Protosynthesis, Heatproof, Thick Fat, Flash Fire or Well-Baked Body: **mine**, "their ability overrides this") lose 5 points on every attribute (**his**). Throws of 20 yards or more get 0.20 yards of extra error per yard thrown, none for a Fire-type QB (**mine**, the 12% he asked for in "10-15%": the deep completion rate falls from 56% to 49%). Chlorophyll +20% spd. Dry Skin -15% tak and sta |
+| Harsh sunlight | Water types (not part Fire, not with Chlorophyll, Solar Power, Leaf Guard, Flower Gift, Heatproof, Thick Fat or Well-Baked Body: **mine**, "their ability overrides this") lose 5 points on every attribute (**his**). Throws of 20 yards or more get 0.20 yards of extra error per yard thrown, none for a Fire-type QB (**mine**, the 12% he asked for in "10-15%": the deep completion rate falls from 56% to 49%). Chlorophyll +20% spd. Dry Skin -15% tak and sta |
 | Rain | Fire types (not part Water) lose 5 points on every attribute. A tackle makes the carrier fumble 30 in 1000 times instead of 8 (**mine**: about 1 a game instead of 0.3), a contested catch is dropped 6 points more often (**mine**, about 2 points of completions), a field goal counts 5 yards longer and its range is 5 yards shorter (**mine**; short kicks keep their odds). Water types are unaffected by these three. Lightning on 7% of the plays (**his**): it strikes the ball carrier in the first one to one and a half seconds, waits for a catch if the ball is in the air, and halves his speed, or 1.3x if he is an Electric type or has Lightning Rod or Volt Absorb. Swift Swim +20% spd, Rain Dish and Dry Skin +15% tak and sta. **No Water speed boost** (his decision) |
 | Sandstorm | Everybody but Ground, Rock and Steel: cth, tak and tha -20% (**mine**). Ground and Rock: +15% on spd, agi, str, tak and sta (**his**). Sand Rush +20% spd |
 | Snow | Ice types +20% tak and sta, everybody else -5% spd (**his**). Slush Rush +20% spd, Ice Body +15% tak and sta |
@@ -346,7 +346,7 @@ field in `arrange`, before Film Study's read). A terrain only touches **grounded
 | Misty terrain | Fairy types +5 points on every attribute (**his**, "flat 5 point"); grounded Dragons -20% on every attribute (**his**) |
 | Psychic terrain | Psychic types +30% cth and tha (**his**). No block of priority moves: football has none |
 
-The ability speed boosts (Swift Swim, Chlorophyll, Sand Rush, Slush Rush, Surge Surfer) are +20% spd for the holder (**mine**). Measured as a whole team holding the ability, in mirrored
+**Protosynthesis** (harsh sunlight) and **Quark Drive** (Electric Terrain) add +20% to the holder's single highest attribute (the first of the eight on a tie): his card answer of 2026-12-20, the size of the speed abilities; Quark Drive needs the terrain up, not the feet on the ground (Iron Jugulis flies), and a Water type with Protosynthesis still loses its 5 points. **Flash Fire** does nothing in the weather (it was on the sun-proof list by my mistake, labelled "shrugs off the sun"). The ability speed boosts (Swift Swim, Chlorophyll, Sand Rush, Slush Rush, Surge Surfer) are +20% spd for the holder (**mine**). Measured as a whole team holding the ability, in mirrored
 games: +10% wins 64% of the games, +20% 75%, +30% 83%, so a single holder's +20% is small and a team full of them is not.
 
 The summary cheat sheet for the screen: `football_weather_actor_trend(m, actor)` is +1, -1 or 0 by the sum of what the conditions change in an actor's attributes (buffed, debuffed, untouched).
@@ -385,7 +385,7 @@ lorenzo (2026-12-19): the draft shows "if a Pokemon (or a future evolution) can 
 `football_draft_abilities` (the abilities a profile lets a species be drafted with: slot 0 first, 1 second, 2 hidden, an ability once), `football_weather_draft_note` (what the ability of a
 slot brings now, and the best a form it evolves into brings in the **same slot**, the way an evolution keeps its slot; the walk goes up to four steps) and `football_weather_draft_summary`
 (the best over the allowed slots, for the list). `football_weather_ability_role` says what an ability does: sets a weather or terrain (`FB_ROLE_SETS`), clears the weather (Cloud Nine, Air Lock:
-`FB_ROLE_CLEARS`) or does something in one (`FB_ROLE_USES`: the speed abilities, Rain Dish, Dry Skin, Ice Body, the sun-proof list, Levitate in a terrain, Lightning Rod and Volt Absorb in
+`FB_ROLE_CLEARS`) or does something in one (`FB_ROLE_USES`: the speed abilities, Protosynthesis and Quark Drive, Rain Dish, Dry Skin, Ice Body, the sun-proof list, Levitate in a terrain, Lightning Rod and Volt Absorb in
 lightning), with the words for the tip and a one-word tag. `football_roster_starter_slot` is the starter of one slot; `football_roster_starter` still takes the first allowed.
 The screen: each draft row says it after the name, **[Rain]** for a Pokemon that sets it, **(Rain)** for one that does something in it, with **later** when it is what a form it evolves into
 brings (the stronger of now and later is the one told); the top panel has the ability that will be drafted at the right of "Best at", with "(2/3)" when there is a choice; the tip bar says

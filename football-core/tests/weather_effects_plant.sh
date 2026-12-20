@@ -97,5 +97,25 @@ plant wind-draws-always         "$W" 'float football_weather_goal_swing(Football
 {'
 plant apply-not-called          "$L" '    football_weather_apply(m);          /* the field'"'"'s changes first, then Film Study'"'"'s on the defense */
 ' ''
+# Protosynthesis, Quark Drive and Flash Fire (his card, 2026-12-20)
+plant protosynthesis-missing    "$W" '        if(ab==ABILITY_ID_PROTOSYNTHESIS)percent(x,best_attribute(m,s,i),t->best_ability);
+' ''
+plant protosynthesis-wrong-size "$W" 'if(ab==ABILITY_ID_PROTOSYNTHESIS)percent(x,best_attribute(m,s,i),t->best_ability);' 'if(ab==ABILITY_ID_PROTOSYNTHESIS)percent(x,best_attribute(m,s,i),t->heal_ability);'
+plant protosynthesis-speed-only "$W" 'if(ab==ABILITY_ID_PROTOSYNTHESIS)percent(x,best_attribute(m,s,i),t->best_ability);' 'if(ab==ABILITY_ID_PROTOSYNTHESIS)percent(x,A_SPD,t->best_ability);'
+plant drive-boosts-in-sun       "$W" 'if(ab==ABILITY_ID_PROTOSYNTHESIS)percent' 'if(ab==ABILITY_ID_PROTOSYNTHESIS || ab==ABILITY_ID_QUARK_DRIVE)percent'
+plant protosynthesis-exempt     "$W" 'ABILITY_ID_FLOWER_GIFT,
+        ABILITY_ID_HEATPROOF' 'ABILITY_ID_FLOWER_GIFT,ABILITY_ID_PROTOSYNTHESIS,
+        ABILITY_ID_HEATPROOF'
+plant flash-fire-exempt         "$W" 'ABILITY_ID_THICK_FAT,ABILITY_ID_WELL_BAKED_BODY};' 'ABILITY_ID_THICK_FAT,ABILITY_ID_FLASH_FIRE,ABILITY_ID_WELL_BAKED_BODY};'
+plant best-is-lowest            "$W" 'if(*attr(&base,k)>*attr(&base,best))best=k;' 'if(*attr(&base,k)<*attr(&base,best))best=k;'
+plant best-is-last-of-a-tie     "$W" 'if(*attr(&base,k)>*attr(&base,best))best=k;' 'if(*attr(&base,k)>=*attr(&base,best))best=k;'
+plant best-skips-throwing       "$W" 'for(unsigned k=A_AGI;k<A_COUNT;++k)if(*attr(&base,k)' 'for(unsigned k=A_AGI;k<A_THP;++k)if(*attr(&base,k)'
+plant quark-drive-missing       "$W" '    if(m->field.terrain==FB_TERRAIN_ELECTRIC && has_ability(m,s,i,ABILITY_ID_QUARK_DRIVE))percent(x,best_attribute(m,s,i),t->best_ability);
+' ''
+plant quark-drive-wrong-size    "$W" 'ABILITY_ID_QUARK_DRIVE))percent(x,best_attribute(m,s,i),t->best_ability);' 'ABILITY_ID_QUARK_DRIVE))percent(x,best_attribute(m,s,i),t->heal_ability);'
+plant quark-drive-any-terrain   "$W" 'if(m->field.terrain==FB_TERRAIN_ELECTRIC && has_ability(m,s,i,ABILITY_ID_QUARK_DRIVE))' 'if(m->field.terrain && has_ability(m,s,i,ABILITY_ID_QUARK_DRIVE))'
+plant quark-drive-grounded-only "$W" '    if(m->field.terrain==FB_TERRAIN_ELECTRIC && has_ability(m,s,i,ABILITY_ID_QUARK_DRIVE))percent(x,best_attribute(m,s,i),t->best_ability);
+    if(!m->field.terrain || !grounded(m,s,i))return;' '    if(!m->field.terrain || !grounded(m,s,i))return;
+    if(m->field.terrain==FB_TERRAIN_ELECTRIC && has_ability(m,s,i,ABILITY_ID_QUARK_DRIVE))percent(x,best_attribute(m,s,i),t->best_ability);'
 echo "$((total - fails)) of $total planted changes were caught"
 [ "$fails" = 0 ]

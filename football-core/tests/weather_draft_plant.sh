@@ -49,7 +49,10 @@ plant tag-terrain         "$W" '"","Electric","Grassy","Misty","Psychic"' '"","G
 plant tag-weather         "$W" '"","Sun","Rain","Sand","Snow","Wind"' '"","Rain","Sun","Sand","Snow","Wind"' $WD
 plant uses-no-levitate    "$W" '{ABILITY_ID_LEVITATE,"Ignores every terrain","Terrain"},' '' $WD
 plant uses-no-rain-dish   "$W" '{ABILITY_ID_RAIN_DISH,"Tougher in Rain","Rain"},' '' $WD
-plant uses-no-flash-fire  "$W" '{ABILITY_ID_FLASH_FIRE,"Shrugs off the sun","Sun"},' '' $WD
+plant uses-no-solar-power "$W" '{ABILITY_ID_SOLAR_POWER,"Shrugs off the sun","Sun"},' '' $WD
+plant uses-no-protosynthesis "$W" '{ABILITY_ID_PROTOSYNTHESIS,"Best attribute up in Harsh sunlight","Sun"},' '' $WD
+plant uses-no-quark-drive "$W" '{ABILITY_ID_QUARK_DRIVE,"Best attribute up on Electric Terrain","Electric"},' '' $WD
+plant uses-flash-fire-back "$W" '{ABILITY_ID_WELL_BAKED_BODY,"Shrugs off the sun","Sun"},' '{ABILITY_ID_WELL_BAKED_BODY,"Shrugs off the sun","Sun"},{ABILITY_ID_FLASH_FIRE,"Shrugs off the sun","Sun"},' $WD
 plant text-not-cut        "$W" 'if(phrase && psize)snprintf(phrase,psize,"%s",p);' 'if(phrase && psize)snprintf(phrase,psize+8,"%s",p);' $WD
 plant text-no-tag         "$W" 'if(tag && tsize)snprintf(tag,tsize,"%s",t);' 'if(tag && tsize)snprintf(tag,tsize,"%s",t[0]?"":t);' $WD
 # Which ability a slot is, and which ones can be drafted

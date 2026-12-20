@@ -49,6 +49,7 @@ typedef struct {
     float grassy,electric_all,electric_type;  /* % of spd (and agi for electric) */
     float misty_points,misty_dragon,psychic;  /* misty: points on every attribute of Fairy types, % off every attribute of Dragons; psychic: % on cth and tha of Psychic types */
     float lightning_per_mille,paralysis,overcharge; /* rain: chance per play, the speed factors of the struck */
+    float best_ability;                       /* % of the highest of the eight attributes for Protosynthesis (harsh sunlight) and Quark Drive (Electric Terrain); his choice 2026-12-20 */
 } FootballWeatherTuning;
 extern FootballWeatherTuning football_weather_tuning; /* the defaults; only tests and tools change it */
 /* `member` of `side` as the conditions in force would make it. Pure: the same field, types, ability and attributes give the same answer. */
