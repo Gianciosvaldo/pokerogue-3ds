@@ -1936,15 +1936,18 @@ static void settle_offer_look(void) {
   G.offer_look = false;
   if (!G.present[1]) return;
   const bool have = G.run.n_enemy > 0;
-  /* an accepted rematch is compared in the form game-core built it in: the battle's start (already run) can have changed it since, and the
-   * queued events play that change on the Nemesis the intro showed */
-  const int built_form = cr_take_built_form();
+  /* an accepted rematch is compared in the look game-core built it in (species, form, gender): the battle's start (already run) can have
+   * changed it since (Schooling, Imposter, Illusion), and the queued events play that change on the Nemesis the intro showed */
+  cr_built_look built;
+  const bool built_look = cr_take_built_look(&built);
   static bv_mon sent;
   if (have) {
     sent = make_mon(&G.run.enemy[0], false);
     const bv_mon* shown = bv_mon_of(BV_ENEMY);
-    const int form = built_form >= 0 ? built_form : sent.form;
-    if (shown->species == sent.species && shown->form == form && shown->gender == sent.gender && shown->shiny == sent.shiny &&
+    const int species = built_look ? built.species : sent.species;
+    const int form = built_look ? built.form : sent.form;
+    const int gender = built_look ? built.gender : sent.gender;
+    if (shown->species == species && shown->form == form && shown->gender == gender && shown->shiny == sent.shiny &&
         shown->variant == sent.variant && shown->fusion_species == sent.fusion_species)
       return;
   }
