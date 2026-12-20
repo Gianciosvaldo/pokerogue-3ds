@@ -31,6 +31,8 @@ const char *football_position_label(FootballPosition position);
 bool football_roster_init(FootballRoster *r);
 /* A valid base-form starter from the same unlock data Classic uses. */
 bool football_roster_starter(const gc_system *profile,unsigned species,gc_starter *out);
+/* The same with the ability in `slot` (0, 1 or 2, the hidden one): false when the profile does not allow that one. */
+bool football_roster_starter_slot(const gc_system *profile,unsigned species,unsigned slot,gc_starter *out);
 bool football_roster_add(FootballRoster *r,gc_run *scratch,const gc_starter *starter,const gc_system *profile,const char **why);
 bool football_roster_refresh(FootballRoster *r,unsigned member);
 /* The boost a member has of one kind (NULL for a bad kind or member), and the attribute of a player it raises. */

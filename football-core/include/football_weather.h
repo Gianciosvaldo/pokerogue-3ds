@@ -10,6 +10,12 @@ bool football_field_ability(unsigned ability,FootballFieldOption *out);
  * with a hash of `seed` (never the match's own random stream). Call after football_live_begin; a mega holder's is set with football_weather_set_ability. */
 void football_weather_prepare(FootballLive *match,const FootballRoster *roster,uint32_t seed);
 void football_weather_set_ability(FootballLive *match,unsigned side,unsigned member,unsigned ability);
+/* The ability a form has in the roster's ability slot (0 the first, 1 the second, 2 the hidden one), as football_weather_prepare reads a member's. */
+unsigned football_weather_slot_ability(unsigned species,unsigned form,unsigned slot);
+/* What an ability brings to the field, for the draft's tags: FB_ROLE_SETS (a summoner: sets a weather or terrain), FB_ROLE_CLEARS (Cloud Nine, Air Lock), FB_ROLE_USES (does
+ * something in a weather or terrain, as the effects below say) or FB_ROLE_NONE; phrase ("Sets Rain", "Faster in Rain") and tag ("Rain") are filled when given. */
+enum { FB_ROLE_NONE,FB_ROLE_USES,FB_ROLE_CLEARS,FB_ROLE_SETS };
+unsigned football_weather_ability_role(unsigned ability,char *phrase,size_t psize,char *tag,size_t tsize);
 /* A member whose form changed (a mega): its types (-1 for none) and ability. */
 void football_weather_set_form(FootballLive *match,unsigned side,unsigned member,int type1,int type2,unsigned ability);
 /* The half of the match (1 or 2; overtime is the second) and the field once it has changed, called whenever a play lines up. */

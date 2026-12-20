@@ -64,9 +64,10 @@ const char *football_boost_name(FootballBoost kind)
     static const char *const names[FB_BOOST_COUNT]={"Speed","Strength","Stamina","Tackling","Throw accuracy","Catching"};
     return (unsigned)kind<FB_BOOST_COUNT?names[kind]:"";
 }
-bool football_roster_starter(const gc_system *profile,unsigned species,gc_starter *out)
+/* The starter the profile would draft `species` as, with the ability in slot `slot` (0 the first, 1 the second, 2 the hidden one); false when the profile does not allow it. */
+bool football_roster_starter_slot(const gc_system *profile,unsigned species,unsigned slot,gc_starter *out)
 {
-    if(!profile || !out || species>GC_MAX_SPECIES_ID || !profile->dex[species].caught_attr)return false;
+    if(!profile || !out || slot>2 || species>GC_MAX_SPECIES_ID || !profile->dex[species].caught_attr)return false;
     const pr_species *sp=NULL;for(unsigned i=0;i<PR_SPECIES_COUNT;++i)if(pr_species_table[i].id==species)sp=&pr_species_table[i];
     if(!sp || sp->prevolution>0 || gc_starter_cost(species)<0)return false;
     gc_starter starter={.species=(uint16_t)species,.tera_type=-1};
@@ -76,9 +77,14 @@ bool football_roster_starter(const gc_system *profile,unsigned species,gc_starte
     bool nature=false;for(unsigned n=0;n<25;++n)if(profile->dex[species].nature_attr&(1u<<(n+1))){starter.nature=(uint8_t)n;nature=true;break;}
     if(!nature)return false;
     memcpy(starter.ivs,profile->dex[species].ivs,sizeof starter.ivs);
-    for(unsigned ability=0;ability<3;++ability){starter.ability_index=(uint8_t)ability;
-        if(gc_starter_is_available(profile,&starter,NULL,NULL)){*out=starter;return true;}
-    }
+    starter.ability_index=(uint8_t)slot;
+    if(gc_starter_is_available(profile,&starter,NULL,NULL)){*out=starter;return true;}
+    return false;
+}
+/* The first ability the profile allows. */
+bool football_roster_starter(const gc_system *profile,unsigned species,gc_starter *out)
+{
+    for(unsigned slot=0;slot<3;++slot)if(football_roster_starter_slot(profile,species,slot,out))return true;
     return false;
 }
 bool football_roster_add(FootballRoster *r,gc_run *scratch,const gc_starter *s,const gc_system *profile,const char **why)
