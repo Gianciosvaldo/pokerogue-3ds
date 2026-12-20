@@ -2332,7 +2332,7 @@ static void test_classic_plain(void) {
   CHECK(times_drawn(GC_ME_PILLAR_MEN, 400) == 0 && times_drawn_four(GC_ME_DARBY, 400) == 0 && times_drawn_four(GC_ME_JOBIN, 400) == 0 && times_drawn(GC_ME_TONIO, 400) == 0,
         "a plain Classic run is never dealt the Pillar Men, D'Arby, Jobin or Tonio");
   R->money = plain_money;
-  const gc_custom_encounter e = {.wave = 5, .biome = 14 /* Desert: Gyro's */, .kind = GC_ENC_TRAINER, .flags = GC_ENF_RANDOM_TRAINER, .level = 20, .species = 1};
+  const gc_custom_encounter e = {.wave = 5, .biome = 14 /* Desert: Iggy's */, .kind = GC_ENC_TRAINER, .flags = GC_ENF_RANDOM_TRAINER, .level = 20, .species = 1};
   for (int i = 0; i < 400; i++) CHECK(!h->trainer(NULL, R, &e, &t), "an eligible trainer wave never becomes a JoJo trainer (%d)", i);
   CHECK(cr_stats_get()->jojo_waves == 0, "the roll was not even asked");
   cr_view_get(&v);

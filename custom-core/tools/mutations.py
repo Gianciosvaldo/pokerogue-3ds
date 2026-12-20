@@ -1157,7 +1157,7 @@ mut(JT, '19 /* Graveyard */, CC_JOJO_PASSIVE_THE_WORLD, 6', '19 /* Graveyard */,
 mut(JT, '"I shall become the ultimate lifeform!", -1,', '"I shall become the ultimate lifeform!", 25,', "Kars in a biome pool")
 mut(JT, '"I shall become the ultimate lifeform!", -1, CC_JOJO_PASSIVE_PERFECT_BEING, 6', '"I shall become the ultimate lifeform!", -1, -1, 6', "Kars loses Perfect Being")
 mut(JT, '"I shall become the ultimate lifeform!", -1, CC_JOJO_PASSIVE_PERFECT_BEING, 6', '"I shall become the ultimate lifeform!", -1, CC_JOJO_PASSIVE_THE_WORLD, 6', "Kars gets The World")
-mut(JT, '"Nyo-ho!", 14 /* Desert */, -1, 6,', '"Nyo-ho!", 14 /* Desert */, -1, 5,', "Gyro loses a member")
+mut(JT, '"Nyo-ho!", 9 /* Lake */, -1, 6,', '"Nyo-ho!", 9 /* Lake */, -1, 5,', "Gyro loses a member")
 mut(JT, '"What did you just say about my hair?!", 1 /* Plains */, -1, 5,', '"What did you just say about my hair?!", 0 /* Town */, -1, 5,', "Josuke back in Town (no trainers there)")
 mut(JT, '"I, Giorno Giovanna, have a dream!", 2 /* Grass */, -1, 5,', '"I, Giorno Giovanna, have a dream!", 2 /* Grass */, -1, 4,', "Giorno loses a member")
 mut(JT, '"My spirit is unbending! Witness the ultimate Zeppeli technique!", 20 /* Dojo */, -1, 4,', '"My spirit is unbending! Witness the ultimate Zeppeli technique!", 20 /* Dojo */, -1, 5,', "Caesar gains a member that does not exist")
@@ -1206,7 +1206,7 @@ mut(JT, "}}, 0, 2, 105}", "}}, 0, 1, 105}", "Inteleon has one shield")
 mut(JT, "{2658, 0, 0, 1, 0,", "{658, 0, 0, 1, 0,", "Lisa Lisa's Greninja is the plain one")
 mut(JT, "{483, 552, 405, 234}", "{483, 552, 405, 0}", "Volcarona loses Morning Sun")
 mut(JT, "{144, 0, 0, 1, 1,", "{144, 0, 0, 1, 0,", "Articuno is shiny tier 1")
-mut(JT, "hurt you.\", 20 /* Dojo */", "hurt you.\", 21 /* Dojo */", "Lisa Lisa moves out of the Dojo")
+mut(JT, "hurt you.\", 13 /* Cave */", "hurt you.\", 14 /* Cave */", "Lisa Lisa moves out of the Cave")
 
 # the eighth batch and lorenzo's roster changes (2026-12-06), and the second word of the dealt mask
 mut(JT, "Do not underestimate me.\", 1 /* Plains */", "Do not underestimate me.\", 2 /* Plains */", "Tamaki Damo moves out of the Plains")
@@ -1227,7 +1227,7 @@ mut(J, "if (popcount64(s->used) + popcount64(s->used_hi) != s->fights)", "if (po
 mut(JH, "    if (i < 64) s->used |= 1ull << i;\n    else s->used_hi |= 1ull << (i - 64);", "    if (i < 64) s->used |= 1ull << i;", "a character past 63 is never marked dealt")
 
 # the ninth batch (lorenzo 2026-12-08)
-mut(JT, "his balls...\", 28 /* Fairy Cave */", "his balls...\", 29 /* Fairy Cave */", "Yasuho moves out of the Fairy Cave")
+mut(JT, "his balls...\", 1 /* Plains */", "his balls...\", 2 /* Plains */", "Yasuho moves out of the Plains")
 mut(JT, "{479, 0, 0, 1, 0, {85, 247, 261, 521}", "{479, 0, 0, 0, 0, {85, 247, 261, 521}", "Yasuho's Rotom is not shiny")
 mut(JT, "{858, 1, 0, 0, 0,", "{858, 0, 0, 0, 0,", "Hatterene is not G-Max")
 mut(JT, "{741, 1, 0, 0, 0,", "{741, 0, 0, 0, 0,", "Oricorio is Baile, not Pom-Pom")

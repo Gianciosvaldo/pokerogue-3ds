@@ -17,35 +17,35 @@ static const int SEQ[8][12] = {
     {40, 3, 40, 8, 40, 8, 3, 40, 27, 40, 0, 40},      /* Howler's Island, between Tall Grass and Jungle (nobody until Cioccolata & Secco and Oingo & Boingo), Town (nobody) and the Beach */
 };
 static const struct { uint64_t seed; int seq; int want[12]; uint64_t state; } GOLDEN[] = {
-    {0x0ULL, 0, {22, -1, 1, 3, -1, -1, -1, 53, -1, -1, -1, -1}, 0X2DC6E5E736F71B91ULL},
+    {0x0ULL, 0, {27, -1, 22, 13, -1, -1, -1, 53, -1, -1, -1, -1}, 0X2DC6E5E736F71B91ULL},
     {0x0ULL, 1, {38, -1, 6, 55, -1, -1, -1, -1, -1, -1, -1, -1}, 0X9DD39E61BD58BED4ULL},
-    {0x0ULL, 2, {22, -1, 1, 27, -1, -1, -1, 28, -1, -1, -1, -1}, 0XB4E8FF0139CD2B3DULL},
+    {0x0ULL, 2, {27, -1, 22, 28, -1, -1, -1, -1, -1, -1, -1, -1}, 0X9DD39E61BD58BED4ULL},
     {0x0ULL, 3, {-1, 65, -1, -1, -1, 44, 39, -1, -1, -1, -1, -1}, 0X9DD39E61BD58BED4ULL},
-    {0x0ULL, 4, {74, -1, 30, 33, -1, -1, -1, 28, -1, -1, -1, -1}, 0X2DC6E5E736F71B91ULL},
+    {0x0ULL, 4, {74, -1, 30, 33, -1, -1, -1, 27, -1, -1, -1, -1}, 0X2DC6E5E736F71B91ULL},
     {0x0ULL, 5, {71, -1, 34, 24, -1, -1, -1, -1, -1, 41, -1, -1}, 0XF157F27438622367ULL},
     {0x0ULL, 6, {56, -1, 5, 43, -1, -1, -1, 41, -1, -1, -1, -1}, 0X2DC6E5E736F71B91ULL},
     {0x0ULL, 7, {60, -1, 47, 24, -1, -1, -1, -1, -1, -1, -1, -1}, 0X787A0B8E3B383313ULL},
-    {0x1ULL, 0, {-1, -1, -1, 3, 9, -1, 27, -1, -1, -1, -1, -1}, 0X8F8F6C2DB7AC9F7BULL},
+    {0x1ULL, 0, {-1, -1, -1, 13, 59, -1, 22, -1, -1, -1, -1, -1}, 0X8F8F6C2DB7AC9F7BULL},
     {0x1ULL, 1, {-1, -1, -1, 38, 6, -1, 55, -1, -1, -1, -1, -1}, 0X787A0B8E3B383312ULL},
-    {0x1ULL, 2, {-1, -1, -1, 27, 1, -1, 22, -1, -1, -1, -1, -1}, 0X8F8F6C2DB7AC9F7BULL},
+    {0x1ULL, 2, {-1, -1, -1, 27, 22, -1, 28, -1, -1, -1, -1, -1}, 0X787A0B8E3B383312ULL},
     {0x1ULL, 3, {-1, -1, -1, -1, -1, -1, 39, -1, -1, 44, -1, -1}, 0X9DD39E61BD58BED3ULL},
     {0x1ULL, 4, {-1, -1, -1, 33, 23, -1, 21, -1, -1, -1, -1, -1}, 0X8F8F6C2DB7AC9F7BULL},
     {0x1ULL, 5, {-1, -1, -1, 24, 10, -1, 26, -1, -1, -1, -1, -1}, 0X8F8F6C2DB7AC9F7BULL},
-    {0x1ULL, 6, {-1, -1, -1, 43, 44, -1, 46, -1, -1, -1, -1, -1}, 0X8F8F6C2DB7AC9F7BULL},
+    {0x1ULL, 6, {-1, -1, -1, 43, 44, -1, 46, -1, -1, -1, -1, -1}, 0XF157F27438622366ULL},
     {0x1ULL, 7, {-1, -1, -1, 24, 47, -1, 48, -1, -1, -1, -1, -1}, 0XF157F27438622366ULL},
-    {0x12d687ULL, 0, {-1, 53, 22, -1, 31, -1, -1, -1, -1, 32, 17, 20}, 0X6A35D95A359A4640ULL},
+    {0x12d687ULL, 0, {-1, 53, 22, -1, 31, -1, -1, -1, -1, 16, 17, 20}, 0X6A35D95A359A4640ULL},
     {0x12d687ULL, 1, {-1, 6, 55, -1, 38, -1, -1, -1, -1, -1, -1, -1}, 0X3C0B181B3CB16D6EULL},
-    {0x12d687ULL, 2, {-1, 28, 1, -1, 22, -1, -1, -1, -1, 27, -1, -1}, 0XF157F274387055ECULL},
+    {0x12d687ULL, 2, {-1, 22, 28, -1, 27, -1, -1, -1, -1, -1, -1, -1}, 0X3C0B181B3CB16D6EULL},
     {0x12d687ULL, 3, {-1, -1, 39, -1, -1, 65, -1, -1, -1, -1, -1, -1}, 0XFF9C24A83E1C7544ULL},
-    {0x12d687ULL, 4, {-1, 29, 61, -1, 23, -1, -1, -1, -1, 22, 27, 28}, 0X6A35D95A359A4640ULL},
+    {0x12d687ULL, 4, {-1, 29, 30, -1, 23, -1, -1, -1, -1, 28, 27, 22}, 0X6A35D95A359A4640ULL},
     {0x12d687ULL, 5, {-1, 34, 71, -1, 26, -1, -1, -1, -1, -1, -1, 75}, 0XF157F274387055ECULL},
-    {0x12d687ULL, 6, {-1, 37, 5, -1, 44, -1, -1, -1, -1, 72, 56, 62}, 0X6A35D95A359A4640ULL},
+    {0x12d687ULL, 6, {-1, 37, 5, -1, 44, -1, -1, -1, -1, 72, 56, 46}, 0X6A35D95A359A4640ULL},
     {0x12d687ULL, 7, {-1, 70, 60, -1, 47, -1, -1, -1, -1, -1, -1, -1}, 0X16B18547BA90E1ADULL},
-    {0xdeadbeefcafef00dULL, 0, {28, 53, -1, -1, -1, 35, -1, -1, -1, 32, 57, -1}, 0X169209F1FCA3E7B1ULL},
+    {0xdeadbeefcafef00dULL, 0, {28, 53, -1, -1, -1, 35, -1, -1, -1, 16, 14, -1}, 0X169209F1FCA3E7B1ULL},
     {0xdeadbeefcafef00dULL, 1, {55, 38, -1, -1, -1, 6, -1, -1, -1, -1, -1, -1}, 0X24D63C2602500709ULL},
-    {0xdeadbeefcafef00dULL, 2, {28, 27, -1, -1, -1, 1, -1, -1, -1, 22, -1, -1}, 0X3BEB9CC57EC47372ULL},
+    {0xdeadbeefcafef00dULL, 2, {28, 27, -1, -1, -1, 22, -1, -1, -1, -1, -1, -1}, 0X24D63C2602500709ULL},
     {0xdeadbeefcafef00dULL, 3, {-1, 65, 39, -1, -1, -1, -1, -1, -1, -1, -1, -1}, 0X4A2FCEF9847092CAULL},
-    {0xdeadbeefcafef00dULL, 4, {77, 29, -1, -1, -1, 24, -1, -1, -1, 22, 28, -1}, 0X169209F1FCA3E7B1ULL},
+    {0xdeadbeefcafef00dULL, 4, {77, 29, -1, -1, -1, 24, -1, -1, -1, 28, 22, -1}, 0X169209F1FCA3E7B1ULL},
     {0xdeadbeefcafef00dULL, 5, {71, 34, -1, -1, -1, -1, 35, -1, -1, -1, -1, -1}, 0XFF7CA952802F7B48ULL},
     {0xdeadbeefcafef00dULL, 6, {56, 75, -1, -1, -1, 45, -1, -1, -1, 72, 40, -1}, 0X169209F1FCA3E7B1ULL},
     {0xdeadbeefcafef00dULL, 7, {60, 70, -1, -1, -1, 24, -1, -1, -1, 47, -1, -1}, 0X3BEB9CC57EC47372ULL},
@@ -64,14 +64,14 @@ static const struct { uint64_t seed; int want[12]; uint64_t state; } GOLDEN_SMAL
 #define POOL_N 32
 static const int POOL[POOL_N] = {14, 4, 9, 29, 7, 5, 10, 19, 1, 30, 24, 20, 13, 41, 18, 23, 26, 2, 21, 8, 15, 31, 22, 17, 6, 11, 12, 28, 16, 40, 3, 27};   /* the biomes some character is in */
 #define N_CHARS 78
-static const int BIOME_OF[N_CHARS] = {-1, 14, 4, 9, 29, 6, 5, 10, 19, 1, 30, -1, -1, 24, 20, 13, 41,
-                                      20, 29, 18, 24, 23, 14, 21, 8, 19, 30, 14, 14, 23, 26, 1, 41, 2,
+static const int BIOME_OF[N_CHARS] = {-1, 9, 4, 9, 29, 6, 5, 10, 19, 1, 30, -1, -1, 9, 20, 13, 41,
+                                      20, 29, 18, 24, 23, 14, 21, 8, 13, 30, 14, 14, 23, 26, 1, 1, 2,
                                       15, 30, 8, 22, 5, 25,
                                       17, 22, 7, 11, 12, 28, 16,
                                       40, 3, 27, -1, 9, 19, 4, 2,
-                                      5, 17, 20, 29,
-                                      1, 40, 26, 16, 21, 10, 12, 7, 27,
-                                      28, 6, 3, 31, 6, 13, 18,
+                                      5, 17, 13, 29,
+                                      1, 40, 26, 26, 21, 10, 12, 7, 27,
+                                      1, 6, 3, 31, 6, 13, 18,
                                       22, 11, 18};   /* ... DIO Over Heaven: never dealt in a biome (wave 195); Blackmore: the Lake; Tarkus & Bruford: the Graveyard; Akira: the Metropolis; Zeppeli: the Grass; Ringo: the Forest; Johngalli A.: the Power Plant; Lisa Lisa: the Dojo; Pet Shop: the Temple; the eighth batch (lorenzo 2026-12-06): Tamaki Damo the Plains (lorenzo 2026-12-08; was the Seabed) and Kenzou the Seabed, Dragona the Island, Joshu the Construction Site, Norisuke the Meadow, Mariah the Factory, Steven & Lucy the Badlands, Sports Maxx the Swamp, Old Joseph the Jungle; the ninth (lorenzo 2026-12-08): Yasuho the Fairy Cave, Mario Zucchero the Sea, Poco Loco the Tall Grass, Hot Pants the Snowy Forest, Fugo the Sea, Santana the Cave, Westwood the Volcano; the tenth (lorenzo 2026-12-19): Straizo the Ruins, Kei Nijimura the Mountain, Paco Laburantes the Volcano */
 
 static int same(const cc_jojo_state *a, const cc_jojo_state *b) { return a->rng_state == b->rng_state && a->used == b->used && a->used_hi == b->used_hi && a->fights == b->fights; }
@@ -199,7 +199,7 @@ static void test_table(void)
     {   /* the ninth batch (lorenzo 2026-12-08, Hot Pants, Fugo, Santana and Westwood the same day): single battles, no natures, shields or passives; his shiny tier kept (Rotom 1); the G-Max
          * Hatterene and the Pom-Pom Oricorio as forms (no Max Mushroom: the form is set directly); Trish's Meloetta is now shiny tier 1 */
         static const struct { const char *id; int index, biome, n, sp[5], form[5], slot[5], shiny[5], n_items[5]; } W[10] = {
-            {"yasuho", 68, 28, 5, {36, 479, 407, 858, 786}, {0, 0, 0, 1, 0}, {1, 0, 0, 0, 0}, {0, 1, 0, 0, 0}, {2, 2, 1, 1, 1}},
+            {"yasuho", 68, 1, 5, {36, 479, 407, 858, 786}, {0, 0, 0, 1, 0}, {1, 0, 0, 0, 0}, {0, 1, 0, 0, 0}, {2, 2, 1, 1, 1}},
             {"mariozucchero", 69, 6, 4, {211, 426, 589, 352}, {0, 0, 0, 0}, {2, 1, 2, 2}, {0, 0, 0, 0}, {1, 2, 2, 1}},
             {"pocoloco", 70, 3, 4, {272, 556, 911, 741}, {0, 0, 0, 1}, {0, 2, 2, 0}, {0, 0, 0, 0}, {4, 4, 4, 5}},
             {"hotpants", 71, 31, 4, {683, 78, 282, 869}, {0, 0, 1, 9}, {2, 1, 0, 0}, {0, 0, 0, 0}, {2, 2, 3, 1}},
@@ -241,7 +241,7 @@ static void test_table(void)
             {"tamakidamo", 59, 1, 0, 3, {563, 73, 2089}, {0, 0, 0}, {0, 1, 0}, {1, 1, 0}, {2, 0, 0}},   /* Malamar removed (lorenzo 2026-12-13) */
             {"dragona", 60, 40, 0, 5, {870, 428, 419, 741, 254}, {0, 1, 0, 3, 1}, {2, 0, 2, 0, 0}, {0, 0, 0, 0, 0}, {0, 0, 0, 0, 0}},
             {"joshu", 61, 26, 0, 4, {601, 34, 860, 809}, {0, 0, 0, 1}, {2, 2, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
-            {"norisuke", 62, 16, 0, 4, {763, 869, 842, 718}, {0, 0, 1, 2}, {1, 2, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+            {"norisuke", 62, 26, 0, 4, {763, 869, 842, 718}, {0, 0, 1, 2}, {1, 2, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
             {"mariah", 63, 21, 0, 4, {476, 462, 510, 758}, {0, 0, 0, 0}, {1, 1, 2, 0}, {0, 0, 1, 1}, {0, 0, 0, 0}},
             {"kenzou", 64, 10, 0, 4, {106, 302, 780, 384}, {0, 0, 1, 0}, {2, 2, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
             {"stevenlucy", 65, 12, 1, 4, {385, 115, 407, 379}, {0, 1, 0, 0}, {0, 0, 0, 0}, {1, 1, 0, 0}, {0, 0, 0, 0}},
@@ -282,7 +282,7 @@ static void test_table(void)
         static const struct { const char *id; int index, biome, n, sp[5], form[5], slot[5], shiny[5], variant[5], shields[5], passive[5]; } W[4] = {
             {"ringo", 55, 5, 5, {4080, 949, 692, 806, 251}, {0, 0, 0, 0, 0}, {0, 0, 0, 0, 0}, {0, 1, 1, 0, 1}, {0}, {0, 0, 0, 0, 1}, {0, 0, 0, 0, 227}},
             {"johngalli", 56, 17, 4, {707, 169, 230, 818}, {0, 0, 0, 1}, {0, 2, 1, 0}, {0}, {0}, {0, 0, 0, 2}, {0, 0, 0, 105}},
-            {"lisalisa", 57, 20, 5, {573, 620, 637, 350, 2658}, {0}, {2, 1, 0, 0, 0}, {0, 0, 0, 0, 1}, {0}, {0, 0, 0, 0, 2}, {0}},
+            {"lisalisa", 57, 13, 5, {573, 620, 637, 350, 2658}, {0}, {2, 1, 0, 0, 0}, {0, 0, 0, 0, 1}, {0}, {0, 0, 0, 0, 2}, {0}},
             {"petshop", 58, 29, 3, {398, 823, 144}, {1, 1, 0}, {0}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 117}},
         };
         unsigned own = 0;
@@ -462,7 +462,7 @@ static void test_rules(void)
         total += dealt;
         if (dealt > 2) runs_over_two++;
     }
-    /* with 60 eligible waves over the 20 pool biomes a run deals about 15 characters (an independent Python copy of this loop on tools/golden_jojo.py's roll: 15.18 with the 23 pool biomes of the third batch, 16.02 (64094 in all) with the 29 of the fifth, 16.16 (64654 in all, stride 7) with Howler's Island, 16.20 (64786) with Cioccolata & Secco's Tall Grass, 16.22 (64873) with Oingo & Boingo's Jungle, 17.16 (68658) with the eighth batch (lorenzo 2026-12-06: nine more in pool biomes, the band moved up by one, same width), 17.62 (70492) with the ninth, Fugo's Sea included, 17.70 (70805) with Santana's Cave, 17.78 (71109) with Westwood's Volcano, 17.86 (71447) with the tenth batch's Ruins, Mountain and Volcano); the old cap of 2 is gone */
+    /* with 60 eligible waves over the 20 pool biomes a run deals about 15 characters (an independent Python copy of this loop on tools/golden_jojo.py's roll: 15.18 with the 23 pool biomes of the third batch, 16.02 (64094 in all) with the 29 of the fifth, 16.16 (64654 in all, stride 7) with Howler's Island, 16.20 (64786) with Cioccolata & Secco's Tall Grass, 16.22 (64873) with Oingo & Boingo's Jungle, 17.16 (68658) with the eighth batch (lorenzo 2026-12-06: nine more in pool biomes, the band moved up by one, same width), 17.62 (70492) with the ninth, Fugo's Sea included, 17.70 (70805) with Santana's Cave, 17.78 (71109) with Westwood's Volcano, 17.86 (71447) with the tenth batch's Ruins, Mountain and Volcano, 17.55 (70188) with the seven biome moves of 2026-12-20, same pool of 32 biomes); the old cap of 2 is gone */
     CHECK(runs_over_two > 3950);
     CHECK(total > 4000ul * 16 && total < 4000ul * 18);
 
@@ -491,9 +491,9 @@ static void test_rules(void)
     for (unsigned seed = 0; seed < 200; seed++) {
         cc_jojo_state t = s;
         t.rng_state = seed;
-        if (cc_jojo_roll(&t, 14) == 1) more++;           /* Gyro is index 1 */
+        if (cc_jojo_roll(&t, 14) == 22) more++;          /* Iggy is index 22 */
     }
-    CHECK(more > 5 && more < 26);                        /* 30% of 200 seeds, a quarter of them Gyro (one of the four Desert characters): about 15; the independent copy: 17 */
+    CHECK(more > 7 && more < 33);                        /* 30% of 200 seeds, a third of them Iggy (one of the three Desert characters since Gyro moved to the Lake): about 20, about 3 standard deviations either side; the independent copy: 25 */
 }
 
 static void test_validate(void)
