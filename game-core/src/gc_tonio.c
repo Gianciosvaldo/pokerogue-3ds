@@ -11,7 +11,6 @@
  *   - "survives" = is not fainted when the wave's battle ends, after the fight's own healing and revives (a Pokemon revived mid-wave counts);
  *   - the wave ends at its BattleEndPhase (the boosts come before the reward screen); a wave without a battle ends when the next one starts;
  *   - one meal per Pokemon (a second plate for the same one is not offered);
- *   - a Pokemon that is challenge-illegal counts as fainted (gc_mon_allowed, as the other encounters' party screens do);
  *   - the plates are ordered one after the other (the same two options come back after each meal), and the encounter ends when nobody can eat or pay. */
 #include "internal.h"
 #include <math.h>
@@ -31,7 +30,7 @@ bool gc_tonio_pick_ok(const gc_run *run, int option, int idx)
 {
     if (option != 0 || idx < 0 || idx >= run->n_party) return false;
     const gc_mon *m = &run->party[idx];
-    return gc_mon_allowed(run, m) && !gc_tonio_fed(run, m->b.id) && run->money >= gc_tonio_price(run);
+    return !gc_mon_fainted(m) && !gc_tonio_fed(run, m->b.id) && run->money >= gc_tonio_price(run);
 }
 
 static bool anyone_can_eat(const gc_run *run)
