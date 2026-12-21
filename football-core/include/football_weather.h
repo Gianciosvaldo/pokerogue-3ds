@@ -59,6 +59,9 @@ typedef struct {
 extern FootballWeatherTuning football_weather_tuning; /* the defaults; only tests and tools change it */
 /* `member` of `side` as the conditions in force would make it. Pure: the same field, types, ability and attributes give the same answer. */
 void football_weather_attributes(const FootballLive *match,unsigned side,unsigned member,FootballAttributes *out);
+/* The attributes a Pokemon of these types, ability and passive (0 for none) would have under a weather and a terrain, from its attributes without them: what the draft shows of a
+ * species before it is picked. The same code as football_weather_attributes (a member of a match is one such Pokemon). */
+void football_weather_preview(const FootballAttributes *base,int type1,int type2,unsigned ability,unsigned passive,unsigned weather,unsigned terrain,FootballAttributes *out);
 /* Whether the conditions help (+1), hurt (-1) or leave (0) an actor of the lineup, by the sum of what they change in its attributes. */
 int football_weather_actor_trend(const FootballLive *match,unsigned actor);
 /* Formation: this snap's 22 actors get the changed attributes (before Film Study's). */

@@ -17,4 +17,18 @@ typedef struct { uint8_t now,later,now_passive,later_passive;uint16_t now_abilit
 void football_weather_draft_note(unsigned species,unsigned slot,bool passive,FootballWeatherNote *out);
 /* The best of football_weather_draft_note over the abilities the profile allows (and its passive when the profile has it on): for the list's tag. */
 void football_weather_draft_summary(const gc_system *profile,unsigned species,FootballWeatherNote *out);
+/* What the conditions do to a Pokemon's attributes (lorenzo 2026-12-21: "the typing-boosted stats aren't shown"): for each weather and terrain that changes at least one of them, the change
+ * in each attribute (in the order spd, agi, str, tak, sta, thp, tha, cth) from its own, for a Pokemon of these types with this ability and passive (0 for none). `kind` is 1 for a weather
+ * (`value` a FootballWeather), 2 for a terrain (a FootballTerrain). Worked out by football_weather_preview, the code the match uses, so the draft says what the match does. Returns how
+ * many conditions change something (at most FB_DRAFT_EFFECT_MAX, in the order sun, rain, sand, snow, winds, then the terrains). */
+enum { FB_DRAFT_EFFECT_MAX=FB_WEATHER_COUNT-1+FB_TERRAIN_COUNT-1 };
+typedef struct { uint8_t kind,value;int8_t delta[8]; } FootballDraftEffect;
+unsigned football_weather_draft_effects(const FootballAttributes *base,int type1,int type2,unsigned ability,unsigned passive,FootballDraftEffect out[FB_DRAFT_EFFECT_MAX]);
+/* The name of the condition an effect is of ("Rain", "Electric Terrain"). */
+const char *football_weather_draft_effect_name(const FootballDraftEffect *effect);
+/* An effect told in short pieces for a line of the screen, each with the sign it is drawn in (+1 a gain, -1 a loss): "SPD +5", and when several attributes move the same way "All -5"
+ * (all eight), "Physical +4 to +9" (speed, agility, strength, tackling and stamina, all changed the same way; the range is from the smallest change to the biggest) before whatever else
+ * changed ("THA +18"). Returns how many pieces (at most 8). */
+typedef struct { char text[24];int8_t sign; } FootballDraftDelta;
+unsigned football_weather_draft_deltas(const FootballDraftEffect *effect,FootballDraftDelta out[8]);
 #endif

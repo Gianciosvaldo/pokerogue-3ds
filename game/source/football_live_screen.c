@@ -1,13 +1,13 @@
 #include "football_screen.h"
 #include "bgm.h"
 #include "football_career.h"
+#include "football_draft.h"
 #include "football_live_art.h"
 #include "football_menu.h"
 #include "football_sound.h"
 #include "football_crowd.h"
 #include "football_shop_render.h"
 #include "football_weather.h"
-#include "football_weather_draft.h"
 #include "gm_item_ui.h"
 #include "i18n.h"
 #include "mui.h"
@@ -36,8 +36,7 @@ static struct {
     const rr_frame *evo_icons[FB_SHOP_EVO_MAX]; /* the item icon of each evolution offer, NULL when the pack lacks it */
     FootballPlayer evo_player;unsigned evo_key;bool evo_after; /* the evolved player the highlighted evolution offer would make */
     gc_run *scratch;
-    uint16_t catalog[PR_SPECIES_COUNT];unsigned catalog_count,cursor,member,play_page,preview,preview_after,ms;
-    unsigned draft_for;uint8_t draft_slot_pick; /* the draft: the ability slot the player has cycled to, and for which species (0 none: the first ability the profile allows) */
+    unsigned cursor,member,play_page,preview,preview_after,ms;
     unsigned field_note,field_ms;char field_text[96];unsigned flash_ms;bool zapped; /* the lightning's flash (flash_ms left) and whether this play's strike has been shown */ /* the summon message being told before the snap (field_ms left to show; 0 none) and its text */
     unsigned achv_ms;int achv_id; /* the football achievement being told in the header (achv_id -1 none), for achv_ms more milliseconds */
     int asset_offense;bool editing,save_bad,save_failed,leaving,ignore_keys;
@@ -152,7 +151,7 @@ static void crowd_frame(float dt,bool paused)
 }
 static void leave(ui_screen *s)
 {
-    (void)s;crowd_stop_now();C3D_FrameSync();football_render_free(&L.renderer);free(L.scratch);L.scratch=NULL;ui_set_game_speed(L.old_speed);
+    (void)s;crowd_stop_now();C3D_FrameSync();football_render_free(&L.renderer);free(L.scratch);L.scratch=NULL;football_draft_close();ui_set_game_speed(L.old_speed);
 }
 static void exit_game(void){L.leaving=true;if(L.args.on_exit)L.args.on_exit(L.args.arg);}
 /* Removes the live playoff's checkpoint files; false when one could not be removed. */
@@ -219,69 +218,8 @@ static void pause_menu(void)
     sound(FB_SND_UI_PAUSE);
     ui_push_options(options,5,true,pause_done,NULL);
 }
-static FootballWeatherNote draft_notes[PR_SPECIES_COUNT];static uint8_t draft_noted[PR_SPECIES_COUNT]; /* the list's notes on the species, see draft_note */
-static void catalog(void)
-{
-    memset(draft_noted,0,sizeof draft_noted);
-    for(int i=0;i<gc_starter_cost_count && L.catalog_count<PR_SPECIES_COUNT;++i){
-        unsigned id=gc_starter_costs[i].id;const pr_species *sp=NULL;for(unsigned j=0;j<PR_SPECIES_COUNT;++j)if(pr_species_table[j].id==id)sp=&pr_species_table[j];
-        gc_starter starter;
-        if(!sp || sp->prevolution>0 || !football_roster_starter(L.args.profile,id,&starter))continue;
-        unsigned n=L.catalog_count++;L.catalog[n]=(uint16_t)id;
-        while(n>0 && gc_starter_value(L.args.profile,L.catalog[n])<gc_starter_value(L.args.profile,L.catalog[n-1])){uint16_t t=L.catalog[n];L.catalog[n]=L.catalog[n-1];L.catalog[n-1]=t;--n;}
-    }
-}
-/* The player a catalog species would make, from its base form: the stats and the position it is best at, shown while it is picked. */
-static bool draft_player(unsigned species,FootballPlayer *out)
-{
-    for(unsigned j=0;j<PR_FORM_COUNT;++j)if(pr_forms[j].species==species && pr_forms[j].form_index==0)return football_stats_generate(out,0,&pr_forms[j],&L.career.roster.maxima);
-    return false;
-}
 /* The slot the next pick fills. */
 static unsigned draft_slot(void){return L.career.roster.count<22?L.career.roster.count:21;}
-/* The abilities the highlighted species can be drafted with and which one is picked: the one the player has cycled to, else the first. */
-static unsigned draft_abilities(unsigned species,uint8_t slots[3],uint16_t abilities[3],unsigned *pick)
-{
-    const unsigned n=football_draft_abilities(L.args.profile,species,slots,abilities);
-    unsigned at=0;
-    if(L.draft_for==species)for(unsigned i=0;i<n;++i)if(slots[i]==L.draft_slot_pick)at=i;
-    if(pick)*pick=at;
-    return n;
-}
-/* The starter the draft makes of a species: with the ability picked for it. */
-static bool draft_starter(unsigned species,gc_starter *out)
-{
-    uint8_t slots[3];uint16_t abilities[3];unsigned pick;
-    if(!draft_abilities(species,slots,abilities,&pick))return football_roster_starter(L.args.profile,species,out);
-    return football_roster_starter_slot(L.args.profile,species,slots[pick],out);
-}
-/* SELECT or a tap on the footer: the next ability this species can be drafted with. */
-static bool draft_cycle(void)
-{
-    uint8_t slots[3];uint16_t abilities[3];unsigned pick;
-    if(!L.catalog_count)return false;
-    const unsigned species=L.catalog[L.cursor%L.catalog_count],n=draft_abilities(species,slots,abilities,&pick);
-    if(n<2)return false;
-    L.draft_for=species;L.draft_slot_pick=slots[(pick+1)%n];
-    return true;
-}
-/* What the list says of a species and the forms it evolves into, worked out once per species: the strongest of what it brings now and what a later form does. */
-static const FootballWeatherNote *draft_note(unsigned index)
-{
-    if(index>=PR_SPECIES_COUNT || index>=L.catalog_count){static const FootballWeatherNote none;return &none;}
-    if(!draft_noted[index]){football_weather_draft_summary(L.args.profile,L.catalog[index],&draft_notes[index]);draft_noted[index]=1;}
-    return &draft_notes[index];
-}
-/* The mark a list row carries: "[Rain]" a Pokemon that sets it, "(Rain)" one that does something in it, "later" for what a form it evolves into brings; empty for nothing. */
-static void draft_mark(const FootballWeatherNote *note,char *out,size_t size)
-{
-    char tag[16]="";out[0]=0;
-    const bool later=note->later>note->now;
-    const unsigned role=later?note->later:note->now;
-    if(!role)return;
-    football_weather_ability_role(later?note->later_ability:note->now_ability,NULL,0,tag,sizeof tag);
-    snprintf(out,size,role==FB_ROLE_USES?"(%s%s)":"[%s%s]",tag,later?" later":"");
-}
 static unsigned top_species(void);
 static unsigned top_after(void);
 static void preview(void)
@@ -359,7 +297,7 @@ static bool field_page(void){return field_wanted() && L.play_page==pages()-1;}
 static unsigned option_count(void)
 {
     switch(L.career.phase){
-    case FB_CAREER_DRAFT:return L.catalog_count;
+    case FB_CAREER_DRAFT:return football_draft_shown();
     case FB_CAREER_LINEUP:return 22;
     case FB_CAREER_EVOLVE:return L.career.evolution_count+1;
     case FB_CAREER_SHOP:return FB_SHOP_FIXED+L.career.evo_count+1;
@@ -446,10 +384,10 @@ static bool choose_current(void)
     FootballCareer *c=&L.career;
     switch(c->phase){
     case FB_CAREER_DRAFT:{gc_starter s;const char *why=NULL;
-        if(!L.catalog_count || !draft_starter(L.catalog[L.cursor],&s))return false;
+        if(!football_draft_starter(&s))return false;
         /* Picks fill the slots in order (QB, RB, WR1 ...) and lineup[] starts as the identity, so each pick is already in its position. */
         if(!football_roster_add(&c->roster,L.scratch,&s,L.args.profile,&why)){snprintf(c->message,sizeof c->message,"%s",why?why:"Cannot draft this Pokemon.");return false;}
-        else {c->message[0]=0;if(c->roster.count==22){c->phase=FB_CAREER_READY;L.cursor=0;}}break;}
+        else {c->message[0]=0;football_draft_changed();if(c->roster.count==22){c->phase=FB_CAREER_READY;L.cursor=0;}}break;}
     case FB_CAREER_LINEUP: /* pick a position up, then A on another one swaps the two Pokemon; nothing moves while the cursor travels */
         if(!L.editing){L.editing=true;L.held=L.cursor;}
         else{if(L.held!=L.cursor)football_roster_assign(&c->roster,L.held,c->roster.lineup[L.cursor]);L.editing=false;}
@@ -480,26 +418,36 @@ static bool choose_current(void)
 /* A choice that went through clicks like any menu (a draft pick locks in); one the game refuses (no cash, a full roster, a kick out of range)
  * gives the error sound. */
 static bool choose_sound(void){bool draft=L.career.phase==FB_CAREER_DRAFT,ok=choose_current();sound(ok?(draft?FB_SND_UI_LOCK:FB_SND_UI_CHOOSE):FB_SND_UI_ERROR);return ok;}
+/* The sound of what the draft list did: a move clicks, a refusal errs, the filter menu opens like a menu does. */
+static void draft_result(FootballDraftResult r)
+{
+    if(r==FD_MOVED)sound(FB_SND_UI_MOVE);else if(r==FD_REFUSED)sound(FB_SND_UI_ERROR);else if(r==FD_MENU)sound(FB_SND_UI_CHOOSE);
+}
 static bool input(ui_screen *s,ui_button button)
 {
     (void)s;if(ui_input_repeating() && (button==BTN_ACTION || button==BTN_SUBMIT))return true;
     if(button==BTN_MENU){pause_menu();return true;}
     FootballCareer *c=&L.career;
     if(c->phase==FB_CAREER_MATCH && c->live.phase!=FB_LIVE_CALL)return true; /* hardware held/edge state owns live controls */
+    if(c->phase==FB_CAREER_DRAFT){
+        if(button==BTN_ACTION || button==BTN_SUBMIT)choose_sound();
+        else if(button==BTN_CANCEL){
+            if(c->roster.count){unsigned i=--c->roster.count;c->roster.cost-=gc_starter_value(L.args.profile,c->roster.mon[i].b.species);c->message[0]=0;football_draft_changed();sound(FB_SND_UI_BACK);}
+        }else draft_result(football_draft_input(button));
+        return true;
+    }
     unsigned count=option_count();if(!count)return true;
     if(button==BTN_UP || button==BTN_DOWN)c->message[0]=0; /* the shop's note on the last purchase goes when the cursor moves */
     if(button==BTN_UP){L.cursor=(L.cursor+count-1)%count;sound(FB_SND_UI_MOVE);}
     else if(button==BTN_DOWN){L.cursor=(L.cursor+1)%count;sound(FB_SND_UI_MOVE);}
     else if(button==BTN_LEFT || button==BTN_RIGHT){int delta=button==BTN_RIGHT?1:-1;sound(FB_SND_UI_MOVE);
-        if(c->phase==FB_CAREER_DRAFT || c->phase==FB_CAREER_LINEUP)L.cursor=(L.cursor+count+(delta>0?FM_ROWS:count-FM_ROWS%count))%count;
+        if(c->phase==FB_CAREER_LINEUP)L.cursor=(L.cursor+count+(delta>0?FM_ROWS:count-FM_ROWS%count))%count;
         else if(c->phase==FB_CAREER_READY)cycle_mega(delta);
         else if(c->phase==FB_CAREER_SHOP)L.member=(L.member+22+delta)%22;
         else if(c->phase==FB_CAREER_MATCH && (c->live.rules.offense!=FB_HOME || c->live.conversion!=1)){L.play_page=(L.play_page+pages()+(unsigned)delta)%pages();L.cursor=0;}
-    }else if((button==BTN_STATS || button==BTN_CYCLE_ABILITY) && c->phase==FB_CAREER_DRAFT)sound(draft_cycle()?FB_SND_UI_MOVE:FB_SND_UI_ERROR);
-    else if(button==BTN_ACTION || button==BTN_SUBMIT)choose_sound();
+    }else if(button==BTN_ACTION || button==BTN_SUBMIT)choose_sound();
     else if(button==BTN_CANCEL){
-        if(c->phase==FB_CAREER_DRAFT && c->roster.count){unsigned i=--c->roster.count;c->roster.cost-=gc_starter_value(L.args.profile,c->roster.mon[i].b.species);sound(FB_SND_UI_BACK);}
-        else if(c->phase==FB_CAREER_LINEUP){if(L.editing)L.editing=false;else {c->phase=FB_CAREER_READY;L.cursor=0;}sound(FB_SND_UI_BACK);}
+        if(c->phase==FB_CAREER_LINEUP){if(L.editing)L.editing=false;else {c->phase=FB_CAREER_READY;L.cursor=0;}sound(FB_SND_UI_BACK);}
         else if(c->phase==FB_CAREER_READY){c->phase=FB_CAREER_LINEUP;L.cursor=0;sound(FB_SND_UI_BACK);}
         else if(c->phase==FB_CAREER_EVOLVE){football_career_evolve(c,-1);L.cursor=0;sound(FB_SND_UI_BACK);}
     }
@@ -537,7 +485,11 @@ static bool touch(ui_screen *s,float x,float y)
     if(c->phase==FB_CAREER_READY){if(y>=124 && y<FM_FOOT_Y-4){cycle_mega(1);sound(FB_SND_UI_MOVE);}else if(y>=FM_FOOT_Y-4){if(x<160){c->phase=FB_CAREER_LINEUP;L.cursor=0;sound(FB_SND_UI_CHOOSE);}else choose_sound();}return true;}
     if(c->phase==FB_CAREER_LINEUP && y>=FM_FOOT_Y-4){sound(FB_SND_UI_CHOOSE);if(x<160){if(L.editing)L.editing=false;else football_roster_autofill(&c->roster);}else {c->phase=FB_CAREER_READY;L.editing=false;L.cursor=0;}return true;}
     if(c->phase==FB_CAREER_SHOP && y>=FM_FOOT_Y-4){L.member=(L.member+1)%22;sound(FB_SND_UI_MOVE);return true;}
-    if(c->phase==FB_CAREER_DRAFT && y>=FM_FOOT_Y-4){sound(draft_cycle()?FB_SND_UI_MOVE:FB_SND_UI_ERROR);return true;}
+    if(c->phase==FB_CAREER_DRAFT){
+        const FootballDraftResult r=football_draft_touch(x,y);
+        if(r==FD_PICK)choose_sound();else draft_result(r);
+        return true;
+    }
     int row=football_menu_row_at(x,y);
     if(row>=0){unsigned option=L.cursor/FM_ROWS*FM_ROWS+(unsigned)row;if(option<option_count()){L.cursor=option;if(c->phase==FB_CAREER_SHOP)c->message[0]=0;choose_sound();}}
     return true;
@@ -552,6 +504,7 @@ static void update(ui_screen *s,float dt)
     L.remainder+=dt;unsigned ms=(unsigned)L.remainder;L.remainder-=ms;L.ms+=ms;
     FootballCareer *c=&L.career;
     achv_toast_step(ms);
+    if(c->phase==FB_CAREER_DRAFT)football_draft_tick(dt);
     FootballLiveInput controls={.receiver=L.receiver,.pressed=L.pending};L.receiver=-1;L.pending=0;
     if(c->phase==FB_CAREER_MATCH && (c->live.phase==FB_LIVE_PLAY || c->live.phase==FB_LIVE_SET)){
         circlePosition stick;hidCircleRead(&stick);u32 held=hidKeysHeld(),down=L.ignore_keys?0:hidKeysDown();L.ignore_keys=false;
@@ -609,14 +562,6 @@ static void list_menu(unsigned count)
     for(;n<FM_ROWS && first+n<count;++n){
         unsigned i=first+n;FootballMenuRow *r=&page_rows[n];*r=(FootballMenuRow){.label=row_label[n]};row_label[n][0]=row_value[n][0]=0;
         switch(c->phase){
-        case FB_CAREER_DRAFT:{unsigned id=L.catalog[i];bool drafted=false;
-            for(unsigned j=0;j<c->roster.count;++j)if(c->roster.mon[j].b.species==id)drafted=true;
-            {char mark[32];draft_mark(draft_note(i),mark,sizeof mark); /* a mark for what it brings to the weather */
-             if(mark[0])snprintf(row_label[n],sizeof row_label[n],"%s  %s",name(id),mark);else snprintf(row_label[n],sizeof row_label[n],"%s",name(id));}
-            {FootballPlayer p;if(draft_player(id,&p))r->tag=football_position_label(p.position);} /* what it is best at */
-            if(drafted){r->value="Picked";r->value_style=TS_SUMMARY_GREEN;}
-            else{snprintf(row_value[n],sizeof row_value[n],"%.2f",gc_starter_value(L.args.profile,id));r->value=row_value[n];r->value_style=TS_MONEY;}
-            break;}
         case FB_CAREER_LINEUP:
             snprintf(row_label[n],sizeof row_label[n],"%s",name(c->roster.mon[c->roster.lineup[i]].b.species));r->tag=football_slot_names[i];
             if(L.editing && i==L.held){r->value="Moving";r->value_style=TS_SUMMARY_GOLD;}
@@ -842,12 +787,7 @@ static void bottom_menu(void)
     achv_toast(true);
     switch(c->phase){
     case FB_CAREER_DRAFT:
-        snprintf(left,sizeof left,"Pick your %s",football_slot_titles[draft_slot()]);snprintf(right,sizeof right,"%.2f / 55 pt",c->roster.cost);
-        football_menu_head(left,right);list_menu(L.catalog_count);
-        {uint8_t slots[3];uint16_t abilities[3];
-         if(L.catalog_count && draft_abilities(L.catalog[L.cursor%L.catalog_count],slots,abilities,NULL)>1)snprintf(left,sizeof left,"A: pick for %s    B: undo    SELECT or tap here: ability",football_slot_names[draft_slot()]);
-         else snprintf(left,sizeof left,"A: pick for %s    B: undo    Left/Right: page",football_slot_names[draft_slot()]);}
-        football_menu_foot(L.catalog_count<22?"Unlock 22 base forms in Classic / Endless":c->message[0]?c->message:left);break;
+        football_draft_draw_bottom(football_draft_total()<22?"Unlock 22 base forms in Classic / Endless":c->message[0]?c->message:NULL);break;
     case FB_CAREER_LINEUP:
         if(L.editing){snprintf(left,sizeof left,"Swap %s with:",name(c->roster.mon[c->roster.lineup[L.held%22]].b.species));football_menu_head(left,"A: swap  B: cancel");}
         else football_menu_head("Lineup","A: pick up    B: ready");
@@ -954,7 +894,7 @@ static unsigned top_member(void)
 static unsigned top_species(void)
 {
     const FootballCareer *c=&L.career;
-    if(c->phase==FB_CAREER_DRAFT)return L.catalog_count?L.catalog[L.cursor%L.catalog_count]:0;
+    if(c->phase==FB_CAREER_DRAFT)return football_draft_species();
     if(c->phase==FB_CAREER_EXP || c->phase==FB_CAREER_EVOLVE)return L.scratch->party[0].b.species;
     return c->roster.count?c->roster.mon[top_member()].b.species:0;
 }
@@ -968,7 +908,7 @@ static void top_menu(void)
     if(c->phase==FB_CAREER_DRAFT)snprintf(right,sizeof right,"%s  %u/22   %.2f / 55 pt",football_slot_names[draft_slot()],c->roster.count,c->roster.cost);
     else snprintf(right,sizeof right,"Round %u / %u",c->round,FB_CAREER_ROUNDS);
     football_menu_text_right(TS_MONEY,FM_PX_BODY,376,13,190,right);
-    if(c->phase==FB_CAREER_DRAFT && !L.catalog_count){
+    if(c->phase==FB_CAREER_DRAFT && !football_draft_total()){
         football_menu_panel(10,40,380,150);
         football_menu_text(TS_SUMMARY_GOLD,FM_PX_BODY,26,56,348,"No unlocked base-form starters");
         football_menu_wrap(TS_WINDOW,FM_PX_BODY,26,86,348,4,"Unlock Pokemon in Classic / Endless first.");
@@ -990,25 +930,17 @@ static void top_menu(void)
         if(g && g->src_w && g->src_h)football_render_draw_sprite(g,124,118,fminf(62.0f/g->src_w,62.0f/g->src_h),false);
         football_menu_text_center(TS_WINDOW,FM_PX_BODY,85,106,18,">");
     }
-    else if(f && f->src_w && f->src_h)football_render_draw_sprite(f,85,115,fminf(108.0f/f->src_w,108.0f/f->src_h),false);
+    else if(f && f->src_w && f->src_h){ /* in the draft the name stands under it */
+        const float room=c->phase==FB_CAREER_DRAFT?92.0f:108.0f;
+        football_render_draw_sprite(f,85,c->phase==FB_CAREER_DRAFT?100:115,fminf(room/f->src_w,room/f->src_h),false);
+    }
+    if(c->phase==FB_CAREER_DRAFT){football_draft_draw_top();return;} /* the species' name, its right window and the tip bar: football_draft.c */
     football_menu_panel(168,40,222,150);
     if(after){snprintf(line,sizeof line,"%.15s > %.15s",name(id),name(after));football_menu_text(TS_WINDOW,FM_PX_BODY,184,49,190,line);}
-    else football_menu_text(TS_WINDOW,FM_PX_BODY,184,49,c->phase==FB_CAREER_DRAFT?130:190,id?name(id):"");
+    else football_menu_text(TS_WINDOW,FM_PX_BODY,184,49,190,id?name(id):"");
     {
-        /* The stats of whoever is highlighted: a member of the roster, or while drafting the species as it would be picked. */
-        FootballPlayer drafting={0};
-        if(c->phase==FB_CAREER_DRAFT){
-            if(!draft_player(id,&drafting))drafting=(FootballPlayer){0};
-            snprintf(line,sizeof line,"%.2f",gc_starter_value(L.args.profile,id));football_menu_text_right(TS_MONEY,FM_PX_BODY,374,49,60,line);
-            snprintf(line,sizeof line,"Best at %s",football_position_label(drafting.position));football_menu_text(TS_STATS_LABEL,FM_PX_SMALL,184,66,90,line);
-            uint8_t slots[3];uint16_t abilities[3];unsigned pick;const unsigned n=draft_abilities(id,slots,abilities,&pick);
-            if(n){ /* the ability it will be drafted with, and how many it can have ("2/3": SELECT picks the next) */
-                const char *ability=i18n_ability_name(abilities[pick]);
-                if(n>1)snprintf(line,sizeof line,"%.18s (%u/%u)",ability && ability[0]?ability:"Ability",pick+1,n);else snprintf(line,sizeof line,"%.24s",ability && ability[0]?ability:"Ability");
-                football_menu_text_right(football_weather_ability_role(abilities[pick],NULL,0,NULL,0)>=FB_ROLE_CLEARS?TS_SUMMARY_GREEN:TS_WINDOW,FM_PX_SMALL,374,66,100,line);
-            }
-        }
-        const FootballAttributes *a=c->phase==FB_CAREER_DRAFT?&drafting.attributes:&c->roster.player[member].attributes,*b=&L.evo_player.attributes;
+        /* The stats of whoever is highlighted. */
+        const FootballAttributes *a=&c->roster.player[member].attributes,*b=&L.evo_player.attributes;
         static const char *const labels[8]={"SPD","AGI","STR","TAK","STA","THP","THA","CTH"};
         const unsigned values[8]={a->spd,a->agi,a->str,a->tak,a->sta,a->thp,a->tha,a->cth};
         const unsigned later[8]={b->spd,b->agi,b->str,b->tak,b->sta,b->thp,b->tha,b->cth};
@@ -1043,21 +975,7 @@ static void top_menu(void)
             gc_football_is_form_item(football_career_stone_item(c,cursor_offer()))?"For %.24s: another form for one match. Select it before the next match.":
             "For %.24s. Select Mega before the next match.",holder>=0?name(c->roster.mon[holder].b.species):"");}
     }
-    if(c->phase==FB_CAREER_DRAFT){
-        snprintf(shop_tip,sizeof shop_tip,"Choose who plays %s. Its stats are on the right.",football_slot_titles[draft_slot()]);
-        uint8_t slots[3];uint16_t abilities[3];unsigned pick;
-        if(draft_abilities(id,slots,abilities,&pick)){ /* what the ability brings to the weather, for this Pokemon and for what it evolves into */
-            FootballWeatherNote note;char phrase[48],later[48];football_weather_draft_note(id,slots[pick],football_roster_passive_on(L.args.profile,id),&note);
-            football_weather_ability_role(note.now_ability,phrase,sizeof phrase,NULL,0);football_weather_ability_role(note.later_ability,later,sizeof later,NULL,0);
-            const char *ability=i18n_ability_name(note.now_ability),*after=i18n_ability_name(note.later_ability);
-            const char *once_now=note.now==FB_ROLE_USES?"":", once a game",*once_later=note.later==FB_ROLE_USES?"":", once a game"; /* a summoner or a clearer is used once a game */
-            const char *passive_now=note.now_passive?"Passive ":"",*passive_later=note.later_passive?"passive ":""; /* a passive says so */
-            if(note.now && note.later>note.now)snprintf(shop_tip,sizeof shop_tip,"%s%.14s: %.26s%s. As %.14s (%s%.14s): %.26s%s.",passive_now,ability?ability:"",phrase,once_now,name(note.later_species),passive_later,after?after:"",later,once_later);
-            else if(note.now)snprintf(shop_tip,sizeof shop_tip,"%s%.18s: %.40s%s.",passive_now,ability?ability:"",phrase,once_now);
-            else if(note.later)snprintf(shop_tip,sizeof shop_tip,"As %.14s (%s%.14s): %.40s%s.",name(note.later_species),passive_later,after?after:"",later,once_later);
-        }
-    }
-    const char *tip=(c->phase==FB_CAREER_SHOP || c->phase==FB_CAREER_DRAFT) && shop_tip[0]?shop_tip:c->phase==FB_CAREER_ERROR?"Your checkpoint is kept exactly as it was.":c->phase==FB_CAREER_LINEUP?"Assign your lineup. Control every snap.":c->phase==FB_CAREER_SHOP?"Spend your winnings before the next round.":c->phase==FB_CAREER_EXP || c->phase==FB_CAREER_EVOLVE?"Level-ups and evolutions from the match.":"Thirteen trainers stand between you and the title.";
+    const char *tip=c->phase==FB_CAREER_SHOP && shop_tip[0]?shop_tip:c->phase==FB_CAREER_ERROR?"Your checkpoint is kept exactly as it was.":c->phase==FB_CAREER_LINEUP?"Assign your lineup. Control every snap.":c->phase==FB_CAREER_SHOP?"Spend your winnings before the next round.":c->phase==FB_CAREER_EXP || c->phase==FB_CAREER_EVOLVE?"Level-ups and evolutions from the match.":"Thirteen trainers stand between you and the title.";
     football_menu_text_center(TS_WINDOW,FM_PX_SMALL,200,196+FM_TEXT_PAD+1,356,tip);
 }
 /* What the top screen shows of the field, put in the renderer every frame. The weather and terrain in force, but while a summon message is up the ones from
@@ -1094,8 +1012,8 @@ bool football_screen_open(const football_screen_args *args)
     memset(&L,0,sizeof L);L.args=*args;L.old_speed=ui_game_speed();L.asset_offense=-1;L.receiver=-1;L.old_phase=FB_CAREER_ERROR;
     L.scratch=calloc(1,sizeof *L.scratch);if(!L.scratch)return false;
     if(!football_render_init(&L.renderer) || !football_career_new(&L.career,L.scratch,args->profile,args->entropy)){football_render_free(&L.renderer);free(L.scratch);L.scratch=NULL;return false;}
-    catalog();
-    if(args->persistence){int loaded=load_checkpoint();if(loaded<0){L.save_bad=true;L.career.phase=FB_CAREER_ERROR;snprintf(L.career.message,sizeof L.career.message,"Live save unavailable for this profile or unreadable. START offers deletion.");}else if(loaded>0){
+    if(!football_draft_open(args->profile,&L.career.roster)){football_render_free(&L.renderer);free(L.scratch);L.scratch=NULL;return false;}
+    if(args->persistence){int loaded=load_checkpoint();football_draft_changed();if(loaded<0){L.save_bad=true;L.career.phase=FB_CAREER_ERROR;snprintf(L.career.message,sizeof L.career.message,"Live save unavailable for this profile or unreadable. START offers deletion.");}else if(loaded>0){
         L.checkpoint=token();
         /* A checkpoint of a playoff that is over (left on the end screen, or by an older version) is not resumed: it goes, and a new draft starts. */
         if(L.career.phase==FB_CAREER_END){
@@ -1103,8 +1021,8 @@ bool football_screen_open(const football_screen_args *args)
             if(!football_career_new(&L.career,L.scratch,args->profile,args->entropy)){football_render_free(&L.renderer);free(L.scratch);L.scratch=NULL;return false;}
         }
     }}
-    if(L.career.phase==FB_CAREER_DRAFT && !L.career.message[0] && L.catalog_count>=22){ /* a new draft that cannot fit the budget says so */
-        double cheapest=0;for(unsigned i=0;i<22;++i)cheapest+=gc_starter_value(args->profile,L.catalog[i]);
+    if(L.career.phase==FB_CAREER_DRAFT && !L.career.message[0] && football_draft_total()>=22){ /* a new draft that cannot fit the budget says so */
+        const double cheapest=football_draft_cheapest(22);
         if(cheapest>FB_ROSTER_BUDGET)snprintf(L.career.message,sizeof L.career.message,"Unlock cheaper starters or reduce Classic costs to fit 55 points.");
     }
     ui_set_game_speed(1);ui_set(&live_screen);return true;

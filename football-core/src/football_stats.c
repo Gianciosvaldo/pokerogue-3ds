@@ -59,22 +59,36 @@ float football_stats_type_affinity(int type, FootballPosition position)
         return 1;
     return affinity[type][position];
 }
+float football_stats_type_scalar(const FootballPlayer *p, FootballPosition position)
+{
+    if (!p) return 1;
+    float scalar=football_stats_type_affinity(p->primary_type, position);
+    if (p->secondary_type>=0 && p->secondary_type!=p->primary_type)
+        scalar=(scalar+football_stats_type_affinity(p->secondary_type,position))*.5f;
+    return scalar;
+}
+void football_stats_position_scores(const FootballPlayer *p, float plain[FB_POSITION_COUNT], float typed[FB_POSITION_COUNT])
+{
+    for (unsigned pos=0; pos<FB_POSITION_COUNT; ++pos) {
+        float score=0;
+        if (p) {
+            const FootballAttributes *a=&p->attributes;
+            const float v[]={a->spd,a->agi,a->str,a->tak,a->sta,a->thp,a->tha,a->cth};
+            for (unsigned i=0; i<8; ++i) score+=v[i]*weights[pos][i];
+        }
+        if (plain) plain[pos]=score;
+        if (typed) typed[pos]=score*football_stats_type_scalar(p,(FootballPosition)pos);
+    }
+}
 FootballPosition football_stats_best_position(const FootballPlayer *p)
 {
     if (!p) return FB_QB;
-    const FootballAttributes *a=&p->attributes;
-    const float v[]={a->spd,a->agi,a->str,a->tak,a->sta,a->thp,a->tha,a->cth};
+    float typed[FB_POSITION_COUNT];
+    football_stats_position_scores(p,NULL,typed);
     float best=-1;
     FootballPosition result=FB_QB;
-    for (unsigned pos=0; pos<FB_POSITION_COUNT; ++pos) {
-        float score=0;
-        for (unsigned i=0; i<8; ++i) score+=v[i]*weights[pos][i];
-        float scalar=football_stats_type_affinity(p->primary_type, pos);
-        if (p->secondary_type>=0 && p->secondary_type!=p->primary_type)
-            scalar=(scalar+football_stats_type_affinity(p->secondary_type,pos))*.5f;
-        score*=scalar;
-        if (score>best) { best=score; result=(FootballPosition)pos; }
-    }
+    for (unsigned pos=0; pos<FB_POSITION_COUNT; ++pos)
+        if (typed[pos]>best) { best=typed[pos]; result=(FootballPosition)pos; }
     return result;
 }
 bool football_stats_generate(FootballPlayer *out, uint32_t roster_id,

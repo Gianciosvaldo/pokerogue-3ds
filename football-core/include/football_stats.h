@@ -32,4 +32,8 @@ bool football_stats_generate(FootballPlayer *out, uint32_t roster_id,
                             const pr_form *form, const FootballDexMaxima *maxima);
 float football_stats_type_affinity(int type, FootballPosition position);
 FootballPosition football_stats_best_position(const FootballPlayer *player);
+/* What the type does to the position fit: the scalar `football_stats_best_position` multiplies a position's score by (the affinity of the primary type, or the mean of
+ * the two types'), and each position's score without it (plain: the attributes' weights) and with it (typed). Either array may be NULL. */
+float football_stats_type_scalar(const FootballPlayer *player, FootballPosition position);
+void football_stats_position_scores(const FootballPlayer *player, float plain[FB_POSITION_COUNT], float typed[FB_POSITION_COUNT]);
 #endif
