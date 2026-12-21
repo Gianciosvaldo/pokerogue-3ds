@@ -54,22 +54,36 @@ int main(void)
     /* The hint bar and the buttons. */
     bottom();football_menu_foot("A: draft    B: undo    Left/Right: page");assert(fake.window_count==1 && fake.text_count==1);fake_check();
     bottom();football_menu_foot("A hint longer than a hint should be, so it must shrink to stay in the bar");
-    assert(fake.texts[0].px<72);fake_check();
+    assert(fake.texts[0].style==TS_INSTRUCTIONS_TEXT && fake.texts[0].px==48 && strstr(fake.texts[0].text,"..") && fake.texts[0].width<=FM_FOOT_W-24);fake_check(); /* too long: the pixel font, cut, not an emerald nobody can read */
     bottom();football_menu_button(4,210,152,28,"Auto-assign",false,true);assert(fake.rect_count==0);football_menu_button(164,210,152,28,"Ready",true,true);
     assert(fake.rect_count==4 && fake.window_count==2);fake_check(); /* the chosen button has a four-sided yellow frame */
     for(unsigned i=0;i<fake.rect_count;++i)assert(fake.rects[i].x>=162 && fake.rects[i].x+fake.rects[i].w<=318.01f);
     bottom();football_menu_button(4,210,152,28,"",false,false);assert(fake.text_count==0);
 
-    /* Text that fits is left alone, text that does not shrinks and never goes below 6 logical px. */
+    /* Text that fits is left alone, text that does not shrinks to 14 logical px at most and then takes the pixel font (cut with ".."); nothing is drawn where there is no room. */
     bottom();football_menu_panel(0,0,320,100);football_menu_text(TS_WINDOW,96,10,10,300,"Short");assert(fake.texts[0].px==96);
     football_menu_text(TS_WINDOW,96,10,30,100,"Fourteen chars");assert(fake.texts[1].px<96 && fake.texts[1].width<=100);
-    football_menu_text(TS_WINDOW,96,10,50,20,"Hopelessly long for twenty pixels");assert(fake.texts[2].px==36);
-    football_menu_text(TS_WINDOW,96,10,70,0,"Nothing fits");assert(fake.texts[3].px==36);
-    float w=football_menu_text_right(TS_WINDOW,96,300,80,280,"Right");assert(fake.texts[4].box.x+fake.texts[4].width==300 && w==fake.texts[4].width);
-    football_menu_text_center(TS_WINDOW,96,160,90,280,"Middle");assert(fabsf(fake.texts[5].box.x+fake.texts[5].width/2-160)<.01f);
+    assert(fake.texts[1].px==84);
+    football_menu_text(TS_WINDOW,96,10,40,108,"Fourteen chars");assert(fake.texts[2].px==90); /* one step down is enough here */
+    football_menu_text(TS_WINDOW,96,10,50,20,"Hopelessly long for twenty pixels");assert(fake.texts[3].style==TS_INSTRUCTIONS_TEXT && fake.texts[3].px==48 && fake.texts[3].width<=20 && strstr(fake.texts[3].text,"..") && fabsf(fake.texts[3].box.y-54)<.01f); /* in the middle of the 96 px line it replaces */
+    assert(football_menu_text(TS_WINDOW,96,10,70,0,"Nothing fits")==0 && fake.text_count==4);
+    football_menu_text(TS_SUMMARY_GOLD,72,10,70,280,"A small label");assert(fake.texts[4].style==TS_INSTRUCTIONS_TEXT && !strcmp(fake.texts[4].text,"A small label") && fake.texts[4].box.y>70); /* a small size asked: the pixel font, in the middle of its line */
+    {   /* the pixel font keeps the colour of the style it stands in for */
+        static const struct{text_style style;rr_color color;}map[]={{TS_SUMMARY_GOLD,FM_GOLD},{TS_MONEY,FM_GOLD},{TS_SUMMARY_GREEN,FM_GREEN},{TS_SUMMARY_RED,FM_RED},{TS_SUMMARY_GRAY,FM_GREY},{TS_SHADOW_TEXT,FM_GREY},{TS_STATS_LABEL,FM_ORANGE},{TS_SETTINGS_SELECTED,FM_PINK},{TS_WINDOW,0}};
+        for(unsigned i=0;i<sizeof map/sizeof *map;++i){
+            bottom();football_menu_panel(0,0,320,100);football_menu_text(map[i].style,60,10,10,300,"Colour");
+            assert(fake.text_count==1 && fake.texts[0].style==TS_INSTRUCTIONS_TEXT && fake.texts[0].color==map[i].color);
+        }
+        bottom();football_menu_panel(0,0,320,100);
+        football_menu_text(TS_WINDOW,96,10,10,300,"Body");assert(fake.texts[0].style==TS_WINDOW && fake.texts[0].px==96 && fake.texts[0].color==0); /* body text is the game's emerald, untouched */
+    }
+    bottom();football_menu_panel(0,0,320,100);football_menu_text(TS_WINDOW,96,10,10,300,"Short");football_menu_text(TS_WINDOW,96,10,30,100,"Fourteen chars");football_menu_text(TS_WINDOW,96,10,40,108,"Fourteen chars");football_menu_text(TS_WINDOW,96,10,50,20,"Hopelessly long for twenty pixels");football_menu_text(TS_SUMMARY_GOLD,72,10,70,280,"A small label");
+    float w=football_menu_text_right(TS_WINDOW,96,300,80,280,"Right");assert(fake.texts[5].box.x+fake.texts[5].width==300 && w==fake.texts[5].width);
+    football_menu_text_center(TS_WINDOW,96,160,90,280,"Middle");assert(fabsf(fake.texts[6].box.x+fake.texts[6].width/2-160)<.01f);
     assert(football_menu_text(TS_WINDOW,96,0,0,10,NULL)==0 && football_menu_text(TS_WINDOW,96,0,0,10,"")==0);
     unsigned before=fake.text_count;football_menu_wrap(TS_WINDOW,72,10,10,200,3,"");football_menu_wrap(TS_WINDOW,72,10,10,200,3,NULL);assert(fake.text_count==before);
-    football_menu_wrap(TS_WINDOW,72,10,10,200,3,"A paragraph that wraps over a few lines inside its column");assert(fake.text_count==before+1);
+    football_menu_wrap(TS_SUMMARY_GOLD,72,10,10,200,3,"A paragraph that wraps over a few lines inside its column");assert(fake.text_count==before+1 && fake.texts[before].style==TS_INSTRUCTIONS_TEXT && fake.texts[before].color==FM_GOLD);
+    football_menu_wrap(TS_WINDOW,96,10,10,200,3,"A body-size paragraph");assert(fake.text_count==before+2 && fake.texts[before+1].style==TS_WINDOW && fake.texts[before+1].px==96);
 
     /* Stat bars: a trough and a fill proportional to the value, clamped, and colour-free of bad input. */
     bottom();football_menu_bar(10,10,100,8,50,100);assert(fake.rect_count==2 && fabsf(fake.rects[1].w-49.0f)<.01f);
