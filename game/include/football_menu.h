@@ -75,4 +75,6 @@ void football_menu_pixel_wrap(float x,float y,float w,int max_lines,rr_color col
 #define FM_GREEN RR_RGBA(0x78,0xc8,0x50,255)
 #define FM_RED RR_RGBA(0xf8,0x58,0x58,255)
 #define FM_GREY RR_RGBA(0xa0,0xa0,0xa0,255)
+#define FM_ORANGE RR_RGBA(0xf8,0xb0,0x50,255)
+#define FM_PINK RR_RGBA(0xf8,0x88,0x80,255)
 #endif

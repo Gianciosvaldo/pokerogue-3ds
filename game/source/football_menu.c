@@ -7,29 +7,6 @@
 #include "ui_widgets.h"
 #define TEAL RR_RGBA(0x00,0x68,0x60,255)
 #define YELLOW RR_RGBA(0xf8,0xe8,0x58,255)
-#define MIN_PX 36
-/* The step down in size: from px toward 6 logical px, the first that fits. */
-static int fit_px(text_style style,int px,float max_w,const char *s)
-{
-    if(max_w<=0)return MIN_PX;
-    for(;px>MIN_PX;px-=6)if(text_line_width(style,px,s,-1)<=max_w)return px;
-    return MIN_PX;
-}
-static float place(text_style style,int px,float x,float y,float max_w,const char *s,float origin_x)
-{
-    if(!s || !s[0])return 0;
-    text_opts o=text_defaults();o.font_px=fit_px(style,px,max_w,s);o.origin_x=origin_x;
-    return text_draw(style,x,y,s,&o);
-}
-float football_menu_text(text_style style,int px,float x,float y,float max_w,const char *s){return place(style,px,x,y,max_w,s,0);}
-float football_menu_text_right(text_style style,int px,float right,float y,float max_w,const char *s){return place(style,px,right,y,max_w,s,1);}
-float football_menu_text_center(text_style style,int px,float center,float y,float max_w,const char *s){return place(style,px,center,y,max_w,s,.5f);}
-void football_menu_wrap(text_style style,int px,float x,float y,float w,int max_lines,const char *s)
-{
-    if(!s || !s[0])return;
-    text_opts o=text_defaults();o.font_px=px;o.wrap_w=w;o.max_lines=max_lines;
-    text_draw(style,x,y,s,&o);
-}
 /* The pixel font's size, in canvas px (ui_text.c: TS_INSTRUCTIONS_TEXT is 48, 8 logical). */
 enum { PIXEL_PX=48 };
 static rr_color shadow_of(rr_color c)
@@ -39,6 +16,8 @@ static rr_color shadow_of(rr_color c)
     if(c==FM_GREEN)return RR_RGBA(0x30,0x68,0x50,255);
     if(c==FM_RED)return RR_RGBA(0x80,0x20,0x20,255);
     if(c==FM_GREY)return RR_RGBA(0x63,0x63,0x63,255);
+    if(c==FM_ORANGE)return RR_RGBA(0xc0,0x78,0x00,255);
+    if(c==FM_PINK)return RR_RGBA(0xf8,0x30,0x18,255);
     return RR_RGBA(0x70,0x70,0x70,255);
 }
 /* `s` cut to max_w at the pixel font's size, ending in ".." when it had to be cut; out holds the text to draw. */
@@ -74,6 +53,43 @@ void football_menu_pixel_wrap(float x,float y,float w,int max_lines,rr_color col
     text_opts o=text_defaults();o.font_px=PIXEL_PX;o.wrap_w=w;o.max_lines=max_lines;
     if(color){o.color=color;o.shadow=shadow_of(color);}
     text_draw(TS_INSTRUCTIONS_TEXT,x,y,s,&o);
+}
+/* The game's emerald font is readable on a console from 14 logical px (84 canvas) up; smaller it is not (lorenzo's playtests of the Summary and Field view screens). Text that does not
+ * fit at the size asked steps down to 84 and no further; below that, or when the size asked is already below it, the game's own pixel font (8 logical px, readable) takes over in the
+ * same colour, cut with ".." when it still does not fit. */
+enum { READABLE_PX=84 };
+static rr_color pixel_color_of(text_style style)
+{
+    switch(style){
+    case TS_SUMMARY_GOLD:case TS_MONEY:case TS_MONEY_WINDOW:return FM_GOLD;
+    case TS_SUMMARY_GREEN:return FM_GREEN;
+    case TS_SUMMARY_RED:return FM_RED;
+    case TS_SUMMARY_GRAY:case TS_SHADOW_TEXT:return FM_GREY;
+    case TS_STATS_LABEL:return FM_ORANGE;
+    case TS_SETTINGS_SELECTED:return FM_PINK;
+    default:return 0;
+    }
+}
+static float small_y(int px){return (float)(px>6*8?px/6-8:0)*.5f;} /* the smaller font sits in the middle of the line the asked size would have taken */
+static float place(text_style style,int px,float x,float y,float max_w,const char *s,float origin_x)
+{
+    if(!s || !s[0])return 0;
+    for(int p=px;p>=READABLE_PX;p-=6){
+        if(text_line_width(style,p,s,-1)>max_w)continue;
+        text_opts o=text_defaults();o.font_px=p;o.origin_x=origin_x;
+        return text_draw(style,x,y,s,&o);
+    }
+    return pixel(x,y+small_y(px),max_w,pixel_color_of(style),s,origin_x);
+}
+float football_menu_text(text_style style,int px,float x,float y,float max_w,const char *s){return place(style,px,x,y,max_w,s,0);}
+float football_menu_text_right(text_style style,int px,float right,float y,float max_w,const char *s){return place(style,px,right,y,max_w,s,1);}
+float football_menu_text_center(text_style style,int px,float center,float y,float max_w,const char *s){return place(style,px,center,y,max_w,s,.5f);}
+void football_menu_wrap(text_style style,int px,float x,float y,float w,int max_lines,const char *s)
+{
+    if(!s || !s[0])return;
+    if(px<READABLE_PX){football_menu_pixel_wrap(x,y+small_y(px),w,max_lines,pixel_color_of(style),s);return;}
+    text_opts o=text_defaults();o.font_px=px;o.wrap_w=w;o.max_lines=max_lines;
+    text_draw(style,x,y,s,&o);
 }
 void football_menu_panel(float x,float y,float w,float h){ui_window(x,y,w,h,WIN_NORMAL);}
 void football_menu_select(float x,float y,float w,float h)

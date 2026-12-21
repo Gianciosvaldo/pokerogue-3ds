@@ -10,7 +10,7 @@
 #include "ui_widgets.h"
 #include "field_border.h"
 typedef struct { float x,y,w,h; } FakeRect;
-typedef struct { FakeRect box;char text[128];int px;float width; } FakeText;
+typedef struct { FakeRect box;char text[128];int px;float width;int style;rr_color color; } FakeText;
 #define FAKE_CAP 512
 static struct {
     rr_screen drawing;float screen_w,screen_h,origin_x,origin_y;
@@ -68,7 +68,7 @@ float text_draw(text_style st,float x,float y,const char *s,const text_opts *o)
         if(o->max_lines && lines>o->max_lines)lines=o->max_lines;
         width=o->wrap_w;height=lines*(px/6.0f+3);origin=0;
     }
-    FakeText t={.box={x-width*origin,y,width,height},.px=px,.width=width};snprintf(t.text,sizeof t.text,"%s",s);
+    FakeText t={.box={x-width*origin,y,width,height},.px=px,.width=width,.style=(int)st,.color=o?o->color:0};snprintf(t.text,sizeof t.text,"%s",s);
     if(!fake_inside(&t.box))fprintf(stderr,"text off the screen: \"%s\" at %.0f,%.0f %.0fx%.0f px %d\n",s,t.box.x,t.box.y,t.box.w,t.box.h,px);
     assert(fake_inside(&t.box));fake.texts[fake.text_count++]=t;return width;
 }
@@ -78,6 +78,9 @@ static void fake_check(void)
     for(unsigned i=0;i<fake.text_count;++i){bool known=false;for(unsigned j=0;j<fake_seen_count && !known;++j)known=!strcmp(fake_seen[j],fake.texts[i].text);
         if(!known && fake_seen_count<4096)snprintf(fake_seen[fake_seen_count++],sizeof fake_seen[0],"%s",fake.texts[i].text);}
     for(unsigned i=0;i<fake.text_count;++i){
+        /* The emerald font is unreadable on a console below 14 logical px (84 canvas): small text is the game's pixel font (TS_INSTRUCTIONS_TEXT) or a size of 84 and up. */
+        if(fake.texts[i].style!=TS_INSTRUCTIONS_TEXT && fake.texts[i].px<84)fprintf(stderr,"emerald text too small to read: \"%s\" at %d\n",fake.texts[i].text,fake.texts[i].px);
+        assert(fake.texts[i].style==TS_INSTRUCTIONS_TEXT || fake.texts[i].px>=84);
         const FakeRect *t=&fake.texts[i].box;bool housed=false;
         for(unsigned j=0;j<fake.window_count && !housed;++j){const FakeRect *w=&fake.windows[j];
             housed=t->x>=w->x-.01f && t->y>=w->y-.01f && t->x+t->w<=w->x+w->w+.01f && t->y+t->h<=w->y+w->h+.01f;}

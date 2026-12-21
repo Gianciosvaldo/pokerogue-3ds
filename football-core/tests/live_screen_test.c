@@ -686,7 +686,7 @@ int main(void)
         #define TEXTS(prefix,count) do{count=0;for(unsigned t_=0;t_<fake.text_count;++t_)count+=!strcmp(fake.texts[t_].text,prefix);}while(0)
         unsigned pips,reads;float first,last;
         /* the tag of card 0..3 of the page (2 x 2, football_live_screen.c: 6 px in and 56 px down in its card, the text 3 and 2 px inside it) */
-        #define TAG(card) ({const char *found_=NULL;for(unsigned t_=0;t_<fake.text_count;++t_)if(fake.texts[t_].box.x==10+((card)%2)*155+6+3 && fake.texts[t_].box.y==40+((card)/2)*87+56+2)found_=fake.texts[t_].text;found_;})
+        #define TAG(card) ({const char *found_=NULL;for(unsigned t_=0;t_<fake.text_count;++t_)if(fake.texts[t_].box.x==10+((card)%2)*155+6+3 && fake.texts[t_].box.y>=40+((card)/2)*87+56+2 && fake.texts[t_].box.y<=40+((card)/2)*87+56+4)found_=fake.texts[t_].text;found_;})
         w->live.phase=FB_LIVE_CALL;w->live.special=FB_SPECIAL_NONE;w->live.conversion=0;w->live.film_stacks=0;
         /* the human attacks: five scheme pips right-aligned at 232 (two px of gap after the last), READ x2 on the two runs of page one, READ x1 on the two passes */
         w->live.rules.offense=FB_HOME;

@@ -201,6 +201,8 @@ jobs:
         run: football-core/tests/weather_draft_plant.sh
       - name: Check the draft list, grid screen and effects tests catch their planted faults
         run: football-core/tests/draft_screen_plant.sh
+      - name: Check the menu text readability tests catch their planted faults
+        run: football-core/tests/menu_readable_plant.sh
       - name: Sanitize football match rules and replay tests
         run: make -C football-core BUILD="$RUNNER_TEMP/football-sanitize" CFLAGS="-O1 -g -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer" rules-test match-test contact-test defense-test pass-test tactics-test live-test career-test shop-evo-test live-screen-test live-systems-test expanded-playbook-test movement-regression-test mega-career-test mega-split-test ai-test film-test run-game-test pass-game-test route-line-test undo-test turnover-test stadium-test defense-goal-line-test defense-squat-test defense-overload-test special-test kickoff-test return-camera-test candy-test voucher-test opponent-test vitamin-test friendship-test pace-test evolve-all-test fx-test live-art-test menu-test menu-abi-test form-item-shop-test sound-test crowd-test weather-test weather-save-test weather-effects-test weather-draft-test draft-list-test
       - name: Build encounter and money native comparison runners
