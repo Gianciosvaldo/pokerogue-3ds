@@ -720,8 +720,8 @@ void gc_jobin_execute(gc_run *run, int option, int member);
 bool gc_jobin_stage_start(gc_run *run, const gc_rphase *p);
 bool gc_jobin_stage_choose(gc_run *run, const gc_rphase *p, const gc_choice *c, const char **why, bool *ok);
 /* Tonio's Trattoria (src/gc_tonio.c, Bizarre runs only, lorenzo's spec 2026-12-20). The fee for one Pokemon's meal is the wave's money amount times this: lorenzo
- * said "a multiple of the wave's money amount" without the multiple, so 1.0 is my default (the encounter also needs that much money to be offered at all) */
-#define GC_TONIO_MONEY_MULTIPLIER 1.0
+ * said "a multiple of the wave's money amount", then named the multiple: 0.5x (2026-12-21). The encounter also needs that much money to be offered at all. */
+#define GC_TONIO_MONEY_MULTIPLIER 0.5
 double gc_tonio_price(const gc_run *run);                  /* the fee for one Pokemon's meal: the wave's money amount times TONIO_MONEY_MULTIPLIER */
 bool gc_tonio_pick_ok(const gc_run *run, int option, int idx);   /* option 0: a member that is not fainted, has not eaten, and the money is there */
 void gc_tonio_setup_screen(gc_run *run);                   /* the first screen's pick and args */

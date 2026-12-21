@@ -50,6 +50,8 @@ plant all-dead-gives 's|    if (!alive) return;.*|    (void)alive;|'
 plant hp-event-missing 's|    if (ev) { ev->a = 0; ev->b = idx; ev->c = 1; }|    (void)ev;|'
 plant rule-min-wave 's|\[GC_ME_TONIO\]                   = {GC_ME_COMMON,20,180,|[GC_ME_TONIO]                   = {GC_ME_COMMON,10,180,|' gc_mystery.c
 plant rule-tier 's|\[GC_ME_TONIO\]                   = {GC_ME_COMMON,20,180,|[GC_ME_TONIO]                   = {GC_ME_GREAT,20,180,|' gc_mystery.c
+plant fee-multiple 's|#define GC_TONIO_MONEY_MULTIPLIER 0.5|#define GC_TONIO_MONEY_MULTIPLIER 1.0|' internal.h
+plant rule-multiple 's|{GC_ME_COMMON,20,180,1,0,0,GC_TONIO_MONEY_MULTIPLIER,0},|{GC_ME_COMMON,20,180,1,0,0,1.0,0},|' gc_mystery.c
 plant rule-no-money 's|{GC_ME_COMMON,20,180,1,0,0,GC_TONIO_MONEY_MULTIPLIER,0},|{GC_ME_COMMON,20,180,1,0,0,0,0},|' gc_mystery.c
 plant not-in-all-biomes 's|    case GC_ME_DARBY: case GC_ME_JOBIN: case GC_ME_TONIO:|    case GC_ME_DARBY: case GC_ME_JOBIN:|' gc_mystery.c
 plant battle-end-hook-gone 's|^    gc_tonio_resolve(run);   /\* Tonio.s Trattoria (custom content): the wave after.*|    (void)0;|' gc_phases.c
