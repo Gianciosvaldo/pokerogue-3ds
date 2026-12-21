@@ -1,5 +1,6 @@
 #include "football_weather_draft.h"
 #include "gc/data.h"
+#include <stdio.h>
 #include <string.h>
 unsigned football_draft_abilities(const gc_system *profile,unsigned species,uint8_t slots[3],uint16_t abilities[3])
 {
@@ -60,4 +61,52 @@ void football_weather_draft_summary(const gc_system *profile,unsigned species,Fo
         if(note.now>out->now){out->now=note.now;out->now_ability=note.now_ability;out->now_passive=note.now_passive;}
         if(note.later>out->later){out->later=note.later;out->later_ability=note.later_ability;out->later_species=note.later_species;out->later_passive=note.later_passive;}
     }
+}
+static int8_t clamp8(int v){return (int8_t)(v<-127?-127:v>127?127:v);}
+unsigned football_weather_draft_effects(const FootballAttributes *base,int type1,int type2,unsigned ability,unsigned passive,FootballDraftEffect out[FB_DRAFT_EFFECT_MAX])
+{
+    if(!base || !out)return 0;
+    unsigned n=0;
+    for(unsigned c=1;c<FB_WEATHER_COUNT+FB_TERRAIN_COUNT-1;++c){
+        const bool weather=c<FB_WEATHER_COUNT;const unsigned value=weather?c:c-(FB_WEATHER_COUNT-1);
+        FootballAttributes now;football_weather_preview(base,type1,type2,ability,passive,weather?value:0,weather?0:value,&now);
+        const int d[8]={(int)now.spd-base->spd,(int)now.agi-base->agi,(int)now.str-base->str,(int)now.tak-base->tak,(int)now.sta-base->sta,(int)now.thp-base->thp,(int)now.tha-base->tha,(int)now.cth-base->cth};
+        bool changed=false;for(unsigned i=0;i<8;++i)changed|=d[i]!=0;
+        if(!changed)continue;
+        FootballDraftEffect *e=&out[n++];e->kind=weather?1:2;e->value=(uint8_t)value;
+        for(unsigned i=0;i<8;++i)e->delta[i]=clamp8(d[i]);
+    }
+    return n;
+}
+const char *football_weather_draft_effect_name(const FootballDraftEffect *effect)
+{
+    if(!effect)return "";
+    return effect->kind==1?football_weather_name(effect->value):effect->kind==2?football_terrain_name(effect->value):"";
+}
+/* "All -5" or "All -6 to -12" for attributes [from, to) that all changed the same way, the smaller change first. */
+static void group(FootballDraftDelta *out,const char *name,const int8_t *delta,unsigned from,unsigned to)
+{
+    int lo=127,hi=0;
+    for(unsigned i=from;i<to;++i){const int a=delta[i]<0?-delta[i]:delta[i];if(a<lo)lo=a;if(a>hi)hi=a;}
+    const int sign=delta[from]<0?-1:1;
+    if(lo==hi)snprintf(out->text,sizeof out->text,"%s %+d",name,sign*lo);else snprintf(out->text,sizeof out->text,"%s %+d to %+d",name,sign*lo,sign*hi);
+    out->sign=(int8_t)sign;
+}
+static bool one_way(const int8_t *delta,unsigned from,unsigned to)
+{
+    for(unsigned i=from;i<to;++i)if(!delta[i] || (delta[i]<0)!=(delta[from]<0))return false;
+    return true;
+}
+unsigned football_weather_draft_deltas(const FootballDraftEffect *effect,FootballDraftDelta out[8])
+{
+    static const char *const labels[8]={"SPD","AGI","STR","TAK","STA","THP","THA","CTH"};
+    if(!effect || !out)return 0;
+    unsigned n=0,from=0;
+    if(one_way(effect->delta,0,8)){group(&out[0],"All",effect->delta,0,8);return 1;}
+    if(one_way(effect->delta,0,5)){group(&out[n++],"Physical",effect->delta,0,5);from=5;}
+    for(unsigned i=from;i<8;++i){
+        if(!effect->delta[i])continue;
+        snprintf(out[n].text,sizeof out[n].text,"%s %+d",labels[i],effect->delta[i]);out[n].sign=effect->delta[i]<0?-1:1;++n;
+    }
+    return n;
 }

@@ -61,4 +61,18 @@ void football_menu_bar(float x,float y,float w,float h,unsigned value,unsigned m
 int football_menu_row_at(float x,float y);
 /* The top screen (400 x 240): an arena background, picked by the round, behind the windows the caller draws. */
 void football_menu_top_bg(unsigned round);
+/* Small print in the game's own pixel font (the instruction line's, 8 logical px, readable on a 3DS where the emerald font at 12 px is not): at its own size, never shrunk; a text
+ * wider than max_w is cut and ends in "..". `color` 0 is white, else the text colour (its shadow follows from it). Returns the width drawn. */
+float football_menu_pixel(float x,float y,float max_w,rr_color color,const char *s);
+float football_menu_pixel_right(float right,float y,float max_w,rr_color color,const char *s);
+float football_menu_pixel_center(float center,float y,float max_w,rr_color color,const char *s);
+/* How wide a text is in the pixel font. */
+float football_menu_pixel_width(const char *s);
+/* The same, wrapped to a column and cut at max_lines lines. */
+void football_menu_pixel_wrap(float x,float y,float w,int max_lines,rr_color color,const char *s);
+/* The colours small print is told in (the game's own: gold for numbers, green for a gain, red for a loss, grey for what is not so). */
+#define FM_GOLD RR_RGBA(0xe8,0xe8,0xa8,255)
+#define FM_GREEN RR_RGBA(0x78,0xc8,0x50,255)
+#define FM_RED RR_RGBA(0xf8,0x58,0x58,255)
+#define FM_GREY RR_RGBA(0xa0,0xa0,0xa0,255)
 #endif

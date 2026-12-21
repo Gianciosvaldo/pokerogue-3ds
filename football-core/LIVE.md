@@ -387,12 +387,28 @@ slot brings now, and the best a form it evolves into brings in the **same slot**
 (the best over the allowed slots, for the list). `football_weather_ability_role` says what an ability does: sets a weather or terrain (`FB_ROLE_SETS`), clears the weather (Cloud Nine, Air Lock:
 `FB_ROLE_CLEARS`) or does something in one (`FB_ROLE_USES`: the speed abilities, Protosynthesis and Quark Drive, Rain Dish, Dry Skin, Ice Body, the sun-proof list, Levitate in a terrain, Lightning Rod and Volt Absorb in
 lightning), with the words for the tip and a one-word tag. `football_roster_starter_slot` is the starter of one slot; `football_roster_starter` still takes the first allowed.
-The screen: each draft row says it after the name, **[Rain]** for a Pokemon that sets it, **(Rain)** for one that does something in it, with **later** when it is what a form it evolves into
-brings (the stronger of now and later is the one told); the top panel has the ability that will be drafted at the right of "Best at", with "(2/3)" when there is a choice; the tip bar says
-what the ability brings ("Drizzle: Sets Rain, once a game", "As Pelipper (Drizzle): Sets Rain, once a game"); **SELECT, ZR or a tap on the footer** go to the next ability (SELECT, because the
-Old 3DS has no ZR), A drafts it (`ability_index` of the roster member), and a pick is kept for a species while the cursor is away. `tests/weather_draft_test.c` (engine, 2,809 checks over every
-draftable species, and a drafted Wingull reaching the match as a Pelipper with Drizzle only from its second slot), the draft block of `tests/live_screen_test.c` and
-`tests/weather_draft_plant.sh` (62 faults, every one must fail them). The list's notes are worked out once a species is on screen and kept (about 10 KB; the cost on a console is **not measured**).
+The screen (2026-12-21 grid, below): a small dot in the corner of a cell, blue for a Pokemon that sets or clears a condition, green for one that does something in it (the stronger of what it is now
+and what a form it evolves into brings); the top panel has the ability that will be drafted under the name of the position it plays best, with "(2/3)" when there is a choice; the tip bar says
+what the ability brings ("Drizzle: Sets Rain, once a game", "As Pelipper (Drizzle): Sets Rain, once a game"); **SELECT, ZR or a tap on the ability button in the top band** go to the next ability
+(SELECT, because the Old 3DS has no ZR), A drafts it (`ability_index` of the roster member), and a pick is kept for a species while the cursor is away. `tests/weather_draft_test.c` (engine,
+over every draftable species, and a drafted Wingull reaching the match as a Pelipper with Drizzle only from its second slot), the draft block of `tests/live_screen_test.c` and
+`tests/weather_draft_plant.sh` (88 faults, every one must fail them).
+
+### The draft list: a grid with a filter and a sort (2026-12-21)
+
+lorenzo (2026-12-21): the draft had "no way to quickly access a pokemon, sort them out, only select some", and the typing-boosted stats were not shown. The list is now a grid like the Pokedex's
+(`game/source/football_draft.c`): nine columns of 34 px and four rows of icons with the cost under each, a white frame on the highlighted one, a scroll bar; the D-pad moves in it (left and right
+wrap the whole list, up and down keep the column and wrap), **L and R page** by four rows, a tap on a cell moves to it and a second tap drafts it. **X or the Filter button** opens the menu of the
+Pokedex's shape (position, type, generation, rarity, weather role, already picked, "only what the points left pay for", sort, order, reset); a column with several choices opens a list of `[x]` toggles
+and the last one on stays on. **Y or the Sort button** steps the sort (number, cost, name, then each of the eight attributes, best first with Order: Descending); a new sort or filter starts at the first
+species, a pick or an undo keeps the cursor. The button says "Filter (n)" for the n filter columns that are not at their default (the sort is not one: it has its own button). The model is
+`football_draft_list.c` (plain data, `tests/draft_list_test.c`, with 42 planted faults in `tests/draft_screen_plant.sh`).
+
+The top panel shows what typing does (`football_weather_draft_effects`, the same code as the match, via `football_weather_preview`): "Type +10% as RB" is the position fit the types give to the position it
+plays best (`football_stats_type_scalar`; typing in the engine only moves that fit, never the eight attributes), and "On the field:" lists the weather and terrain conditions that change its attributes, the
+biggest first, as "All -5", "Physical +4 to +9" or single attributes ("TAK -5 THA -6"), at most four lines and "+N more conditions" past that. Every one of the 571 base species and ability
+combinations changes under at least one condition, so the sentence for none is never shown on today's data. Fonts are the game's pixel font (`football_menu_pixel*`, 8 px, cut with ".." instead of shrunk), the
+windows are `WIN_NORMAL`. The pixel text width on a console is **not measured** (the host test estimates 4 px a character, the font is about 5 to 6), and the draw cost on an Old 3DS is not measured.
 
 ### Tests
 

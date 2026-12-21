@@ -224,10 +224,95 @@ static void passives(void)
     match.passive[FB_HOME][0]=ABILITY_ID_ELECTRIC_SURGE;football_weather_set_form(&match,FB_HOME,0,POKEMON_TYPE_FIRE,-1,ABILITY_ID_LEVITATE);
     CHECK(match.passive[FB_HOME][0]==ABILITY_ID_ELECTRIC_SURGE && match.ability[FB_HOME][0]==ABILITY_ID_LEVITATE);
 }
+/* The attribute changes the draft lists for a species (lorenzo 2026-12-21): the same numbers as the match's own weather_attributes, only for the conditions that change something. */
+static const FootballDraftEffect *effect_of(const FootballDraftEffect *list,unsigned n,unsigned kind,unsigned value)
+{
+    for(unsigned i=0;i<n;++i)if(list[i].kind==kind && list[i].value==value)return &list[i];
+    return NULL;
+}
+static void effects(void)
+{
+    const FootballAttributes base={60,60,60,60,60,60,60,60};FootballDraftEffect e[FB_DRAFT_EFFECT_MAX];
+    CHECK(football_weather_draft_effects(NULL,0,-1,0,0,e)==0 && football_weather_draft_effects(&base,0,-1,0,0,NULL)==0);
+    CHECK(!strcmp(football_weather_draft_effect_name(NULL),"") && FB_DRAFT_EFFECT_MAX==9);
+    /* A plain Normal type: the sand takes tackling, throw accuracy and catching, the snow a little speed, the Electric Terrain speed and agility, the Grassy Terrain more speed; no sun or rain. */
+    unsigned n=football_weather_draft_effects(&base,POKEMON_TYPE_NORMAL,-1,0,0,e);
+    CHECK(n==4 && !effect_of(e,n,1,FB_WEATHER_SUN) && !effect_of(e,n,1,FB_WEATHER_RAIN));
+    const FootballDraftEffect *sand=effect_of(e,n,1,FB_WEATHER_SAND);
+    CHECK(sand && sand->delta[3]<0 && sand->delta[6]<0 && sand->delta[7]<0 && !sand->delta[0] && !sand->delta[2] && !strcmp(football_weather_draft_effect_name(sand),"Sandstorm"));
+    CHECK(effect_of(e,n,1,FB_WEATHER_SNOW)->delta[0]<0 && effect_of(e,n,2,FB_TERRAIN_ELECTRIC)->delta[0]>0 && effect_of(e,n,2,FB_TERRAIN_GRASSY)->delta[0]<0);
+    CHECK(!strcmp(football_weather_draft_effect_name(effect_of(e,n,2,FB_TERRAIN_GRASSY)),"Grassy Terrain"));
+    /* Rock and Ground gain in the sand, in every physical attribute; Water loses in the sun and Fire in the rain (5 points in each); Ice gains tackling and stamina in the snow. */
+    n=football_weather_draft_effects(&base,POKEMON_TYPE_ROCK,POKEMON_TYPE_GROUND,0,0,e);sand=effect_of(e,n,1,FB_WEATHER_SAND);
+    CHECK(sand && sand->delta[0]>0 && sand->delta[2]>0 && sand->delta[3]>0 && sand->delta[4]>0 && !sand->delta[6] && !sand->delta[7]);
+    n=football_weather_draft_effects(&base,POKEMON_TYPE_WATER,-1,0,0,e);
+    CHECK(effect_of(e,n,1,FB_WEATHER_SUN) && effect_of(e,n,1,FB_WEATHER_SUN)->delta[0]==-5 && effect_of(e,n,1,FB_WEATHER_SUN)->delta[7]==-5 && !effect_of(e,n,1,FB_WEATHER_RAIN));
+    n=football_weather_draft_effects(&base,POKEMON_TYPE_FIRE,-1,0,0,e);
+    CHECK(effect_of(e,n,1,FB_WEATHER_RAIN) && effect_of(e,n,1,FB_WEATHER_RAIN)->delta[4]==-5 && !effect_of(e,n,1,FB_WEATHER_SUN));
+    n=football_weather_draft_effects(&base,POKEMON_TYPE_ICE,-1,0,0,e);
+    CHECK(effect_of(e,n,1,FB_WEATHER_SNOW)->delta[3]>0 && effect_of(e,n,1,FB_WEATHER_SNOW)->delta[4]>0 && !effect_of(e,n,1,FB_WEATHER_SNOW)->delta[0]);
+    /* Flying is unaffected by the terrains and gains speed in the winds; Fairy gains 5 in every attribute in the Misty Terrain, a Dragon loses; Psychic gains accuracy in its own. */
+    n=football_weather_draft_effects(&base,POKEMON_TYPE_FLYING,-1,0,0,e);
+    CHECK(!effect_of(e,n,2,FB_TERRAIN_ELECTRIC) && !effect_of(e,n,2,FB_TERRAIN_GRASSY) && effect_of(e,n,1,FB_WEATHER_WINDS)->delta[0]>0);
+    n=football_weather_draft_effects(&base,POKEMON_TYPE_FAIRY,-1,0,0,e);
+    CHECK(effect_of(e,n,2,FB_TERRAIN_MISTY) && effect_of(e,n,2,FB_TERRAIN_MISTY)->delta[0]==5 && effect_of(e,n,2,FB_TERRAIN_MISTY)->delta[7]==5);
+    n=football_weather_draft_effects(&base,POKEMON_TYPE_DRAGON,-1,0,0,e);CHECK(effect_of(e,n,2,FB_TERRAIN_MISTY)->delta[0]<0 && effect_of(e,n,2,FB_TERRAIN_MISTY)->delta[5]<0);
+    n=football_weather_draft_effects(&base,POKEMON_TYPE_PSYCHIC,-1,0,0,e);CHECK(effect_of(e,n,2,FB_TERRAIN_PSYCHIC)->delta[6]>0 && effect_of(e,n,2,FB_TERRAIN_PSYCHIC)->delta[7]>0);
+    /* An ability and a passive count: Swift Swim is speed in the rain, Protosynthesis its best attribute (the first of a tie) in the sun, Levitate keeps the terrains off. */
+    n=football_weather_draft_effects(&base,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_SWIFT_SWIM,0,e);CHECK(effect_of(e,n,1,FB_WEATHER_RAIN) && effect_of(e,n,1,FB_WEATHER_RAIN)->delta[0]>0);
+    n=football_weather_draft_effects(&base,POKEMON_TYPE_NORMAL,-1,0,ABILITY_ID_SWIFT_SWIM,e);CHECK(effect_of(e,n,1,FB_WEATHER_RAIN) && effect_of(e,n,1,FB_WEATHER_RAIN)->delta[0]>0); /* its passive */
+    n=football_weather_draft_effects(&base,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_PROTOSYNTHESIS,0,e);CHECK(effect_of(e,n,1,FB_WEATHER_SUN) && effect_of(e,n,1,FB_WEATHER_SUN)->delta[0]>0);
+    n=football_weather_draft_effects(&base,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_LEVITATE,0,e);CHECK(!effect_of(e,n,2,FB_TERRAIN_ELECTRIC) && !effect_of(e,n,2,FB_TERRAIN_GRASSY));
+    /* Every entry is a condition that changes something, at most once each, and the list is the match's own numbers: each delta is what football_weather_preview gives. */
+    for(unsigned t=0;t<18;++t){
+        FootballAttributes mixed={80,45,70,30,55,90,20,65};
+        n=football_weather_draft_effects(&mixed,(int)t,t==POKEMON_TYPE_NORMAL?-1:POKEMON_TYPE_NORMAL,0,0,e);CHECK(n<=FB_DRAFT_EFFECT_MAX);
+        for(unsigned i=0;i<n;++i){
+            bool nonzero=false;for(unsigned k=0;k<8;++k)nonzero|=e[i].delta[k]!=0;CHECK(nonzero && (e[i].kind==1 || e[i].kind==2));
+            for(unsigned j=i+1;j<n;++j)CHECK(e[i].kind!=e[j].kind || e[i].value!=e[j].value);
+            FootballAttributes got;football_weather_preview(&mixed,(int)t,t==POKEMON_TYPE_NORMAL?-1:POKEMON_TYPE_NORMAL,0,0,e[i].kind==1?e[i].value:0,e[i].kind==2?e[i].value:0,&got);
+            CHECK(got.spd-mixed.spd==e[i].delta[0] && got.agi-mixed.agi==e[i].delta[1] && got.str-mixed.str==e[i].delta[2] && got.tak-mixed.tak==e[i].delta[3]);
+            CHECK(got.sta-mixed.sta==e[i].delta[4] && got.thp-mixed.thp==e[i].delta[5] && got.tha-mixed.tha==e[i].delta[6] && got.cth-mixed.cth==e[i].delta[7]);
+        }
+    }
+}
+/* The pieces an effect is told in: one attribute alone, the groups, the ranges. */
+static void deltas(void)
+{
+    FootballDraftDelta d[8];FootballDraftEffect e={1,FB_WEATHER_SAND,{0}};
+    CHECK(football_weather_draft_deltas(NULL,d)==0 && football_weather_draft_deltas(&e,NULL)==0 && football_weather_draft_deltas(&e,d)==0);
+    e.delta[3]=-12;e.delta[6]=-12;e.delta[7]=-12;
+    CHECK(football_weather_draft_deltas(&e,d)==3 && !strcmp(d[0].text,"TAK -12") && !strcmp(d[1].text,"THA -12") && !strcmp(d[2].text,"CTH -12") && d[0].sign==-1 && d[2].sign==-1);
+    memset(&e,0,sizeof e);
+    for(unsigned i=0;i<8;++i){e.delta[i]=-5;}
+    CHECK(football_weather_draft_deltas(&e,d)==1 && !strcmp(d[0].text,"All -5") && d[0].sign==-1);
+    for(unsigned i=0;i<8;++i){e.delta[i]=(int8_t)(5+i);}
+    CHECK(football_weather_draft_deltas(&e,d)==1 && !strcmp(d[0].text,"All +5 to +12") && d[0].sign==1);
+    for(unsigned i=0;i<8;++i){e.delta[i]=(int8_t)-(int)(6+(i%3)*3);}
+    CHECK(football_weather_draft_deltas(&e,d)==1 && !strcmp(d[0].text,"All -6 to -12") && d[0].sign==-1); /* the smaller change first */
+    memset(&e,0,sizeof e);
+    for(unsigned i=0;i<5;++i){e.delta[i]=(int8_t)(4+i);}
+    CHECK(football_weather_draft_deltas(&e,d)==1 && !strcmp(d[0].text,"Physical +4 to +8") && d[0].sign==1);
+    for(unsigned i=0;i<5;++i){e.delta[i]=9;}
+    e.delta[6]=-3;
+    CHECK(football_weather_draft_deltas(&e,d)==2 && !strcmp(d[0].text,"Physical +9") && !strcmp(d[1].text,"THA -3") && d[1].sign==-1);
+    e.delta[2]=-1; /* not all the same way: the five are told one by one */
+    CHECK(football_weather_draft_deltas(&e,d)==6 && !strcmp(d[0].text,"SPD +9") && !strcmp(d[2].text,"STR -1") && d[2].sign==-1 && !strcmp(d[5].text,"THA -3"));
+    memset(&e,0,sizeof e);e.delta[0]=12;e.delta[1]=0;
+    CHECK(football_weather_draft_deltas(&e,d)==1 && !strcmp(d[0].text,"SPD +12") && d[0].sign==1);
+    e.delta[1]=3;e.delta[2]=3;e.delta[3]=3;e.delta[4]=3; /* five the same way */
+    CHECK(football_weather_draft_deltas(&e,d)==1 && !strcmp(d[0].text,"Physical +3 to +12"));
+    e.delta[5]=-2;e.delta[6]=-2;e.delta[7]=-2; /* eight, but not one way: the group of five and the three */
+    CHECK(football_weather_draft_deltas(&e,d)==4 && !strcmp(d[1].text,"THP -2") && !strcmp(d[3].text,"CTH -2"));
+    memset(&e,0,sizeof e);for(unsigned i=0;i<7;++i){e.delta[i]=-5;} /* seven the same way and the eighth nothing: not "All" */
+    CHECK(football_weather_draft_deltas(&e,d)==3 && !strcmp(d[0].text,"Physical -5") && !strcmp(d[1].text,"THP -5") && !strcmp(d[2].text,"THA -5"));
+    memset(&e,0,sizeof e);for(unsigned i=0;i<4;++i){e.delta[i]=2;} /* four of the five, the fifth nothing: one by one, no group */
+    CHECK(football_weather_draft_deltas(&e,d)==4 && !strcmp(d[0].text,"SPD +2") && !strcmp(d[3].text,"TAK +2"));
+}
 int main(void)
 {
     football_test_unlock_all(&profile);
-    roles();drafted();notes();summary();reaches_the_match();passives();
+    roles();drafted();notes();summary();reaches_the_match();passives();effects();deltas();
     printf("weather-draft-test: %u checks passed\n",checks);
     return 0;
 }

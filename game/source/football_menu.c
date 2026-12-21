@@ -30,6 +30,51 @@ void football_menu_wrap(text_style style,int px,float x,float y,float w,int max_
     text_opts o=text_defaults();o.font_px=px;o.wrap_w=w;o.max_lines=max_lines;
     text_draw(style,x,y,s,&o);
 }
+/* The pixel font's size, in canvas px (ui_text.c: TS_INSTRUCTIONS_TEXT is 48, 8 logical). */
+enum { PIXEL_PX=48 };
+static rr_color shadow_of(rr_color c)
+{
+    /* the game's text shadows are a darker tone of the same colour: the gold, green and red it uses have their own */
+    if(c==FM_GOLD)return RR_RGBA(0xa0,0xa0,0x60,255);
+    if(c==FM_GREEN)return RR_RGBA(0x30,0x68,0x50,255);
+    if(c==FM_RED)return RR_RGBA(0x80,0x20,0x20,255);
+    if(c==FM_GREY)return RR_RGBA(0x63,0x63,0x63,255);
+    return RR_RGBA(0x70,0x70,0x70,255);
+}
+/* `s` cut to max_w at the pixel font's size, ending in ".." when it had to be cut; out holds the text to draw. */
+static void pixel_fit(const char *s,float max_w,char *out,size_t size)
+{
+    snprintf(out,size,"%s",s?s:"");
+    if(max_w<=0){out[0]=0;return;}
+    size_t n=strlen(out);
+    if(text_line_width(TS_INSTRUCTIONS_TEXT,PIXEL_PX,out,-1)<=max_w)return;
+    while(n>0){
+        --n;out[n]=0;
+        char cut[160];snprintf(cut,sizeof cut,"%.157s..",out);
+        if(text_line_width(TS_INSTRUCTIONS_TEXT,PIXEL_PX,cut,-1)<=max_w){snprintf(out,size,"%s",cut);return;}
+    }
+    out[0]=0;
+}
+static float pixel(float x,float y,float max_w,rr_color color,const char *s,float origin_x)
+{
+    if(!s || !s[0])return 0;
+    char fit[160];pixel_fit(s,max_w,fit,sizeof fit);
+    if(!fit[0])return 0;
+    text_opts o=text_defaults();o.font_px=PIXEL_PX;o.origin_x=origin_x;
+    if(color){o.color=color;o.shadow=shadow_of(color);}
+    return text_draw(TS_INSTRUCTIONS_TEXT,x,y,fit,&o);
+}
+float football_menu_pixel(float x,float y,float max_w,rr_color color,const char *s){return pixel(x,y,max_w,color,s,0);}
+float football_menu_pixel_right(float right,float y,float max_w,rr_color color,const char *s){return pixel(right,y,max_w,color,s,1);}
+float football_menu_pixel_center(float center,float y,float max_w,rr_color color,const char *s){return pixel(center,y,max_w,color,s,.5f);}
+float football_menu_pixel_width(const char *s){return s && s[0]?text_line_width(TS_INSTRUCTIONS_TEXT,PIXEL_PX,s,-1):0;}
+void football_menu_pixel_wrap(float x,float y,float w,int max_lines,rr_color color,const char *s)
+{
+    if(!s || !s[0])return;
+    text_opts o=text_defaults();o.font_px=PIXEL_PX;o.wrap_w=w;o.max_lines=max_lines;
+    if(color){o.color=color;o.shadow=shadow_of(color);}
+    text_draw(TS_INSTRUCTIONS_TEXT,x,y,s,&o);
+}
 void football_menu_panel(float x,float y,float w,float h){ui_window(x,y,w,h,WIN_NORMAL);}
 void football_menu_select(float x,float y,float w,float h)
 {

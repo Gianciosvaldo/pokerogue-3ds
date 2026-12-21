@@ -21,7 +21,7 @@ static struct {
     FakeRect rects[FAKE_CAP];
 } fake;
 /* Every distinct text checked so far, so a test can say which menus it has seen. */
-static char fake_seen[1024][96];static unsigned fake_seen_count;
+static char fake_seen[4096][96];static unsigned fake_seen_count;
 __attribute__((unused)) static bool fake_saw(const char *prefix){for(unsigned i=0;i<fake_seen_count;++i)if(!strncmp(fake_seen[i],prefix,strlen(prefix)))return true;return false;}
 static void fake_begin(rr_screen screen)
 {
@@ -76,7 +76,7 @@ float text_draw(text_style st,float x,float y,const char *s,const text_opts *o)
 static void fake_check(void)
 {
     for(unsigned i=0;i<fake.text_count;++i){bool known=false;for(unsigned j=0;j<fake_seen_count && !known;++j)known=!strcmp(fake_seen[j],fake.texts[i].text);
-        if(!known && fake_seen_count<1024)snprintf(fake_seen[fake_seen_count++],sizeof fake_seen[0],"%s",fake.texts[i].text);}
+        if(!known && fake_seen_count<4096)snprintf(fake_seen[fake_seen_count++],sizeof fake_seen[0],"%s",fake.texts[i].text);}
     for(unsigned i=0;i<fake.text_count;++i){
         const FakeRect *t=&fake.texts[i].box;bool housed=false;
         for(unsigned j=0;j<fake.window_count && !housed;++j){const FakeRect *w=&fake.windows[j];

@@ -1,5 +1,6 @@
 #include "football_screen.h"
 #include "football_live_systems.h"
+#include "football_draft.h"
 #include "football_weather_draft.h"
 #include "football_sound.h"
 #include "football_live_art.h"
@@ -14,6 +15,7 @@
 #include <3ds.h>
 #include <assert.h>
 #include <errno.h>
+#include <math.h>
 #include "football_profile_fixture.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,7 +31,8 @@ void hidCircleRead(circlePosition *p){*p=circle;}
 bool ui_busy(void){return false;}bool ui_input_repeating(void){return false;}float ui_game_speed(void){return speed;}void ui_set_game_speed(float v){speed=v;}
 ui_screen *ui_top(void){return top;}
 void ui_set(ui_screen *s){ui_screen *old=top;top=s;if(old && old->leave)old->leave(old);if(s->enter)s->enter(s);}
-void ui_push_options(const char *const *o,int count,bool cancel,void(*done)(int,void*),void *arg){assert(o && count>0 && cancel);top=&overlay;answer_fn=done;answer_arg=arg;}
+static char pushed[32][72];static int pushed_count; /* the labels of the last menu pushed */
+void ui_push_options(const char *const *o,int count,bool cancel,void(*done)(int,void*),void *arg){assert(o && count>0 && count<=32 && cancel);for(int i=0;i<count;++i)snprintf(pushed[i],sizeof pushed[i],"%s",o[i]);pushed_count=count;top=&overlay;answer_fn=done;answer_arg=arg;}
 static unsigned match_music,title_music;static unsigned music_round;
 void bgm_on_football_match(unsigned seed,unsigned round){assert(seed);++match_music;music_round=round;}
 void bgm_on_title(void){++title_music;}
@@ -76,6 +79,13 @@ bool football_render_draw_sprite(const rr_frame *f,float x,float y,float scale,b
 static int portrait_trainer=-1;static unsigned portraits;static const rr_frame portrait_frame={.src_w=64,.src_h=80};
 const char *gm_trainer_sprite_key(int type,int variant,int partner){(void)variant;(void)partner;portrait_trainer=type;return "fake_trainer";}
 const rr_frame *img_anim_frame(const char *key,int i){assert(!strcmp(key,"images/trainer/fake_trainer") && i==0);++portraits;return &portrait_frame;}
+/* the species icons and type labels of the draft grid: each drawn wholly on the screen it is drawn on */
+static unsigned species_icons,species_log[64],species_log_n;static float icon_x[64],icon_y[64];
+void pxa_icon(int species,float x,float y,float scale,rr_color tint){(void)tint;assert(species>0 && scale>0 && x>=0 && y>=0 && x+32*scale<=fake.screen_w && y+32*scale<=fake.screen_h);++species_icons;if(species_log_n<64){icon_x[species_log_n]=x;icon_y[species_log_n]=y;species_log[species_log_n++]=(unsigned)species;}}
+/* the icons of a frame fall in a nine-column grid of 34 px cells in four rows of 41, in order, none outside the grid's window */
+static bool icons_inside_grid(void){for(unsigned i=0;i<species_log_n;++i){if(icon_x[i]!=6+(i%9)*34 || icon_y[i]!=29+(i/9)*41)return false;}return true;}
+static unsigned type_labels;void pxa_type(int type,float x,float y){assert(type>=0 && type<18 && x>=0 && y>=0 && x+32<=fake.screen_w && y+14<=fake.screen_h);++type_labels;}
+void pxa_tick(float dt){assert(dt>=0);}
 static unsigned icons_drawn;void rr_draw(const rr_frame *f,float x,float y,const rr_draw_opts *o){assert(f && o && o->scale_x>0 && x>=0 && x<320 && y>=0 && y<240);++icons_drawn;}
 /* the colour of each player's base the art was told to draw (+1 green, -1 red) */
 static int8_t bases[22];static unsigned shown_weather,shown_terrain;static float shown_flash;
@@ -107,17 +117,23 @@ int remove(const char *path)
 static void exited(void *arg){(void)arg;ui_set(&title);}
 static void press(ui_button button){assert(top->input);top->input(top,button);}
 /* Both screens drawn onto the recording fakes: nothing runs off a screen, every text sits in a window and clear of the others. */
-static char top_texts[FAKE_CAP][128];static unsigned top_text_count;
+static char top_texts[FAKE_CAP][128];static float top_text_x[FAKE_CAP],top_text_y[FAKE_CAP];static unsigned top_text_count;
 static void draw_both(void)
 {
-    notice[0]=0;fake_begin(RR_TOP);game_screen->draw(game_screen,RR_TOP);fake_check();
-    top_text_count=fake.text_count;for(unsigned i=0;i<fake.text_count;++i)snprintf(top_texts[i],sizeof top_texts[i],"%s",fake.texts[i].text);
+    notice[0]=0;species_log_n=0;fake_begin(RR_TOP);game_screen->draw(game_screen,RR_TOP);fake_check();
+    top_text_count=fake.text_count;for(unsigned i=0;i<fake.text_count;++i){snprintf(top_texts[i],sizeof top_texts[i],"%s",fake.texts[i].text);top_text_x[i]=fake.texts[i].box.x;top_text_y[i]=fake.texts[i].box.y;}
     fake_begin(RR_BOTTOM);game_screen->draw(game_screen,RR_BOTTOM);fake_check();
 }
 /* What the last frame showed on each screen (fake_saw remembers everything ever drawn). */
 static bool on_top(const char *prefix){for(unsigned i=0;i<top_text_count;++i)if(!strncmp(top_texts[i],prefix,strlen(prefix)))return true;return false;}
 /* A stat cell that shows a change ("52>67"): a digit, '>', a digit. */
 static unsigned total(const uint8_t *boost){unsigned sum=0;for(unsigned i=0;i<22;++i)sum+=boost[i];return sum;}
+/* this exact text on the top screen, with its left edge in [x0,x1) and its top at y */
+static bool top_at(const char *text,float x0,float x1,float y){for(unsigned i=0;i<top_text_count;++i)if(!strcmp(top_texts[i],text) && top_text_x[i]>=x0 && top_text_x[i]<x1 && fabsf(top_text_y[i]-y)<.6f)return true;return false;}
+static bool top_exact(const char *text){for(unsigned i=0;i<top_text_count;++i)if(!strcmp(top_texts[i],text))return true;return false;}
+/* rectangles the bottom screen drew (fills carry no colour here: a place and a size) */
+static unsigned rects_sized(float w,float h){unsigned n=0;for(unsigned i=0;i<fake.rect_count;++i)n+=fabsf(fake.rects[i].w-w)<.01f && fabsf(fake.rects[i].h-h)<.01f;return n;}
+static bool rect_at(float x,float y,float w,float h){for(unsigned i=0;i<fake.rect_count;++i)if(fabsf(fake.rects[i].x-x)<.01f && fabsf(fake.rects[i].y-y)<.01f && fabsf(fake.rects[i].w-w)<.01f && fabsf(fake.rects[i].h-h)<.01f)return true;return false;}
 static bool on_top_has(const char *part){for(unsigned i=0;i<top_text_count;++i)if(strstr(top_texts[i],part))return true;return false;}
 static bool on_top_change(void){for(unsigned i=0;i<top_text_count;++i){const char *t=top_texts[i];for(;t[0] && t[1] && t[2];++t)if(t[0]>='0' && t[0]<='9' && t[1]=='>' && t[2]>='0' && t[2]<='9')return true;}return false;}
 static bool bottom_is(const char *text){for(unsigned i=0;i<fake.text_count;++i)if(!strcmp(fake.texts[i].text,text))return true;return false;}
@@ -130,18 +146,245 @@ static void skip_notes(void){for(unsigned i=0;i<FB_FIELD_NOTES+1 && notice[0];++
 static gc_system profile,locked_profile;
 int main(void)
 {
-    football_test_unlock_all(&profile);
+    football_test_unlock_all(&profile);profile.starters[SPECIES_ID_BULBASAUR].value_reduction=4; /* its candy cost reductions count: 3 points down to a half, then a quarter */
     football_screen_args args={.profile=&profile,.entropy=5,.persistence=true,.on_exit=exited};top=&title;
     gc_system_init_defaults(&locked_profile);args.profile=&locked_profile;
     assert(football_screen_open(&args));game_screen=top;draw_both();
+    assert(bottom_has("Unlock cheaper starters or reduce Classic costs to fit 55 points.") && !bottom_has("A: pick")); /* 22 cheapest cost more than the points: the note takes the keys' place */
     for(unsigned i=0;i<25;++i){press(BTN_ACTION);press(BTN_DOWN);}
     assert(career()->phase==FB_CAREER_DRAFT && career()->roster.count<22 && writes==0);
     press(BTN_MENU);answer(4);assert(top==&title);args.profile=&profile;
     assert(football_screen_open(&args));game_screen=top;assert(speed==1);
-    /* The draft list pages with Left/Right and draws on every page; paging back and forth returns to the first row. */
-    game_screen->update(game_screen,17);draw_both();for(unsigned i=0;i<3;++i){press(BTN_RIGHT);draw_both();}for(unsigned i=0;i<3;++i)press(BTN_LEFT);draw_both();
-    /* Weather in the draft (lorenzo 2026-12-19): a mark on each row that sets or uses a condition, now or after it evolves; the ability is picked with SELECT, ZR or a tap
-     * on the footer and the pick is what the player is drafted with. A small catalog so each species is a few presses away. */
+    /* The draft is a grid of icons with a cost under each (lorenzo 2026-12-21): nine columns, four rows in view, the cursor moving over them, L and R paging, B undoing. */
+    game_screen->update(game_screen,17);draw_both();
+    {
+        const unsigned total=football_draft_total();assert(total>=500 && football_draft_shown()==total);
+        assert(species_log_n==36 && type_labels>=1 && bottom_has("Filter") && !bottom_has("Filter (") && on_bottom("Sort: Number") && on_bottom("Pick: Quarterback"));
+        assert(on_top("Choose who plays Quarterback. It costs 0.25 points."));
+        assert(on_bottom("0.25") && top_exact("0.25") && bottom_has(" shown") && on_bottom("A: pick   B: undo   X: filter   Y: sort") && on_bottom("SELECT: ability   L / R: page   START: menu")); /* a reduced cost keeps its fraction */
+        assert(rect_at(5,29,34,2) && rect_at(5,29+39,34,2) && rect_at(5,29,2,41) && rect_at(5+32,29,2,41)); /* the white frame round the highlighted cell */
+        assert(rects_sized(3,164)>=1 && rects_sized(3,164)<=2 && rect_at(313,29,3,164) && rects_sized(7,7)>=1); /* a scroll bar, and dots on the cells that sets or use a condition */
+        const unsigned first=species_log[0],second=species_log[1];
+        assert(on_top(football_live_art_species(first)) && on_top("Best at ") && on_top("SPD") && on_top("THA") && on_top("CTH"));
+        sounds_clear();press(BTN_RIGHT);draw_both();assert(on_top(football_live_art_species(second)) && sound_total==1);
+        press(BTN_DOWN);draw_both();assert(on_top(football_live_art_species(species_log[10])) && species_log_n==36);
+        press(BTN_LEFT);press(BTN_UP);draw_both();assert(on_top(football_live_art_species(first)));
+        press(BTN_DOWN);press(BTN_LEFT);draw_both();assert(on_top(football_live_art_species(species_log[8]))); /* down a row, left one cell: the last of the first row */
+        press(BTN_RIGHT);press(BTN_UP);draw_both();assert(on_top(football_live_art_species(first)));
+        /* The ends of the list wrap: left from the first cell is the last cell, right from it is the first again; up from the first row is the same column of the last row, and down
+         * from the last row the top again; down from a row above a short last row lands on its last cell. */
+        press(BTN_LEFT);draw_both();const unsigned last=species_log[species_log_n-1];assert(on_top(football_live_art_species(last)));
+        press(BTN_RIGHT);draw_both();assert(on_top(football_live_art_species(first)) && species_log[0]==first);
+        press(BTN_UP);draw_both();assert(species_log[0]!=first && species_log_n<=36);
+        {const unsigned row_first=((total-1)/9)*9,view_first=((total-1)/9>=3?(total-1)/9-3:0)*9;assert(on_top(football_live_art_species(species_log[row_first-view_first])));}
+        press(BTN_DOWN);draw_both();assert(on_top(football_live_art_species(first)) && species_log[0]==first);
+        if(total%9){ /* the last row is short */
+            press(BTN_UP);press(BTN_LEFT);press(BTN_DOWN);draw_both();assert(on_top(football_live_art_species(last)));
+            press(BTN_RIGHT);draw_both();assert(on_top(football_live_art_species(first)));
+        }
+        { /* going round keeps the column: up from column 2 of the first row is column 2 of the last row, down from there is column 2 of the first again; a column the short last row lacks
+           * lands one row higher, and down from it is the last cell */
+            const unsigned row_first=((total-1)/9)*9,view_first=((total-1)/9>=3?(total-1)/9-3:0)*9;
+            if(total%9>2){
+                press(BTN_RIGHT);press(BTN_RIGHT);press(BTN_UP);draw_both();assert(on_top(football_live_art_species(species_log[row_first-view_first+2])));
+                press(BTN_DOWN);draw_both();assert(on_top(football_live_art_species(species_log[2])) && species_log[0]==first);
+                press(BTN_LEFT);press(BTN_LEFT);draw_both();assert(on_top(football_live_art_species(first)));
+            }
+            if(total%9 && total%9<=6){
+                for(unsigned i=0;i<6;++i){press(BTN_RIGHT);}
+                press(BTN_UP);draw_both();assert(on_top(football_live_art_species(species_log[(row_first-9+6)-(row_first/9-4)*9])));
+                press(BTN_DOWN);draw_both();assert(on_top(football_live_art_species(last)));
+                press(BTN_RIGHT);draw_both();assert(on_top(football_live_art_species(first)));
+            }
+        }
+        /* L and R page by the four rows in view and stop at the ends; the grid scrolls with the cursor. */
+        press(BTN_CYCLE_SHINY);draw_both();assert(species_log_n==36 && species_log[0]!=first);
+        const unsigned paged=species_log[0];press(BTN_CYCLE_FORM);draw_both();assert(species_log[0]==first && paged!=first);
+        sounds_clear();press(BTN_CYCLE_FORM);assert(last_sound_is(SND("se/football/ui_error","ui/error")) && sound_total==1); /* already at the first */
+        for(unsigned i=0;i<total/36+2;++i){press(BTN_CYCLE_SHINY);}
+        draw_both();assert(species_log_n>0 && species_log_n<=36 && on_top(football_live_art_species(last))); /* the last page ends on the last cell, not short of it */
+        sounds_clear();press(BTN_CYCLE_SHINY);assert(last_sound_is(SND("se/football/ui_error","ui/error")) && sound_total==1); /* at the last */
+        for(unsigned i=0;i<total/36+2;++i){press(BTN_CYCLE_FORM);}
+        draw_both();assert(species_log[0]==first);
+        /* Every icon sits in its cell and the cost label under it; the grid draws what it shows and no more. */
+        assert(icons_inside_grid());
+    }
+    /* What typing does to a species (lorenzo 2026-12-21: "the typing-boosted stats aren't shown"): the position fit the types give, and the conditions that change its attributes. */
+    {
+        const unsigned total=football_draft_total();unsigned fit_up=0,fit_down=0,fit_none=0;
+        for(unsigned i=0;i<total && i<80;++i){
+            const unsigned labels_before=type_labels;draw_both();
+            /* the highlighted species is the top screen's name; find it, build what the draft builds, and compare the fit */
+            unsigned id=0;for(unsigned k=0;k<species_log_n && !id;++k)if(on_top(football_live_art_species(species_log[k])))id=species_log[k];
+            assert(id);
+            FootballPlayer p;bool built=false;
+            for(unsigned j=0;j<PR_FORM_COUNT && !built;++j)if(pr_forms[j].species==id && pr_forms[j].form_index==0)built=football_stats_generate(&p,0,&pr_forms[j],&career()->roster.maxima);
+            assert(built);
+            const int pct=(int)lroundf((football_stats_type_scalar(&p,p.position)-1.0f)*100.0f);
+            char want[64];snprintf(want,sizeof want,"Type %+d%% as %s",pct,football_position_label(p.position));
+            if(pct){assert(on_top(want));if(pct>0)++fit_up;else ++fit_down;}else{assert(!on_top("Type "));++fit_none;}
+            {   /* where it plays best, its types (one label each), its cost, and every attribute in its own row */
+                static const char *const where[6]={"Quarterback","Wide receiver","Running back","Linemen","Linebacker","Tight end or safety"};
+                char text[64];snprintf(text,sizeof text,"Best at %s",where[p.position]);assert(on_top(text));
+                assert(type_labels-labels_before==(p.secondary_type>=0 && p.secondary_type!=p.primary_type?2u:1u));
+                double value=gc_starter_value(&profile,id);snprintf(text,sizeof text,"%.2f",value);{size_t len=strlen(text);while(len>0 && text[len-1]=='0')text[--len]=0;if(len>0 && text[len-1]=='.')text[--len]=0;}
+                assert(top_exact(text));
+                const FootballAttributes *a=&p.attributes;const unsigned v[8]={a->spd,a->agi,a->str,a->tak,a->sta,a->thp,a->tha,a->cth};
+                static const char *const names[8]={"SPD","AGI","STR","TAK","STA","THP","THA","CTH"};
+                for(unsigned k=0;k<8;++k){
+                    const float x0=176.0f+(float)(k/4)*108.0f,y=92.0f+(float)(k%4)*10.0f;
+                    snprintf(text,sizeof text,"%u",v[k]);assert(top_at(names[k],x0,x0+1,y) && top_at(text,x0+20,x0+124,y));
+                }
+            }
+            /* the conditions: the names of the biggest few, "On the field:" only when there are any, "+N more conditions" when more than four */
+            FootballDraftEffect e[FB_DRAFT_EFFECT_MAX];uint8_t slots[3];uint16_t abilities[3];
+            const unsigned n=football_draft_abilities(&profile,id,slots,abilities);
+            const unsigned passive=football_roster_passive_on(&profile,id)?football_weather_form_passive(id,0):0;
+            const unsigned count=football_weather_draft_effects(&p.attributes,p.primary_type,p.secondary_type,n?abilities[0]:0,passive,e);
+            assert(on_top("On the field:")==(count>0) && on_top("Weather and terrain do not change")==(count==0));
+            if(count>4){char more[32];snprintf(more,sizeof more,"+%u more conditions",count-3);assert(on_top(more));}else assert(!on_top("+"));
+            unsigned named=0;for(unsigned k=0;k<count;++k)named+=on_top(football_weather_draft_effect_name(&e[k]));
+            assert(named==(count>4?3:count));
+            press(BTN_RIGHT);
+        }
+        assert(fit_up>0 && fit_down>0 && fit_none>0); /* all three sorts of fit were seen */
+        press(BTN_CYCLE_FORM);press(BTN_CYCLE_FORM);draw_both();
+        /* the groups an effect is told in: a Water type in the sun "All -5", a Rock/Ground type in the sand "Physical +4 to +9", a Fairy in the Misty Terrain "All +5" */
+        #define FOCUS(species) do{bool found_=false;for(unsigned k_=0;k_<=football_draft_shown() && !found_;++k_){draw_both();if(on_top(football_live_art_species(species)))found_=true;else press(BTN_RIGHT);}assert(found_);}while(0)
+        FOCUS(SPECIES_ID_SQUIRTLE);assert(on_top("All -5") && on_top("Harsh sunlight"));
+        FOCUS(SPECIES_ID_GEODUDE);assert(on_top("Sandstorm") && on_top_has("Physical +") && on_top_has(" to +"));
+        FOCUS(SPECIES_ID_CLEFFA);assert(on_top("All +5") && on_top("Misty Terrain"));
+        FOCUS(SPECIES_ID_BULBASAUR);assert(species_log[0]==SPECIES_ID_BULBASAUR);
+    }
+    /* The filter (lorenzo 2026-12-21: "no way to quickly access a pokemon, sort them out, only select some"): X opens a menu of the columns, Y steps the sort, the Filter button and the
+     * Sort button do the same by touch. */
+    {
+        const unsigned total=football_draft_total();enum{POSITION,TYPE,GENERATION,RARITY,WEATHER,PICKED,AFFORD,SORT,ORDER,RESET,DONE};
+        press(BTN_CYCLE_TERA);assert(top==&overlay && pushed_count==11 && !strcmp(pushed[POSITION],"Position: all") && !strcmp(pushed[WEATHER],"Weather: Any") && !strcmp(pushed[SORT],"Sort by: Number"));
+        assert(!strcmp(pushed[PICKED],"Already picked: Shown") && !strcmp(pushed[AFFORD],"Only what the points left pay for: Off") && !strcmp(pushed[ORDER],"Order: Ascending"));
+        answer(DONE);assert(top==game_screen && football_draft_shown()==total);
+        /* a position: only Quarterbacks; the last column left on cannot be switched off */
+        press(BTN_CYCLE_TERA);answer(POSITION);assert(pushed_count==7 && !strcmp(pushed[0],"[x] Quarterback") && !strcmp(pushed[6],"Back"));
+        for(unsigned p=1;p<6;++p)answer((int)p);
+        assert(!strcmp(pushed[0],"[x] Quarterback") && !strcmp(pushed[1],"[ ] Wide receiver"));
+        answer(0);assert(!strcmp(pushed[0],"[x] Quarterback")); /* the only one on stays on */
+        answer(6);assert(pushed_count==11 && !strcmp(pushed[POSITION],"Position: 1 of 6"));answer(DONE);
+        tick();assert(bottom_has("Filter (1)") && football_draft_shown()<total && football_draft_shown()>20);
+        const unsigned quarterbacks=football_draft_shown();
+        /* a type on top of it: fewer still, and every icon is one of them */
+        press(BTN_CYCLE_TERA);answer(TYPE);assert(pushed_count==19 && !strcmp(pushed[0],"[x] Normal") && !strcmp(pushed[18],"Back"));
+        for(unsigned t=1;t<18;++t)answer((int)t);
+        answer(0);assert(!strcmp(pushed[0],"[x] Normal")); /* the only type on stays on */
+        answer(18);assert(!strcmp(pushed[POSITION],"Position: 1 of 6") && !strcmp(pushed[TYPE],"Type: 1 of 18"));answer(DONE);
+        tick();assert(bottom_has("Filter (2)") && football_draft_shown()<quarterbacks);
+        /* a generation and a rarity column open and close like the others */
+        press(BTN_CYCLE_TERA);answer(GENERATION);assert(pushed_count==10 && !strcmp(pushed[0],"[x] Gen 1"));answer(9);answer(RARITY);assert(pushed_count==5 && !strcmp(pushed[3],"[x] Mythical"));answer(4);answer(DONE);
+        /* B on the list of columns closes the menu; B on a column goes back to the list of columns */
+        press(BTN_CYCLE_TERA);answer(RARITY);top=game_screen;answer_fn(-2,answer_arg);assert(pushed_count==11);top=game_screen;answer_fn(-2,answer_arg);
+        /* Reset puts everything back: the whole list again, the button without a count */
+        press(BTN_CYCLE_TERA);answer(RESET);assert(football_draft_shown()==total);answer(DONE);tick();assert(!bottom_has("Filter ("));
+        /* a second tap turns a row back on, the list of columns counts what is on (17 of 18, 8 of 9, 3 of 4, then all again), and the last row on of each column stays on */
+        press(BTN_CYCLE_TERA);answer(TYPE);answer(5);assert(!strncmp(pushed[5],"[ ] ",4));answer(18);assert(!strcmp(pushed[TYPE],"Type: 17 of 18"));
+        answer(TYPE);answer(5);assert(!strncmp(pushed[5],"[x] ",4));answer(18);assert(!strcmp(pushed[TYPE],"Type: all"));
+        answer(GENERATION);answer(3);assert(!strcmp(pushed[3],"[ ] Gen 4"));answer(9);assert(!strcmp(pushed[GENERATION],"Generation: 8 of 9"));
+        answer(GENERATION);answer(3);assert(!strcmp(pushed[3],"[x] Gen 4"));answer(9);assert(!strcmp(pushed[GENERATION],"Generation: all"));
+        answer(GENERATION);for(unsigned g=1;g<9;++g)answer((int)g);answer(0);assert(!strcmp(pushed[0],"[x] Gen 1") && !strcmp(pushed[8],"[ ] Gen 9"));answer(9);assert(!strcmp(pushed[GENERATION],"Generation: 1 of 9"));
+        answer(RARITY);answer(1);assert(!strcmp(pushed[1],"[ ] Sub-legendary"));answer(4);assert(!strcmp(pushed[RARITY],"Rarity: 3 of 4"));
+        answer(RARITY);answer(1);assert(!strcmp(pushed[1],"[x] Sub-legendary"));answer(4);assert(!strcmp(pushed[RARITY],"Rarity: all"));
+        answer(RARITY);answer(1);answer(2);answer(3);answer(0);assert(!strcmp(pushed[0],"[x] Ordinary"));answer(4);assert(!strcmp(pushed[RARITY],"Rarity: 1 of 4"));
+        answer(PICKED);assert(!strcmp(pushed[PICKED],"Already picked: Hidden"));answer(PICKED);assert(!strcmp(pushed[PICKED],"Already picked: Shown"));
+        answer(ORDER);assert(!strcmp(pushed[ORDER],"Order: Descending"));answer(ORDER);assert(!strcmp(pushed[ORDER],"Order: Ascending"));
+        answer(SORT);assert(!strcmp(pushed[SORT],"Sort by: Cost"));answer(SORT);assert(!strcmp(pushed[SORT],"Sort by: Name"));
+        for(unsigned i=0;i<8;++i){answer(SORT);}assert(!strcmp(pushed[SORT],"Sort by: Catching"));answer(SORT);assert(!strcmp(pushed[SORT],"Sort by: Number"));
+        answer(RESET);assert(football_draft_shown()==total);answer(DONE);tick();assert(!bottom_has("Filter ("));
+        /* the weather column: sets or clears, uses, either; Torkoal sets the sun, Rattata does nothing */
+        press(BTN_CYCLE_TERA);answer(WEATHER);assert(!strcmp(pushed[WEATHER],"Weather: Sets or clears a condition"));answer(DONE);
+        const unsigned setters=football_draft_shown();assert(setters>5 && setters<total/2);
+        draw_both();{char shown[32];snprintf(shown,sizeof shown,"%u shown",setters);assert(bottom_has(shown));}
+        assert(setters<=36 && species_log_n==setters && rects_sized(3,164)==0 && rects_sized(7,7)==setters); /* a short list: no scroll bar, a dot on every cell (each one sets or clears a condition) */
+        {const unsigned here=football_draft_species();game_screen->touch(game_screen,5+(setters%9)*34+10,29+(setters/9)*41+10);assert(football_draft_species()==here && career()->roster.count==0);} /* a tap past the last cell does nothing */
+        for(unsigned i=0;i<setters;++i){draw_both();if(on_top(football_live_art_species(SPECIES_ID_TORKOAL)))break;press(BTN_RIGHT);}assert(on_top(football_live_art_species(SPECIES_ID_TORKOAL)));
+        press(BTN_CYCLE_TERA);answer(WEATHER);assert(!strcmp(pushed[WEATHER],"Weather: Uses a condition"));answer(WEATHER);assert(!strcmp(pushed[WEATHER],"Weather: Sets, clears or uses one"));
+        const unsigned either=0;(void)either;answer(WEATHER);assert(!strcmp(pushed[WEATHER],"Weather: Any"));answer(RESET);answer(DONE);
+        /* the sort: Y steps through the columns, the Sort button taps the same; the grid is in the order the sort says */
+        press(BTN_RIGHT);press(BTN_RIGHT);press(BTN_RIGHT);press(BTN_CYCLE_NATURE);draw_both();assert(on_bottom("Sort: Cost") && !bottom_has("Filter (")); /* a sort is not a filter */
+        assert(football_draft_species()==species_log[0]); /* a new order starts at its first species */
+        for(unsigned i=1;i<species_log_n;++i)assert(gc_starter_value(&profile,species_log[i-1])<=gc_starter_value(&profile,species_log[i]));
+        assert(species_log[0]==SPECIES_ID_BULBASAUR && gc_starter_value(&profile,SPECIES_ID_BULBASAUR)==0.25); /* a cost reduced by candy puts it first: the cost is the game's, not the table's */
+        {double sum=0;assert(football_draft_cheapest(0)==0);for(unsigned i=0;i<22;++i){sum+=gc_starter_value(&profile,species_log[i%36]);assert(fabs(football_draft_cheapest(i+1)-sum)<1e-3);}
+         double five=0;for(unsigned i=0;i<5;++i)five+=gc_starter_value(&profile,species_log[i]);assert(fabs(football_draft_cheapest(5)-five)<1e-4 && football_draft_cheapest(5)>=football_draft_cheapest(4));
+         assert(football_draft_cheapest(22)>=22*0.5 && football_draft_cheapest(1)>0 && football_draft_cheapest(100000)>=football_draft_cheapest(22));}
+        press(BTN_CYCLE_TERA);answer(ORDER);assert(!strcmp(pushed[ORDER],"Order: Descending"));answer(DONE);draw_both();assert(on_bottom("Sort: Cost (desc)"));
+        for(unsigned i=1;i<species_log_n;++i)assert(gc_starter_value(&profile,species_log[i-1])>=gc_starter_value(&profile,species_log[i]));
+        assert(game_screen->touch);sounds_clear();game_screen->touch(game_screen,120,12);draw_both();assert(on_bottom("Sort: Name (desc)") && sound_total==1); /* a tap on the Sort button */
+        for(unsigned i=1;i<species_log_n;++i)assert(strcmp(football_live_art_species(species_log[i-1]),football_live_art_species(species_log[i]))>=0);
+        for(unsigned i=0;i<8;++i){press(BTN_CYCLE_NATURE);}
+        draw_both();assert(on_bottom("Sort: Catching (desc)"));press(BTN_CYCLE_NATURE);draw_both();assert(on_bottom("Sort: Number (desc)")); /* the eleven come round to the first again */
+        press(BTN_CYCLE_TERA);answer(RESET);answer(DONE);draw_both();assert(on_bottom("Sort: Number") && !bottom_has("Filter (") && species_log_n==36);
+        /* a tap on the Filter button opens the menu */
+        sounds_clear();game_screen->touch(game_screen,30,12);assert(top==&overlay && pushed_count==11);top=game_screen;answer_fn(-2,answer_arg);
+        /* the points left: only what they pay for, but a picked one stays; with nothing left the list is empty and says so */
+        FootballCareer *w=(FootballCareer *)career();
+        w->roster.cost=50;press(BTN_CYCLE_TERA);answer(AFFORD);assert(!strcmp(pushed[AFFORD],"Only what the points left pay for: On"));answer(DONE);draw_both();
+        assert(football_draft_shown()>20 && football_draft_shown()<total && bottom_has("Points left: 5 of 55"));
+        for(unsigned i=0;i<species_log_n;++i)assert(gc_starter_value(&profile,species_log[i])<=5.0001);
+        w->roster.cost=55;press(BTN_CYCLE_TERA);answer(AFFORD);assert(!strcmp(pushed[AFFORD],"Only what the points left pay for: Off"));answer(AFFORD);assert(!strcmp(pushed[AFFORD],"Only what the points left pay for: On"));answer(DONE);draw_both(); /* off and on again: the list is built again with the points as they are */
+        assert(football_draft_shown()==0 && species_log_n==0 && on_bottom("No Pokemon fit the filter.") && on_top("Nothing to show.") && on_top_has("No Pokemon fit the filter."));
+        sounds_clear();press(BTN_RIGHT);assert(last_sound_is(SND("se/football/ui_error","ui/error")) && sound_total==1);
+        sounds_clear();press(BTN_ACTION);assert(career()->roster.count==0 && last_sound_is(SND("se/football/ui_error","ui/error")) && sound_total==1); /* nothing to pick */
+        press(BTN_STATS);assert(career()->roster.count==0);
+        game_screen->touch(game_screen,100,80);game_screen->touch(game_screen,300,12);draw_both(); /* taps on nothing */
+        w->roster.cost=0;press(BTN_CYCLE_TERA);answer(RESET);answer(DONE);draw_both();assert(football_draft_shown()==total && species_log_n==36);
+        /* hidden picks: the one drafted leaves the list; B takes it back and it returns */
+        const unsigned who=species_log[0];
+        press(BTN_ACTION);assert(career()->roster.count==1 && career()->roster.mon[0].b.species==who);draw_both();assert(bottom_has("Picked"));
+        press(BTN_CYCLE_TERA);answer(PICKED);assert(!strcmp(pushed[PICKED],"Already picked: Hidden"));answer(DONE);draw_both();
+        assert(football_draft_shown()==total-1);for(unsigned i=0;i<species_log_n;++i)assert(species_log[i]!=who);
+        press(BTN_CANCEL);draw_both();assert(career()->roster.count==0 && football_draft_shown()==total && species_log[0]==who);
+        /* a pick leaves the cursor at its place in the list (on the next species), and on the last cell it stays on the new last one */
+        for(unsigned i=0;i<5;++i){press(BTN_RIGHT);}
+        draw_both();{
+            const unsigned cur=football_draft_species();unsigned next=0;
+            for(unsigned k=0;k+1<species_log_n && !next;++k)if(species_log[k]==cur)next=species_log[k+1];
+            assert(next);press(BTN_ACTION);draw_both();assert(career()->roster.count==1 && football_draft_species()==next && football_draft_shown()==total-1);
+        }
+        FOCUS(SPECIES_ID_RATTATA);assert(on_top("Choose who plays Running back. It costs 1 point.") && !on_top("Choose who plays Running back. It costs 1 points")); /* the slot being filled, and a point or points */
+        for(unsigned i=0;i<total/36+2;++i){press(BTN_CYCLE_SHINY);}
+        press(BTN_ACTION);draw_both();assert(career()->roster.count==2 && football_draft_species()==species_log[species_log_n-1] && football_draft_shown()==total-2);
+        press(BTN_CANCEL);press(BTN_CANCEL);draw_both();assert(career()->roster.count==0 && football_draft_shown()==total);
+        press(BTN_CYCLE_TERA);answer(RESET);answer(DONE);
+        /* the list shrinking under the view (the points spent, with "what the points left pay for" on): the cursor stays on its species while it is still in, and the grid never shows
+         * an empty row or hides rows above a list of four rows or fewer */
+        press(BTN_CYCLE_TERA);answer(AFFORD);answer(DONE);draw_both();
+        for(int pass=0;pass<2;++pass){ /* from the last cell, then from a cell a few pages in (entries before it leave, so its place in the list moves) */
+        w->roster.cost=0;football_draft_changed();
+        for(unsigned i=0;i<total/36+2;++i){press(BTN_CYCLE_FORM);}
+        if(pass==0){for(unsigned i=0;i<total/36+2;++i){press(BTN_CYCLE_SHINY);}}else{for(unsigned i=0;i<3;++i){press(BTN_CYCLE_SHINY);}}
+        for(w->roster.cost=0;w->roster.cost<54.9;w->roster.cost+=0.25){
+            draw_both();const unsigned here=football_draft_species();
+            w->roster.cost+=0.25;football_draft_changed();draw_both();
+            const unsigned shown=football_draft_shown(),rows=(shown+8)/9;
+            if(!shown)break;
+            if(gc_starter_value(&profile,here)<=55-w->roster.cost+1e-4)assert(football_draft_species()==here);
+            assert((species_log_n+8)/9==(rows<4?rows:4) && (rows>4 || species_log_n==shown));
+            w->roster.cost-=0.25;
+        }
+        }
+        w->roster.cost=0;press(BTN_CYCLE_TERA);answer(RESET);answer(DONE);draw_both();assert(football_draft_shown()==total && species_log_n==36);
+        /* a tap: the first on a cell moves the cursor onto it, a tap on the highlighted cell picks it (a mis-tap does not draft) */
+        draw_both();const unsigned tapped=species_log[12];
+        sounds_clear();game_screen->touch(game_screen,5+3*34+10,29+41+10);draw_both();assert(on_top(football_live_art_species(tapped)) && career()->roster.count==0 && last_sound_is(SND("se/football/ui_move","ui/select")));
+        sounds_clear();game_screen->touch(game_screen,5+3*34+10,29+41+10);assert(career()->roster.count==1 && career()->roster.mon[0].b.species==tapped && last_sound_is(SND("se/football/ui_lock","ui/select")));
+        press(BTN_CANCEL);assert(career()->roster.count==0);
+        /* the cell is the whole 34 px: its right edge and the next one's left edge; a tap off the grid does nothing; a scrolled grid is tapped as it is drawn */
+        game_screen->touch(game_screen,5+4*34+1,29+41+20);draw_both();assert(on_top(football_live_art_species(species_log[13])));
+        game_screen->touch(game_screen,5+3*34+32,29+41+10);draw_both();assert(on_top(football_live_art_species(species_log[12])) && career()->roster.count==0);
+        {const unsigned here=football_draft_species();game_screen->touch(game_screen,316,29+10);game_screen->touch(game_screen,150,29+4*41+3);game_screen->touch(game_screen,2,29+60);assert(football_draft_species()==here && career()->roster.count==0);}
+        press(BTN_CYCLE_SHINY);press(BTN_CYCLE_SHINY);draw_both();
+        {const unsigned corner=species_log[0];game_screen->touch(game_screen,5+10,29+10);draw_both();assert(on_top(football_live_art_species(corner)) && career()->roster.count==0);}
+    }
+    /* Weather in the draft (lorenzo 2026-12-19): a dot on each cell that sets or uses a condition, now or after it evolves; the ability is picked with SELECT, ZR or a tap
+     * on the ability button and the pick is what the player is drafted with. A small catalog so each species is a few presses away. */
     press(BTN_MENU);answer(4);assert(top==&title);
     {
         static gc_system few;few=profile;
@@ -158,63 +401,66 @@ int main(void)
         few.starters[SPECIES_ID_RATTATA].ability_attr=1; /* one ability only */
         few.starters[SPECIES_ID_REGIELEKI].passive_attr=3; /* its passive (Electric Surge) is unlocked and enabled */
         args.profile=&few;assert(football_screen_open(&args));game_screen=top;tick();
-        #define GO_TO(species) do{bool found_=false;for(unsigned k_=0;k_<40 && !found_;++k_){draw_both();if(on_top(football_live_art_species(species)))found_=true;else press(BTN_DOWN);}assert(found_);}while(0)
+        assert(football_draft_total()<=32 && football_draft_total()>=8);
+        #define GO_TO(species) do{bool found_=false;for(unsigned k_=0;k_<=football_draft_shown() && !found_;++k_){draw_both();if(on_top(football_live_art_species(species)))found_=true;else press(BTN_RIGHT);}assert(found_);}while(0)
         char want[96];uint8_t slots[3];uint16_t abilities[3];
-        /* Wingull: Pelipper's Drizzle sits in the second slot, so the row says "Rain later" and the ability can be cycled. */
+        /* The dots: Wingull evolves into a Pelipper, whose Drizzle sits in the second slot, so the cell has the sets-it dot and the ability can be cycled. */
         GO_TO(SPECIES_ID_WINGULL);
         const unsigned wingull=football_draft_abilities(&few,SPECIES_ID_WINGULL,slots,abilities);assert(wingull==3);
-        snprintf(want,sizeof want,"%s  [Rain later]",football_live_art_species(SPECIES_ID_WINGULL));assert(on_bottom(want));
-        snprintf(want,sizeof want,"Ability %u (1/3)",abilities[0]);assert(on_top(want));
-        assert(on_bottom("A: pick for QB    B: undo    SELECT or tap here: ability"));
+        snprintf(want,sizeof want,"Ability: Ability %u (1/3)",abilities[0]);assert(on_top(want));
+        snprintf(want,sizeof want,"Ability %u (1/3)",abilities[0]);assert(on_bottom(want)); /* the button in the band says it too */
+        assert(on_bottom("A: pick   B: undo   X: filter   Y: sort") && on_bottom("SELECT: ability   L / R: page   START: menu"));
         sounds_clear();press(BTN_STATS);assert(last_sound_is(SND("se/football/ui_move","ui/select")) && sound_total==1);draw_both();
-        snprintf(want,sizeof want,"Ability %u (2/3)",abilities[1]);assert(on_top(want));
+        snprintf(want,sizeof want,"Ability: Ability %u (2/3)",abilities[1]);assert(on_top(want));
+        snprintf(want,sizeof want,"Ability %u (2/3)",abilities[1]);assert(on_bottom(want)); /* and the button follows the pick */
         assert(on_top("As ") && on_top_has("Sets Rain, once a game.") && on_top_has("Pelipper")); /* the tip: what it becomes */
-        press(BTN_CYCLE_ABILITY);draw_both();snprintf(want,sizeof want,"Ability %u (3/3)",abilities[2]);assert(on_top(want));
-        press(BTN_STATS);draw_both();snprintf(want,sizeof want,"Ability %u (1/3)",abilities[0]);assert(on_top(want)); /* round again */
+        press(BTN_CYCLE_ABILITY);draw_both();snprintf(want,sizeof want,"Ability: Ability %u (3/3)",abilities[2]);assert(on_top(want));snprintf(want,sizeof want,"Ability %u (3/3)",abilities[2]);assert(on_bottom(want));
+        press(BTN_STATS);draw_both();snprintf(want,sizeof want,"Ability: Ability %u (1/3)",abilities[0]);assert(on_top(want)); /* round again */
         assert(!on_top("As ") && on_top("Choose who plays")); /* nothing to say of the first ability */
-        assert(game_screen->touch);sounds_clear();game_screen->touch(game_screen,100,FM_FOOT_Y+10);draw_both(); /* a tap on the footer */
-        snprintf(want,sizeof want,"Ability %u (2/3)",abilities[1]);assert(on_top(want) && last_sound_is(SND("se/football/ui_move","ui/select")) && sound_total==1);
+        assert(game_screen->touch);sounds_clear();game_screen->touch(game_screen,250,12);draw_both(); /* a tap on the ability button */
+        snprintf(want,sizeof want,"Ability: Ability %u (2/3)",abilities[1]);assert(on_top(want) && last_sound_is(SND("se/football/ui_move","ui/select")) && sound_total==1);
         {uint8_t other_slots[3];uint16_t other[3];GO_TO(SPECIES_ID_TORKOAL);assert(football_draft_abilities(&few,SPECIES_ID_TORKOAL,other_slots,other)==3);
-         snprintf(want,sizeof want,"Ability %u (1/3)",other[0]);assert(on_top(want)); /* another species starts at its own first ability */}
-        GO_TO(SPECIES_ID_WINGULL);snprintf(want,sizeof want,"Ability %u (2/3)",abilities[1]);assert(on_top(want)); /* and the pick stays while the cursor comes back */
+         snprintf(want,sizeof want,"Ability: Ability %u (1/3)",other[0]);assert(on_top(want)); /* another species starts at its own first ability */}
+        GO_TO(SPECIES_ID_WINGULL);snprintf(want,sizeof want,"Ability: Ability %u (2/3)",abilities[1]);assert(on_top(want)); /* and the pick stays while the cursor comes back */
         press(BTN_ACTION);assert(career()->roster.count==1 && career()->roster.mon[0].b.species==SPECIES_ID_WINGULL && career()->roster.mon[0].ability_index==1); /* drafted with it */
-        /* Torkoal sets the sun itself: a mark in brackets; its second ability is Drought. */
+        /* Torkoal sets the sun itself; its second ability is Drought. */
         GO_TO(SPECIES_ID_TORKOAL);
-        snprintf(want,sizeof want,"%s  [Sun]",football_live_art_species(SPECIES_ID_TORKOAL));assert(on_bottom(want));
         for(unsigned k=0;k<2 && !on_top_has("Sets Harsh sunlight, once a game.");++k){press(BTN_STATS);draw_both();}
         assert(on_top_has("Sets Harsh sunlight, once a game.") && !on_top("As "));
         press(BTN_ACTION);assert(career()->roster.count==2 && career()->roster.mon[1].b.species==SPECIES_ID_TORKOAL);
         assert(football_weather_slot_ability(SPECIES_ID_TORKOAL,0,career()->roster.mon[1].ability_index)==ABILITY_ID_DROUGHT);
-        /* Larvitar brings Tyranitar's Sand Stream two evolutions on; Goldeen has Swift Swim, which only does something in rain (parentheses, nothing to set). */
-        GO_TO(SPECIES_ID_LARVITAR);snprintf(want,sizeof want,"%s  [Sand later]",football_live_art_species(SPECIES_ID_LARVITAR));assert(on_bottom(want));
-        GO_TO(SPECIES_ID_GOLDEEN);snprintf(want,sizeof want,"%s  (Rain)",football_live_art_species(SPECIES_ID_GOLDEEN));assert(on_bottom(want));
+        /* Larvitar brings Tyranitar's Sand Stream two evolutions on; Goldeen has Swift Swim, which only does something in rain (nothing to set). */
+        GO_TO(SPECIES_ID_LARVITAR);assert(on_top("As ") && on_top_has("Tyranitar") && on_top_has("Sets Sandstorm, once a game."));
         GO_TO(SPECIES_ID_GOLDEEN);assert(on_top_has("Faster in Rain.") && !on_top_has("once a game")); /* an ability that only does something in rain: nothing to call */
         /* Clamperl has nothing for the weather, the Huntail it becomes has Swift Swim: said, with nothing to call. */
         GO_TO(SPECIES_ID_CLAMPERL);assert(on_top("As ") && on_top_has("Huntail") && on_top_has("Faster in Rain.") && !on_top_has("once a game"));
         /* Poliwag's hidden Swift Swim does something in rain, and the Politoed it becomes sets it. */
         GO_TO(SPECIES_ID_POLIWAG);for(unsigned k=0;k<2;++k){press(BTN_STATS);draw_both();}
         assert(!on_top_has("Faster in Rain, once a game") && on_top_has("Faster in Rain. As Politoed") && on_top_has("Sets Rain, once a game."));
-        /* Regieleki's own ability (Transistor) does nothing to the field, its passive sets the Electric Terrain: the row's mark and the tip say so, and it is drafted with it. */
-        GO_TO(SPECIES_ID_REGIELEKI);snprintf(want,sizeof want,"%s  [Electric]",football_live_art_species(SPECIES_ID_REGIELEKI));assert(on_bottom(want));
+        /* Regieleki's own ability (Transistor) does nothing to the field, its passive sets the Electric Terrain: the tip says so, and it is drafted with it. */
+        GO_TO(SPECIES_ID_REGIELEKI);
         snprintf(want,sizeof want,"Passive Ability %u: Sets Electric Terrain, once a game.",ABILITY_ID_ELECTRIC_SURGE);assert(on_top_has(want));
         {const unsigned before=career()->roster.count;press(BTN_ACTION);assert(career()->roster.count==before+1 && career()->roster.mon[before].b.species==SPECIES_ID_REGIELEKI && career()->roster.mon[before].b.passive_flag);}
-        /* One ability: no choice to make, the footer keeps its page hint, SELECT only says no. */
-        GO_TO(SPECIES_ID_RATTATA);assert(on_bottom("A: pick for ") && bottom_has("Left/Right: page") && !bottom_has("SELECT"));
-        snprintf(want,sizeof want,"Ability %u",football_weather_slot_ability(SPECIES_ID_RATTATA,0,0));assert(on_top(want) && !on_top_has("/1)"));
+        /* One ability: no choice to make, SELECT only says no. */
+        GO_TO(SPECIES_ID_RATTATA);
+        snprintf(want,sizeof want,"Ability: Ability %u",football_weather_slot_ability(SPECIES_ID_RATTATA,0,0));assert(on_top(want) && !on_top_has("/1)"));
         sounds_clear();press(BTN_STATS);assert(last_sound_is(SND("se/football/ui_error","ui/error")) && sound_total==1);draw_both();assert(on_top(want));
-        {char rattata[96];snprintf(rattata,sizeof rattata,"%s  ",football_live_art_species(SPECIES_ID_RATTATA));assert(!on_bottom(rattata));} /* and no mark */
+        sounds_clear();game_screen->touch(game_screen,250,12);assert(last_sound_is(SND("se/football/ui_error","ui/error")) && sound_total==1); /* and so does a tap on the ability button */
+        /* The weather filter finds the ones that do something to it: Torkoal and Wingull's line set it, Rattata does nothing. */
+        press(BTN_CYCLE_TERA);answer(4);assert(!strcmp(pushed[4],"Weather: Sets or clears a condition"));answer(10);draw_both();
+        {const unsigned n=football_draft_shown();bool wingull_in=false,rattata_in=false;
+         for(unsigned i=0;i<n;++i){wingull_in|=species_log[i]==SPECIES_ID_WINGULL;rattata_in|=species_log[i]==SPECIES_ID_RATTATA;}
+         assert(n>=4 && wingull_in && !rattata_in);}
         press(BTN_MENU);answer(4);assert(top==&title);
         #undef GO_TO
     }
     args.profile=&profile;assert(football_screen_open(&args));game_screen=top;assert(speed==1);game_screen->update(game_screen,17);draw_both();
     /* The draft is a pick for each position, in order: the header names the slot, each pick lands in it, B takes the last one back. */
     {
-        tick();assert(on_bottom("Pick your Quarterback") && on_top("QB  0/22") && on_top("Best at ") && on_top("SPD") && on_bottom("A: pick for QB"));
-        static const char *const tags[]={"QB","WR","RB","OL/DL","LB","TE/S"};
-        bool tagged=false;for(unsigned t=0;t<sizeof tags/sizeof tags[0];++t)if(on_bottom(tags[t]))tagged=true;
-        assert(tagged); /* every row says which position it is best at */
+        press(BTN_CYCLE_NATURE);tick();assert(on_bottom("Sort: Cost")); /* the cheapest first, so that 22 picks in a row fit the 55 points */
+        assert(on_bottom("Pick: Quarterback") && on_top("QB  0/22") && on_top("Best at ") && on_top("SPD") && on_bottom("A: pick"));
         for(unsigned i=0;i<22;++i){
-            char want[64];snprintf(want,sizeof want,"Pick your %s",football_slot_titles[i]);tick();assert(on_bottom(want));
+            char want[64];snprintf(want,sizeof want,"Pick: %s",football_slot_titles[i]);tick();assert(on_bottom(want));
             snprintf(want,sizeof want,"%s  %u/22",football_slot_names[i],i);assert(on_top(want));
             pack_has_football=i>=11; /* the first picks are heard on a card built before the football sounds (the upstream ones), the rest on one built with them */
             sounds_clear();press(BTN_ACTION);assert(career()->roster.count==i+1 && career()->roster.lineup[i]==i);
@@ -223,10 +469,10 @@ int main(void)
             if(i==11){sounds_clear();press(BTN_ACTION);assert(career()->roster.count==12 && last_sound_is("se/football/ui_error") && sound_total==1);}
             for(unsigned j=0;j<i;++j)assert(career()->roster.mon[j].b.species!=career()->roster.mon[i].b.species);
             if(i==2){ /* take the Wide receiver 1 back, then pick it again */
-                sounds_clear();press(BTN_CANCEL);assert(career()->roster.count==2 && last_sound_is("ui/select") && sound_total==1);tick();assert(on_bottom("Pick your Wide receiver 1"));press(BTN_ACTION);assert(career()->roster.count==3);
+                sounds_clear();press(BTN_CANCEL);assert(career()->roster.count==2 && last_sound_is("ui/select") && sound_total==1);tick();assert(on_bottom("Pick: Wide receiver 1"));press(BTN_ACTION);assert(career()->roster.count==3);
             }
             if(i==14){sounds_clear();press(BTN_CANCEL);assert(career()->roster.count==14 && last_sound_is("se/football/ui_back") && sound_total==1);press(BTN_ACTION);assert(career()->roster.count==15);}
-            if(i<21){sounds_clear();press(BTN_DOWN);assert(last_sound_is(SND("se/football/ui_move","ui/select")) && sound_total==1);} /* the cursor clicks */
+            if(i<21){sounds_clear();press(BTN_RIGHT);assert(last_sound_is(SND("se/football/ui_move","ui/select")) && sound_total==1);} /* the cursor clicks */
         }
     }
     assert(career()->phase==FB_CAREER_READY && career()->roster.count==22 && career()->roster.cost<=55);tick();assert(writes==1);
@@ -796,7 +1042,7 @@ int main(void)
         w->stone_target=-1;tick();assert(on_top("Mega Stones require a compatible holder."));
     }
     {
-        static const char *const seen[]={"Pick your ","Lineup","Swap ","Playoffs","Round 5 / 13","Choose your play","Special teams","Go for two","Touchdown!","Live play","Match won","Achievement!","Playoff elimination","Experience","Choose an evolution","Shop","Cash 1234","Playoff complete","Checkpoint preserved","Species candy","+1 Egg Voucher Premium","Egg Voucher Premium earned","Mega evolution","Tap the map","Circle Pad","Growlithe: Fire Stone","Growlithe > Arcanine","Eevee > Vaporeon"};
+        static const char *const seen[]={"Pick: ","Filter","Sort: Cost","Picked","Best at ","On the field:","Lineup","Swap ","Playoffs","Round 5 / 13","Choose your play","Special teams","Go for two","Touchdown!","Live play","Match won","Achievement!","Playoff elimination","Experience","Choose an evolution","Shop","Cash 1234","Playoff complete","Checkpoint preserved","Species candy","+1 Egg Voucher Premium","Egg Voucher Premium earned","Mega evolution","Tap the map","Circle Pad","Growlithe: Fire Stone","Growlithe > Arcanine","Eevee > Vaporeon"};
         for(unsigned i=0;i<sizeof seen/sizeof seen[0];++i)if(!fake_saw(seen[i]))fprintf(stderr,"never drawn: %s\n",seen[i]);
         for(unsigned i=0;i<sizeof seen/sizeof seen[0];++i)assert(fake_saw(seen[i]));
     }
@@ -806,7 +1052,7 @@ int main(void)
         static unsigned char stale[FB_CAREER_SAVE_MAX];size_t stale_length=0;
         /* A fresh draft of 22 (the checkpoint is written when it is complete), then the playoff is put on its end screen. */
         #define DRAFT_ALL() do{assert(football_screen_open(&args));game_screen=top;assert(career()->phase==FB_CAREER_DRAFT && career()->roster.count==0);\
-            for(unsigned k=0;k<22;++k){tick();press(BTN_ACTION);if(k<21)press(BTN_DOWN);}tick();assert(career()->phase==FB_CAREER_READY && length>0);}while(0)
+            press(BTN_CYCLE_NATURE);for(unsigned k=0;k<22;++k){tick();press(BTN_ACTION);if(k<21)press(BTN_RIGHT);}tick();assert(career()->phase==FB_CAREER_READY && length>0);}while(0)
         #define END_SCREEN() do{FootballCareer *e=(FootballCareer *)career();e->round=4;e->wins=3;e->mega=-1;e->stone_target=e->stone2_target=-1;e->evo_count=0;\
             e->message[0]=0;memset(e->sold,0,sizeof e->sold);e->phase=FB_CAREER_END;}while(0)
         /* A resumed playoff is not a draft: the old test left a checkpoint, take it away first. */
