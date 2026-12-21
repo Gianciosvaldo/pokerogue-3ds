@@ -122,10 +122,10 @@ plant tip-other-slot      "$DR" 'football_weather_draft_note(id,slots[pick],foot
 # The passive (lorenzo 2026-12-20): on when unlocked AND enabled, carried by the drafted Pokemon, shown in the notes and the tip, offered by a member only
 # when its own ability does nothing to the field, read from the roster mon for the home team only.
 plant passive-not-drafted     "$R" '    starter.passive=football_roster_passive_on(profile,species);' '    starter.passive=false;' $WD
-plant passive-unlocked-only   "$R" '(profile->starters[species].passive_attr&3u)==3u' '(profile->starters[species].passive_attr&1u)==1u' $WD
-plant passive-enabled-only    "$R" '(profile->starters[species].passive_attr&3u)==3u' '(profile->starters[species].passive_attr&2u)==2u' $WD
-plant passive-any-bit         "$R" '(profile->starters[species].passive_attr&3u)==3u' '(profile->starters[species].passive_attr&3u)!=0u' $WD
-plant passive-always-on       "$R" 'return profile && species<=GC_MAX_SPECIES_ID && (profile->starters[species].passive_attr&3u)==3u;' 'return profile && species<=GC_MAX_SPECIES_ID;' $WD
+plant passive-needs-enabled   "$R" '(profile->starters[species].passive_attr&1u)==1u' '(profile->starters[species].passive_attr&3u)==3u' $WD
+plant passive-enabled-only    "$R" '(profile->starters[species].passive_attr&1u)==1u' '(profile->starters[species].passive_attr&2u)==2u' $WD
+plant passive-any-bit         "$R" '(profile->starters[species].passive_attr&1u)==1u' '(profile->starters[species].passive_attr&3u)!=0u' $WD
+plant passive-always-on       "$R" 'return profile && species<=GC_MAX_SPECIES_ID && (profile->starters[species].passive_attr&1u)==1u;' 'return profile && species<=GC_MAX_SPECIES_ID;' $WD
 plant note-ignores-passive    "$D" '    if(passive){ /* the passive shows' '    if(0&&passive){ /* the passive shows' $WD
 plant note-passive-ties       "$D" 'if(other_role>role){id=other;' 'if(other_role>=role){id=other;' $WD
 plant note-passive-lower      "$D" 'if(other_role>role){id=other;' 'if(other_role<role){id=other;' $WD

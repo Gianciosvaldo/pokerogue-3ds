@@ -2,7 +2,7 @@
  *
  * "You pay a small fee for each Pokemon of yours you want to eat Tonio's meal, then those Pokemon drop to 1 HP for one wave, and if they survive the wave their HP
  * goes back to full and they gain 2 levels." His answers, the same day:
- *   - the fee is a multiple of the wave's money amount (the multiple: TONIO_MONEY_MULTIPLIER, my default, not his number);
+ *   - the fee is 0.5x the wave's money amount (his number, 2026-12-21: GC_TONIO_MONEY_MULTIPLIER);
  *   - a fainted Pokemon cannot eat; no minimum party size, no maximum number of Pokemon; no refund when one faints;
  *   - "one wave" means the wave after the encounter: the Pokemon stay at 1 HP through it (one that never fights stays at 1 HP too), and when it is over, the ones
  *     that did not faint get the boosts (the level cap holds; evolutions and new moves come as in any level up);

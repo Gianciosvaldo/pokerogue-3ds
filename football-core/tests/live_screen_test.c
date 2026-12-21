@@ -399,7 +399,7 @@ int main(void)
             few.dex[id].caught_attr=0;
         }
         few.starters[SPECIES_ID_RATTATA].ability_attr=1; /* one ability only */
-        few.starters[SPECIES_ID_REGIELEKI].passive_attr=3; /* its passive (Electric Surge) is unlocked and enabled */
+        few.starters[SPECIES_ID_REGIELEKI].passive_attr=1; /* its passive (Electric Surge) is unlocked (enabled or not) */
         args.profile=&few;assert(football_screen_open(&args));game_screen=top;tick();
         assert(football_draft_total()<=32 && football_draft_total()>=8);
         #define GO_TO(species) do{bool found_=false;for(unsigned k_=0;k_<=football_draft_shown() && !found_;++k_){draw_both();if(on_top(football_live_art_species(species)))found_=true;else press(BTN_RIGHT);}assert(found_);}while(0)

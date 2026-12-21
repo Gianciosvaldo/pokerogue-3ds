@@ -142,17 +142,17 @@ static void reaches_the_match(void)
     }
 }
 
-/* The passive (lorenzo 2026-12-20: Regieleki's Electric Surge is its passive and it could not use it): on when the profile has it unlocked AND enabled, as Classic
+/* The passive (lorenzo 2026-12-20: Regieleki's Electric Surge is its passive and it could not use it): on when the profile has it unlocked (lorenzo 2026-12-21: enabled or not; Classic also asks for the enabled bit, football has no toggle for it)
  * has it; the drafted Pokemon carries it; a member offers its ability when that sets or clears something, else its passive; a mega keeps it; the opponent has none. */
 static void passives(void)
 {
     gc_starter s;FootballWeatherNote note;
-    /* The profile's bits: 1 unlocked, 2 enabled, both = on. */
+    /* The profile's bits: 1 unlocked, 2 enabled; unlocked is what counts. */
     for(unsigned bits=0;bits<4;++bits){
         gc_system p=profile;p.starters[SPECIES_ID_REGIELEKI].passive_attr=bits;
-        CHECK(football_roster_passive_on(&p,SPECIES_ID_REGIELEKI)==(bits==3));
-        for(unsigned slot=0;slot<3;++slot)if(football_roster_starter_slot(&p,SPECIES_ID_REGIELEKI,slot,&s))CHECK(s.passive==(bits==3) && s.species==SPECIES_ID_REGIELEKI);
-        CHECK(football_roster_starter(&p,SPECIES_ID_REGIELEKI,&s) && s.passive==(bits==3));
+        CHECK(football_roster_passive_on(&p,SPECIES_ID_REGIELEKI)==((bits&1u)!=0));
+        for(unsigned slot=0;slot<3;++slot)if(football_roster_starter_slot(&p,SPECIES_ID_REGIELEKI,slot,&s))CHECK(s.passive==((bits&1u)!=0) && s.species==SPECIES_ID_REGIELEKI);
+        CHECK(football_roster_starter(&p,SPECIES_ID_REGIELEKI,&s) && s.passive==((bits&1u)!=0));
     }
     CHECK(!football_roster_passive_on(NULL,SPECIES_ID_REGIELEKI) && !football_roster_passive_on(&profile,0xffff) && !football_roster_passive_on(&profile,SPECIES_ID_RATTATA));
     CHECK(football_weather_form_passive(SPECIES_ID_REGIELEKI,0)==ABILITY_ID_ELECTRIC_SURGE && football_weather_form_passive(0xffff,0)==0);
@@ -162,7 +162,8 @@ static void passives(void)
     CHECK(note.now==FB_ROLE_SETS && note.now_passive==1 && note.now_ability==ABILITY_ID_ELECTRIC_SURGE && note.later==0 && !note.later_passive);
     gc_system p=profile;
     football_weather_draft_summary(&p,SPECIES_ID_REGIELEKI,&note);CHECK(note.now==FB_ROLE_NONE);                   /* not unlocked: nothing */
-    p.starters[SPECIES_ID_REGIELEKI].passive_attr=1;football_weather_draft_summary(&p,SPECIES_ID_REGIELEKI,&note);CHECK(note.now==FB_ROLE_NONE);   /* unlocked but not enabled */
+    p.starters[SPECIES_ID_REGIELEKI].passive_attr=2;football_weather_draft_summary(&p,SPECIES_ID_REGIELEKI,&note);CHECK(note.now==FB_ROLE_NONE);   /* enabled bit alone (never unlocked): nothing */
+    p.starters[SPECIES_ID_REGIELEKI].passive_attr=1;football_weather_draft_summary(&p,SPECIES_ID_REGIELEKI,&note);CHECK(note.now==FB_ROLE_SETS && note.now_passive);   /* unlocked, not enabled: counts */
     p.starters[SPECIES_ID_REGIELEKI].passive_attr=3;football_weather_draft_summary(&p,SPECIES_ID_REGIELEKI,&note);
     CHECK(note.now==FB_ROLE_SETS && note.now_passive && note.now_ability==ABILITY_ID_ELECTRIC_SURGE);
     /* An ability that sets something beats the passive (Wingull's second slot is Pelipper's Drizzle; Pelipper's passive is Swift Swim). */
@@ -180,12 +181,13 @@ static void passives(void)
         gc_system only=profile;only.starters[SPECIES_ID_WINGULL].ability_attr=1;only.starters[SPECIES_ID_WINGULL].passive_attr=3;
         football_weather_draft_summary(&only,SPECIES_ID_WINGULL,&note);
         CHECK(note.now==FB_ROLE_NONE && !note.now_passive && note.later==FB_ROLE_USES && note.later_passive==1 && note.later_ability==ABILITY_ID_SWIFT_SWIM && note.later_species==SPECIES_ID_PELIPPER);
-        only.starters[SPECIES_ID_WINGULL].passive_attr=1;football_weather_draft_summary(&only,SPECIES_ID_WINGULL,&note);CHECK(note.later==FB_ROLE_NONE && !note.later_passive);
+        only.starters[SPECIES_ID_WINGULL].passive_attr=1;football_weather_draft_summary(&only,SPECIES_ID_WINGULL,&note);CHECK(note.later==FB_ROLE_USES && note.later_passive==1);   /* unlocked alone is enough */
+        only.starters[SPECIES_ID_WINGULL].passive_attr=0;football_weather_draft_summary(&only,SPECIES_ID_WINGULL,&note);CHECK(note.later==FB_ROLE_NONE && !note.later_passive);
     }
     /* The match: the roster mon's passive_flag decides, the opponent has none. */
     static FootballRoster roster;static gc_run scratch;static FootballLive match;
     for(unsigned on=0;on<2;++on){
-        gc_system q=profile;q.starters[SPECIES_ID_REGIELEKI].passive_attr=on?3:0;
+        gc_system q=profile;q.starters[SPECIES_ID_REGIELEKI].passive_attr=on?1:0;
         const char *why=NULL;
         CHECK(football_roster_init(&roster) && football_roster_starter_slot(&q,SPECIES_ID_REGIELEKI,0,&s));
         gc_football_new(&scratch,NULL,"draft",1);
