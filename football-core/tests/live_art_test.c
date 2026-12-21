@@ -155,7 +155,7 @@ int main(void)
         renderer.weather=renderer.terrain=0;
         capture=true;cap_x0=cap_y0=1e9f;cap_x1=cap_y1=-1e9f;rects=0;texts_n=0;
         football_live_art_notice(&renderer,"Pelipper summoned the rain");
-        assert(rects==5 && texts_n==1 && !strcmp(seen[0],"Pelipper summoned the rain") && seen_color[0]==WHITE_TEXT && seen_scale[0]>.54f && seen_scale[0]<.56f && cap_x0>=0 && cap_x1<=400 && cap_y0>=44 && cap_y1<=240);
+        assert(rects==5 && texts_n==1 && !strcmp(seen[0],"Pelipper summoned the rain") && seen_color[0]==WHITE_TEXT && seen_scale[0]>.54f && seen_scale[0]<.56f && cap_x0>=0 && cap_x1<=400 && cap_y0>=44 && cap_y1<=240 && fabsf(cap_y1-cap_y0-34)<.01f); /* the whole window is on the screen, none of it cut off at the bottom */
         assert(fabsf((cap_x0+cap_x1)/2-200)<.01f && fabsf((seen_x[0]+strlen(seen[0])*16.25f*seen_scale[0]/2)-200)<.01f); /* centred */
         const char *longest="Opposing Tapu Koko charged the field with electricity";
         cap_x0=cap_y0=1e9f;cap_x1=cap_y1=-1e9f;texts_n=0;football_live_art_notice(&renderer,longest);
