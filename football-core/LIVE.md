@@ -600,6 +600,15 @@ impact stars and rings are plain rectangles. An incomplete pass is kept small: t
 (`football_live_fx_ball_lift`, which the field art subtracts from the ball's height), a little dust, a small INCOMPLETE popup, the receiver
 sags and shakes his head and a defender who was there hops. The banner now sits at the top of the field so the players stay in view.
 
+**The HUD's look (lorenzo 2026-12-21, "why the yellow and blue for the score board", it did not match PokeRogue).** The scoreboard, the banner, the candy line, the summon notice and the
+small labels (receiver numbers, "A: FAIR CATCH", the lightning word) are the game's window in plain rectangles (`hud_window`, `hud_chip` in `football_live_art.c`): a dark outline with
+its corners cut, a 2 px light edge, a thin dark line and a grey fill, the colours the Pokedex's window shows (24, 178, 48, 65). The words are white (248) and only numbers are the game's
+pale gold (232,232,168): a line is drawn in pieces (`label_runs`), a number being digits with a sign in front and ':' or '.' inside, so "HOME 07   AWAY 03" has two gold pieces and a
+name that ends in a digit (Porygon2) stays white. Spaces at the ends of a piece are counted, not measured. The field's own gold (first-down line, route dots, the selection frame) is
+unchanged: it is turf marking, not a box. The match still uses the 3DS system font: the game's pixel font needs the shared drawing layer to take a depth, because the match draws with
+citro2d at depths and that layer draws at depth 0, behind the field. `tests/live_art_test.c` pins the colours, the window's rectangles and depths, each piece's start and colour;
+`tests/hud_style_plant.sh` plants 46 faults in them.
+
 The dead ball waits longer when there is something to see: `FB_LIVE_HOLD_TOUCHDOWN` (2.4 s) for a touchdown,
 `FB_LIVE_HOLD_TURNOVER` (1.4 s) for an interception, a sack or a fumble, 1 s for everything else. `tests/fx_test.c` checks the
 record (ring, guards, juke and dive, and over 30 whole games that every touchdown, sack, interception and fumble has exactly

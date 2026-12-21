@@ -12,27 +12,36 @@ static rr_frame frame={.src_w=64,.src_h=64,.w=64,.h=64};
 static unsigned drawn;
 static bool mirror[22];
 static unsigned named;
-const char *football_live_art_species(unsigned species){named++;return species?"BULBASAUR":"?";}
+const char *football_live_art_species(unsigned species){(void)species;named++;return "PORYGON2";} /* a name that ends in a digit: it is not a number */
 static unsigned priced;
 unsigned football_live_art_candy_milli(const FootballCareer *c,unsigned member,unsigned points){(void)c;++priced;return member<22?points*100u:0u;}
 void C2D_TextBufClear(C2D_TextBuf b){assert(b);}
-/* The yard numbers are painted on the turf: every all-digit text is drawn behind the banner's window (z .85), and nothing but them is. */
-static char parsed[64],round_text[64];static unsigned field_numbers,numbers_over_banner,words_under_banner;
-/* every text of the frames since texts_n was last cleared, with where and how large it was drawn */
-static char seen[128][64];static float seen_x[128],seen_scale[128];static unsigned texts_n;
-void C2D_TextParse(C2D_Text *t,C2D_TextBuf b,const char *s){(void)t;assert(b && s);snprintf(parsed,sizeof parsed,"%s",s);if(!strncmp(s,"ROUND ",6))snprintf(round_text,sizeof round_text,"%s",s);
-    if(texts_n<128){snprintf(seen[texts_n],sizeof seen[0],"%s",s);seen_x[texts_n]=0;seen_scale[texts_n]=0;++texts_n;}}
+/* The yard numbers are painted on the turf: every all-digit white text is drawn behind the banner's window (z .85), and nothing but them is; the HUD's own numbers are gold. */
+#define GOLD_TEXT C2D_Color32(232,232,168,255)
+#define WHITE_TEXT C2D_Color32(248,248,248,255)
+static char parsed[64];static unsigned field_numbers,numbers_over_banner,words_under_banner,gold_not_number;
+/* every text of the frames since texts_n was last cleared, with where, how large and in what colour it was drawn */
+static char seen[128][64];static float seen_x[128],seen_y[128],seen_z[128],seen_scale[128];static u32 seen_color[128];static unsigned texts_n;
+void C2D_TextParse(C2D_Text *t,C2D_TextBuf b,const char *s){(void)t;assert(b && s);snprintf(parsed,sizeof parsed,"%s",s);
+    if(strcmp(s,"aa") && strcmp(s,"a a") /* the probe of how wide a space is, made once */ && texts_n<128){snprintf(seen[texts_n],sizeof seen[0],"%s",s);seen_x[texts_n]=0;seen_scale[texts_n]=0;seen_color[texts_n]=0;++texts_n;}}
 void C2D_TextOptimize(C2D_Text *t){(void)t;}
+/* a letter is 16.25 px at scale 1, as football_live_art_notice assumes; a line is 28 px tall */
+void C2D_TextGetDimensions(const C2D_Text *t,float sx,float sy,float *w,float *h){(void)t;assert(w && h && sx>0 && sy>0);*w=(float)strlen(parsed)*16.25f*sx;*h=28*sy;}
 void C2D_DrawText(const C2D_Text *t,unsigned flags,float x,float y,float z,float sx,float sy,u32 color)
 {
-    (void)t;(void)flags;(void)y;(void)sy;(void)color;
-    if(texts_n && texts_n<=128){seen_x[texts_n-1]=x;seen_scale[texts_n-1]=sx;}
+    (void)t;(void)flags;(void)sy;
+    if(texts_n && texts_n<=128){seen_x[texts_n-1]=x;seen_y[texts_n-1]=y;seen_z[texts_n-1]=z;seen_scale[texts_n-1]=sx;seen_color[texts_n-1]=color;}
     bool digits=strlen(parsed)>=2;for(const char *p=parsed;*p;++p)if(*p<'0' || *p>'9')digits=false; /* two digits: a yard number, not a target's 1-5 */
     if(digits && z<.85f)++field_numbers;
-    if(digits && z>=.85f)++numbers_over_banner;
+    if(digits && z>=.85f && color!=GOLD_TEXT)++numbers_over_banner;
     if(!digits && z<.85f)++words_under_banner;
+    if(color==GOLD_TEXT){for(const char *p=parsed;*p;++p)if(!strchr("0123456789:./+-",*p))++gold_not_number;} /* gold is for numbers */
 }
 static unsigned rects,line_rects;
+/* the game's grey window and the old navy and gold: nothing in the HUD's depths (.7 and up) is navy or the old gold, the scoreboard is one grey window */
+static unsigned old_hud_rects,hud_fill_rects,hud_outline_rects,hud_edge_rects,hud_line_rects;
+/* the scoreboard's window (depths .8 to .803): its rectangles by colour (outline, edge, line, fill), the first two of each */
+static struct {float x,y,w,h,z;} win[4][2];static unsigned win_n[4];
 /* the bases of the players: the rectangles at depth .10 (the shadow under each), by colour */
 static unsigned tint_rects,glare_rects,particle_rects,flash_rects,bolt_rects;static float particle_x,particle_y;static unsigned flash_alpha;
 /* The terrain is on the ground: a tint at depth .035 and specks at .0355 (under the field's lines at .04 and up and the players' bases at .10); the extents of what was drawn there. */
@@ -57,11 +66,35 @@ bool C2D_DrawRectSolid(float x,float y,float z,float w,float h,u32 color){
     if(z>.4595f && z<.4605f){++particle_rects;particle_x+=x;particle_y+=y;assert(x>=0 && x+w<=400.01f && y>=44 && y+h<=240.01f);}
     if(z>.5495f && z<.5505f){++flash_rects;flash_alpha=color>>24;}
     if(z>.5595f && z<.5605f)++bolt_rects;
+    if(z>=.69f){
+        const unsigned alpha_free=color&0xffffffu;
+        if(alpha_free==C2D_Color32(20,26,46,0) || alpha_free==C2D_Color32(255,210,63,0))++old_hud_rects;
+        if(alpha_free==C2D_Color32(65,65,65,0))++hud_fill_rects;
+        if(alpha_free==C2D_Color32(24,24,24,0))++hud_outline_rects;
+        if(alpha_free==C2D_Color32(178,178,178,0))++hud_edge_rects;
+        if(alpha_free==C2D_Color32(48,48,48,0))++hud_line_rects;
+        if(z>.795f && z<.81f){
+            const unsigned k=alpha_free==C2D_Color32(24,24,24,0)?0u:alpha_free==C2D_Color32(178,178,178,0)?1u:alpha_free==C2D_Color32(48,48,48,0)?2u:alpha_free==C2D_Color32(65,65,65,0)?3u:4u;
+            assert(k<4); /* nothing else lives at the scoreboard's depths */
+            if(win_n[k]<2){win[k][win_n[k]].x=x;win[k][win_n[k]].y=y;win[k][win_n[k]].w=w;win[k][win_n[k]].h=h;win[k][win_n[k]].z=z;++win_n[k];}
+        }
+    }
     line_rects+=z>.0595f && z<.0655f;assert(isfinite(w) && w>0 && isfinite(h) && h>0 && isfinite(x) && isfinite(y));++rects;
     if(capture){cap_x0=fminf(cap_x0,x);cap_y0=fminf(cap_y0,y);cap_x1=fmaxf(cap_x1,x+w);cap_y1=fmaxf(cap_y1,y+h);}return true;}
 const rr_frame *football_render_front_frame(const FootballRenderer *r,unsigned slot,uint32_t ms){(void)r;(void)ms;assert(slot<22);return &frame;}
 static float last_angle,last_sx=1,last_sy=1,last_x,last_y;
 bool football_render_draw_sprite_pose(const rr_frame *f,float x,float y,float scale,bool flip,float sx,float sy,float angle){assert(f && scale>0 && sx>0 && sy>0 && isfinite(x) && isfinite(y) && isfinite(angle) && drawn<22);mirror[drawn++]=flip;last_x=x;last_y=y;last_sx=sx;last_sy=sy;last_angle=angle;return true;}
+/* the pieces of a line drawn one after the other: a, b, c, d in a row among the texts seen since texts_n was cleared */
+static bool has_runs(const char *a,const char *b,const char *c,const char *d)
+{
+    for(unsigned i=0;i+3<texts_n && i+3<128;++i)if(!strcmp(seen[i],a) && !strcmp(seen[i+1],b) && !strcmp(seen[i+2],c) && !strcmp(seen[i+3],d))return true;
+    return false;
+}
+static bool has_text(const char *s,u32 color)
+{
+    for(unsigned i=0;i<texts_n && i<128;++i)if(!strcmp(seen[i],s) && seen_color[i]==color)return true;
+    return false;
+}
 int main(void)
 {
     renderer.text=&renderer;FootballCamera camera={.x=60,.y=26,.ready=true};
@@ -96,9 +129,9 @@ int main(void)
     assert(!strcmp(football_live_art_special_name(FB_SPECIAL_KICKOFF),"KICKOFF") && !strcmp(football_live_art_special_name(FB_SPECIAL_EXTRA_POINT),"EXTRA POINT") && !strcmp(football_live_art_special_name(FB_SPECIAL_NONE),"GO FOR TWO"));
     m->special=FB_SPECIAL_NONE;m->phase=FB_LIVE_CALL;m->event=FB_EVENT_NONE;
     career.round=3;
-    for(unsigned conversion=1;conversion<=2;++conversion){drawn=0;m->conversion=(uint8_t)conversion;round_text[0]=0;football_live_art_top(&renderer,&career,&camera,0);assert(!strncmp(round_text,"ROUND 3/13   ",13));}
-    m->conversion=0;round_text[0]=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);assert(!strncmp(round_text,"ROUND 3/13   ",13)); /* the playoff is 13 matches, not the old 7 */
-    m->special=FB_SPECIAL_PUNT;round_text[0]=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);assert(!strncmp(round_text,"ROUND 3/13   ",13));m->special=FB_SPECIAL_NONE;
+    for(unsigned conversion=1;conversion<=2;++conversion){drawn=0;m->conversion=(uint8_t)conversion;texts_n=0;football_live_art_top(&renderer,&career,&camera,0);assert(has_runs("ROUND","3","/","13"));}
+    m->conversion=0;texts_n=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);assert(has_runs("ROUND","3","/","13")); /* the playoff is 13 matches, not the old 7 */
+    m->special=FB_SPECIAL_PUNT;texts_n=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);assert(has_runs("ROUND","3","/","13"));m->special=FB_SPECIAL_NONE;
     /* A credited play adds the species line under the banner; a credit for the other side or none adds nothing. */
     m->phase=FB_LIVE_DEAD;m->event=FB_EVENT_INTERCEPTION;named=0;drawn=0;m->credit_count=0;football_live_art_top(&renderer,&career,&camera,0);assert(!named);
     m->credit_count=1;m->credits[0]=(FootballCredit){FB_AWAY,3,FB_CREDIT_INTERCEPTION};drawn=0;football_live_art_top(&renderer,&career,&camera,0);assert(!named);
@@ -114,7 +147,7 @@ int main(void)
             char want[40];if(w && t)snprintf(want,sizeof want,"%s + %s",weather[w],terrain[t]);else snprintf(want,sizeof want,"%s",w?weather[w]:terrain[t]);
             renderer.weather=(uint8_t)w;renderer.terrain=(uint8_t)t;texts_n=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);
             unsigned found=0;
-            for(unsigned i=0;i<texts_n;++i)if(want[0] && !strcmp(seen[i],want)){++found;assert(fabsf(seen_x[i]+(float)strlen(want)*6.5f-392)<.01f && seen_scale[i]>.39f && seen_scale[i]<.41f && seen_x[i]>=150);}
+            for(unsigned i=0;i<texts_n;++i)if(want[0] && !strcmp(seen[i],want)){++found;assert(fabsf(seen_x[i]+(float)strlen(want)*6.5f-392)<.01f && seen_scale[i]>.39f && seen_scale[i]<.41f && seen_x[i]>=150 && seen_color[i]==WHITE_TEXT && seen_y[i]==24);}
             assert(found==(want[0]?1u:0u));
             /* nothing else in the frame is a condition's name */
             for(unsigned i=0;i<texts_n;++i)for(unsigned k=1;k<FB_WEATHER_COUNT;++k)assert(strcmp(seen[i],weather[k]) || !strcmp(seen[i],want));
@@ -122,13 +155,68 @@ int main(void)
         renderer.weather=renderer.terrain=0;
         capture=true;cap_x0=cap_y0=1e9f;cap_x1=cap_y1=-1e9f;rects=0;texts_n=0;
         football_live_art_notice(&renderer,"Pelipper summoned the rain");
-        assert(rects==3 && texts_n==1 && !strcmp(seen[0],"Pelipper summoned the rain") && seen_scale[0]>.54f && seen_scale[0]<.56f && cap_x0>=0 && cap_x1<=400 && cap_y0>=44 && cap_y1<=240);
+        assert(rects==5 && texts_n==1 && !strcmp(seen[0],"Pelipper summoned the rain") && seen_color[0]==WHITE_TEXT && seen_scale[0]>.54f && seen_scale[0]<.56f && cap_x0>=0 && cap_x1<=400 && cap_y0>=44 && cap_y1<=240);
         assert(fabsf((cap_x0+cap_x1)/2-200)<.01f && fabsf((seen_x[0]+strlen(seen[0])*16.25f*seen_scale[0]/2)-200)<.01f); /* centred */
         const char *longest="Opposing Tapu Koko charged the field with electricity";
         cap_x0=cap_y0=1e9f;cap_x1=cap_y1=-1e9f;texts_n=0;football_live_art_notice(&renderer,longest);
         assert(!strcmp(seen[0],longest) && seen_scale[0]<.55f && seen_x[0]>=20 && seen_x[0]+strlen(longest)*16.25f*seen_scale[0]<=380.01f && cap_x0>=0 && cap_x1<=400); /* shrunk to fit */
         rects=0;texts_n=0;football_live_art_notice(&renderer,"");football_live_art_notice(&renderer,NULL);assert(!rects && !texts_n);
         capture=false;
+    }
+    /* The scoreboard, the banner, the candy line and the labels are the game's grey window with white words and gold numbers (lorenzo 2026-12-21: the navy and gold did not match
+     * PokeRogue): one window for the scoreboard, a line drawn in pieces each from where the last ended, a number gold and a word white, and never a name's digit gold. */
+    {
+        m->phase=FB_LIVE_CALL;m->event=FB_EVENT_NONE;m->special=FB_SPECIAL_NONE;m->conversion=0;m->credit_count=0;m->rules.offense=FB_AWAY;
+        m->rules.score[0]=7;m->rules.score[1]=3;m->rules.quarter=2;m->rules.seconds_left=75;m->rules.down=3;renderer.weather=renderer.terrain=0;
+        hud_fill_rects=hud_outline_rects=hud_edge_rects=hud_line_rects=0;memset(win_n,0,sizeof win_n);texts_n=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);
+        assert(hud_fill_rects==1 && hud_outline_rects==2 && hud_edge_rects==1 && hud_line_rects==1); /* the scoreboard is a window and nothing else is */
+        /* the window of the game's skin across the top of the screen: a dark outline with its corners cut, a light edge, a thin dark line, the grey fill, each in front of the one before and all behind the words */
+        assert(win_n[0]==2 && win_n[1]==1 && win_n[2]==1 && win_n[3]==1);
+        assert(win[0][0].x==1 && win[0][0].y==0 && win[0][0].w==398 && win[0][0].h==44 && win[0][1].x==0 && win[0][1].y==1 && win[0][1].w==400 && win[0][1].h==42);
+        assert(win[1][0].x==1 && win[1][0].y==1 && win[1][0].w==398 && win[1][0].h==42 && win[2][0].x==3 && win[2][0].y==3 && win[2][0].w==394 && win[2][0].h==38);
+        assert(win[3][0].x==4 && win[3][0].y==4 && win[3][0].w==392 && win[3][0].h==36);
+        assert(win[0][0].z<win[1][0].z && win[1][0].z<win[2][0].z && win[2][0].z<win[3][0].z && win[3][0].z<.9f);
+        const struct {const char *text;u32 color;unsigned index;} score[]={{"HOME",WHITE_TEXT,0},{"07",GOLD_TEXT,5},{"AWAY",WHITE_TEXT,10},{"03",GOLD_TEXT,15},{"Q",WHITE_TEXT,22},{"2",GOLD_TEXT,23},{"1:15",GOLD_TEXT,26}};
+        /* "HOME 07   AWAY 03     Q2  1:15" (the pieces start at its characters 0, 5, 10, 15, 22, 23 and 26): in this stub a letter and a space are 16.25 px at scale 1, so a piece starts 16.25 * .53 px for every character before it, and no more or less */
+        unsigned at=0;
+        for(unsigned i=0;i<sizeof score/sizeof *score;++i){
+            while(at<texts_n && at<128 && strcmp(seen[at],score[i].text))++at;
+            assert(at<texts_n && at<128 && seen_color[at]==score[i].color && fabsf(seen_x[at]-(12+16.25f*.53f*(float)score[i].index))<.01f && fabsf(seen_scale[at]-.53f)<.001f && seen_y[at]==4 && seen_z[at]>win[3][0].z);
+            ++at;
+        }
+        {char down[8];snprintf(down,sizeof down,"%u",(unsigned)football_rules_distance(&m->rules));
+         assert(has_text("<<<  DOWN",WHITE_TEXT) && has_text("3",GOLD_TEXT) && has_text("/",WHITE_TEXT) && has_text(down,GOLD_TEXT) && has_text("YD",WHITE_TEXT) && has_text("13",GOLD_TEXT));}
+        /* a banner: its words white, its number gold, the number starting where the words (and the three spaces) end */
+        m->phase=FB_LIVE_DEAD;m->event=FB_EVENT_INTERCEPTION;m->return_yards=23;texts_n=0;hud_fill_rects=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);
+        assert(hud_fill_rects==2); /* the scoreboard's window and the banner's */
+        {
+            unsigned words=128,num=128;for(unsigned i=0;i<texts_n && i<128;++i){if(!strcmp(seen[i],"INTERCEPTION!   RETURN"))words=i;if(!strcmp(seen[i],"23"))num=i;}
+            assert(words<128 && num<128 && seen_color[words]==WHITE_TEXT && seen_color[num]==GOLD_TEXT && fabsf(seen_x[num]-seen_x[words]-16.25f*.8f*23)<.01f);
+        }
+        /* the species candy line: the name is white even when it ends in a digit, the amount gold, the word after it white */
+        m->credit_count=1;m->credits[0]=(FootballCredit){FB_HOME,3,FB_CREDIT_TOUCHDOWN};texts_n=0;hud_fill_rects=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);
+        assert(hud_fill_rects==3); /* and the candy line's */
+        {
+            unsigned name=128,amount=128,word=128;for(unsigned i=0;i<texts_n && i<128;++i){if(!strcmp(seen[i],"PORYGON2"))name=i;if(seen[i][0]=='+')amount=i;if(!strcmp(seen[i],"CANDY"))word=i;}
+            assert(name<128 && amount<128 && word<128 && name+1==amount && amount+1==word && seen_color[name]==WHITE_TEXT && seen_color[amount]==GOLD_TEXT && seen_color[word]==WHITE_TEXT);
+            /* each starts where the one before it ends: the name (8 letters) and two spaces, the amount and one space */
+            assert(fabsf(seen_x[amount]-seen_x[name]-(8+2)*16.25f*.45f)<.01f && fabsf(seen_x[word]-seen_x[amount]-((float)strlen(seen[amount])+1)*16.25f*.45f)<.01f);
+        }
+        m->credit_count=0;
+        /* the fair-catch hint is white in its own small window */
+        m->phase=FB_LIVE_PLAY;m->event=FB_EVENT_NONE;m->special=FB_SPECIAL_PUNT;m->stage=FB_STAGE_FLIGHT;m->kick_side=FB_AWAY;m->to_x=70;m->to_y=26;texts_n=0;drawn=0;
+        hud_fill_rects=0;football_live_art_top(&renderer,&career,&camera,0);assert(has_text("A: FAIR CATCH",WHITE_TEXT) && hud_fill_rects==2);
+        /* a hyphen is not a sign: "TWO-POINT" is one white piece */
+        m->special=FB_SPECIAL_NONE;m->phase=FB_LIVE_DEAD;m->event=FB_EVENT_TWO_POINT;texts_n=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);
+        assert(has_text("TWO-POINT CONVERSION GOOD",WHITE_TEXT));
+        /* the situation line is under the score, smaller, in the same window */
+        m->phase=FB_LIVE_CALL;m->event=FB_EVENT_NONE;texts_n=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);
+        {unsigned round=128;for(unsigned i=0;i<texts_n && i<128;++i)if(!strcmp(seen[i],"ROUND"))round=i;assert(round<128 && seen_y[round]==24 && fabsf(seen_scale[round]-.40f)<.001f && seen_z[round]>win[3][0].z);}
+        /* a player the lightning struck wears his word in a small window (the scoreboard's and his are the only two), and the receivers' numbers in gold in five more */
+        m->actors[3].zap=1;texts_n=0;hud_fill_rects=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);assert(hud_fill_rects==2 && has_text("PARALYZED",C2D_Color32(250,215,60,255)));
+        m->actors[3].zap=0;m->rules.offense=FB_HOME;texts_n=0;hud_fill_rects=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);
+        assert(hud_fill_rects==6 && has_text("4",GOLD_TEXT) && has_text("5",GOLD_TEXT));
+        m->rules.score[0]=m->rules.score[1]=0;m->rules.quarter=0;m->rules.seconds_left=0;m->rules.down=0;
     }
     /* A player's base: the turf's dark shadow, or green when the conditions help him before the snap and red when they hurt him (and a little larger). */
     {
@@ -324,6 +412,7 @@ int main(void)
         m->phase=FB_LIVE_CALL;
         printf("route lines: at most %u rectangles in a frame\n",most_lines);
     }
+    assert(!old_hud_rects && !gold_not_number); /* in every frame of this whole test: no navy or old gold in the HUD, gold only on numbers */
     printf("motion: at most %u extra rectangles in a frame (a plain frame is %u)\n",worst,plain);
     puts("football live art: native-left front sprites, running directions and retreating QB receiver-facing submission passed");
 }
