@@ -31,7 +31,7 @@ const char *football_position_label(FootballPosition position);
 bool football_roster_init(FootballRoster *r);
 /* A valid base-form starter from the same unlock data Classic uses. */
 bool football_roster_starter(const gc_system *profile,unsigned species,gc_starter *out);
-/* Whether the profile has the passive of `species` unlocked and enabled, as Classic does: the Pokemon drafted then has it (gc_starter.passive). */
+/* Whether the profile has the passive of `species` unlocked (enabled or not: football has no toggle, lorenzo 2026-12-21): the Pokemon drafted then has it (gc_starter.passive). */
 bool football_roster_passive_on(const gc_system *profile,unsigned species);
 /* The same with the ability in `slot` (0, 1 or 2, the hidden one): false when the profile does not allow that one. */
 bool football_roster_starter_slot(const gc_system *profile,unsigned species,unsigned slot,gc_starter *out);

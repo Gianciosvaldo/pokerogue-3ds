@@ -64,7 +64,7 @@ int main(void)
     /* A passive comes back with the roster: Regieleki drafted with its passive on is a Pokemon with Electric Surge after a save, with no weather save field of its own. */
     {
         static FootballCareer with,back;static gc_run scratch2,other2;static gc_system on;
-        on=profile;on.starters[SPECIES_ID_REGIELEKI].passive_attr=3;
+        on=profile;on.starters[SPECIES_ID_REGIELEKI].passive_attr=1;
         assert(football_career_new(&with,&scratch2,&on,7));
         gc_starter r;assert(football_roster_starter_slot(&on,SPECIES_ID_REGIELEKI,0,&r) && r.passive);
         assert(football_roster_add(&with.roster,&scratch2,&r,&on,NULL));
