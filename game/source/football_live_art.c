@@ -14,6 +14,15 @@ static void label_at(FootballRenderer *r,const char *s,float x,float y,float z,f
     C2D_Text t;C2D_TextParse(&t,r->text,s);C2D_TextOptimize(&t);C2D_DrawText(&t,C2D_WithColor,x,y,z,scale,scale,color);
 }
 static void label(FootballRenderer *r,const char *s,float x,float y,float scale,u32 color){label_at(r,s,x,y,.9f,scale,color);}
+/* The match's boxes and words in the look of the game's windows (lorenzo 2026-12-21: the navy and gold did not match PokeRogue): a dark outline, a light edge, a thin dark line and
+ * a grey fill, the colours of the window skin as the Pokedex shows it; the words are white and only the numbers are the game's pale gold. The match draws with citro2d at depths
+ * and the game's own window widget draws at depth 0, which would sit behind the field, so these are plain rectangles. */
+#define HUD_OUTLINE C2D_Color32(24,24,24,255)
+#define HUD_EDGE C2D_Color32(178,178,178,255)
+#define HUD_LINE C2D_Color32(48,48,48,255)
+#define HUD_FILL C2D_Color32(65,65,65,255)
+#define HUD_WHITE C2D_Color32(248,248,248,255)
+#define HUD_GOLD C2D_Color32(232,232,168,255)
 #define FIELD_NUMBER_Z .045f
 #define BASE_HELPED C2D_Color32(86,226,110,240)
 #define BASE_HURT C2D_Color32(238,70,70,240)
@@ -22,6 +31,61 @@ static void rect(float x,float y,float w,float h,float z,u32 color)
 {
     float right=fminf(400,x+w),bottom=fminf(240,y+h);x=fmaxf(x,0);y=fmaxf(y,44);
     if(right>x && bottom>y)C2D_DrawRectSolid(x,y,z,right-x,bottom-y,color);
+}
+/* A window of the game's look at depths z .. z+.003 (a box inside the field is cut to it like everything else; the scoreboard, which sits above it, is not). The corners are
+ * cut by a pixel, as the game's own windows are. */
+static void hud_rect(bool clip,float x,float y,float w,float h,float z,u32 color)
+{
+    if(clip)rect(x,y,w,h,z,color);else C2D_DrawRectSolid(x,y,z,w,h,color);
+}
+static void hud_window(bool clip,float x,float y,float w,float h,float z)
+{
+    hud_rect(clip,x+1,y,w-2,h,z,HUD_OUTLINE);hud_rect(clip,x,y+1,w,h-2,z,HUD_OUTLINE);
+    hud_rect(clip,x+1,y+1,w-2,h-2,z+.001f,HUD_EDGE);
+    hud_rect(clip,x+3,y+3,w-6,h-6,z+.002f,HUD_LINE);
+    hud_rect(clip,x+4,y+4,w-8,h-8,z+.003f,HUD_FILL);
+}
+/* The same for a small label: three rectangles, a 1 px edge. */
+static void hud_chip(float x,float y,float w,float h,float z)
+{
+    rect(x,y,w,h,z,HUD_OUTLINE);rect(x+1,y+1,w-2,h-2,z+.001f,HUD_EDGE);rect(x+2,y+2,w-4,h-4,z+.002f,HUD_FILL);
+}
+/* A line of words with its numbers in gold: it is drawn in pieces, each in its own colour, one after the other. A number is digits (with a sign in front, and a ':' or '.' inside:
+ * 2:00, +0.35); "1/13" is the number 1, a slash and the number 13. Spaces at the ends of a piece are not drawn but counted, so the gaps do not depend on how a font measures them. */
+static bool number_at(const char *p){return (*p>='0' && *p<='9') || ((*p=='+' || *p=='-') && p[1]>='0' && p[1]<='9');}
+static bool number_char(char c){return (c>='0' && c<='9') || c==':' || c=='.';}
+static float space_width(FootballRenderer *r)
+{
+    static float width;
+    if(width<=0){
+        C2D_Text tight,gap;float wt=0,wg=0,h;
+        C2D_TextParse(&tight,r->text,"aa");C2D_TextGetDimensions(&tight,1,1,&wt,&h);
+        C2D_TextParse(&gap,r->text,"a a");C2D_TextGetDimensions(&gap,1,1,&wg,&h);
+        width=wg-wt;if(width<=0)width=9; /* a fraction of the 30 px letter, if the font could not say */
+    }
+    return width;
+}
+/* One piece at x: returns how far the line has moved on. */
+static float run_at(FootballRenderer *r,const char *s,size_t n,float x,float y,float scale,u32 color)
+{
+    const float space=space_width(r)*scale;
+    size_t a=0,b=n;while(a<b && s[a]==' ')++a;while(b>a && s[b-1]==' ')--b;
+    float w=0,h=0;
+    if(b>a){
+        char piece[56];const size_t len=b-a<sizeof piece-1?b-a:sizeof piece-1;memcpy(piece,s+a,len);piece[len]=0;
+        C2D_Text t;C2D_TextParse(&t,r->text,piece);C2D_TextOptimize(&t);C2D_TextGetDimensions(&t,scale,scale,&w,&h);
+        C2D_DrawText(&t,C2D_WithColor,x+(float)a*space,y,.9f,scale,scale,color);
+    }
+    return (float)a*space+w+(float)(n-b)*space;
+}
+static void label_runs(FootballRenderer *r,const char *s,float x,float y,float scale)
+{
+    while(*s){
+        const char *e=s;const bool number=number_at(s);
+        if(number){++e;while(number_char(*e))++e;}else while(*e && !number_at(e))++e;
+        x+=run_at(r,s,(size_t)(e-s),x,y,scale,number?HUD_GOLD:HUD_WHITE);
+        s=e;
+    }
 }
 static void world(const FootballCamera *c,float x,float y,float w,float h,float z,u32 color)
 {
@@ -191,19 +255,18 @@ static void field_effects(FootballRenderer *r,const FootballLive *m,const Footba
         const float x=football_camera_x(cam,a->x),y=football_camera_y(cam,a->y)-36;
         const char *word=a->zap==2?"OVERCHARGED":"PARALYZED";
         const float width=(float)strlen(word)*5.7f;
-        rect(x-width/2-4,y-1,width+8,11,.7f,C2D_Color32(20,26,46,230));
+        hud_chip(x-width/2-4,y-1,width+8,11,.7f);
         label_at(r,word,x-width/2,y-2,.72f,.35f,a->zap==2?C2D_Color32(90,230,255,255):C2D_Color32(250,215,60,255));
     }
 }
 void football_live_art_notice(FootballRenderer *r,const char *line)
 {
     if(!r || !r->text || !line || !line[0])return;
-    const u32 white=C2D_Color32(238,244,234,255),navy=C2D_Color32(20,26,46,255),gold=C2D_Color32(255,210,63,255);
     float scale=.55f,width=(float)strlen(line)*16.25f*scale; /* the banner's text is about 13 px a letter at .8 */
     if(width>360){scale*=360/width;width=360;}
     const float top=94;
-    rect(200-width/2-14,top,width+28,34,.85f,navy);rect(200-width/2-14,top,width+28,3,.86f,gold);rect(200-width/2-14,top+31,width+28,3,.86f,gold);
-    label(r,line,200-width/2,top+9,scale,white);
+    hud_window(true,200-width/2-14,top,width+28,34,.85f);
+    label(r,line,200-width/2,top+8,scale,HUD_WHITE);
 }
 void football_live_art_top(FootballRenderer *r,const FootballCareer *c,const FootballCamera *camera,unsigned ms)
 {
@@ -213,8 +276,8 @@ void football_live_art_top(FootballRenderer *r,const FootballCareer *c,const Foo
     float shake_x,shake_y;football_live_fx_shake(&c->live,&shake_x,&shake_y);
     FootballCamera shaken=*camera;shaken.x+=shake_x/FB_CAMERA_SCALE;shaken.y+=shake_y/(FB_CAMERA_SCALE*FB_CAMERA_SQUASH);
     const FootballCamera *cam=&shaken;
-    u32 white=C2D_Color32(238,244,234,255),navy=C2D_Color32(20,26,46,255),gold=C2D_Color32(255,210,63,255);
-    rect(0,44,400,196,0,navy);
+    u32 white=C2D_Color32(238,244,234,255),gold=C2D_Color32(255,210,63,255); /* the field's own white and gold: the lines, the first down, the route dots */
+    rect(0,44,400,196,0,HUD_OUTLINE); /* what shows where the stadium draws nothing */
     /* The turf, the end zones, the stands and the crowd (football_stadium.c); the crowd is on its feet for a touchdown or a pick. */
     const FootballLive *m=&c->live;
     bool cheering=false;
@@ -258,7 +321,7 @@ void football_live_art_top(FootballRenderer *r,const FootballCareer *c,const Foo
     football_live_fx_draw(r,c,cam);
     /* Receivers keep their numbered targets even when outside the closer view. */
     if(m->rules.offense==FB_HOME && !m->caught && !m->special && m->phase!=FB_LIVE_DEAD && m->phase!=FB_LIVE_END){static const unsigned targets[5]={2,3,4,5,1};
-        for(unsigned i=0;i<5;++i){const FootballLiveActor *a=&m->actors[targets[i]];float x=bound(football_camera_x(cam,a->x),12,382),y=bound(football_camera_y(cam,a->y)-34,50,217);char n[3];snprintf(n,sizeof n,"%u",i+1);rect(x-7,y,18,19,.7f,navy);label(r,n,x-3,y,.5f,gold);}
+        for(unsigned i=0;i<5;++i){const FootballLiveActor *a=&m->actors[targets[i]];float x=bound(football_camera_x(cam,a->x),12,382),y=bound(football_camera_y(cam,a->y)-34,50,217);char n[3];snprintf(n,sizeof n,"%u",i+1);hud_chip(x-7,y,18,19,.7f);label(r,n,x-3,y,.5f,HUD_GOLD);}
     }
     float bx=football_camera_x(cam,m->ball_x),by=football_camera_y(cam,m->ball_y)-m->ball_z*FB_BALL_LIFT_PX-football_live_fx_ball_lift(m);
     rect(bx-4,by-4,9,5,.6f,C2D_Color32(154,85,36,255));rect(bx-1,by-3,3,2,.61f,white);
@@ -266,35 +329,39 @@ void football_live_art_top(FootballRenderer *r,const FootballCareer *c,const Foo
         /* Where the kick comes down, for the returner and for the coverage. */
         world(cam,m->to_x-1.4f,m->to_y-.6f,2.8f,1.2f,.07f,C2D_Color32(255,210,63,200));
         world(cam,m->to_x-.6f,m->to_y-1.4f,1.2f,2.8f,.07f,C2D_Color32(255,210,63,200));
-        if(m->kick_side==FB_AWAY && m->special==FB_SPECIAL_PUNT)label(r,"A: FAIR CATCH",138,218,.45f,gold);
+        if(m->kick_side==FB_AWAY && m->special==FB_SPECIAL_PUNT){hud_chip(132,214,104,19,.7f);label(r,"A: FAIR CATCH",138,217,.45f,HUD_WHITE);}
     }
     field_effects(r,m,cam,ms);
     char line[40];
     if(banner(m,line,sizeof line)){
         float pop=football_live_fx_banner_scale(m),width=(float)strlen(line)*13*pop,top=70-18*pop; /* high up, so the players it is about stay in view */
-        rect(200-width/2-14,top,width+28,36*pop,.85f,navy);rect(200-width/2-14,top,width+28,3,.86f,gold);rect(200-width/2-14,top+33*pop,width+28,3,.86f,gold);
-        label(r,line,200-width/2,top+5*pop,.8f*pop,white);
+        hud_window(true,200-width/2-14,top,width+28,36*pop,.85f);
+        label_runs(r,line,200-width/2,top+5*pop,.8f*pop);
         /* Whoever made the play earns species candy for it. */
         unsigned candy=0,member=22;
         for(unsigned i=0;i<m->credit_count && i<4;++i)if(m->credits[i].side==FB_HOME){candy+=football_credit_candy(m->credits[i].kind);member=m->credits[i].member;}
         if(candy && member<22){
             /* Points are steps of the species' candy bar: a legendary earns a sliver of a candy, a common Pokemon one or more. */
             const unsigned milli=football_live_art_candy_milli(c,member,candy);
-            char gain[48];snprintf(gain,sizeof gain,"%.14s  +%u.%02u CANDY",football_live_art_species(c->roster.mon[member].b.species),milli/1000,milli%1000/10);
-            float gw=(float)strlen(gain)*7.5f,gy=top+36*pop+4;
-            rect(200-gw/2-10,gy,gw+20,22,.85f,navy);rect(200-gw/2-10,gy,gw+20,2,.86f,gold);label(r,gain,200-gw/2,gy+4,.45f,gold);
+            char name[24],amount[32];snprintf(name,sizeof name,"%.14s",football_live_art_species(c->roster.mon[member].b.species));
+            snprintf(amount,sizeof amount,"+%u.%02u CANDY",milli/1000,milli%1000/10);
+            float gw=(float)(strlen(name)+2+strlen(amount))*7.5f,gy=top+36*pop+4,gx=200-gw/2;
+            hud_window(true,gx-10,gy,gw+20,24,.85f);
+            gx+=run_at(r,name,strlen(name),gx,gy+5,.45f,HUD_WHITE); /* the name is a name, even if it ends in a digit: only the amount is in gold */
+            gx+=run_at(r,"  ",2,gx,gy+5,.45f,HUD_WHITE);
+            label_runs(r,amount,gx,gy+5,.45f);
         }
     }
-    C2D_DrawRectSolid(0,0,.8f,400,44,navy);C2D_DrawRectSolid(0,41,.81f,400,3,gold);
+    hud_window(false,0,0,400,44,.8f);
     char score[72],situation[72];unsigned seconds=m->rules.seconds_left;
     if(m->phase==FB_LIVE_PLAY && m->rules.quarter<5)seconds=seconds>(unsigned)m->elapsed?seconds-(unsigned)m->elapsed:0;
     snprintf(score,sizeof score,"HOME %02u   AWAY %02u     Q%u  %u:%02u",m->rules.score[0],m->rules.score[1],m->rules.quarter,seconds/60,seconds%60);
     if(m->special)snprintf(situation,sizeof situation,"ROUND %u/%u   %s",c->round,(unsigned)FB_CAREER_ROUNDS,football_live_art_special_name(m->special));
     else if(m->conversion)snprintf(situation,sizeof situation,"ROUND %u/%u   %s",c->round,(unsigned)FB_CAREER_ROUNDS,m->conversion==1?"TRY AFTER TOUCHDOWN":"TWO-POINT TRY");
     else snprintf(situation,sizeof situation,"ROUND %u/%u   %s  DOWN %u / %u YD",c->round,(unsigned)FB_CAREER_ROUNDS,dir>0?">>>":"<<<",m->rules.down,football_rules_distance(&m->rules));
-    label(r,score,12,2,.53f,white);label(r,situation,12,23,.40f,gold);
+    label_runs(r,score,12,4,.53f);label_runs(r,situation,12,24,.40f);
     char tag[32];field_tag(r->weather,r->terrain,tag,sizeof tag); /* the weather and terrain in force, at the right of the situation line */
-    if(tag[0])label(r,tag,392-(float)strlen(tag)*6.5f,23,.40f,gold);
+    if(tag[0])label(r,tag,392-(float)strlen(tag)*6.5f,24,.40f,HUD_WHITE);
 }
 /* The cards of the playcall are classic windows with the emerald font: the window is the card, a yellow frame marks the one chosen, and
  * the diagram is drawn over it in plain rectangles. */

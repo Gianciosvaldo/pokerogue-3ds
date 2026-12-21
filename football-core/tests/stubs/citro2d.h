@@ -22,6 +22,7 @@ void C2D_TextBufDelete(C2D_TextBuf buffer);
 void C2D_TextBufClear(C2D_TextBuf buffer);
 void C2D_TextParse(C2D_Text *text,C2D_TextBuf buffer,const char *value);
 void C2D_TextOptimize(C2D_Text *text);
+void C2D_TextGetDimensions(const C2D_Text *text,float scaleX,float scaleY,float *outWidth,float *outHeight);
 void C2D_DrawText(const C2D_Text *text,unsigned flags,float x,float y,float z,float sx,float sy,u32 color);
 bool C2D_DrawImage(C2D_Image image,const C2D_DrawParams *params,const void *tint);
 bool C2D_DrawRectSolid(float x,float y,float depth,float w,float h,u32 color);

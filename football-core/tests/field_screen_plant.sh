@@ -86,16 +86,16 @@ plant notice-not-drawn   "$S" 'if(L.field_ms && c->phase==FB_CAREER_MATCH && c->
 plant status-not-shown   "$S" 'football_menu_text(TS_WINDOW,FM_PX_SMALL,FM_LIST_X+14,y+8,FM_LIST_W-28,f->locked?"Nothing can change this weather.":"None of your Pokemon can change the field now.");' 'football_menu_text(TS_WINDOW,FM_PX_SMALL,FM_LIST_X+14,y+8,FM_LIST_W-28,"None of your Pokemon can change the field now.");' $LS
 plant half-wrong         "$S" 'const char *until=f->half==1?"until halftime":"until the end of the game";' 'const char *until="until halftime";' $LS
 # The top screen
-plant tag-left           "$A" 'label(r,tag,392-(float)strlen(tag)*6.5f,23,.40f,gold);' 'label(r,tag,12,23,.40f,gold);' $LA
+plant tag-left           "$A" 'label(r,tag,392-(float)strlen(tag)*6.5f,24,.40f,HUD_WHITE);' 'label(r,tag,12,24,.40f,HUD_WHITE);' $LA
 plant tag-no-terrain     "$A" 'snprintf(out,size,"%s",w?w:t?t:"")' 'snprintf(out,size,"%s",w?w:"")' $LA
 plant tag-no-weather     "$A" 'if(w && t)snprintf(out,size,"%s + %s",w,t);else snprintf(out,size,"%s",w?w:t?t:"");' 'if(w && t)snprintf(out,size,"%s + %s",t,w);else snprintf(out,size,"%s",w?w:t?t:"");' $LA
-plant tag-never          "$A" 'if(tag[0])label(r,tag,392-(float)strlen(tag)*6.5f,23,.40f,gold);' 'if(0)label(r,tag,392-(float)strlen(tag)*6.5f,23,.40f,gold);' $LA
+plant tag-never          "$A" 'if(tag[0])label(r,tag,392-(float)strlen(tag)*6.5f,24,.40f,HUD_WHITE);' 'if(0)label(r,tag,392-(float)strlen(tag)*6.5f,24,.40f,HUD_WHITE);' $LA
 plant tag-name           "$A" '[FB_WEATHER_RAIN]="RAIN"' '[FB_WEATHER_RAIN]="WET"' $LA
 plant notice-too-wide    "$A" 'if(width>360){scale*=360/width;width=360;}' 'if(0){scale*=360/width;width=360;}' $LA
-plant notice-off-centre  "$A" 'label(r,line,200-width/2,top+9,scale,white);' 'label(r,line,190-width/2,top+9,scale,white);' $LA
+plant notice-off-centre  "$A" 'label(r,line,200-width/2,top+8,scale,HUD_WHITE);' 'label(r,line,190-width/2,top+8,scale,HUD_WHITE);' $LA
 plant notice-empty       "$A" 'if(!r || !r->text || !line || !line[0])return;
-    const u32 white' 'if(!r || !r->text || !line)return;
-    const u32 white' $LA
+    float scale=.55f' 'if(!r || !r->text || !line)return;
+    float scale=.55f' $LA
 plant notice-low         "$A" 'const float top=94;' 'const float top=230;' $LA
 # The base colours before the snap
 plant base-home-only     "$S" 'for(unsigned i=0;i<FB_RENDER_ACTOR_CAP;++i)L.renderer.base[i]' 'for(unsigned i=0;i<11;++i)L.renderer.base[i]' $LS
