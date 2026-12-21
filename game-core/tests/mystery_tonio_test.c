@@ -111,8 +111,8 @@ static int count_of(const char *hay, const char *needle)
     return n;
 }
 
-/* the oracle's price: the wave's money amount times a whole number >= 1 ("a multiple of the wave's money amount") */
-static double wave_money(int wave) { return pr_run_get_wave_money_amount(wave, 1.0); }
+/* the oracle's price: half the wave's money amount (lorenzo, 2026-12-21: "0.5x"; he first said "a multiple of the wave's money amount") */
+static double wave_money(int wave) { return pr_run_get_wave_money_amount(wave, 0.5); }
 
 static void test_offer(void)
 {
@@ -145,7 +145,7 @@ static void test_offer(void)
     int tier, minw, maxw, seen, party, ch, mask;
     double money;
     assert(gc_mystery_rule(GC_ME_TONIO, &tier, &minw, &maxw, &seen, &party, &ch, &money, &mask));
-    assert(tier == GC_ME_COMMON && minw == 20 && seen == 1 && party == 0 && money >= 1.0 && money == floor(money) && maxw >= 20);   /* a whole multiple of the wave's money amount */
+    assert(tier == GC_ME_COMMON && minw == 20 && seen == 1 && party == 0 && money == 0.5 && maxw >= 20);   /* half the wave's money amount */
     for (int b = 0; b <= BIOME_ID_END; b++) assert(gc_mystery_in_biome(b, GC_ME_TONIO));
     assert(GC_ME_TONIO >= GC_ME_UPSTREAM_COUNT);
     printf("ok offer (Bizarre only, Common, from wave 20, any biome, once, needs one meal's money: drawn %d of 600; never plain, before 20 or without money)\n", bizarre);
@@ -169,7 +169,7 @@ static void test_first_screen(void)
     drain(keys, sizeof keys);
     const double price = money_arg("price");
     const double base = wave_money(45);
-    assert(price >= base && fmod(price, base) == 0.0);
+    assert(price == base && price > 0.0);
     assert(price == gc_tonio_price(&run));
     assert(!choose(0, 9) && !choose(0, -1) && !choose(2, 0));   /* no such Pokemon, no such option */
     const int lv = run.party[2].b.level, max_hp = run.party[2].b.stats[STAT_HP];
