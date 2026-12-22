@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "achv_art.h"
 #include "cc/jojo.h"
 #include "gc/up_achv.h"
 #include "mui.h"
@@ -23,11 +24,22 @@
 #define TITLE_BAND RR_RGBA(0x28, 0x50, 0x70, 255)
 #define GOLD RR_RGBA(0xe8, 0xe8, 0xa8, 255)
 
-/* the top screen, in its own 400 x 240 pixels: a window for the picture (only an achievement that has one) and one for the words, or the words alone */
+/* A row, for every achievement alike (upstream's list): its picture in the slot left of the name, the name, a second line under it, the state on the right.
+ * An upstream icon is a 32 px frame at half size (16 px) at ICON_X; a character's sprite stands in a box of ROW_PIC_W x ROW_PIC_H over the same place. */
+#define ICON_X 22
+#define NAME_X 44
+#define ROW_PIC_W 20
+#define ROW_PIC_H 22
+#define ROW_PIC_DROP 21   /* the sprite's feet, below the row's top */
+
+/* the top screen, in its own 400 x 240 pixels: one window over it, the words on the left and, on the right, what the achievement looks like: the picture
+ * column (a character's sprite, the members of a set, a Part's logo) or the icon at double size, as upstream's own (draw_top_up) */
 #define TOP_PAD 8
 #define TOP_H 224
-#define PIC_W 176
-#define SPRITE_DELAY_MS 140.0f /* the selection has to rest this long before a picture is read from the SD card */
+#define PIC_W 168                              /* the picture column: from PIC_X to the window's right border */
+#define PIC_X (400 - TOP_PAD - 8 - PIC_W)
+#define TOP_ICON 64.0f                         /* an icon at double size */
+#define SPRITE_DELAY_MS 140.0f /* the selection has to rest this long before pictures are read from the SD card */
 
 static const char* const HINTS[4] = {"B: back", "^/v: choose", "</>: page", "A: vouchers"};
 
@@ -36,6 +48,21 @@ static const char* const HINTS[4] = {"B: back", "^/v: choose", "</>: page", "A: 
 #define UP_SECTION GC_SECTION_COUNT
 #define MAX_ROWS (N_POS + GC_SECTION_COUNT + 1)
 #define MAX_PICS 3 /* the most members of a set shown side by side (The Pillar Men are three) */
+#define PIC_CACHE (VISIBLE + MAX_PICS)   /* the pictures read at once: the selected achievement's and one for each row of the page */
+
+/* a picture an achievement shows: a character's sprite (images/trainer/custom/<name>, "<name>_battle" first for D'Arby and Jobin) or a Part's logo
+ * (images/achv/<name>, "part3") */
+typedef struct {
+  char name[24];   /* the file name ("kira") */
+  bool battle;     /* try "<name>_battle" first */
+  bool logo;
+} pic_ref;
+/* ... and what was read for it (or tried: a file the card does not have is not tried again) */
+typedef struct {
+  pic_ref ref;
+  char key[64];
+  bool ok;
+} pic_slot;
 
 /* The list is in gc_achv_order, a title row above the first achievement of each section: `sel` is a position in the order, `scroll` the first row shown,
  * a row is a position (>= 0) or a section's title (-1 - section). */
@@ -46,17 +73,14 @@ static struct {
   int n_rows;
   int16_t row_pos[MAX_ROWS];
   int16_t pos_row[N_POS];
-  /* the pictures of the selected achievement, when it has any (a character's, or the members of a small set): what is wanted, how long it has been
-   * wanted, what is loaded */
-  int n_want;
-  char want[MAX_PICS][24];   /* each character's file name ("kira") */
-  bool want_battle[MAX_PICS]; /* try "<name>_battle" first (D'Arby, Jobin) */
-  bool want_logo;             /* the one picture is a Part's logo, images/achv/<name> ("part3"), not a trainer */
+  /* the pictures of the selected achievement, when it has any (a character's, or the members of a small set, or a Part's logo), left to right */
+  int n_top;
+  pic_ref top[MAX_PICS];
+  /* how long the selection (or the page) has rested; once it has, what is not wanted any more is freed and what is wanted is read, one picture on each
+   * update so a page of sprites is not a stall */
   float wait;
-  int n_shown;
-  char shown[MAX_PICS][24];  /* the names whose pictures were last read (or tried) */
-  char shown_key[MAX_PICS][64];
-  bool shown_ok[MAX_PICS];
+  int n_pics;
+  pic_slot pic[PIC_CACHE];
 } A;
 
 static bool is_up(int pos) { return pos >= GC_ACHV_COUNT; }
@@ -98,24 +122,28 @@ int achv_set_part(int id)
   }
 }
 
-/* whether the top screen has a picture window for an achievement: a character's, the members of a set, or a Part set's logo */
+/* whether an achievement has pictures of its own on the top screen: a character's, the members of a set, or a Part set's logo (otherwise the icon of its
+ * reward, as upstream's own have theirs) */
 static bool has_pictures(int id)
 {
   bool battle;
   return gc_achv_members(id) != 0 || character_file(id, &battle) != NULL || achv_set_part(id) != 0;
 }
 
-static void add_want(const char* name, bool battle)
+static void add_top(const char* name, bool battle, bool logo)
 {
-  if (A.n_want >= MAX_PICS) return;
-  snprintf(A.want[A.n_want], sizeof A.want[0], "%s", name);
-  A.want_battle[A.n_want++] = battle;
+  if (A.n_top >= MAX_PICS) return;
+  pic_ref* r = &A.top[A.n_top++];
+  snprintf(r->name, sizeof r->name, "%s", name);
+  r->battle = battle;
+  r->logo = logo;
 }
 
+/* the pictures of the selected achievement */
 static void want_picture(void)
 {
-  A.n_want = 0;
-  A.want_logo = false;
+  A.n_top = 0;
+  A.wait = 0;
   if (is_up(A.sel)) return;   /* upstream's own have an icon, no picture */
   const int id = gc_achv_order(A.sel);
   const uint64_t members = gc_achv_members(id);
@@ -123,26 +151,56 @@ static void want_picture(void)
   if (logo) {
     char name[8];
     snprintf(name, sizeof name, "part%d", logo);
-    add_want(name, false);
-    A.want_logo = true;
+    add_top(name, false, true);
   } else if (members) {
     for (int j = 0; j < GC_JOJO_COUNT && j < 64 && (unsigned)j < cc_jojo_count; j++)   /* the mask holds the first 64 (the Pillar Men's set) */
-      if (members >> j & 1) add_want(cc_jojo_chars[j].id, false);
+      if (members >> j & 1) add_top(cc_jojo_chars[j].id, false, false);
   } else {
     bool battle;
     const char* f = character_file(id, &battle);
-    if (f) add_want(f, battle);
+    if (f) add_top(f, battle, false);
   }
-  A.wait = 0;
 }
 
-/* are the pictures that were read the ones wanted now? */
-static bool pictures_loaded(void)
+/* the picture a row shows in its slot: the sprite of the character an achievement is about (the sets show their reward's icon, as the rest do) */
+static bool row_picture(int pos, pic_ref* r)
 {
-  if (A.n_want != A.n_shown) return false;
-  for (int i = 0; i < A.n_want; i++)
-    if (strcmp(A.want[i], A.shown[i])) return false;
+  if (is_up(pos)) return false;
+  bool battle;
+  const char* f = character_file(gc_achv_order(pos), &battle);
+  if (!f) return false;
+  memset(r, 0, sizeof *r);
+  snprintf(r->name, sizeof r->name, "%s", f);
+  r->battle = battle;
   return true;
+}
+
+static bool same_pic(const pic_ref* a, const pic_ref* b) { return a->logo == b->logo && !strcmp(a->name, b->name); }
+
+/* the pictures wanted now: the selected achievement's first, then those of the rows on the page from the top, each once */
+static int wanted(pic_ref out[PIC_CACHE])
+{
+  int n = 0;
+  for (int i = 0; i < A.n_top && n < PIC_CACHE; i++) {
+    bool dup = false;
+    for (int k = 0; k < n; k++) dup |= same_pic(&out[k], &A.top[i]);
+    if (!dup) out[n++] = A.top[i];
+  }
+  for (int i = 0; i < VISIBLE && A.scroll + i < A.n_rows && n < PIC_CACHE; i++) {
+    pic_ref r;
+    if (A.row_pos[A.scroll + i] < 0 || !row_picture(A.row_pos[A.scroll + i], &r)) continue;
+    bool dup = false;
+    for (int k = 0; k < n; k++) dup |= same_pic(&out[k], &r);
+    if (!dup) out[n++] = r;
+  }
+  return n;
+}
+
+static pic_slot* find_pic(const pic_ref* r)
+{
+  for (int i = 0; i < A.n_pics; i++)
+    if (same_pic(&A.pic[i].ref, r)) return &A.pic[i];
+  return NULL;
 }
 
 static void select_to(int i)
@@ -214,52 +272,73 @@ static bool as_touch(ui_screen* s, float x, float y)
   return false;
 }
 
-static void drop_picture(void)
+static void drop_pictures(void)
 {
-  for (int i = 0; i < A.n_shown; i++) {
-    if (A.shown_key[i][0]) img_drop(A.shown_key[i]);
-    A.shown_key[i][0] = 0;
-    A.shown[i][0] = 0;
-    A.shown_ok[i] = false;
-  }
-  A.n_shown = 0;
+  for (int i = 0; i < A.n_pics; i++)
+    if (A.pic[i].key[0]) img_drop(A.pic[i].key);
+  A.n_pics = 0;
 }
 
-/* The pictures are read once the selection has rested (a held button does not read one per achievement), and only those of the selected achievement stay
- * loaded. */
+/* reads one picture: a sprite from images/trainer/custom (the "_battle" one first when it is asked for), a logo from images/achv */
+static void read_pic(const pic_ref* r)
+{
+  if (A.n_pics >= PIC_CACHE) return;
+  pic_slot* s = &A.pic[A.n_pics++];
+  memset(s, 0, sizeof *s);
+  s->ref = *r;
+  if (r->logo) {
+    snprintf(s->key, sizeof s->key, "images/achv/%s", r->name);
+    s->ok = img_has(s->key);
+    return;
+  }
+  if (r->battle) {
+    snprintf(s->key, sizeof s->key, "images/trainer/custom/%s_battle", r->name);
+    s->ok = img_has(s->key);
+  }
+  if (!s->ok) {
+    snprintf(s->key, sizeof s->key, "images/trainer/custom/%s", r->name);
+    s->ok = img_has(s->key);
+  }
+}
+
+/* The pictures are read once the selection has rested (a held button does not read one per achievement), and only those the page shows stay loaded: what
+ * is no longer wanted is freed first, then the selected achievement's pictures and the rows' are read, one on each update. */
 static void as_update(ui_screen* s, float dt)
 {
   (void)s;
   mui_tick(dt);   /* the icons of upstream's achievements are the menus layer's: its image clock runs while the screen is up (menus/img_cache.c) */
-  if (A.left || !A.n_want || pictures_loaded()) return;
+  if (A.left) return;
+  pic_ref w[PIC_CACHE];
+  const int n = wanted(w);
+  int next = -1;
+  for (int i = 0; i < n && next < 0; i++)
+    if (!find_pic(&w[i])) next = i;
+  bool stale = false;
+  for (int i = 0; i < A.n_pics && !stale; i++) {
+    bool keep = false;
+    for (int k = 0; k < n; k++) keep |= same_pic(&A.pic[i].ref, &w[k]);
+    stale = !keep;
+  }
+  if (next < 0 && !stale) return;
   A.wait += dt;
   if (A.wait < SPRITE_DELAY_MS) return;
-  drop_picture();
-  for (int i = 0; i < A.n_want && i < MAX_PICS; i++) {
-    char name[sizeof A.want[0]], key[64];
-    memcpy(name, A.want[i], sizeof name);
-    memcpy(A.shown[i], name, sizeof name);
-    A.shown_ok[i] = false;
-    if (A.want_logo) {
-      snprintf(key, sizeof key, "images/achv/%s", name);
-      A.shown_ok[i] = img_has(key);
-    } else if (A.want_battle[i]) {
-      snprintf(key, sizeof key, "images/trainer/custom/%s_battle", name);
-      if (img_has(key)) A.shown_ok[i] = true;
-    }
-    if (!A.shown_ok[i] && !A.want_logo) {
-      snprintf(key, sizeof key, "images/trainer/custom/%s", name);
-      A.shown_ok[i] = img_has(key);
-    }
-    snprintf(A.shown_key[i], sizeof A.shown_key[0], "%s", key);
+  int kept = 0;   /* freed in the order they were read, the rest keep theirs */
+  for (int i = 0; i < A.n_pics; i++) {
+    bool keep = false;
+    for (int k = 0; k < n; k++) keep |= same_pic(&A.pic[i].ref, &w[k]);
+    if (keep)
+      A.pic[kept++] = A.pic[i];
+    else if (A.pic[i].key[0])
+      img_drop(A.pic[i].key);
   }
-  A.n_shown = A.n_want;
+  A.n_pics = kept;
+  if (next >= 0) read_pic(&w[next]);
 }
 
 static void as_leave(ui_screen* s)
 {
   (void)s;
-  drop_picture();
+  drop_pictures();
 }
 
 /* "Done", "3/5" or "" for an achievement */
@@ -307,25 +386,56 @@ static float paragraph(text_style st, const char* s, float x, float y, float w, 
   return y + text_height(st, wrapped, &o);
 }
 
-/* the pictures side by side in the picture window, each centred in its own column with its feet on one line: a character at his own size, shrunk only
+#define SILHOUETTE RR_RGBA(0, 0, 0, 255)
+
+/* the pictures side by side in the picture column, each centred in its own part of it with its feet on one line: a character at his own size, shrunk only
  * when he does not fit (lorenzo 2026-12-01: one scale for all, as drawn; doubling the small ones made them bigger than the tall ones), a logo as large as
- * fits (a whole number of times its size when it is 1 or more, at most twice), the members of a set each in a column of the window's width over their number */
-static void draw_pictures(void)
+ * fits (a whole number of times its size when it is 1 or more, at most twice), the members of a set each in a part of the column's width over their
+ * number. An achievement that is not done is a black shape, as upstream's locked ones are (lorenzo 2026-12-22). */
+static void draw_pictures(bool done)
 {
-  if (!A.n_want || !pictures_loaded()) return;
-  const float col = (float)PIC_W / (float)A.n_want, avail = col - (A.n_want == 1 ? 16.0f : 4.0f);
-  for (int i = 0; i < A.n_want; i++) {
-    if (!A.shown_ok[i]) continue;
-    const int w = img_w(A.shown_key[i], NULL), h = img_h(A.shown_key[i], NULL);
+  if (!A.n_top) return;
+  const float col = (float)PIC_W / (float)A.n_top, avail = col - (A.n_top == 1 ? 16.0f : 4.0f);
+  for (int i = 0; i < A.n_top; i++) {
+    const pic_slot* p = find_pic(&A.top[i]);
+    if (!p || !p->ok) continue;
+    const int w = img_w(p->key, NULL), h = img_h(p->key, NULL);
     if (w <= 0 || h <= 0) continue;
-    float sc = fminf(A.want_logo ? 2.0f : 1.0f, fminf(avail / (float)w, (float)(TOP_H - 16) / (float)h));
+    const bool logo = A.top[i].logo;
+    float sc = fminf(logo ? 2.0f : 1.0f, fminf(avail / (float)w, (float)(TOP_H - 16) / (float)h));
     if (sc >= 1.0f) sc = floorf(sc);
     rr_draw_opts o = RR_DEFAULT_OPTS;
     o.origin_x = 0.5f;
-    o.origin_y = A.want_logo ? 0.5f : 1.0f;   /* a logo in the middle of the window, a trainer standing on its foot line */
+    o.origin_y = logo ? 0.5f : 1.0f;   /* a logo in the middle of the window, a trainer standing on its foot line */
     o.scale_x = o.scale_y = sc;
-    img_draw_opts(A.shown_key[i], NULL, TOP_PAD + col * ((float)i + 0.5f), A.want_logo ? (float)TOP_PAD + (float)TOP_H * 0.5f : (float)(TOP_PAD + TOP_H - 10), &o);
+    if (!done) o.tint = SILHOUETTE;
+    img_draw_opts(p->key, NULL, PIC_X + col * ((float)i + 0.5f), logo ? (float)TOP_PAD + (float)TOP_H * 0.5f : (float)(TOP_PAD + TOP_H - 10), &o);
   }
+}
+
+/* A row's sprite in its slot, left of the name: the whole sprite shrunk to the slot (never enlarged), feet on one line; a black shape until the achievement
+ * is done, as an upstream icon is. Nothing until it has been read (or when the card has no file for it). */
+static void draw_row_sprite(const pic_ref* r, float y, bool done)
+{
+  const pic_slot* p = find_pic(r);
+  if (!p || !p->ok) return;
+  const int w = img_w(p->key, NULL), h = img_h(p->key, NULL);
+  if (w <= 0 || h <= 0) return;
+  rr_draw_opts o = RR_DEFAULT_OPTS;
+  o.origin_x = 0.5f;
+  o.origin_y = 1.0f;
+  o.scale_x = o.scale_y = fminf(1.0f, fminf((float)ROW_PIC_W / (float)w, (float)ROW_PIC_H / (float)h));
+  if (!done) o.tint = SILHOUETTE;
+  img_draw_opts(p->key, NULL, ICON_X - 2 + (float)ROW_PIC_W * 0.5f, y + ROW_PIC_DROP, &o);
+}
+
+/* A frame of the "items" atlas (32 px) at `scale`: the icon of an achievement's reward, a black shape while it is not done */
+static void draw_reward_icon(int id, float x, float y, float scale, bool done)
+{
+  rr_draw_opts io = RR_DEFAULT_OPTS;
+  io.scale_x = io.scale_y = scale;
+  if (!done) io.tint = SILHOUETTE;
+  mui_image_ex("items", achv_reward_art(&gc_achv_defs[id], NULL), x, y, &io);
 }
 
 /* An upstream achievement's icon (a frame of the "items" atlas, 32 px) at `scale`, as upstream's list draws it (achvs-ui-handler.updateIcons): a locked one is a
@@ -337,7 +447,7 @@ static void draw_up_icon(int idx, float x, float y, float scale)
   const bool done = gc_up_achv_unlocked(A.args.sys, idx), hidden = gc_up_achv_hidden(A.args.sys, idx);
   rr_draw_opts io = RR_DEFAULT_OPTS;
   io.scale_x = io.scale_y = scale;
-  if (!done && !hidden) io.tint = RR_RGBA(0, 0, 0, 255);
+  if (!done && !hidden) io.tint = SILHOUETTE;
   mui_image_ex("items", hidden ? "unknown" : t.icon, x, y, &io);
 }
 
@@ -350,8 +460,8 @@ static void draw_top_up(void)
   if (!upachv_text_of(idx, &t)) return;
   const bool done = gc_up_achv_unlocked(A.args.sys, idx), hidden = gc_up_achv_hidden(A.args.sys, idx);
   ui_window(TOP_PAD, TOP_PAD, 400 - 2 * TOP_PAD, TOP_H, WIN_NORMAL);
-  const float x = TOP_PAD + 12, icon = 64.0f, w = 400 - 2 * TOP_PAD - 24 - icon - 8;
-  draw_up_icon(idx, 400 - TOP_PAD - 12 - icon, 30, 2.0f);
+  const float x = TOP_PAD + 12, w = 400 - 2 * TOP_PAD - 24 - TOP_ICON - 8;
+  draw_up_icon(idx, 400 - TOP_PAD - 12 - TOP_ICON, 30, 2.0f);
   text_opts g = text_defaults();
   g.color = RR_RGBA(0xa8, 0xa8, 0xa8, 255);
   text_draw(TS_INSTRUCTIONS_TEXT, x, 18, section_name(UP_SECTION), &g);
@@ -364,7 +474,9 @@ static void draw_top_up(void)
   paragraph(TS_INSTRUCTIONS_TEXT, done ? "Done" : "Not done yet", x, y, w, done ? GOLD : 0);
 }
 
-/* The top screen is the whole 400 x 240: the selected achievement in full, with the picture of its character beside the words when it has one. */
+/* The top screen is the whole 400 x 240: one window with the selected achievement in full on the left and, on the right, what it looks like, as upstream's own
+ * (draw_top_up): the picture column when it has pictures (a character's sprite, the members of a set, a Part's logo), else the icon of its reward at double
+ * size. Not done, they are black shapes. */
 static void draw_top(void)
 {
   if (!ui_space(UI_PHYS_TOP)) return;
@@ -375,15 +487,17 @@ static void draw_top(void)
   }
   const int pos = A.sel, id = gc_achv_order(pos);
   const gc_achv_def* d = &gc_achv_defs[id];
-  float tx = TOP_PAD, tw = 400 - 2 * TOP_PAD;
+  const bool done = gc_achv_unlocked(A.args.sys, id);
+  ui_window(TOP_PAD, TOP_PAD, 400 - 2 * TOP_PAD, TOP_H, WIN_NORMAL);
+  const float x = TOP_PAD + 12;
+  float w;
   if (has_pictures(id)) {
-    ui_window(TOP_PAD, TOP_PAD, PIC_W, TOP_H, WIN_NORMAL);
-    draw_pictures();
-    tx = TOP_PAD + PIC_W + 8;
-    tw = 400 - tx - TOP_PAD;
+    draw_pictures(done);
+    w = PIC_X - 8 - x;
+  } else {
+    draw_reward_icon(id, 400 - TOP_PAD - 12 - TOP_ICON, 30, 2.0f, done);
+    w = 400 - 2 * TOP_PAD - 24 - TOP_ICON - 8;
   }
-  ui_window(tx, TOP_PAD, tw, TOP_H, WIN_NORMAL);
-  const float x = tx + 12, w = tw - 24;
   const char* part = section_name(gc_achv_section(pos));
   if (part) {
     text_opts g = text_defaults();
@@ -397,7 +511,6 @@ static void draw_top(void)
   y = paragraph(TS_INSTRUCTIONS_TEXT, t, x, y, w, 0) + 8;
   char st[48];
   state_text(id, st, sizeof st);
-  const bool done = gc_achv_unlocked(A.args.sys, id);
   if (done)
     snprintf(t, sizeof t, "Done");
   else if (st[0])
@@ -418,15 +531,15 @@ static void draw_row_up(int pos, float y)
     rr_rect(4, y - 2, 312, ROW_H - 2, RR_RGBA(255, 255, 255, 30));
     ui_cursor(11, y + 10);
   }
-  draw_up_icon(idx, 22, y + 2, 0.5f);
+  draw_up_icon(idx, ICON_X, y + 2, 0.5f);
   text_opts o = text_defaults();
   if (done) o.color = RR_RGBA(0x90, 0x90, 0x90, 255);
-  text_draw(TS_WINDOW, 44, y - 1, done ? t.title : "???", &o);
+  text_draw(TS_WINDOW, NAME_X, y - 1, done ? t.title : "???", &o);
   char pts[24];
   snprintf(pts, sizeof pts, "%s", t.score + 1);
   text_opts r = text_defaults();
   r.color = RR_RGBA(0xa8, 0xa8, 0xa8, 255);
-  text_draw(TS_INSTRUCTIONS_TEXT, 44, y + 11, pts, &r);
+  text_draw(TS_INSTRUCTIONS_TEXT, NAME_X, y + 11, pts, &r);
   if (done) {
     text_opts e = text_defaults();
     e.origin_x = 1.0f;
@@ -455,15 +568,21 @@ static void draw_row(int row, float y)
     rr_rect(4, y - 2, 312, ROW_H - 2, RR_RGBA(255, 255, 255, 30));
     ui_cursor(11, y + 10);
   }
+  /* the picture: the sprite of the character it is about, else the icon of its reward (half size, as upstream's); a black shape until it is done */
+  pic_ref r;
+  if (row_picture(pos, &r))
+    draw_row_sprite(&r, y, done);
+  else
+    draw_reward_icon(id, ICON_X, y + 2, 0.5f, done);
   const gc_achv_def* d = &gc_achv_defs[id];
   text_opts o = text_defaults();
   if (done) o.color = RR_RGBA(0x90, 0x90, 0x90, 255);
-  text_draw(TS_WINDOW, 22, y - 1, d->name, &o);
+  text_draw(TS_WINDOW, NAME_X, y - 1, d->name, &o);
   char t[96];
   snprintf(t, sizeof t, "%s", gc_achv_reward_name(d));
-  text_opts r = text_defaults();
-  r.color = RR_RGBA(0xa8, 0xa8, 0xa8, 255);
-  text_draw(TS_INSTRUCTIONS_TEXT, 22, y + 11, t, &r);
+  text_opts rw = text_defaults();
+  rw.color = RR_RGBA(0xa8, 0xa8, 0xa8, 255);
+  text_draw(TS_INSTRUCTIONS_TEXT, NAME_X, y + 11, t, &rw);
   state_text(id, t, sizeof t);
   text_opts e = text_defaults();
   e.origin_x = 1.0f;

@@ -2,10 +2,9 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "achv_art.h"
 #include "achv_toast.h"
 #include "gc/achv.h"
-
-static const char* const VOUCHER_ICON[4] = {"coupon", "pair_of_tickets", "mystic_ticket", "golden_mystic_ticket"};
 
 bool atoast_text_of(int id, atoast_text* o) {
   if (!o || id < 0 || id >= GC_ACHV_COUNT) return false;
@@ -13,22 +12,7 @@ bool atoast_text_of(int id, atoast_text* o) {
   memset(o, 0, sizeof *o);
   snprintf(o->title, sizeof o->title, "%s", d->name);
   snprintf(o->desc, sizeof o->desc, "%s\nReward: %s", d->desc, gc_achv_reward_name(d));
-  /* art by reward: a voucher is its own icon in its own tier (as upstream's voucher bars are); an egg is the Lucky Egg, the Golden Egg from a
-   * Legendary one, in the tier above its own (a Common egg is a bar of tier 1); an egg with a guaranteed shiny is the highest tier */
-  switch (d->reward) {
-    case GC_AREW_VOUCHER:
-      o->tier = d->arg < 4 ? d->arg : 0;
-      o->icon = VOUCHER_ICON[o->tier];
-      break;
-    case GC_AREW_EGG:
-      o->tier = d->arg < 4 ? d->arg + 1 : 1;
-      o->icon = d->arg >= 3 ? "golden_egg" : "lucky_egg";
-      break;
-    default:
-      o->tier = 4;
-      o->icon = "golden_egg";
-      break;
-  }
+  o->icon = achv_reward_art(d, &o->tier);   /* the art by reward: see achv_art.h */
   return true;
 }
 
