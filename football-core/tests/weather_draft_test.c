@@ -19,6 +19,7 @@ static void roles(void)
         {ABILITY_ID_MISTY_SURGE,FB_ROLE_SETS,"Sets Misty Terrain","Misty"},{ABILITY_ID_PSYCHIC_SURGE,FB_ROLE_SETS,"Sets Psychic Terrain","Psychic"},
         {ABILITY_ID_CLOUD_NINE,FB_ROLE_CLEARS,"Clears the weather","Clear"},{ABILITY_ID_AIR_LOCK,FB_ROLE_CLEARS,"Clears the weather","Clear"},
         {ABILITY_ID_SWIFT_SWIM,FB_ROLE_USES,"Faster in Rain","Rain"},{ABILITY_ID_SAND_RUSH,FB_ROLE_USES,"Faster in a Sandstorm","Sand"},
+        {ABILITY_ID_STEAM_ENGINE,FB_ROLE_USES,"Faster in Rain and sun","Rain"},{ABILITY_ID_SAND_VEIL,FB_ROLE_USES,"Elusive in a Sandstorm","Sand"},{ABILITY_ID_SAND_FORCE,FB_ROLE_USES,"Stronger in a Sandstorm","Sand"},
         {ABILITY_ID_SLUSH_RUSH,FB_ROLE_USES,"Faster in Snow","Snow"},{ABILITY_ID_CHLOROPHYLL,FB_ROLE_USES,"Faster in Harsh sunlight","Sun"},
         {ABILITY_ID_SURGE_SURFER,FB_ROLE_USES,"Faster on Electric Terrain","Electric"},{ABILITY_ID_RAIN_DISH,FB_ROLE_USES,"Tougher in Rain","Rain"},
         {ABILITY_ID_ICE_BODY,FB_ROLE_USES,"Tougher in Snow","Snow"},{ABILITY_ID_SOLAR_POWER,FB_ROLE_USES,"Shrugs off the sun","Sun"},{ABILITY_ID_PROTOSYNTHESIS,FB_ROLE_USES,"Best attribute up in Harsh sunlight","Sun"},
@@ -265,6 +266,26 @@ static void effects(void)
     n=football_weather_draft_effects(&base,POKEMON_TYPE_NORMAL,-1,0,ABILITY_ID_SWIFT_SWIM,e);CHECK(effect_of(e,n,1,FB_WEATHER_RAIN) && effect_of(e,n,1,FB_WEATHER_RAIN)->delta[0]>0); /* its passive */
     n=football_weather_draft_effects(&base,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_PROTOSYNTHESIS,0,e);CHECK(effect_of(e,n,1,FB_WEATHER_SUN) && effect_of(e,n,1,FB_WEATHER_SUN)->delta[0]>0);
     n=football_weather_draft_effects(&base,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_LEVITATE,0,e);CHECK(!effect_of(e,n,2,FB_TERRAIN_ELECTRIC) && !effect_of(e,n,2,FB_TERRAIN_GRASSY));
+    /* Steam Engine (Rolycoly, Carkol, Coalossal) is speed in the rain and in the sun; Sand Veil agility and Sand Force strength in the sand; each on top of the type's own. */
+    {
+        const FootballAttributes mixed={60,50,55,45,50,40,35,45};FootballDraftDelta d[8];
+        n=football_weather_draft_effects(&mixed,POKEMON_TYPE_ROCK,-1,ABILITY_ID_STEAM_ENGINE,0,e);
+        CHECK(effect_of(e,n,1,FB_WEATHER_RAIN) && effect_of(e,n,1,FB_WEATHER_RAIN)->delta[0]==12 && effect_of(e,n,1,FB_WEATHER_SUN) && effect_of(e,n,1,FB_WEATHER_SUN)->delta[0]==12);
+        CHECK(football_weather_draft_deltas(effect_of(e,n,1,FB_WEATHER_SUN),d)==1 && !strcmp(d[0].text,"SPD +12"));
+        n=football_weather_draft_effects(&mixed,POKEMON_TYPE_ROCK,POKEMON_TYPE_FIRE,ABILITY_ID_STEAM_ENGINE,0,e);
+        CHECK(football_weather_draft_deltas(effect_of(e,n,1,FB_WEATHER_RAIN),d)==2 && !strcmp(d[0].text,"SPD +7") && !strcmp(d[1].text,"Others -5")); /* 12 - 5, and the Fire type's -5 */
+        CHECK(football_weather_draft_deltas(effect_of(e,n,1,FB_WEATHER_SUN),d)==1 && !strcmp(d[0].text,"SPD +12"));
+        n=football_weather_draft_effects(&mixed,POKEMON_TYPE_GROUND,POKEMON_TYPE_STEEL,ABILITY_ID_SAND_RUSH,0,e); /* Excadrill: 60 * 1.15 * 1.2 = 83 */
+        CHECK(football_weather_draft_deltas(effect_of(e,n,1,FB_WEATHER_SAND),d)==2 && !strcmp(d[0].text,"SPD +23") && !strcmp(d[1].text,"Other physical +7 to +8"));
+        n=football_weather_draft_effects(&mixed,POKEMON_TYPE_GROUND,-1,ABILITY_ID_SAND_VEIL,0,e);   /* Sandslash: agility 50 * 1.15 * 1.2 = 69 */
+        CHECK(football_weather_draft_deltas(effect_of(e,n,1,FB_WEATHER_SAND),d)==2 && !strcmp(d[0].text,"AGI +19") && !strcmp(d[1].text,"Other physical +7 to +9"));
+        n=football_weather_draft_effects(&mixed,POKEMON_TYPE_GROUND,-1,ABILITY_ID_SAND_FORCE,0,e);  /* Hippowdon: strength 55 * 1.15 * 1.2 = 76 */
+        CHECK(football_weather_draft_deltas(effect_of(e,n,1,FB_WEATHER_SAND),d)==2 && !strcmp(d[0].text,"STR +21") && !strcmp(d[1].text,"Other physical +7 to +9"));
+        n=football_weather_draft_effects(&mixed,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_SAND_VEIL,0,e);   /* a Normal type: +10 agility beside the sand's -9 -7 -9 */
+        CHECK(football_weather_draft_deltas(effect_of(e,n,1,FB_WEATHER_SAND),d)==4 && !strcmp(d[0].text,"AGI +10") && !strcmp(d[1].text,"TAK -9"));
+        n=football_weather_draft_effects(&mixed,POKEMON_TYPE_NORMAL,-1,0,ABILITY_ID_SAND_FORCE,e);  /* a passive does the same */
+        CHECK(effect_of(e,n,1,FB_WEATHER_SAND)->delta[2]==11);
+    }
     /* Every entry is a condition that changes something, at most once each, and the list is the match's own numbers: each delta is what football_weather_preview gives. */
     for(unsigned t=0;t<18;++t){
         FootballAttributes mixed={80,45,70,30,55,90,20,65};
@@ -303,13 +324,37 @@ static void deltas(void)
     memset(&e,0,sizeof e);e.delta[0]=12;e.delta[1]=0;
     CHECK(football_weather_draft_deltas(&e,d)==1 && !strcmp(d[0].text,"SPD +12") && d[0].sign==1);
     e.delta[1]=3;e.delta[2]=3;e.delta[3]=3;e.delta[4]=3; /* five the same way */
-    CHECK(football_weather_draft_deltas(&e,d)==1 && !strcmp(d[0].text,"Physical +3 to +12"));
-    e.delta[5]=-2;e.delta[6]=-2;e.delta[7]=-2; /* eight, but not one way: the group of five and the three */
-    CHECK(football_weather_draft_deltas(&e,d)==4 && !strcmp(d[1].text,"THP -2") && !strcmp(d[3].text,"CTH -2"));
+    CHECK(football_weather_draft_deltas(&e,d)==2 && !strcmp(d[0].text,"SPD +12") && !strcmp(d[1].text,"Other physical +3") && d[0].sign==1 && d[1].sign==1); /* speed stands out by 9 */
+    e.delta[5]=-2;e.delta[6]=-2;e.delta[7]=-2; /* eight, but not one way: speed alone, the other four, and the three */
+    CHECK(football_weather_draft_deltas(&e,d)==5 && !strcmp(d[0].text,"SPD +12") && !strcmp(d[1].text,"Other physical +3") && !strcmp(d[2].text,"THP -2") && !strcmp(d[4].text,"CTH -2"));
     memset(&e,0,sizeof e);for(unsigned i=0;i<7;++i){e.delta[i]=-5;} /* seven the same way and the eighth nothing: not "All" */
     CHECK(football_weather_draft_deltas(&e,d)==3 && !strcmp(d[0].text,"Physical -5") && !strcmp(d[1].text,"THP -5") && !strcmp(d[2].text,"THA -5"));
     memset(&e,0,sizeof e);for(unsigned i=0;i<4;++i){e.delta[i]=2;} /* four of the five, the fifth nothing: one by one, no group */
     CHECK(football_weather_draft_deltas(&e,d)==4 && !strcmp(d[0].text,"SPD +2") && !strcmp(d[3].text,"TAK +2"));
+    /* One of the five that stands out by three points or more is told alone and first, whichever it is and whichever way; two points is not enough. */
+    memset(&e,0,sizeof e);e.delta[0]=8;for(unsigned i=1;i<5;++i){e.delta[i]=5;}
+    CHECK(football_weather_draft_deltas(&e,d)==2 && !strcmp(d[0].text,"SPD +8") && !strcmp(d[1].text,"Other physical +5"));
+    e.delta[0]=7;CHECK(football_weather_draft_deltas(&e,d)==1 && !strcmp(d[0].text,"Physical +5 to +7"));
+    memset(&e,0,sizeof e);e.delta[0]=5;e.delta[1]=6;e.delta[2]=14;e.delta[3]=5;e.delta[4]=6;
+    CHECK(football_weather_draft_deltas(&e,d)==2 && !strcmp(d[0].text,"STR +14") && !strcmp(d[1].text,"Other physical +5 to +6") && d[1].sign==1);
+    memset(&e,0,sizeof e);e.delta[0]=-14;for(unsigned i=1;i<5;++i){e.delta[i]=-5;}
+    CHECK(football_weather_draft_deltas(&e,d)==2 && !strcmp(d[0].text,"SPD -14") && d[0].sign==-1 && !strcmp(d[1].text,"Other physical -5") && d[1].sign==-1);
+    memset(&e,0,sizeof e);for(unsigned i=0;i<5;++i){e.delta[i]=-5;}e.delta[3]=-14; /* a loss stands out by its size, wherever it is */
+    CHECK(football_weather_draft_deltas(&e,d)==2 && !strcmp(d[0].text,"TAK -14") && !strcmp(d[1].text,"Other physical -5"));
+    memset(&e,0,sizeof e);e.delta[0]=-14;for(unsigned i=1;i<5;++i){e.delta[i]=-5;}
+    e.delta[5]=-2; /* the three of the other kind still follow */
+    CHECK(football_weather_draft_deltas(&e,d)==3 && !strcmp(d[2].text,"THP -2"));
+    /* All eight changed and five or more the same: the odd ones alone, the rest as "Others". Seven the same way and one nothing is not that. */
+    memset(&e,0,sizeof e);e.delta[0]=7;for(unsigned i=1;i<8;++i){e.delta[i]=-5;}
+    CHECK(football_weather_draft_deltas(&e,d)==2 && !strcmp(d[0].text,"SPD +7") && d[0].sign==1 && !strcmp(d[1].text,"Others -5") && d[1].sign==-1);
+    for(unsigned i=0;i<8;++i){e.delta[i]=-5;}e.delta[2]=4;
+    CHECK(football_weather_draft_deltas(&e,d)==2 && !strcmp(d[0].text,"STR +4") && !strcmp(d[1].text,"Others -5"));
+    for(unsigned i=0;i<8;++i){e.delta[i]=-5;}e.delta[5]=2;e.delta[6]=3;e.delta[7]=4;
+    CHECK(football_weather_draft_deltas(&e,d)==4 && !strcmp(d[0].text,"THP +2") && !strcmp(d[2].text,"CTH +4") && !strcmp(d[3].text,"Others -5"));
+    for(unsigned i=0;i<4;++i){e.delta[i]=-5;}for(unsigned i=4;i<8;++i){e.delta[i]=3;} /* four and four: no "Others", one by one */
+    CHECK(football_weather_draft_deltas(&e,d)==8 && !strcmp(d[0].text,"SPD -5") && !strcmp(d[7].text,"CTH +3"));
+    for(unsigned i=0;i<8;++i){e.delta[i]=-5;}e.delta[7]=0;e.delta[0]=7; /* a seventh that did not change: not "Others" */
+    CHECK(football_weather_draft_deltas(&e,d)==7 && !strcmp(d[0].text,"SPD +7") && !strcmp(d[6].text,"THA -5"));
 }
 int main(void)
 {

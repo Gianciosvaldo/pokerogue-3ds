@@ -145,5 +145,26 @@ plant options-ability-only    "$W" '|| !football_weather_summoner(m,side,i,&o))c
 plant tip-passive-not-said    "$DR" 'const char *passive_now=note.now_passive?"Passive ":"",' 'const char *passive_now="",' $LS
 plant tip-passive-flag        "$DR" 'football_weather_draft_note(id,slots[pick],football_roster_passive_on(D.profile,id),&note);' 'football_weather_draft_note(id,slots[pick],false,&note);' $LS
 plant row-passive-not-said    "$S" 'op->passive?"%s (%s, passive): %s":"%s (%s): %s"' '"%s (%s): %s"' $LS
+# Steam Engine, Sand Veil and Sand Force on the draft, and the pieces an effect is told in (his card, 2026-12-22)
+plant uses-no-steam-engine             "$W" '{ABILITY_ID_STEAM_ENGINE,"Faster in Rain and sun","Rain"},' '' $WD
+plant uses-no-sand-veil                "$W" '{ABILITY_ID_SAND_VEIL,"Elusive in a Sandstorm","Sand"},' '' $WD
+plant uses-no-sand-force               "$W" '{ABILITY_ID_SAND_FORCE,"Stronger in a Sandstorm","Sand"},' '' $WD
+plant phrase-steam-engine              "$W" '"Faster in Rain and sun"' '"Faster in Rain"' $WD
+plant tag-sand-veil                    "$W" '{ABILITY_ID_SAND_VEIL,"Elusive in a Sandstorm","Sand"}' '{ABILITY_ID_SAND_VEIL,"Elusive in a Sandstorm","Rain"}' $WD
+plant standout-two-points              "$D" 'STANDS_OUT=3' 'STANDS_OUT=2' $WD
+plant standout-four-points             "$D" 'STANDS_OUT=3' 'STANDS_OUT=4' $WD
+plant standout-first-only              "$D" 'for(unsigned k=1;k<5;++k)if(magnitude(effect->delta[k])>magnitude(effect->delta[top]))top=k;' '' $WD
+plant standout-signed                  "$D" 'static int magnitude(int8_t d){return d<0?-d:d;}' 'static int magnitude(int8_t d){return d;}' $WD
+plant standout-not-skipped             "$D" '"Physical",effect->delta,0,5,skip);' '"Physical",effect->delta,0,5,8);' $WD
+plant standout-label                   "$D" 'skip<8?"Other physical":"Physical"' '"Physical"' $WD
+plant standout-not-first               "$D" 'if(magnitude(effect->delta[top])-second>=STANDS_OUT){alone(&out[n++],top,effect->delta[top]);skip=top;}
+        group(&out[n++],skip<8?"Other physical":"Physical",effect->delta,0,5,skip);from=5;' 'group(&out[n++],"Physical",effect->delta,0,5,8+0*skip);from=5;' $WD
+plant alone-sign                       "$D" 'snprintf(out->text,sizeof out->text,"%s %+d",labels[k],delta);out->sign=delta<0?-1:1;' 'snprintf(out->text,sizeof out->text,"%s %+d",labels[k],delta);out->sign=1;' $WD
+plant others-at-four                   "$D" 'if(every && most>=5){' 'if(every && most>=4){' $WD
+plant others-at-six                    "$D" 'if(every && most>=5){' 'if(every && most>=6){' $WD
+plant others-with-a-zero               "$D" 'for(unsigned i=0;i<8;++i)every&=effect->delta[i]!=0;' '' $WD
+plant others-sign                      "$D" 'snprintf(out[n].text,sizeof out[n].text,"Others %+d",common);out[n].sign=common<0?-1:1;' 'snprintf(out[n].text,sizeof out[n].text,"Others %+d",common);out[n].sign=1;' $WD
+plant others-label                     "$D" '"Others %+d"' '"Rest %+d"' $WD
+plant others-odd-ones-lost             "$D" 'for(unsigned i=0;i<8;++i)if(effect->delta[i]!=common)alone(&out[n++],i,effect->delta[i]);' '' $WD
 echo "$((total - fails)) of $total plants were caught"
 [ "$fails" = 0 ]

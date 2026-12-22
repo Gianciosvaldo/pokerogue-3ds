@@ -187,7 +187,8 @@ FootballWeatherTuning football_weather_tuning={
     .winds_pass_scale=.5f,.winds_pass_extra=.40f,.winds_punt_yards=8,.winds_kick_points=20, /* mine */
     .grassy=15,.electric_all=5,.electric_type=15,.misty_points=5,.misty_dragon=20,.psychic=30, /* his */
     .lightning_per_mille=70,.paralysis=.5f,.overcharge=1.3f, /* his */
-    .best_ability=20                           /* his choice (card, 2026-12-20): the same size as the speed abilities */
+    .best_ability=20,                          /* his choice (card, 2026-12-20): the same size as the speed abilities */
+    .sand_ability=20                           /* his choice (card, 2026-12-22): Sand Veil and Sand Force, the same size again */
 };
 enum { A_SPD,A_AGI,A_STR,A_TAK,A_STA,A_THP,A_THA,A_CTH,A_COUNT };
 typedef struct { float mul[A_COUNT],add[A_COUNT]; } Mods;
@@ -238,12 +239,14 @@ static void weather_mods(unsigned weather,const Who *w,Mods *x)
     case FB_WEATHER_SUN:
         if(is_type(w,POKEMON_TYPE_WATER) && !is_type(w,POKEMON_TYPE_FIRE) && !sun_proof(w))all_points(x,-t->sun_water_points);
         if(has_ability(w,ABILITY_ID_CHLOROPHYLL))percent(x,A_SPD,t->speed_ability);
+        if(has_ability(w,ABILITY_ID_STEAM_ENGINE))percent(x,A_SPD,t->speed_ability);
         if(has_ability(w,ABILITY_ID_PROTOSYNTHESIS))percent(x,best_attribute(w),t->best_ability);
         if(has_ability(w,ABILITY_ID_DRY_SKIN)){percent(x,A_TAK,-t->heal_ability);percent(x,A_STA,-t->heal_ability);}
         break;
     case FB_WEATHER_RAIN:
         if(is_type(w,POKEMON_TYPE_FIRE) && !is_type(w,POKEMON_TYPE_WATER))all_points(x,-t->rain_fire_points);
         if(has_ability(w,ABILITY_ID_SWIFT_SWIM))percent(x,A_SPD,t->speed_ability);
+        if(has_ability(w,ABILITY_ID_STEAM_ENGINE))percent(x,A_SPD,t->speed_ability);
         if(has_ability(w,ABILITY_ID_RAIN_DISH) || has_ability(w,ABILITY_ID_DRY_SKIN)){percent(x,A_TAK,t->heal_ability);percent(x,A_STA,t->heal_ability);}
         break;
     case FB_WEATHER_SAND:
@@ -251,6 +254,8 @@ static void weather_mods(unsigned weather,const Who *w,Mods *x)
             for(unsigned k=A_SPD;k<=A_STA;++k)percent(x,k,t->sand_bonus);
         }else if(!is_type(w,POKEMON_TYPE_STEEL)){percent(x,A_CTH,-t->sand_penalty);percent(x,A_TAK,-t->sand_penalty);percent(x,A_THA,-t->sand_penalty);}
         if(has_ability(w,ABILITY_ID_SAND_RUSH))percent(x,A_SPD,t->speed_ability);
+        if(has_ability(w,ABILITY_ID_SAND_VEIL))percent(x,A_AGI,t->sand_ability);
+        if(has_ability(w,ABILITY_ID_SAND_FORCE))percent(x,A_STR,t->sand_ability);
         break;
     case FB_WEATHER_SNOW:
         if(is_type(w,POKEMON_TYPE_ICE)){percent(x,A_TAK,t->snow_ice);percent(x,A_STA,t->snow_ice);}
@@ -397,6 +402,7 @@ unsigned football_weather_ability_role(unsigned ability,char *phrase,size_t psiz
     static const char *const terrain_tag[FB_TERRAIN_COUNT]={"","Electric","Grassy","Misty","Psychic"};
     static const struct { uint16_t ability;const char *phrase,*tag; } uses[]={
         {ABILITY_ID_SWIFT_SWIM,"Faster in Rain","Rain"},{ABILITY_ID_CHLOROPHYLL,"Faster in Harsh sunlight","Sun"},{ABILITY_ID_SAND_RUSH,"Faster in a Sandstorm","Sand"},
+        {ABILITY_ID_STEAM_ENGINE,"Faster in Rain and sun","Rain"},{ABILITY_ID_SAND_VEIL,"Elusive in a Sandstorm","Sand"},{ABILITY_ID_SAND_FORCE,"Stronger in a Sandstorm","Sand"},
         {ABILITY_ID_SLUSH_RUSH,"Faster in Snow","Snow"},{ABILITY_ID_SURGE_SURFER,"Faster on Electric Terrain","Electric"},
         {ABILITY_ID_RAIN_DISH,"Tougher in Rain","Rain"},{ABILITY_ID_DRY_SKIN,"Tougher in Rain, weaker in sun","Rain"},{ABILITY_ID_ICE_BODY,"Tougher in Snow","Snow"},
         {ABILITY_ID_SOLAR_POWER,"Shrugs off the sun","Sun"},{ABILITY_ID_LEAF_GUARD,"Shrugs off the sun","Sun"},{ABILITY_ID_FLOWER_GIFT,"Shrugs off the sun","Sun"},

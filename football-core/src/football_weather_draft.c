@@ -83,12 +83,14 @@ const char *football_weather_draft_effect_name(const FootballDraftEffect *effect
     if(!effect)return "";
     return effect->kind==1?football_weather_name(effect->value):effect->kind==2?football_terrain_name(effect->value):"";
 }
-/* "All -5" or "All -6 to -12" for attributes [from, to) that all changed the same way, the smaller change first. */
-static void group(FootballDraftDelta *out,const char *name,const int8_t *delta,unsigned from,unsigned to)
+/* "All -5" or "All -6 to -12" for attributes [from, to) that all changed the same way (`skip`, when below `to`, is left out), the smaller change first. */
+static void group(FootballDraftDelta *out,const char *name,const int8_t *delta,unsigned from,unsigned to,unsigned skip)
 {
-    int lo=127,hi=0;
-    for(unsigned i=from;i<to;++i){const int a=delta[i]<0?-delta[i]:delta[i];if(a<lo)lo=a;if(a>hi)hi=a;}
-    const int sign=delta[from]<0?-1:1;
+    int lo=127,hi=0,sign=0;
+    for(unsigned i=from;i<to;++i){
+        if(i==skip)continue;
+        const int a=delta[i]<0?-delta[i]:delta[i];if(a<lo)lo=a;if(a>hi)hi=a;if(!sign)sign=delta[i]<0?-1:1;
+    }
     if(lo==hi)snprintf(out->text,sizeof out->text,"%s %+d",name,sign*lo);else snprintf(out->text,sizeof out->text,"%s %+d to %+d",name,sign*lo,sign*hi);
     out->sign=(int8_t)sign;
 }
@@ -97,16 +99,39 @@ static bool one_way(const int8_t *delta,unsigned from,unsigned to)
     for(unsigned i=from;i<to;++i)if(!delta[i] || (delta[i]<0)!=(delta[from]<0))return false;
     return true;
 }
-unsigned football_weather_draft_deltas(const FootballDraftEffect *effect,FootballDraftDelta out[8])
+static int magnitude(int8_t d){return d<0?-d:d;}
+static void alone(FootballDraftDelta *out,unsigned k,int8_t delta)
 {
     static const char *const labels[8]={"SPD","AGI","STR","TAK","STA","THP","THA","CTH"};
+    snprintf(out->text,sizeof out->text,"%s %+d",labels[k],delta);out->sign=delta<0?-1:1;
+}
+/* An attribute that stands out of a group of five by at least this many points is told on its own (a speed ability among a Ground type's +15%). */
+enum { STANDS_OUT=3 };
+unsigned football_weather_draft_deltas(const FootballDraftEffect *effect,FootballDraftDelta out[8])
+{
     if(!effect || !out)return 0;
-    unsigned n=0,from=0;
-    if(one_way(effect->delta,0,8)){group(&out[0],"All",effect->delta,0,8);return 1;}
-    if(one_way(effect->delta,0,5)){group(&out[n++],"Physical",effect->delta,0,5);from=5;}
+    unsigned n=0,from=0,skip=8;
+    if(one_way(effect->delta,0,8)){group(&out[0],"All",effect->delta,0,8,8);return 1;}
+    /* All eight changed and five or more by the same amount: the few that differ one by one, then the rest as one ("SPD +7, Others -5") */
+    {
+        bool every=true;for(unsigned i=0;i<8;++i)every&=effect->delta[i]!=0;
+        int common=0;unsigned most=0;
+        for(unsigned i=0;i<8 && every;++i){unsigned c=0;for(unsigned k=0;k<8;++k)c+=effect->delta[k]==effect->delta[i];if(c>most){most=c;common=effect->delta[i];}}
+        if(every && most>=5){
+            for(unsigned i=0;i<8;++i)if(effect->delta[i]!=common)alone(&out[n++],i,effect->delta[i]);
+            snprintf(out[n].text,sizeof out[n].text,"Others %+d",common);out[n].sign=common<0?-1:1;
+            return n+1;
+        }
+    }
+    if(one_way(effect->delta,0,5)){
+        unsigned top=0;for(unsigned k=1;k<5;++k)if(magnitude(effect->delta[k])>magnitude(effect->delta[top]))top=k;
+        int second=0;for(unsigned k=0;k<5;++k)if(k!=top && magnitude(effect->delta[k])>second)second=magnitude(effect->delta[k]);
+        if(magnitude(effect->delta[top])-second>=STANDS_OUT){alone(&out[n++],top,effect->delta[top]);skip=top;}
+        group(&out[n++],skip<8?"Other physical":"Physical",effect->delta,0,5,skip);from=5;
+    }
     for(unsigned i=from;i<8;++i){
         if(!effect->delta[i])continue;
-        snprintf(out[n].text,sizeof out[n].text,"%s %+d",labels[i],effect->delta[i]);out[n].sign=effect->delta[i]<0?-1:1;++n;
+        alone(&out[n++],i,effect->delta[i]);
     }
     return n;
 }

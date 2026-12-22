@@ -28,7 +28,9 @@ unsigned football_weather_draft_effects(const FootballAttributes *base,int type1
 const char *football_weather_draft_effect_name(const FootballDraftEffect *effect);
 /* An effect told in short pieces for a line of the screen, each with the sign it is drawn in (+1 a gain, -1 a loss): "SPD +5", and when several attributes move the same way "All -5"
  * (all eight), "Physical +4 to +9" (speed, agility, strength, tackling and stamina, all changed the same way; the range is from the smallest change to the biggest) before whatever else
- * changed ("THA +18"). Returns how many pieces (at most 8). */
+ * changed ("THA +18"). An attribute that stands out of the physical five by three points or more comes first on its own ("SPD +23, Other physical +7 to +9": Sand Rush on a Ground
+ * type), and when all eight changed and five or more by the same amount, the odd ones come alone and the rest as "Others -5" ("SPD +7, Others -5": Steam Engine on a Fire type in
+ * rain). Returns how many pieces (at most 8). */
 typedef struct { char text[24];int8_t sign; } FootballDraftDelta;
 unsigned football_weather_draft_deltas(const FootballDraftEffect *effect,FootballDraftDelta out[8]);
 #endif
