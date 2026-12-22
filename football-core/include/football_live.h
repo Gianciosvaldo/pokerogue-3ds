@@ -43,6 +43,9 @@ typedef enum {
     FB_FX_NONE,FB_FX_JUKE,FB_FX_DIVE,FB_FX_TACKLE,FB_FX_SACK,FB_FX_INTERCEPTION,FB_FX_FUMBLE,FB_FX_CATCH,FB_FX_TOUCHDOWN,FB_FX_INCOMPLETE
 } FootballFxKind;
 #define FB_FX_COUNT 8
+/* A dive lies on the turf this long (launch, lie flat, get up: the pose in game/source/football_live_fx.c). A press of A while it lasts is the same dive, not a new moment: ten presses
+ * in a second used to stack ten poses on the one player (the sprite flew off and spun) and fill the ring of eight, pushing out the tackle or the touchdown (lorenzo 2026-12-22). */
+#define FB_FX_DIVE_SECONDS 1.4f
 /* actor made it happen (for an incomplete pass the receiver it was meant for), other is who it happened to (22 for nobody; for an incomplete pass
  * the defender who got a hand on it), x,y of an incomplete pass is where the ball came down, side is the direction it points (-1 or +1: the run
  * of the play along the field for a tackle, a dive or a touchdown; the cut for a juke); x, y are where. */

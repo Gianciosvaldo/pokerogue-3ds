@@ -65,10 +65,27 @@ int main(void)
     assert(m.controlled<11);
     unsigned guard=0;bool dived=false;
     while(m.phase==FB_LIVE_PLAY && ++guard<300){
-        football_live_tick(&m,16,(FootballLiveInput){.pressed=guard==20?FB_LIVE_ACTION:0u,.receiver=-1});
+        football_live_tick(&m,16,(FootballLiveInput){.pressed=guard>=20 && guard<60?FB_LIVE_ACTION:0u,.receiver=-1}); /* A pressed on every tick for 40 of them: spamming */
         if(guard==20){assert(count(FB_FX_DIVE)==1 && newest(FB_FX_DIVE)->actor==m.controlled && newest(FB_FX_DIVE)->other==m.carrier);dived=true;}
+        if(guard>20 && guard<60)assert(count(FB_FX_DIVE)==1); /* the same dive, not forty */
     }
     assert(dived);
+
+    /* A press of A while the dive lasts is the same dive (lorenzo 2026-12-22: spamming A glitched the sprite, its poses stacked and the ring of eight filled): one record per player per
+     * FB_FX_DIVE_SECONDS (84 steps), other players and other moments untouched, and a clock that went back records again. */
+    assert(football_live_begin(&m,&roster,3,1));
+    m.steps=1000;football_live_fx(&m,FB_FX_DIVE,4,15,1);assert(count(FB_FX_DIVE)==1);
+    m.steps=1010;football_live_fx(&m,FB_FX_DIVE,5,15,1);assert(count(FB_FX_DIVE)==2);        /* another player's dive is its own */
+    m.steps=1083;football_live_fx(&m,FB_FX_DIVE,4,15,-1);assert(count(FB_FX_DIVE)==2);       /* 1.383 s: still lying there */
+    m.steps=1084;football_live_fx(&m,FB_FX_DIVE,4,15,-1);assert(count(FB_FX_DIVE)==3 && newest(FB_FX_DIVE)->step==1084 && newest(FB_FX_DIVE)->side==-1); /* 1.4 s: a new one */
+    m.steps=1090;football_live_fx(&m,FB_FX_JUKE,4,22,1);assert(count(FB_FX_JUKE)==1);          /* a juke of the same player is not a dive */
+    for(unsigned i=0;i<FB_FX_COUNT;++i)m.fx[i].kind=FB_FX_NONE;
+    m.steps=1500;football_live_fx(&m,FB_FX_JUKE,7,22,1);m.steps=1510;football_live_fx(&m,FB_FX_DIVE,7,15,1);assert(count(FB_FX_DIVE)==1);   /* a juke just before is not a dive either */
+    for(unsigned i=0;i<FB_FX_COUNT;++i)m.fx[i].kind=FB_FX_NONE;
+    m.steps=2000;football_live_fx(&m,FB_FX_TACKLE,6,4,1);
+    for(unsigned i=1;i<=83;++i){m.steps=2000+i;football_live_fx(&m,FB_FX_DIVE,4,15,1);}
+    assert(count(FB_FX_DIVE)==1 && count(FB_FX_TACKLE)==1);                                      /* eighty-three presses in a row leave the tackle in the ring */
+    m.steps=10;football_live_fx(&m,FB_FX_DIVE,4,15,1);assert(count(FB_FX_DIVE)==2);             /* a clock that went back (a new match) is not "just now" */
 
     /* Whole games: every score, sack and takeaway has its moment, naming the player the credits name, and the dead ball
      * waits as long as the moment needs. */

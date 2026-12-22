@@ -155,9 +155,24 @@ plant terrain-over-pokemon "$A" '#define TERRAIN_TINT_Z .035f' '#define TERRAIN_
 plant terrain-specks-over  "$A" '#define TERRAIN_SPECK_Z .0355f' '#define TERRAIN_SPECK_Z .46f' $LA
 plant terrain-over-lines   "$A" '#define TERRAIN_TINT_Z .035f' '#define TERRAIN_TINT_Z .0452f' $LA
 plant terrain-specks-lines "$A" '#define TERRAIN_SPECK_Z .0355f' '#define TERRAIN_SPECK_Z .0452f' $LA
-plant terrain-whole-screen "$A" '    Pitch p={football_camera_x(cam,0),football_camera_y(cam,0),football_camera_x(cam,120),football_camera_y(cam,53.333f)};' '    Pitch p={0*football_camera_x(cam,0),44,400,240};' $LA
-plant terrain-pitch-length "$A" 'football_camera_x(cam,120),football_camera_y(cam,53.333f)};' 'football_camera_x(cam,110),football_camera_y(cam,53.333f)};' $LA
-plant terrain-pitch-width  "$A" 'football_camera_x(cam,120),football_camera_y(cam,53.333f)};' 'football_camera_x(cam,120),football_camera_y(cam,50)};' $LA
+plant terrain-whole-screen "$A" '    Pitch p={football_camera_x(cam,10),football_camera_y(cam,0),football_camera_x(cam,110),football_camera_y(cam,53.333f)};' '    Pitch p={0*football_camera_x(cam,0),44,400,240};' $LA
+plant terrain-pitch-length "$A" 'football_camera_x(cam,110),football_camera_y(cam,53.333f)};' 'football_camera_x(cam,100),football_camera_y(cam,53.333f)};' $LA
+plant terrain-pitch-width  "$A" 'football_camera_x(cam,110),football_camera_y(cam,53.333f)};' 'football_camera_x(cam,110),football_camera_y(cam,50)};' $LA
+# The end zones keep their own colours, and the terrain is drawn before anything of a greater depth (lorenzo 2026-12-22)
+plant terrain-in-near-end-zone "$A" 'Pitch p={football_camera_x(cam,10),' 'Pitch p={football_camera_x(cam,0),' $LA
+plant terrain-in-far-end-zone  "$A" 'football_camera_x(cam,110),football_camera_y(cam,53.333f)};' 'football_camera_x(cam,120),football_camera_y(cam,53.333f)};' $LA
+plant terrain-after-higher-depth "$A" '    terrain_on_ground(r,cam,ms); /* before anything of a greater depth, or it is hidden where that was drawn */
+' '    rect(0,44,1,1,.2f,C2D_Color32(0,0,0,0));
+    terrain_on_ground(r,cam,ms);
+' $LA
+plant terrain-after-the-players "$A" '    field_effects(r,m,cam,ms);
+    char line[40];' '    terrain_on_ground(r,cam,ms);
+    field_effects(r,m,cam,ms);
+    char line[40];' $LA
+plant terrain-gone-with-weather "$A" '    switch(r->terrain){
+    case FB_TERRAIN_ELECTRIC:' '    if(r->weather)return;
+    switch(r->terrain){
+    case FB_TERRAIN_ELECTRIC:' $LA
 plant terrain-tint-twice   "$A" 'case FB_TERRAIN_GRASSY:ground_tint(&pitch,70,210,80,70);' 'case FB_TERRAIN_GRASSY:ground_tint(&pitch,70,210,80,70);ground_tint(&pitch,70,210,80,70);' $LA
 plant terrain-no-specks    "$A" 'case FB_TERRAIN_GRASSY:ground_tint(&pitch,70,210,80,70);ground_specks(&pitch,TERRAIN_PARTICLES,6,' 'case FB_TERRAIN_GRASSY:ground_tint(&pitch,70,210,80,70);ground_specks(&pitch,0,6,' $LA
 plant terrain-specks-frozen "$A" 'ground_specks(&pitch,TERRAIN_PARTICLES,5,30,-20,2,2,C2D_Color32(255,250,150,240),t,3,true)' 'ground_specks(&pitch,TERRAIN_PARTICLES,5,30,-20,2,2,C2D_Color32(255,250,150,240),0,3,true)' $LA
@@ -170,7 +185,12 @@ plant grassy-faint         "$A" 'ground_tint(&pitch,70,210,80,70)' 'ground_tint(
 plant weather-on-ground    "$A" 'static void tint(unsigned r,unsigned g,unsigned b,unsigned a){rect(0,44,400,196,.44f,' 'static void tint(unsigned r,unsigned g,unsigned b,unsigned a){rect(0,44,400,196,.035f,' $LA
 plant weather-specks-ground "$A" '        rect(x,y,w,h,.46f,color);' '        rect(x,y,w,h,.0355f,color);' $LA
 plant too-many-particles "$A" 'enum { WEATHER_PARTICLES=36,TERRAIN_PARTICLES=14 };' 'enum { WEATHER_PARTICLES=90,TERRAIN_PARTICLES=14 };' $LA
-plant particles-frozen   "$A" 'const float t=(float)(ms%100000u)*.001f;' 'const float t=0*(float)(ms%100000u);' $LA
+plant particles-frozen   "$A" 'const float t=(float)(ms%100000u)*.001f;
+    switch(r->weather){' 'const float t=0*(float)(ms%100000u);
+    switch(r->weather){' $LA
+plant terrain-particles-frozen "$A" 'const float t=(float)(ms%100000u)*.001f;
+    const Pitch pitch=pitch_on_screen(cam);' 'const float t=0*(float)(ms%100000u);
+    const Pitch pitch=pitch_on_screen(cam);' $LA
 plant no-particles-snow  "$A" 'drift(WEATHER_PARTICLES,3,10,48,2,2,' 'drift(0,3,10,48,2,2,' $LA
 plant sun-no-glare       "$A" 'rect(352,44,48,26,.45f,C2D_Color32(255,250,200,40));' '' $LA
 plant sun-particles      "$A" 'rect(280,44,120,70,.45f,C2D_Color32(255,240,170,26));' 'drift(4,9,0,0,2,2,C2D_Color32(255,255,255,255),t,0,false);rect(280,44,120,70,.45f,C2D_Color32(255,240,170,26));' $LA

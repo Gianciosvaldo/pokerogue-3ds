@@ -47,11 +47,17 @@ static unsigned tint_rects,glare_rects,particle_rects,flash_rects,bolt_rects;sta
 /* The terrain is on the ground: a tint at depth .035 and specks at .0355 (under the field's lines at .04 and up and the players' bases at .10); the extents of what was drawn there. */
 static unsigned ground_tint_rects,ground_speck_rects;static float ground_x,ground_y,ground_left,ground_top,ground_right,ground_bottom;static u32 ground_color;
 static float speck_left,speck_top,speck_right,speck_bottom;
+/* Depth is tested on the console: a rectangle drawn after one of a greater depth is hidden where that one is. So the terrain (at .035) is submitted before anything above it in a frame;
+ * a frame starts with the window's outline at depth 0. */
+static bool above_ground_seen;
 static unsigned base_dark,base_green,base_red,base_other;static float base_w_dark,base_w_green,base_h_dark,base_h_green;
 static bool capture;static float cap_x0,cap_y0,cap_x1,cap_y1; /* the extent of the rectangles drawn while a card is being drawn */
 /* The engine records these (football_live_fx); the art only reads them, so the test writes them itself. */
 static void put_fx(FootballLive *m,unsigned kind,unsigned actor,unsigned other,int side){m->fx[m->fx_next]=(FootballFx){(uint8_t)kind,(uint8_t)actor,(uint8_t)other,(int8_t)side,m->steps,m->actors[actor].x,m->actors[actor].y};m->fx_next=(uint8_t)((m->fx_next+1)%FB_FX_COUNT);}
 bool C2D_DrawRectSolid(float x,float y,float z,float w,float h,u32 color){
+    if(z<.0001f && x==0 && y==44 && w==400 && h==196)above_ground_seen=false;
+    if(z>.0356f)above_ground_seen=true;
+    if(z>.0345f && z<.0365f)assert(!above_ground_seen && "the terrain is submitted before anything of a greater depth");
     if(z>.0995f && z<.1005f){
         if(color==C2D_Color32(15,50,23,220)){++base_dark;base_w_dark=w;base_h_dark=h;}
         else if(color==C2D_Color32(86,226,110,240)){++base_green;base_w_green=w;base_h_green=h;}
@@ -267,10 +273,10 @@ int main(void)
         tint_rects=glare_rects=particle_rects=flash_rects=bolt_rects=0;rects=0;drawn=0;football_live_art_top(&renderer,&career,&camera,5000);
         const unsigned clear_rects=rects;assert(!tint_rects && !glare_rects && !particle_rects && !flash_rects && !bolt_rects);
         #define RESET_COUNTS() do{tint_rects=glare_rects=particle_rects=flash_rects=bolt_rects=0;ground_tint_rects=ground_speck_rects=0;particle_x=particle_y=ground_x=ground_y=0;speck_left=speck_top=1e9f;speck_right=speck_bottom=-1e9f;rects=0;drawn=0;}while(0)
-        /* where the pitch is on the screen (the 120 x 53.3 yard field cut to the window under the scoreboard) */
-        #define PITCH_LEFT fmaxf(0,football_camera_x(&camera,0))
+        /* where the pitch is on the screen (the 100 yards between the goal lines by 53.3, cut to the window under the scoreboard: the end zones are not tinted) */
+        #define PITCH_LEFT fmaxf(0,football_camera_x(&camera,10))
         #define PITCH_TOP fmaxf(44,football_camera_y(&camera,0))
-        #define PITCH_RIGHT fminf(400,football_camera_x(&camera,120))
+        #define PITCH_RIGHT fminf(400,football_camera_x(&camera,110))
         #define PITCH_BOTTOM fminf(240,football_camera_y(&camera,53.333f))
         for(unsigned w=1;w<FB_WEATHER_COUNT+FB_TERRAIN_COUNT-1;++w){
             const bool is_weather=w<FB_WEATHER_COUNT;renderer.weather=(uint8_t)(is_weather?w:0);renderer.terrain=(uint8_t)(is_weather?0:w-FB_WEATHER_COUNT+1);
