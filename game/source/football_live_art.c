@@ -23,6 +23,7 @@ static void label(FootballRenderer *r,const char *s,float x,float y,float scale,
 #define HUD_FILL C2D_Color32(65,65,65,255)
 #define HUD_WHITE C2D_Color32(248,248,248,255)
 #define HUD_GOLD C2D_Color32(232,232,168,255)
+#define SCOREBOARD_TEXT_W 368.0f /* the scoreboard's window is 400 wide with a 4 px border and 12 px of room each side */
 #define FIELD_NUMBER_Z .045f
 #define BASE_HELPED C2D_Color32(86,226,110,240)
 #define BASE_HURT C2D_Color32(238,70,70,240)
@@ -65,8 +66,8 @@ static float space_width(FootballRenderer *r)
     }
     return width;
 }
-/* One piece at x: returns how far the line has moved on. */
-static float run_at(FootballRenderer *r,const char *s,size_t n,float x,float y,float scale,u32 color)
+/* One piece at x: returns how far the line has moved on (nothing is drawn when `draw` is false: it is only measured). */
+static float run_at(FootballRenderer *r,const char *s,size_t n,float x,float y,float scale,u32 color,bool draw)
 {
     const float space=space_width(r)*scale;
     size_t a=0,b=n;while(a<b && s[a]==' ')++a;while(b>a && s[b-1]==' ')--b;
@@ -74,18 +75,30 @@ static float run_at(FootballRenderer *r,const char *s,size_t n,float x,float y,f
     if(b>a){
         char piece[56];const size_t len=b-a<sizeof piece-1?b-a:sizeof piece-1;memcpy(piece,s+a,len);piece[len]=0;
         C2D_Text t;C2D_TextParse(&t,r->text,piece);C2D_TextOptimize(&t);C2D_TextGetDimensions(&t,scale,scale,&w,&h);
-        C2D_DrawText(&t,C2D_WithColor,x+(float)a*space,y,.9f,scale,scale,color);
+        if(draw)C2D_DrawText(&t,C2D_WithColor,x+(float)a*space,y,.9f,scale,scale,color);
     }
     return (float)a*space+w+(float)(n-b)*space;
 }
-static void label_runs(FootballRenderer *r,const char *s,float x,float y,float scale)
+static float label_runs_at(FootballRenderer *r,const char *s,float x,float y,float scale,bool draw)
 {
+    const float from=x;
     while(*s){
         const char *e=s;const bool number=number_at(s);
         if(number){++e;while(number_char(*e))++e;}else while(*e && !number_at(e))++e;
-        x+=run_at(r,s,(size_t)(e-s),x,y,scale,number?HUD_GOLD:HUD_WHITE);
+        x+=run_at(r,s,(size_t)(e-s),x,y,scale,number?HUD_GOLD:HUD_WHITE,draw);
         s=e;
     }
+    return x-from;
+}
+static void label_runs(FootballRenderer *r,const char *s,float x,float y,float scale){label_runs_at(r,s,x,y,scale,true);}
+/* One line in the middle of the scoreboard's window, as large as fits (.6 at most): its width is measured first, so it is centred whatever the font makes of it. */
+static void scoreboard_message(FootballRenderer *r,const char *s)
+{
+    float scale=.6f;
+    const float width=label_runs_at(r,s,0,0,scale,false);
+    if(width>SCOREBOARD_TEXT_W)scale*=SCOREBOARD_TEXT_W/width;
+    const float shown=label_runs_at(r,s,0,0,scale,false);
+    label_runs(r,s,200-shown/2,(44-30*scale)/2,scale);
 }
 static void world(const FootballCamera *c,float x,float y,float w,float h,float z,u32 color)
 {
@@ -154,6 +167,12 @@ static bool banner(const FootballLive *m,char *out,size_t size)
     default:return false;
     }
     return true;
+}
+/* The four big moments keep a banner over the field (it pops in, with the confetti and the shake); every other dead-ball line is plain information and, like a summon, takes the
+ * scoreboard's place for a moment instead of floating (lorenzo 2026-12-22: "dont need a floating window and could substitute the scoreboard"). */
+static bool big_moment(const FootballLive *m)
+{
+    return m->event==FB_EVENT_TOUCHDOWN || m->event==FB_EVENT_INTERCEPTION || m->event==FB_EVENT_SACK || m->event==FB_EVENT_FUMBLE;
 }
 /* The short names of the conditions in force, for the scoreboard's second line ("RAIN + GRASSY"). */
 static void field_tag(unsigned weather_in_force,unsigned terrain_in_force,char *out,size_t size)
@@ -259,15 +278,6 @@ static void field_effects(FootballRenderer *r,const FootballLive *m,const Footba
         label_at(r,word,x-width/2,y-2,.72f,.35f,a->zap==2?C2D_Color32(90,230,255,255):C2D_Color32(250,215,60,255));
     }
 }
-void football_live_art_notice(FootballRenderer *r,const char *line)
-{
-    if(!r || !r->text || !line || !line[0])return;
-    float scale=.55f,width=(float)strlen(line)*16.25f*scale; /* the banner's text is about 13 px a letter at .8 */
-    if(width>360){scale*=360/width;width=360;}
-    const float top=94;
-    hud_window(true,200-width/2-14,top,width+28,34,.85f);
-    label(r,line,200-width/2,top+8,scale,HUD_WHITE);
-}
 void football_live_art_top(FootballRenderer *r,const FootballCareer *c,const FootballCamera *camera,unsigned ms)
 {
     if(!r || !r->text || !c || !camera)return;
@@ -333,7 +343,8 @@ void football_live_art_top(FootballRenderer *r,const FootballCareer *c,const Foo
     }
     field_effects(r,m,cam,ms);
     char line[40];
-    if(banner(m,line,sizeof line)){
+    const bool has_banner=banner(m,line,sizeof line);
+    if(has_banner && big_moment(m)){
         float pop=football_live_fx_banner_scale(m),width=(float)strlen(line)*13*pop,top=70-18*pop; /* high up, so the players it is about stay in view */
         hud_window(true,200-width/2-14,top,width+28,36*pop,.85f);
         label_runs(r,line,200-width/2,top+5*pop,.8f*pop);
@@ -347,12 +358,14 @@ void football_live_art_top(FootballRenderer *r,const FootballCareer *c,const Foo
             snprintf(amount,sizeof amount,"+%u.%02u CANDY",milli/1000,milli%1000/10);
             float gw=(float)(strlen(name)+2+strlen(amount))*7.5f,gy=top+36*pop+4,gx=200-gw/2;
             hud_window(true,gx-10,gy,gw+20,24,.85f);
-            gx+=run_at(r,name,strlen(name),gx,gy+5,.45f,HUD_WHITE); /* the name is a name, even if it ends in a digit: only the amount is in gold */
-            gx+=run_at(r,"  ",2,gx,gy+5,.45f,HUD_WHITE);
+            gx+=run_at(r,name,strlen(name),gx,gy+5,.45f,HUD_WHITE,true); /* the name is a name, even if it ends in a digit: only the amount is in gold */
+            gx+=run_at(r,"  ",2,gx,gy+5,.45f,HUD_WHITE,true);
             label_runs(r,amount,gx,gy+5,.45f);
         }
     }
     hud_window(false,0,0,400,44,.8f);
+    const char *message=r->message && r->message[0]?r->message:has_banner && !big_moment(m)?line:NULL; /* a summon, or a plain result, stands in for the score */
+    if(message){scoreboard_message(r,message);return;}
     char score[72],situation[72];unsigned seconds=m->rules.seconds_left;
     if(m->phase==FB_LIVE_PLAY && m->rules.quarter<5)seconds=seconds>(unsigned)m->elapsed?seconds-(unsigned)m->elapsed:0;
     snprintf(score,sizeof score,"HOME %02u   AWAY %02u     Q%u  %u:%02u",m->rules.score[0],m->rules.score[1],m->rules.quarter,seconds/60,seconds%60);

@@ -22,15 +22,15 @@ void C2D_TextBufClear(C2D_TextBuf b){assert(b);}
 static char parsed[64];static unsigned field_numbers,numbers_over_banner,words_under_banner,gold_not_number;
 /* every text of the frames since texts_n was last cleared, with where, how large and in what colour it was drawn */
 static char seen[128][64];static float seen_x[128],seen_y[128],seen_z[128],seen_scale[128];static u32 seen_color[128];static unsigned texts_n;
-void C2D_TextParse(C2D_Text *t,C2D_TextBuf b,const char *s){(void)t;assert(b && s);snprintf(parsed,sizeof parsed,"%s",s);
-    if(strcmp(s,"aa") && strcmp(s,"a a") /* the probe of how wide a space is, made once */ && texts_n<128){snprintf(seen[texts_n],sizeof seen[0],"%s",s);seen_x[texts_n]=0;seen_scale[texts_n]=0;seen_color[texts_n]=0;++texts_n;}}
+/* a text is only parsed (to be measured, like the probe of how wide a space is) or parsed and drawn: seen[] holds what was drawn */
+void C2D_TextParse(C2D_Text *t,C2D_TextBuf b,const char *s){(void)t;assert(b && s);snprintf(parsed,sizeof parsed,"%s",s);}
 void C2D_TextOptimize(C2D_Text *t){(void)t;}
-/* a letter is 16.25 px at scale 1, as football_live_art_notice assumes; a line is 28 px tall */
+/* a letter (and a space) is 16.25 px at scale 1; a line is 28 px tall */
 void C2D_TextGetDimensions(const C2D_Text *t,float sx,float sy,float *w,float *h){(void)t;assert(w && h && sx>0 && sy>0);*w=(float)strlen(parsed)*16.25f*sx;*h=28*sy;}
 void C2D_DrawText(const C2D_Text *t,unsigned flags,float x,float y,float z,float sx,float sy,u32 color)
 {
     (void)t;(void)flags;(void)sy;
-    if(texts_n && texts_n<=128){seen_x[texts_n-1]=x;seen_y[texts_n-1]=y;seen_z[texts_n-1]=z;seen_scale[texts_n-1]=sx;seen_color[texts_n-1]=color;}
+    if(texts_n<128){snprintf(seen[texts_n],sizeof seen[0],"%s",parsed);seen_x[texts_n]=x;seen_y[texts_n]=y;seen_z[texts_n]=z;seen_scale[texts_n]=sx;seen_color[texts_n]=color;++texts_n;}
     bool digits=strlen(parsed)>=2;for(const char *p=parsed;*p;++p)if(*p<'0' || *p>'9')digits=false; /* two digits: a yard number, not a target's 1-5 */
     if(digits && z<.85f)++field_numbers;
     if(digits && z>=.85f && color!=GOLD_TEXT)++numbers_over_banner;
@@ -153,14 +153,46 @@ int main(void)
             for(unsigned i=0;i<texts_n;++i)for(unsigned k=1;k<FB_WEATHER_COUNT;++k)assert(strcmp(seen[i],weather[k]) || !strcmp(seen[i],want));
         }
         renderer.weather=renderer.terrain=0;
-        capture=true;cap_x0=cap_y0=1e9f;cap_x1=cap_y1=-1e9f;rects=0;texts_n=0;
-        football_live_art_notice(&renderer,"Pelipper summoned the rain");
-        assert(rects==5 && texts_n==1 && !strcmp(seen[0],"Pelipper summoned the rain") && seen_color[0]==WHITE_TEXT && seen_scale[0]>.54f && seen_scale[0]<.56f && cap_x0>=0 && cap_x1<=400 && cap_y0>=44 && cap_y1<=240 && fabsf(cap_y1-cap_y0-34)<.01f); /* the whole window is on the screen, none of it cut off at the bottom */
-        assert(fabsf((cap_x0+cap_x1)/2-200)<.01f && fabsf((seen_x[0]+strlen(seen[0])*16.25f*seen_scale[0]/2)-200)<.01f); /* centred */
-        const char *longest="Opposing Tapu Koko charged the field with electricity";
-        cap_x0=cap_y0=1e9f;cap_x1=cap_y1=-1e9f;texts_n=0;football_live_art_notice(&renderer,longest);
-        assert(!strcmp(seen[0],longest) && seen_scale[0]<.55f && seen_x[0]>=20 && seen_x[0]+strlen(longest)*16.25f*seen_scale[0]<=380.01f && cap_x0>=0 && cap_x1<=400); /* shrunk to fit */
-        rects=0;texts_n=0;football_live_art_notice(&renderer,"");football_live_art_notice(&renderer,NULL);assert(!rects && !texts_n);
+        /* A summon message stands in the scoreboard's place: one centred line in the same window, the score, the situation and the tag gone, and no second window over the field. */
+        m->rules.offense=FB_AWAY; /* (the human's offense would add the five receiver numbers) */
+        renderer.message="Pelipper summoned the rain";texts_n=0;hud_fill_rects=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);
+        {
+            unsigned at=128,times=0;for(unsigned i=0;i<texts_n && i<128;++i){assert(strcmp(seen[i],"HOME") && strcmp(seen[i],"ROUND") && strcmp(seen[i],"RAIN"));if(!strcmp(seen[i],renderer.message)){at=i;++times;}}
+            const float width=(float)strlen(renderer.message)*16.25f*.6f;
+            assert(at<128 && times==1 /* measured first, drawn once */ && hud_fill_rects==1 && seen_color[at]==WHITE_TEXT && fabsf(seen_scale[at]-.6f)<.001f && fabsf(seen_x[at]+width/2-200)<.01f && fabsf(seen_y[at]-(44-30*.6f)/2)<.01f && seen_z[at]>=.9f);
+        }
+        {
+            const char *longest="Opposing Tapu Koko charged the field with electricity";
+            renderer.message=longest;texts_n=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);
+            unsigned at=128;for(unsigned i=0;i<texts_n && i<128;++i)if(!strcmp(seen[i],longest))at=i;
+            const float width=(float)strlen(longest)*16.25f*seen_scale[at<128?at:0]; /* shrunk to fit the window, with room each side of it */
+            assert(at<128 && seen_scale[at]<.6f && width<=368.01f && seen_x[at]>=16-.01f && seen_x[at]+width<=384.01f && fabsf(seen_x[at]+width/2-200)<.01f);
+        }
+        renderer.message="";texts_n=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);assert(has_runs("ROUND","3","/","13"));renderer.message=NULL; /* nothing to say: the score */
+        texts_n=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);assert(has_runs("ROUND","3","/","13") && has_text("HOME",WHITE_TEXT));
+        /* The plain dead-ball results take the scoreboard's place too (a punt, a kickoff, a kick, a catch): their words white, their yards gold, the score gone. The four big moments keep a
+         * banner over the field, and the score stays. */
+        {
+            static const struct {unsigned event;bool big;} results[]={{FB_EVENT_PUNT,false},{FB_EVENT_KICKOFF,false},{FB_EVENT_FIELD_GOAL,false},{FB_EVENT_FIELD_GOAL_MISSED,false},{FB_EVENT_EXTRA_POINT,false},
+                {FB_EVENT_TWO_POINT,false},{FB_EVENT_FAIR_CATCH,false},{FB_EVENT_TOUCHBACK,false},{FB_EVENT_OUT_OF_BOUNDS,false},{FB_EVENT_MUFF,false},{FB_EVENT_BLOCKED,false},{FB_EVENT_SAFETY,false},
+                {FB_EVENT_TOUCHDOWN,true},{FB_EVENT_INTERCEPTION,true},{FB_EVENT_SACK,true},{FB_EVENT_FUMBLE,true}};
+            m->phase=FB_LIVE_DEAD;m->special=FB_SPECIAL_NONE;m->kick_yards=45;m->return_yards=12;m->credit_count=0;
+            for(unsigned k=0;k<sizeof results/sizeof *results;++k){
+                m->event=(uint8_t)results[k].event;texts_n=0;hud_fill_rects=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);
+                bool score=false;for(unsigned i=0;i<texts_n && i<128;++i)score|=!strcmp(seen[i],"HOME");
+                assert(score==results[k].big && hud_fill_rects==(results[k].big?2u:1u)); /* a big moment: the score and a banner window; a plain one: the scoreboard only */
+            }
+            m->event=FB_EVENT_PUNT;texts_n=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0); /* "PUNT  45 YDS   RETURN 12" */
+            {
+                unsigned punt=128,yards=128,words=128,back=128;
+                for(unsigned i=0;i<texts_n && i<128;++i){if(!strcmp(seen[i],"PUNT"))punt=i;if(!strcmp(seen[i],"45"))yards=i;if(!strcmp(seen[i],"YDS   RETURN"))words=i;if(!strcmp(seen[i],"12") && seen_z[i]>=.9f)back=i;}
+                assert(punt<128 && yards<128 && words<128 && back<128 && seen_color[punt]==WHITE_TEXT && seen_color[yards]==GOLD_TEXT && seen_color[words]==WHITE_TEXT && seen_color[back]==GOLD_TEXT);
+                assert(fabsf(seen_x[punt]-(200-24*16.25f*.6f/2))<.01f && fabsf(seen_y[punt]-(44-30*.6f)/2)<.01f && fabsf(seen_x[back]-seen_x[punt]-22*16.25f*.6f)<.01f); /* centred, and the last number where the line ends */
+            }
+            m->return_yards=0;m->event=FB_EVENT_KICKOFF;texts_n=0;drawn=0;football_live_art_top(&renderer,&career,&camera,0);
+            {unsigned yards=128;for(unsigned i=0;i<texts_n && i<128;++i)if(!strcmp(seen[i],"45"))yards=i;assert(yards<128 && seen_color[yards]==GOLD_TEXT && seen_x[yards]>100);}
+            m->event=FB_EVENT_NONE;m->phase=FB_LIVE_CALL;m->rules.offense=FB_HOME;
+        }
         capture=false;
     }
     /* The scoreboard, the banner, the candy line and the labels are the game's grey window with white words and gold numbers (lorenzo 2026-12-21: the navy and gold did not match

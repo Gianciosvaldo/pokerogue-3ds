@@ -987,6 +987,7 @@ static void field_look(void)
     const bool held=L.field_ms>0 && L.career.phase==FB_CAREER_MATCH && m->phase==FB_LIVE_SET;
     const FootballField *shown=held?&m->undo_field:&m->field;
     L.renderer.weather=shown->weather;L.renderer.terrain=shown->terrain;L.renderer.flash=(float)L.flash_ms/FLASH_MS;
+    L.renderer.message=held?L.field_text:NULL; /* a summon message stands in the scoreboard's place until it is gone */
     const bool before_snap=L.career.phase==FB_CAREER_MATCH && (m->phase==FB_LIVE_CALL || m->phase==FB_LIVE_SET) && !L.field_ms;
     for(unsigned i=0;i<FB_RENDER_ACTOR_CAP;++i)L.renderer.base[i]=(int8_t)(before_snap?football_weather_actor_trend(m,i):0);
 }
@@ -998,7 +999,6 @@ static void draw(ui_screen *s,rr_screen which)
         if(c->phase==FB_CAREER_MATCH || c->phase==FB_CAREER_RESULT){
             field_look();
             football_live_art_top(&L.renderer,c,&L.camera,L.ms);
-            if(L.field_ms && c->phase==FB_CAREER_MATCH && c->live.phase==FB_LIVE_SET)football_live_art_notice(&L.renderer,L.field_text);
         }
         else top_menu();
         return;

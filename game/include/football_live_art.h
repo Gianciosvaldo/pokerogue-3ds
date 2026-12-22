@@ -4,8 +4,8 @@
 #include "football_camera.h"
 #include "football_render.h"
 void football_live_art_top(FootballRenderer *r,const FootballCareer *career,const FootballCamera *camera,unsigned animation_ms);
-/* A line over the field before the snap, in the banner's frame ("Pelipper summoned the rain"); the screen draws it after football_live_art_top. */
-void football_live_art_notice(FootballRenderer *r,const char *line);
+/* football_live_art_top draws the scoreboard as the score and the situation, or, for a moment, as one centred line: renderer->message when the screen sets one ("Pelipper summoned the
+ * rain"), else the plain dead-ball results (punt, kickoff, field goal and their yards); the big moments (touchdown, sack, interception, fumble) keep a banner over the field. */
 void football_live_art_defense_card(FootballRenderer *r,FootballDefenseId id,float x,float y,float w,float h,bool selected);
 /* The name of a species for the candy line under a banner (the screen owns the species table). */
 const char *football_live_art_species(unsigned species);

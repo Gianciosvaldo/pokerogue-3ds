@@ -362,7 +362,7 @@ and Air Lock while a weather is up). A, or a tap on a row, **arms** that Pokemon
 pick a play (`football_weather_choose`). With nothing left to use, the page is a status: what is in force and until when ("until halftime", "until the end of the game"; "Nothing can
 change this weather" for a locked one). The pick is resolved by the call, together with the CPU's own.
 
-After the call the **summon message** plays on the top screen in the banner's frame, once for each thing that happened (`field.note[]`, the overridden one first): "Pelipper summoned the
+After the call the **summon message** plays on the top screen in the scoreboard's place (lorenzo 2026-12-22: it "doesnt need a floating window and could substitute the scoreboard momentarily": one centred line in the scoreboard's window, shrunk to fit, `FootballRenderer.message`), once for each thing that happened (`field.note[]`, the overridden one first): "Pelipper summoned the
 rain", "Opposing Tyranitar whipped up a sandstorm", "Groudon made the sunlight extremely harsh", "Pelipper cleared the weather", "Tapu Koko charged the field with electricity". The snap waits
 for them (the sim does not advance): each shows for 1.6 s, A or a tap goes on to the next, and B (or the left button) takes the whole call back, summon included (the Pokemon is armed again).
 While a human defends, the CPU's snap waits the same way. The scoreboard's second line names what is in force at its right edge ("RAIN + GRASSY"). **Base colours** (lorenzo: "a color change to their base before the snap, so you can see who is being debuffed and buffed in both your team and the opponents"; no arrows): at the
@@ -378,7 +378,7 @@ up), so a frame gains at most about 52 rectangles; the Old 3DS cost of them is *
 change after the message. The scoreboard's tag follows the same. **Lightning**: the frame the match says a player was struck (`zap_actor`) the screen starts a half-second flash
 (`FootballRenderer.flash`, once a play): a white wash over the field, a bolt down to the player, and PARALYZED (speed halved) or OVERCHARGED (Electric, Lightning Rod, Volt Absorb) in a box over
 him for the rest of the play. There is no sound for it (no thunder sound in the pack). The tests are the Field page, base and visuals blocks of
-`tests/live_screen_test.c` and the tag, notice, base and weather blocks of `tests/live_art_test.c`; `tests/field_screen_plant.sh` plants 88 faults, every one must fail them.
+`tests/live_screen_test.c` and the tag, notice, base and weather blocks of `tests/live_art_test.c`; `tests/field_screen_plant.sh` plants 124 faults, every one must fail them.
 
 ### The draft: weather marks and the ability picker (screen)
 
@@ -607,7 +607,12 @@ pale gold (232,232,168): a line is drawn in pieces (`label_runs`), a number bein
 name that ends in a digit (Porygon2) stays white. Spaces at the ends of a piece are counted, not measured. The field's own gold (first-down line, route dots, the selection frame) is
 unchanged: it is turf marking, not a box. The match still uses the 3DS system font: the game's pixel font needs the shared drawing layer to take a depth, because the match draws with
 citro2d at depths and that layer draws at depth 0, behind the field. `tests/live_art_test.c` pins the colours, the window's rectangles and depths, each piece's start and colour;
-`tests/hud_style_plant.sh` plants 46 faults in them.
+`tests/hud_style_plant.sh` plants 45 faults in them.
+**The scoreboard says it (lorenzo 2026-12-22).** The summon message and the plain dead-ball lines ("PUNT  45 YDS   RETURN 12", "KICKOFF  58 YDS   RETURN 21", "FIELD GOAL  45 YDS" and the like)
+take the scoreboard's place for the moment they are up: one line centred in its window (`scoreboard_message`, words white, numbers gold, at most .6 scale and shrunk to fit 368 px; the
+score, the situation and the tag come back after). The four big moments, a touchdown, an interception, a sack and a fumble, keep the banner that pops in over the field with the confetti
+and the candy line (`big_moment`), and the score stays up under them. He did not say which results count; no "run for X yards" line exists in the code, the yardage lines are these banners,
+so this is my reading (a different list is one edit of `big_moment`). Not measured on a console: how a long line looks in the real font.
 
 The dead ball waits longer when there is something to see: `FB_LIVE_HOLD_TOUCHDOWN` (2.4 s) for a touchdown,
 `FB_LIVE_HOLD_TURNOVER` (1.4 s) for an interception, a sack or a fumble, 1 s for everything else. `tests/fx_test.c` checks the
