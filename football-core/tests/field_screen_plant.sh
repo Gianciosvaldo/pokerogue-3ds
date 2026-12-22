@@ -82,7 +82,7 @@ plant clear-words        "$S" 'return "cleared the weather";' 'return "changed t
 plant terrain-words      "$S" 'case FB_TERRAIN_ELECTRIC:return "charged the field with electricity";' 'case FB_TERRAIN_ELECTRIC:return "changed the field";' $LS
 plant help-not-changed   "$S" '    if(telling)help=football_live_can_undo(m)?"A: go on     B: choose another play":"A: go on";' '    if(telling&&0)help="A: go on";' $LS
 plant button-not-changed "$S" 'const char *action=telling?"A: Go on":' 'const char *action=' $LS
-plant notice-not-drawn   "$S" 'if(L.field_ms && c->phase==FB_CAREER_MATCH && c->live.phase==FB_LIVE_SET)football_live_art_notice(&L.renderer,L.field_text);' 'if(0)football_live_art_notice(&L.renderer,L.field_text);' $LS
+plant notice-not-drawn   "$S" 'L.renderer.message=held?L.field_text:NULL;' 'L.renderer.message=NULL;' $LS
 plant status-not-shown   "$S" 'football_menu_text(TS_WINDOW,FM_PX_SMALL,FM_LIST_X+14,y+8,FM_LIST_W-28,f->locked?"Nothing can change this weather.":"None of your Pokemon can change the field now.");' 'football_menu_text(TS_WINDOW,FM_PX_SMALL,FM_LIST_X+14,y+8,FM_LIST_W-28,"None of your Pokemon can change the field now.");' $LS
 plant half-wrong         "$S" 'const char *until=f->half==1?"until halftime":"until the end of the game";' 'const char *until="until halftime";' $LS
 # The top screen
@@ -91,12 +91,31 @@ plant tag-no-terrain     "$A" 'snprintf(out,size,"%s",w?w:t?t:"")' 'snprintf(out
 plant tag-no-weather     "$A" 'if(w && t)snprintf(out,size,"%s + %s",w,t);else snprintf(out,size,"%s",w?w:t?t:"");' 'if(w && t)snprintf(out,size,"%s + %s",t,w);else snprintf(out,size,"%s",w?w:t?t:"");' $LA
 plant tag-never          "$A" 'if(tag[0])label(r,tag,392-(float)strlen(tag)*6.5f,24,.40f,HUD_WHITE);' 'if(0)label(r,tag,392-(float)strlen(tag)*6.5f,24,.40f,HUD_WHITE);' $LA
 plant tag-name           "$A" '[FB_WEATHER_RAIN]="RAIN"' '[FB_WEATHER_RAIN]="WET"' $LA
-plant notice-too-wide    "$A" 'if(width>360){scale*=360/width;width=360;}' 'if(0){scale*=360/width;width=360;}' $LA
-plant notice-off-centre  "$A" 'label(r,line,200-width/2,top+8,scale,HUD_WHITE);' 'label(r,line,190-width/2,top+8,scale,HUD_WHITE);' $LA
-plant notice-empty       "$A" 'if(!r || !r->text || !line || !line[0])return;
-    float scale=.55f' 'if(!r || !r->text || !line)return;
-    float scale=.55f' $LA
-plant notice-low         "$A" 'const float top=94;' 'const float top=230;' $LA
+plant notice-too-wide    "$A" 'if(width>SCOREBOARD_TEXT_W)scale*=SCOREBOARD_TEXT_W/width;' 'if(0)scale*=SCOREBOARD_TEXT_W/width;' $LA
+plant notice-window-wide "$A" '#define SCOREBOARD_TEXT_W 368.0f' '#define SCOREBOARD_TEXT_W 400.0f' $LA
+plant notice-off-centre  "$A" 'label_runs(r,s,200-shown/2,(44-30*scale)/2,scale);' 'label_runs(r,s,190-shown/2,(44-30*scale)/2,scale);' $LA
+plant notice-centred-unshrunk "$A" 'const float shown=label_runs_at(r,s,0,0,scale,false);' 'const float shown=width;' $LA
+plant notice-low         "$A" 'label_runs(r,s,200-shown/2,(44-30*scale)/2,scale);' 'label_runs(r,s,200-shown/2,44-30*scale,scale);' $LA
+plant notice-small       "$A" 'float scale=.6f;
+    const float width=label_runs_at' 'float scale=.5f;
+    const float width=label_runs_at' $LA
+plant notice-drawn-twice "$A" '        if(draw)C2D_DrawText(&t,C2D_WithColor,x+(float)a*space,y,.9f,scale,scale,color);' '        if(draw || 1)C2D_DrawText(&t,C2D_WithColor,x+(float)a*space,y,.9f,scale,scale,color);' $LA
+plant notice-never-drawn "$A" '        if(draw)C2D_DrawText(&t,C2D_WithColor,x+(float)a*space,y,.9f,scale,scale,color);' '        if(draw && 0)C2D_DrawText(&t,C2D_WithColor,x+(float)a*space,y,.9f,scale,scale,color);' $LA
+plant notice-empty       "$A" 'const char *message=r->message && r->message[0]?r->message:' 'const char *message=r->message?r->message:' $LA
+plant notice-ignored     "$A" 'const char *message=r->message && r->message[0]?r->message:' 'const char *message=false?r->message:' $LA
+plant notice-score-too   "$A" '    if(message){scoreboard_message(r,message);return;}' '    if(message)scoreboard_message(r,message);' $LA
+plant notice-no-window   "$A" '    hud_window(false,0,0,400,44,.8f);
+    const char *message' '    const char *message' $LA
+plant plain-floats       "$A" '    if(has_banner && big_moment(m)){' '    if(has_banner){' $LA
+plant plain-not-shown    "$A" 'has_banner && !big_moment(m)?line:NULL;' 'has_banner && !big_moment(m) && 0?line:NULL;' $LA
+plant big-on-scoreboard  "$A" 'has_banner && !big_moment(m)?line:NULL;' 'has_banner?line:NULL;' $LA
+plant big-never-floats   "$A" '    if(has_banner && big_moment(m)){' '    if(has_banner && big_moment(m) && 0){' $LA
+plant big-touchdown      "$A" 'return m->event==FB_EVENT_TOUCHDOWN || m->event==FB_EVENT_INTERCEPTION' 'return m->event==FB_EVENT_INTERCEPTION' $LA
+plant big-interception   "$A" 'm->event==FB_EVENT_TOUCHDOWN || m->event==FB_EVENT_INTERCEPTION || m->event==FB_EVENT_SACK' 'm->event==FB_EVENT_TOUCHDOWN || m->event==FB_EVENT_SACK' $LA
+plant big-sack           "$A" 'm->event==FB_EVENT_INTERCEPTION || m->event==FB_EVENT_SACK || m->event==FB_EVENT_FUMBLE' 'm->event==FB_EVENT_INTERCEPTION || m->event==FB_EVENT_FUMBLE' $LA
+plant big-fumble         "$A" 'm->event==FB_EVENT_SACK || m->event==FB_EVENT_FUMBLE;' 'm->event==FB_EVENT_SACK;' $LA
+plant big-any-event      "$A" 'return m->event==FB_EVENT_TOUCHDOWN ||' 'return m->event==FB_EVENT_PUNT || m->event==FB_EVENT_TOUCHDOWN ||' $LA
+plant notice-stays       "$S" 'L.renderer.message=held?L.field_text:NULL;' 'L.renderer.message=L.field_text;' $LS
 # The base colours before the snap
 plant base-home-only     "$S" 'for(unsigned i=0;i<FB_RENDER_ACTOR_CAP;++i)L.renderer.base[i]' 'for(unsigned i=0;i<11;++i)L.renderer.base[i]' $LS
 plant base-away-only     "$S" 'for(unsigned i=0;i<FB_RENDER_ACTOR_CAP;++i)L.renderer.base[i]' 'for(unsigned i=11;i<FB_RENDER_ACTOR_CAP;++i)L.renderer.base[i]' $LS

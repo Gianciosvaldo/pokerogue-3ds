@@ -89,10 +89,13 @@ void pxa_tick(float dt){assert(dt>=0);}
 static unsigned icons_drawn;void rr_draw(const rr_frame *f,float x,float y,const rr_draw_opts *o){assert(f && o && o->scale_x>0 && x>=0 && x<320 && y>=0 && y<240);++icons_drawn;}
 /* the colour of each player's base the art was told to draw (+1 green, -1 red) */
 static int8_t bases[22];static unsigned shown_weather,shown_terrain;static float shown_flash;
-void football_live_art_top(FootballRenderer *r,const FootballCareer *c,const FootballCamera *cam,unsigned ms){(void)c;(void)cam;(void)ms;++draws;memcpy(bases,r->base,sizeof bases);shown_weather=r->weather;shown_terrain=r->terrain;shown_flash=r->flash;}
-/* the line over the field before the snap (the summon messages) */
+/* the line that stands in the scoreboard's place before the snap (the summon messages): the screen puts it in the renderer, the art draws it */
 static char notice[96];
-void football_live_art_notice(FootballRenderer *r,const char *line){assert(r && line && line[0] && strlen(line)<sizeof notice);snprintf(notice,sizeof notice,"%s",line);}
+void football_live_art_top(FootballRenderer *r,const FootballCareer *c,const FootballCamera *cam,unsigned ms)
+{
+    (void)c;(void)cam;(void)ms;++draws;memcpy(bases,r->base,sizeof bases);shown_weather=r->weather;shown_terrain=r->terrain;shown_flash=r->flash;
+    if(r->message){assert(r->message[0] && strlen(r->message)<sizeof notice);snprintf(notice,sizeof notice,"%s",r->message);}
+}
 const char *i18n_ability_name(int id){static char names[4][24];static unsigned at;char *name=names[at++%4];snprintf(name,24,"Ability %d",id);return name;} /* a few buffers, as the real names are all alive at once */
 static uint32_t offense_cards,defense_cards;
 void football_live_art_card(FootballRenderer *r,FootballPlayId p,float x,float y,float w,float h,bool selected){(void)r;assert(p<FB_PLAY_COUNT);offense_cards|=1u<<p;(void)x;(void)y;(void)w;(void)h;(void)selected;}

@@ -32,6 +32,7 @@ typedef struct {
     uint8_t weather,terrain;          /* what the field shows (FootballWeather, FootballTerrain; the screen holds the old ones while a summon message is up) */
     float flash;                      /* a lightning strike's flash: 1 at the strike, fading to 0 (set by the screen) */
     int8_t base[FB_RENDER_ACTOR_CAP]; /* the colour of each player's base before the snap: +1 green (the weather or terrain helps him), -1 red (it hurts him), 0 plain; the screen sets it every frame */
+    const char *message;              /* a line that stands in the scoreboard's place (a summon: "Pelipper summoned the rain"), or NULL; the screen sets it every frame */
 } FootballRenderer;
 
 /* After rr_init; renderer should be static/heap, zero initialized.
