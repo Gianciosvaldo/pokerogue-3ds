@@ -62,6 +62,11 @@ static void sun(void)
     m.units[0][0]=SIXTY;
     set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_QUARK_DRIVE);SAME;                   /* Quark Drive is for the terrain */
     set(0,0,POKEMON_TYPE_GRASS,-1,ABILITY_ID_CHLOROPHYLL);is(of(0,0),72,60,60,60,60,60,60,60);
+    /* Steam Engine answers to water and fire hits in the base game, so it is +20% speed in the rain and in the sun (his card, 2026-12-22) */
+    set(0,0,POKEMON_TYPE_ROCK,-1,ABILITY_ID_STEAM_ENGINE);is(of(0,0),72,60,60,60,60,60,60,60);
+    set(0,0,POKEMON_TYPE_ROCK,POKEMON_TYPE_FIRE,ABILITY_ID_STEAM_ENGINE);is(of(0,0),72,60,60,60,60,60,60,60);
+    set(0,0,POKEMON_TYPE_WATER,-1,ABILITY_ID_STEAM_ENGINE);is(of(0,0),67,55,55,55,55,55,55,55);      /* a Water type still loses its 5 points: 72 - 5 */
+    set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_SAND_VEIL);SAME;set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_SAND_FORCE);SAME;   /* the sand abilities are for the sand */
     set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_DRY_SKIN);is(of(0,0),60,60,60,51,51,60,60,60); /* Dry Skin loses 15% of tackling and stamina */
     m.units[0][0].spd=3;m.units[0][0].cth=99;set(0,0,POKEMON_TYPE_WATER,-1,0);
     FootballAttributes a=of(0,0);assert(a.spd==1 && a.cth==94);                     /* never below 1 */
@@ -74,6 +79,9 @@ static void rain(void)
     set(0,0,POKEMON_TYPE_FIRE,POKEMON_TYPE_WATER,0);SAME;
     set(0,0,POKEMON_TYPE_WATER,-1,0);SAME;                                         /* no Water speed boost, as he decided */
     set(0,0,POKEMON_TYPE_WATER,-1,ABILITY_ID_SWIFT_SWIM);is(of(0,0),72,60,60,60,60,60,60,60);
+    set(0,0,POKEMON_TYPE_ROCK,-1,ABILITY_ID_STEAM_ENGINE);is(of(0,0),72,60,60,60,60,60,60,60);        /* Steam Engine: the water hit, +20% speed */
+    set(0,0,POKEMON_TYPE_ROCK,POKEMON_TYPE_FIRE,ABILITY_ID_STEAM_ENGINE);is(of(0,0),67,55,55,55,55,55,55,55); /* Carkol and Coalossal: 72 - 5, the Fire type's loss stays */
+    set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_SAND_VEIL);SAME;set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_SAND_FORCE);SAME;
     set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_RAIN_DISH);is(of(0,0),60,60,60,69,69,60,60,60);
     set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_DRY_SKIN);is(of(0,0),60,60,60,69,69,60,60,60);
     set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_CHLOROPHYLL);SAME;                   /* only in its own weather */
@@ -90,6 +98,14 @@ static void sand(void)
     set(0,0,POKEMON_TYPE_NORMAL,-1,0);is(of(0,0),60,60,60,48,60,60,48,48);        /* everybody else: catching, tackling and throwing accuracy -20% */
     set(0,0,POKEMON_TYPE_GROUND,POKEMON_TYPE_STEEL,0);is(of(0,0),69,69,69,69,69,60,60,60);
     set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_SAND_RUSH);is(of(0,0),72,60,60,48,60,60,48,48);
+    /* Sand Veil (evasion) is +20% agility and Sand Force (power) +20% strength, on top of the type's own (his card, 2026-12-22) */
+    set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_SAND_VEIL);is(of(0,0),60,72,60,48,60,60,48,48);
+    set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_SAND_FORCE);is(of(0,0),60,60,72,48,60,60,48,48);
+    set(0,0,POKEMON_TYPE_GROUND,-1,ABILITY_ID_SAND_VEIL);is(of(0,0),69,83,69,69,69,60,60,60);          /* 60 * 1.15 * 1.2 = 82.8 */
+    set(0,0,POKEMON_TYPE_GROUND,POKEMON_TYPE_STEEL,ABILITY_ID_SAND_FORCE);is(of(0,0),69,69,83,69,69,60,60,60);
+    set(0,0,POKEMON_TYPE_WATER,-1,ABILITY_ID_SAND_FORCE);is(of(0,0),60,60,72,48,60,60,48,48);          /* every holder, whatever its type */
+    set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_STEAM_ENGINE);is(of(0,0),60,60,60,48,60,60,48,48);        /* Steam Engine is not for the sand */
+    m.units[0][0].agi=90;set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_SAND_VEIL);assert(of(0,0).agi==99);  /* never above 99 */
 }
 static void snow(void)
 {
@@ -98,6 +114,9 @@ static void snow(void)
     set(0,0,POKEMON_TYPE_ICE,POKEMON_TYPE_WATER,0);is(of(0,0),60,60,60,72,72,60,60,60);
     set(0,0,POKEMON_TYPE_NORMAL,-1,0);is(of(0,0),57,60,60,60,60,60,60,60);       /* everybody else: speed -5% */
     set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_SLUSH_RUSH);is(of(0,0),68,60,60,60,60,60,60,60); /* 60 * .95 * 1.2 = 68.4 */
+    set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_STEAM_ENGINE);is(of(0,0),57,60,60,60,60,60,60,60);
+    set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_SAND_VEIL);is(of(0,0),57,60,60,60,60,60,60,60);
+    set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_SAND_FORCE);is(of(0,0),57,60,60,60,60,60,60,60);
     set(0,0,POKEMON_TYPE_ICE,-1,ABILITY_ID_ICE_BODY);is(of(0,0),60,60,60,83,83,60,60,60);     /* 60 * 1.2 * 1.15 = 82.8 */
 }
 static void winds(void)
@@ -413,7 +432,13 @@ static void passives(void)
     m.passive[0][0]=ABILITY_ID_PROTOSYNTHESIS;is(of(0,0),72,60,60,60,60,60,60,60);
     set(0,0,POKEMON_TYPE_WATER,-1,0);m.passive[0][0]=ABILITY_ID_THICK_FAT;SAME;                                   /* a sun-proof passive keeps a Water type's stats */
     m.passive[0][0]=0;is(of(0,0),55,55,55,55,55,55,55,55);
+    m.passive[0][0]=ABILITY_ID_STEAM_ENGINE;is(of(0,0),67,55,55,55,55,55,55,55);                                  /* a Water type in the sun: 72 - 5 */
+    field(FB_WEATHER_RAIN,0);is(of(0,0),72,60,60,60,60,60,60,60);
     field(FB_WEATHER_SAND,0);set(0,0,POKEMON_TYPE_NORMAL,-1,0);m.passive[0][0]=ABILITY_ID_SAND_RUSH;is(of(0,0),72,60,60,48,60,60,48,48);
+    m.passive[0][0]=ABILITY_ID_SAND_VEIL;is(of(0,0),60,72,60,48,60,60,48,48);
+    m.passive[0][0]=ABILITY_ID_SAND_FORCE;is(of(0,0),60,60,72,48,60,60,48,48);
+    set(0,0,POKEMON_TYPE_NORMAL,-1,ABILITY_ID_SAND_FORCE);is(of(0,0),60,60,72,48,60,60,48,48);                   /* both: once, not twice */
+    set(0,0,POKEMON_TYPE_NORMAL,-1,0);m.passive[0][0]=ABILITY_ID_SAND_RUSH;
     field(FB_WEATHER_SNOW,0);m.passive[0][0]=ABILITY_ID_SLUSH_RUSH;is(of(0,0),68,60,60,60,60,60,60,60);          /* 60 * .95 * 1.2 */
     m.passive[0][0]=ABILITY_ID_ICE_BODY;is(of(0,0),57,60,60,69,69,60,60,60);
     /* Terrain: Surge Surfer and Quark Drive as passives, and Levitate as a passive keeps the feet off it. */

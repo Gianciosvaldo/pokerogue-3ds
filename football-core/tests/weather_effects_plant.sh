@@ -136,5 +136,45 @@ plant passive-levitate        "$W" '&& !has_ability(w,ABILITY_ID_LEVITATE);' '&&
 plant passive-sun-proof       "$W" 'if(has_ability(w,list[i]))return true;' 'if(w->ability==list[i])return true;'
 plant passive-lightning-rod   "$W" 'has_ability(&who,ABILITY_ID_LIGHTNING_ROD) ||' 'who.ability==ABILITY_ID_LIGHTNING_ROD ||'
 plant passive-volt-absorb     "$W" '|| has_ability(&who,ABILITY_ID_VOLT_ABSORB);' '|| who.ability==ABILITY_ID_VOLT_ABSORB;'
+# Steam Engine in rain and sun, Sand Veil and Sand Force in the sand (his card, 2026-12-22)
+plant steam-engine-sun-missing       "$W" '        if(has_ability(w,ABILITY_ID_STEAM_ENGINE))percent(x,A_SPD,t->speed_ability);
+        if(has_ability(w,ABILITY_ID_PROTOSYNTHESIS))' '        if(has_ability(w,ABILITY_ID_PROTOSYNTHESIS))'
+plant steam-engine-rain-missing      "$W" '        if(has_ability(w,ABILITY_ID_STEAM_ENGINE))percent(x,A_SPD,t->speed_ability);
+        if(has_ability(w,ABILITY_ID_RAIN_DISH)' '        if(has_ability(w,ABILITY_ID_RAIN_DISH)'
+plant steam-engine-sun-wrong-size    "$W" '        if(has_ability(w,ABILITY_ID_STEAM_ENGINE))percent(x,A_SPD,t->speed_ability);
+        if(has_ability(w,ABILITY_ID_PROTOSYNTHESIS))' '        if(has_ability(w,ABILITY_ID_STEAM_ENGINE))percent(x,A_SPD,t->heal_ability);
+        if(has_ability(w,ABILITY_ID_PROTOSYNTHESIS))'
+plant steam-engine-rain-wrong-size   "$W" '        if(has_ability(w,ABILITY_ID_STEAM_ENGINE))percent(x,A_SPD,t->speed_ability);
+        if(has_ability(w,ABILITY_ID_RAIN_DISH)' '        if(has_ability(w,ABILITY_ID_STEAM_ENGINE))percent(x,A_SPD,t->heal_ability);
+        if(has_ability(w,ABILITY_ID_RAIN_DISH)'
+plant steam-engine-sun-wrong-attribute "$W" '        if(has_ability(w,ABILITY_ID_STEAM_ENGINE))percent(x,A_SPD,t->speed_ability);
+        if(has_ability(w,ABILITY_ID_PROTOSYNTHESIS))' '        if(has_ability(w,ABILITY_ID_STEAM_ENGINE))percent(x,A_AGI,t->speed_ability);
+        if(has_ability(w,ABILITY_ID_PROTOSYNTHESIS))'
+plant steam-engine-rain-wrong-attribute "$W" '        if(has_ability(w,ABILITY_ID_STEAM_ENGINE))percent(x,A_SPD,t->speed_ability);
+        if(has_ability(w,ABILITY_ID_RAIN_DISH)' '        if(has_ability(w,ABILITY_ID_STEAM_ENGINE))percent(x,A_AGI,t->speed_ability);
+        if(has_ability(w,ABILITY_ID_RAIN_DISH)'
+plant steam-engine-in-sand           "$W" 'if(has_ability(w,ABILITY_ID_SAND_RUSH))percent(x,A_SPD,t->speed_ability);' 'if(has_ability(w,ABILITY_ID_SAND_RUSH) || has_ability(w,ABILITY_ID_STEAM_ENGINE))percent(x,A_SPD,t->speed_ability);'
+plant steam-engine-in-snow           "$W" 'if(has_ability(w,ABILITY_ID_SLUSH_RUSH))percent(x,A_SPD,t->speed_ability);' 'if(has_ability(w,ABILITY_ID_SLUSH_RUSH) || has_ability(w,ABILITY_ID_STEAM_ENGINE))percent(x,A_SPD,t->speed_ability);'
+plant passive-steam-engine-sun       "$W" '        if(has_ability(w,ABILITY_ID_STEAM_ENGINE))percent(x,A_SPD,t->speed_ability);
+        if(has_ability(w,ABILITY_ID_PROTOSYNTHESIS))' '        if(w->ability==ABILITY_ID_STEAM_ENGINE)percent(x,A_SPD,t->speed_ability);
+        if(has_ability(w,ABILITY_ID_PROTOSYNTHESIS))'
+plant passive-steam-engine-rain      "$W" '        if(has_ability(w,ABILITY_ID_STEAM_ENGINE))percent(x,A_SPD,t->speed_ability);
+        if(has_ability(w,ABILITY_ID_RAIN_DISH)' '        if(w->ability==ABILITY_ID_STEAM_ENGINE)percent(x,A_SPD,t->speed_ability);
+        if(has_ability(w,ABILITY_ID_RAIN_DISH)'
+plant sand-veil-missing              "$W" '        if(has_ability(w,ABILITY_ID_SAND_VEIL))percent(x,A_AGI,t->sand_ability);
+' ''
+plant sand-force-missing             "$W" '        if(has_ability(w,ABILITY_ID_SAND_FORCE))percent(x,A_STR,t->sand_ability);
+' ''
+plant sand-veil-wrong-size           "$W" 'ABILITY_ID_SAND_VEIL))percent(x,A_AGI,t->sand_ability)' 'ABILITY_ID_SAND_VEIL))percent(x,A_AGI,t->heal_ability)'
+plant sand-force-wrong-size          "$W" 'ABILITY_ID_SAND_FORCE))percent(x,A_STR,t->sand_ability)' 'ABILITY_ID_SAND_FORCE))percent(x,A_STR,t->heal_ability)'
+plant sand-veil-wrong-attribute      "$W" 'ABILITY_ID_SAND_VEIL))percent(x,A_AGI,' 'ABILITY_ID_SAND_VEIL))percent(x,A_STR,'
+plant sand-force-wrong-attribute     "$W" 'ABILITY_ID_SAND_FORCE))percent(x,A_STR,' 'ABILITY_ID_SAND_FORCE))percent(x,A_AGI,'
+plant sand-force-ground-only         "$W" 'if(has_ability(w,ABILITY_ID_SAND_FORCE))' 'if(has_ability(w,ABILITY_ID_SAND_FORCE) && is_type(w,POKEMON_TYPE_GROUND))'
+plant sand-veil-in-rain              "$W" 'if(has_ability(w,ABILITY_ID_SWIFT_SWIM))percent(x,A_SPD,t->speed_ability);' 'if(has_ability(w,ABILITY_ID_SWIFT_SWIM))percent(x,A_SPD,t->speed_ability);
+        if(has_ability(w,ABILITY_ID_SAND_VEIL))percent(x,A_AGI,t->sand_ability);'
+plant sand-force-in-snow             "$W" 'if(has_ability(w,ABILITY_ID_SLUSH_RUSH))percent(x,A_SPD,t->speed_ability);' 'if(has_ability(w,ABILITY_ID_SLUSH_RUSH))percent(x,A_SPD,t->speed_ability);
+        if(has_ability(w,ABILITY_ID_SAND_FORCE))percent(x,A_STR,t->sand_ability);'
+plant passive-sand-veil              "$W" 'if(has_ability(w,ABILITY_ID_SAND_VEIL))' 'if(w->ability==ABILITY_ID_SAND_VEIL)'
+plant passive-sand-force             "$W" 'if(has_ability(w,ABILITY_ID_SAND_FORCE))' 'if(w->ability==ABILITY_ID_SAND_FORCE)'
 echo "$((total - fails)) of $total planted changes were caught"
 [ "$fails" = 0 ]

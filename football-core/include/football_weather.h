@@ -38,7 +38,7 @@ void football_weather_commit(FootballLive *match);
  * A percent is of the attribute (like Film Study's), points are added to it afterwards, and every attribute stays between 1 and 99. Terrain only
  * touches grounded Pokemon: not Flying types, not Levitate. */
 typedef struct {
-    float speed_ability;                      /* % of spd for Swift Swim (rain), Chlorophyll (sun), Sand Rush (sand), Slush Rush (snow), Surge Surfer (electric terrain) */
+    float speed_ability;                      /* % of spd for Swift Swim (rain), Chlorophyll (sun), Sand Rush (sand), Slush Rush (snow), Surge Surfer (electric terrain), and Steam Engine (rain and sun: the water and fire hits it answers to in the base game) */
     float heal_ability;                       /* % of tak and sta for Rain Dish and Dry Skin in rain, Ice Body in snow; Dry Skin loses it in sun */
     float sun_water_points,rain_fire_points;  /* points off each of the eight attributes */
     float sun_scatter;                        /* sun: extra error of a throw of deep_yards or more, in yards per yard thrown (not for a Fire QB) */
@@ -54,6 +54,7 @@ typedef struct {
     float grassy,electric_all,electric_type;  /* % of spd (and agi for electric) */
     float misty_points,misty_dragon,psychic;  /* misty: points on every attribute of Fairy types, % off every attribute of Dragons; psychic: % on cth and tha of Psychic types */
     float lightning_per_mille,paralysis,overcharge; /* rain: chance per play, the speed factors of the struck */
+    float sand_ability;                       /* % of agi for Sand Veil (evasion) and of str for Sand Force (power) in a sandstorm; his choice 2026-12-22 */
     float best_ability;                       /* % of the highest of the eight attributes for Protosynthesis (harsh sunlight) and Quark Drive (Electric Terrain); his choice 2026-12-20 */
 } FootballWeatherTuning;
 extern FootballWeatherTuning football_weather_tuning; /* the defaults; only tests and tools change it */
