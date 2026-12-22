@@ -100,18 +100,16 @@ plant effects-null-out     "$D" '    if(!base || !out)return 0;' '' $WD
 plant effects-name-kind    "$D" 'return effect->kind==1?football_weather_name(effect->value):effect->kind==2?football_terrain_name(effect->value):"";' 'return effect->kind==2?football_weather_name(effect->value):effect->kind==1?football_terrain_name(effect->value):"";' $WD
 plant deltas-all-short     "$D" 'if(one_way(effect->delta,0,8)){' 'if(one_way(effect->delta,0,7)){' $WD
 plant deltas-physical-short "$D" 'if(one_way(effect->delta,0,5)){' 'if(one_way(effect->delta,0,4)){' $WD
-plant deltas-physical-from "$D" 'from=5;}' 'from=4;}' $WD
-plant deltas-sign          "$D" 'const int sign=delta[from]<0?-1:1;' 'const int sign=delta[from]<0?1:-1;' $WD
+plant deltas-physical-from "$D" ',skip);from=5;' ',skip);from=4;' $WD
+plant deltas-sign          "$D" 'if(!sign)sign=delta[i]<0?-1:1;' 'if(!sign)sign=delta[i]<0?1:-1;' $WD
 plant deltas-no-range      "$D" 'if(lo==hi)snprintf' 'if(1)snprintf' $WD
 plant deltas-range-ends    "$D" 'if(a<lo)lo=a;if(a>hi)hi=a;' 'if(a<lo)lo=a;if(a>hi)hi=a;hi=lo;' $WD
 plant deltas-range-swap    "$D" 'name,sign*lo,sign*hi);' 'name,sign*hi,sign*lo);' $WD
 plant deltas-oneway-zero   "$D" 'if(!delta[i] || (delta[i]<0)!=(delta[from]<0))return false;' 'if((delta[i]<0)!=(delta[from]<0))return false;' $WD
 plant deltas-oneway-sign   "$D" 'if(!delta[i] || (delta[i]<0)!=(delta[from]<0))return false;' 'if(!delta[i])return false;' $WD
 plant deltas-zero-shown    "$D" '        if(!effect->delta[i])continue;' '' $WD
-plant deltas-labels        "$D" 'static const char *const labels[8]={"SPD","AGI","STR","TAK","STA","THP","THA","CTH"};
-    if(!effect' 'static const char *const labels[8]={"SPD","AGI","STR","TAK","STA","THA","THP","CTH"};
-    if(!effect' $WD
-plant deltas-sign-field    "$D" 'out[n].sign=effect->delta[i]<0?-1:1;++n;' 'out[n].sign=1;++n;' $WD
+plant deltas-labels        "$D" 'static const char *const labels[8]={"SPD","AGI","STR","TAK","STA","THP","THA","CTH"};' 'static const char *const labels[8]={"SPD","AGI","STR","TAK","STA","THA","THP","CTH"};' $WD
+plant deltas-sign-field    "$D" 'labels[k],delta);out->sign=delta<0?-1:1;' 'labels[k],delta);out->sign=1;' $WD
 # The grid: moving about
 plant move-right-wrap      "$DR" 'case BTN_RIGHT:D.cursor=(D.cursor+1)%n;break;' 'case BTN_RIGHT:D.cursor=D.cursor+1<n?D.cursor+1:n-1;break;' $LS
 plant move-left-wrap       "$DR" 'case BTN_LEFT:D.cursor=(D.cursor+n-1)%n;break;' 'case BTN_LEFT:D.cursor=D.cursor>0?D.cursor-1:0;break;' $LS
