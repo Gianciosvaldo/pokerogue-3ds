@@ -40,7 +40,7 @@ FootballFxPose football_live_fx_pose(const FootballLive *m,unsigned actor)
             break;
         case FB_FX_DIVE:
             /* Launch, lie flat, get up. */
-            if(doer && age<1.4f){
+            if(doer && age<FB_FX_DIVE_SECONDS){
                 float k=ease_out(age/.3f)*(1-clampf((age-1)/.4f,0,1));
                 p.dx+=s*16*k;p.dy+=-10*arc(age/.3f)+5*k;p.angle+=FB_FX_TURN*s*1.4f*k;p.sx+=.18f*k;p.sy-=.2f*k;
             }

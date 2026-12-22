@@ -375,7 +375,13 @@ needs no engine; it is plain while a summon message is up (the field changes aft
 `football_live_art.c`, `field_effects`): a tint over the field (Harsh sunlight warm, Rain dark blue, Sandstorm tan, Snow pale blue, Strong winds grey; Electric yellow, Grassy green,
 Misty pink, Psychic purple) and small things moving through it, from the animation clock so they go on during a message: rain streaks, sand specks, snow flakes (swaying), wind
 streaks, electric sparks (flickering), leaves, mist puffs, psychic motes; the sun is a tint and a glare in the corner. At most 36 particles of a weather and 14 of a terrain (both can be
-up), so a frame gains at most about 52 rectangles; the Old 3DS cost of them is **not measured**. A weather and a terrain stack. The screen puts what to show in
+up), so a frame gains at most about 52 rectangles; the Old 3DS cost of them is **not measured**. A weather and a terrain stack. **A terrain is on the turf between the goal lines, and is
+submitted first** (lorenzo 2026-12-22: "the sprites have a square around them that doesn't change colour with the terrain", "the end zones should not change colour", "if a weather is
+set on top of a terrain you lose all visual cue"): the tint covers the 100 yards from goal line to goal line, not the end zones, and `terrain_on_ground` runs right after the stadium
+(`football_live_art_top`), before the lines, the bases, the sprites and the weather. My reading of the first and the last: citro2d tests depth, so a rectangle drawn later at a lower
+depth than one already drawn is hidden where that one is, transparent corners included; drawn after the players the tint (depth .035) was missing under each sprite's square, and drawn
+after the weather's tint (.44, over the whole window) it was missing everywhere. `live_art_test` fails any rectangle at the terrain's depths that comes after one of a greater depth;
+**not seen on a console**. The screen puts what to show in
 `FootballRenderer.weather/terrain`: what is in force, except under a summon message, which shows the field from before the call (`undo_field`) until it has been told, so the visuals
 change after the message. The scoreboard's tag follows the same. **Lightning**: the frame the match says a player was struck (`zap_actor`) the screen starts a half-second flash
 (`FootballRenderer.flash`, once a play): a white wash over the field, a bolt down to the player, and PARALYZED (speed halved) or OVERCHARGED (Electric, Lightning Rod, Volt Absorb) in a box over
@@ -586,8 +592,9 @@ with no profile; `live_screen_test` checks the texts and that a failed checkpoin
 
 The engine records the moments worth animating in `FootballLive.fx` (a ring of eight, `FootballFx`: kind, who, who it
 happened to, which way, where, and the `steps` it happened at). It is not serialized, and the next play lining up clears it.
-`football_live_fx` is called where the play is decided: a juke (a human's press or a CPU carrier's), a dive (every press of a
-human defender, whether or not it reaches), a tackle, a sack, a fumble, an interception (at the ball), a catch and a
+`football_live_fx` is called where the play is decided: a juke (a human's press or a CPU carrier's), a dive (the
+first press of a human defender, whether or not it reaches, and the next only after `FB_FX_DIVE_SECONDS` (1.4 s: the pose); lorenzo 2026-12-22, "if you spam A to dive, the sprite
+glitches": every press used to add a pose on top of the others and fill the ring of eight, `tests/fx_plant.sh`), a tackle, a sack, a fumble, an interception (at the ball), a catch and a
 touchdown (the scorer: the runner, the receiver, a returner, or the defender of a pick-six) and an incomplete pass (`FB_FX_INCOMPLETE`, at
 the spot the ball came down: the receiver it was meant for, and the defender who was there). Nothing else in the engine reads
 them, so they change no play.

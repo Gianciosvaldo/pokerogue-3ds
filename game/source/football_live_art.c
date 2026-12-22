@@ -202,14 +202,18 @@ static void drift(unsigned count,unsigned salt,float vx,float vy,float w,float h
 static void tint(unsigned r,unsigned g,unsigned b,unsigned a){rect(0,44,400,196,.44f,C2D_Color32(r,g,b,a));}
 /* A terrain is on the GROUND (lorenzo 2026-12-20: over the Pokemon it read as weather): its colour is laid over the turf under everything that stands on it (the
  * field's lines and numbers are .04 and up, the players' bases .10, so the LOS, the first-down line and what each condition does to a player stay readable),
- * and its specks stay on the pitch. Weather stays over everything. */
+ * and its specks stay on the pitch. Weather stays over everything.
+ * It is SUBMITTED right after the stadium, before anything of a greater depth (lorenzo 2026-12-22): citro2d tests depth, and a rectangle drawn later at a lower depth than
+ * one already drawn is not shown where that one is, transparent corners and all. Drawn after the players it showed as a plain square around each sprite, and drawn after the
+ * weather's tint (.44, over the whole window) it was gone as soon as a weather was in force. */
 #define TERRAIN_TINT_Z .035f
 #define TERRAIN_SPECK_Z .0355f
 typedef struct { float x0,y0,x1,y1; } Pitch;
-/* The pitch as the screen shows it now: the 120 x 53.3 yard field, cut to the window below the scoreboard. */
+/* The pitch as the screen shows it now: the 100 yards between the goal lines (the end zones keep their own colours: lorenzo 2026-12-22) by 53.3, cut to the window below the
+ * scoreboard. */
 static Pitch pitch_on_screen(const FootballCamera *cam)
 {
-    Pitch p={football_camera_x(cam,0),football_camera_y(cam,0),football_camera_x(cam,120),football_camera_y(cam,53.333f)};
+    Pitch p={football_camera_x(cam,10),football_camera_y(cam,0),football_camera_x(cam,110),football_camera_y(cam,53.333f)};
     if(p.x0<0)p.x0=0;
     if(p.y0<44)p.y0=44;
     if(p.x1>400)p.x1=400;
@@ -233,6 +237,21 @@ static void ground_specks(const Pitch *p,unsigned count,unsigned salt,float vx,f
         rect(x,y,w,h,TERRAIN_SPECK_Z,color);
     }
 }
+/* The terrain on the turf (see TERRAIN_TINT_Z for why it is drawn this early). */
+static void terrain_on_ground(const FootballRenderer *r,const FootballCamera *cam,unsigned ms)
+{
+    const float t=(float)(ms%100000u)*.001f;
+    const Pitch pitch=pitch_on_screen(cam);
+    switch(r->terrain){
+    case FB_TERRAIN_ELECTRIC:ground_tint(&pitch,255,230,40,110);ground_specks(&pitch,TERRAIN_PARTICLES,5,30,-20,2,2,C2D_Color32(255,250,150,240),t,3,true);break;
+    case FB_TERRAIN_GRASSY:ground_tint(&pitch,70,210,80,70);ground_specks(&pitch,TERRAIN_PARTICLES,6,18,-26,3,2,C2D_Color32(170,245,130,230),t,5,false);break;
+    /* Misty is pink: a pale pink over green turf only greys it into fog, so the tint is a strong rose (it reads over the stripes) with hot-pink specks. */
+    case FB_TERRAIN_MISTY:ground_tint(&pitch,255,90,180,150);ground_specks(&pitch,TERRAIN_PARTICLES*2/3,7,14,-6,3,3,C2D_Color32(255,70,165,235),t,4,true);break;
+    case FB_TERRAIN_PSYCHIC:ground_tint(&pitch,200,60,240,140);ground_specks(&pitch,TERRAIN_PARTICLES,8,6,-30,2,2,C2D_Color32(235,190,255,225),t,4,false);break;
+    default:break;
+    }
+}
+/* The weather over everything, the lightning and what it did to a player. */
 static void field_effects(FootballRenderer *r,const FootballLive *m,const FootballCamera *cam,unsigned ms)
 {
     const float t=(float)(ms%100000u)*.001f;
@@ -245,15 +264,6 @@ static void field_effects(FootballRenderer *r,const FootballLive *m,const Footba
     case FB_WEATHER_SAND:tint(200,150,80,64);drift(WEATHER_PARTICLES-6,2,420,40,3,1,C2D_Color32(235,200,140,200),t,0,false);break;
     case FB_WEATHER_SNOW:tint(190,210,240,40);drift(WEATHER_PARTICLES,3,10,48,2,2,C2D_Color32(250,252,255,230),t,6,false);break;
     case FB_WEATHER_WINDS:tint(160,170,185,26);drift(WEATHER_PARTICLES/2,4,-560,18,15,1,C2D_Color32(230,235,240,150),t,0,false);break;
-    default:break;
-    }
-    const Pitch pitch=pitch_on_screen(cam);
-    switch(r->terrain){
-    case FB_TERRAIN_ELECTRIC:ground_tint(&pitch,255,230,40,110);ground_specks(&pitch,TERRAIN_PARTICLES,5,30,-20,2,2,C2D_Color32(255,250,150,240),t,3,true);break;
-    case FB_TERRAIN_GRASSY:ground_tint(&pitch,70,210,80,70);ground_specks(&pitch,TERRAIN_PARTICLES,6,18,-26,3,2,C2D_Color32(170,245,130,230),t,5,false);break;
-    /* Misty is pink: a pale pink over green turf only greys it into fog, so the tint is a strong rose (it reads over the stripes) with hot-pink specks. */
-    case FB_TERRAIN_MISTY:ground_tint(&pitch,255,90,180,150);ground_specks(&pitch,TERRAIN_PARTICLES*2/3,7,14,-6,3,3,C2D_Color32(255,70,165,235),t,4,true);break;
-    case FB_TERRAIN_PSYCHIC:ground_tint(&pitch,200,60,240,140);ground_specks(&pitch,TERRAIN_PARTICLES,8,6,-30,2,2,C2D_Color32(235,190,255,225),t,4,false);break;
     default:break;
     }
     /* Lightning: the strike's flash over the whole field, a bolt down to the player it hit, and what it did to him for the rest of the play. */
@@ -294,6 +304,7 @@ void football_live_art_top(FootballRenderer *r,const FootballCareer *c,const Foo
     for(unsigned i=0;i<FB_FX_COUNT;++i){const FootballFx *f=&m->fx[i];
         if((f->kind==FB_FX_TOUCHDOWN || f->kind==FB_FX_INTERCEPTION) && m->steps>=f->step && (float)(m->steps-f->step)*FB_LIVE_STEP<(f->kind==FB_FX_TOUCHDOWN?2.4f:1.2f))cheering=true;}
     football_stadium_draw(cam,c->round,m->steps,cheering);
+    terrain_on_ground(r,cam,ms); /* before anything of a greater depth, or it is hidden where that was drawn */
     for(unsigned yard=10;yard<=110;yard+=5){
         world(cam,(float)yard,0,.12f,53.333f,.04f,white);
         if(yard%10==0 && yard>10 && yard<110){

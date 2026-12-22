@@ -213,6 +213,10 @@ void football_live_credit(FootballLive *m,unsigned actor,FootballCreditKind kind
 void football_live_fx(FootballLive *m,FootballFxKind kind,unsigned actor,unsigned other,int side)
 {
     if(!m || actor>=22 || kind<=FB_FX_NONE || kind>FB_FX_INCOMPLETE)return;
+    if(kind==FB_FX_DIVE){ /* the same player already lying on the turf: the same dive */
+        const uint32_t span=(uint32_t)(FB_FX_DIVE_SECONDS/FB_LIVE_STEP+.5f);
+        for(unsigned i=0;i<FB_FX_COUNT;++i)if(m->fx[i].kind==FB_FX_DIVE && m->fx[i].actor==actor && m->steps-m->fx[i].step<span)return; /* (a clock that went back wraps to a big number: not "just now") */
+    }
     bool at_ball=kind==FB_FX_INTERCEPTION || kind==FB_FX_INCOMPLETE;
     m->fx[m->fx_next]=(FootballFx){(uint8_t)kind,(uint8_t)actor,(uint8_t)(other<22?other:22),(int8_t)(side<0?-1:1),m->steps,at_ball?m->ball_x:m->actors[actor].x,at_ball?m->ball_y:m->actors[actor].y};
     m->fx_next=(uint8_t)((m->fx_next+1)%FB_FX_COUNT);
