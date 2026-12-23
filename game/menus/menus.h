@@ -137,6 +137,7 @@ enum {
   PO_CANCEL = -1, PO_SEND_OUT, PO_PASS_BATON, PO_REVIVE, PO_APPLY, PO_TEACH, PO_TRANSFER, PO_SUMMARY, PO_POKEDEX,
   PO_UNPAUSE_EVOLUTION, PO_SPLICE, PO_UNSPLICE, PO_RELEASE, PO_RENAME, PO_SELECT, PO_DISCARD, PO_SWITCH,
   PO_DESIGN, /* the port's own (lorenzo 2026-12-23): which Infinite Fusion picture a fusion is drawn with */
+  PO_FUSE, PO_UNFUSE, PO_REVERSE, /* the port's own: Classic (Fusion)'s free fusions */
   PO_SCROLL_UP = 1000, PO_SCROLL_DOWN = 1001, PO_FORM_CHANGE_ITEM = 2000, PO_MOVE_1 = 3000, PO_MOVE_2, PO_MOVE_3,
   PO_MOVE_4, PO_ALL = 4000,
 };
@@ -183,6 +184,9 @@ typedef struct party_events {
    * shows the picker and calls party_resume when it closes. NULL = the option is hidden. */
   bool (*can_design)(void* ctx, int slot);
   void (*on_design)(void* ctx, int slot);
+  /* Classic (Fusion) (the port's own), CHECK in the reward phase: FUSE for a member that is no fusion, UNFUSE and REVERSE for one that is. The caller asks
+   * what is left to ask over this screen; backing out ends with party_resume, a choice with party_close. NULL = the options are hidden. */
+  void (*on_fusion_op)(void* ctx, int slot, int option);
 } party_events;
 
 typedef struct {

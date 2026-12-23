@@ -66,7 +66,9 @@
 #include "bgm_choose.h"
 #include "i18n.h"
 #include "party_fake.h"
+#include "fusion_ops.h"
 #include "fusion_preview.h"
+#include "pc_screen.h"
 #include "party_screen.h"
 #include "pr_data.h"
 #include "pr_enums.h"
@@ -1551,7 +1553,9 @@ void ps_open(const pr_battle* bt, ps_mode mode, void (*on_pick)(int slot, int op
   W.party_mode = mode;
 }
 void ps_set_run(const void* gc_run_ptr) { (void)gc_run_ptr; }
+static void fo_close(void);
 void ps_close(void) {
+  fo_close();
   W.party_pick = NULL;
   if (W.rel_open) pf_close();
   W.rel_open = false;
@@ -1635,7 +1639,7 @@ static struct {
   void* arg;
 } FU;
 static int n_fuse_opens, n_fusions, n_fuse_back, n_previews, n_preview_back;
-void ps_set_unsplice(void (*cb)(int party, void* arg), void* arg) { (void)cb; (void)arg; }
+void ps_set_unsplice(void (*cb)(int party, void* arg), void* arg) { (void)arg; if (cb && rs_run()->fm.on) BAD("Unsplice was offered in Classic (Fusion), where it would lose a Pokemon"); }
 void ps_open_fusion(const void* run, void (*on_pick)(int keep, int donor, void* arg), void* arg) {
   (void)run;
   n_fuse_opens++;
@@ -1667,6 +1671,148 @@ bool fusion_preview_open(gc_run* run, int keep, int donor, void (*on_done)(bool 
   return true;
 }
 
+/* Classic (Fusion) (RUNTEST_FUSION): the questions of fusion_ops.c and the PC are answered here at random; both files have their own host test
+ * (fusion_ui_test). What is checked: every choice comes back to the screen it was made on, and nobody is lost or doubled on the way. */
+static bool fusion_on;
+static struct {
+  void (*op)(int, ps_op, void*);
+  void* arg;
+  bool resumed;
+  void (*pc)(const gc_choice*, void*);
+  void* pc_arg;
+  int pc_left;            /* choices to make before leaving the PC */
+  int heads;              /* party + PC + second halves, before the choice */
+  bool pending;
+  int delta;              /* what the choice does to `heads` */
+  int from;               /* the screen it was made on */
+} FO;
+static int n_ops[3], n_op_back, n_pcs, n_pc_fresh, n_pc_ops, n_pc_leaves, n_catch_room[3], n_op_checks;
+static int fo_heads(const gc_run* r) {
+  int n = r->n_party + gc_box_count(r);
+  for (int i = 0; i < r->n_party; i++) n += r->party[i].b.fusion_species != 0;
+  for (int i = 0; i < GC_BOX_SLOTS; i++) n += r->fm.box[i].species && r->fm.box[i].fusion_species;
+  return n;
+}
+static void (*check_done)(void*);
+static void fo_close(void) { check_done = NULL; FO.op = NULL; }
+static void fo_expect(const gc_choice* c) {
+  FO.pending = true;
+  FO.heads = fo_heads(rs_run());
+  FO.from = gc_run_screen(rs_run())->kind;
+  FO.delta = 0;
+  const gc_run* r = rs_run();
+  if (c && c->kind == GC_CH_SPLIT && c->b != GC_SPLIT_NOBODY && c->c == GC_LEAVE_RELEASE) FO.delta = c->b >= 0 && c->b != c->a && r->party[c->b].b.fusion_species ? -2 : -1;
+  if (c && c->kind == GC_CH_PC_RELEASE) FO.delta = r->fm.box[c->a].fusion_species ? -2 : -1;
+}
+/* the next reward screen, Check Team or PC after a choice (its moves were learned or not in between) */
+static void fo_back(int kind) {
+  if (!FO.pending) return;
+  FO.pending = false;
+  n_op_checks++;
+  if (kind != FO.from) BAD("a fusion choice made on screen %d came back to screen %d", FO.from, kind);
+  if (fo_heads(rs_run()) != FO.heads + FO.delta) BAD("%d Pokemon and halves after a fusion choice, %d before (expected %+d)", fo_heads(rs_run()), FO.heads, FO.delta);
+}
+void ps_set_fusion_ops(void (*on_op)(int, ps_op, void*), void* arg) { FO.op = on_op; FO.arg = arg; }
+void ps_resume(void) { FO.resumed = true; }
+static void fo_end(fop_done done, void* arg, const gc_choice* c) {
+  if (rnd(6) == 0) {
+    n_op_back++;
+    FO.resumed = false;
+    const bool party = gc_run_screen(rs_run())->kind == GC_SCREEN_REWARD;
+    done(NULL, arg);
+    if (party && !FO.resumed) BAD("the party screen was not given back after backing out of a fusion question");
+    return;
+  }
+  fo_expect(c);
+  done(c, arg);
+}
+void fop_fuse(gc_run* run, int member, fop_done done, void* arg) {
+  int to = -1;
+  for (int i = 0, k = (int)rnd((uint32_t)run->n_party); i < run->n_party && to < 0; i++, k = (k + 1) % run->n_party)
+    if (k != member && gc_fusion_pickable(run, k)) to = k;
+  const gc_choice c = {.kind = GC_CH_FUSE, .a = (int16_t)member, .b = (int16_t)to};
+  if (to < 0) { FO.resumed = false; done(NULL, arg); return; }
+  n_ops[0]++;
+  fo_end(done, arg, &c);
+}
+void fop_unfuse(gc_run* run, int member, fop_done done, void* arg) {
+  const bool full = run->n_party == 6;
+  int who = !full ? GC_SPLIT_NOBODY : (int)rnd(8) - 2;
+  if (full && who == GC_SPLIT_NOBODY) who = GC_SPLIT_SECOND;
+  const gc_choice c = {.kind = GC_CH_SPLIT, .a = (int16_t)member, .b = (int16_t)who, .c = (int16_t)(rnd(4) && gc_box_count(run) < GC_BOX_SLOTS ? GC_LEAVE_PC : GC_LEAVE_RELEASE)};
+  n_ops[1]++;
+  fo_end(done, arg, &c);
+}
+void fop_reverse(gc_run* run, int member, fop_done done, void* arg) {
+  (void)run;
+  const gc_choice c = {.kind = GC_CH_REVERSE, .a = (int16_t)member};
+  n_ops[2]++;
+  fo_end(done, arg, &c);
+}
+void fop_make_room(gc_run* run, const char* name, void (*done)(int, int, void*), void* arg) {
+  if (run->n_party != 6 || !name[0]) BAD("room was asked for with %d in the party", run->n_party);
+  const int k = (int)rnd(5);
+  if (k == 4) { done(GC_SPLIT_NOBODY, 0, arg); return; }   /* B: asked again */
+  const bool pc = gc_box_count(run) < GC_BOX_SLOTS;
+  const int heads = fo_heads(run), who = k == 1 || k == 3 ? (int)rnd(6) : GC_SPLIT_SECOND;
+  const int caught = 1 + (run->enemy[run->screen.party].b.fusion_species != 0), gone = who >= 0 ? 1 + (run->party[who].b.fusion_species != 0) : 0;
+  const bool keep = pc && k < 2;
+  n_catch_room[keep ? who >= 0 ? 1 : 0 : 2]++;
+  done(who, keep ? GC_LEAVE_PC : GC_LEAVE_RELEASE, arg);
+  const int want = heads + (keep ? caught : who >= 0 ? caught - gone : 0);
+  if (fo_heads(rs_run()) != want) BAD("a catch with a full party: %d Pokemon and halves, expected %d", fo_heads(rs_run()), want);
+}
+void pc_open(gc_run* run, bool fresh, void (*on_choice)(const gc_choice*, void*), void* arg) {
+  if (!fusion_on || !run->fm.on || gc_run_screen(run)->kind != GC_SCREEN_PC) BAD("the PC opened outside its screen");
+  if (fresh != (FO.pc_left < 0)) BAD("the PC says it is a %s visit", fresh ? "new" : "running");
+  if (fresh) { n_pc_fresh++; FO.pc_left = (int)rnd(8); }
+  n_pcs++;
+  fo_back(GC_SCREEN_PC);
+  FO.pc = on_choice;
+  FO.pc_arg = arg;
+}
+/* one choice in the PC */
+static void drive_pc(void) {
+  void (*f)(const gc_choice*, void*) = FO.pc;
+  FO.pc = NULL;
+  gc_run* r = (gc_run*)rs_run();
+  gc_choice c = {.kind = GC_CH_SKIP};
+  if (FO.pc_left-- <= 0) {
+    FO.pc_left = -1;
+    n_pc_leaves++;
+    f(&c, FO.pc_arg);
+    return;
+  }
+  const int m = (int)rnd((uint32_t)r->n_party), box = (int)rnd(8);
+  const bool there = r->fm.box[box].species != 0;
+  int able = 0;
+  for (int i = 0; i < r->n_party; i++) able += i != m && r->party[i].b.hp > 0;
+  bool party = false;
+  switch (rnd(8)) {
+    case 0: case 1: if (able) c = (gc_choice){.kind = GC_CH_PC_DEPOSIT, .a = (int16_t)m, .b = (int16_t)(there ? -1 : box)}; break;
+    case 2: if (there && r->n_party < 6) c = (gc_choice){.kind = GC_CH_PC_WITHDRAW, .a = (int16_t)box}; break;
+    case 3: if (there) c = (gc_choice){.kind = GC_CH_PC_SWAP, .a = (int16_t)m, .b = (int16_t)box}; break;
+    case 4: if (there) c = (gc_choice){.kind = GC_CH_PC_MOVE, .a = (int16_t)box, .b = (int16_t)rnd(30)}; break;
+    case 5: if (there) c = (gc_choice){.kind = GC_CH_PC_RELEASE, .a = (int16_t)box}; break;
+    case 6: if (r->party[m].b.fusion_species) c = (gc_choice){.kind = GC_CH_REVERSE, .a = (int16_t)m}; break;
+    case 7: party = r->n_party > 1 && gc_run_swap_party(r, 0, r->n_party - 1); break;
+  }
+  if (c.kind == GC_CH_SKIP && !party) { FO.pc = f; return; }   /* nothing to do it with: another one next time */
+  n_pc_ops++;
+  if (!party) fo_expect(&c);
+  f(party ? NULL : &c, FO.pc_arg);
+}
+/* Check Team's options, as the party menu would call them */
+static bool drive_check_ops(void) {
+  if (!FO.op || rnd(100) < 25) return false;
+  gc_run* r = (gc_run*)rs_run();
+  const int m = (int)rnd((uint32_t)r->n_party);
+  const bool fused = r->party[m].b.fusion_species != 0;
+  if (!fused && r->n_party < 2) return false;
+  FO.op(m, !fused ? PS_OP_FUSE : rnd(2) ? PS_OP_UNFUSE : PS_OP_REVERSE, FO.arg);
+  return true;
+}
+
 /* no Infinite Fusion pack here: no design is ever asked for (fusion_design_test has the picker) */
 bool fdes_has_choice(const menu_mon* m) { (void)m; return false; }
 bool fusion_design_open(const menu_mon* m, void (*on_done)(bool, void*), void* arg) { (void)m, (void)on_done, (void)arg; BAD("the design picker was opened"); return false; }
@@ -1694,6 +1840,7 @@ static struct {
 } FORM;
 void ps_open_check(const void* run,int cursor,void (*form)(int,int,void*),
                    void (*pause)(int,bool,void*),void (*done)(void*),void* arg) {
+  fo_back(GC_SCREEN_REWARD);
   (void)pause;check_run=run;check_cursor=cursor;check_form=form;check_done=done;check_arg=arg;FORM.opens++;
 }
 
@@ -2073,7 +2220,15 @@ static bool step(void) {
          || memcmp(&r->run.rng,&FORM.run_rng,sizeof FORM.run_rng))BAD("form action consumed reward or changed unrelated state");
       FORM.stage=3;
     }
+    if (fusion_on) {
+      if (!FO.op) BAD("Check Team has no fusion options in Classic (Fusion)");
+      if (drive_check_ops()) return true;
+    } else if (FO.op) BAD("Check Team has fusion options outside Classic (Fusion)");
     void (*done)(void*)=check_done;check_done=NULL;done(check_arg);return true;
+  }
+  if (FO.pc) {
+    drive_pc();
+    return true;
   }
   if (MI.done) {
     drive_manage_items();
@@ -2115,6 +2270,11 @@ static bool step(void) {
     if (X.shop_args.party_has_held_item && ev->on_manage_items && rnd(100) < 12) {
       X.shop = false;
       ev->on_manage_items(ev->ctx);
+      return true;
+    }
+    if (fusion_on && ev->on_check_team && rnd(100) < 40) {
+      X.shop = false;
+      ev->on_check_team(ev->ctx);
       return true;
     }
     const int k = (int)rnd(100);
@@ -2649,6 +2809,9 @@ int main(int argc, char** argv) {
     co_set_uid_source(cs_begin_run);
     cr_settle_owed();
   }
+  fusion_on = cfg.fusion = getenv("RUNTEST_FUSION") != NULL;
+  FO.pc_left = -1;
+  if (fusion_on) cfg.bizarre = false;
   SND.on_start = snd_start;
   themes = getenv("RUNTEST_THEMES") != NULL;
   SND.has = pack_has;
@@ -2831,12 +2994,12 @@ int main(int argc, char** argv) {
   if (n_throw_ev != st->throws || n_caught_ev != st->catches) BAD("the driver counted %d throws (%d held), the screen saw %d (%d)", st->throws, st->catches, n_throw_ev, n_caught_ev);
   /* a Daily Run's party is three (its starters are the seed's) and the bot's runs end within a few waves, so none of them fills six: the full-party floors
    * are the other invocations' (the Classic and Endless runs start with up to six) */
-  const bool daily_only = getenv("RUNTEST_DAILY") != NULL;
+  const bool daily_only = getenv("RUNTEST_DAILY") != NULL || fusion_on;   /* Classic (Fusion) asks about a full party its own way: its floors are below */
   if (!daily_only && !n_rel_checked) BAD("no full-party release reached");
   if (!daily_only && (!st->kept_out || !n_decl_checked)) BAD("no full-party catch was let go");
   if (!daily_only && !n_list_backs) BAD("backing out of the release list never came up");
-  if (pf_farewells() != n_real_releases || pf_farewells() != st->releases) BAD("%d farewells for %d releases", pf_farewells(), st->releases);
-  if (n_bv_farewell) BAD("game-core's farewell reached the screen %d times (the party screen already said it)", n_bv_farewell);
+  if (!fusion_on && (pf_farewells() != n_real_releases || pf_farewells() != st->releases)) BAD("%d farewells for %d releases", pf_farewells(), st->releases);
+  if (!fusion_on && n_bv_farewell) BAD("game-core's farewell reached the screen %d times (the party screen already said it)", n_bv_farewell);
   if (REL.armed) BAD("a full-party question was left unanswered");
   printf("evolution: %d evolutions completed, %d cancelled; party species checked after %d evolutions and %d cancels; %d post-evolution moves checked (learned or offered)\n",
          st->evolves, st->cancels, n_evo_checked, n_cancel_checked, n_evo_moves_checked);
@@ -2864,6 +3027,15 @@ int main(int argc, char** argv) {
     BAD("the observer took in %ld battle ranges, the screen played %d (%ld of them in runs walked away from)", OBS.ranges, st->events[GC_EV_BATTLE], abandoned_events);
   if (OBS.runs != ended) BAD("%ld combat reports checked for %d runs", OBS.runs, ended);
   printf("reward screens: %d shops, %d item targets, %d biome maps\n", n_shops, n_item_opens, n_maps);
+  if (fusion_on) {
+    printf("Classic (Fusion): %d fuses, %d unfusions, %d reversals, %d backed out of; %d checked back on their screen; full-party catches: %d to the PC, %d members to the PC, "
+           "%d released or let go; PC: %d visits, %d left, %d choices\n", n_ops[0], n_ops[1], n_ops[2], n_op_back, n_op_checks, n_catch_room[0], n_catch_room[1], n_catch_room[2], n_pc_fresh, n_pc_leaves, n_pc_ops);
+    if (runs >= 300 && (!n_ops[0] || !n_ops[1] || !n_ops[2] || !n_op_back || !n_pc_fresh || !n_pc_ops)) BAD("a part of Classic (Fusion) was never used");
+    /* a catch with a full party is rare (0 to 3 of a kind in 500 runs): only the long run has to see all three answers */
+    if (runs >= 2000 && (!n_catch_room[0] || !n_catch_room[1] || !n_catch_room[2])) BAD("an answer to a catch with a full party was never given");
+    /* the weak bot sees about one new biome in 50 runs, the strong one about three a run */
+    if (custom_strong && runs >= 80 && (n_pc_fresh < 100 || n_pc_ops < 100)) BAD("the strong runs opened the PC %d times, %d choices", n_pc_fresh, n_pc_ops);
+  } else if (n_ops[0] || n_pcs) BAD("Classic (Fusion) in another mode");
   printf("DNA Splicers: %d party screens, %d fusions (%d previews, %d answered B first), %d backed out; %d evolutions of a fused member's fusion half\n", n_fuse_opens, n_fusions, n_previews, n_preview_back, n_fuse_back, n_evo_fusion);
   if (scanner_fixture) {
     printf("IV scanner: %d accepted, %d declined, %d windows\n",n_scanner_yes,n_scanner_no,n_scanner_windows);

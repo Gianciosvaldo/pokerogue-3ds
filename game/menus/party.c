@@ -154,6 +154,7 @@ static bool localized_option(int o) {
     case PO_SEND_OUT: case PO_SUMMARY: case PO_POKEDEX: case PO_CANCEL: case PO_APPLY: case PO_RELEASE:
     case PO_TEACH: case PO_SPLICE: case PO_UNSPLICE: case PO_REVIVE: case PO_TRANSFER: case PO_UNPAUSE_EVOLUTION:
     case PO_PASS_BATON: case PO_RENAME: case PO_SELECT: case PO_SWITCH: case PO_DESIGN:
+    case PO_FUSE: case PO_UNFUSE: case PO_REVERSE:
       return true;
     default:
       return false;
@@ -180,6 +181,9 @@ static const char* option_key(int o) {
     case PO_DISCARD: return "partyUiHandler:discard";
     case PO_SWITCH: return "partyUiHandler:switch";
     case PO_DESIGN: return "partyUiHandler:design"; /* own_texts.h */
+    case PO_FUSE: return "partyUiHandler:fuse";
+    case PO_UNFUSE: return "partyUiHandler:unfuse";
+    case PO_REVERSE: return "partyUiHandler:reverse";
     default: return "";
   }
 }
@@ -377,6 +381,11 @@ static void update_options(void) {
         P.nopt++;
       }
       if (P.a.in_reward_phase) {
+        if (P.ev.on_fusion_op && m->fusion) {
+          P.options[P.nopt++] = PO_UNFUSE;
+          P.options[P.nopt++] = PO_REVERSE;
+        } else if (P.ev.on_fusion_op && P.n >= 2)
+          P.options[P.nopt++] = PO_FUSE;
         if (m->fusion && (!P.a.preserve_roster || P.a.allow_unsplice)) P.options[P.nopt++] = PO_UNSPLICE;
         if (!P.a.preserve_roster) P.options[P.nopt++] = PO_RELEASE;
         if (P.ev.on_form_item && m->form_items && m->nform_items > 0 && m->nform_items <= MENU_MAX_FORM_ITEMS)
@@ -521,6 +530,13 @@ static void design_option(void) {
   clear_options();
   P.suspended = true;
   P.ev.on_design(P.ev.ctx, P.cursor);
+}
+
+static void fusion_option(int option) {
+  play_select();
+  clear_options();
+  P.suspended = true;
+  P.ev.on_fusion_op(P.ev.ctx, P.cursor, option);
 }
 
 static void unpause_option(void) {
@@ -802,6 +818,10 @@ static bool action_for_option(int option) {
   }
   if (option == PO_DESIGN && P.ev.on_design) {
     design_option();
+    return true;
+  }
+  if ((option == PO_FUSE || option == PO_UNFUSE || option == PO_REVERSE) && P.ev.on_fusion_op) {
+    fusion_option(option);
     return true;
   }
   if (option == PO_RENAME && P.ev.on_rename) {

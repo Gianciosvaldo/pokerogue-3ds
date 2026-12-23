@@ -12,6 +12,10 @@ static inline const char* own_text(const char* key) {
   if (!strcmp(key, "settings:typeIcons")) return "Type Icons"; /* the Settings row lorenzo asked for 2026-12-18: upstream always shows the icons, so it has no text */
   if (!strcmp(key, "settings:fusionSprites")) return "Fusion Sprites"; /* lorenzo 2026-12-23: Infinite Fusion's own fusion art on or off */
   if (!strcmp(key, "partyUiHandler:design")) return "Design"; /* the party menu's option for a fusion with several Infinite Fusion pictures (2026-12-23) */
+  /* Classic (Fusion)'s own options there (2026-12-23) */
+  if (!strcmp(key, "partyUiHandler:fuse")) return "Fuse";
+  if (!strcmp(key, "partyUiHandler:unfuse")) return "Unfuse";
+  if (!strcmp(key, "partyUiHandler:reverse")) return "Reverse";
   if (!strcmp(key, "ability:specialOrder.name")) return "Special Order";
   if (!strcmp(key, "ability:specialOrder.description")) return "When the Pokémon enters a battle, its Sp. Atk stat is boosted by 1 stage.";
   return NULL;

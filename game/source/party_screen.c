@@ -45,8 +45,12 @@ static void fill_items(menu_mon* m, uint32_t id) {
   const gc_mon* holder = NULL;
   for (int i = 0; i < g_run->n_party && i < PR_MAX_PARTY; i++)
     if (g_run->party[i].b.id == id) holder = &g_run->party[i];
-  for (int i = 0; i < g_run->n_items && i < GC_MAX_ITEMS && m->nitems < MENU_MAX_ITEMS; i++) {
-    const gc_item* it = &g_run->items[i];
+  /* Classic (Fusion): a Pokemon of the PC has its items there with it */
+  const bool pc = !holder && g_run->fm.on;
+  const gc_item* list = pc ? g_run->fm.items : g_run->items;
+  const int n_list = pc ? g_run->fm.n_items : g_run->n_items;
+  for (int i = 0; i < n_list && i < GC_MAX_ITEMS && m->nitems < MENU_MAX_ITEMS; i++) {
+    const gc_item* it = &list[i];
     if (it->detached || it->pokemon_id != id || !it->key) continue;
     const gm_item_ui* u = gm_item_ui_find(it->key, it->arg);
     if (!u) u = gm_item_ui_find(it->key, -1);
@@ -447,9 +451,17 @@ static struct {
   void* arg;
 } Un;
 
+/* Classic (Fusion)'s options on Check Team */
+static struct {
+  void (*cb)(int, ps_op, void*);
+  void* arg;
+} Op;
+
 void ps_close(void) {
   Un.cb = NULL;
   Un.arg = NULL;
+  Op.cb = NULL;
+  Op.arg = NULL;
   if (!S.open) return;
   S.open = false;
   summary_close();
@@ -578,6 +590,20 @@ void ps_set_unsplice(void (*on_unsplice)(int party, void* arg), void* arg) {
   Un.arg = arg;
 }
 static void check_fill(const gc_run* run, int cursor, int* initial);
+
+void ps_set_fusion_ops(void (*on_op)(int party, ps_op op, void* arg), void* arg) {
+  Op.cb = on_op;
+  Op.arg = arg;
+}
+void ps_resume(void) { party_resume(); }
+static void on_fusion_op(void* ctx, int slot, int option) {
+  (void)ctx;
+  if (slot < 0 || slot >= S.n || !Op.cb) {
+    party_resume();
+    return;
+  }
+  Op.cb(storage_at(slot), option == PO_FUSE ? PS_OP_FUSE : option == PO_UNFUSE ? PS_OP_UNFUSE : PS_OP_REVERSE, Op.arg);
+}
 
 /* The run's party as the open screen lists it again (an unspliced member is one species now) */
 static void unsplice_refill(void) {
@@ -798,6 +824,7 @@ void ps_open_check(const void* gc_run_ptr, int cursor, void (*on_form)(int,int,v
   a.preserve_roster=true;a.allow_unsplice=Un.cb!=NULL;
   party_events ev={0};ev.on_select=check_select;ev.on_pause_evolution=check_pause;
   ev.on_summary=on_summary;ev.on_form_item=check_form;ev.on_rename=on_rename;ev.can_design=can_design;ev.on_design=on_design;ev.can_swap=check_can_swap;ev.on_switch=check_switch;
+  if(Op.cb)ev.on_fusion_op=on_fusion_op;
   g_reward_screen=a.in_reward_phase;party_open(&a,S.party,S.n,&ev);S.open=true;ui_push(&g_screen);
 }
 
@@ -841,6 +868,54 @@ static bool sum_touch(ui_screen* s, float x, float y) {
 }
 
 static ui_screen g_sum_screen = {"learn-summary", UI_OVERLAY, NULL, NULL, NULL, sum_input, sum_update, sum_draw, NULL, sum_touch};
+
+/* ---- one Pokemon's Summary on its own (Classic (Fusion)'s PC) ---- */
+static struct {
+  menu_mon mon;
+  uint32_t id;
+  void (*cb)(void*);
+  void* arg;
+} One;
+static void one_swap(void* ctx, int slot, int a, int b) {
+  (void)ctx, (void)slot;
+  if (!g_run_mut || a < 0 || b < 0 || a >= 4 || b >= 4) return;
+  for (int i = 0; i < g_run_mut->n_party; i++)
+    if (g_run_mut->party[i].b.id == One.id) gc_run_swap_moves(g_run_mut, i, a, b);
+  for (int i = 0; i < GC_BOX_SLOTS; i++) {
+    gc_stored* m = &g_run_mut->fm.box[i];
+    if (!m->species || m->id != One.id) continue;
+#define SWAP(f) do { const __typeof__(m->f[0]) t = m->f[a]; m->f[a] = m->f[b]; m->f[b] = t; } while (0)
+    SWAP(moves); SWAP(pp_used); SWAP(pp_up); SWAP(max_pp_override);
+#undef SWAP
+  }
+  const menu_move t = One.mon.moves[a];
+  One.mon.moves[a] = One.mon.moves[b];
+  One.mon.moves[b] = t;
+}
+static void one_closed(void* ctx) {
+  (void)ctx;
+  ui_pop();
+  if (One.cb) One.cb(One.arg);
+}
+void ps_open_summary(const void* gc_run_ptr, const void* gc_mon_ptr, void (*on_closed)(void*), void* arg) {
+  ps_set_run(gc_run_ptr);
+  gc_to_menu_mon((const gc_mon*)gc_mon_ptr, &One.mon);
+  summary_fill_starters(&One.mon, 1, g_run ? g_run->sys : NULL);
+  One.id = ((const gc_mon*)gc_mon_ptr)->b.id;
+  One.cb = on_closed;
+  One.arg = arg;
+  summary_args a;
+  memset(&a, 0, sizeof a);
+  a.mode = SUMMARY_DEFAULT;
+  a.page = SUMMARY_PROFILE;
+  a.party = &One.mon;
+  a.n = 1;
+  a.new_move_type = -1;
+  a.trainer_id = g_trainer_id;
+  static const summary_events ev = {one_closed, one_swap, NULL, NULL, sum_item_info, NULL};
+  summary_open(&a, &ev);
+  ui_push(&g_sum_screen);
+}
 
 /* the summary screen is on top exactly while it is open */
 static void lm_sync(void) {

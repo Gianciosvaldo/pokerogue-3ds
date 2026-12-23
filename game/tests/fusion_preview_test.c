@@ -26,6 +26,18 @@ bool gc_fusion_preview(gc_run* run, int primary, int donor, gc_fusion_preview_t*
   return g_ok;
 }
 
+/* the reversed Pokemon as game-core works it out: the halves the other way round */
+static int g_reversed = -1;
+bool gc_fusion_reverse_preview(gc_run* run, int member, gc_mon* out) {
+  g_reversed = member;
+  if (!g_ok) return false;
+  memset(out, 0, sizeof *out);
+  out->b.species = run->party[member].b.fusion_species, out->b.fusion_species = run->party[member].b.species;
+  out->b.base_ability = 77, out->b.passive = 88;
+  return true;
+}
+int pr_get_types(const pr_pokemon* p, int8_t* out, uint32_t flags) { (void)flags; out[0] = (int8_t)(p->species == 94 ? 7 : 9); out[1] = 3; return 2; }
+
 /* one buffer for every name: a caller that keeps two pointers at once shows the wrong text */
 static char g_buf[64];
 const char* i18n_species_name(int id) { snprintf(g_buf, sizeof g_buf, "S%d", id); return g_buf; }
@@ -112,10 +124,23 @@ int main(void) {
   CHECK(!strcmp(value("Type"), "T9") && !strcmp(value("Passive"), "Not unlocked"));
   g_top->input(g_top, BTN_CANCEL);
 
+  /* Classic (Fusion)'s Reverse: what the fused member is the other way round, worked out by game-core, and its own word for A */
+  run.party[1].b.nickname[0] = 0;
+  run.party[1].b.fusion_species = 94;
+  n_done = 0;
+  CHECK(fusion_preview_reverse(&run, 1, done, &n_done) && g_reversed == 1);
+  draw(1);
+  CHECK(!strcmp(value("Reversed"), "S94~S6") && !strcmp(value("Type"), "T7 / T3") && !strcmp(value("Ability"), "A77"));
+  bool said = false;
+  for (int i = 0; i < n_drawn; i++) said |= strstr(D[i].text, "Reverse") != NULL;
+  CHECK(said && run.party[1].b.species == 6);
+  CHECK(g_top->input(g_top, BTN_CANCEL) && n_done == 1 && g_go == 0);
+  CHECK(fusion_preview_reverse(&run, 1, done, &n_done) && g_top->input(g_top, BTN_ACTION) && n_done == 2 && g_go == 1);
+
   /* a refused pair opens nothing */
   g_ok = false;
   n_done = 0;
-  CHECK(!fusion_preview_open(&run, 1, 2, done, &n_done) && !g_top && !n_done);
+  CHECK(!fusion_preview_open(&run, 1, 2, done, &n_done) && !fusion_preview_reverse(&run, 1, done, &n_done) && !g_top && !n_done);
 
   printf("fusion_preview_test: %d checks, %d failed\n", checks, failed);
   return failed != 0;

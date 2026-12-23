@@ -77,6 +77,24 @@ bool gc_fusion_unfuse(gc_run *run, int party)
     return true;
 }
 
+void gc_fusion_field_at(gc_run *run, int field_at[2])
+{
+    for (int f = 0; f < 2; f++) {
+        field_at[f] = -1;
+        for (int i = 0; i < run->n_party; i++) if (run->bt.field[f] == &run->party[i].b) field_at[f] = i;
+    }
+}
+
+void gc_fusion_party_changed(gc_run *run, const int field_at[2], int gone)
+{
+    for (int f = 0; f < 2; f++) {
+        if (field_at[f] < 0) continue;
+        run->bt.field[f] = field_at[f] == gone ? NULL : &run->party[field_at[f] > gone ? field_at[f] - 1 : field_at[f]].b;
+    }
+    run->bt.n_party[0] = (uint8_t)run->n_party;
+    for (int k = 0; k < run->n_party; k++) run->bt.party[0][k] = &run->party[run->party_order[k]].b;
+}
+
 static void take_status(pr_pokemon *to, const pr_pokemon *from)
 {
     to->status = from->status;
@@ -146,6 +164,8 @@ int gc_fusion_scene_apply(gc_run *run, const gc_offer *o, int primary, int donor
     }
     const pr_reward_mon *r = &c->party[k1 > k2 ? k1 - 1 : k1];   /* the second member is gone from reward-core's party */
 
+    if (run->fm.on) gc_fm_keep_half(run, a, b);   /* Classic (Fusion): an unfuse gives it back */
+
     /* step 1 */
     pr_pokemon *p = &a->b;
     const pr_pokemon *q = &b->b;
@@ -204,17 +224,11 @@ int gc_fusion_scene_apply(gc_run *run, const gc_offer *o, int primary, int donor
     /* step 7: removePartyMemberModifiers, updateModifiers, then the splice. The battle's pointers into the storage move with it */
     gc_items_drop_held_of(run, donor_id);
     gc_me_update_modifiers(run);
-    int field_at[2] = {-1, -1};
-    for (int f = 0; f < 2; f++)
-        for (int i = 0; i < run->n_party; i++) if (run->bt.field[f] == &run->party[i].b) field_at[f] = i;
+    int field_at[2];
+    gc_fusion_field_at(run, field_at);
     gc_party_remove(run, donor);
     const int now = primary > donor ? primary - 1 : primary;
-    for (int f = 0; f < 2; f++) {
-        if (field_at[f] < 0) continue;
-        run->bt.field[f] = field_at[f] == donor ? NULL : &run->party[field_at[f] > donor ? field_at[f] - 1 : field_at[f]].b;
-    }
-    run->bt.n_party[0] = (uint8_t)run->n_party;
-    for (int k = 0; k < run->n_party; k++) run->bt.party[0][k] = &run->party[run->party_order[k]].b;
+    gc_fusion_party_changed(run, field_at, donor);
     gc_items_to_battle(run);
 
     gc_event *ev = gc_ev_new(run, GC_EV_HP);
