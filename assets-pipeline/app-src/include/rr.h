@@ -148,6 +148,9 @@ void rr_set_tone(int r, int g, int b);
 /* Scales everything drawn next (images, rects, 9-slices; not text) by s about the screen point (ax, ay), until changed
  * (reset to 1 at each rr_target): a Phaser container's scale, e.g. upstream's battle field zoom. s = 1 turns it off. */
 void rr_set_zoom(float s, float ax, float ay);
+/* The depth every rr draw goes at until changed (citro2d: larger is in front, equal depths paint in order). 0 by default and again at each rr_frame_begin, so a screen that
+ * sets it for a layer over its own citro2d drawing puts it back to 0 when done. */
+void rr_set_depth(float z);
 /* 9-slice window from a 24x24 upstream window image (ui/windows/window_N.png). */
 void rr_nineslice(const rr_frame* f, float x, float y, float w, float h, int border);
 

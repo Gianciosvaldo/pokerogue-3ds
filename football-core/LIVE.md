@@ -386,7 +386,7 @@ after the weather's tint (.44, over the whole window) it was missing everywhere.
 change after the message. The scoreboard's tag follows the same. **Lightning**: the frame the match says a player was struck (`zap_actor`) the screen starts a half-second flash
 (`FootballRenderer.flash`, once a play): a white wash over the field, a bolt down to the player, and PARALYZED (speed halved) or OVERCHARGED (Electric, Lightning Rod, Volt Absorb) in a box over
 him for the rest of the play. There is no sound for it (no thunder sound in the pack). The tests are the Field page, base and visuals blocks of
-`tests/live_screen_test.c` and the tag, notice, base and weather blocks of `tests/live_art_test.c`; `tests/field_screen_plant.sh` plants 124 faults, every one must fail them.
+`tests/live_screen_test.c` and the tag, notice, base and weather blocks of `tests/live_art_test.c`; `tests/field_screen_plant.sh` plants 131 faults, every one must fail them.
 
 ### The draft: weather marks and the ability picker (screen)
 
@@ -609,16 +609,16 @@ impact stars and rings are plain rectangles. An incomplete pass is kept small: t
 (`football_live_fx_ball_lift`, which the field art subtracts from the ball's height), a little dust, a small INCOMPLETE popup, the receiver
 sags and shakes his head and a defender who was there hops. The banner now sits at the top of the field so the players stay in view.
 
-**The HUD's look (lorenzo 2026-12-21, "why the yellow and blue for the score board", it did not match PokeRogue).** The scoreboard, the banner, the candy line, the summon notice and the
-small labels (receiver numbers, "A: FAIR CATCH", the lightning word) are the game's window in plain rectangles (`hud_window`, `hud_chip` in `football_live_art.c`): a dark outline with
-its corners cut, a 2 px light edge, a thin dark line and a grey fill, the colours the Pokedex's window shows (24, 178, 48, 65). The words are white (248) and only numbers are the game's
-pale gold (232,232,168): a line is drawn in pieces (`label_runs`), a number being digits with a sign in front and ':' or '.' inside, so "HOME 07   AWAY 03" has two gold pieces and a
-name that ends in a digit (Porygon2) stays white. Spaces at the ends of a piece are counted, not measured. The field's own gold (first-down line, route dots, the selection frame) is
-unchanged: it is turf marking, not a box. The match still uses the 3DS system font: the game's pixel font needs the shared drawing layer to take a depth, because the match draws with
-citro2d at depths and that layer draws at depth 0, behind the field. `tests/live_art_test.c` pins the colours, the window's rectangles and depths, each piece's start and colour;
-`tests/hud_style_plant.sh` plants 45 faults in them.
+**The HUD's look (lorenzo 2026-12-21, "why the yellow and blue for the score board", it did not match PokeRogue).** The scoreboard, the banner and the candy line are the game's own
+window (`ui_window`, so the Window Type setting picks the skin) with its own fonts: the emerald at 16 px, and the pixel font at 8 px when a line does not fit. The small labels (receiver
+numbers, "A: FAIR CATCH", the lightning word) use the same fonts in plain boxes (`hud_chip`), because a skin's 8 px border is too big for them. The words are white (248) and only numbers
+are the game's pale gold (232,232,168): a line is drawn in pieces (`label_runs`), a number being digits with a sign in front and ':' or '.' inside, so "HOME 07   AWAY 03" has two gold
+pieces and a name that ends in a digit (Porygon2) stays white. The match draws its field with citro2d at depths and the shared renderer drew everything at depth 0, so it now takes a
+depth (`rr_set_depth`, 0 by default and reset at every frame); the HUD sets it for each window or word and puts it back at once. The field's painted yard numbers and its gold lines are
+turf marking and are unchanged (system font). `tests/live_art_test.c` pins the windows, their depths, each piece's place and colour; `tests/hud_style_plant.sh` plants 47 faults in them.
+Not seen on a console: real glyph widths, and whether depth ordering of the glyphs looks right there.
 **The scoreboard says it (lorenzo 2026-12-22).** The summon message and the plain dead-ball lines ("PUNT  45 YDS   RETURN 12", "KICKOFF  58 YDS   RETURN 21", "FIELD GOAL  45 YDS" and the like)
-take the scoreboard's place for the moment they are up: one line centred in its window (`scoreboard_message`, words white, numbers gold, at most .6 scale and shrunk to fit 368 px; the
+take the scoreboard's place for the moment they are up: one line centred in its window (`scoreboard_message`, words white, numbers gold, the emerald font, or the pixel font when wider than 368 px; the
 score, the situation and the tag come back after). The four big moments, a touchdown, an interception, a sack and a fumble, keep the banner that pops in over the field with the confetti
 and the candy line (`big_moment`), and the score stays up under them. He did not say which results count; no "run for X yards" line exists in the code, the yardage lines are these banners,
 so this is my reading (a different list is one edit of `big_moment`). Not measured on a console: how a long line looks in the real font.

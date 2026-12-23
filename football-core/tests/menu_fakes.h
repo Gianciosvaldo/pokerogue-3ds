@@ -10,7 +10,7 @@
 #include "ui_widgets.h"
 #include "field_border.h"
 typedef struct { float x,y,w,h; } FakeRect;
-typedef struct { FakeRect box;char text[128];int px;float width;int style;rr_color color; } FakeText;
+typedef struct { FakeRect box;char text[128];int px;float width;int style;rr_color color;float z; } FakeText;
 #define FAKE_CAP 512
 static struct {
     rr_screen drawing;float screen_w,screen_h,origin_x,origin_y;
@@ -19,7 +19,11 @@ static struct {
     unsigned rect_count,cursor_count,border_count,image_count;float cursor_x,cursor_y;
     bool has_images;char border_key[96];
     FakeRect rects[FAKE_CAP];
+    float window_z[FAKE_CAP];
 } fake;
+/* The depth a screen asked rr to draw at (0 unless it draws a layer over its own citro2d work); windows and texts remember it. */
+static float fake_depth;
+void rr_set_depth(float z){fake_depth=z;}
 /* Every distinct text checked so far, so a test can say which menus it has seen. */
 static char fake_seen[4096][96];static unsigned fake_seen_count;
 __attribute__((unused)) static bool fake_saw(const char *prefix){for(unsigned i=0;i<fake_seen_count;++i)if(!strncmp(fake_seen[i],prefix,strlen(prefix)))return true;return false;}
@@ -42,7 +46,7 @@ static bool fake_inside(const FakeRect *r)
 void ui_window(float x,float y,float w,float h,win_variant v)
 {
     (void)v;assert(w>0 && h>0 && fake.window_count<FAKE_CAP);
-    FakeRect r={x,y,w,h};assert(fake_inside(&r));fake.windows[fake.window_count++]=r;
+    FakeRect r={x,y,w,h};assert(fake_inside(&r));fake.window_z[fake.window_count]=fake_depth;fake.windows[fake.window_count++]=r;
 }
 void ui_cursor(float x,float y){++fake.cursor_count;fake.cursor_x=x;fake.cursor_y=y;}
 void rr_rect(float x,float y,float w,float h,rr_color c)
@@ -68,7 +72,7 @@ float text_draw(text_style st,float x,float y,const char *s,const text_opts *o)
         if(o->max_lines && lines>o->max_lines)lines=o->max_lines;
         width=o->wrap_w;height=lines*(px/6.0f+3);origin=0;
     }
-    FakeText t={.box={x-width*origin,y,width,height},.px=px,.width=width,.style=(int)st,.color=o?o->color:0};snprintf(t.text,sizeof t.text,"%s",s);
+    FakeText t={.box={x-width*origin,y,width,height},.px=px,.width=width,.style=(int)st,.color=o?o->color:0,.z=fake_depth};snprintf(t.text,sizeof t.text,"%s",s);
     if(!fake_inside(&t.box))fprintf(stderr,"text off the screen: \"%s\" at %.0f,%.0f %.0fx%.0f px %d\n",s,t.box.x,t.box.y,t.box.w,t.box.h,px);
     assert(fake_inside(&t.box));fake.texts[fake.text_count++]=t;return width;
 }
