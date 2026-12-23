@@ -64,3 +64,15 @@ python3 game/tests/check_stack_size.py game/pokerogue.elf --usage-dir game/build
 
 Also retain normal game-core, full app/custom/save sanitizer tests and the 3DS
 build. Only the separate custom-only Task63 job remains excluded.
+
+## Update 2026-12-23: the frames are bigger now, and the check adds up chains
+
+The "largest individual frame 45,056 bytes" above is out of date. With arm-none-eabi-gcc 13.2 (same flags as the Makefile) one `pr_battle` is 287,728 bytes
+on the console, and four functions hold one on the stack: `pr_reward_apply_vitamin` 309,592, `clean_enemy_moveset` 291,464, `pr_reward_apply_mint`
+291,416 and `fusion_calculate_stats` 287,736 bytes. The deepest chain of direct calls from `main` is 322,252 bytes (`gc_run_load` ->
+`gc_phase_start` -> `pr_reward_apply` -> `pr_reward_apply_vitamin` -> ...), 61% of the 524,288-byte stack. A second such frame anywhere in a chain
+overflows at once, and `REWARD_CALL_PATHS` only names the pairs somebody thought of.
+
+The build now also writes `-fcallgraph-info=su` call graphs (`build/*.ci`), and `check_stack_size.py --usage-dir` fails when the deepest chain of
+direct calls from `main` is over 75% of the stack. Calls through function pointers and the C library's and libctru's own frames are not in those
+graphs, so the number is a floor; the quarter left over is for what the graphs cannot see. Measured on a host cross-compiler, not on a console.

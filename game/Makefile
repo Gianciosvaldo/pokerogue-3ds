@@ -48,7 +48,8 @@ CFLAGS	:=	-g -Wall -O2 -mword-relocations -ffp-contract=off \
 			-ffunction-sections \
 			$(ARCH)
 
-CFLAGS	+=	-fstack-usage $(INCLUDE) -I$(PORTLIBS)/include/freetype2 -D__3DS__ -std=gnu11 -Wno-unused-parameter
+# -fcallgraph-info=su: one .ci call graph per object, which tests/check_stack_size.py adds up into the deepest chain of direct calls
+CFLAGS	+=	-fstack-usage -fcallgraph-info=su $(INCLUDE) -I$(PORTLIBS)/include/freetype2 -D__3DS__ -std=gnu11 -Wno-unused-parameter
 
 CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions -std=gnu++11
 
