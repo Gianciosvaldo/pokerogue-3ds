@@ -635,9 +635,16 @@ bool gc_jobin_stage_start(gc_run *run, const gc_rphase *p)
             break;
         }
         case GC_JOBIN_GIVE_RELIC: {
-            gc_rphase g = gc_rp(RP_MODIFIER_REWARD, 0, 0, 0);
-            g.key = "RELIC_GOLD";
-            gc_rq_unshift(run, g);
+            /* his spec: the rental win gives Relic Gold. A free reward applied as the reward screen applies it (cost -1, as D'Arby's
+             * All-In does): it pays 10x the wave's money. It used to go through the reward phase, which only added an inert item */
+            gc_offer o;
+            memset(&o, 0, sizeof o);
+            o.key = "RELIC_GOLD";
+            o.arg = -1;
+            o.cost = -1;
+            const char *why = NULL;
+            gc_ev_msg(run, "battle:rewardGain", 1, gc_m_item("modifierName", o.key));
+            if (gc_reward_apply(run, &o, -1, -1, &why) != GC_APPLY_DONE) gc_stub(run, GC_STUB_REWARD_APPLY);
             break;
         }
         case GC_JOBIN_GIVE_BONUS: {
