@@ -39,6 +39,7 @@
 #include "fused_name.h"
 #include "fusion_ops.h"
 #include "fusion_preview.h"
+#include "fusion_scene.h"
 #include "pc_screen.h"
 #include "party_screen.h"
 #include "pr_enums.h"
@@ -1750,12 +1751,43 @@ static bool ask_fusion_design(int party) {
   return fdes_has_choice(&m) && fusion_design_open(&m, on_design_chosen, NULL);
 }
 
+/* A fusion on screen: the two as they are before the choice is made (scene_before), then, once game-core has done it, the scene (fusion_scene.h, when its
+ * optional pictures are there), the design when there are several, and the run goes on */
+static struct { menu_mon first, second; int id; } FS;
+static void scene_before(int keep, int donor) {
+  FS.id = 0;
+  if (keep < 0 || keep >= G.run.n_party || donor < 0 || donor >= G.run.n_party) return;
+  FS.first = look_of(&G.run.party[keep]);
+  FS.second = look_of(&G.run.party[donor]);
+  FS.id = shown_id(keep);
+}
+static void after_fusion_scene(void* arg) {
+  (void)arg;
+  if (!ask_fusion_design(shown_index(FS.id))) pump(NULL);
+}
+static void show_fusion(void) {
+  const int at = shown_index(FS.id);
+  if (at >= 0) {
+    const gc_mon* g = &G.run.party[at];
+    const menu_mon fused = look_of(g);
+    char name[96];
+    fused_mon_name(name, sizeof name, g->b.species, g->b.fusion_species);
+    if (fusion_scene_open(&FS.first, &FS.second, &fused, name, after_fusion_scene, NULL)) return;
+  }
+  after_fusion_scene(NULL);
+}
+
 /* Classic (Fusion): a choice made on Check Team or in the PC. The screen it came from is closed; game-core's next screen opens it again */
 static void do_fusion_choice(const gc_choice* c) {
   const int id = c->a >= 0 && (c->kind == GC_CH_FUSE || c->kind == GC_CH_SPLIT || c->kind == GC_CH_REVERSE) ? shown_id(c->a) : 0;
+  if (c->kind == GC_CH_FUSE) scene_before(c->a, c->b);
   if (!submit_party(c)) return;
   const int at = shown_index(id);
   G.check_cursor = at < 0 ? 0 : at;
+  if (c->kind == GC_CH_FUSE) {
+    show_fusion();
+    return;
+  }
   if (c->kind != GC_CH_SPLIT && ask_fusion_design(at)) return;
   pump(NULL);
 }
@@ -1800,13 +1832,14 @@ static void on_fusion_previewed(bool go, void* arg) {
     open_fusion_pick();
     return;
   }
-  const int lead = shown_id(G.shown), ally = shown_id(G.shown_ally), fused = shown_id(rc.b);
+  const int lead = shown_id(G.shown), ally = shown_id(G.shown_ally);
+  scene_before(rc.b, rc.c);
   if (!submit(&rc)) return; /* refused: told, and the reward screen comes back */
   G.shown = shown_index(lead);
   G.shown_ally = shown_index(ally);
   if (G.shown < 0) G.present[0] = false;
   if (G.shown_ally < 0) G.present[2] = false;
-  if (!ask_fusion_design(shown_index(fused))) pump(NULL);
+  show_fusion();
 }
 
 static void on_fusion_picked(int keep, int donor, void* arg) {

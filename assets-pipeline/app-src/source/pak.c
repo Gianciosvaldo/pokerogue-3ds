@@ -91,12 +91,14 @@ static void mount_app_romfs(void) {
 #endif
 
 int pak_mount_default(void) {
-  static const char* names[] = {"gfx", "snd", "bgm", "font", "data"};
+  /* ifui: the optional Infinite Fusion pictures (assets-pipeline/infinite-fusion/if_ui.py), which are no use without the others */
+  static const char* names[] = {"gfx", "snd", "bgm", "font", "data", "ifui"};
 #ifdef __3DS__
   mount_app_romfs();
 #endif
-  for (int i = 0; i < 5 && g_nmounts < MAX_MOUNTS; i++) {
+  for (int i = 0; i < 6 && g_nmounts < MAX_MOUNTS; i++) {
     char path[128];
+    if (i == 5 && !g_nmounts) break;
     snprintf(path, sizeof path, PAK_ROMFS_DIR "%s.pak", names[i]);
     rr_pak* p = pak_open(path);
     if (!p) {

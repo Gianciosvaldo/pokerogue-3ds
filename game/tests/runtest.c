@@ -1686,7 +1686,7 @@ static struct {
   int delta;              /* what the choice does to `heads` */
   int from;               /* the screen it was made on */
 } FO;
-static int n_ops[3], n_op_back, n_pcs, n_pc_fresh, n_pc_ops, n_pc_leaves, n_catch_room[3], n_op_checks;
+static int n_op_scenes, n_ops[3], n_op_back, n_pcs, n_pc_fresh, n_pc_ops, n_pc_leaves, n_catch_room[3], n_op_checks;
 static int fo_heads(const gc_run* r) {
   int n = r->n_party + gc_box_count(r);
   for (int i = 0; i < r->n_party; i++) n += r->party[i].b.fusion_species != 0;
@@ -1698,6 +1698,7 @@ static void fo_close(void) { check_done = NULL; FO.op = NULL; }
 static void fo_expect(const gc_choice* c) {
   FO.pending = true;
   FO.heads = fo_heads(rs_run());
+  n_op_scenes += c && c->kind == GC_CH_FUSE;
   FO.from = gc_run_screen(rs_run())->kind;
   FO.delta = 0;
   const gc_run* r = rs_run();
@@ -1813,6 +1814,18 @@ static bool drive_check_ops(void) {
   return true;
 }
 
+/* the scene after every fusion: two single Pokemon and what they became, and every other time the pack isn't there */
+static int n_fuse_scenes;
+static void (*g_scene_done)(void*);
+bool fusion_scene_open(const menu_mon* a, const menu_mon* b, const menu_mon* f, const char* name, void (*on_done)(void*), void* arg) {
+  (void)arg;
+  if (a->fusion || b->fusion || !f->fusion || f->species != a->species || f->fusion_species != b->species || !name[0])
+    BAD("the fusion scene shows %d + %d = %d/%d", a->species, b->species, f->species, f->fusion_species);
+  if (++n_fuse_scenes % 2) return false;
+  if (g_scene_done) BAD("a fusion scene opened over another");
+  g_scene_done = on_done;
+  return true;
+}
 /* no Infinite Fusion pack here: no design is ever asked for (fusion_design_test has the picker) */
 bool fdes_has_choice(const menu_mon* m) { (void)m; return false; }
 bool fusion_design_open(const menu_mon* m, void (*on_done)(bool, void*), void* arg) { (void)m, (void)on_done, (void)arg; BAD("the design picker was opened"); return false; }
@@ -2225,6 +2238,12 @@ static bool step(void) {
       if (drive_check_ops()) return true;
     } else if (FO.op) BAD("Check Team has fusion options outside Classic (Fusion)");
     void (*done)(void*)=check_done;check_done=NULL;done(check_arg);return true;
+  }
+  if (g_scene_done) {
+    void (*f)(void*) = g_scene_done;
+    g_scene_done = NULL;
+    f(NULL);
+    return true;
   }
   if (FO.pc) {
     drive_pc();
@@ -3036,6 +3055,7 @@ int main(int argc, char** argv) {
     /* the weak bot sees about one new biome in 50 runs, the strong one about three a run */
     if (custom_strong && runs >= 80 && (n_pc_fresh < 100 || n_pc_ops < 100)) BAD("the strong runs opened the PC %d times, %d choices", n_pc_fresh, n_pc_ops);
   } else if (n_ops[0] || n_pcs) BAD("Classic (Fusion) in another mode");
+  if (n_fuse_scenes != n_fusions + n_op_scenes) BAD("%d fusion scenes for %d fusions", n_fuse_scenes, n_fusions + n_op_scenes);
   printf("DNA Splicers: %d party screens, %d fusions (%d previews, %d answered B first), %d backed out; %d evolutions of a fused member's fusion half\n", n_fuse_opens, n_fusions, n_previews, n_preview_back, n_fuse_back, n_evo_fusion);
   if (scanner_fixture) {
     printf("IV scanner: %d accepted, %d declined, %d windows\n",n_scanner_yes,n_scanner_no,n_scanner_windows);
