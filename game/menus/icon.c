@@ -28,12 +28,12 @@ static const char* form_key_of(const pr_species* sp, int form) {
   return k ? k : "";
 }
 
-/* getIconId's species with female icons */
+/* getIconId's species with female icons (upstream 1.12.3.0: Hypno, Octillery and Steelix joined the list; the pinned art has their -f icons) */
 static bool female_icon(uint16_t id, const char* form_key) {
   switch (id) {
-    case 84: case 85: case 255: case 256: case 443: case 444: case 449: case 450: case 521: case 592: case 593:
-      return true; /* Doduo, Dodrio, Torchic, Combusken, Gible, Gabite, Hippopotas, Hippowdon, Unfezant, Frillish, Jellicent */
-    case 154: case 257: case 445: case 668: /* Meganium, Blaziken, Garchomp, Pyroar: not their megas */
+    case 84: case 85: case 97: case 224: case 255: case 256: case 443: case 444: case 449: case 450: case 521: case 592: case 593:
+      return true; /* Doduo, Dodrio, Hypno, Octillery, Torchic, Combusken, Gible, Gabite, Hippopotas, Hippowdon, Unfezant, Frillish, Jellicent */
+    case 154: case 208: case 257: case 445: case 668: /* Meganium, Steelix, Blaziken, Garchomp, Pyroar: not their megas */
       return strcmp(form_key, "mega") && strcmp(form_key, "mega-z");
     default:
       return false;

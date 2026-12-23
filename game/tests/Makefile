@@ -871,6 +871,16 @@ $(TI_OUT): type_icons_test.c $(TI_SRC) ../source/tween.c ../gen/gm_enum_names.c
 type_icons_test: build/type_icons_test
 .PHONY: type_icons_test
 
+# Which species show their female icon (menus/icon.c, getIconId). A plant runs it over a changed copy of the file:
+# make IC_SRC=<icon.c> IC_OUT=<exe> <exe> (tests/icon_female_plant.sh)
+IC_SRC ?= ../menus/icon.c
+IC_OUT ?= build/icon_female_test
+$(IC_OUT): icon_female_test.c $(IC_SRC)
+	@mkdir -p $(dir $@)
+	$(CC) $(MAP_CPPFLAGS) -I../gen $(CFLAGS) -DIC_FILE='"$(IC_SRC)"' icon_female_test.c $(BC)/gen/out/pr_data.c -lm -o $@
+icon_female_test: build/icon_female_test
+.PHONY: icon_female_test
+
 # the final boss' Eternamax change on the battle screen: the white tween and the field zoom that keeps the 1.5x sprite inside the screen
 build/final_boss_form_anim_test: final_boss_form_anim_test.c ../source/battle_view.c ../source/tween.c ../gen/gm_enum_names.c
 	@mkdir -p build
