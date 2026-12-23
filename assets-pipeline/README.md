@@ -69,3 +69,6 @@ Copy `sd-card/` to the SD card root; the packs go to `sd:/3ds/pokerogue/`. `--on
   - `main.c`: loads from the packs when they are present
   - `lr-run.c`: gained `wav=`, `until=` and `shotlast=`
 - `pokerogue-assettest.3dsx`: that build. It contains no Pokémon assets.
+
+## Infinite Fusion pack (optional)
+`infinite-fusion/if_pack.py` turns an installed Infinite Fusion's custom fusion sprites into `ifusion.pak` (format IFP1, documented in the script's header; read by `game/menus/ifpak.c`). It lives in its own folder on purpose: the SD builder hashes every `.py` in `assets-pipeline/`, so a script here would force a rebuild of all five packs. Needs numpy, Pillow and lz4. Test: `python3 assets-pipeline/tests/if_pack_test.py`.

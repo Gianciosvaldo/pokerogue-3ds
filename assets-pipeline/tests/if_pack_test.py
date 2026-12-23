@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""if_pack.py over a made-up Infinite Fusion folder (tiny drawn sprites, a species.dat the test writes itself): species matching by name,
+which pairs get a sprite, main art before alternatives, the pack's layout, and that each stored texture is the RRT of the cell.
+
+    python3 tests/if_pack_test.py
+"""
+import os
+import struct
+import sys
+import tempfile
+
+import lz4.block
+import numpy as np
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "infinite-fusion"))
+sys.path.insert(0, os.path.join(HERE, ".."))
+import if_marshal  # noqa: E402
+import if_pack  # noqa: E402
+
+
+def dump_species(rows):
+    """Marshal 4.8 bytes of {:ID => #<GameData::Species @id=:ID @id_number=n>}, xored like the game's file"""
+    syms = {}
+
+    def long(n):
+        if n == 0:
+            return b"\0"
+        if 0 < n < 123:
+            return bytes([n + 5])
+        raw = n.to_bytes(4, "little")[: 1 if n < 256 else 2]
+        return bytes([len(raw)]) + raw
+
+    def sym(s):
+        if s in syms:
+            return b";" + long(syms[s])
+        syms[s] = len(syms)
+        b = s.encode()
+        return b":" + long(len(b)) + b
+
+    out = b"\x04\x08{" + long(len(rows))
+    for num, ident in rows:
+        out += sym(ident)
+        out += b"o" + sym("GameData::Species") + long(2)
+        out += sym("@id") + sym(ident)
+        out += sym("@id_number") + b"i" + long(num)
+    return bytes(b ^ if_pack.KEY[i % 16] for i, b in enumerate(out))
+
+
+def sheet(path, sprites):
+    """sprites: {body: (x, y, w, h, rgb)} in a 4 x 3 grid of 96 px cells"""
+    img = np.zeros((3 * 96, 4 * 96, 4), np.uint8)
+    for body, (x, y, w, h, rgb) in sprites.items():
+        r, c = divmod(body, 4)
+        img[r * 96 + y : r * 96 + y + h, c * 96 + x : c * 96 + x + w] = (*rgb, 255)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    Image.fromarray(img).save(path)
+
+
+def read_pack(path):
+    d = open(path, "rb").read()
+    magic, ver, n, npairs, map_off, bits_off, dir_off, _ = struct.unpack_from("<4sIIIIIII", d)
+    assert magic == b"IFP1" and ver == 1
+    pr_of_if = struct.unpack_from(f"<{n}H", d, map_off)
+    pairs = {}
+    k = 0
+    for i in range(n * n):
+        if d[bits_off + (i >> 3)] >> (i & 7) & 1:
+            off, stored, size = struct.unpack_from("<III", d, dir_off + 12 * k)
+            blob = d[off : off + stored]
+            pairs[(i // n, i % n)] = lz4.block.decompress(blob, uncompressed_size=size) if stored != size else blob
+            k += 1
+    assert k == npairs
+    return n, pr_of_if, pairs
+
+
+def main():
+    with tempfile.TemporaryDirectory() as t:
+        if_dir, out = os.path.join(t, "if"), os.path.join(t, "ifusion.pak")
+        os.makedirs(os.path.join(if_dir, "Data"))
+        rows = [(1, "BULBASAUR"), (2, "MRMIME"), (3, "NIDORANfE"), (4, "ORICORIO_1"), (5, "ORICORIO_2"), (6, "ONLYINIF"), (7, "EEVEE"), (1000001, "TRIPLE_X")]
+        open(os.path.join(if_dir, "Data", "species.dat"), "wb").write(dump_species(rows))
+        enum = os.path.join(t, "species-id.ts")
+        lines = ["export enum SpeciesId {"] + [f"  {n} = {i}," for n, i in
+                 [("BULBASAUR", 1), ("MR_MIME", 122), ("NIDORAN_F", 29), ("ORICORIO", 741), ("EEVEE", 133), ("TRIPLE_X", 1100)]]
+        lines += [f"  FILLER_{i} = {1000 + i}," for i in range(600)] + ["}"]
+        open(enum, "w").write("\n".join(lines))
+
+        base = os.path.join(if_dir, if_pack.SHEETS)
+        sheet(os.path.join(base, "1", "1.png"), {1: (10, 20, 30, 40, (255, 0, 0)), 2: (0, 0, 96, 96, (0, 255, 0)), 5: (5, 5, 5, 5, (1, 2, 3))})
+        sheet(os.path.join(base, "1", "1a.png"), {1: (0, 0, 8, 8, (0, 0, 255)), 3: (40, 40, 10, 12, (9, 9, 9))})
+        sheet(os.path.join(base, "2", "2.png"), {1: (2, 2, 20, 20, (7, 7, 7)), 6: (1, 1, 2, 2, (4, 4, 4))})
+        sheet(os.path.join(base, "6", "6.png"), {1: (2, 2, 20, 20, (7, 7, 7))})  # a head only Infinite Fusion has
+
+        for jobs in (1, 2):
+            stats = if_pack.build(if_dir, enum, out, jobs=jobs, log=lambda *_: None)
+            n, pr_of_if, pairs = read_pack(out)
+            assert pr_of_if[:8] == (0, 1, 122, 29, 741, 0, 0, 133), pr_of_if[:8]  # the second Oricorio and the unknown one stay 0
+            assert sorted(pairs) == [(1, 1), (1, 2), (1, 3), (2, 1)], sorted(pairs)  # bodies 5 and 6 are not in PokeRogue, head 6 neither
+            assert stats["pairs"] == 4 and stats["species"] == 5
+            # the main art wins over the alternative: pair 1.1 is the red 30x40 rectangle, at (10, 20) of a 96x96 cell
+            rrt = pairs[(1, 1)]
+            assert rrt[:4] == b"RRT1"
+            _, kind, gpu, npages, nframes, npal, w, h, names = struct.unpack_from("<4sBBHHHHHI", rrt)
+            assert (nframes, w, h) == (1, 96, 96) and npal == 2, (nframes, w, h, npal)
+            off = 20 + 4 * npal + 4 * npages
+            fr = struct.unpack_from("<HHHHHhhHHH", rrt, off)
+            assert fr[3:9] == (30, 40, 10, 20, 96, 96), fr
+            assert rrt[off + 20 : off + 20 + names].startswith(b"0001.png\0")
+            # a pair only an alternative has still gets it
+            assert pairs[(1, 3)][:4] == b"RRT1"
+        print("if_pack_test: OK")
+        _ = if_marshal
+
+
+if __name__ == "__main__":
+    main()

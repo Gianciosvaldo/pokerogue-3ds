@@ -1,0 +1,114 @@
+/* menus/ifpak.c over a pack made by assets-pipeline/if_pack.py (fixtures/ifpak.txt, from game/tools/make_ifpak_fixture.py): the species
+ * translation, which pairs it has, the stored textures read back as the pixels they were cut from, and that a damaged pack is refused.
+ * The fixture has no Infinite Fusion art. Usage: ifpak_test fixtures/ifpak.txt */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "fusion_palette.h"
+#include "ifpak.h"
+
+/* a reference LZ4 block decoder, so that the stored (compressed) entries are checked without liblz4 */
+int LZ4_decompress_safe(const char* src, char* dst, int csize, int cap) {
+  const uint8_t* s = (const uint8_t*)src;
+  const uint8_t* end = s + csize;
+  uint8_t* d = (uint8_t*)dst;
+  uint8_t* dend = d + cap;
+  while (s < end) {
+    const unsigned token = *s++;
+    size_t lit = token >> 4;
+    if (lit == 15) { unsigned b; do { if (s >= end) return -1; b = *s++; lit += b; } while (b == 255); }
+    if (s + lit > end || d + lit > dend) return -1;
+    memcpy(d, s, lit); s += lit; d += lit;
+    if (s >= end) break;
+    if (s + 2 > end) return -1;
+    const size_t off = s[0] | (size_t)s[1] << 8; s += 2;
+    size_t len = token & 15;
+    if (len == 15) { unsigned b; do { if (s >= end) return -1; b = *s++; len += b; } while (b == 255); }
+    len += 4;
+    if (!off || off > (size_t)(d - (uint8_t*)dst) || d + len > dend) return -1;
+    for (size_t i = 0; i < len; i++, d++) *d = d[-(ptrdiff_t)off];
+  }
+  return (int)(d - (uint8_t*)dst);
+}
+
+static int unhex(int c) { return c >= 'a' ? c - 'a' + 10 : c - '0'; }
+static uint8_t* from_hex(const char* h, size_t* n) {
+  *n = strlen(h) / 2;
+  uint8_t* o = malloc(*n + 1);
+  for (size_t i = 0; i < *n; i++) o[i] = (uint8_t)(unhex(h[i * 2]) * 16 + unhex(h[i * 2 + 1]));
+  return o;
+}
+
+static int bad;
+#define CHECK(c, ...) do { if (!(c)) { bad++; fprintf(stderr, "FAIL line %d: ", __LINE__); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } while (0)
+
+int main(int argc, char** argv) {
+  if (argc < 2) { fputs("usage: ifpak_test <fixture>\n", stderr); return 2; }
+  FILE* f = fopen(argv[1], "r");
+  if (!f) { perror(argv[1]); return 2; }
+  static char line[400000];
+  uint8_t* pak = NULL;
+  size_t plen = 0;
+  struct { int h, b, w, hh; uint8_t* px; } ex[8];
+  int nex = 0;
+  while (fgets(line, sizeof line, f)) {
+    line[strcspn(line, "\n")] = 0;
+    if (line[0] == 'P' && line[1] == ' ') pak = from_hex(line + 2, &plen);
+    else if (line[0] == 'E') {
+      int h, b, w, hh, at;
+      if (sscanf(line, "E %d %d %d %d %n", &h, &b, &w, &hh, &at) < 4) return 2;
+      size_t n;
+      ex[nex].h = h; ex[nex].b = b; ex[nex].w = w; ex[nex].hh = hh;
+      ex[nex++].px = from_hex(line + at, &n);
+    }
+  }
+  if (!pak || !nex) { fputs("malformed fixture\n", stderr); return 2; }
+  const char* path = "ifpak_test.tmp.pak";
+  FILE* o = fopen(path, "wb");
+  fwrite(pak, 1, plen, o);
+  fclose(o);
+
+  CHECK(!ifpak_has(1, 1) && ifpak_count() == 0, "nothing is open yet");
+  CHECK(ifpak_open(path), "the pack opens");
+  CHECK(ifpak_count() == 3, "3 fusions, got %d", ifpak_count());
+  /* Infinite Fusion's dex numbers 1, 2, 3 are PokeRogue's Bulbasaur (1), Mr. Mime (122) and Nidoran F (29) */
+  CHECK(ifpak_has(1, 1) && ifpak_has(1, 122) && ifpak_has(122, 1), "the three pairs");
+  CHECK(!ifpak_has(122, 122) && !ifpak_has(29, 1) && !ifpak_has(1, 29) && !ifpak_has(2, 1) && !ifpak_has(1, 2) && !ifpak_has(0, 1),
+        "pairs that are not in it, and species it does not know");
+  for (int i = 0; i < nex; i++) {
+    size_t len;
+    void* rrt = ifpak_read((uint16_t)ex[i].h, (uint16_t)ex[i].b, &len);
+    CHECK(rrt != NULL, "pair %d/%d reads", ex[i].h, ex[i].b);
+    if (!rrt) continue;
+    int w = 0, h = 0;
+    CHECK(fp_rrt_first_frame(rrt, len, NULL, 0, &w, &h) && w == ex[i].w && h == ex[i].hh, "pair %d/%d is %dx%d, got %dx%d", ex[i].h,
+          ex[i].b, ex[i].w, ex[i].hh, w, h);
+    uint8_t* got = malloc((size_t)w * h * 4 + 4);
+    CHECK(fp_rrt_first_frame(rrt, len, got, (size_t)w * h * 4, &w, &h) && !memcmp(got, ex[i].px, (size_t)ex[i].w * ex[i].hh * 4),
+          "pair %d/%d pixels", ex[i].h, ex[i].b);
+    free(got);
+    free(rrt);
+  }
+  CHECK(ifpak_read(122, 122, NULL) == NULL, "no sprite, no buffer");
+  ifpak_close();
+  CHECK(!ifpak_has(1, 1), "closed");
+
+  /* a damaged pack is refused: bad magic, then a bit count that does not match */
+  pak[0] = 'X';
+  o = fopen(path, "wb"); fwrite(pak, 1, plen, o); fclose(o);
+  CHECK(!ifpak_open(path), "bad magic refused");
+  pak[0] = 'I';
+  uint32_t npairs;
+  memcpy(&npairs, pak + 12, 4);
+  npairs++;
+  memcpy(pak + 12, &npairs, 4);
+  o = fopen(path, "wb"); fwrite(pak, 1, plen, o); fclose(o);
+  CHECK(!ifpak_open(path), "a wrong pair count is refused");
+  CHECK(!ifpak_open("no-such-file.pak"), "a missing file is not a pack");
+  remove(path);
+  for (int i = 0; i < nex; i++) free(ex[i].px);
+  free(pak);
+  printf(bad ? "ifpak_test: %d FAILED\n" : "ifpak_test: OK\n", bad);
+  return bad ? 1 : 0;
+}

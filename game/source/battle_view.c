@@ -724,6 +724,7 @@ static void draw_sprite(side* sd, bool player) {
   o.origin_x = 0.5f;
   o.origin_y = 1.0f;
   o.scale_x = o.scale_y = sd->scale;
+  if (sd->sprite.mirror) o.scale_x = -o.scale_x;   /* an Infinite Fusion picture has no back view: the front, flipped */
   /* the pointed target flashes: upstream's tween sets the alpha outright (a Pokemon behind its doll too) */
   const float alpha = tg_pointed(sd) ? tg_flash(B.tg.t) : sd->mon_alpha;
   if (sd->black) o.tint = RR_RGBA(0, 0, 0, 255);
