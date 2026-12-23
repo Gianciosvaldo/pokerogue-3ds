@@ -1,6 +1,6 @@
 /* Ported move attribute classes (src/data/moves/move.ts). Each apply loop walks the
  * move's attrs in upstream order; a class without a case here is reported unported. */
-#include "pr/battle.h"
+#include "pr/engine.h"
 #include <math.h>
 
 #define ATTR(m, i) (&pr_attrs[pr_moves[m].attr0 + (i)])
@@ -244,7 +244,14 @@ void pr_apply_variable_power(pr_battle *bt, const pr_pokemon *user, const pr_pok
             else if (roll <= 100) {
                 u->hit_count = 1;
                 u->hits_left = 1;
-                pr_note_deferred(bt, a->cls); /* PokemonHealPhase: target heals a quarter of its max HP */
+                /* unshiftNew("PokemonHealPhase", target, toDmgValue(maxHp / 4), {message}); the damage-only
+                 * test has no engine and records it as deferred */
+                if (bt->engine) {
+                    double quarter = floor(pr_get_stat(target, STAT_HP, true) / 4.0);
+                    pr_unshift_heal_msg(bt, bt->engine, pr_battler_index(bt, target), quarter < 1 ? 1 : quarter,
+                                        PR_HEAL_MESSAGE, pr_msg1("moveTriggers:regainedHealth",
+                                        pr_arg_pokemon(bt, "pokemonName", target)));
+                } else pr_note_deferred(bt, a->cls);
             }
             break;
         }

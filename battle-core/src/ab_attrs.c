@@ -376,13 +376,6 @@ typedef struct {
     uint16_t trace_ability;     /* Trace's targetAbilityId: the target's ability, or its passive when Trace is the passive and the target has one */
 } ab_ctx;
 /* findModifiers(PokemonHeldItemModifier held by p): the item stealers stop at a non-empty list */
-static bool has_held_items(const pr_battle *bt, const pr_pokemon *p)
-{
-    int side = p->is_player ? 0 : 1;
-    for (int i = 0; i < bt->n_mods[side]; i++)
-        if (pr_mod_is(&bt->mods[side][i], PR_MOD_HELD_ITEM) && bt->mods[side][i].pokemon_id == (int64_t)p->id) return true;
-    return false;
-}
 static bool trigger_message(pr_battle *bt, const pr_attr *a, const pr_ab_params *pp, const ab_ctx *c, pr_msg *out);
 static bool shows_ability(const pr_attr *a);
 static void before_apply(pr_battle *bt, const pr_attr *a, const pr_ab_params *pp, ab_ctx *c)
@@ -426,6 +419,48 @@ static pr_msg post_summon_message(const pr_battle *bt, const pr_attr *a, uint16_
     }
     if (stat >= 0) return pr_msg2(key, pr_arg_pokemon(bt, "pokemonNameWithAffix", p), pr_arg_stat("statName", stat));
     return pr_msg_p(bt, key, p);
+}
+
+/* PostAttackStealHeldItemAbAttr and PostDefendStealHeldItemAbAttr once their own conditions hold: canApply
+ * rolls for one transferable stock of the opponent and asks canTransferHeldItemModifier (which may name
+ * Sticky Hold); apply moves one of that stock and says so. */
+static int steal_held_item(pr_battle *bt, const pr_attr *a, const pr_ab_params *pp, ab_ctx *c,
+                           const char *key, const char *other_arg)
+{
+    pr_pokemon *thief = (pr_pokemon *)pp->pokemon;
+    const pr_pokemon *victim = pp->opponent;
+    int side = victim->is_player ? 0 : 1, indices[PR_MAX_MODIFIERS], count = 0;
+    for (int k = 0; k < bt->n_mods[side]; k++) {
+        const pr_modifier *m = &bt->mods[side][k];
+        if (pr_mod_is(m, PR_MOD_HELD_ITEM) && m->pokemon_id == (int64_t)victim->id && m->is_transferable)
+            indices[count++] = k;
+    }
+    if (!count) return 0;
+    if (!c->e) return -1;
+    int selected = indices[pr_battle_rand_seed_int(bt, count, 0)];
+    if (!pr_can_transfer_held_item(bt, &bt->mods[side][selected], thief, 1)) return 0;
+    before_apply(bt, a, pp, c);
+    const char *item = pr_held_item_name_key(&bt->mods[side][selected]);
+    if (pr_try_transfer_held_item(bt, c->e, side, selected, thief, 1, false, true))
+        pr_queue_msg(bt, c->e, pr_msg3(key, pr_arg_pokemon(bt, "pokemonNameWithAffix", thief),
+                                       pr_arg_pokemon_plain_name(bt, other_arg, victim),
+                                       pr_arg_key("stolenItemType", item)));
+    return 1;
+}
+
+/* HitHealAttr.getHealAmount(user, target), of the move's first HitHealAttr */
+static int hit_heal_amount(pr_battle *bt, const pr_pokemon *user, const pr_pokemon *target, int move)
+{
+    const pr_move *m = &pr_moves[move];
+    for (unsigned i = 0; i < m->nattr; i++) {
+        const pr_attr *a = &pr_attrs[m->attr0 + i];
+        if (!pr_attr_is(a->cls, PR_AC_HitHealAttr)) continue;
+        const pr_attr_HitHealAttr *x = P(HitHealAttr, a);
+        if (!(x->nulls & (1u << 3))) return (int)pr_get_effective_stat(bt, target, x->healStat, NULL, -1, false, false);
+        double amount = floor(user->single_hit_damage_dealt * x->healRatio);
+        return amount < 1 ? 1 : (int)amount;                                        /* toDmgValue */
+    }
+    return 0;
 }
 
 /* canApply, then apply, for one attr: 1 applied, 0 canApply was false, -1 no C port. */
@@ -692,7 +727,13 @@ static int apply_one(pr_battle *bt, const pr_attr *a, pr_ab_params *pp, ab_ctx *
         GATE(!(a->cls == PR_AC_MoveImmunityStatStageChangeAbAttr && pp->simulated) && !*pp->flag
              && call_bool(bt, cond, a->cls, p, o, move));
         *pp->flag = true;
-        if (a->cls == PR_AC_MoveImmunityStatStageChangeAbAttr) pr_note_deferred(bt, a->cls);
+        if (a->cls == PR_AC_MoveImmunityStatStageChangeAbAttr) {          /* Wind Rider */
+            if (c->e) {
+                const pr_attr_MoveImmunityStatStageChangeAbAttr *x = P(MoveImmunityStatStageChangeAbAttr, a);
+                const int32_t st = x->stat;
+                pr_unshift_stat_stage_change(bt, c->e, pr_battler_index(bt, p), &st, 1, x->stages, (pr_pokemon *)p);
+            } else pr_note_deferred(bt, a->cls);                 /* the damage-only test has no engine */
+        }
         return 1;
     }
     case PR_AC_ChangeMovePriorityAbAttr: {
@@ -1667,13 +1708,22 @@ static int apply_one(pr_battle *bt, const pr_attr *a, pr_ab_params *pp, ab_ctx *
         bool cancelled = false;
         pr_ab_params bp = {.pokemon = o, .move = -1, .flag = &cancelled, .simulated = pp->simulated};
         pr_apply_ab_attrs(bt, PR_AC_BlockNonDirectDamageAbAttr, &bp);
-        return !cancelled && pr_move_has_attr((uint16_t)move, PR_AC_HitHealAttr) ? -1 : 0;
+        if (cancelled || !pr_move_has_attr((uint16_t)move, PR_AC_HitHealAttr)) return 0;
+        if (!c->e) return -1;
+        before_apply(bt, a, pp, c);
+        if (!pp->simulated) {
+            /* what the drain would have healed is taken from the attacker (the move's own heal is skipped) */
+            int amount = hit_heal_amount(bt, o, p, move);
+            ((pr_pokemon *)p)->damage_taken += amount;
+            pr_unshift_heal_msg(bt, c->e, pr_battler_index(bt, o), -amount, PR_HEAL_SKIP_ANIM, pr_msg0(NULL));
+        }
+        return 1;
     }
     case PR_AC_PostDefendStealHeldItemAbAttr:                           /* Pickpocket */
         if (pp->simulated || pp->hit_result >= HIT_RESULT_NO_EFFECT
             || !call_bool(bt, P(PostDefendStealHeldItemAbAttr, a)->condition, a->cls, p, o, move))
             return 0;
-        return has_held_items(bt, o) ? -1 : 0;                  /* the roll for the item, the transfer */
+        return steal_held_item(bt, a, pp, c, "abilityTriggers:postDefendStealHeldItem", "attackerName");
     case PR_AC_PostAttackApplyStatusEffectAbAttr:
     case PR_AC_PostAttackContactApplyStatusEffectAbAttr: {              /* Poison Touch, Toxic Chain */
         const pr_attr_PostAttackApplyStatusEffectAbAttr *x = P(PostAttackApplyStatusEffectAbAttr, a);
@@ -1698,14 +1748,18 @@ static int apply_one(pr_battle *bt, const pr_attr *a, pr_ab_params *pp, ab_ctx *
             || p == o || (x->contactRequired && !pr_move_does_flag_effect_apply(bt, move, MOVE_FLAGS_MAKES_CONTACT, o, p)))
             return 0;
         int roll = pr_battle_rand_seed_int(bt, 100, 0);
-        if (!(roll < pr_closure_call(bt, x->chance, a->cls, 0, o, p, move)) || p->status) return 0;
-        return -1;                                              /* addTag(FLINCHED) */
+        GATE(roll < pr_closure_call(bt, x->chance, a->cls, 0, o, p, move) && !p->status);
+        if (!pp->simulated) {
+            int tag = x->effects.n == 1 ? x->effects.v[0] : x->effects.v[pr_battle_rand_seed_int(bt, x->effects.n, 0)];
+            pr_add_tag(bt, c->e, (pr_pokemon *)o, tag, 0, 0, -1);        /* opponent.addTag(FLINCHED) */
+        }
+        return 1;
     }
     case PR_AC_PostAttackStealHeldItemAbAttr:                           /* Magician */
         if (!call_bool(bt, P(PostAttackStealHeldItemAbAttr, a)->attackCondition, a->cls, p, o, move) || pp->simulated
             || pp->hit_result >= HIT_RESULT_NO_EFFECT)
             return 0;
-        return has_held_items(bt, o) ? -1 : 0;
+        return steal_held_item(bt, a, pp, c, "abilityTriggers:postAttackStealHeldItem", "defenderName");
     /* ---- battler tag immunities (addTag): BaseBattlerTagImmunityAbAttr's canApply */
     case PR_AC_BattlerTagImmunityAbAttr: {                              /* Oblivious, Own Tempo, Inner Focus... */
         const pr_attr_BattlerTagImmunityAbAttr *x = P(BattlerTagImmunityAbAttr, a);

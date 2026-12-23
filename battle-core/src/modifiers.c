@@ -434,23 +434,32 @@ void pr_apply_enemy_attack_status_modifiers(pr_battle *bt, pr_engine *e, pr_poke
     }
     if (n == 0) return;
 
-    /* applyShuffledModifiers: Fisher-Yates shuffle using randSeedInt(len) */
-    for (int i = n - 1; i > 0; i--) {
-        int r = pr_battle_rand_seed_int(bt, i + 1, 0);
-        pr_modifier *tmp = eligible[i];
-        eligible[i] = eligible[r];
-        eligible[r] = tmp;
+    /* applyShuffledModifiers: executeWithSeedOffset(..., turn << 4, waveSeed) picks randSeedInt(left) of those
+     * left, on its own RNG: neither the battle RNG nor the global one moves */
+    if (n > 1) {
+        if (!bt->wave_seed.len) pr_note_unported(bt, PR_FEAT_WAVE);
+        else {
+            pr_rng r;
+            pr_seedstr s;
+            pr_seed_shift(&s, &bt->wave_seed, bt->turn << 4);
+            pr_rng_sow(&r, &s);
+            for (int i = 0; i < n - 1; i++) {
+                int k = i + pr_rng_seed_int(&r, n - i, 0);
+                pr_modifier *picked = eligible[k];
+                memmove(&eligible[i + 1], &eligible[i], (size_t)(k - i) * sizeof *eligible);   /* the others keep their order */
+                eligible[i] = picked;
+            }
+        }
     }
 
+    /* every token rolls, whether or not an earlier one already gave a status; apply(target) is
+     * trySetStatus(effect) with no source Pokemon (no Corrosion, Safeguard or Synchronize) */
     for (int i = 0; i < n; i++) {
         pr_modifier *m = eligible[i];
         int status = m->berry_type; /* effect stored in berry_type */
         double chance = 0.025 * (status == STATUS_EFFECT_BURN || status == STATUS_EFFECT_POISON ? 2.0 : 1.0);
-        if (pr_rng_seed_float(&bt->rng) <= chance * pr_mod_get_stack_count(m)) {
-            if (pr_try_set_status(bt, e, target, status, user, -1, false, true)) {
-                return;
-            }
-        }
+        if (pr_rng_seed_float(&bt->rng) <= chance * pr_mod_get_stack_count(m))
+            pr_try_set_status(bt, e, target, status, NULL, -1, false, true);
     }
 }
 

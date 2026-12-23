@@ -55,6 +55,11 @@
  * turn drain into damage, heal from a status or from a move's type (Rock Head, Magic Guard, Liquid
  * Ooze, Poison Heal, Volt Absorb, Water Absorb...), a third of the Pokemon are poisoned, and half
  * the Pokemon that know a recharge move start the turn recharging, as the command phases leave it;
+ * TURN_STEAL=1 aims at the abilities that steal, flinch, turn a drain around or ride the wind (Pickpocket,
+ * Magician, Stench, Liquid Ooze, Wind Rider, and Sticky Hold, Magic Guard, Shield Dust and Inner Focus
+ * which they check): three abilities in four come from them, most moves are contact attacks, drain moves,
+ * wind moves, Tailwind or Present, and it sets up held items as TURN_ITEMS does, one to three of them on
+ * three Pokemon in four;
  * TURN_WEATHER=1 aims at weather and terrain over a turn: seven cases in eight have a weather (the
  * primal ones included; a third last forever, the others have 1 to 5 turns left) and half have a
  * terrain, most moves are Water or Fire moves, two-turn moves (Dig, Dive...), moves that read the
@@ -236,7 +241,8 @@ it("turntest producer", async () => {
   const START = process.env.TURN_START === "1";
   const SUMMON = process.env.TURN_SUMMON === "1" || START;
   const CATCH = process.env.TURN_CATCH === "1";
-  const ITEMS = process.env.TURN_ITEMS === "1";
+  const STEAL = process.env.TURN_STEAL === "1";
+  const ITEMS = process.env.TURN_ITEMS === "1" || STEAL;
   const RUN = process.env.TURN_RUN === "1";
   const FUSION = process.env.TURN_FUSION === "1";
   const FORMS = process.env.TURN_FORMS === "1";
@@ -418,6 +424,14 @@ it("turntest producer", async () => {
     AbilityId.TRUANT, AbilityId.SLOW_START, AbilityId.STURDY, AbilityId.FLASH_FIRE, AbilityId.GORILLA_TACTICS,
     AbilityId.SUPREME_OVERLORD, AbilityId.MOTOR_DRIVE, AbilityId.SAP_SIPPER, AbilityId.LIGHTNING_ROD, AbilityId.STORM_DRAIN,
   ];
+  // TURN_STEAL pools
+  const stealAbilityIds = [
+    AbilityId.PICKPOCKET, AbilityId.MAGICIAN, AbilityId.STENCH, AbilityId.LIQUID_OOZE, AbilityId.WIND_RIDER,
+    AbilityId.STICKY_HOLD, AbilityId.MAGIC_GUARD, AbilityId.SHIELD_DUST, AbilityId.INNER_FOCUS,
+  ];
+  const stealDrainMoves = usable.filter((m: any) => m.attrs.some((a: any) => a.constructor.name === "HitHealAttr"));
+  const stealWindMoves = attacks.filter((m: any) => (m.flags & MoveFlags.WIND_MOVE) !== 0);
+  const stealOtherMoves = usable.filter((m: any) => [MoveId.TAILWIND, MoveId.PRESENT, MoveId.STRENGTH_SAP].includes(m.id));
   // TURN_HEAL pools
   const healMoves = usable.filter((m: any) =>
     m.attrs.some((a: any) => ["RecoilAttr", "HitHealAttr", "RechargeAttr"].includes(a.constructor.name)),
@@ -948,6 +962,8 @@ it("turntest producer", async () => {
     p.customPokemonData.passive = SUMMON || CATCH ? AbilityId.NONE : AbilityId.BALL_FETCH;
     p.summonData.ability = FORMS
       ? p.getAbility(true).id
+      : STEAL && rnd(4) !== 0
+      ? stealAbilityIds[rnd(stealAbilityIds.length)]
       : STAT && rnd(2) === 0
       ? statAbilityIds[rnd(statAbilityIds.length)]
       : STATUS_POOL && rnd(3) !== 0 ? statusAbilityIds[rnd(statusAbilityIds.length)]
@@ -986,7 +1002,11 @@ it("turntest producer", async () => {
     const n = 1 + rnd(4);
     p.moveset = [];
     for (let k = 0; k < n; k++) {
-      const m = STAT && rnd(10) < 7
+      const m = STEAL && rnd(10) < 8
+        ? (rnd(5) === 0 ? stealOtherMoves[rnd(stealOtherMoves.length)]
+          : rnd(3) === 0 ? stealDrainMoves[rnd(stealDrainMoves.length)]
+          : rnd(3) === 0 ? stealWindMoves[rnd(stealWindMoves.length)] : contactAttacks[rnd(contactAttacks.length)])
+        : STAT && rnd(10) < 7
         ? (rnd(5) === 0 ? statCondMoves[rnd(statCondMoves.length)] : statMoves[rnd(statMoves.length)])
         : STATUS && rnd(10) < 7
         ? (rnd(6) === 0 ? thawMoves[rnd(thawMoves.length)] : statusSetMoves[rnd(statusSetMoves.length)])
@@ -1097,6 +1117,19 @@ it("turntest producer", async () => {
 
   const out: string[] = [];
   const thrown: Record<string, number> = {};
+  // MoveEffectPhase catches an exception and ends early, leaving a half-applied turn that is no oracle. TURN_STEAL's
+  // several items reach one upstream has: StealHeldItemChanceAttr takes no tier from an item outside its pool
+  // (Math.max(undefined, 0) is NaN) and hands tryTransferHeldItemModifier an undefined item
+  let swallowed: string | null = null;
+  if (STEAL) {
+    const warn = console.warn.bind(console);
+    console.warn = (...a: any[]) => {
+      if (/Cannot read properties/.test(String(a[0]))) {
+        swallowed = String(a[0]);
+      }
+      warn(...a);
+    };
+  }
   for (let i = 0; i < N; i++) {
     picks = [0, 1, 2].map(j => (Math.imul(3 * i + j + 1, 2654435761) >>> 0) % 60);
     pickAt = 0;
@@ -1126,7 +1159,8 @@ it("turntest producer", async () => {
     setup(D);
     if (ITEMS) {
       for (const p of [A, D]) {
-        if (rnd(2) === 0) {
+        const rolls = STEAL ? (rnd(4) !== 0 ? 1 + rnd(3) : 0) : rnd(2) === 0 ? 1 : 0;
+        for (let held = 0; held < rolls; held++) {
           const itemFuncList = [
             modifierTypes.LEFTOVERS,
             modifierTypes.SHELL_BELL,
@@ -1160,8 +1194,13 @@ it("turntest producer", async () => {
           const type = itemFunc();
           const mod = (type.withIdFromFunc ? type.withIdFromFunc(itemFunc) : type).newModifier(p);
           mod.stackCount = 1 + rnd(mod.getMaxStackCount());
+          // a second item of a full stack must not queue addModifier's "stack is full" message
           if (p.isPlayer()) {
-            scene.addModifier(mod, true, false, false, true);
+            if (STEAL) {
+              mod.add(scene.modifiers, false);
+            } else {
+              scene.addModifier(mod, true, false, false, true);
+            }
           } else {
             mod.add(scene.enemyModifiers, false);
           }
@@ -2165,8 +2204,12 @@ it("turntest producer", async () => {
         before.push(`START set=${settings.general.battleStyle === BattleStyle.SET ? 1 : 0} yes=${checkYes ? 1 : 0}`);
       }
       epicks = [];
+      swallowed = null;
       run = await runTurn();
       texts = shown;
+      if (swallowed) {
+        throw new Error(`upstream caught it: ${swallowed}`);
+      }
     } catch (e: any) {
       const key = String(e?.message ?? e).slice(0, 80);
       if (!thrown[key] && process.env.TURN_STACKS) {
