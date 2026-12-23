@@ -3,6 +3,7 @@
 #include "football_stadium.h"
 #include "football_goal.h"
 #include "football_menu.h"
+#include "ui_widgets.h"
 #include "football_live_systems.h"
 #include <math.h>
 #include <stdio.h>
@@ -13,16 +14,15 @@ static void label_at(FootballRenderer *r,const char *s,float x,float y,float z,f
 {
     C2D_Text t;C2D_TextParse(&t,r->text,s);C2D_TextOptimize(&t);C2D_DrawText(&t,C2D_WithColor,x,y,z,scale,scale,color);
 }
-static void label(FootballRenderer *r,const char *s,float x,float y,float scale,u32 color){label_at(r,s,x,y,.9f,scale,color);}
-/* The match's boxes and words in the look of the game's windows (lorenzo 2026-12-21: the navy and gold did not match PokeRogue): a dark outline, a light edge, a thin dark line and
- * a grey fill, the colours of the window skin as the Pokedex shows it; the words are white and only the numbers are the game's pale gold. The match draws with citro2d at depths
- * and the game's own window widget draws at depth 0, which would sit behind the field, so these are plain rectangles. */
+/* The match's HUD is the game's own: its windows (the skin picked in Settings) and its fonts, the emerald at 16 px for the scoreboard, the banner, the candy line and the labels and the
+ * pixel font at 8 px for what does not fit that. The field under it is drawn with citro2d at depths, so each window and word is drawn in front with rr_set_depth, which goes back to 0 at
+ * once (everything else drawn with rr is at 0). The words are white and only the numbers are the game's pale gold. The small label boxes are plain rectangles: a window skin's 8 px
+ * border is too big for them. */
 #define HUD_OUTLINE C2D_Color32(24,24,24,255)
 #define HUD_EDGE C2D_Color32(178,178,178,255)
-#define HUD_LINE C2D_Color32(48,48,48,255)
 #define HUD_FILL C2D_Color32(65,65,65,255)
-#define HUD_WHITE C2D_Color32(248,248,248,255)
-#define HUD_GOLD C2D_Color32(232,232,168,255)
+#define HUD_WHITE RR_RGBA(248,248,248,255)
+#define HUD_GOLD FM_GOLD
 #define SCOREBOARD_TEXT_W 368.0f /* the scoreboard's window is 400 wide with a 4 px border and 12 px of room each side */
 #define FIELD_NUMBER_Z .045f
 #define BASE_HELPED C2D_Color32(86,226,110,240)
@@ -33,72 +33,46 @@ static void rect(float x,float y,float w,float h,float z,u32 color)
     float right=fminf(400,x+w),bottom=fminf(240,y+h);x=fmaxf(x,0);y=fmaxf(y,44);
     if(right>x && bottom>y)C2D_DrawRectSolid(x,y,z,right-x,bottom-y,color);
 }
-/* A window of the game's look at depths z .. z+.003 (a box inside the field is cut to it like everything else; the scoreboard, which sits above it, is not). The corners are
- * cut by a pixel, as the game's own windows are. */
-static void hud_rect(bool clip,float x,float y,float w,float h,float z,u32 color)
-{
-    if(clip)rect(x,y,w,h,z,color);else C2D_DrawRectSolid(x,y,z,w,h,color);
-}
-static void hud_window(bool clip,float x,float y,float w,float h,float z)
-{
-    hud_rect(clip,x+1,y,w-2,h,z,HUD_OUTLINE);hud_rect(clip,x,y+1,w,h-2,z,HUD_OUTLINE);
-    hud_rect(clip,x+1,y+1,w-2,h-2,z+.001f,HUD_EDGE);
-    hud_rect(clip,x+3,y+3,w-6,h-6,z+.002f,HUD_LINE);
-    hud_rect(clip,x+4,y+4,w-8,h-8,z+.003f,HUD_FILL);
-}
-/* The same for a small label: three rectangles, a 1 px edge. */
+/* One of the game's windows at depth z. */
+static void hud_window(float x,float y,float w,float h,float z){rr_set_depth(z);ui_window(x,y,w,h,WIN_NORMAL);rr_set_depth(0);}
+/* A small label's box, three rectangles with a 1 px edge, at depths z .. z+.002. */
 static void hud_chip(float x,float y,float w,float h,float z)
 {
     rect(x,y,w,h,z,HUD_OUTLINE);rect(x+1,y+1,w-2,h-2,z+.001f,HUD_EDGE);rect(x+2,y+2,w-4,h-4,z+.002f,HUD_FILL);
 }
+/* Words in one of the two fonts: small is the pixel font. */
+static float hud_width(const char *s,bool small){return text_line_width(small?TS_INSTRUCTIONS_TEXT:TS_WINDOW,small?48:96,s,-1);}
+static void hud_text(const char *s,float x,float y,float z,bool small,rr_color color)
+{
+    text_opts o=text_defaults();o.font_px=small?48:96;o.color=color;
+    o.shadow=color==HUD_GOLD?RR_RGBA(0xa0,0xa0,0x60,255):RR_RGBA(0x6b,0x5a,0x73,255);
+    rr_set_depth(z);text_draw(small?TS_INSTRUCTIONS_TEXT:TS_WINDOW,x,y,s,&o);rr_set_depth(0);
+}
 /* A line of words with its numbers in gold: it is drawn in pieces, each in its own colour, one after the other. A number is digits (with a sign in front, and a ':' or '.' inside:
- * 2:00, +0.35); "1/13" is the number 1, a slash and the number 13. Spaces at the ends of a piece are not drawn but counted, so the gaps do not depend on how a font measures them. */
+ * 2:00, +0.35); "1/13" is the number 1, a slash and the number 13. */
 static bool number_at(const char *p){return (*p>='0' && *p<='9') || ((*p=='+' || *p=='-') && p[1]>='0' && p[1]<='9');}
 static bool number_char(char c){return (c>='0' && c<='9') || c==':' || c=='.';}
-static float space_width(FootballRenderer *r)
-{
-    static float width;
-    if(width<=0){
-        C2D_Text tight,gap;float wt=0,wg=0,h;
-        C2D_TextParse(&tight,r->text,"aa");C2D_TextGetDimensions(&tight,1,1,&wt,&h);
-        C2D_TextParse(&gap,r->text,"a a");C2D_TextGetDimensions(&gap,1,1,&wg,&h);
-        width=wg-wt;if(width<=0)width=9; /* a fraction of the 30 px letter, if the font could not say */
-    }
-    return width;
-}
-/* One piece at x: returns how far the line has moved on (nothing is drawn when `draw` is false: it is only measured). */
-static float run_at(FootballRenderer *r,const char *s,size_t n,float x,float y,float scale,u32 color,bool draw)
-{
-    const float space=space_width(r)*scale;
-    size_t a=0,b=n;while(a<b && s[a]==' ')++a;while(b>a && s[b-1]==' ')--b;
-    float w=0,h=0;
-    if(b>a){
-        char piece[56];const size_t len=b-a<sizeof piece-1?b-a:sizeof piece-1;memcpy(piece,s+a,len);piece[len]=0;
-        C2D_Text t;C2D_TextParse(&t,r->text,piece);C2D_TextOptimize(&t);C2D_TextGetDimensions(&t,scale,scale,&w,&h);
-        if(draw)C2D_DrawText(&t,C2D_WithColor,x+(float)a*space,y,.9f,scale,scale,color);
-    }
-    return (float)a*space+w+(float)(n-b)*space;
-}
-static float label_runs_at(FootballRenderer *r,const char *s,float x,float y,float scale,bool draw)
+static float label_runs(const char *s,float x,float y,float z,bool small)
 {
     const float from=x;
     while(*s){
         const char *e=s;const bool number=number_at(s);
         if(number){++e;while(number_char(*e))++e;}else while(*e && !number_at(e))++e;
-        x+=run_at(r,s,(size_t)(e-s),x,y,scale,number?HUD_GOLD:HUD_WHITE,draw);
+        char piece[96];snprintf(piece,sizeof piece,"%.*s",(int)(e-s),s);
+        const float advance=hud_width(piece,small);
+        size_t lead=0,end=strlen(piece);while(piece[lead]==' ')++lead;while(end>lead && piece[end-1]==' ')--end; /* the spaces are stepped over, not drawn */
+        piece[end]=0;
+        if(piece[lead])hud_text(piece+lead,x+(float)lead*hud_width(" ",small),y,z,small,number?HUD_GOLD:HUD_WHITE);
+        x+=advance;
         s=e;
     }
     return x-from;
 }
-static void label_runs(FootballRenderer *r,const char *s,float x,float y,float scale){label_runs_at(r,s,x,y,scale,true);}
-/* One line in the middle of the scoreboard's window, as large as fits (.6 at most): its width is measured first, so it is centred whatever the font makes of it. */
-static void scoreboard_message(FootballRenderer *r,const char *s)
+/* One line in the middle of the scoreboard's window, in the emerald font, or in the pixel font when the emerald does not fit. */
+static void scoreboard_message(const char *s)
 {
-    float scale=.6f;
-    const float width=label_runs_at(r,s,0,0,scale,false);
-    if(width>SCOREBOARD_TEXT_W)scale*=SCOREBOARD_TEXT_W/width;
-    const float shown=label_runs_at(r,s,0,0,scale,false);
-    label_runs(r,s,200-shown/2,(44-30*scale)/2,scale);
+    const bool small=hud_width(s,false)>SCOREBOARD_TEXT_W;
+    label_runs(s,200-hud_width(s,small)/2,small?18:14,.9f,small);
 }
 static void world(const FootballCamera *c,float x,float y,float w,float h,float z,u32 color)
 {
@@ -283,9 +257,9 @@ static void field_effects(FootballRenderer *r,const FootballLive *m,const Footba
         const FootballLiveActor *a=&m->actors[i];if(!a->zap)continue;
         const float x=football_camera_x(cam,a->x),y=football_camera_y(cam,a->y)-36;
         const char *word=a->zap==2?"OVERCHARGED":"PARALYZED";
-        const float width=(float)strlen(word)*5.7f;
+        const float width=hud_width(word,true);
         hud_chip(x-width/2-4,y-1,width+8,11,.7f);
-        label_at(r,word,x-width/2,y-2,.72f,.35f,a->zap==2?C2D_Color32(90,230,255,255):C2D_Color32(250,215,60,255));
+        hud_text(word,x-width/2,y,.723f,true,a->zap==2?RR_RGBA(90,230,255,255):RR_RGBA(250,215,60,255));
     }
 }
 void football_live_art_top(FootballRenderer *r,const FootballCareer *c,const FootballCamera *camera,unsigned ms)
@@ -342,7 +316,7 @@ void football_live_art_top(FootballRenderer *r,const FootballCareer *c,const Foo
     football_live_fx_draw(r,c,cam);
     /* Receivers keep their numbered targets even when outside the closer view. */
     if(m->rules.offense==FB_HOME && !m->caught && !m->special && m->phase!=FB_LIVE_DEAD && m->phase!=FB_LIVE_END){static const unsigned targets[5]={2,3,4,5,1};
-        for(unsigned i=0;i<5;++i){const FootballLiveActor *a=&m->actors[targets[i]];float x=bound(football_camera_x(cam,a->x),12,382),y=bound(football_camera_y(cam,a->y)-34,50,217);char n[3];snprintf(n,sizeof n,"%u",i+1);hud_chip(x-7,y,18,19,.7f);label(r,n,x-3,y,.5f,HUD_GOLD);}
+        for(unsigned i=0;i<5;++i){const FootballLiveActor *a=&m->actors[targets[i]];float x=bound(football_camera_x(cam,a->x),12,382),y=bound(football_camera_y(cam,a->y)-34,50,217);char n[3];snprintf(n,sizeof n,"%u",i+1);hud_chip(x-7,y,18,19,.7f);hud_text(n,x+2-hud_width(n,false)/2,y+1,.703f,false,HUD_GOLD);}
     }
     float bx=football_camera_x(cam,m->ball_x),by=football_camera_y(cam,m->ball_y)-m->ball_z*FB_BALL_LIFT_PX-football_live_fx_ball_lift(m);
     rect(bx-4,by-4,9,5,.6f,C2D_Color32(154,85,36,255));rect(bx-1,by-3,3,2,.61f,white);
@@ -350,15 +324,16 @@ void football_live_art_top(FootballRenderer *r,const FootballCareer *c,const Foo
         /* Where the kick comes down, for the returner and for the coverage. */
         world(cam,m->to_x-1.4f,m->to_y-.6f,2.8f,1.2f,.07f,C2D_Color32(255,210,63,200));
         world(cam,m->to_x-.6f,m->to_y-1.4f,1.2f,2.8f,.07f,C2D_Color32(255,210,63,200));
-        if(m->kick_side==FB_AWAY && m->special==FB_SPECIAL_PUNT){hud_chip(132,214,104,19,.7f);label(r,"A: FAIR CATCH",138,217,.45f,HUD_WHITE);}
+        if(m->kick_side==FB_AWAY && m->special==FB_SPECIAL_PUNT){hud_chip(132,214,104,19,.7f);hud_text("A: FAIR CATCH",184-hud_width("A: FAIR CATCH",false)/2,215,.703f,false,HUD_WHITE);}
     }
     field_effects(r,m,cam,ms);
     char line[40];
     const bool has_banner=banner(m,line,sizeof line);
     if(has_banner && big_moment(m)){
-        float pop=football_live_fx_banner_scale(m),width=(float)strlen(line)*13*pop,top=70-18*pop; /* high up, so the players it is about stay in view */
-        hud_window(true,200-width/2-14,top,width+28,36*pop,.85f);
-        label_runs(r,line,200-width/2,top+5*pop,.8f*pop);
+        /* The window pops with the hit; the words keep their size (the fonts are bitmaps). High up, so the players it is about stay in view. */
+        const float pop=football_live_fx_banner_scale(m),width=hud_width(line,false),boxw=(width+28)*pop,boxh=32*pop,top=fmaxf(44,70-16*pop);
+        hud_window(200-boxw/2,top,boxw,boxh,.85f);
+        label_runs(line,200-width/2,top+boxh/2-8,.853f,false);
         /* Whoever made the play earns species candy for it. */
         unsigned candy=0,member=22;
         for(unsigned i=0;i<m->credit_count && i<4;++i)if(m->credits[i].side==FB_HOME){candy+=football_credit_candy(m->credits[i].kind);member=m->credits[i].member;}
@@ -367,25 +342,28 @@ void football_live_art_top(FootballRenderer *r,const FootballCareer *c,const Foo
             const unsigned milli=football_live_art_candy_milli(c,member,candy);
             char name[24],amount[32];snprintf(name,sizeof name,"%.14s",football_live_art_species(c->roster.mon[member].b.species));
             snprintf(amount,sizeof amount,"+%u.%02u CANDY",milli/1000,milli%1000/10);
-            float gw=(float)(strlen(name)+2+strlen(amount))*7.5f,gy=top+36*pop+4,gx=200-gw/2;
-            hud_window(true,gx-10,gy,gw+20,24,.85f);
-            gx+=run_at(r,name,strlen(name),gx,gy+5,.45f,HUD_WHITE,true); /* the name is a name, even if it ends in a digit: only the amount is in gold */
-            gx+=run_at(r,"  ",2,gx,gy+5,.45f,HUD_WHITE,true);
-            label_runs(r,amount,gx,gy+5,.45f);
+            /* The name is a name, even if it ends in a digit: only the amount is in gold. */
+            const float name_w=hud_width(name,false),gap=hud_width("  ",false),gw=name_w+gap+hud_width(amount,false),gy=top+boxh+4,gx=200-gw/2;
+            hud_window(gx-10,gy,gw+20,24,.85f);
+            hud_text(name,gx,gy+4,.853f,false,HUD_WHITE);
+            label_runs(amount,gx+name_w+gap,gy+4,.853f,false);
         }
     }
-    hud_window(false,0,0,400,44,.8f);
+    hud_window(0,0,400,44,.8f);
     const char *message=r->message && r->message[0]?r->message:has_banner && !big_moment(m)?line:NULL; /* a summon, or a plain result, stands in for the score */
-    if(message){scoreboard_message(r,message);return;}
+    if(message){scoreboard_message(message);return;}
     char score[72],situation[72];unsigned seconds=m->rules.seconds_left;
     if(m->phase==FB_LIVE_PLAY && m->rules.quarter<5)seconds=seconds>(unsigned)m->elapsed?seconds-(unsigned)m->elapsed:0;
     snprintf(score,sizeof score,"HOME %02u   AWAY %02u     Q%u  %u:%02u",m->rules.score[0],m->rules.score[1],m->rules.quarter,seconds/60,seconds%60);
     if(m->special)snprintf(situation,sizeof situation,"ROUND %u/%u   %s",c->round,(unsigned)FB_CAREER_ROUNDS,football_live_art_special_name(m->special));
     else if(m->conversion)snprintf(situation,sizeof situation,"ROUND %u/%u   %s",c->round,(unsigned)FB_CAREER_ROUNDS,m->conversion==1?"TRY AFTER TOUCHDOWN":"TWO-POINT TRY");
     else snprintf(situation,sizeof situation,"ROUND %u/%u   %s  DOWN %u / %u YD",c->round,(unsigned)FB_CAREER_ROUNDS,dir>0?">>>":"<<<",m->rules.down,football_rules_distance(&m->rules));
-    label_runs(r,score,12,4,.53f);label_runs(r,situation,12,24,.40f);
+    label_runs(score,12,6,.9f,false);
     char tag[32];field_tag(r->weather,r->terrain,tag,sizeof tag); /* the weather and terrain in force, at the right of the situation line */
-    if(tag[0])label(r,tag,392-(float)strlen(tag)*6.5f,24,.40f,HUD_WHITE);
+    const float tag_w=tag[0]?hud_width(tag,false):0;
+    const bool small=hud_width(situation,false)>380-(tag[0]?tag_w+8:0); /* the situation steps down when it would run into the tag or the edge */
+    label_runs(situation,12,small?27:23,.9f,small);
+    if(tag[0])hud_text(tag,392-tag_w,23,.9f,false,HUD_WHITE);
 }
 /* The cards of the playcall are classic windows with the emerald font: the window is the card, a yellow frame marks the one chosen, and
  * the diagram is drawn over it in plain rectangles. */

@@ -44,6 +44,7 @@ static C3D_RenderTarget* g_targets[2];
 static int g_origin[2][2] = {{40, 30}, {0, 60}};
 static rr_screen g_cur = RR_TOP;
 static float g_zoom = 1, g_zoom_x, g_zoom_y; /* rr_set_zoom */
+static float g_z; /* rr_set_depth: the depth everything here draws at, 0 unless a screen says otherwise */
 static rr_tex* g_live;
 static C2D_TextBuf g_sysbuf;
 static float g_cpu_ms, g_gpu_ms;
@@ -566,7 +567,10 @@ void rr_set_origin(rr_screen s, int px, int py) {
 void rr_frame_begin(void) {
   C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
   C2D_TextBufClear(g_sysbuf);
+  g_z = 0;
 }
+
+void rr_set_depth(float z) { g_z = z; }
 
 void rr_target(rr_screen s, rr_color clear) {
   g_cur = s;
@@ -708,7 +712,7 @@ static void draw_sub_k(rr_tex* t, int sx, int sy, int sw, int sh, float px, floa
     cx *= g_zoom, cy *= g_zoom, scale_x *= g_zoom, scale_y *= g_zoom;
   }
   C2D_DrawParams p = {{px + g_origin[g_cur][0], py + g_origin[g_cur][1], sw * scale_x, sh * scale_y},
-                      {cx, cy}, 0.0f, angle};
+                      {cx, cy}, g_z, angle};
   if (upright && fabsf(scale_x) == 1.0f && fabsf(scale_y) == 1.0f) {
     /* keep pixel art on the pixel grid */
     p.pos.x = floorf(p.pos.x + 0.5f);
@@ -773,13 +777,13 @@ void rr_rect(float x, float y, float w, float h, rr_color c) {
     x = g_zoom_x + (x - g_zoom_x) * g_zoom, y = g_zoom_y + (y - g_zoom_y) * g_zoom;
     w *= g_zoom, h *= g_zoom;
   }
-  C2D_DrawRectSolid(x + g_origin[g_cur][0], y + g_origin[g_cur][1], 0.0f, w, h, to_c2d(c));
+  C2D_DrawRectSolid(x + g_origin[g_cur][0], y + g_origin[g_cur][1], g_z, w, h, to_c2d(c));
 }
 
 void rr_circle(float x, float y, float r, rr_color c) {
   if (g_zoom != 1) x = g_zoom_x + (x - g_zoom_x) * g_zoom, y = g_zoom_y + (y - g_zoom_y) * g_zoom, r *= g_zoom;
   if (r <= 0) return;
-  C2D_DrawCircleSolid(x + g_origin[g_cur][0], y + g_origin[g_cur][1], 0.0f, r, to_c2d(c));
+  C2D_DrawCircleSolid(x + g_origin[g_cur][0], y + g_origin[g_cur][1], g_z, r, to_c2d(c));
 }
 
 void rr_nineslice(const rr_frame* f, float x, float y, float w, float h, int b) {
@@ -1070,7 +1074,7 @@ void rr_text_sys(float x, float y, float size, const char* s, rr_color c) {
   C2D_Text t;
   C2D_TextParse(&t, g_sysbuf, s);
   C2D_TextOptimize(&t);
-  C2D_DrawText(&t, C2D_WithColor, x + g_origin[g_cur][0], y + g_origin[g_cur][1], 0.0f, size, size,
+  C2D_DrawText(&t, C2D_WithColor, x + g_origin[g_cur][0], y + g_origin[g_cur][1], g_z, size, size,
                to_c2d(c));
 }
 
