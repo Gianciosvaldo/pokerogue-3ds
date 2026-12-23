@@ -27,7 +27,7 @@ cp "$HERE/builder.py" "$HERE/bundle.py" "$HERE/pins.json" "$HERE/windows/setup.p
 for f in build_sd.py gfx.py audio.py font.py rpak.py; do cp "$REPO/assets-pipeline/$f" "$D/files/pipeline/"; done
 cp "$REPO/assets-pipeline/tools/dspadpcm.c" "$D/files/pipeline/tools/"
 mkdir -p "$D/files/pipeline/infinite-fusion"
-cp "$REPO"/assets-pipeline/infinite-fusion/* "$D/files/pipeline/infinite-fusion/"
+for f in if_pack.py if_marshal.py species-ids.txt; do cp "$REPO/assets-pipeline/infinite-fusion/$f" "$D/files/pipeline/infinite-fusion/"; done
 x86_64-w64-mingw32-gcc -O2 -static -s -Wl,--no-insert-timestamp -o "$D/files/pipeline/tools/dspadpcm.exe" \
   "$REPO/assets-pipeline/tools/dspadpcm.c" -lm
 for app in "$@"; do cp "$app" "$D/files/apps/"; done
