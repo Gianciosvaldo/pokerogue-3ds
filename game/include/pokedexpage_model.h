@@ -2,8 +2,7 @@
  * pokedexpage_model: upstream's Pokedex species page (src/ui/handlers/pokedex-page-ui-handler.ts), the main view, as data: what show() and the buttons UP / DOWN
  * / cycle shiny / cycle form / cycle gender leave on the page. No drawing and no i18n: the screen looks the names up.
  *
- * What is not here (later lanes): the nine menu entries' contents (base stats, abilities, level / egg / TM moves, biomes, natures, ribbons, evolutions), the
- * stat toggle, candy purchases, LEFT / RIGHT to the previous or next species, B. Ribbons: the port's page treats a species as having none.
+ * What is not here: the stat toggle, candy purchases, LEFT / RIGHT to the previous or next species, B.
  *
  * Upstream's starter preferences are what the Pokedex list passes (the starter select's stored ones); they can be partly set, so every field is a tri-state.
  */

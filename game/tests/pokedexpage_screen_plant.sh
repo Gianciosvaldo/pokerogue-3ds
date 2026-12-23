@@ -78,7 +78,6 @@ plant form-button-gender         's/case BTN_CYCLE_FORM: press(PDP_CYCLE_FORM); 
 plant gender-button-dead         's/case BTN_CYCLE_GENDER: press(PDP_CYCLE_GENDER); return true;/case BTN_CYCLE_GENDER: return true;/'
 plant sound-always               's/if (pdp_input(\&S.P, b)) ui_play_select();/pdp_input(\&S.P, b), ui_play_select();/'
 plant a-silent                   's/^  if (S.panel == PANEL_NONE) ui_play_error();$/  if (S.panel == PANEL_NONE) (void)0;/'
-plant a-line-on-dim-too          's/} else if (!S.P.v.menu_dark\[at\]) {/} else {/'
 plant a-line-stays-on-move       '/case BTN_DOWN:/{n;s/S.note = NOTE_NONE;/;/}'
 # the panels
 plant stats-panel-never          's/if (pdp_base_stats(\&S.P, S.stats, \&S.total)) S.panel = PANEL_STATS;/(void)pdp_base_stats(\&S.P, S.stats, \&S.total);/'
@@ -89,7 +88,7 @@ plant stats-up-does-not-move     '/S.panel = PANEL_NONE; \/\* Up \/ Down close/{
 plant stats-b-sounds             's/return true; \/\* upstream makes no sound here \*\//ui_play_select(); return true;/'
 plant list-up-goes-down          's/pdp_list_move(\&S.list, b == BTN_DOWN);/pdp_list_move(\&S.list, true);/'
 plant list-a-always-closes       's/} else if (e->kind == PDE_CANCEL || S.list.scrolls) \/\*.*\*\//} else if (1)/'
-plant list-b-dead                's/case BTN_CANCEL: close_panel(); return true;/case BTN_CANCEL: return true;/'
+plant list-b-dead                '/^static bool panel_input/,/^}/s/case BTN_CANCEL: close_panel(); return true;/case BTN_CANCEL: return true;/'
 plant close-silent               '/^static void close_panel/,/^}/s/ui_play_select();/;/'
 plant stat-name-shifted          's/snprintf(t, sizeof t, "%s: %d", raw_or(STAT_KEYS\[i\], ""), S.stats\[i\]);/snprintf(t, sizeof t, "%s: %d", raw_or(STAT_KEYS[(i + 1) % 6], ""), S.stats[i]);/'
 plant bar-width                  's/rr_rect(BAR_X, y + 7, (float)S.stats\[i\] \* BAR_PX, 5,/rr_rect(BAR_X, y + 7, (float)S.stats[i], 5,/'
@@ -109,7 +108,7 @@ plant card-hints-in-panel        's/const bool card = S.panel == PANEL_NONE; \/\
 # the move lists
 plant level-list-is-egg-list     's/: at == OPT_LEVEL_MOVES ? pdp_level_moves(\&S.P, S.entries)/: at == OPT_LEVEL_MOVES ? pdp_egg_moves(\&S.P, S.entries)/'
 plant egg-entry-not-opened       's/ || at == OPT_EGG_MOVES || / || /'
-plant no-egg-line-wrong          's/S.note = NOTE_NO_EGG_MOVES;/S.note = NOTE_NOT_YET;/'
+plant no-egg-line-wrong          's/S.note = NOTE_NO_EGG_MOVES;/S.note = NOTE_NONE;/'
 plant no-egg-sound               's/ui_play_select(); \/\* upstream means to answer with its line \*\//ui_play_error();/'
 plant level-number-left          '/^static void draw_list/,/^}/s/r.origin_x = 1.0f;/r.origin_x = 0.0f;/'
 plant level-number-always        's/if (e->level > 0) {$/if (e->level > -2) {/'
@@ -133,7 +132,7 @@ plant box-effect-of-another      's/gm_enum_camel(GM_E_MOVE_ID, m->id, name, siz
 # the TM list
 plant tm-entry-not-opened        's/ || at == OPT_TM_MOVES) {/) {/'
 plant tm-list-is-egg-list        's/: pdp_tm_moves(\&S.P, i18n_move_name, S.entries);/: pdp_egg_moves(\&S.P, S.entries);/'
-plant no-tm-line-wrong           's/S.note = NOTE_NO_TMS;/S.note = NOTE_NOT_YET;/'
+plant no-tm-line-wrong           's/S.note = NOTE_NO_TMS;/S.note = NOTE_NONE;/'
 plant tm-icon-missing            's/img_draw_opts("images\/items", frame, x, (float)LIST_ROW_Y(row) + 2, \&o);/;/'
 plant tm-icon-of-category        's/gm_enum_lower(GM_E_POKEMON_TYPE, pr_moves\[e->id\].type, /gm_enum_lower(GM_E_POKEMON_TYPE, pr_moves[e->id].category, /'
 plant tm-name-over-icon          's/x += 20;$/;/'
@@ -175,5 +174,22 @@ plant form-text-of-an-evolution   's/if (e->kind == PDE_FORM) pdt_form_text/if (
 plant scrolling-cursor-always     's/if (!S.list.scrolls || S.entries\[S.list.scroll + S.list.cursor\].kind == PDE_CANCEL) ui_cursor/ui_cursor/'
 plant scrolling-a-refused         's/} else if (e->kind == PDE_CANCEL || S.list.scrolls) \/\*.*\*\//} else if (e->kind == PDE_CANCEL)/'
 plant wide-taps-narrow            's/if (x < (wide ? WIDE_X : MENU_X) || x >= (wide ? WIDE_X + WIDE_W : MENU_X + MENU_W) ||/if (x < MENU_X || x >= MENU_X + MENU_W ||/'
+# the ribbon tray
+plant tray-not-opened            's/} else if (at == OPT_RIBBONS) {/} else if (0) {/'
+plant no-ribbons-unsaid          's/S.note = NOTE_NO_RIBBONS; \/\*.*\*\//;/'
+plant tray-directions-mixed      's/case BTN_LEFT: dir = PDP_TRAY_LEFT; break;/case BTN_LEFT: dir = PDP_TRAY_RIGHT; break;/'
+plant tray-b-dead                  '/^static bool tray_input/,/^}/s/case BTN_CANCEL: close_panel(); return true;/case BTN_CANCEL: return true;/'
+plant tray-a-closes              '/^static bool tray_input/,/^}/s/case BTN_ACTION: return true;/case BTN_ACTION: close_panel(); return true;/'
+plant tray-moves-sound           '/^static bool tray_input/,/^}/s/^  tray_follow();/  tray_follow(), ui_play_select();/'
+plant tray-rows-stay             's/else if (row >= S.ribbon_top + TRAY_ROWS) S.ribbon_top = row - TRAY_ROWS + 1;/;/'
+plant tray-reopens-where-left    's/S.ribbon_at = S.ribbon_top = 0;/S.ribbon_top = 0;/'
+plant tray-tap-ignores-rows      's/const int i = (S.ribbon_top + (int)(cy \/ TRAY_ROW_H)) \* PDP_RIBBON_COLUMNS/const int i = (int)(cy \/ TRAY_ROW_H) * PDP_RIBBON_COLUMNS/'
+plant tray-tap-silent            's/    S.ribbon_at = i;/    return (S.ribbon_at = i), true;/'
+plant tray-mark-missing          's/if (i == S.ribbon_at) rr_rect(x, y,/if (0) rr_rect(x, y,/'
+plant tray-icons-native-size     's/if (side > 0) o.scale_x = o.scale_y = 32.0f \/ (float)side; \/\*.*\*\//;/'
+plant tray-short-side-fitted     's/side = w > h ? w : h;/side = w < h ? w : h;/'
+plant tray-count-from-nought     's/snprintf(count, sizeof count, "%d \/ %d", S.ribbon_at + 1, S.n_ribbons);/snprintf(count, sizeof count, "%d \/ %d", S.ribbon_at, S.n_ribbons);/'
+plant tray-says-the-bare-key     's/snprintf(key, sizeof key, "ribbons:achieved.%s",/snprintf(key, sizeof key, "ribbons:%s",/'
+plant tray-empty-still-speaks    's/if (!S.n_ribbons) return;/;/'
 echo "plants: $total run, $fails not caught"
 [ "$fails" = 0 ]

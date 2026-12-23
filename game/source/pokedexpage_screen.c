@@ -37,6 +37,15 @@
 #define LIST_Y 4
 #define LIST_ROW_Y(i) (LIST_Y + 5 + (i) * ROW_H)
 #define DESC_Y 178
+/* the ribbon tray: upstream's six columns, four rows of 32 px icons shown (a line with many types has up to seven) */
+#define TRAY_COL_W 36
+#define TRAY_ROW_H 34
+#define TRAY_ROWS 4
+#define TRAY_W (PDP_RIBBON_COLUMNS * TRAY_COL_W + 16)
+#define TRAY_X ((320 - TRAY_W) / 2)
+#define TRAY_CELL_X(i) (TRAY_X + 8 + ((i) % PDP_RIBBON_COLUMNS) * TRAY_COL_W)
+#define TRAY_CELL_Y(row) (LIST_Y + 7 + (row) * TRAY_ROW_H)
+#define TRAY_COUNT_Y 160
 #define LEVEL_X (MENU_X + 46) /* the level's right edge in the level move list */
 #define BOX_X 200            /* the move's box: the top screen's right window */
 #define BAR_X 150
@@ -61,10 +70,11 @@ static const char* const STAT_KEYS[6] = {"pokemonInfo:stat.hpShortened",    "pok
 #define OPT_TM_MOVES 4
 #define OPT_BIOMES 5
 #define OPT_NATURES 6
+#define OPT_RIBBONS 7
 #define OPT_EVOLUTIONS 8
 
-typedef enum { PANEL_NONE, PANEL_STATS, PANEL_LIST } panel_kind;
-enum { NOTE_NONE, NOTE_NOT_YET, NOTE_NO_EGG_MOVES, NOTE_NO_TMS, NOTE_NO_BIOMES, NOTE_NO_EVOLUTIONS };
+typedef enum { PANEL_NONE, PANEL_STATS, PANEL_LIST, PANEL_RIBBONS } panel_kind;
+enum { NOTE_NONE, NOTE_NO_EGG_MOVES, NOTE_NO_TMS, NOTE_NO_BIOMES, NOTE_NO_EVOLUTIONS, NOTE_NO_RIBBONS };
 
 typedef enum { H_BACK, H_SHINY, H_FORM, H_GENDER, H_COUNT } hint_id;
 static const char* const HINT_TEXT[H_COUNT] = {"B: back", "R: shiny", "L: form", "ZL: gender"};
@@ -81,6 +91,8 @@ static struct {
   int stats[6], total;
   pdp_entry entries[PDP_ENTRIES];
   pdp_list list;
+  uint8_t ribbons[PDP_RIBBONS];
+  int n_ribbons, ribbon_at, ribbon_top; /* the tray's cursor, and the first row shown */
   int spr_form, spr_female, spr_shiny, spr_variant; /* the sprite the loaded one was made for */
   bool spr_tried, spr_ok;
   float spr_wait, spr_t0;
@@ -162,8 +174,15 @@ static void open_entry(void) {
     } else if (n == 0) {
       S.note = at == OPT_BIOMES ? NOTE_NO_BIOMES : NOTE_NO_EVOLUTIONS; /* upstream's line, with the error sound */
     }
-  } else if (!S.P.v.menu_dark[at]) {
-    S.note = NOTE_NOT_YET;
+  } else if (at == OPT_RIBBONS) {
+    const int n = pdp_ribbons(&S.P, S.ribbons);
+    if (n >= 0) {
+      S.n_ribbons = n;
+      S.ribbon_at = S.ribbon_top = 0;
+      S.panel = PANEL_RIBBONS;
+    } else if (n == PDP_NO_RIBBONS) {
+      S.note = NOTE_NO_RIBBONS; /* upstream's line, with the error sound */
+    }
   }
   if (S.panel == PANEL_NONE) ui_play_error();
   else ui_play_select();
@@ -195,6 +214,30 @@ static void close_panel(void) {
   ui_play_select();
 }
 
+/* the rows shown follow the tray's cursor */
+static void tray_follow(void) {
+  const int row = S.ribbon_at / PDP_RIBBON_COLUMNS;
+  if (row < S.ribbon_top) S.ribbon_top = row;
+  else if (row >= S.ribbon_top + TRAY_ROWS) S.ribbon_top = row - TRAY_ROWS + 1;
+}
+
+/* RibbonTray.processInput: the directions move the cursor without a sound, B closes, nothing else does anything */
+static bool tray_input(ui_button b) {
+  pdp_tray_dir dir;
+  switch (b) {
+    case BTN_UP: dir = PDP_TRAY_UP; break;
+    case BTN_DOWN: dir = PDP_TRAY_DOWN; break;
+    case BTN_LEFT: dir = PDP_TRAY_LEFT; break;
+    case BTN_RIGHT: dir = PDP_TRAY_RIGHT; break;
+    case BTN_ACTION: return true;
+    case BTN_CANCEL: close_panel(); return true;
+    default: return false;
+  }
+  S.ribbon_at = pdp_ribbon_move(S.ribbon_at, S.n_ribbons, dir);
+  tray_follow();
+  return true;
+}
+
 /* a button while a panel is up; the card's own buttons do nothing then */
 static bool panel_input(ui_screen* s, ui_button b) {
   (void)s;
@@ -208,6 +251,7 @@ static bool panel_input(ui_screen* s, ui_button b) {
     press(b == BTN_UP ? PDP_UP : PDP_DOWN);
     return true;
   }
+  if (S.panel == PANEL_RIBBONS) return tray_input(b);
   switch (b) {
     case BTN_UP:
     case BTN_DOWN:
@@ -283,6 +327,16 @@ static bool pp_touch(ui_screen* s, float x, float y) {
     return pp_input(s, B[id[h]]);
   }
   if (S.panel == PANEL_STATS) return false;
+  if (S.panel == PANEL_RIBBONS) {
+    /* a tap on a shown ribbon puts the cursor on it */
+    const float cx = x - TRAY_CELL_X(0), cy = y - TRAY_CELL_Y(0);
+    if (cx < 0 || cx >= PDP_RIBBON_COLUMNS * TRAY_COL_W || cy < 0 || cy >= TRAY_ROWS * TRAY_ROW_H) return false;
+    const int i = (S.ribbon_top + (int)(cy / TRAY_ROW_H)) * PDP_RIBBON_COLUMNS + (int)(cx / TRAY_COL_W);
+    if (i >= S.n_ribbons || i == S.ribbon_at) return false;
+    S.ribbon_at = i;
+    ui_play_select();
+    return true;
+  }
   if (S.panel == PANEL_LIST) {
     /* a tap on a shown row puts the cursor there; one on the row under it chooses it, as A does */
     const bool wide = S.list_from == OPT_BIOMES || S.list_from == OPT_EVOLUTIONS;
@@ -656,6 +710,32 @@ static void draw_list(void) {
   if (!S.list.scrolls || S.entries[S.list.scroll + S.list.cursor].kind == PDE_CANCEL) ui_cursor(left + 14, (float)LIST_ROW_Y(S.list.cursor) + ROW_H / 2);
 }
 
+static void draw_ribbons(void) {
+  ui_window(TRAY_X, LIST_Y, TRAY_W, TRAY_ROWS * TRAY_ROW_H + 14, WIN_NORMAL);
+  const int first = S.ribbon_top * PDP_RIBBON_COLUMNS;
+  for (int i = first; i < S.n_ribbons && i < first + TRAY_ROWS * PDP_RIBBON_COLUMNS; i++) {
+    const float x = (float)TRAY_CELL_X(i), y = (float)TRAY_CELL_Y(i / PDP_RIBBON_COLUMNS - S.ribbon_top);
+    if (i == S.ribbon_at) rr_rect(x, y, TRAY_COL_W - 2, TRAY_ROW_H - 2, RR_RGBA(0x66, 0xaa, 0x99, 255));
+    const char* icon = pdt_ribbon_icon(S.ribbons[i]);
+    const int w = img_w("images/items", icon), h = img_h("images/items", icon), side = w > h ? w : h;
+    rr_draw_opts o = RR_DEFAULT_OPTS;
+    if (side > 0) o.scale_x = o.scale_y = 32.0f / (float)side; /* upstream draws each at one size, whatever its frame */
+    img_draw_opts("images/items", icon, x + 2, y + 1, &o);
+  }
+  if (!S.n_ribbons) return;
+  char count[24], key[96];
+  snprintf(count, sizeof count, "%d / %d", S.ribbon_at + 1, S.n_ribbons);
+  text_opts c = text_defaults();
+  c.origin_x = 0.5f;
+  text_draw(TS_INSTRUCTIONS_TEXT, 160, TRAY_COUNT_Y, count, &c);
+  /* upstream asks for "ribbons:<key>", which the locale does not have, and so says the bare key; the description is under "achieved" */
+  snprintf(key, sizeof key, "ribbons:achieved.%s", pdt_ribbon_key(S.ribbons[S.ribbon_at]));
+  text_opts o = text_defaults();
+  o.wrap_w = 304;
+  o.max_lines = 3;
+  text_draw(TS_TOOLTIP_CONTENT, 8, DESC_Y, raw_or(key, pdt_ribbon_key(S.ribbons[S.ribbon_at])), &o);
+}
+
 static void draw_menu(void) {
   ui_window(MENU_X, MENU_Y, MENU_W, PDP_MENU * ROW_H + 10, WIN_NORMAL);
   for (int i = 0; i < PDP_MENU; i++)
@@ -665,8 +745,8 @@ static void draw_menu(void) {
     text_opts o = text_defaults();
     o.origin_x = 0.5f;
     text_draw(TS_INSTRUCTIONS_TEXT, 160, NOTE_Y,
-              S.note == NOTE_NOT_YET     ? "This page is not in this version yet."
-              : S.note == NOTE_NO_TMS    ? raw_or("pokedexUiHandler:noTmMoves", "This Pokemon can't learn any TM.")
+              S.note == NOTE_NO_TMS      ? raw_or("pokedexUiHandler:noTmMoves", "This Pokemon can't learn any TM.")
+              : S.note == NOTE_NO_RIBBONS ? raw_or("pokedexUiHandler:noRibbons", "This Pokemon doesn't have any ribbons.")
               : S.note == NOTE_NO_BIOMES ? raw_or("pokedexUiHandler:noBiomes", "This Pokemon is not in any biome.")
               : S.note == NOTE_NO_EVOLUTIONS ? raw_or("pokedexUiHandler:noEvolutions", "This Pokemon has no evolutions.")
                                          : raw_or("pokedexUiHandler:noEggMoves", "This Pokemon has no egg moves."),
@@ -678,6 +758,7 @@ static void draw_bottom(void) {
   rr_rect(0, 0, 320, 240, BG_COLOR);
   if (S.panel == PANEL_STATS) draw_stats();
   else if (S.panel == PANEL_LIST) draw_list();
+  else if (S.panel == PANEL_RIBBONS) draw_ribbons();
   else draw_menu();
   const char* text[H_COUNT];
   hint_id id[H_COUNT];
