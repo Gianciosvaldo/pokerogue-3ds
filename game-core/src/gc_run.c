@@ -231,6 +231,12 @@ bool gc_rq_next(gc_rqueue *q, gc_rphase *out)
     *out = q->q[q->current_level][0];
     memmove(&q->q[q->current_level][0], &q->q[q->current_level][1], sizeof(gc_rphase) * (size_t)(q->n[q->current_level] - 1));
     q->n[q->current_level]--;
+    /* a phase that was its level's last closes the level: what it unshifts takes the level's place, in the same order, instead of going one deeper each
+     * time (exp, level up and the turn's rest of a long trainer fight reached GC_RQ_LEVELS, and the phases past it were dropped) */
+    if (q->current_level > 0 && q->n[q->current_level] == 0) {
+        q->n_levels--;
+        q->current_level--;
+    }
     return true;
 }
 

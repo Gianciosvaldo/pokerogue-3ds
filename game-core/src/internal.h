@@ -52,6 +52,7 @@ enum {
     RP_DARBY,            /* D'Arby the Gambler's stages (custom content): a = gc_darby_stage; waits on a MYSTERY screen, except the shop stage */
     RP_JOBIN,            /* Jobin's duel stages (custom content): a = GC_JOBIN_STAGE_*, b = the stage's own argument; waits on a MYSTERY screen, except the give stage */
     RP_TONIO,            /* Tonio's Trattoria menu after a meal (custom content): waits on a MYSTERY screen (gc_tonio.c) */
+    RP_PC,               /* Classic (Fusion): the PC after a move to a new biome, waits on GC_SCREEN_PC (gc_fusion_mode.c) */
     RP_COUNT_
 };
 typedef struct { uint8_t type; int32_t a, b, c; double d; const char *key; } gc_rphase;
@@ -374,6 +375,19 @@ int gc_reward_lifecycle_apply(gc_run *run, const gc_offer *o, int party, const c
 /* DNA Splicers (FusePokemonModifierType) taken from the reward screen: party[primary] gets party[donor] as its fusion half and the donor
  * leaves the party (src/gc_fusion.c). Both are party indices (run->party[]); GC_APPLY_DONE / GC_APPLY_REFUSED with *why */
 int gc_fusion_scene_apply(gc_run *run, const gc_offer *o, int primary, int donor, const char **why);
+void gc_fusion_party_changed(gc_run *run, const int field_at[2], int gone);   /* the battle's pointers after storage index `gone` left the party (field_at: gc_fusion_field_at before) */
+void gc_fusion_field_at(gc_run *run, int field_at[2]);
+/* Classic (Fusion) (src/gc_fusion_mode.c) */
+#define GC_FM_ENEMY_FUSION_CHANCE 0.25   /* of every wild and trainer Pokemon above level 1, the final boss aside (lorenzo 2026-12-23: "maybe 25%") */
+void gc_fm_keep_half(gc_run *run, const gc_mon *host, const gc_mon *donor);    /* before a fusion: the second member as it is */
+bool gc_fm_choose(gc_run *run, const gc_choice *c, const char **why, bool *ok, bool *moves);   /* the choices of both screens; false = not one of them. *moves: moves to learn come first */
+bool gc_fm_box_room(const gc_run *run, uint32_t id, int extra);
+void gc_fm_box_put(gc_run *run, const gc_mon *m);   /* ask gc_fm_box_room first */
+bool gc_fm_pc_start(gc_run *run);
+bool gc_fm_pc_choose(gc_run *run, const gc_choice *c, const char **why, bool *ok);
+void gc_fm_from_stored(gc_run *run, const gc_stored *s, gc_mon *m);
+const char *gc_release_key(gc_run *run);   /* PartyUiHandler.getReleaseMessage (src/gc_catch.c) */
+void gc_mon_init_common(gc_mon *m);        /* the constructor's defaults (src/gc_mon.c); reads m->variant and m->ability_index */
 /* Task 96: Poke Ball rewards. add_pokeballs = AddPokeballModifier.apply (+5, Master Ball +1, at most 99) for a reward
  * key, false when the key is not a Poke Ball; gc_reward_gain = ModifierRewardPhase.doReward: give the reward, then
  * queue battle:rewardGain naming it. */

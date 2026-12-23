@@ -36,6 +36,7 @@ static uint64_t run_key_of(const gc_run* run) {
 void rsv_summarize(const gc_run* run, rsv_info* out) {
   out->run_key = run_key_of(run);
   out->mode = run->run.mode;
+  out->fusion = run->fm.on;
   out->wave = run->wave;
   out->biome = run->biome;
   out->score = run->score;

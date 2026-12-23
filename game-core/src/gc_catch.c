@@ -102,7 +102,9 @@ static void remove_pokemon(gc_run *run, gc_mon *e)
 
 /* Pokemon.addToParty(pokeball, slotIndex) and what catch() does with it: the Pokemon takes the ball and where it
  * was met, goes into the party (`released` = the storage index of the member just released, whose place it
- * takes; -1 = at the end), the enemy's held items become the player's, then removePokemon */
+ * takes; -1 = at the end; TO_PC = Classic (Fusion): into the PC, the party stays as it is), the enemy's held items become the player's, then
+ * removePokemon */
+enum { TO_PC = -2 };
 static void add_to_party(gc_run *run, int enemy_idx, int ball, int released)
 {
     pr_battle *bt = &run->bt;
@@ -127,6 +129,12 @@ static void add_to_party(gc_run *run, int enemy_idx, int ball, int released)
     pr_reset_turn_data(&caught.b);
     pr_update_passive(bt, &caught.b);
 
+    if (released == TO_PC) {
+        gc_items_take_enemy_held(run);
+        gc_fm_box_put(run, &caught);
+        remove_pokemon(run, e);
+        return;
+    }
     if (released < 0) {
         const int slot = run->n_party;
         run->party[slot] = caught;
@@ -214,7 +222,7 @@ bool gc_catch_start(gc_run *run, gc_rphase *p)
 }
 
 /* PartyUiHandler.getReleaseMessage: one of ten farewells (randInt, Math.random: not a seeded stream) */
-static const char *release_key(gc_run *run)
+const char *gc_release_key(gc_run *run)
 {
     const uint32_t r = gc_stub_rand(run, 128);
     if (r < 20) return "partyUiHandler:goodbye";
@@ -242,14 +250,28 @@ bool gc_catch_choose(gc_run *run, gc_rphase *p, const gc_choice *c, const char *
         remove_pokemon(run, e);
         return true;
     }
+    if (c->a == GC_PICK_TO_PC && run->fm.on) {   /* Classic (Fusion): the caught Pokemon goes to the PC */
+        if (!gc_fm_box_room(run, 0, run->n_enemy_items)) { *why = "the PC is full"; return false; }
+        *ok = true;
+        add_to_party(run, p->a, p->b, TO_PC);
+        return true;
+    }
     if (c->a < 0 || c->a >= run->n_party || !s->pick_ok[c->a]) {
         *why = "partyUiHandler:noEnergy";
         return false;
     }
+    if (c->b == GC_LEAVE_PC && run->fm.on) {   /* the member goes to the PC, with its items */
+        if (!gc_fm_box_room(run, run->party[c->a].b.id, 0)) { *why = "the PC is full"; return false; }
+        *ok = true;
+        gc_fm_box_put(run, &run->party[c->a]);
+        gc_items_drop_held_of(run, run->party[c->a].b.id);   /* none is left: the battle's list is made again */
+        add_to_party(run, p->a, p->b, c->a);
+        return true;
+    }
     *ok = true;
     /* RELEASE mode needs no confirmation: doRelease says goodbye, drops the member's held items (a Lucky Egg
      * goes with it) and the member, then addToParty takes the place */
-    gc_ev_msg(run, release_key(run), 1, gc_m_mon(run, "pokemonName", 0, c->a));
+    gc_ev_msg(run, gc_release_key(run), 1, gc_m_mon(run, "pokemonName", 0, c->a));
     gc_items_drop_held_of(run, run->party[c->a].b.id);
     add_to_party(run, p->a, p->b, c->a);
     return true;

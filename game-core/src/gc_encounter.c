@@ -406,6 +406,15 @@ static void moveset_modify(const gc_run *run, gc_mon *m)
     m->b.pp_shared_mask = 0x0F;   /* new Array(4).fill(new PokemonMove(MoveId.METRONOME)): one PokemonMove, four times, so one PP pool */
 }
 
+/* Classic (Fusion): "many of the wild pokemon (and in this case gym leaders, rivals etc. if possible) should be fused pokemon" (lorenzo). Upstream's own
+ * roll for its fusion token does it, with this mode's chance, so the second species is chosen as in Endless (Spliced). Not the final boss */
+static void fusion_mode_enemies(const gc_run *run, pr_enemy_gen_ctx *ec)
+{
+    if (!run->fm.on || pr_run_is_wave_final(run->run.mode, run->wave)) return;
+    ec->enemy_fusion_stacks = 1;
+    ec->enemy_fusion_chance = GC_FM_ENEMY_FUSION_CHANCE;
+}
+
 /* A wild battle's enemy: the species and addEnemyPokemon's rolls (run-core), the moveset, then the rest
  * of the constructor (run-core) */
 static bool gen_wild_slot(gc_run *run, int level,int idx)
@@ -413,6 +422,7 @@ static bool gen_wild_slot(gc_run *run, int level,int idx)
     pr_wild_enemy_ctx wc;
     memset(&wc, 0, sizeof wc);
     gc_enemy_ctx(run, &wc.enemy);
+    fusion_mode_enemies(run, &wc.enemy);
     wc.level = level;
     wc.luck = gc_party_luck(run);
     wc.golden_bug_net = gc_item_stack(run, "GOLDEN_BUG_NET") > 0;
@@ -579,6 +589,7 @@ static bool gen_trainer_party(gc_run *run, const pr_party_template *tpl, int tra
     pr_trainer_party_ctx tc;
     memset(&tc, 0, sizeof tc);
     gc_enemy_ctx(run, &tc.enemy);
+    fusion_mode_enemies(run, &tc.enemy);
     const pr_trainer_info *t = trainer_info(trainer_type);
     tc.is_double = (t && t->double_only) || variant == TRAINER_VARIANT_DOUBLE;
     tc.classic_wave20_trainer = run->wave == 20 && gc_is_classic_mode(run->run.mode);

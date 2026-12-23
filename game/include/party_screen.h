@@ -44,6 +44,16 @@ void ps_open_fusion(const void* gc_run_ptr, void (*on_pick)(int keep, int donor,
  * returns (GC_CH_UNFUSE); the screen then shows the run again and says the member was reverted. Cleared by ps_close. */
 void ps_set_unsplice(void (*on_unsplice)(int party, void* arg), void* arg);
 
+/* Classic (Fusion): Check Team opened next offers Fuse, Unfuse and Reverse. on_op gets the member's index in the run's party[] and asks the rest over the
+ * screen (fusion_ops.h): ps_resume when the player backs out, else ps_close and the choice. Cleared by ps_close. */
+typedef enum { PS_OP_FUSE, PS_OP_UNFUSE, PS_OP_REVERSE } ps_op;
+void ps_set_fusion_ops(void (*on_op)(int party, ps_op op, void* arg), void* arg);
+void ps_resume(void);
+
+/* The Summary of one Pokemon (a gc_mon: a member of the run's party or one of its PC) as a screen of its own; its moves can change places, as
+ * in the party's Summary. on_closed runs after it has popped itself */
+void ps_open_summary(const void* gc_run_ptr, const void* gc_mon_ptr, void (*on_closed)(void* arg), void* arg);
+
 /* Opens the party screen in MODIFIER_TRANSFER mode over a gc_run party (the reward screen's Manage Items). on_move gets the item's
  * index in the run's item list, how many copies and the party index that gets them (-1 = discard them), and must apply the transfer to the run before
  * it returns (the screen then shows the run again). on_done runs when the player backs out; the screen stays open until ps_close. */
