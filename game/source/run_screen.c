@@ -1670,12 +1670,15 @@ static void on_design_chosen(bool changed, void* arg) {
   pump(NULL);
 }
 /* Right after a fusion: the pair's Infinite Fusion picture is chosen when there are several (fusion_design.h) */
+static menu_mon look_of(const gc_mon* g) {
+  return (menu_mon){.species = g->b.species, .form = g->b.form, .gender = g->b.gender, .shiny = g->b.shiny, .variant = g->variant,
+                    .fusion = g->b.fusion_species != 0, .fusion_species = g->b.fusion_species, .fusion_form = g->b.fusion_form,
+                    .fusion_gender = g->b.fusion_gender, .fusion_shiny = g->fusion_shiny, .fusion_variant = g->fusion_variant};
+}
 static bool ask_fusion_design(int party) {
   if (party < 0) return false;
-  const gc_mon* g = &G.run.party[party];
-  const menu_mon m = {.species = g->b.species, .form = g->b.form, .shiny = g->b.shiny, .fusion = g->b.fusion_species != 0,
-                      .fusion_species = g->b.fusion_species, .fusion_form = g->b.fusion_form, .fusion_shiny = g->fusion_shiny};
-  return fdes_has_choice(&m) && fusion_design_open(m.species, m.fusion_species, on_design_chosen, NULL);
+  const menu_mon m = look_of(&G.run.party[party]);
+  return fdes_has_choice(&m) && fusion_design_open(&m, on_design_chosen, NULL);
 }
 
 /* The preview's answer: A does the fusion, B asks for the two members again */

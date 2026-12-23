@@ -13,9 +13,11 @@
 /* the file is these, oldest choice first */
 typedef struct {
   uint16_t head, body;
+  uint8_t head_form, body_form; /* 0, or a Mega, Primal or Gigantamax form */
+  uint16_t zero;
   uint32_t tag;
 } entry;
-_Static_assert(sizeof(entry) == 8, "the file's record");
+_Static_assert(sizeof(entry) == 12, "the file's record");
 
 static entry E[FDES_MAX];
 static int n_entries;
@@ -39,39 +41,52 @@ static void load(void) {
   free(d);
 }
 
-static int find(uint16_t head, uint16_t body) {
+static int find(const menu_mon* m) {
   load();
   for (int i = 0; i < n_entries; i++)
-    if (E[i].head == head && E[i].body == body) return i;
+    if (E[i].head == m->species && E[i].body == m->fusion_species && E[i].head_form == m->form && E[i].body_form == m->fusion_form) return i;
   return -1;
 }
 
+/* a form for good that Infinite Fusion's artists draw too */
+static bool big(uint16_t species, uint8_t form) {
+  static const char* const starts[] = {"mega", "primal", "gigantamax"};
+  const char* key = form ? menu_form_key(species, form) : "";
+  for (size_t i = 0; i < sizeof starts / sizeof starts[0]; i++)
+    if (!strncmp(key, starts[i], strlen(starts[i]))) return true;
+  return false;
+}
+
 bool fdes_applies(const menu_mon* m) {
-  if (!m->fusion || !m->fusion_species || m->form || m->fusion_form || m->shiny || m->fusion_shiny) return false;
+  if (!m->fusion || !m->fusion_species || m->shiny || m->fusion_shiny) return false;
+  if ((m->form && !big(m->species, m->form)) || (m->fusion_form && !big(m->fusion_species, m->fusion_form))) return false;
   return gset_fusion_sprites() && ifpak_open_default() && ifpak_has(m->species, m->fusion_species);
 }
 
-bool fdes_has_choice(const menu_mon* m) { return fdes_applies(m) && ifpak_designs(m->species, m->fusion_species) > 1; }
+bool fdes_has_own(const menu_mon* m) { return big(m->species, m->form) || big(m->fusion_species, m->fusion_form); }
 
-int fdes_current(uint16_t head, uint16_t body) {
-  const int i = find(head, body);
-  if (i < 0) return 0;
+bool fdes_has_choice(const menu_mon* m) { return fdes_applies(m) && ifpak_designs(m->species, m->fusion_species) + fdes_has_own(m) > 1; }
+
+int fdes_current(const menu_mon* m) {
+  const int i = find(m), none = fdes_has_own(m) ? FDES_OWN : 0;
+  if (i < 0) return none;
   uint32_t tag;
-  for (int d = 0; ifpak_tag(head, body, d, &tag); d++)
+  for (int d = 0; ifpak_tag(m->species, m->fusion_species, d, &tag); d++)
     if (tag == E[i].tag) return d;
-  return 0;
+  return none;
 }
 
-bool fdes_choose(uint16_t head, uint16_t body, int design) {
-  uint32_t tag;
-  if (!ifpak_tag(head, body, design, &tag)) return false;
-  int i = find(head, body);
-  if (i < 0 ? design == 0 : E[i].tag == tag && design != 0) return true; /* nothing changes */
+bool fdes_choose(const menu_mon* m, int design) {
+  const int none = fdes_has_own(m) ? FDES_OWN : 0;
+  uint32_t tag = 0;
+  if (!(design == FDES_OWN && none == FDES_OWN) && !ifpak_tag(m->species, m->fusion_species, design, &tag)) return false;
+  int i = find(m);
+  if (i < 0 ? design == none : E[i].tag == tag && design != none) return true; /* nothing changes */
   if (i < 0 && n_entries == FDES_MAX) i = 0;
   if (i >= 0) {
     memmove(&E[i], &E[i + 1], (size_t)(n_entries - i - 1) * sizeof(entry));
     n_entries--;
   }
-  if (design != 0) E[n_entries++] = (entry){head, body, tag};
+  if (design != none) E[n_entries++] = (entry){m->species, m->fusion_species, m->form, m->fusion_form, 0, tag};
   return save_write(FILE_NAME, E, (size_t)n_entries * sizeof(entry)) == SAVE_OK;
 }

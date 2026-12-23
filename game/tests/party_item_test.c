@@ -78,7 +78,8 @@ static int design_species, design_opens, design_head, design_body;
 static void (*design_done_cb)(bool, void*);
 static void* design_arg;
 bool fdes_has_choice(const menu_mon* m) { return m->fusion && m->species == design_species; }
-bool fusion_design_open(uint16_t head, uint16_t body, void (*on_done)(bool, void*), void* arg) {
+bool fusion_design_open(const menu_mon* m, void (*on_done)(bool, void*), void* arg) {
+  const uint16_t head = m->species, body = m->fusion_species;
   design_opens++, design_head = head, design_body = body, design_done_cb = on_done, design_arg = arg;
   return true;
 }

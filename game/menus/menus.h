@@ -326,6 +326,8 @@ typedef struct {
 bool menu_sprite_load(menu_sprite* s, const menu_mon* m, bool back);
 /* One design of an Infinite Fusion picture (menus/ifpak.h), whatever the player chose: the design picker (source/fusion_design_screen.c) */
 bool menu_sprite_load_design(menu_sprite* s, uint16_t head, uint16_t body, int design);
+/* PokeRogue's own sprite, whatever the player chose: the same picker */
+bool menu_sprite_load_own(menu_sprite* s, const menu_mon* m, bool back);
 void menu_sprite_free(menu_sprite* s);
 /* The frame `ms` into the animation (upstream: 10 frames a second, looping). */
 const rr_frame* menu_sprite_frame(const menu_sprite* s, uint32_t ms);
@@ -333,6 +335,8 @@ const rr_frame* menu_sprite_frame(const menu_sprite* s, uint32_t ms);
 /* ------------------------------------------------------------ names */
 
 const char* menu_move_name(uint16_t id);
+/* The form key of a species' form ("mega-x"), "" for the normal one */
+const char* menu_form_key(uint16_t species, int form);
 /* The Pokemon's cry sound key (without "audio/"), e.g. "cry/257". */
 void menu_cry_key(const menu_mon* m, char* out, size_t n);
 

@@ -368,7 +368,7 @@ static void design_done(bool changed, void* arg) {
 }
 static void on_design(void* ctx, int slot) {
   (void)ctx;
-  if (slot < 0 || slot >= S.n || !fusion_design_open(S.party[slot].species, S.party[slot].fusion_species, design_done, NULL)) party_resume();
+  if (slot < 0 || slot >= S.n || !fusion_design_open(&S.party[slot], design_done, NULL)) party_resume();
 }
 
 /* ---- the ui screen ---- */

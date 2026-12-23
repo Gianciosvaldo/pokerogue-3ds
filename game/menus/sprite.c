@@ -14,7 +14,6 @@
 #include "pr_data.h"
 
 const pr_species* menu_species(uint16_t id);
-const char* menu_form_key(uint16_t species, int form);
 
 /* images/pokemon/variant/_masterlist.json: which variants have colour maps (1)
  * or their own sprite sheet (2) */
@@ -205,9 +204,10 @@ static int fusion_pairs(const menu_mon* m, rr_recolor_pair out[FP_MAX_PAIRS]) {
 
 /* Infinite Fusion's own picture of the pair, when the optional pack has it. It is one picture of the usual 96x96 size with no animation and
  * no back view (Infinite Fusion mirrors the front for that, and so does the app: menu_sprite.mirror), of the normal form and colours: a
- * shiny, or a form, keeps the recoloured fallback, which can show those */
+ * shiny, or a form, keeps the recoloured fallback, which can show those, unless the player chose a design for the Mega or Gigantamax one */
 static bool load_infinite_fusion(menu_sprite* s, const menu_mon* m, bool back) {
-  if (!fdes_applies(m) || !menu_sprite_load_design(s, m->species, m->fusion_species, fdes_current(m->species, m->fusion_species))) return false;
+  const int design = fdes_applies(m) ? fdes_current(m) : FDES_OWN;
+  if (design == FDES_OWN || !menu_sprite_load_design(s, m->species, m->fusion_species, design)) return false;
   s->mirror = back;
   return true;
 }
@@ -230,7 +230,11 @@ bool menu_sprite_load_design(menu_sprite* s, uint16_t head, uint16_t body, int d
 
 bool menu_sprite_load(menu_sprite* s, const menu_mon* m, bool back) {
   memset(s, 0, sizeof *s);
-  if (load_infinite_fusion(s, m, back)) return true;
+  return load_infinite_fusion(s, m, back) || menu_sprite_load_own(s, m, back);
+}
+
+bool menu_sprite_load_own(menu_sprite* s, const menu_mon* m, bool back) {
+  memset(s, 0, sizeof *s);
   const look l = {m->species, m->form, m->gender, m->shiny, m->variant};
   rr_recolor_pair fusion[FP_MAX_PAIRS];
   const int nfusion = m->fusion && m->fusion_species ? fusion_pairs(m, fusion) : 0;
