@@ -43,6 +43,12 @@ int main(void){const char *why;const char *keys[]={"NUGGET","BIG_NUGGET","RELIC_
   CHECK(gc_port_apply_reward(&run,&o,-1,-1,&why));CHECK(run.stubs[GC_STUB_REWARD_APPLY]==0&&run.money>before&&run.n_items==1&&run.items[0].stack==2);
  }
  setup();run.party[0].b.species=SPECIES_ID_GHOLDENGO;gc_offer o=offer("NUGGET",0);CHECK(gc_port_apply_reward(&run,&o,-1,-1,&why)&&run.n_items==0);
+ /* an Amulet Coin as the run stores it (arg -1; reward-core's strict replay wants 0): it paid nothing and left an inert item */
+ {setup();gc_item_add(&run,"AMULET_COIN",-1,0,2);double before=run.money;gc_offer rg=offer("NUGGET",0);
+  CHECK(gc_port_apply_reward(&run,&rg,-1,-1,&why));CHECK(run.stubs[GC_STUB_REWARD_APPLY]==0&&run.money>before);
+  CHECK(run.n_items==1&&!strcmp(run.items[0].key,"AMULET_COIN")&&run.items[0].stack==2);
+  CHECK(run.money-before==pr_run_get_money_reward(run.wave,1,(int[]){2},1,false)||run.money-before==2*pr_run_get_wave_money_amount(run.wave,1));
+ }
  for(int guard=0;guard<11;guard++){setup();double before=run.money;
   if(guard==0)run.wave=0;
   if(guard==1)run.wave=10001;

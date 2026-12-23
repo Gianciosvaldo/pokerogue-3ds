@@ -477,11 +477,11 @@ static void preview(void)
         const int a = PAIRS[pair][0], b = PAIRS[pair][1];
         setup(3, false);
         gc_fusion_preview_t pv;
-        const gc_mon before = r.party[a];
-        const int n_before = r.n_party;
+        static gc_run before;
+        before = r;
         CHECK(gc_fusion_preview(&r, a, b, &pv));
         const uint32_t keep_id = r.party[a].b.id;
-        CHECK(!memcmp(&before, &r.party[a], sizeof before) && r.n_party == n_before);   /* nothing changed by asking */
+        CHECK(!memcmp(&before, &r, sizeof before));   /* nothing changed by asking */
         screen(splicers(-1), false);
         CHECK(pick(a, b, &why));
         const pr_pokemon *p = NULL;

@@ -185,34 +185,61 @@ jobs:
         run: |
           make -C custom-core unit-test san-test
           python3 custom-core/tools/mutations.py -j 2 -k "reject attributed doubles killer"
+      - name: Build encounter and money native comparison runners
+        run: make -C game-core build/sync_nature_test build/wide_money_test build/endless_terminal_test build/tm_compat_diff_test build/egg_hatch_diff_test
+
+  # Football's checks run beside `test` instead of inside it (they took more than half of its time). The steps are the ones `test` had.
+  football-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
       - name: Check the football sounds are the ones lorenzo's recipes make (and that the check catches planted faults)
         run: python3 tools/football-sfx/check.py --guards
       - name: Check the crowd reference is what lorenzo's Crowd class makes
         run: node tools/football-sfx/crowd-reference.mjs --check
       - name: Run football module tests
         run: make -C football-core test
-      - name: Check the crowd tests catch their planted faults
-        run: football-core/tests/crowd_plant.sh
       - name: Check the weather and terrain tests catch their planted faults
         run: football-core/tests/weather_plant.sh
-      - name: Check the weather and terrain effects tests catch their planted faults
-        run: football-core/tests/weather_effects_plant.sh
-      - name: Check the Field page and summon message tests catch their planted faults
-        run: football-core/tests/field_screen_plant.sh
-      - name: Check the draft weather marks and ability picker tests catch their planted faults
-        run: football-core/tests/weather_draft_plant.sh
+      - name: Sanitize football match rules and replay tests
+        run: make -C football-core BUILD="$RUNNER_TEMP/football-sanitize" CFLAGS="-O1 -g -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer" rules-test match-test contact-test defense-test pass-test tactics-test live-test career-test shop-evo-test live-screen-test live-systems-test expanded-playbook-test movement-regression-test mega-career-test mega-split-test ai-test film-test run-game-test pass-game-test route-line-test undo-test turnover-test stadium-test defense-goal-line-test defense-squat-test defense-overload-test special-test kickoff-test return-camera-test candy-test voucher-test opponent-test vitamin-test friendship-test pace-test evolve-all-test fx-test live-art-test menu-test menu-abi-test form-item-shop-test sound-test crowd-test weather-test weather-save-test weather-effects-test weather-draft-test draft-list-test
+
+  football-draft-guards:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the core libraries the football tests link
+        run: make -C football-core core-libs
       - name: Check the draft list, grid screen and effects tests catch their planted faults
         run: football-core/tests/draft_screen_plant.sh
       - name: Check the menu text readability tests catch their planted faults
         run: football-core/tests/menu_readable_plant.sh
+
+  football-weather-guards:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the core libraries the football tests link
+        run: make -C football-core core-libs
+      - name: Check the weather and terrain effects tests catch their planted faults
+        run: football-core/tests/weather_effects_plant.sh
+      - name: Check the draft weather marks and ability picker tests catch their planted faults
+        run: football-core/tests/weather_draft_plant.sh
+
+  football-screen-guards:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the core libraries the football tests link
+        run: make -C football-core core-libs
+      - name: Check the Field page and summon message tests catch their planted faults
+        run: football-core/tests/field_screen_plant.sh
+      - name: Check the crowd tests catch their planted faults
+        run: football-core/tests/crowd_plant.sh
       - name: Check the match HUD style tests catch their planted faults
         run: football-core/tests/hud_style_plant.sh
       - name: Check the dive record test catches its planted faults
         run: football-core/tests/fx_plant.sh
-      - name: Sanitize football match rules and replay tests
-        run: make -C football-core BUILD="$RUNNER_TEMP/football-sanitize" CFLAGS="-O1 -g -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer" rules-test match-test contact-test defense-test pass-test tactics-test live-test career-test shop-evo-test live-screen-test live-systems-test expanded-playbook-test movement-regression-test mega-career-test mega-split-test ai-test film-test run-game-test pass-game-test route-line-test undo-test turnover-test stadium-test defense-goal-line-test defense-squat-test defense-overload-test special-test kickoff-test return-camera-test candy-test voucher-test opponent-test vitamin-test friendship-test pace-test evolve-all-test fx-test live-art-test menu-test menu-abi-test form-item-shop-test sound-test crowd-test weather-test weather-save-test weather-effects-test weather-draft-test draft-list-test
-      - name: Build encounter and money native comparison runners
-        run: make -C game-core build/sync_nature_test build/wide_money_test build/endless_terminal_test build/tm_compat_diff_test build/egg_hatch_diff_test
 
   game-tests:
     runs-on: ubuntu-24.04

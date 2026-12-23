@@ -466,6 +466,15 @@ $(SSC_OUT): settings_screen_test.c $(SSC_SRC) ../source/game_settings.c ../sourc
 settings_screen_test: build/settings_screen_test
 .PHONY: settings_screen_test
 
+# the message before a fusion (source/fusion_preview.c) with a fake game-core answer and drawing layer; make fusion_preview_test && build/fusion_preview_test
+FPV_SRC ?= ../source/fusion_preview.c
+FPV_OUT ?= build/fusion_preview_test
+$(FPV_OUT): fusion_preview_test.c $(FPV_SRC) ../include/fusion_preview.h
+	@mkdir -p $(dir $@)
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined fusion_preview_test.c $(FPV_SRC) -lm -o $@
+fusion_preview_test: $(FPV_OUT)
+.PHONY: fusion_preview_test
+
 # the options the port obeys (source/game_settings.c); make game_settings_test && build/game_settings_test
 GSET_SRC ?= ../source/game_settings.c
 GSET_OUT ?= build/game_settings_test

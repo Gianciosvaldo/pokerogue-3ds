@@ -66,6 +66,7 @@
 #include "bgm_choose.h"
 #include "i18n.h"
 #include "party_fake.h"
+#include "fusion_preview.h"
 #include "party_screen.h"
 #include "pr_data.h"
 #include "pr_enums.h"
@@ -1633,13 +1634,37 @@ static struct {
   void (*pick)(int keep, int donor, void* arg);
   void* arg;
 } FU;
-static int n_fuse_opens, n_fusions, n_fuse_back;
+static int n_fuse_opens, n_fusions, n_fuse_back, n_previews, n_preview_back;
 void ps_set_unsplice(void (*cb)(int party, void* arg), void* arg) { (void)cb; (void)arg; }
 void ps_open_fusion(const void* run, void (*on_pick)(int keep, int donor, void* arg), void* arg) {
   (void)run;
   n_fuse_opens++;
   FU.pick = on_pick;
   FU.arg = arg;
+}
+
+/* The preview before a fusion (fusion_preview.c has its own host test). Every second one is answered B first: the driver must ask for the two members
+ * again with nothing changed, and the same pair is then taken with A. No random number is drawn, so the runs are the ones they were. */
+static gc_fusion_preview_t g_preview;
+bool fusion_preview_open(gc_run* run, int keep, int donor, void (*on_done)(bool go, void* arg), void* arg) {
+  static bool again;
+  if (!gc_fusion_preview(run, keep, donor, &g_preview)) return false;
+  if (!again && ++n_previews % 2 == 0) {
+    const int n = run->n_party;
+    const uint32_t id = run->party[keep].b.id;
+    n_preview_back++;
+    on_done(false, arg);
+    if (!FU.pick) BAD("B at the fusion preview did not ask for the two Pokemon again");
+    if (run->n_party != n || run->party[keep].b.id != id || run->party[keep].b.fusion_species) BAD("B at the fusion preview changed the party");
+    void (*f)(int, int, void*) = FU.pick;
+    FU.pick = NULL;
+    again = true;
+    if (f) f(keep, donor, FU.arg);
+    again = false;
+    return true;
+  }
+  on_done(true, arg);
+  return true;
 }
 
 void ps_open_transfer(const void* run, void (*on_move)(int, int, int, void*), void (*on_done)(void*), void* arg) {
@@ -2158,6 +2183,8 @@ static bool step(void) {
       if (r->party[i].b.id == keep_id) {
         kept = true;
         if (r->party[i].b.fusion_species != donor_species) BAD("the member that stays has fusion species %d, the second member was %d", r->party[i].b.fusion_species, donor_species);
+        if (r->party[i].b.fusion_species != g_preview.fusion_species || r->party[i].b.base_ability != g_preview.ability || r->party[i].b.passive != g_preview.passive)
+          BAD("the fusion is not what its preview said (ability %d, said %d)", r->party[i].b.base_ability, g_preview.ability);
       }
     }
     if (!kept) BAD("the member that stays left the party");
@@ -2833,7 +2860,7 @@ int main(int argc, char** argv) {
     BAD("the observer took in %ld battle ranges, the screen played %d (%ld of them in runs walked away from)", OBS.ranges, st->events[GC_EV_BATTLE], abandoned_events);
   if (OBS.runs != ended) BAD("%ld combat reports checked for %d runs", OBS.runs, ended);
   printf("reward screens: %d shops, %d item targets, %d biome maps\n", n_shops, n_item_opens, n_maps);
-  printf("DNA Splicers: %d party screens, %d fusions, %d backed out; %d evolutions of a fused member's fusion half\n", n_fuse_opens, n_fusions, n_fuse_back, n_evo_fusion);
+  printf("DNA Splicers: %d party screens, %d fusions (%d previews, %d answered B first), %d backed out; %d evolutions of a fused member's fusion half\n", n_fuse_opens, n_fusions, n_previews, n_preview_back, n_fuse_back, n_evo_fusion);
   if (scanner_fixture) {
     printf("IV scanner: %d accepted, %d declined, %d windows\n",n_scanner_yes,n_scanner_no,n_scanner_windows);
     if (!n_scanner_yes || !n_scanner_no || n_scanner_windows!=n_scanner_yes+n_safari_yes)

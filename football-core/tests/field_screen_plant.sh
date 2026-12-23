@@ -86,25 +86,24 @@ plant notice-not-drawn   "$S" 'L.renderer.message=held?L.field_text:NULL;' 'L.re
 plant status-not-shown   "$S" 'football_menu_text(TS_WINDOW,FM_PX_SMALL,FM_LIST_X+14,y+8,FM_LIST_W-28,f->locked?"Nothing can change this weather.":"None of your Pokemon can change the field now.");' 'football_menu_text(TS_WINDOW,FM_PX_SMALL,FM_LIST_X+14,y+8,FM_LIST_W-28,"None of your Pokemon can change the field now.");' $LS
 plant half-wrong         "$S" 'const char *until=f->half==1?"until halftime":"until the end of the game";' 'const char *until="until halftime";' $LS
 # The top screen
-plant tag-left           "$A" 'label(r,tag,392-(float)strlen(tag)*6.5f,24,.40f,HUD_WHITE);' 'label(r,tag,12,24,.40f,HUD_WHITE);' $LA
+plant tag-left           "$A" 'if(tag[0])hud_text(tag,392-tag_w,23' 'if(tag[0])hud_text(tag,12,23' $LA
 plant tag-no-terrain     "$A" 'snprintf(out,size,"%s",w?w:t?t:"")' 'snprintf(out,size,"%s",w?w:"")' $LA
 plant tag-no-weather     "$A" 'if(w && t)snprintf(out,size,"%s + %s",w,t);else snprintf(out,size,"%s",w?w:t?t:"");' 'if(w && t)snprintf(out,size,"%s + %s",t,w);else snprintf(out,size,"%s",w?w:t?t:"");' $LA
-plant tag-never          "$A" 'if(tag[0])label(r,tag,392-(float)strlen(tag)*6.5f,24,.40f,HUD_WHITE);' 'if(0)label(r,tag,392-(float)strlen(tag)*6.5f,24,.40f,HUD_WHITE);' $LA
+plant tag-never          "$A" 'if(tag[0])hud_text(' 'if(0)hud_text(' $LA
 plant tag-name           "$A" '[FB_WEATHER_RAIN]="RAIN"' '[FB_WEATHER_RAIN]="WET"' $LA
-plant notice-too-wide    "$A" 'if(width>SCOREBOARD_TEXT_W)scale*=SCOREBOARD_TEXT_W/width;' 'if(0)scale*=SCOREBOARD_TEXT_W/width;' $LA
+plant notice-too-wide    "$A" 'const bool small=hud_width(s,false)>SCOREBOARD_TEXT_W;' 'const bool small=false;' $LA
+plant notice-always-small "$A" 'const bool small=hud_width(s,false)>SCOREBOARD_TEXT_W;' 'const bool small=true;' $LA
+plant notice-threshold   "$A" 'hud_width(s,false)>SCOREBOARD_TEXT_W;' 'hud_width(s,false)>=SCOREBOARD_TEXT_W;' $LA
 plant notice-window-wide "$A" '#define SCOREBOARD_TEXT_W 368.0f' '#define SCOREBOARD_TEXT_W 400.0f' $LA
-plant notice-off-centre  "$A" 'label_runs(r,s,200-shown/2,(44-30*scale)/2,scale);' 'label_runs(r,s,190-shown/2,(44-30*scale)/2,scale);' $LA
-plant notice-centred-unshrunk "$A" 'const float shown=label_runs_at(r,s,0,0,scale,false);' 'const float shown=width;' $LA
-plant notice-low         "$A" 'label_runs(r,s,200-shown/2,(44-30*scale)/2,scale);' 'label_runs(r,s,200-shown/2,44-30*scale,scale);' $LA
-plant notice-small       "$A" 'float scale=.6f;
-    const float width=label_runs_at' 'float scale=.5f;
-    const float width=label_runs_at' $LA
-plant notice-drawn-twice "$A" '        if(draw)C2D_DrawText(&t,C2D_WithColor,x+(float)a*space,y,.9f,scale,scale,color);' '        if(draw || 1)C2D_DrawText(&t,C2D_WithColor,x+(float)a*space,y,.9f,scale,scale,color);' $LA
-plant notice-never-drawn "$A" '        if(draw)C2D_DrawText(&t,C2D_WithColor,x+(float)a*space,y,.9f,scale,scale,color);' '        if(draw && 0)C2D_DrawText(&t,C2D_WithColor,x+(float)a*space,y,.9f,scale,scale,color);' $LA
+plant notice-off-centre  "$A" '200-hud_width(s,small)/2' '190-hud_width(s,small)/2' $LA
+plant notice-low         "$A" 'small?18:14' 'small?18:18' $LA
+plant notice-small-high  "$A" 'small?18:14' 'small?14:14' $LA
+plant notice-drawn-twice "$A" 'label_runs(s,200-hud_width(s,small)/2,small?18:14,.9f,small);' 'label_runs(s,200-hud_width(s,small)/2,small?18:14,.9f,small);label_runs(s,200-hud_width(s,small)/2,small?18:14,.9f,small);' $LA
+plant notice-never-drawn "$A" 'label_runs(s,200-hud_width(s,small)/2,small?18:14,.9f,small);' '(void)small;' $LA
 plant notice-empty       "$A" 'const char *message=r->message && r->message[0]?r->message:' 'const char *message=r->message?r->message:' $LA
 plant notice-ignored     "$A" 'const char *message=r->message && r->message[0]?r->message:' 'const char *message=false?r->message:' $LA
-plant notice-score-too   "$A" '    if(message){scoreboard_message(r,message);return;}' '    if(message)scoreboard_message(r,message);' $LA
-plant notice-no-window   "$A" '    hud_window(false,0,0,400,44,.8f);
+plant notice-score-too   "$A" '    if(message){scoreboard_message(message);return;}' '    if(message)scoreboard_message(message);' $LA
+plant notice-no-window   "$A" '    hud_window(0,0,400,44,.8f);
     const char *message' '    const char *message' $LA
 plant plain-floats       "$A" '    if(has_banner && big_moment(m)){' '    if(has_banner){' $LA
 plant plain-not-shown    "$A" 'has_banner && !big_moment(m)?line:NULL;' 'has_banner && !big_moment(m) && 0?line:NULL;' $LA
