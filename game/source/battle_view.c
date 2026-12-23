@@ -326,6 +326,17 @@ static void update_mon_form(bv_mon* m, int species, int form) {
   }
 }
 
+/* an evolution: everything the new look comes from. A fusion's second half can be the one that evolved, which species and form do not say */
+static void take_look(bv_mon* m, const bv_mon* now) {
+  m->species = now->species, m->form = now->form;
+  m->gender = now->gender, m->female = now->female;
+  m->fusion_species = now->fusion_species, m->fusion_form = now->fusion_form, m->fusion_gender = now->fusion_gender;
+  m->fusion_shiny = now->fusion_shiny, m->fusion_variant = now->fusion_variant;
+  m->n_types = now->n_types;
+  memcpy(m->types, now->types, sizeof m->types);
+  m->sprite_scale = now->sprite_scale;
+}
+
 static void sprite_key(const bv_mon* m, bool back, char* out, int n) {
   const char* b = back ? "back/" : "";
   const char* s = m->shiny ? "shiny/" : "";
@@ -3549,6 +3560,7 @@ static void run_event(float dt) {
       if (B.step == 0) {
         if ((e->type == BEV_TRANSFORM || e->type == BEV_ILLUSION) && e->mon) sd->mon = *e->mon;
         else update_mon_form(&sd->mon, e->a, e->b);
+        if (e->type == BEV_FORM_CHANGE && e->mon) take_look(&sd->mon, e->mon);
         if (e->type == BEV_FORM_CHANGE && e->c) {
           sd->mon.gender = e->c - 2;
           sd->mon.female = sd->mon.gender == 1;

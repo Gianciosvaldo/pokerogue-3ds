@@ -998,9 +998,9 @@ static bool handle_event(int i) {
       int field=shown_battler(e->a);
       if(field>=0) {
         const pr_pokemon* p = &G.run.party[e->a].b;
-        *ev_new() = (bv_event){.type = BEV_FORM_CHANGE, .battler = field, .a = p->species, .b = p->form};
-        bv_mon m;
+        static bv_mon m; /* the view copies it when the events are handed over */
         be_mon(&G.run.bt, p, &m);
+        *ev_new() = (bv_event){.type = BEV_FORM_CHANGE, .battler = field, .a = p->species, .b = p->form, .mon = &m};
         bv_mon* sh = bv_mon_of(field);
         snprintf(sh->name, sizeof sh->name, "%s", m.name);
         sh->max_hp = m.max_hp;

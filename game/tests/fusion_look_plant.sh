@@ -32,5 +32,6 @@ plant feet-of-the-zoomed   battle_view.c 's/foot_gap(sd) \* drawn_scale(sd);$/fo
 plant own-sprites-too      battle_view.c 's/return sd->sprite.design ? 1 /return 1 ? 1 /'
 plant big-forms-too        battle_view.c 's/if(sd->sprite.design\&\&get_mon_scale(m)>1)/if(0)/'
 plant falls-from-elsewhere battle_view.c 's/y - (f->src_h - sd->drop) \* art_scale(sd)/y - f->src_h + sd->drop/'
+plant evolved-half-kept    battle_view.c 's/^        if (e->type == BEV_FORM_CHANGE \&\& e->mon) take_look(\&sd->mon, e->mon);/        (void)0;/'
 echo "$total plants, $fails not caught"
 [ "$fails" = 0 ]

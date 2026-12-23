@@ -8,6 +8,8 @@
  *   2  a move animation whose first frame changes nothing (100%, no turn, on the Pokemon) covers the same rectangle, flipped the same way, for the
  *      user and the target, from both sides; a frame that mirrors turns it round
  *   3  PokeRogue's own sprites keep the field's zoom, not mirrored, in both too; a Gigantamax one (1.5x) keeps its size with Infinite Fusion's picture
+ *   4  the second half of a fusion evolves: the picture is loaded again for the new pair, before any recall ("the sprite that came back was still the
+ *      one before the evolution")
  * No console: what the GPU makes of it is not checked. */
 #include <math.h>
 #include <stdio.h>
@@ -50,8 +52,23 @@ float text_width(text_style st, const char* s, const text_opts* o) { (void)st, (
 text_opts text_defaults(void) { text_opts o; memset(&o, 0, sizeof o); return o; }
 rr_color text_color(text_style s, bool shadow) { (void)s, (void)shadow; return 0; }
 int mui_reclaim_images(void) { return 0; }
+void ui_play_sound(const char* key) { (void)key; }
+float ui_sound_seconds(const char* key) { (void)key; return 0; }
+void chs_show(const char* a, const char* v) { (void)a, (void)v; }
+void chs_set_variant(const char* v) { (void)v; }
+void chs_hide(void) {}
+void chs_reset(void) {}
+bool chs_busy(void) { return false; }
+const char* i18n_t(char* out, int n, const char* key, ...) { (void)key; if (n > 0) out[0] = 0; return out; }
+const char* i18n_ability_name(int id) { (void)id; return ""; }
+void msgbox_show(msgbox* m, const char* t, float d, bool p) { (void)m, (void)t, (void)d, (void)p; }
+void msgbox_clear(msgbox* m) { (void)m; }
+bool msgbox_done(const msgbox* m) { (void)m; return true; }
+const char* msgbox_take_variant(msgbox* m) { (void)m; return NULL; }
 void menu_sprite_free(menu_sprite* s) { memset(s, 0, sizeof *s); }
-bool menu_sprite_load(menu_sprite* s, const menu_mon* m, bool back) { (void)m; s->atlas = (rr_atlas*)&pic, s->n = 1, s->design = true, s->mirror = back; return true; }
+static menu_mon loaded; /* the last one asked for */
+static int n_loads;
+bool menu_sprite_load(menu_sprite* s, const menu_mon* m, bool back) { loaded = *m, n_loads++; s->atlas = (rr_atlas*)&pic, s->n = 1, s->design = true, s->mirror = back; return true; }
 
 /* the animation: both Pokemon as they stand (frame 1), then both mirrored */
 static const char ANIM[] =
@@ -167,6 +184,21 @@ int main(void) {
   side_of(2)->mon.sprite_scale = 1.5f;
   load_mon_sprite(side_of(2), false), load_mon_sprite(side_of(0), true);
   CHECK(art_scale(side_of(2)) == 1 && art_scale(side_of(0)) != 1 && side_of(0)->sprite.mirror && !side_of(2)->sprite.mirror);
+
+  what = "a fusion's second half evolves"; /* "the sprite that came back was still the one before the evolution" */
+  scene(false, true);
+  side* mine = side_of(0);
+  mine->mon.species = 150, mine->mon.fusion_species = 4, mine->mon.hp = 21;
+  load_mon_sprite(mine, true);
+  const int loads = n_loads;
+  bv_mon now = mine->mon;
+  now.fusion_species = 5, now.hp = 40, now.max_hp = 50, now.n_types = 2, now.types[0] = 13, now.types[1] = 9;
+  const bv_event evolved = {.type = BEV_FORM_CHANGE, .battler = 0, .a = 150, .b = 0, .mon = &now};
+  bv_play(&evolved, 1, NULL, NULL);
+  for (int i = 0; i < 100 && B.cur < B.n_ev; i++) run_event(10);
+  CHECK(n_loads == loads + 1 && loaded.species == 150 && loaded.fusion_species == 5);
+  CHECK(mine->mon.fusion_species == 5 && mine->mon.n_types == 2 && mine->mon.types[0] == 13 && mine->mon.types[1] == 9);
+  CHECK(mine->mon.hp == 21); /* the bar moves in an event of its own */
 
   ba_drop_moves();
   printf("fusion_look_test: %d checks, %d failed\n", checks, failed);
