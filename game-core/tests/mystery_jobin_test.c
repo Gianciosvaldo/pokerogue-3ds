@@ -580,10 +580,13 @@ static void test_win_rental(void)
     force(100, 15, 0, 0, false);
     assert(!in->jobin.used_stand);
     const int relic_before = gc_item_stack(&run, "RELIC_GOLD");
+    const double money_before = run.money, relic_pay = pr_run_get_wave_money_amount(run.wave, 10);
+    assert(relic_pay > 0);
     char keys[8192];
     drain(keys, sizeof keys);
     assert(choose(1, 0));
-    assert(gc_item_stack(&run, "RELIC_GOLD") == relic_before + 1);   /* the Relic Gold */
+    /* the Relic Gold PAYS (10x the wave's money amount, as the reward screen's would); it used to add an inert item and no money */
+    assert(gc_item_stack(&run, "RELIC_GOLD") == relic_before && run.money == money_before + relic_pay && run.stubs[GC_STUB_REWARD_APPLY] == 0);
     assert(run.screen.kind == GC_SCREEN_MYSTERY && run.screen.me_stage == GC_ME_STAGE_JOBIN_CHARCOAL && run.screen.n_options == 1 && run.screen.option_pick[0] == GC_PICK_MEMBER);
     assert(!choose(0, 9));
     const uint32_t id2 = run.party[2].b.id;
@@ -601,7 +604,7 @@ static void test_win_rental(void)
         assert((sys.dex[root].caught_attr & 2) && sys.dex[root].caught_count >= 1);
     }
     assert(held(run.party[4].b.id, "ATTACK_TYPE_BOOSTER", POKEMON_TYPE_BUG, NULL) == 0);   /* no Silver Powder on the shiny */
-    assert(run.screen.kind != GC_SCREEN_MYSTERY && run.money == 5000);   /* no second offer: the loan is gone */
+    assert(run.screen.kind != GC_SCREEN_MYSTERY && run.money == money_before + relic_pay);   /* no second offer: the loan is gone */
     /* a win with a Stand Trick: the loan is offered (one unlocked Silver Powder), no shiny follows */
     begin_duel("jws", false, 0);
     const int species = in->jobin.you_species;
