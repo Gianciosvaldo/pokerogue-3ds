@@ -8,7 +8,9 @@ static unsigned char saved[524288];
 static int checks;
 #define CHECK(x) do{checks++;if(!(x)){fprintf(stderr,"hatch host line%d: %s\n",__LINE__,#x);exit(1);}}while(0)
 static int messages,reveals;
-static void drain(void){gc_event ev;while(gc_run_next_event(&run,&ev)){if(ev.kind==GC_EV_EGG_HATCH){reveals++;CHECK(ev.egg_nature<25);for(int k=0;k<6;k++)CHECK(ev.egg_ivs[k]<=31);CHECK(ev.a==SPECIES_ID_BULBASAUR&&ev.b==0&&ev.egg_variant==0&&!ev.egg_shiny);}if(ev.kind==GC_EV_MESSAGE&&ev.msg.key&&!strcmp(ev.msg.key,"egg:hatchFromTheEgg"))messages++;}}
+/* what each hatch event of the batch says the profile held just before it (EggHatchData.setDex), kept to compare with the batch's own history */
+static gc_event hatches[100];
+static void drain(void){gc_event ev;while(gc_run_next_event(&run,&ev)){if(ev.kind==GC_EV_EGG_HATCH){if(reveals<100)hatches[reveals]=ev;reveals++;CHECK(ev.egg_nature<25);for(int k=0;k<6;k++)CHECK(ev.egg_ivs[k]<=31);CHECK(ev.a==SPECIES_ID_BULBASAUR&&ev.b==0&&ev.egg_variant==0&&!ev.egg_shiny);}if(ev.kind==GC_EV_MESSAGE&&ev.msg.key&&!strcmp(ev.msg.key,"egg:hatchFromTheEgg"))messages++;}}
 int main(void){
  const char *why=NULL;
  for(int n=2;n<=99;n+=97){
@@ -24,8 +26,22 @@ int main(void){
   sys.n_eggs=n;messages=reveals=0;
   for(int i=0;i<n;i++)sys.eggs[i]=(gc_egg){.id=2654435761u+i,.hatch_waves=i==0?0:1,.species=SPECIES_ID_BULBASAUR,.egg_move_index=i%4,.source_type=i%3};
   uint32_t old_hatches=sys.dex[SPECIES_ID_BULBASAUR].hatched_count;
+  const uint64_t caught0=sys.dex[SPECIES_ID_BULBASAUR].caught_attr;const uint32_t natures0=sys.dex[SPECIES_ID_BULBASAUR].nature_attr,abilities0=sys.starters[SPECIES_ID_BULBASAUR].ability_attr;const unsigned moves0=sys.starters[SPECIES_ID_BULBASAUR].egg_moves;
   gc_choice choice={GC_CH_FIGHT,0,-1,0};CHECK(gc_run_choose(&run,&choice,&why));drain();
   CHECK(sys.n_eggs==0&&messages==0&&reveals==n&&!run.ev_overflow);
+  /* the before-hatch state in each event: the first hatch sees what the profile held when the batch began, each later one what the earlier hatches of the batch
+   * left (their caught bits, natures, abilities and egg moves: egg i unlocks move i % 4) */
+  {
+   uint64_t caught=caught0;uint32_t natures=natures0,abilities=abilities0;unsigned moves=moves0;
+   for(int i=0;i<n;i++){
+    const gc_event *h=&hatches[i];
+    CHECK(h->egg_caught_before==caught&&h->egg_nature_before==natures&&h->egg_ability_attr_before==abilities&&h->egg_moves_before==moves);
+    CHECK(h->egg_ability_index<=2);
+    /* what this hatch adds: a gender, a form and the non-shiny bit (DexAttr), its nature (1 << nature + 1) and its ability (1 << index), its egg move */
+    caught|=(h->c==1?8u:4u)|(h->egg_shiny?2u:1u)|128u;natures|=1u<<(h->egg_nature+1);abilities|=1u<<h->egg_ability_index;moves|=1u<<(i%4);
+   }
+   CHECK(moves!=moves0&&hatches[n-1].egg_moves_before!=moves0);   /* the egg-move chain did move, so the equalities above are not trivial */
+  }
   CHECK(sys.dex[SPECIES_ID_BULBASAUR].hatched_count==old_hatches+n);
   CHECK(sys.starters[SPECIES_ID_BULBASAUR].candy_count>=2*n);
   CHECK(sys.starters[SPECIES_ID_BULBASAUR].egg_moves==(n==2?3:15));
