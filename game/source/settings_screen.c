@@ -19,7 +19,7 @@
 /* Window Type is upstream's own setting (uiWindowStyle, label settings:windowType, values "1".."5"): the port keeps the grey 5 as its default */
 _Static_assert(GSET_WINDOW_STYLE_DEFAULT == GM_DEFAULT_WINDOW_STYLE, "the setting's default and the window layer's must be the same style");
 
-typedef enum { ROW_SPEED, ROW_BATTLE_STYLE, ROW_HP, ROW_EXP, ROW_ANIMS, ROW_TYPES, ROW_FUSION, ROW_WINDOW, ROW_AUDIO, ROW_MASTER, ROW_MUSIC, ROW_SOUND, ROW_UNINTERRUPTED, ROWS } row_id;
+typedef enum { ROW_SPEED, ROW_BATTLE_STYLE, ROW_HP, ROW_EXP, ROW_ANIMS, ROW_TYPES, ROW_FUSION, ROW_WINDOW, ROW_AUDIO, ROW_MASTER, ROW_MUSIC, ROW_SOUND, ROW_UNINTERRUPTED, ROW_EGG_SKIP, ROWS } row_id;
 
 static struct {
   settings_args a;
@@ -40,6 +40,7 @@ static int count_of(int row) {
   switch (row) {
     case ROW_SPEED: return RSET_SPEED_TURBO - RSET_SPEED_SLOW + 1;
     case ROW_BATTLE_STYLE: return 2;
+    case ROW_EGG_SKIP: return GSET_EGG_ALWAYS + 1;   /* Never, Ask, Always: upstream's order */
     case ROW_HP:
     case ROW_EXP: return GSET_BAR_SKIP + 1;
     case ROW_ANIMS:
@@ -58,6 +59,7 @@ static int* int_of(int row) {
     case ROW_BATTLE_STYLE: return &S.v.battle_style;
     case ROW_HP: return &S.v.hp_bar_speed;
     case ROW_EXP: return &S.v.exp_speed;
+    case ROW_EGG_SKIP: return &S.v.egg_skip;
     case ROW_MASTER: return &S.v.master;
     case ROW_MUSIC: return &S.v.music;
     case ROW_SOUND: return &S.v.sound;
@@ -106,6 +108,7 @@ static bool step(int row, int dir, bool wrap) {
 
 static bool same_values(const gset_values* a, const gset_values* b) {
   if (a->window_style != b->window_style) return false;
+  if (a->egg_skip != b->egg_skip) return false;
   return a->battle_style == b->battle_style && a->hp_bar_speed == b->hp_bar_speed && a->exp_speed == b->exp_speed && a->move_anims == b->move_anims && a->type_icons == b->type_icons && a->fusion_sprites == b->fusion_sprites &&
          a->audio == b->audio && a->uninterrupted_bgm == b->uninterrupted_bgm && a->master == b->master && a->music == b->music && a->sound == b->sound;
 }
@@ -152,7 +155,7 @@ static bool ss_input(ui_screen* s, ui_button b) {
 
 static const char* const ROW_KEYS[ROWS] = {"settings:gameSpeed", "settings:battleStyle", "settings:hpBarSpeed", "settings:expGainsSpeed",
                                            "settings:moveAnimations", "settings:typeIcons", "settings:fusionSprites", "settings:windowType", "settings:enableAudio", "settings:masterVolume", "settings:bgmVolume", "settings:seVolume",
-                                           "settings:uninterruptedBiomeBgm"};
+                                           "settings:uninterruptedBiomeBgm", "settings:eggSkip"};
 static const char* const BAR_KEYS[4] = {"settings:normal", "settings:fast", "settings:faster", "settings:skip"};
 
 static void value_text(int row, char* out, int n) {
@@ -167,6 +170,7 @@ static void value_text(int row, char* out, int n) {
     case ROW_FUSION:
     case ROW_AUDIO: i18n_t(out, n, v == 0 ? "settings:on" : "settings:off", NULL); break;
     case ROW_UNINTERRUPTED: i18n_t(out, n, v == 0 ? "settings:off" : "settings:on", NULL); break;
+    case ROW_EGG_SKIP: i18n_t(out, n, v == GSET_EGG_NEVER ? "settings:never" : v == GSET_EGG_ASK ? "settings:ask" : "settings:always", NULL); break;
     case ROW_WINDOW: snprintf(out, (size_t)n, "%d", GSET_WINDOW_STYLE_MIN + v); break;
     default:
       if (v == 0) i18n_t(out, n, "settings:mute", NULL);
@@ -189,6 +193,7 @@ static const char* const HELP[ROWS] = {
     "The volume of the music.",
     "The volume of the sound effects.",
     "On: during a run the music stays the biome's, whatever the battle.",
+    "Two or more eggs ready together: Never plays each hatch, Ask offers the Egg Summary, Always goes straight to it.",
 };
 
 static void ss_draw(ui_screen* s, rr_screen which) {
