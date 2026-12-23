@@ -713,7 +713,8 @@ static void draw_sub_k(rr_tex* t, int sx, int sy, int sw, int sh, float px, floa
   }
   C2D_DrawParams p = {{px + g_origin[g_cur][0], py + g_origin[g_cur][1], sw * scale_x, sh * scale_y},
                       {cx, cy}, g_z, angle};
-  if (upright && fabsf(scale_x) == 1.0f && fabsf(scale_y) == 1.0f) {
+  /* 1:1, or as near as a scale that undoes the zoom comes to it */
+  if (upright && fabsf(fabsf(scale_x) - 1.0f) < 1e-4f && fabsf(fabsf(scale_y) - 1.0f) < 1e-4f) {
     /* keep pixel art on the pixel grid */
     p.pos.x = floorf(p.pos.x + 0.5f);
     p.pos.y = floorf(p.pos.y + 0.5f);

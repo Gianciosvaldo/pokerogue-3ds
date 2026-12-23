@@ -834,6 +834,16 @@ static void draw_spr(const spr_t* s, const rr_frame* f) {
   rr_draw(f, s->x, s->y, &o);
 }
 
+/* a copy of a Pokemon: as the battle screen draws the Pokemon itself, then as the animation says */
+static void draw_copy(const spr_t* s, const ba_mon* m) {
+  if (!m->on_field || !m->visible) return;
+  spr_t c = *s;
+  const float art = m->art > 0 ? m->art : 1;
+  c.sx *= m->mirror ? -art : art;
+  c.sy *= art;
+  draw_spr(&c, m->frame);
+}
+
 void ba_draw(ba_layer layer, const ba_mon field[4]) {
   if (!A.active) return;
   item it[1 + 3 * SPR_MAX];
@@ -874,10 +884,10 @@ void ba_draw(ba_layer layer, const ba_mon field[4]) {
       }
       case 2:
         /* pokemonSprite.setVisible(frame.visible && user.visible) */
-        if (field[A.user].on_field && field[A.user].visible) draw_spr(s, field[A.user].frame);
+        draw_copy(s, &field[A.user]);
         break;
       case 3:
-        if (field[A.target].on_field && field[A.target].visible) draw_spr(s, field[A.target].frame);
+        draw_copy(s, &field[A.target]);
         break;
     }
   }

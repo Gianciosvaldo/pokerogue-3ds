@@ -3,7 +3,7 @@
 # every failure and exits 1 if any failed. From any folder: game/tests/run_host_tests.sh
 #
 # Not run here: evtest and switchtest (need upstream's locales/en), startertest (compares against an upstream
-# checkout), animtest and anim_details_test (need libjansson and upstream's animation files), mkfixture (a tool, not a test).
+# checkout), animtest and anim_details_test (need libjansson and upstream's animation files), fusion_look_test (needs libjansson: ci.yml runs it), mkfixture (a tool, not a test).
 # runtest plays 10000 runs (about a minute): below roughly 5000 its evolution coverage floor (5 evolved, 5 cancelled, 3 moves)
 # is not met by chance and is reported as not checked; the floor is never lowered. tests/observer_mutations.py (46 mutations,
 # about 6 minutes) is run by hand.

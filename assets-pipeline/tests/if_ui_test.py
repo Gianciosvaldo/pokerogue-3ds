@@ -82,15 +82,19 @@ def main():
     with tempfile.TemporaryDirectory() as t:
         d, out = os.path.join(t, "if"), os.path.join(t, "ifui.pak")
         make_ui(d)
-        base = if_ui.pc_base(d)
-        assert base.shape == (192, 320, 4) and (base[..., 3] == 255).all()
+        pc = if_ui.pc(d)
+        top, strip = pc["top"], pc["strip"]
+        assert top.shape == (240, 400, 4) and (top[..., 3] == 255).all()
 
         def is_(y, x, rgb):
-            assert tuple(base[y, x, :3]) == rgb, (y, x, base[y, x])
+            assert tuple(top[y, x, :3]) == rgb, (y, x, top[y, x])
 
-        is_(100, 0, PANEL), is_(100, 147, PANEL), is_(100, 148, EDGE), is_(100, 149, SEA)       # the panel, 90 wide with its margin, widened to 150: its own edge is kept
-        is_(2, 154, EDGE), is_(31, 315, EDGE), is_(3, 155, BUTTON), is_(30, 314, BUTTON)          # the party's strip, 162 x 30 at (154, 2)
-        is_(1, 200, SEA), is_(32, 200, SEA), is_(17, 316, SEA), is_(17, 153, SEA), is_(100, 200, SEA)
+        for y in (0, 100, 239):
+            is_(y, 0, PANEL), is_(y, 193, PANEL), is_(y, 194, EDGE), is_(y, 195, SEA)  # the panel, 90 wide with its margin, widened to 196: its own edge is kept
+        for y, h in ((36, 30), (76, 110)):  # the two plates, 184 wide at x 206
+            is_(y, 206, EDGE), is_(y + h - 1, 389, EDGE), is_(y + 1, 207, BUTTON), is_(y + h - 2, 388, BUTTON)
+            is_(y - 1, 300, SEA), is_(y + h, 300, SEA), is_(y + 5, 205, SEA), is_(y + 5, 390, SEA)
+        assert strip.shape == (36, 320, 4) and tuple(strip[0, 0, :3]) == tuple(strip[35, 319, :3]) == EDGE and tuple(strip[1, 1, :3]) == tuple(strip[34, 318, :3]) == BUTTON
         wall = if_ui.wallpaper(d, 3)
         assert wall.shape == (148, 162, 4) and not wall[:25, :20, 3].any() and not wall[:25, 142:, 3].any()
         assert wall[:25, 20:142, 3].all() and wall[25:, :, 3].all()
@@ -106,7 +110,7 @@ def main():
         with open(os.path.join(HERE, "..", "..", "sd-builder", "tests", "image_keys_allow.txt"), encoding="utf-8") as f:
             allowed = {line.split("#", 1)[0].strip() for line in f if line.startswith("images/ifui/")}
         assert allowed and allowed <= want, allowed - want
-        assert frames(r.read("images/ifui/pc")) == {"base": (320, 192)}
+        assert frames(r.read("images/ifui/pc")) == {"top": (400, 240), "strip": (320, 36)}
         assert frames(r.read("images/ifui/wall_16")) == {"wall": (162, 148)}
         assert frames(r.read("images/ifui/hand")) == {k: (32, 32) for k in ("point_1", "point_2", "grab", "fist")}
         assert frames(r.read("images/ifui/fusion")) == {"bg": (256, 192), "splicer": (24, 24), "confetti": (16, 16)}

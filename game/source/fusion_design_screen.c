@@ -20,7 +20,6 @@
 
 static struct {
   menu_mon m;
-  int first;  /* FDES_OWN when PokeRogue's own sprite is a choice, else 0 */
   int n, cur, opened;  /* the pair's designs in the pack; the one shown; the one in use */
   menu_sprite sprite; /* the design shown; one at a time is loaded */
   void (*on_done)(bool changed, void* arg);
@@ -55,8 +54,8 @@ static bool fd_input(ui_screen* s, ui_button b) {
     case BTN_LEFT:
     case BTN_RIGHT:
       ui_play_select();
-      if (b == BTN_RIGHT) show(D.cur + 1 < D.n ? D.cur + 1 : D.first);
-      else show(D.cur > D.first ? D.cur - 1 : D.n - 1);
+      if (b == BTN_RIGHT) show(D.cur + 1 < D.n ? D.cur + 1 : FDES_OWN);
+      else show(D.cur > FDES_OWN ? D.cur - 1 : D.n - 1);
       return true;
     case BTN_ACTION:
     case BTN_CANCEL:
@@ -114,7 +113,6 @@ bool fusion_design_open(const menu_mon* m, void (*on_done)(bool changed, void* a
   if (!fdes_has_choice(m)) return false;
   memset(&D, 0, sizeof D);
   D.m = *m;
-  D.first = fdes_has_own(m) ? FDES_OWN : 0;
   D.n = ifpak_designs(m->species, m->fusion_species);
   D.on_done = on_done;
   D.arg = arg;

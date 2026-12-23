@@ -326,6 +326,7 @@ typedef struct {
   const rr_frame* frames[MENU_SPRITE_MAX_FRAMES]; /* 0001.png, 0002.png... in order */
   int n;
   bool mirror; /* draw it flipped left to right: the back view of an Infinite Fusion sprite, which only has a front (menus/ifpak.h) */
+  bool design; /* an Infinite Fusion picture: finer pixels than PokeRogue's sheets, so the battle screen draws it 1:1 */
 } menu_sprite;
 bool menu_sprite_load(menu_sprite* s, const menu_mon* m, bool back);
 /* One design of an Infinite Fusion picture (menus/ifpak.h) for this fusion, in its shiny colours when a half is shiny, whatever the player chose: the design picker (source/fusion_design_screen.c) */

@@ -1739,7 +1739,7 @@ static void on_design_chosen(bool changed, void* arg) {
   (void)changed, (void)arg;
   pump(NULL);
 }
-/* Right after a fusion: the pair's Infinite Fusion picture is chosen when there are several (fusion_design.h) */
+/* Right after a fusion: the pair's Infinite Fusion picture is chosen when it has one (fusion_design.h) */
 static menu_mon look_of(const gc_mon* g) {
   return (menu_mon){.species = g->b.species, .form = g->b.form, .gender = g->b.gender, .shiny = g->b.shiny, .variant = g->variant,
                     .fusion = g->b.fusion_species != 0, .fusion_species = g->b.fusion_species, .fusion_form = g->b.fusion_form,
@@ -1752,7 +1752,7 @@ static bool ask_fusion_design(int party) {
 }
 
 /* A fusion on screen: the two as they are before the choice is made (scene_before), then, once game-core has done it, the scene (fusion_scene.h, when its
- * optional pictures are there), the design when there are several, and the run goes on */
+ * optional pictures are there), the design when the pair has one, and the run goes on */
 static struct { menu_mon first, second; int id; } FS;
 static void scene_before(int keep, int donor) {
   FS.id = 0;

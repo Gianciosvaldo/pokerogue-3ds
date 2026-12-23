@@ -26,7 +26,8 @@ static int checks, failed;
 static ui_screen* stack[8];
 static int depth, g_which, n_drawn, n_icons, n_error;
 static bool repeating;
-static struct { float x, y; char text[200]; } D[64];
+static int n_text;   /* texts on the screen being drawn */
+static struct { float x, y; char text[200]; } D[64];   /* both screens' */
 static struct { float x, y; int species, fusion; } I[64];
 void ui_push(ui_screen* s) { stack[depth++] = s; }
 void ui_pop(void) { depth--; }
@@ -35,35 +36,43 @@ static int n_open, n_close;
 void ui_play_sound(const char* key) { if (!strcmp(key, "se/ifui/pc_open")) n_open++; else if (!strcmp(key, "se/ifui/pc_close")) n_close++; else CHECK(!"another sound"); }
 void ui_play_error(void) { n_error++; }
 bool ui_input_repeating(void) { return repeating; }
-bool ui_space(ui_space_id sp) { return sp == UI_BOTTOM_UI && g_which == 1; }
+bool ui_space(ui_space_id sp) { return sp == (g_which ? UI_BOTTOM_UI : UI_PHYS_TOP); }
+/* what is drawn stays on its screen: the bottom one's y runs -240..0, the top one is 400 x 240 */
+static bool inside(float x, float y, float w, float h) { return x >= 0 && w > 0 && h > 0 && (g_which ? x + w <= 320 && y >= -240 && y + h <= 0 : x + w <= 400 && y >= 0 && y + h <= 240); }
 void mui_tick(float dt) { (void)dt; }
-void rr_rect(float x, float y, float w, float h, rr_color c) { (void)c; if (g_which) CHECK(x >= 0 && x + w <= 320 && y >= -240 && y + h <= 0); }
+void rr_rect(float x, float y, float w, float h, rr_color c) { (void)c; CHECK(inside(x, y, w, h)); }
 static int n_windows;
-void ui_window(float x, float y, float w, float h, win_variant v) { (void)v; n_windows++; CHECK(x >= 0 && x + w <= 320 && y >= -240 && y + h <= 0); }
+void ui_window(float x, float y, float w, float h, win_variant v) { (void)v; n_windows++; CHECK(inside(x, y, w, h)); }
 void menu_draw_icon_tinted(const menu_mon* m, float x, float y, float ox, float oy, float scale, rr_color tint) {
-  (void)ox, (void)oy, (void)scale, (void)tint;
+  (void)tint;
+  CHECK(g_which && ox == 0.5f && oy == 0.5f && scale == 1 && inside(x - 20, y - 15, 40, 30));   /* an icon at its own size, all of it on the screen */
   I[n_icons].x = x, I[n_icons].y = y, I[n_icons].species = m->species, I[n_icons++].fusion = m->fusion ? m->fusion_species : 0;
 }
 /* the optional art (ifui.pak): there or not, and what was drawn of it */
 const rr_draw_opts RR_DEFAULT_OPTS = {0, 0, 1, 1, 0, 0xFFFFFFFF};
 static bool art;
-static rr_frame ART[4], PIC = {.w = 120, .h = 60, .src_w = 120, .src_h = 60};
+static rr_frame ART[4] = {{.w = 400, .h = 240, .src_w = 400, .src_h = 240}, {.x = 3, .w = 162, .h = 148, .src_w = 162, .src_h = 148}, {.w = 32, .h = 32, .src_w = 32, .src_h = 32}, {.w = 320, .h = 36, .src_w = 320, .src_h = 36}}, PIC = {.w = 120, .h = 60, .src_w = 120, .src_h = 60};
 static char wall[32], hand[16];
 static float hand_x, hand_y, pic_scale;
-static int n_base, n_pic, n_loaded, n_loads, pic_species;
+static int n_base, n_strip, n_wall, n_title, n_pic, n_loaded, n_loads, pic_species;
 const rr_frame* mui_frame(const char* key, const char* frame) {
   if (!art) return NULL;
-  if (!strcmp(key, "ifui/pc")) { CHECK(!strcmp(frame, "base")); return &ART[0]; }
+  if (!strcmp(key, "ifui/pc")) return !strcmp(frame, "top") ? &ART[0] : !strcmp(frame, "strip") ? &ART[3] : NULL;
   if (!strncmp(key, "ifui/wall_", 10)) { snprintf(wall, sizeof wall, "%s", key + 10); CHECK(!strcmp(frame, "wall")); return &ART[1]; }
   CHECK(!strcmp(key, "ifui/hand"));
   snprintf(hand, sizeof hand, "%s", frame);
   return &ART[2];
 }
 void rr_draw(const rr_frame* f, float x, float y, const rr_draw_opts* o) {
-  if (f == &ART[0]) { n_base++; CHECK(!x && y == -240 && !n_icons && !n_drawn); }
-  else if (f == &ART[1]) CHECK(x == 154 && y == -204);
+  if (f == &ART[0]) { n_base++; CHECK(!g_which && !x && !y && !n_text); }
+  else if (f == &ART[3]) { n_strip++; CHECK(g_which && !x && y == -240 && !n_icons); }
+  else if (f != &ART[2] && f != &PIC) {   /* a part of the wallpaper, inside its picture: the title on the top screen, the box under the icons at twice its size */
+    CHECK(f->x >= 3 && f->x + f->w <= 165 && f->y >= 0 && f->y + f->h <= 148 && f->src_w == f->w && f->src_h == f->h && inside(x, y, f->w * o->scale_x, f->h * o->scale_y));
+    if (g_which) { n_wall++; CHECK(o->scale_x == 2 && o->scale_y == 2 && !x && f->w == 160 && f->y == 26 && y == -204 && !n_icons); }
+    else { n_title++; CHECK(o->scale_x == 1 && f->y + f->h <= 25); }
+  }
   else if (f == &ART[2]) hand_x = x, hand_y = y;
-  else { CHECK(f == &PIC && x == 75 && y == -174 && o); n_pic++; pic_scale = o->scale_x; }
+  else { CHECK(f == &PIC && !g_which && x == 98 && y == 91 && o); n_pic++; pic_scale = o->scale_x; }
 }
 /* the picture: one loaded at a time, never a leak */
 bool menu_sprite_load(menu_sprite* s, const menu_mon* m, bool back) { CHECK(!back && !n_loaded); n_loads++; n_loaded = 1; s->n = 1; pic_species = m->species; return true; }
@@ -72,7 +81,8 @@ const rr_frame* menu_sprite_frame(const menu_sprite* s, uint32_t ms) { (void)ms;
 text_opts text_defaults(void) { text_opts o; memset(&o, 0, sizeof o); return o; }
 float text_draw(text_style st, float x, float y, const char* s, const text_opts* o) {
   (void)st, (void)o;
-  CHECK(x >= 0 && x < 320 && y >= -240 && y <= -16);
+  CHECK(g_which ? x >= 0 && x < 320 && y >= -240 && y <= -16 : x >= 0 && x < 400 && y >= 0 && y <= 224);
+  n_text++;
   if (n_drawn < 64) { D[n_drawn].x = x, D[n_drawn].y = y; snprintf(D[n_drawn++].text, sizeof D[0].text, "%s", s); }
   return 0;
 }
@@ -82,7 +92,15 @@ int hint_at(text_style st, float x0, const char* const* t, int n, float x) { (vo
 static char g_buf[64];
 const char* i18n_species_name(int id) { snprintf(g_buf, sizeof g_buf, "S%d", id); return g_buf; }
 const char* i18n_type_name(int id) { snprintf(g_buf, sizeof g_buf, "T%d", id); return g_buf; }
+const char* i18n_move_name(int id) { snprintf(g_buf, sizeof g_buf, "M%d", id); return g_buf; }
 const char* i18n_ability_name(int id) { snprintf(g_buf, sizeof g_buf, "A%d", id); return g_buf; }
+/* the design picker: opened for which Pokemon, with nothing else loaded */
+static menu_mon g_design;
+static int n_design;
+static bool design_there;
+static void (*g_design_done)(bool, void*);
+static void* g_design_arg;
+bool fusion_design_open(const menu_mon* m, void (*on_done)(bool, void*), void* arg) { CHECK(!n_loaded); g_design = *m; n_design++; if (!design_there) return false; g_design_done = on_done, g_design_arg = arg; return true; }
 static uint32_t g_summary;
 void ps_open_summary(const void* run, const void* mon, void (*cb)(void*), void* arg) { (void)run, (void)cb, (void)arg; g_summary = ((const gc_mon*)mon)->b.id; }
 
@@ -106,7 +124,8 @@ void ui_push_confirm(void (*cb)(int, void*), void* arg) { g_confirm = cb, g_conf
 static void confirm(int yes) { void (*f)(int, void*) = g_confirm; g_confirm = NULL; CHECK(f); if (f) f(yes, g_confirm_arg); }
 
 static void draw(void) {
-  for (int w = 0; w < 2; w++) { n_drawn = n_icons = n_windows = n_base = n_pic = 0; g_which = w; for (int i = w ? depth - 1 : 0; i < depth; i++) stack[i]->draw(stack[i], w ? RR_BOTTOM : RR_TOP); if (!w) CHECK(!n_drawn && !n_icons); }
+  n_drawn = n_icons = n_windows = n_base = n_strip = n_wall = n_title = n_pic = 0;
+  for (int w = 0; w < 2; w++) { n_text = 0; g_which = w; for (int i = w ? depth - 1 : 0; i < depth; i++) stack[i]->draw(stack[i], w ? RR_BOTTOM : RR_TOP); }
   g_which = 0;
 }
 static void press(ui_button b) { CHECK(depth > 0); if (depth) stack[depth - 1]->input(stack[depth - 1], b); }
@@ -161,9 +180,9 @@ static gc_choice g_c;
 static bool g_none;
 static void done(const gc_choice* c, void* arg) { CHECK(arg == &n_done && !depth); n_done++; g_none = !c; if (c) g_c = *c; }
 
-/* where the PC draws a place: Infinite Fusion's box, 24 px apart */
-static float px(int place) { return 163 + 24.0f * (place % 6); }
-static float py(int place) { return place < 6 ? 4 : 65 + 23.0f * (place / 6 - 1); }   /* from the screen's top */
+/* where the PC draws a place: six across the bottom screen, the party over the box */
+static float px(int place) { return 4 + 52.0f * (place % 6); }
+static float py(int place) { return place < 6 ? 1 : 37 + 34.0f * (place / 6 - 1); }   /* from the screen's top */
 static bool tap_place(int place) { return tap(px(place) + 3, py(place) + 3); }
 static void wait_ms(float ms) { stack[depth - 1]->update(stack[depth - 1], ms); }
 
@@ -281,7 +300,8 @@ static void the_pc(void) {
   pc();
   draw();
   CHECK(depth == 1 && n_icons == 4 && I[0].species == SPECIES_ID_PIKACHU && I[3].species == SPECIES_ID_BULBASAUR && on_screen("Party 4/6   PC 0/30") && on_screen("S25") && on_screen("Lv.5"));
-  for (int i = 0; i < n_icons; i++) CHECK(I[i].x == px(i) + 12 && I[i].y == -240 + py(i) + 11.5f);
+  for (int i = 0; i < n_icons; i++) CHECK(I[i].x == px(i) + 26 && I[i].y == -240 + py(i) + 17);
+  { char mv[16]; snprintf(mv, sizeof mv, "M%d", r.party[r.party_order[0]].b.moves[0]); CHECK(r.party[r.party_order[0]].b.moves[0] && on_screen(mv)); }
   go(1);
   CHECK(on_screen("S4") && on_screen("1 item"));
   /* Summary, and every place of the grid can be reached; A on an empty one does nothing */
@@ -299,7 +319,7 @@ static void the_pc(void) {
   put(0, 20);
   CHECK(g_ok && r.fm.box[14].species == SPECIES_ID_PIKACHU && r.n_party == 3);
   draw();
-  CHECK(I[n_icons - 1].species == SPECIES_ID_PIKACHU && I[n_icons - 1].x == px(20) + 12 && I[n_icons - 1].y == -240 + py(20) + 11.5f);
+  CHECK(I[n_icons - 1].species == SPECIES_ID_PIKACHU && I[n_icons - 1].x == px(20) + 26 && I[n_icons - 1].y == -240 + py(20) + 17);
   put(20, 35);
   CHECK(g_ok && g_c.kind == GC_CH_PC_MOVE && !r.fm.box[14].species && r.fm.box[29].species == SPECIES_ID_PIKACHU);
   const int first = r.party[r.party_order[0]].b.species;
@@ -334,7 +354,24 @@ static void the_pc(void) {
   CHECK(!on_screen("Fuse") && answer("Reverse"));
   press(BTN_ACTION);
   CHECK(g_ok && g_c.kind == GC_CH_REVERSE);
+  /* Design: for the fusion only, in the party and in the box; its picture makes room for the picker's and comes back after it */
+  go(f);
+  wait_ms(300);
+  CHECK(n_loaded);
+  press(BTN_ACTION);
+  design_there = true;
+  CHECK(answer("Design") && n_design == 1 && g_design.fusion && g_design.species == r.party[r.party_order[f]].b.species && g_design.fusion_species == r.party[r.party_order[f]].b.fusion_species);
+  wait_ms(300); CHECK(!n_loaded);
+  g_design_done(true, g_design_arg); wait_ms(300); CHECK(n_loaded);
+  design_there = false;
+  n = n_error;
+  press(BTN_ACTION); CHECK(answer("Design") && n_design == 2 && n_error == n + 1 && on_screen("no other design"));
+  n_error = n;
+  wait_ms(300); CHECK(n_loaded);
+  go((f + 1) % 3); press(BTN_ACTION); CHECK(!on_screen("Design")); press(BTN_CANCEL);
   put(f, 9);
+  go(9); press(BTN_ACTION); CHECK(on_screen("Release") && answer("Design") && n_design == 3 && g_design.fusion_species == r.fm.box[3].fusion_species);
+  n_error = n;
   draw();
   CHECK(g_ok && r.fm.box[3].fusion_species && I[n_icons - 1].fusion == r.fm.box[3].fusion_species);
   put(9, 5);
@@ -360,11 +397,11 @@ static void the_pc(void) {
   /* Release asks first */
   press(BTN_ACTION); CHECK(answer("Release") && on_screen("gone for good") && answer("Go back") && n_choices == n && depth == 1);
   press(BTN_ACTION); CHECK(answer("Release") && answer("Release") && g_ok && g_c.kind == GC_CH_PC_RELEASE && g_c.a == 2 && !r.fm.box[2].species);
-  /* taps: once is the cursor, again is A; the hints are their buttons; the info panel does nothing */
+  /* taps: once is the cursor, again is A; the hints are their buttons; the place's edges are its own, the hints' line is no place */
   n = n_choices;
   CHECK(tap_place(9) && on_screen("S19") && depth == 1);   /* the box's fourth place */
   CHECK(tap_place(9) && depth == 2 && answer("Move") && tap_place(8) && g_c.kind == GC_CH_PC_MOVE && g_c.a == 3 && g_c.b == 2);
-  CHECK(!tap(60, 60) && n_choices == n + 1);
+  CHECK(!tap(1, 60) && !tap(318, 60) && !tap(300, 225) && n_choices == n + 1);
   /* leaving: B asks, No stays, Yes leaves; START does the same */
   press(BTN_CANCEL);
   CHECK(on_screen("Leave the PC?"));
@@ -386,11 +423,11 @@ static void looks(void) {
   r.biome = BIOME_ID_VOLCANO;
   pc();
   draw();
-  CHECK(!n_base && n_windows == 4 && !n_pic);
-  const float lv = D[1].y;
+  CHECK(!n_base && !n_strip && !n_wall && !n_title && n_windows == 7 && !n_pic);
+  const float lv = D[2].y;
   art = true;
   draw();
-  CHECK(n_base == 1 && n_windows == 1 && !strcmp(wall, "5") && !strcmp(hand, "point_1") && hand_x == px(0) - 2 && hand_y == -240 + py(0) - 20 && D[1].y == lv);
+  CHECK(n_base == 1 && n_strip == 1 && n_wall == 1 && n_title == 1 && n_windows == 1 && !strcmp(wall, "5") && !strcmp(hand, "point_1") && hand_x == px(0) + 28 && hand_y == -240 + py(0) - 14 && D[2].y == lv);
   wait_ms(450); draw();
   CHECK(!strcmp(hand, "point_2"));
   /* every biome of the run has a wallpaper that is in the pack */
@@ -403,7 +440,7 @@ static void looks(void) {
   draw(); CHECK(!n_pic && !n_loaded);
   wait_ms(150); CHECK(!n_loads);
   wait_ms(60); wait_ms(60); draw();
-  CHECK(n_loads == 1 && n_pic == 1 && pic_species == r.party[r.party_order[1]].b.species && pic_scale == 0.8f);
+  CHECK(n_loads == 1 && n_pic == 1 && pic_species == r.party[r.party_order[1]].b.species && pic_scale == 116 / 120.0f);
   go(4); CHECK(!n_loaded); wait_ms(300); CHECK(n_loads == 1);   /* nobody there */
   go(2); wait_ms(300); CHECK(n_loads == 2);
   press(BTN_ACTION); CHECK(answer("Move")); draw(); CHECK(!strcmp(hand, "fist"));

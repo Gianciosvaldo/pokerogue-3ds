@@ -1,5 +1,5 @@
 #!/bin/sh
-# Which species show their female icon: show icon_female_test can fail. Each plant changes one line of a copy of menus/icon.c, rebuilds the
+# Which species show their female icon, and where a fused icon's halves go: show icon_female_test can fail. Each plant changes one line of a copy of menus/icon.c, rebuilds the
 # test over it and runs it; every copy must fail (a non-zero exit).
 # Usage: tests/icon_female_plant.sh   (from any folder)
 set -e
@@ -31,5 +31,7 @@ plant mega-z-female        's/      return strcmp(form_key, "mega") \&\& strcmp(
 plant males-too            's/female \&\& female_icon(id, fk) ? "-f" : ""/female_icon(id, fk) ? "-f" : ""/'
 plant never-female         's/female \&\& female_icon(id, fk) ? "-f" : ""/0 \&\& female_icon(id, fk) ? "-f" : ""/'
 plant female-all           's/female \&\& female_icon(id, fk) ? "-f" : ""/female ? "-f" : ""/'
+plant fused-head-offset    's/^  top.off_x = top.off_y = 0;/  top.off_y = 0;/'
+plant fused-body-offset    's/^  bot.off_x = bot.off_y = 0;/  bot.off_y = 0;/'
 echo "$total plants, $fails not caught"
 [ "$fails" = 0 ]
