@@ -1033,6 +1033,22 @@ $(ESF_EXE): egsummary_feed_test.c $(ESF_FEED) build/ptx_core.a
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined egsummary_feed_test.c $(ESF_FEED) ../source/egsummary_model.c ../source/scroll_grid.c ../gen/gm_enum_names.c build/ptx_core.a -lm -o $@
 endif
 
+# the Egg Summary screen (source/egsummary_screen.c) over the real model and data feed and a fake drawing layer; make egsummary_screen_test && build/egsummary_screen_test
+ESS_DEPS := ../source/egsummary_model.c ../source/egsummary_feed.c ../source/scroll_grid.c ../gen/gm_enum_names.c
+build/egsummary_screen_test: egsummary_screen_test.c ../source/egsummary_screen.c $(ESS_DEPS) build/ptx_core.a
+	@mkdir -p build
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined egsummary_screen_test.c ../source/egsummary_screen.c $(ESS_DEPS) build/ptx_core.a -lm -o $@
+egsummary_screen_test: build/egsummary_screen_test
+.PHONY: egsummary_screen_test
+
+# the same test built over another copy of the screen (egsummary_screen_plant.sh): make ESS_SCREEN=<egsummary_screen.c> ESS_OUT=<exe> <exe>
+ESS_SCREEN ?= ../source/egsummary_screen.c
+ESS_OUT ?= build/egsummary_screen_test
+ifneq ($(ESS_OUT),build/egsummary_screen_test)
+$(ESS_OUT): egsummary_screen_test.c $(ESS_SCREEN) $(ESS_DEPS) build/ptx_core.a
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined egsummary_screen_test.c $(ESS_SCREEN) $(ESS_DEPS) build/ptx_core.a -lm -o $@
+endif
+
 # the Egg List screen (source/egglist_screen.c) over the real model and a fake drawing layer; make egglist_screen_test && build/egglist_screen_test
 ELS_OWN := egglist_screen_test.c ../source/egglist_screen.c ../source/egglist_model.c ../source/scroll_grid.c
 build/egglist_screen_test: $(ELS_OWN) build/ptx_core.a
