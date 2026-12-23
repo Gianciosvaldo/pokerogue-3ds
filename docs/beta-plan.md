@@ -1,5 +1,7 @@
 # PokeRogue 3DS: plan to 10 October 2026
 
+> **Historical snapshot.** Written between 2026-09-28 and 2026-10-16, before most of the app existed: its tasks, stand-ins and "not done" lists were completed or superseded. Start from the [README](../README.md), the folder READMEs and `git log`; the change indexes are [CHANGES-SINCE-2026-10-04](CHANGES-SINCE-2026-10-04.md) and [CHANGES-SINCE-2026-10-25](CHANGES-SINCE-2026-10-25.md) (work after 2026-11-19 has no index yet). The rules and the owner's settled decisions in it still apply: offline game, no Pokemon assets in git, Node 22 for the pinned differentials.
+
 Written 2026-09-28 (copy of /mnt/project-files/beta-plan/beta-plan.md, kept here for sessions that can't read the project files) from repo main `4195d37` (no open PRs) and upstream `pagefaultgames/pokerogue` at the pin `8555c08`, checked out to size what's left.
 Tags: **[measured]** means I counted or ran it. **[inferred]** means it's my estimate. The time estimates are all inferred.
 

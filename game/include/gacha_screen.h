@@ -8,9 +8,8 @@
  * runs ONE purchase through profile_tx and opens the capsule screen (C07) on its committed result.
  *
  * Buttons: LEFT / RIGHT machine, UP / DOWN option, A pull (then Yes / No), B leave. A held button does its action once (the auto-repeat
- * of a held button is ignored by every action; only the cursor moves keep repeating). The framework routes no touch input to ui
- * screens (only the shop's own layer reads the touch screen), so there is no touch path to a purchase: the buttons are the whole
- * control.
+ * of a held button is ignored by every action; only the cursor moves keep repeating). A tap on a hint, an option or the Yes / No
+ * choices does what its button does (gs_touch).
  *
  * Opening it first settles what a restart left behind: a purchase begun and not finished is finished (the same transaction, the same
  * result), and a committed pull that was never shown is shown, once. Neither pulls again. Until a shown result is closed no new

@@ -10,8 +10,7 @@
  * Buttons: A pulls the knob (once); during the drop B or START skips to the finished result (the supplied results are shown at once,
  * nothing is pulled again); when it is finished UP / DOWN scroll the list and A, B or START leave (after a short pause so a button still
  * being held does not close it); B leaves before the pull. A held button does its action once: the auto-repeat of a held button is
- * ignored (ui_input_repeating). The framework routes no touch input to ui screens (only the shop's own layer reads the touch screen), so
- * there is no touch gesture; the buttons are the whole control.
+ * ignored (ui_input_repeating). A tap on a hint, the knob or a result row does what its button does (cs_touch).
  *
  * Callbacks: on_settled is called once per opening, when the results are all shown, whether the time ran out or the player skipped. It
  * is never called if the screen is left before that. on_exit is called once per opening, from the screen's input, when the player
