@@ -1201,3 +1201,13 @@ $(PPS_OUT): pokedexpage_screen_test.c $(PPS_SCREEN) $(PPS_DEPS) ../include/poked
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined pokedexpage_screen_test.c $(PPS_SCREEN) $(PPS_DEPS) build/ptx_core.a -lm -o $@
 pokedexpage_screen_test: build/pokedexpage_screen_test
 .PHONY: pokedexpage_screen_test
+
+# the species page's base stats, abilities and natures against upstream's real handler (pokedex-panels.producer.test.ts);
+# make pokedexpage_panels_test && build/pokedexpage_panels_test [fixture]
+PPP_MODEL ?= ../source/pokedexpage_model.c
+PPP_EXE ?= build/pokedexpage_panels_test
+$(PPP_EXE): pokedexpage_panels_test.c $(PPP_MODEL) ../include/pokedexpage_model.h build/ptx_core.a
+	@mkdir -p $(dir $@)
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined pokedexpage_panels_test.c $(PPP_MODEL) ../gen/gm_enum_names.c build/ptx_core.a -lm -o $@
+pokedexpage_panels_test: build/pokedexpage_panels_test
+.PHONY: pokedexpage_panels_test
