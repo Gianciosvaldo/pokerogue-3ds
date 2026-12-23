@@ -108,6 +108,12 @@ typedef struct {
     bool egg_shiny, egg_move_rare;
     uint8_t egg_nature, egg_ivs[6], egg_previous_ivs[6];
     uint16_t egg_move;
+    /* GC_EV_EGG_HATCH: what the profile held just BEFORE this egg's hatch updated it (EggHatchData.setDex: dexEntryBeforeUpdate / starterDataEntryBeforeUpdate),
+     * which the Egg Summary reads to mark what is new (the dex entry is the hatched species', the starter entry its root's). egg_ability_index is the hatched
+     * Pokemon's own (0, 1, 2 = hidden). Runtime only, like the rest of the event. */
+    uint8_t egg_ability_index, egg_moves_before;   /* egg_moves_before: the root's StarterDataEntry.eggMoves bits */
+    uint32_t egg_nature_before, egg_ability_attr_before;
+    uint64_t egg_caught_before;
     int32_t hp;                /* GC_EV_LEVEL_UP only */
 } gc_event;
 

@@ -101,5 +101,11 @@ plant window-hook-gets-raw       's/^  if (G.window_hook) G.window_hook(c.window
 plant window-hook-is-sound-hook  's/^void gset_set_window_hook(void (\*fn)(int)) { G.window_hook = fn; }/void gset_set_window_hook(void (*fn)(int)) { (void)fn; }/'
 plant window-hook-gets-default   's/^  if (G.window_hook) G.window_hook(c.window_style);/  if (G.window_hook) G.window_hook(GSET_WINDOW_STYLE_DEFAULT);/'
 plant window-read-is-master      's/^int gset_window_style(void) { return gset_get()->window_style; }/int gset_window_style(void) { return gset_get()->master; }/'
+plant default-egg-skip-never     's/  v->egg_skip = GSET_EGG_ASK;/  v->egg_skip = GSET_EGG_NEVER;/'
+plant egg-skip-accepts-3         's/IS("egg_skip") \&\& val >= GSET_EGG_NEVER \&\& val <= GSET_EGG_ALWAYS/IS("egg_skip") \&\& val >= GSET_EGG_NEVER \&\& val <= 3/'
+plant egg-skip-range-high        's/v->egg_skip > GSET_EGG_ALWAYS) return false;/v->egg_skip > 3) return false;/'
+plant egg-skip-not-saved         's/fusion_sprites=%d\\negg_skip=%d\\n"/fusion_sprites=%d\\negg_skip=1%d\\n"/'
+plant egg-skip-not-clamped       's/^  c.egg_skip = clamp(c.egg_skip, GSET_EGG_NEVER, GSET_EGG_ALWAYS);/  ;/'
+plant egg-skip-read-wrong        's/^int gset_egg_skip(void) { return gset_get()->egg_skip; }/int gset_egg_skip(void) { return GSET_EGG_ASK; }/'
 echo "$total planted, $fails not caught"
 [ "$fails" = 0 ]

@@ -39,11 +39,13 @@ void gset_defaults(gset_values* v) {
   v->window_style = GSET_WINDOW_STYLE_DEFAULT;
   v->audio = true;
   v->uninterrupted_bgm = false;
+  v->egg_skip = GSET_EGG_ASK;
   v->master = v->music = v->sound = GSET_VOLUME_MAX;
 }
 
 static bool in_range(const gset_values* v) {
   if (v->window_style < GSET_WINDOW_STYLE_MIN || v->window_style > GSET_WINDOW_STYLE_MAX) return false;
+  if (v->egg_skip < GSET_EGG_NEVER || v->egg_skip > GSET_EGG_ALWAYS) return false;
   return v->battle_style >= GSET_BATTLE_SWITCH && v->battle_style <= GSET_BATTLE_SET && v->hp_bar_speed >= GSET_BAR_NORMAL && v->hp_bar_speed <= GSET_BAR_SKIP &&
          v->exp_speed >= GSET_BAR_NORMAL && v->exp_speed <= GSET_BAR_SKIP && v->master >= 0 && v->master <= GSET_VOLUME_MAX && v->music >= 0 &&
          v->music <= GSET_VOLUME_MAX && v->sound >= 0 && v->sound <= GSET_VOLUME_MAX;
@@ -72,6 +74,7 @@ static void set_key(gset_values* v, const char* key, size_t kn, int val) {
   else if (IS("window_style") && val >= GSET_WINDOW_STYLE_MIN && val <= GSET_WINDOW_STYLE_MAX) v->window_style = val;
   else if (IS("audio") && (val == 0 || val == 1)) v->audio = val == 1;
   else if (IS("uninterrupted_bgm") && (val == 0 || val == 1)) v->uninterrupted_bgm = val == 1;
+  else if (IS("egg_skip") && val >= GSET_EGG_NEVER && val <= GSET_EGG_ALWAYS) v->egg_skip = val;
   else if (IS("master") && val >= 0 && val <= GSET_VOLUME_MAX) v->master = val;
   else if (IS("music") && val >= 0 && val <= GSET_VOLUME_MAX) v->music = val;
   else if (IS("sound") && val >= 0 && val <= GSET_VOLUME_MAX) v->sound = val;
@@ -102,8 +105,8 @@ bool gset_load(gset_values* v) {
 bool gset_save(const gset_values* v) {
   if (!v || !in_range(v)) return false;
   char buf[256];
-  const int n = snprintf(buf, sizeof buf, "battle_style=%d\nhp_bar_speed=%d\nexp_speed=%d\nmove_anims=%d\ntype_icons=%d\nwindow_style=%d\naudio=%d\nuninterrupted_bgm=%d\nmaster=%d\nmusic=%d\nsound=%d\nfusion_sprites=%d\n", v->battle_style,
-                         v->hp_bar_speed, v->exp_speed, v->move_anims ? 1 : 0, v->type_icons ? 1 : 0, v->window_style, v->audio ? 1 : 0, v->uninterrupted_bgm ? 1 : 0, v->master, v->music, v->sound, v->fusion_sprites ? 1 : 0);
+  const int n = snprintf(buf, sizeof buf, "battle_style=%d\nhp_bar_speed=%d\nexp_speed=%d\nmove_anims=%d\ntype_icons=%d\nwindow_style=%d\naudio=%d\nuninterrupted_bgm=%d\nmaster=%d\nmusic=%d\nsound=%d\nfusion_sprites=%d\negg_skip=%d\n", v->battle_style,
+                         v->hp_bar_speed, v->exp_speed, v->move_anims ? 1 : 0, v->type_icons ? 1 : 0, v->window_style, v->audio ? 1 : 0, v->uninterrupted_bgm ? 1 : 0, v->master, v->music, v->sound, v->fusion_sprites ? 1 : 0, v->egg_skip);
   if (n <= 0 || n >= (int)sizeof buf) return false;
   return do_write(buf, (size_t)n) == SAVE_OK;
 }
@@ -130,6 +133,7 @@ void gset_set(const gset_values* v) {
   c.music = clamp(c.music, 0, GSET_VOLUME_MAX);
   c.sound = clamp(c.sound, 0, GSET_VOLUME_MAX);
   c.window_style = clamp(c.window_style, GSET_WINDOW_STYLE_MIN, GSET_WINDOW_STYLE_MAX);
+  c.egg_skip = clamp(c.egg_skip, GSET_EGG_NEVER, GSET_EGG_ALWAYS);
   G.v = c;
   G.have_v = true;
   if (G.hook) G.hook(gset_music_gain(), gset_sound_gain());
@@ -143,6 +147,7 @@ bool gset_fusion_sprites(void) { return gset_get()->fusion_sprites; }
 int gset_window_style(void) { return gset_get()->window_style; }
 bool gset_audio_enabled(void) { return gset_get()->audio; }
 bool gset_uninterrupted_bgm(void) { return gset_get()->uninterrupted_bgm; }
+int gset_egg_skip(void) { return gset_get()->egg_skip; }
 
 /* upstream: `if (speed) duration = speed >= 3 ? 0 : duration / Math.pow(2, speed)` */
 static float scaled(float ms, int speed) {

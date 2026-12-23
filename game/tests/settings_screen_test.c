@@ -135,9 +135,10 @@ static const drawn_t* find(const char* exact) {
 }
 static bool near(float a, float b) { return (a > b ? a - b : b - a) < 0.001f; }
 
-enum { R_SPEED, R_STYLE, R_HP, R_EXP, R_ANIMS, R_TYPES, R_FUSION, R_WINDOW, R_AUDIO, R_MASTER, R_MUSIC, R_SOUND, R_UNINT, N_ROWS };
+enum { R_SPEED, R_STYLE, R_HP, R_EXP, R_ANIMS, R_TYPES, R_FUSION, R_WINDOW, R_AUDIO, R_MASTER, R_MUSIC, R_SOUND, R_UNINT, R_EGG, N_ROWS };
+#define VIS 12   /* the rows shown at once; the list scrolls with the cursor */
 static const char* const LABELS[N_ROWS] = {"settings:gameSpeed", "settings:battleStyle", "settings:hpBarSpeed", "settings:expGainsSpeed", "settings:moveAnimations",
-                                           "settings:typeIcons", "settings:fusionSprites", "settings:windowType", "settings:enableAudio", "settings:masterVolume", "settings:bgmVolume", "settings:seVolume", "settings:uninterruptedBiomeBgm"};
+                                           "settings:typeIcons", "settings:fusionSprites", "settings:windowType", "settings:enableAudio", "settings:masterVolume", "settings:bgmVolume", "settings:seVolume", "settings:uninterruptedBiomeBgm", "settings:eggSkip"};
 
 /* the value text row `i` shows: the one drawn on the same line as its label, to the right */
 static const char* value_of_row(int i) {
@@ -189,8 +190,8 @@ int main(void) {
   open_fresh();
   CHECK(n_push == 1 && g_screen && !strcmp(g_screen->name, "settings") && (g_screen->flags & UI_OVERLAY), "pushed as an overlay");
   draw(1);
-  for (int i = 0; i < N_ROWS - 1; i++) CHECK(find(LABELS[i]) != NULL, "label %d (%s) drawn", i, LABELS[i]);
-  CHECK(find(LABELS[N_ROWS - 1]) == NULL, "the 13th row is below the visible twelve until the cursor gets there");
+  for (int i = 0; i < VIS; i++) CHECK(find(LABELS[i]) != NULL, "label %d (%s) drawn", i, LABELS[i]);
+  for (int i = VIS; i < N_ROWS; i++) CHECK(find(LABELS[i]) == NULL, "row %d (%s) is below the visible twelve until the cursor gets there", i, LABELS[i]);
   CHECK(VALUE_IS(R_SPEED, "settings:gameSpeedNormal") && VALUE_IS(R_STYLE, "settings:switch") && VALUE_IS(R_HP, "settings:normal") && VALUE_IS(R_EXP, "settings:normal") &&
         VALUE_IS(R_ANIMS, "settings:on") && VALUE_IS(R_TYPES, "settings:on") && VALUE_IS(R_WINDOW, "5") && VALUE_IS(R_AUDIO, "settings:on") && VALUE_IS(R_MASTER, "100") &&
         VALUE_IS(R_MUSIC, "100") && VALUE_IS(R_SOUND, "100") && VALUE_IS(R_UNINT, "settings:off"),
@@ -200,8 +201,8 @@ int main(void) {
   CHECK(find("How fast animations and text play.") != NULL, "the first row's help is in the strip");
   {
     const drawn_t* a = find(LABELS[0]);
-    const drawn_t* b = find(LABELS[N_ROWS - 2]);
-    CHECK(a && b && near(b->y - a->y, (N_ROWS - 2) * 14.0f), "rows are 14 px apart (%.1f)", b ? b->y - a->y : -1.0f);
+    const drawn_t* b = find(LABELS[VIS - 1]);
+    CHECK(a && b && near(b->y - a->y, (VIS - 1) * 14.0f), "rows are 14 px apart (%.1f)", b ? b->y - a->y : -1.0f);
     /* twelve rows are shown at a time and must fit: the window is wholly on the screen (physical y = ui y + 240, so >= 0) and above the message strip (which starts at -48) */
     CHECK(n_win == 2 && g_win[0].y + 240 >= 0 && g_win[0].y + g_win[0].h <= -48 && g_win[0].screen == 1, "the rows' window is on the screen: y %.1f, bottom %.1f", g_win[0].y + 240, g_win[0].y + g_win[0].h);
     CHECK(a->y >= g_win[0].y && b->y + 14 <= g_win[0].y + g_win[0].h, "and holds every row (first %.1f, last %.1f in %.1f..%.1f)", a->y, b->y, g_win[0].y, g_win[0].y + g_win[0].h);
@@ -216,7 +217,7 @@ int main(void) {
   CHECK(press(BTN_UP), "Up is taken");
   CHECK(n_select == sel0 + 1, "and heard");
   draw(1);
-  CHECK(near(g_cursor_y, find(LABELS[N_ROWS - 1])->y + 8) && find("On: during a run the music stays the biome's, whatever the battle.") != NULL, "Up from the first row goes to the last");
+  CHECK(near(g_cursor_y, find(LABELS[N_ROWS - 1])->y + 8) && find("Two or more eggs ready together: Never plays each hatch, Ask offers the Egg Summary, Always goes straight to it.") != NULL, "Up from the first row goes to the last");
   CHECK(press(BTN_DOWN), "Down is taken");
   CHECK(n_select == sel0 + 2, "and heard");
   draw(1);
@@ -471,6 +472,34 @@ int main(void) {
   press(BTN_ACTION);
   CHECK(!gset_get()->uninterrupted_bgm, "A wraps back to Off");
 
+  /* ---- Egg Skip (row 13): Ask first (upstream's default), Never and Always on either side of it */
+  open_fresh();
+  for (int i = 0; i < R_EGG; i++) press(BTN_DOWN);
+  draw(1);
+  CHECK(gset_get()->egg_skip == GSET_EGG_ASK && gset_egg_skip() == GSET_EGG_ASK && VALUE_IS(R_EGG, "settings:ask"), "Ask at first, drawn as Ask");
+  press(BTN_LEFT);
+  draw(1);
+  CHECK(gset_egg_skip() == GSET_EGG_NEVER && VALUE_IS(R_EGG, "settings:never") && gset_get()->uninterrupted_bgm == false && gset_get()->battle_style == GSET_BATTLE_SWITCH, "Left: Never, in force and drawn, nothing else moved");
+  const int sel_egg = n_select;
+  CHECK(press(BTN_LEFT) && n_select == sel_egg && gset_egg_skip() == GSET_EGG_NEVER, "Left at Never stays (no change, no sound)");
+  press(BTN_RIGHT);
+  press(BTN_RIGHT);
+  draw(1);
+  CHECK(gset_egg_skip() == GSET_EGG_ALWAYS && VALUE_IS(R_EGG, "settings:always"), "Right twice: Always, in force and drawn");
+  const int sel_always = n_select;
+  CHECK(press(BTN_RIGHT) && n_select == sel_always && gset_egg_skip() == GSET_EGG_ALWAYS, "Right at Always stays (no change, no sound)");
+  press(BTN_ACTION);
+  CHECK(gset_egg_skip() == GSET_EGG_NEVER, "A wraps from Always to Never");
+  press(BTN_ACTION);
+  CHECK(gset_egg_skip() == GSET_EGG_ASK, "A: Ask");
+  CHECK(g_files[0].writes == 0 && g_files[1].writes == 0, "no write while choosing");
+  press(BTN_ACTION);   /* Always */
+  press(BTN_CANCEL);
+  {
+    gset_values back;
+    CHECK(gset_load(&back) && back.egg_skip == GSET_EGG_ALWAYS && file_of("options")->writes == 1, "B writes it: read back Always, options written once");
+  }
+
   /* ---- nothing is written while choosing, and B without a change writes nothing */
   open_fresh();
   press(BTN_DOWN);
@@ -532,7 +561,7 @@ int main(void) {
   for (int row = 0; row < N_ROWS; row++) {
     open_fresh();
     for (int i = 0; i < row; i++) press(BTN_DOWN);
-    press(row <= 1 || row == R_ANIMS || row == R_TYPES || row == R_FUSION || row == R_AUDIO || row == R_UNINT ? BTN_RIGHT : row <= 3 || row == R_WINDOW ? BTN_ACTION : BTN_LEFT);   /* the first value of the speed, battle style, animations, type icons, audio and uninterrupted rows is stepped off with Right, rows 2 and 3 and the window style (5 -> 1) with A, a volume is turned down */
+    press(row <= 1 || row == R_ANIMS || row == R_TYPES || row == R_FUSION || row == R_AUDIO || row == R_UNINT || row == R_EGG ? BTN_RIGHT : row <= 3 || row == R_WINDOW ? BTN_ACTION : BTN_LEFT);   /* the first value of the speed, battle style, animations, type icons, audio and uninterrupted rows is stepped off with Right, rows 2 and 3 and the window style (5 -> 1) with A, a volume is turned down */
     press(BTN_CANCEL);
     CHECK((row == 0) == (file_of("settings")->writes == 1) && (row == 0) == (file_of("options")->writes == 0) && (row != 0) == (file_of("options")->writes == 1),
           "row %d: options written %d, settings written %d", row, file_of("options")->writes, file_of("settings")->writes);
@@ -563,6 +592,7 @@ int main(void) {
     g.window_style = 2;
     g.audio = false;
     g.uninterrupted_bgm = true;
+    g.egg_skip = GSET_EGG_NEVER;
     g.master = 0;
     g.music = 3;
     g.sound = 7;
@@ -571,7 +601,7 @@ int main(void) {
     settings_screen_open(&a);
     draw(1);
     CHECK(VALUE_IS(R_STYLE, "settings:set") && VALUE_IS(R_HP, "settings:faster") && VALUE_IS(R_EXP, "settings:skip") && VALUE_IS(R_ANIMS, "settings:off") && VALUE_IS(R_TYPES, "settings:off") && VALUE_IS(R_WINDOW, "2") &&
-          VALUE_IS(R_AUDIO, "settings:off") && VALUE_IS(R_MASTER, "settings:mute") && VALUE_IS(R_MUSIC, "30") && VALUE_IS(R_SOUND, "70") && VALUE_IS(R_UNINT, "settings:on"),
+          VALUE_IS(R_AUDIO, "settings:off") && VALUE_IS(R_MASTER, "settings:mute") && VALUE_IS(R_MUSIC, "30") && VALUE_IS(R_SOUND, "70") && VALUE_IS(R_UNINT, "settings:on") && VALUE_IS(R_EGG, "settings:never"),
           "the options in force are shown: %s %s %s %s %s %s %s %s %s %s %s", value_of_row(1), value_of_row(2), value_of_row(3), value_of_row(4), value_of_row(5), value_of_row(6),
           value_of_row(7), value_of_row(8), value_of_row(9), value_of_row(10), value_of_row(11));
     press(BTN_CANCEL);
@@ -591,15 +621,18 @@ int main(void) {
     CHECK(!g_screen->touch(g_screen, 5, y_tap) && !g_screen->touch(g_screen, 315, y_tap), "left and right of the window: nothing");
     const drawn_t* first = find(LABELS[0]);
     CHECK(!g_screen->touch(g_screen, 160, first->y + 240 - 12), "above the rows: nothing");
-    const drawn_t* last = find(LABELS[N_ROWS - 2]);
+    const drawn_t* last = find(LABELS[VIS - 1]);
     CHECK(!g_screen->touch(g_screen, 160, last->y + 240 + 18), "below the rows: nothing");
     /* the list is scrolled (Up from the first row is the last row): a tap lands on the row it is over, not on the row at the same place unscrolled */
     open_fresh();
     press(BTN_UP);
     draw(1);
     last = find(LABELS[N_ROWS - 1]);
-    CHECK(last && find(LABELS[0]) == NULL && find(LABELS[1]) != NULL, "scrolled: the first row is off, the last on");
-    CHECK(g_screen->touch(g_screen, 160, last->y + 240 + 2) && gset_get()->uninterrupted_bgm && gset_uninterrupted_bgm(), "the last row: A turns Uninterrupted Music On");
+    CHECK(last && find(LABELS[0]) == NULL && find(LABELS[1]) == NULL && find(LABELS[2]) != NULL, "scrolled: the first two rows are off, the last on");
+    CHECK(g_screen->touch(g_screen, 160, last->y + 240 + 2) && gset_egg_skip() == GSET_EGG_ALWAYS, "the last row: A steps Egg Skip from Ask to Always");
+    draw(1);
+    const drawn_t* unint = find(LABELS[R_UNINT]);
+    CHECK(unint && g_screen->touch(g_screen, 160, unint->y + 240 + 2) && gset_uninterrupted_bgm(), "the row above it: a tap there turns Uninterrupted Music On (the tap lands on the row it is over)");
   }
 
   /* ---- input that is not the screen's */
