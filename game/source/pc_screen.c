@@ -8,7 +8,9 @@
 #include "fusion_ops.h"
 #include "i18n.h"
 #include "menus.h"
+#include "mui.h"
 #include "party_screen.h"
+#include "pr_enums.h"
 #include "rr.h"
 #include "ui.h"
 #include "ui_text.h"
@@ -18,20 +20,28 @@
 #define COLS 6
 #define ROWS (1 + GC_BOX_SLOTS / COLS)
 #define N_PLACES (COLS * ROWS)
-#define CELL_W 32.0f
-#define CELL_H 27.0f
-#define GRID_X 8.0f
-#define PARTY_Y -232.0f
-#define PARTY_H 42.0f
-#define BOX_Y (-240.0f + PARTY_H)
-#define BOX_H 150.0f
-#define GRID_W (2 * GRID_X + COLS * CELL_W)
-#define INFO_LINES 9
+/* The places follow Infinite Fusion's box picture (162 x 148 at x 154), 24 px apart as there. The backdrop, the box's wallpaper and the hand come from
+ * the optional ifui.pak (assets-pipeline/infinite-fusion/if_ui.py, which lays the backdrop out for these numbers); without it: windows and a bright square */
+#define CELL_W 24.0f
+#define CELL_H 23.0f
+#define BOX_X 154.0f
+#define GRID_X (BOX_X + 9)
+#define PARTY_Y -238.0f
+#define PARTY_H 30.0f
+#define BOX_Y -204.0f
+#define PANEL_H 192.0f
+#define INFO_W 150.0f
+#define PIC_Y (-240.0f + 66.0f) /* the middle of the picture's frame */
+#define PIC_WAIT_MS 200.0f      /* the picture is loaded once the cursor has rested: it reads the card */
+#define INFO_LINES 6
+enum { L_NAME, L_LEVEL, L_TYPES, L_ABILITY, L_PASSIVE, L_ITEMS };
 
 static struct {
   gc_run* run;
   int cursor, carry; /* carry: the place the picked-up Pokemon came from, -1 = none */
-  float t;
+  float t, rest;     /* ms: since the screen came up, since the cursor moved */
+  menu_sprite pic;   /* the Pokemon under the cursor; one at a time is loaded */
+  bool pic_tried;
   char line[INFO_LINES][64]; /* what the Pokemon under the cursor is */
   char note[96];             /* said instead of the hints until the next button */
   void (*on_choice)(const gc_choice*, void*);
@@ -57,7 +67,7 @@ static const gc_mon* mon_at(int place) {
 }
 
 static float place_x(int place) { return GRID_X + (place % COLS) * CELL_W; }
-static float place_y(int place) { return is_party(place) ? PARTY_Y - 1 : BOX_Y + 7 + (place / COLS - 1) * CELL_H; }
+static float place_y(int place) { return is_party(place) ? PARTY_Y + 2 : BOX_Y + 29 + (place / COLS - 1) * CELL_H; }
 
 /* The Pokemon that can still fight in the party without `member` */
 static int able_without(int member) {
@@ -83,19 +93,25 @@ static void describe(void) {
   int8_t types[PR_MAX_TYPES];
   const int nt = pr_get_types(p, types, 0);
   /* one i18n name at a time: they share a few rotating buffers */
-  if (nt > 0) snprintf(C.line[2], sizeof C.line[2], "%s", i18n_type_name(types[0]));
-  if (nt > 1) snprintf(C.line[3], sizeof C.line[3], "%s", i18n_type_name(types[1]));
-  snprintf(C.line[4], sizeof C.line[4], "Ability");
-  snprintf(C.line[5], sizeof C.line[5], "%s", i18n_ability_name(p->base_ability));
-  if (p->passive) {
-    snprintf(C.line[6], sizeof C.line[6], "Passive");
-    snprintf(C.line[7], sizeof C.line[7], "%s", i18n_ability_name(p->passive));
+  if (nt > 0) snprintf(C.line[L_TYPES], sizeof C.line[0], "%s", i18n_type_name(types[0]));
+  if (nt > 1) {
+    const size_t at = strlen(C.line[L_TYPES]);
+    snprintf(C.line[L_TYPES] + at, sizeof C.line[0] - at, " / %s", i18n_type_name(types[1]));
   }
-  if (items) snprintf(C.line[8], sizeof C.line[8], "%d item%s", items, items == 1 ? "" : "s");
+  snprintf(C.line[L_ABILITY], sizeof C.line[0], "%s", i18n_ability_name(p->base_ability));
+  if (p->passive) snprintf(C.line[L_PASSIVE], sizeof C.line[0], "%s", i18n_ability_name(p->passive));
+  if (items) snprintf(C.line[L_ITEMS], sizeof C.line[0], "%d item%s", items, items == 1 ? "" : "s");
+}
+
+static void drop_picture(void) {
+  menu_sprite_free(&C.pic);
+  C.pic_tried = false;
+  C.rest = 0;
 }
 
 static void go_to(int place) {
   C.cursor = place;
+  drop_picture();
   describe();
 }
 
@@ -103,6 +119,7 @@ static void go_to(int place) {
 
 static void choose(const gc_choice* c) {
   C.carry = -1;
+  drop_picture(); /* the field may be about to load the same one */
   void (*const f)(const gc_choice*, void*) = C.on_choice;
   void* const arg = C.arg;
   ui_pop();
@@ -219,7 +236,10 @@ static void open_menu(void) {
 
 static void leave_sure(int yes, void* arg) {
   (void)arg;
-  if (yes) choose3(GC_CH_SKIP, 0, 0);
+  if (yes) {
+    ui_play_sound("se/ifui/pc_close");
+    choose3(GC_CH_SKIP, 0, 0);
+  }
   else C.note[0] = 0;
 }
 
@@ -261,12 +281,6 @@ static bool pc_input(ui_screen* s, ui_button b) {
   }
 }
 
-static void pc_update(ui_screen* s, float dt) {
-  (void)s;
-  mui_tick(dt); /* the icons are menus' images: their loads and retries run on its clock */
-  C.t += dt;
-}
-
 /* What an icon is drawn from, straight from the record: no Pokemon is worked out for it */
 static void icon_of(int place, menu_mon* m) {
   memset(m, 0, sizeof *m);
@@ -283,6 +297,19 @@ static void icon_of(int place, menu_mon* m) {
 #undef TAKE
 }
 
+static void pc_update(ui_screen* s, float dt) {
+  (void)s;
+  mui_tick(dt); /* the icons are menus' images: their loads and retries run on its clock */
+  C.t += dt;
+  C.rest += dt;
+  if (!C.pic_tried && C.rest >= PIC_WAIT_MS && taken(C.cursor)) {
+    static menu_mon m;
+    icon_of(C.cursor, &m);
+    C.pic_tried = true;
+    menu_sprite_load(&C.pic, &m, false);
+  }
+}
+
 static void draw_icon(int place, float x, float y) {
   static menu_mon m;
   icon_of(place, &m);
@@ -290,28 +317,84 @@ static void draw_icon(int place, float x, float y) {
   menu_draw_icon_tinted(&m, x, y, 0.5f, 0.5f, 0.8f, fainted ? RR_RGBA(255, 255, 255, 110) : RR_RGBA(255, 255, 255, 255));
 }
 
+/* The box's wallpaper is the biome's (cosmetic): Infinite Fusion's numbers 0-16 are forest, city, desert, savanna, crag, volcano, snow, cave, beach,
+ * sea floor, river, sky, Pokemon Center, machine, checks, simple, space */
+static int wallpaper(int biome) {
+  switch (biome) {
+    case BIOME_ID_METROPOLIS: case BIOME_ID_SLUM: case BIOME_ID_CONSTRUCTION_SITE: return 1;
+    case BIOME_ID_DESERT: case BIOME_ID_RUINS: return 2;
+    case BIOME_ID_BADLANDS: case BIOME_ID_WASTELAND: return 3;
+    case BIOME_ID_MOUNTAIN: case BIOME_ID_GRAVEYARD: case BIOME_ID_TEMPLE: return 4;
+    case BIOME_ID_VOLCANO: return 5;
+    case BIOME_ID_ICE_CAVE: case BIOME_ID_SNOWY_FOREST: return 6;
+    case BIOME_ID_CAVE: case BIOME_ID_ABYSS: return 7;
+    case BIOME_ID_BEACH: case BIOME_ID_ISLAND: return 8;
+    case BIOME_ID_SEABED: return 9;
+    case BIOME_ID_SEA: case BIOME_ID_LAKE: case BIOME_ID_SWAMP: return 10;
+    case BIOME_ID_DOJO: return 12;
+    case BIOME_ID_POWER_PLANT: case BIOME_ID_FACTORY: case BIOME_ID_LABORATORY: return 13;
+    case BIOME_ID_FAIRY_CAVE: return 14;
+    case BIOME_ID_SPACE: case BIOME_ID_END: return 16;
+    default: return 0;
+  }
+}
+
+static bool image(const char* key, const char* frame, float x, float y) {
+  const rr_frame* f = mui_frame(key, frame);
+  if (f) rr_draw(f, x, y, NULL);
+  return f != NULL;
+}
+
 static void pc_draw(ui_screen* s, rr_screen which) {
   (void)s;
   if (which != RR_BOTTOM) return;
   if (ui_space(UI_PHYS_BOTTOM)) rr_rect(0, 0, 320, 240, RR_RGBA(0x10, 0x10, 0x18, 255));
   if (!ui_space(UI_BOTTOM_UI)) return;
-  ui_window(0, -240, GRID_W, PARTY_H, WIN_NORMAL);
-  ui_window(0, BOX_Y, GRID_W, BOX_H, WIN_NORMAL);
-  ui_window(GRID_W, -240, 320 - GRID_W, PARTY_H + BOX_H, WIN_NORMAL);
+  char wall[24];
+  snprintf(wall, sizeof wall, "ifui/wall_%d", wallpaper(C.run->biome));
+  const bool art = image("ifui/pc", "base", 0, -240);
+  if (!art) {
+    ui_window(0, -240, INFO_W, PANEL_H, WIN_NORMAL);
+    ui_window(INFO_W, -240, 320 - INFO_W, PARTY_H + 4, WIN_NORMAL);
+  }
+  if (!art || !image(wall, "wall", BOX_X, BOX_Y)) ui_window(INFO_W, BOX_Y - 2, 320 - INFO_W, PANEL_H - PARTY_H - 4, WIN_NORMAL);
   ui_window(0, -48, 320, 48, WIN_NORMAL);
-  /* the place under the cursor, and the one a carried Pokemon came from */
-  if (C.carry >= 0) rr_rect(place_x(C.carry), place_y(C.carry), CELL_W, CELL_H, RR_RGBA(248, 208, 80, 70));
-  rr_rect(place_x(C.cursor), place_y(C.cursor), CELL_W, CELL_H, RR_RGBA(255, 255, 255, 80));
+
+  /* the Pokemon under the cursor */
+  static const float LINE_Y[INFO_LINES] = {-237, -216, -125, -107, -89, -71};
+  static const char* const LABEL[INFO_LINES] = {[L_ABILITY] = "Abil.", [L_PASSIVE] = "Pass."};
+  const rr_frame* pic = menu_sprite_frame(&C.pic, (uint32_t)C.rest);
+  if (pic) {
+    rr_draw_opts o = RR_DEFAULT_OPTS;
+    o.origin_x = o.origin_y = 0.5f;
+    const int big = pic->src_w > pic->src_h ? pic->src_w : pic->src_h;
+    if (big > 96) o.scale_x = o.scale_y = 96.0f / (float)big;
+    rr_draw(pic, INFO_W / 2, PIC_Y, &o);
+  }
+  text_opts o = text_defaults();
+  if (art) o.color = RR_RGBA(0x50, 0x50, 0x58, 255), o.shadow = RR_RGBA(0xB8, 0xC0, 0xC0, 255); /* on light grey */
+  for (int i = 0; i < INFO_LINES; i++) {
+    if (!C.line[i][0]) continue;
+    const float label = LABEL[i] ? 32 : 0;
+    if (label) text_draw(TS_WINDOW, 8, LINE_Y[i], LABEL[i], &o);
+    o.wrap_w = INFO_W - 14 - label;
+    o.max_lines = 1;
+    text_draw(TS_WINDOW, 8 + label, LINE_Y[i], C.line[i], &o);
+    o.wrap_w = 0;
+  }
+
+  /* the title, the Pokemon, and the place under the cursor and the one a carried Pokemon came from */
+  text_opts mid = text_defaults();
+  mid.origin_x = 0.5f;
+  text_draw(TS_WINDOW, BOX_X + 81, BOX_Y + 5, "PC", &mid);
+  if (C.carry >= 0) rr_rect(place_x(C.carry), place_y(C.carry), CELL_W, CELL_H, RR_RGBA(248, 208, 80, 90));
+  const float cx = place_x(C.cursor), cy = place_y(C.cursor);
+  const rr_frame* hand = mui_frame("ifui/hand", C.carry >= 0 ? "fist" : (int)(C.t / 400) & 1 ? "point_2" : "point_1");
+  if (!hand) rr_rect(cx, cy, CELL_W, CELL_H, RR_RGBA(255, 255, 255, 80));
   for (int i = 0; i < N_PLACES; i++)
     if (i != C.carry && taken(i)) draw_icon(i, place_x(i) + CELL_W / 2, place_y(i) + CELL_H / 2);
-  if (C.carry >= 0) draw_icon(C.carry, place_x(C.cursor) + CELL_W / 2, place_y(C.cursor) + CELL_H / 2 - 6);
-
-  static const float LINE_Y[INFO_LINES] = {-232, -216, -200, -184, -164, -148, -128, -112, -92};
-  text_opts o = text_defaults();
-  o.wrap_w = 320 - GRID_W - 14;
-  o.max_lines = 1;
-  for (int i = 0; i < INFO_LINES; i++)
-    if (C.line[i][0]) text_draw(i == 4 || i == 6 ? TS_SHADOW_TEXT : TS_WINDOW, GRID_W + 8, LINE_Y[i], C.line[i], &o);
+  if (C.carry >= 0) draw_icon(C.carry, cx + CELL_W / 2, cy + CELL_H / 2 - 6);
+  if (hand) rr_draw(hand, cx - 2, cy - (C.carry >= 0 ? 24 : 20), NULL);
 
   char count[64];
   snprintf(count, sizeof count, "Party %d/%d   PC %d/%d", C.run->n_party, COLS, gc_box_count(C.run), GC_BOX_SLOTS);
@@ -350,6 +433,10 @@ void pc_open(gc_run* run, bool fresh, void (*on_choice)(const gc_choice*, void*)
   C.note[0] = 0;
   C.on_choice = on_choice;
   C.arg = arg;
+  if (fresh) {
+    C.t = 0;
+    ui_play_sound("se/ifui/pc_open"); /* Infinite Fusion's, from ifui.pak; silent without it */
+  }
   go_to(fresh ? 0 : C.cursor);
   ui_push(&g_screen);
 }

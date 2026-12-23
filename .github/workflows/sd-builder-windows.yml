@@ -21,6 +21,7 @@ on:
       - "assets-pipeline/*.py"
       - "assets-pipeline/infinite-fusion/**"
       - "assets-pipeline/tests/if_pack_test.py"
+      - "assets-pipeline/tests/if_ui_test.py"
       - "assets-pipeline/tools/dspadpcm.c"
       - "assets-pipeline/app-src/**"
       - ".github/workflows/sd-builder-windows.yml"
@@ -59,8 +60,10 @@ jobs:
         run: python3 sd-builder/tests/recipe_test.py
       - name: The optional Infinite Fusion step (made-up folder, no art in Git) and its converter
         run: |
+          sd-builder/tests/apt_install.sh --no-install-recommends ffmpeg  # if_ui.py's three sounds; the zip's builder has its own
           python3 -m pip install -q numpy==1.26.4 pillow==12.3.0 lz4==4.4.5
           python3 assets-pipeline/tests/if_pack_test.py
+          python3 assets-pipeline/tests/if_ui_test.py
           python3 sd-builder/tests/if_step_test.py
       - name: The probe app (a small test of the packs inside an app) builds
         run: docker run --rm -v "$PWD":/src -w /src/sd-builder/tests/probe devkitpro/devkitarm make

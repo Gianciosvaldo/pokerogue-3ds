@@ -34,7 +34,7 @@ void imgc_tick(void) { g_frame++; }
 
 /* the icon sheets are the big ones and nobody keeps a frame pointer into them past the frame that drew it; the UI atlases ("items",
  * "ui/...") are looked up once by screens that hold on to their frames, so they are never freed to make room */
-static bool evictable(const slot* s) { return s->state == SLOT_LOADED && !strncmp(s->key, "pokemon_icons_", 14) && s->used != g_frame; }
+static bool evictable(const slot* s) { return s->state == SLOT_LOADED && (!strncmp(s->key, "pokemon_icons_", 14) || !strncmp(s->key, "ifui/", 5)) && s->used != g_frame; }
 
 static void free_slot(slot* s)
 {
