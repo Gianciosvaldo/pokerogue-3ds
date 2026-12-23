@@ -22,6 +22,8 @@ on:
       - "assets-pipeline/infinite-fusion/**"
       - "assets-pipeline/tests/if_pack_test.py"
       - "assets-pipeline/tests/if_ui_test.py"
+      - "assets-pipeline/tests/font_baseline_test.py"
+      - "assets-pipeline/tests/font_baseline_plant.sh"
       - "assets-pipeline/tools/dspadpcm.c"
       - "assets-pipeline/app-src/**"
       - ".github/workflows/sd-builder-windows.yml"
@@ -65,6 +67,12 @@ jobs:
           python3 assets-pipeline/tests/if_pack_test.py
           python3 assets-pipeline/tests/if_ui_test.py
           python3 sd-builder/tests/if_step_test.py
+      - name: The Emerald font's letters sit on one baseline at every size (the hinting slid the lowercase ones a row off at 13-15 px, in the Field view's header, and font.py puts them back), and the test catches its planted faults
+        run: |
+          sd-builder/tests/apt_install.sh --no-install-recommends libfribidi0  # Pillow's Raqm layout loads it; font.py refuses to bake without Raqm
+          python3 -m pip install -q numpy==1.26.4 pillow==12.3.0 lz4==4.4.5 fonttools==4.66.0
+          python3 assets-pipeline/tests/font_baseline_test.py --fetch-pin
+          assets-pipeline/tests/font_baseline_plant.sh
       - name: The probe app (a small test of the packs inside an app) builds
         run: docker run --rm -v "$PWD":/src -w /src/sd-builder/tests/probe devkitpro/devkitarm make
       - run: GAME_DIR=dist/game sd-builder/make-zip.sh dist && sha256sum dist/PokeRogue-SD-Builder.zip
