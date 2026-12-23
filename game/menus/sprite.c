@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "fusion_palette.h"
+#include "ifpak.h"
 #include "menus.h"
 #include "pak.h"
 #include "pr_data.h"
@@ -201,8 +202,30 @@ static int fusion_pairs(const menu_mon* m, rr_recolor_pair out[FP_MAX_PAIRS]) {
   return e->n;
 }
 
+/* Infinite Fusion's own picture of the pair, when the optional pack has it. It is one picture of the usual 96x96 size with no animation and
+ * no back view (Infinite Fusion mirrors the front for that, and so does the app: menu_sprite.mirror), of the normal form and colours: a
+ * shiny, or a form, keeps the recoloured fallback, which can show those */
+static bool load_infinite_fusion(menu_sprite* s, const menu_mon* m, bool back) {
+  if (!m->fusion || !m->fusion_species || m->form || m->fusion_form || m->shiny || m->fusion_shiny) return false;
+  if (!ifpak_open_default() || !ifpak_has(m->species, m->fusion_species)) return false;
+  size_t len;
+  void* rrt = ifpak_read(m->species, m->fusion_species, &len);
+  if (!rrt) return false;
+  s->atlas = rr_atlas_load_rrt(rrt, len, NULL, 0);
+  free(rrt);
+  if (!s->atlas || !rr_atlas_count(s->atlas)) {
+    rr_atlas_free(s->atlas);
+    s->atlas = NULL;
+    return false;
+  }
+  s->frames[s->n++] = rr_atlas_frame(s->atlas, 0);
+  s->mirror = back;
+  return true;
+}
+
 bool menu_sprite_load(menu_sprite* s, const menu_mon* m, bool back) {
   memset(s, 0, sizeof *s);
+  if (load_infinite_fusion(s, m, back)) return true;
   const look l = {m->species, m->form, m->gender, m->shiny, m->variant};
   rr_recolor_pair fusion[FP_MAX_PAIRS];
   const int nfusion = m->fusion && m->fusion_species ? fusion_pairs(m, fusion) : 0;

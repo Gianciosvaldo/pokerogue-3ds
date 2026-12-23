@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""The builder's optional Infinite Fusion step: it finds the folder (named, or one level inside Downloads), asks before using one it found
+itself, makes ifusion.pak with assets-pipeline/infinite-fusion/if_pack.py, keeps it while nothing changed, redoes it when a sprite sheet or
+the species list changes, goes on without it when the converter fails, and never touches the five packs' recipe.
+
+    python3 sd-builder/tests/if_step_test.py        (needs numpy, Pillow and lz4, as the pipeline does)
+
+Copies the builder, the pipeline scripts and the converter into a temporary folder shaped like the zip's files/ folder; the Infinite
+Fusion folder is made up (see assets-pipeline/tests/if_pack_test.py), there is no Infinite Fusion art here.
+"""
+import argparse
+import importlib
+import os
+import shutil
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SD = os.path.dirname(HERE)
+REPO = os.path.dirname(SD)
+PIPE = os.path.join(REPO, "assets-pipeline")
+sys.path.insert(0, os.path.join(PIPE, "tests"))
+sys.path.insert(0, os.path.join(PIPE, "infinite-fusion"))
+import if_pack  # noqa: E402
+import if_pack_test as T  # noqa: E402
+
+
+def make_if_folder(d, sprite_rgb=(255, 0, 0)):
+    os.makedirs(os.path.join(d, "Data"))
+    open(os.path.join(d, "Data", "species.dat"), "wb").write(T.dump_species([(1, "BULBASAUR"), (2, "EEVEE")]))
+    T.sheet(os.path.join(d, if_pack.SHEETS, "1", "1.png"), {1: (4, 4, 30, 30, sprite_rgb), 2: (4, 4, 20, 20, (0, 0, 255))})
+
+
+def main():
+    with tempfile.TemporaryDirectory() as t:
+        root = os.path.join(t, "PokeRogue-SD-Builder")
+        files = os.path.join(root, "files")
+        os.makedirs(os.path.join(files, "pipeline", "tools"))
+        for f in ("builder.py", "bundle.py", "pins.json"):
+            shutil.copy(os.path.join(SD, f), files)
+        for f in ("build_sd.py", "gfx.py", "audio.py", "font.py", "rpak.py"):
+            shutil.copy(os.path.join(PIPE, f), os.path.join(files, "pipeline"))
+        shutil.copy(os.path.join(PIPE, "tools", "dspadpcm.c"), os.path.join(files, "pipeline", "tools"))
+        shutil.copytree(os.path.join(PIPE, "infinite-fusion"), os.path.join(files, "pipeline", "infinite-fusion"))
+        sys.path.insert(0, files)
+        b = importlib.import_module("builder")
+        home = os.path.join(t, "home")
+        os.environ["HOME"] = os.environ["USERPROFILE"] = home
+        os.makedirs(os.path.join(home, "Downloads"))
+        b.say = lambda *_a, **_k: None
+        asked = []
+        b.ask = lambda q, default_yes=True: asked.append(q) or ANSWER[0]
+        ANSWER = [True]
+        # the step's own species ids: the tool's real file has every species, the made-up folder only needs two
+        stock_recipe = b.recipe()
+
+        def args(**kw):
+            b._args = argparse.Namespace(infinite_fusion=None, no_infinite_fusion=False, jobs=1, yes=False, **kw)
+
+        args()
+        assert b.infinite_fusion_items() == [] and not asked, "no folder: nothing, and no question"
+        # one in Downloads, named like Infinite Fusion: found, asked about, made
+        d = os.path.join(home, "Downloads", "InfiniteFusion")
+        make_if_folder(d)
+        # the test's species file needs EEVEE and BULBASAUR: the real species-ids.txt has them
+        items = b.infinite_fusion_items()
+        assert len(asked) == 1 and "Infinite Fusion" in asked[0], asked
+        assert len(items) == 1 and items[0][1] == os.path.join("3ds", "pokerogue", "ifusion.pak"), items
+        pak = items[0][0]
+        assert os.path.getsize(pak) > 100 and open(pak, "rb").read(4) == b"IFP1"
+        assert not os.path.exists(pak + ".part") and not os.path.exists(pak + ".part.data")
+        m1 = os.stat(pak).st_mtime_ns
+        # nothing changed: kept, not made again
+        assert b.infinite_fusion_items() == items and os.stat(pak).st_mtime_ns == m1, "made again with nothing changed"
+        # a sprite sheet changed: made again
+        T.sheet(os.path.join(d, if_pack.SHEETS, "1", "1.png"), {1: (4, 4, 31, 30, (255, 0, 0)), 2: (4, 4, 20, 20, (0, 0, 255))})
+        os.utime(os.path.join(d, if_pack.SHEETS, "1", "1.png"), (1, 2))
+        b.infinite_fusion_items()
+        assert os.stat(pak).st_mtime_ns != m1, "not made again after a sheet changed"
+        # the answer no: nothing, and what was made stays
+        ANSWER[0] = False
+        assert b.infinite_fusion_items() == []
+        ANSWER[0] = True
+        # named by the user: no question
+        asked.clear()
+        args()
+        b._args.infinite_fusion = d
+        assert len(b.infinite_fusion_items()) == 1 and not asked
+        # --no-infinite-fusion
+        args()
+        b._args.no_infinite_fusion = True
+        assert b.infinite_fusion_items() == []
+        # a named folder that isn't one stops with a plain message
+        args()
+        b._args.infinite_fusion = os.path.join(t, "nope")
+        try:
+            b.infinite_fusion_items()
+            raise AssertionError("a wrong folder was accepted")
+        except b.Stop as e:
+            assert "isn't an Infinite Fusion folder" in str(e)
+        # the converter failing does not stop the build
+        args()
+        os.remove(os.path.join(d, "Data", "species.dat"))
+        open(os.path.join(d, "Data", "species.dat"), "wb").write(b"junk")
+        shutil.rmtree(os.path.join(root, "files", "build"))
+        assert b.infinite_fusion_items() == [] and not os.path.exists(os.path.join(b.PACK_DIR, "ifusion.pak")), "a failed conversion left a pack"
+        # and the five packs' recipe never saw any of it
+        assert b.recipe() == stock_recipe, "the Infinite Fusion tools changed the packs' recipe"
+    print("if_step_test: OK")
+
+
+if __name__ == "__main__":
+    main()

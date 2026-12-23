@@ -19,6 +19,8 @@ on:
     paths:
       - "sd-builder/**"
       - "assets-pipeline/*.py"
+      - "assets-pipeline/infinite-fusion/**"
+      - "assets-pipeline/tests/if_pack_test.py"
       - "assets-pipeline/tools/dspadpcm.c"
       - "assets-pipeline/app-src/**"
       - ".github/workflows/sd-builder-windows.yml"
@@ -55,6 +57,11 @@ jobs:
         run: python3 sd-builder/tests/bundle_test.py --reference game/pokerogue.elf game/pokerogue.smdh
       - name: The packs' recipe covers the extra pictures, the pipeline scripts and the pins (an update must not keep stale packs)
         run: python3 sd-builder/tests/recipe_test.py
+      - name: The optional Infinite Fusion step (made-up folder, no art in Git) and its converter
+        run: |
+          python3 -m pip install -q numpy==1.26.4 pillow==12.3.0 lz4==4.4.5
+          python3 assets-pipeline/tests/if_pack_test.py
+          python3 sd-builder/tests/if_step_test.py
       - name: The probe app (a small test of the packs inside an app) builds
         run: docker run --rm -v "$PWD":/src -w /src/sd-builder/tests/probe devkitpro/devkitarm make
       - run: GAME_DIR=dist/game sd-builder/make-zip.sh dist && sha256sum dist/PokeRogue-SD-Builder.zip
