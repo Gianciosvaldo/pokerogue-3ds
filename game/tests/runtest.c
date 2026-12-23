@@ -287,7 +287,7 @@ static struct {
   uint16_t move[16];
   bool offered[16];
 } EVM;
-static int n_evo_checked, n_cancel_checked, n_evo_moves_checked, n_evo_fusion;
+static int n_evo_checked, n_cancel_checked, n_evo_moves_checked, n_evo_fusion, n_evo_half_shown;
 
 static char first_violation[300];
 
@@ -1079,6 +1079,16 @@ void bv_play(const bv_event* ev, int n, void (*on_done)(void*), void* arg) {
         if (side_ok(e->battler, "form change")) {
           W.mon[s].species = e->a;
           W.mon[s].form = e->b;
+          if (e->mon) {
+            /* an evolution brings the whole look: a fusion's second half can be the one that evolved (lorenzo, 2026-12-23: "the sprite that came back
+             * was still the one before the evolution") */
+            const gc_run* r = rs_run();
+            bool of_party = false;
+            for (int i = 0; i < r->n_party; i++) of_party |= r->party[i].b.species == e->mon->species && r->party[i].b.fusion_species == e->mon->fusion_species;
+            if (e->mon->species != e->a || !of_party) BAD("an evolution shows %d (fusion %d), no party member is that", e->mon->species, e->mon->fusion_species);
+            if (e->mon->fusion_species != W.mon[s].fusion_species) n_evo_half_shown++;
+            W.mon[s].fusion_species = e->mon->fusion_species;
+          }
           if (e->c) W.mon[s].gender = e->c - 2;
         }
         break;
@@ -3145,7 +3155,8 @@ int main(int argc, char** argv) {
     if (custom_strong && runs >= 80 && (n_pc_fresh < 100 || n_pc_ops < 100)) BAD("the strong runs opened the PC %d times, %d choices", n_pc_fresh, n_pc_ops);
   } else if (n_ops[0] || n_pcs) BAD("Classic (Fusion) in another mode");
   if (n_fuse_scenes != n_fusions + n_op_scenes) BAD("%d fusion scenes for %d fusions", n_fuse_scenes, n_fusions + n_op_scenes);
-  printf("DNA Splicers: %d party screens, %d fusions (%d previews, %d answered B first), %d backed out; %d evolutions of a fused member's fusion half\n", n_fuse_opens, n_fusions, n_previews, n_preview_back, n_fuse_back, n_evo_fusion);
+  printf("DNA Splicers: %d party screens, %d fusions (%d previews, %d answered B first), %d backed out; %d evolutions of a fused member's fusion half, %d of them shown on the field\n", n_fuse_opens, n_fusions, n_previews, n_preview_back, n_fuse_back, n_evo_fusion, n_evo_half_shown);
+  if (fusion_on && !custom_strong && runs >= 10000 && !n_evo_half_shown) BAD("no fusion whose second half evolved was shown as the new pair");
   if (scanner_fixture) {
     printf("IV scanner: %d accepted, %d declined, %d windows\n",n_scanner_yes,n_scanner_no,n_scanner_windows);
     if (!n_scanner_yes || !n_scanner_no || n_scanner_windows!=n_scanner_yes+n_safari_yes)

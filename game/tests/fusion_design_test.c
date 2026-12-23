@@ -128,27 +128,26 @@ int main(int argc, char** argv) {
   menu_mon m = {.species = 1, .fusion = true, .fusion_species = 1};
   CHECK(fdes_applies(&m) && fdes_has_choice(&m));
   g_setting = false; CHECK(!fdes_applies(&m) && !fdes_has_choice(&m)); g_setting = true;
-  m.shiny = true; CHECK(fdes_applies(&m) && fdes_has_own(&m) && fdes_has_choice(&m) && fdes_current(&m) == 0); m.shiny = false;
-  m.fusion_shiny = true; CHECK(fdes_applies(&m) && fdes_has_own(&m) && fdes_current(&m) == 0); m.fusion_shiny = false;
-  CHECK(!fdes_has_own(&m));
+  m.shiny = true; CHECK(fdes_applies(&m) && fdes_has_choice(&m) && fdes_current(&m) == 0); m.shiny = false;
+  m.fusion_shiny = true; CHECK(fdes_applies(&m) && fdes_current(&m) == 0); m.fusion_shiny = false;
   m.form = 5; CHECK(!fdes_applies(&m) && !fdes_has_choice(&m)); m.form = 0;
   m.fusion_form = 5; CHECK(!fdes_applies(&m)); m.fusion_form = 0;
   for (int f = 1; f < 5; f++) {
-    m.form = (uint8_t)f; CHECK(fdes_applies(&m) && fdes_has_own(&m) && fdes_has_choice(&m) && fdes_current(&m) == FDES_OWN);
+    m.form = (uint8_t)f; CHECK(fdes_applies(&m) && fdes_has_choice(&m) && fdes_current(&m) == FDES_OWN);
     m.fusion_form = 5; CHECK(!fdes_applies(&m)); m.fusion_form = 0;
-    m.form = 0; m.fusion_form = (uint8_t)f; CHECK(fdes_applies(&m) && fdes_has_own(&m) && fdes_current(&m) == FDES_OWN); m.fusion_form = 0;
+    m.form = 0; m.fusion_form = (uint8_t)f; CHECK(fdes_applies(&m) && fdes_current(&m) == FDES_OWN); m.fusion_form = 0;
   }
   m.form = 1; m.fusion_species = 122; CHECK(fdes_has_choice(&m)); /* one design and PokeRogue's sprite */
   m.shiny = true; CHECK(fdes_has_choice(&m) && fdes_current(&m) == FDES_OWN); m.form = 0; CHECK(fdes_has_choice(&m)); m.shiny = false; m.fusion_species = 1;
   m.fusion = false; CHECK(!fdes_applies(&m)); m.fusion = true;
-  m.fusion_species = 122; CHECK(fdes_applies(&m) && !fdes_has_choice(&m)); /* one design */
+  m.fusion_species = 122; CHECK(fdes_has_choice(&m) && fdes_current(&m) == 0); /* one design: it, or PokeRogue's sprite */
   m.fusion_species = 29; CHECK(!fdes_applies(&m));                         /* not in the pack */
 
   /* the main art until one is chosen; the choice is read back from the card */
   CHECK(fdes_current(of(1, 1)) == 0 && fdes_choose(of(1, 1), 0) && n_writes == 0);
   CHECK(fdes_choose(of(1, 1), 2) && n_writes == 1 && fdes_current(of(1, 1)) == 2 && fdes_current(of(1, 122)) == 0);
   CHECK(fdes_choose(of(1, 1), 2) && n_writes == 1); /* the same again: nothing written */
-  CHECK(!fdes_choose(of(1, 1), 3) && !fdes_choose(of(1, 1), -1) && !fdes_choose(of(29, 1), 0) && n_writes == 1);
+  CHECK(!fdes_choose(of(1, 1), 3) && !fdes_choose(of(1, 1), -2) && !fdes_choose(of(29, 1), 0) && n_writes == 1);
   fdes_reset();
   CHECK(fdes_current(of(1, 1)) == 2 && g_len == 12);
   CHECK(fdes_choose(of(1, 1), 1) && g_len == 12 && fdes_current(of(1, 1)) == 1); /* changed, not added */
@@ -178,7 +177,12 @@ int main(int argc, char** argv) {
   fdes_reset();
   CHECK(fdes_current(&x) == 0 && fdes_choose(&y, 2) && fdes_current(&y) == 2 && fdes_current(&x) == 0 && !fdes_choose(&y, 3));
   CHECK(fdes_choose(&x, FDES_OWN) && fdes_current(&x) == FDES_OWN && fdes_current(&y) == 2 && g_len == 24);
-  CHECK(!fdes_choose(of(1, 1), FDES_OWN));
+  CHECK(!fdes_choose(of(29, 1), FDES_OWN));
+  /* PokeRogue's sprite for a normal fusion, of a pair with one design too: written down, read back, and undone */
+  g_present = false; fdes_reset(); n_writes = 0;
+  CHECK(fdes_choose(of(1, 122), FDES_OWN) && n_writes == 1 && g_len == 12 && fdes_current(of(1, 122)) == FDES_OWN && fdes_current(of(1, 1)) == 0);
+  fdes_reset();
+  CHECK(fdes_current(of(1, 122)) == FDES_OWN && fdes_choose(of(1, 122), 0) && g_len == 0 && fdes_current(of(1, 122)) == 0);
 
   /* a shiny: the design of the pair until it has one of its own, which is then the shiny's only */
   g_present = false; fdes_reset(); n_writes = 0;
@@ -208,12 +212,14 @@ int main(int argc, char** argv) {
 
   /* ---- the picker */
   g_present = false; fdes_reset(); n_writes = 0;
-  CHECK(!fusion_design_open(of(1, 122), done, &n_done) && !g_top && !n_done);
+  CHECK(!fusion_design_open(of(29, 1), done, &n_done) && !g_top && !n_done); /* not in the pack */
+  CHECK(fusion_design_open(of(1, 122), done, &n_done) && shows("Design 1 of 1 (in use)|") && press(BTN_RIGHT) && g_loaded == 100 && shows("PokeRogue's sprite|") && press(BTN_CANCEL));
+  CHECK(n_done == 1 && !g_changed); n_done = 0;
   CHECK(fusion_design_open(of(1, 1), done, &n_done) && g_top && g_loaded == 0 && n_live == 1);
   CHECK(shows("S1~S1|") && shows("Design 1 of 3 (in use)|"));
   CHECK(press(BTN_RIGHT) && g_loaded == 1 && n_live == 1 && shows("Design 2 of 3|"));
-  CHECK(press(BTN_RIGHT) && press(BTN_RIGHT) && g_loaded == 0);       /* round */
-  CHECK(press(BTN_LEFT) && g_loaded == 2 && !press(BTN_UP) && !n_done);
+  CHECK(press(BTN_RIGHT) && press(BTN_RIGHT) && g_loaded == 100 && press(BTN_RIGHT) && g_loaded == 0);       /* round */
+  CHECK(press(BTN_LEFT) && g_loaded == 100 && press(BTN_LEFT) && g_loaded == 2 && !press(BTN_UP) && !n_done);
   CHECK(press(BTN_ACTION) && n_done == 1 && g_changed && n_field == 1 && g_field_live == 0 && n_live == 0 && fdes_current(of(1, 1)) == 2 && n_writes == 1);
   CHECK(fusion_design_open(of(1, 1), done, &n_done) && g_loaded == 2 && shows("Design 3 of 3 (in use)|"));
   CHECK(press(BTN_LEFT) && press(BTN_CANCEL) && n_done == 2 && !g_changed && n_field == 1 && n_live == 0 && fdes_current(of(1, 1)) == 2 && n_writes == 1);

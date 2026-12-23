@@ -110,13 +110,13 @@ void menu_draw_icon_tinted(const menu_mon* m, float x, float y, float ox, float 
   float fy = (a->off_y + b->off_y) / 2.0f;
   rr_frame top = *a, bot = *b;
   top.h = (int16_t)head;
-  top.off_y = 0;
+  top.off_x = top.off_y = 0; /* left_a and left_b below hold the trim offset: rr_draw would add it again and push the two halves apart */
   top.src_h = top.h;
   int body = hb - head;
   if (body < 0) body = 0;
   bot.y = (int16_t)(b->y + head);
   bot.h = (int16_t)body;
-  bot.off_y = 0;
+  bot.off_x = bot.off_y = 0;
   bot.src_h = bot.h;
   float left_a = cx - a->src_w * 0.5f * scale + a->off_x * scale, left_b = cx - b->src_w * 0.5f * scale + b->off_x * scale;
   rr_draw_opts p = RR_DEFAULT_OPTS;

@@ -496,6 +496,16 @@ $(FUI_OUT): fusion_ui_test.c $(FUI_SRC) $(CORE_SRCS) ../include/fusion_ops.h ../
 fusion_ui_test: $(FUI_OUT)
 .PHONY: fusion_ui_test
 
+# an Infinite Fusion picture in battle: its size, and its copies in a move animation; make fusion_look_test && build/fusion_look_test
+FLK_VIEW ?= ../source/battle_view.c
+FLK_ANIM ?= ../source/battle_anim.c
+FLK_OUT ?= build/fusion_look_test
+$(FLK_OUT): fusion_look_test.c $(FLK_VIEW) $(FLK_ANIM) ../include/battle_anim.h ../menus/menus.h ../source/tween.c ../gen/gm_enum_names.c
+	@mkdir -p $(dir $@)
+	$(CC) $(MAP_CPPFLAGS) -I../gen $(CFLAGS) -DBV_FILE='"$(FLK_VIEW)"' -ffunction-sections -fdata-sections fusion_look_test.c $(FLK_ANIM) ../source/tween.c ../gen/gm_enum_names.c $(BC)/gen/out/pr_data.c -Wl,--gc-sections -ljansson -lm -o $@
+fusion_look_test: $(FLK_OUT)
+.PHONY: fusion_look_test
+
 # which Infinite Fusion picture a pair is drawn with (source/fusion_design.c) and its picker (source/fusion_design_screen.c) over the real pack reader and a
 # pack of made-up pictures, a fake card and drawing layer; make fusion_design_test && build/fusion_design_test fixtures/ifpak.txt
 FDES_SRC ?= ../source/fusion_design.c

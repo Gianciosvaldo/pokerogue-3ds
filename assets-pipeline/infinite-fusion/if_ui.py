@@ -6,7 +6,8 @@ Without the pack the PC is drawn with PokeRogue's windows and there is no fusion
 
 Infinite Fusion draws its screens at twice their size, so every picture here is halved back (each 2x2 block is one colour; `halve` checks it).
 
-  images/ifui/pc        frame "base", 320x192: the backdrop, the info panel (widened from 89 to INFO_W) and the strip the party stands on
+  images/ifui/pc        frame "top", 400x240: the top screen's backdrop, the info panel (widened to INFO_W) and two plates for the counts and the moves;
+                        frame "strip", 320x36: the plate the party stands on, on the bottom screen
   images/ifui/wall_<n>  162x148, box wallpapers 0..16 without their two arrows (there is one box)
   images/ifui/hand      32x32 frames "point_1", "point_2", "grab", "fist"
   images/ifui/fusion    "bg" 256x192, "splicer" 24x24, "confetti" 16x16
@@ -26,9 +27,10 @@ import rpak  # noqa: E402
 
 PICS = os.path.join("Graphics", "Pictures")
 STORAGE = os.path.join(PICS, "Storage")
-BASE_W, BASE_H = 320, 192
-INFO_W = 150            # pc_screen.c: the box column starts at x 154
-BOX_X, STRIP_Y, STRIP_H = 154, 2, 30
+TOP_W, TOP_H = 400, 240
+INFO_W = 196                                           # pc_screen.c places its texts by these numbers
+PLATE_X, PLATE_W, PLATES = 206, 184, ((36, 30), (76, 110))  # x, width, (y, height) of the counts' and the moves' plate
+STRIP_W, STRIP_H = 320, 36
 WALLPAPERS = 17
 HANDS = {"point_1": "cursor_point_1.png", "point_2": "cursor_point_2.png", "grab": "cursor_grab.png", "fist": "cursor_fist.png"}
 SOUNDS = {"audio/se/ifui/pc_open": ("SE", "PC open.ogg"), "audio/se/ifui/pc_close": ("SE", "PC close.ogg"),
@@ -89,22 +91,27 @@ def over(dst, src, x, y):
     part[on] = src[on]
 
 
-def pc_base(if_dir):
+def pc(if_dir):
+    """The two pictures of images/ifui/pc"""
     bg = sized(halve(load(if_dir, STORAGE, "bg.png"), "bg.png"), 256, 192, "bg.png")
     main = sized(halve(load(if_dir, STORAGE, "overlay_main.png"), "overlay_main.png"), 256, 192, "overlay_main.png")
-    out = np.empty((BASE_H, BASE_W, 4), np.uint8)
-    out[:] = bg[96, 2]
-    out[:, BASE_W - 256 :] = bg
-    over(out, widen(main[:, :90], INFO_W), 0, 0)
-    # the "Party Pokemon" button, stretched, is what the party stands on
+    top = np.empty((TOP_H, TOP_W, 4), np.uint8)
+    top[:] = bg[96, 2]
+    # the blue field with its stripes, x 96..250 of bg, behind the right half
+    over(top, widen(widen(bg[:, 92:254], TOP_W - INFO_W), TOP_H, 0), INFO_W, 0)
+    info = widen(main[:, :90], INFO_W)
+    # the name's plate and the four lines as they are, the picture's frame between them taller
+    over(top, np.concatenate([info[:22], widen(info[22:112], TOP_H - 192 + 90, 0), info[112:]]), 0, 0)
+    # the "Party Pokemon" button, stretched, is every other plate
     below = main[158:, 90:184]
     ys, xs = np.nonzero(below[..., 3])
     if not len(ys):
         raise UiError("overlay_main.png has no party button where it is expected")
     button = below[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1]
-    over(out, widen(widen(button, 162), STRIP_H, 0), BOX_X, STRIP_Y)
-    out[..., 3] = 255
-    return out
+    for y, h in PLATES:
+        over(top, widen(widen(button, PLATE_W), h, 0), PLATE_X, y)
+    top[..., 3] = 255
+    return {"top": top, "strip": widen(widen(button, STRIP_W), STRIP_H, 0)}
 
 
 def wallpaper(if_dir, n):
@@ -129,7 +136,7 @@ def rrt(images):
 
 def pictures(if_dir):
     """{pack key: {frame name: picture}}"""
-    out = {"images/ifui/pc": {"base": pc_base(if_dir)}}
+    out = {"images/ifui/pc": pc(if_dir)}
     for n in range(WALLPAPERS):
         out[f"images/ifui/wall_{n}"] = {"wall": wallpaper(if_dir, n)}
     out["images/ifui/hand"] = {k: sized(halve(load(if_dir, STORAGE, f), f), 32, 32, f) for k, f in HANDS.items()}

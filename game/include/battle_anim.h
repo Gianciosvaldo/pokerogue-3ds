@@ -33,6 +33,8 @@ typedef struct {
   int species;            /* for the cry */
   bool visible;           /* the Pokemon itself (not just its sprite) is shown: false while it's in
                            * the air or underground, and then its copies aren't drawn either */
+  bool mirror;            /* the frame is shown flipped left to right, and so are its copies (an Infinite Fusion picture seen from behind) */
+  float art;              /* the copies' scale besides the animation's own; 0 = 1 */
 } ba_mon;
 
 typedef enum { BA_MOVE, BA_COMMON, BA_CHARGE } ba_kind;

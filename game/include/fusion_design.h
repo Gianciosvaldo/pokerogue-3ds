@@ -30,15 +30,14 @@ extern "C" {
 /* The pairs remembered; the one chosen longest ago makes room */
 #define FDES_MAX 512
 
-/* The "design" that is PokeRogue's own sprite: a choice for a shiny, Mega, Primal or Gigantamax fusion (the last three's default), not for any other */
+/* The "design" that is PokeRogue's own sprite: a choice for every fusion (so a pair with one picture has a choice too), the default of a Mega, Primal or
+ * Gigantamax one */
 #define FDES_OWN (-1)
 
 /* An Infinite Fusion picture can stand for the Pokemon: a fusion the pack has, neither half in another form than its normal, Mega, Primal or Gigantamax
  * one, shiny colours in the pack for a half that is shiny, and Settings > Fusion Sprites On */
 bool fdes_applies(const menu_mon* m);
-/* PokeRogue's own sprite is one of the choices (either half is shiny, Mega, Primal or Gigantamax) */
-bool fdes_has_own(const menu_mon* m);
-/* ...and there is more than one to choose from */
+/* There is more than one to choose from: a picture of the pack and PokeRogue's own sprite */
 bool fdes_has_choice(const menu_mon* m);
 /* What such a Pokemon is drawn with: 0 .. ifpak_designs - 1, or FDES_OWN */
 int fdes_current(const menu_mon* m);

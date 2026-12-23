@@ -227,6 +227,7 @@ bool menu_sprite_load_design(menu_sprite* s, const menu_mon* m, int design) {
     return false;
   }
   s->frames[s->n++] = rr_atlas_frame(s->atlas, 0);
+  s->design = true;
   return true;
 }
 

@@ -93,7 +93,8 @@ typedef enum {
   BEV_VISIBLE,     /* battler, a = 0: hide it (SemiInvulnerableTag.onAdd), 1: show it again two
                     * frames later (onRemove); the queue doesn't wait */
   BEV_FORM_CHANGE, /* battler, a = species, b = form (Mega Evolution, Gigantamax, form change); target = 1: QuietFormChangePhase's white
-                    * tween (the final boss's Eternamax: white 1 s, shrinks to a point, grows as the new form, fades back, 3.5 s) */
+                    * tween (the final boss's Eternamax: white 1 s, shrinks to a point, grows as the new form, fades back, 3.5 s);
+                    * mon = an evolution's new look, whichever half of a fusion evolved (NULL: species and form say it all) */
   BEV_MAX_HP,      /* battler, a = new max HP (a form with other base stats); the HP follows in a heal or damage event */
   BEV_CATCH,       /* AttemptCapturePhase's animation on the enemy battler: the ball (a = PokeballType 0..4) is thrown, takes
                     * the Pokemon in, bounces and shakes b times. caught: the ball locks and the event ends with the Pokemon

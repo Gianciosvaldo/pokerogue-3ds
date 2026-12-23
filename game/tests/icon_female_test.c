@@ -28,13 +28,19 @@ static void add(const char* atlas, const char* name) {
   npack++;
 }
 static const pack_frame* last_drawn;
+/* every picture of the last icon: its left and top edge on the screen, as rr.c places them (the trim offset is rr_draw's to add) */
+static struct { float left, top; int w, h, y; } part[4];
+static int nparts;
 const rr_frame* mui_frame(const char* key, const char* frame) {
   for (int i = 0; i < npack; i++)
     if (!strcmp(pack[i].atlas, key) && !strcmp(pack[i].name, frame)) return &pack[i].f;
   return NULL;
 }
 void rr_draw(const rr_frame* f, float x, float y, const rr_draw_opts* o) {
-  (void)x, (void)y, (void)o;
+  if (nparts < 4) {
+    part[nparts].left = x - (o->origin_x * f->src_w - f->off_x) * o->scale_x, part[nparts].top = y - (o->origin_y * f->src_h - f->off_y) * o->scale_y;
+    part[nparts].w = f->w, part[nparts].h = f->h, part[nparts++].y = f->y;
+  }
   last_drawn = NULL;
   for (int i = 0; i < npack; i++)
     if (f == &pack[i].f) last_drawn = &pack[i];
@@ -60,7 +66,32 @@ static void expect(int species, int form, int gender, const char* want) {
   }
   checks++;
 }
+/* A fused icon is the head of one icon on the body of another (addPokemonIcon), each half as far from the left as in its own icon. Both were drawn their
+ * trim offset further to the right (lorenzo, 2026-12-23: "the fused pokemon icon gets offset") */
+static void fused(void) {
+  npack = 0;
+  add("pokemon_icons_1", "1"), add("pokemon_icons_1", "4");
+  pack[0].f = (rr_frame){.y = 100, .w = 20, .h = 24, .off_x = 6, .off_y = 4, .src_w = 40, .src_h = 30};
+  pack[1].f = (rr_frame){.y = 200, .w = 26, .h = 20, .off_x = 11, .off_y = 8, .src_w = 40, .src_h = 30};
+  menu_mon m = {.species = 1};
+  nparts = 0;
+  menu_draw_icon(&m, 100, 50, 0.5f, 0.5f);
+  assert(nparts == 1 && part[0].left == 86 && part[0].top == 39);
+  m.species = 4, nparts = 0;
+  menu_draw_icon(&m, 100, 50, 0.5f, 0.5f);
+  assert(nparts == 1 && part[0].left == 91 && part[0].top == 43);
+  m = (menu_mon){.species = 1, .fusion = true, .fusion_species = 4}, nparts = 0;
+  menu_draw_icon(&m, 100, 50, 0.5f, 0.5f);
+  /* (24 + 20) / 4 = 11 rows of head, the other 9 of the body right under it, at the mean of the two heights: 35 + 6 */
+  if (nparts != 2 || part[0].left != 86 || part[1].left != 91 || part[0].top != 41 || part[1].top != 52 || part[0].h != 11 || part[1].h != 9 || part[0].y != 100 || part[1].y != 211) {
+    fprintf(stderr, "fused icon: %d parts, head at %g %g (%d rows), body at %g %g (%d rows)\n", nparts, part[0].left, part[0].top, part[0].h, part[1].left, part[1].top, part[1].h);
+    exit(1);
+  }
+  checks++;
+}
 int main(void) {
+  fused();
+  npack = 0;
   /* upstream's getIconId, case by case: id, always female icon? (the rest: only when not Mega) */
   static const struct { int id; int gen; const char* base; } always[] = {
       {84, 1, "84"}, {85, 1, "85"}, {97, 1, "97"}, {224, 2, "224"}, {255, 3, "255"}, {256, 3, "256"}, {443, 4, "443"},

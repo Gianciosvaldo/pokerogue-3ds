@@ -326,6 +326,17 @@ static void update_mon_form(bv_mon* m, int species, int form) {
   }
 }
 
+/* an evolution: everything the new look comes from. A fusion's second half can be the one that evolved, which species and form do not say */
+static void take_look(bv_mon* m, const bv_mon* now) {
+  m->species = now->species, m->form = now->form;
+  m->gender = now->gender, m->female = now->female;
+  m->fusion_species = now->fusion_species, m->fusion_form = now->fusion_form, m->fusion_gender = now->fusion_gender;
+  m->fusion_shiny = now->fusion_shiny, m->fusion_variant = now->fusion_variant;
+  m->n_types = now->n_types;
+  memcpy(m->types, now->types, sizeof m->types);
+  m->sprite_scale = now->sprite_scale;
+}
+
 static void sprite_key(const bv_mon* m, bool back, char* out, int n) {
   const char* b = back ? "back/" : "";
   const char* s = m->shiny ? "shiny/" : "";
@@ -366,17 +377,21 @@ static void load_mon_sprite(side* sd, bool player) {
   sd->sprite_key[0]=0;
   if(!m->species)return;
   /* The shared loader owns the atlas. Do not load a second copy into img's cache. */
-  if(menu_sprite_load(&sd->sprite,&visual,player))return;
+  if(menu_sprite_load(&sd->sprite,&visual,player))goto loaded;
   /* A sheet can be 1 to 3 MB in one piece, and texture memory may hold the idle animation images: free them (they load again when a
    * move plays) and try once more before showing the stand-in box. */
-  if(ba_release_graphics()&&menu_sprite_load(&sd->sprite,&visual,player))return;
+  if(ba_release_graphics()&&menu_sprite_load(&sd->sprite,&visual,player))goto loaded;
   /* Then the menus' idle Pokemon icon sheets (the party screen, the shop, the starter select leave up to a dozen MB of them loaded; they
    * load again the next time a screen draws an icon), and once more. */
-  if(mui_reclaim_images()>0&&menu_sprite_load(&sd->sprite,&visual,player))return;
+  if(mui_reclaim_images()>0&&menu_sprite_load(&sd->sprite,&visual,player))goto loaded;
   g_sprite_fails++;
   g_sprite_fail_species = m->species;
   g_sprite_fail_back = player;
   sprite_key(m,player,sd->sprite_key,sizeof sd->sprite_key);
+  return;
+loaded:
+  /* one that is drawn bigger than its picture anyway (Gigantamax, 1.5x) keeps the field's zoom, which makes room for it (art_scale) */
+  if(sd->sprite.design&&get_mon_scale(m)>1)sd->sprite.design=false;
 }
 
 /* The player chose another Infinite Fusion picture for this pair: every one of them on the field is drawn with it from now on */
@@ -437,6 +452,13 @@ static const rr_frame* sprite_frame(side* sd) {
 static void mon_pos(const side* sd, bool player, float* x, float* y);
 static void jobin_anim_field(ba_mon out[4]);
 
+static float field_zoom_on = FIELD_ZOOM;   /* the field's zoom when it was last on */
+/* An Infinite Fusion picture is drawn 1:1, as the PC and the menus show it: the field's zoom (1.2) doubles every fifth row and column of the art, which
+ * its fine lines don't survive (lorenzo, 2026-12-23; his JoJo trainers are drawn 1:1 for the same reason). Not one that
+ * is drawn bigger than its picture anyway: load_mon_sprite. */
+static float art_scale(const side* sd) { return sd->sprite.design ? 1 / field_zoom_on : 1; }
+static float drawn_scale(const side* sd) { return sd->scale * art_scale(sd); }
+
 static void anim_field(ba_mon out[4]) {
   memset(out, 0, 4 * sizeof *out);
   for (int k = 0; k < 4; k++) {
@@ -446,7 +468,9 @@ static void anim_field(ba_mon out[4]) {
     m->player = !(k%2);
     mon_pos(sd, !(k%2), &m->x, &m->y);
     m->frame = sprite_frame(sd);
-    m->half_h = (m->frame ? m->frame->src_h : 40) * sd->scale / 2;
+    m->half_h = (m->frame ? m->frame->src_h : 40) * drawn_scale(sd) / 2;
+    m->mirror = sd->sprite.mirror;
+    m->art = art_scale(sd);
     m->species = sd->mon.species;
     m->visible = !sd->mon.hidden;
   }
@@ -568,7 +592,7 @@ static void field_pos(const side* sd, bool player, float* x, float* y) {
 static void mon_pos(const side* sd, bool player, float* x, float* y) {
   field_pos(sd, player, x, y);
   *x += sd->sub_off * (player ? -30 : 30);
-  *y += sd->sub_off * (player ? 10 : -10) + sd->catch_dy + foot_gap(sd) * sd->scale;
+  *y += sd->sub_off * (player ? 10 : -10) + sd->catch_dy + foot_gap(sd) * drawn_scale(sd);
 }
 
 /* The doll ("pkmn__sub" / "pkmn__back__sub", origin (0.5, 1), half size on the player's side) at
@@ -731,7 +755,7 @@ static void draw_sprite(side* sd, bool player) {
   rr_draw_opts o = RR_DEFAULT_OPTS;
   o.origin_x = 0.5f;
   o.origin_y = 1.0f;
-  o.scale_x = o.scale_y = sd->scale;
+  o.scale_x = o.scale_y = drawn_scale(sd);
   if (sd->sprite.mirror) o.scale_x = -o.scale_x;   /* an Infinite Fusion picture has no back view: the front, flipped */
   /* the pointed target flashes: upstream's tween sets the alpha outright (a Pokemon behind its doll too) */
   const float alpha = tg_pointed(sd) ? tg_flash(B.tg.t) : sd->mon_alpha;
@@ -749,14 +773,14 @@ static void draw_sprite(side* sd, bool player) {
     int vis = (int)(f->src_h - sd->drop);
     if (vis <= 0) return;
     o.origin_y = 0;
-    rr_draw_cropped(f, x, y - f->src_h + sd->drop, f->src_w, vis, &o);
+    rr_draw_cropped(f, x, y - (f->src_h - sd->drop) * art_scale(sd), f->src_w, vis, &o);
     return;
   }
   rr_draw(f, x, y, &o);
   if (sd->catch_on) rr_set_tone(0, 0, 0);
   if (sd->mon.terastallized && !sd->black && !sd->catch_on) {
     draw_tera_pulse(f, x, y, &o, sd->mon.tera_type);
-    tera_spawn(sd, f, sd->scale);
+    tera_spawn(sd, f, drawn_scale(sd));
     draw_tera_sparkles(sd, player);
   }
 }
@@ -847,7 +871,6 @@ static float fit_zoom(float z) {
 }
 static float field_zoom_cur = 1;   /* the zoom field_zoom set last (draw_trainers draws a JoJo challenger without it) */
 float bv_field_zoom(void) { return field_zoom_cur; }
-static float field_zoom_on = FIELD_ZOOM;   /* the field's zoom when it was last on */
 static void field_zoom(bool on) {
   field_zoom_cur = on ? fit_zoom(B.field_scale * FIELD_ZOOM) : 1;
   if (on) field_zoom_on = field_zoom_cur;
@@ -2439,9 +2462,9 @@ static bool catch_anim(side* sd, const bv_event* e, float t) {
     {
       float mx, my;
       mon_pos(sd, e->battler < 2, &mx, &my);
-      const float feet = my - foot_gap(sd) * sd->scale; /* the lowest drawn row: catch_dy moves it */
+      const float feet = my - foot_gap(sd) * drawn_scale(sd); /* the lowest drawn row: catch_dy moves it */
       const rr_frame* f = sprite_frame(sd);
-      const float full = f ? f->h * get_mon_scale(&sd->mon) : 40;
+      const float full = f ? f->h * get_mon_scale(&sd->mon) * art_scale(sd) : 40;
       B.ball.tx = mx;
       B.ball.top = feet - full / 2;
       if (B.ball.top < 16) B.ball.top = 16;
@@ -3537,6 +3560,7 @@ static void run_event(float dt) {
       if (B.step == 0) {
         if ((e->type == BEV_TRANSFORM || e->type == BEV_ILLUSION) && e->mon) sd->mon = *e->mon;
         else update_mon_form(&sd->mon, e->a, e->b);
+        if (e->type == BEV_FORM_CHANGE && e->mon) take_look(&sd->mon, e->mon);
         if (e->type == BEV_FORM_CHANGE && e->c) {
           sd->mon.gender = e->c - 2;
           sd->mon.female = sd->mon.gender == 1;

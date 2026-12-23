@@ -68,13 +68,13 @@ bool fdes_applies(const menu_mon* m) {
          (!m->fusion_shiny || ifpak_has_shiny(m->fusion_species));
 }
 
-bool fdes_has_own(const menu_mon* m) { return is_shiny(m) || big(m->species, m->form) || big(m->fusion_species, m->fusion_form); }
+static bool is_big(const menu_mon* m) { return big(m->species, m->form) || big(m->fusion_species, m->fusion_form); }
 
-bool fdes_has_choice(const menu_mon* m) { return fdes_applies(m) && ifpak_designs(m->species, m->fusion_species) + fdes_has_own(m) > 1; }
+bool fdes_has_choice(const menu_mon* m) { return fdes_applies(m); }
 
 /* what it is drawn with when nothing was chosen for it: a shiny follows the one that is not */
 static int by_default(const menu_mon* m) {
-  if (!is_shiny(m)) return fdes_has_own(m) ? FDES_OWN : 0;
+  if (!is_shiny(m)) return is_big(m) ? FDES_OWN : 0;
   menu_mon plain = *m;
   plain.shiny = plain.fusion_shiny = false;
   return fdes_current(&plain);
@@ -93,7 +93,7 @@ int fdes_current(const menu_mon* m) {
 bool fdes_choose(const menu_mon* m, int design) {
   const int none = by_default(m);
   uint32_t tag = TAG_OWN;
-  if (design == FDES_OWN ? !fdes_has_own(m) : !ifpak_tag(m->species, m->fusion_species, design, &tag)) return false;
+  if (design == FDES_OWN ? !fdes_applies(m) : !ifpak_tag(m->species, m->fusion_species, design, &tag)) return false;
   int i = find(m);
   if (i < 0 ? design == none : E[i].tag == tag && design != none) return true; /* nothing changes */
   if (i < 0 && n_entries == FDES_MAX) i = 0;
