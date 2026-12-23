@@ -38,7 +38,7 @@ typedef enum {
 /* upstream TextStyle (src/enums/text-style.ts), same values */
 #ifndef GM_TEXT_STYLE_ENUM
 #define GM_TEXT_STYLE_ENUM
-typedef enum {
+enum {
   TS_MESSAGE = 1, TS_WINDOW, TS_WINDOW_ALT, TS_WINDOW_BATTLE_COMMAND, TS_BATTLE_INFO, TS_PARTY, TS_PARTY_RED,
   TS_PARTY_CANCEL_BUTTON, TS_INSTRUCTIONS_TEXT, TS_MOVE_LABEL, TS_SUMMARY, TS_SUMMARY_DEX_NUM,
   TS_SUMMARY_DEX_NUM_GOLD, TS_SUMMARY_ALT, TS_SUMMARY_HEADER, TS_SUMMARY_RED, TS_SUMMARY_BLUE, TS_SUMMARY_PINK,
@@ -57,10 +57,11 @@ typedef enum {
    * stays sharp. Metrics only: draw them with mui_text_c and the colours of the style they stand in for. */
   TSX_PIXEL_6,
   TSX_PIXEL_8,
-} mui_style;
-#else
-typedef int mui_style;
+};
 #endif
+/* an int in every file, never the enum: with -fshort-enums (the 3DS) an enum is 1 byte, and whichever of mui.h and ui_text.h came first used
+ * to make it an enum there and an int in the other files, so a struct holding one was two sizes (tests/layout_consistency_test.c) */
+typedef int mui_style;
 
 /* lineSpacing in canvas px: addTextObject (scale * 30), addBBCodeTextObject (scale * 60) */
 #define MUI_LS_TEXT 5.0f
