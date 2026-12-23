@@ -1188,14 +1188,14 @@ PPM_MODEL ?= ../source/pokedexpage_model.c
 PPM_EXE ?= build/pokedexpage_model_test
 $(PPM_EXE): pokedexpage_model_test.c $(PPM_MODEL) ../include/pokedexpage_model.h build/ptx_core.a
 	@mkdir -p $(dir $@)
-	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined pokedexpage_model_test.c $(PPM_MODEL) ../gen/gm_enum_names.c build/ptx_core.a -lm -o $@
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined pokedexpage_model_test.c $(PPM_MODEL) ../gen/gm_pokedex_forms.c ../gen/gm_enum_names.c build/ptx_core.a -lm -o $@
 pokedexpage_model_test: build/pokedexpage_model_test
 .PHONY: pokedexpage_model_test
 
 # the Pokedex species page screen (source/pokedexpage_screen.c) over the real model and a fake drawing layer; make pokedexpage_screen_test && build/pokedexpage_screen_test
 PPS_SCREEN ?= ../source/pokedexpage_screen.c
 PPS_OUT ?= build/pokedexpage_screen_test
-PPS_DEPS := ../source/pokedexpage_model.c ../source/egsummary_feed.c ../gen/gm_enum_names.c
+PPS_DEPS := ../source/pokedexpage_model.c ../source/pokedexpage_text.c ../source/egsummary_feed.c ../gen/gm_pokedex_forms.c ../gen/gm_enum_names.c
 $(PPS_OUT): pokedexpage_screen_test.c $(PPS_SCREEN) $(PPS_DEPS) ../include/pokedexpage_model.h ../include/pokedexpage_screen.h build/ptx_core.a
 	@mkdir -p $(dir $@)
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined pokedexpage_screen_test.c $(PPS_SCREEN) $(PPS_DEPS) build/ptx_core.a -lm -o $@
@@ -1208,7 +1208,7 @@ PPP_MODEL ?= ../source/pokedexpage_model.c
 PPP_EXE ?= build/pokedexpage_panels_test
 $(PPP_EXE): pokedexpage_panels_test.c $(PPP_MODEL) ../include/pokedexpage_model.h build/ptx_core.a
 	@mkdir -p $(dir $@)
-	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined pokedexpage_panels_test.c $(PPP_MODEL) ../gen/gm_enum_names.c build/ptx_core.a -lm -o $@
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined pokedexpage_panels_test.c $(PPP_MODEL) ../gen/gm_pokedex_forms.c ../gen/gm_enum_names.c build/ptx_core.a -lm -o $@
 pokedexpage_panels_test: build/pokedexpage_panels_test
 .PHONY: pokedexpage_panels_test
 
@@ -1217,6 +1217,16 @@ PPV_MODEL ?= ../source/pokedexpage_model.c
 PPV_EXE ?= build/pokedexpage_moves_test
 $(PPV_EXE): pokedexpage_moves_test.c $(PPV_MODEL) ../include/pokedexpage_model.h build/ptx_core.a
 	@mkdir -p $(dir $@)
-	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined pokedexpage_moves_test.c $(PPV_MODEL) ../gen/gm_enum_names.c build/ptx_core.a -lm -o $@
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined pokedexpage_moves_test.c $(PPV_MODEL) ../gen/gm_pokedex_forms.c ../gen/gm_enum_names.c build/ptx_core.a -lm -o $@
 pokedexpage_moves_test: build/pokedexpage_moves_test
 .PHONY: pokedexpage_moves_test
+
+# its biomes and evolutions (pokedex-biomes.producer.test.ts); make pokedexpage_biomes_test && build/pokedexpage_biomes_test [fixture]
+PPB_MODEL ?= ../source/pokedexpage_model.c
+PPB_TEXT ?= ../source/pokedexpage_text.c
+PPB_EXE ?= build/pokedexpage_biomes_test
+$(PPB_EXE): pokedexpage_biomes_test.c $(PPB_MODEL) $(PPB_TEXT) ../include/pokedexpage_model.h ../include/pokedexpage_text.h ../gen/gm_pokedex_forms.c build/ptx_core.a
+	@mkdir -p $(dir $@)
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined pokedexpage_biomes_test.c $(PPB_MODEL) $(PPB_TEXT) ../source/egsummary_feed.c ../gen/gm_pokedex_forms.c ../gen/gm_enum_names.c build/ptx_core.a -lm -o $@
+pokedexpage_biomes_test: build/pokedexpage_biomes_test
+.PHONY: pokedexpage_biomes_test
