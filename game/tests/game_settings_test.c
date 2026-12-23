@@ -59,7 +59,7 @@ static void put(const char* text) {
 }
 
 static bool same(const gset_values* a, const gset_values* b) {
-  return a->battle_style == b->battle_style && a->hp_bar_speed == b->hp_bar_speed && a->exp_speed == b->exp_speed && a->move_anims == b->move_anims && a->type_icons == b->type_icons && a->window_style == b->window_style && a->audio == b->audio && a->uninterrupted_bgm == b->uninterrupted_bgm &&
+  return a->battle_style == b->battle_style && a->hp_bar_speed == b->hp_bar_speed && a->exp_speed == b->exp_speed && a->move_anims == b->move_anims && a->type_icons == b->type_icons && a->fusion_sprites == b->fusion_sprites && a->window_style == b->window_style && a->audio == b->audio && a->uninterrupted_bgm == b->uninterrupted_bgm &&
          a->master == b->master && a->music == b->music && a->sound == b->sound;
 }
 
@@ -86,7 +86,7 @@ int main(void) {
   /* the defaults */
   gset_values d, v;
   gset_defaults(&d);
-  CHECK(d.battle_style == GSET_BATTLE_SWITCH && d.hp_bar_speed == GSET_BAR_NORMAL && d.exp_speed == GSET_BAR_NORMAL && d.move_anims && d.type_icons && d.window_style == 5 && d.audio && !d.uninterrupted_bgm && d.master == 10 && d.music == 10 &&
+  CHECK(d.battle_style == GSET_BATTLE_SWITCH && d.hp_bar_speed == GSET_BAR_NORMAL && d.exp_speed == GSET_BAR_NORMAL && d.move_anims && d.type_icons && d.fusion_sprites && gset_fusion_sprites() && d.window_style == 5 && d.audio && !d.uninterrupted_bgm && d.master == 10 && d.music == 10 &&
             d.sound == 10,
         "the defaults: Switch, Normal, Normal, animations on, type icons on, window 5 (grey), audio on, music not locked, full volume");
   CHECK(same(gset_get(), &d), "and in force before anything is set");
@@ -94,7 +94,7 @@ int main(void) {
         "which the game reads: ask to switch, animations, bars as they are, full gain");
 
   /* the file's text */
-  CHECK(gset_save(&d) && !strncmp(g_file, "battle_style=0\nhp_bar_speed=0\nexp_speed=0\nmove_anims=1\ntype_icons=1\nwindow_style=5\naudio=1\nuninterrupted_bgm=0\nmaster=10\nmusic=10\nsound=10\n", g_len) && g_len == strlen("battle_style=0\nhp_bar_speed=0\nexp_speed=0\nmove_anims=1\ntype_icons=1\nwindow_style=5\naudio=1\nuninterrupted_bgm=0\nmaster=10\nmusic=10\nsound=10\n"),
+  CHECK(gset_save(&d) && !strncmp(g_file, "battle_style=0\nhp_bar_speed=0\nexp_speed=0\nmove_anims=1\ntype_icons=1\nwindow_style=5\naudio=1\nuninterrupted_bgm=0\nmaster=10\nmusic=10\nsound=10\nfusion_sprites=1\n", g_len) && g_len == strlen("battle_style=0\nhp_bar_speed=0\nexp_speed=0\nmove_anims=1\ntype_icons=1\nwindow_style=5\naudio=1\nuninterrupted_bgm=0\nmaster=10\nmusic=10\nsound=10\nfusion_sprites=1\n"),
         "the file is lines of key=value");
 
   /* every combination written is read as it was */
@@ -112,7 +112,7 @@ int main(void) {
                   for (int un = 0; un < 2; un++)
                     for (int ty = 0; ty < 2; ty++)
                       for (int ws = GSET_WINDOW_STYLE_MIN; ws <= GSET_WINDOW_STYLE_MAX; ws++) {
-                const gset_values w = {.battle_style = b, .hp_bar_speed = h, .exp_speed = e, .move_anims = m == 1, .type_icons = ty == 1, .window_style = ws, .audio = au == 1,
+                const gset_values w = {.battle_style = b, .hp_bar_speed = h, .exp_speed = e, .move_anims = m == 1, .type_icons = ty == 1, .fusion_sprites = (m + ty) % 2 == 0, .window_style = ws, .audio = au == 1,
                                        .uninterrupted_bgm = un == 1, .master = VOL[a], .music = VOL[mu], .sound = VOL[s]};
                 gset_values r;
                 g_exists = false;
@@ -154,6 +154,13 @@ int main(void) {
   CHECK(gset_load(&v) && !v.type_icons && v.master == 10 && v.move_anims, "type_icons=0: hidden, nothing else changes");
   put("type_icons=0\ntype_icons=1\n");
   CHECK(gset_load(&v) && v.type_icons, "a key twice: the last one");
+  /* Fusion Sprites (lorenzo 2026-12-23): same rules */
+  put("master=3\n");
+  CHECK(gset_load(&v) && v.fusion_sprites, "a file with no fusion_sprites key: the custom fusion sprites are on");
+  put("fusion_sprites=0\n");
+  CHECK(gset_load(&v) && !v.fusion_sprites && v.type_icons && v.master == 10, "fusion_sprites=0: off, nothing else changes");
+  put("fusion_sprites=7\n");
+  CHECK(gset_load(&v) && v.fusion_sprites, "fusion_sprites=7 is out of range: the default (on)");
   put("type_icons=2\n");
   CHECK(gset_load(&v) && v.type_icons, "type_icons=2 is out of range: the default (shown)");
   put("type_icons=\ntype_icons=-1\ntype_icons=x\ntype_icons=0x0\n");

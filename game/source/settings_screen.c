@@ -14,18 +14,26 @@
 #define ROW_H 14.0f /* twelve rows have to fit above the message strip (14 px is the font's own line height): 15 px rows would put the top of the window off the screen */
 #define LIST_GAP 4.0f /* between the window and the message strip */
 #define WIN_W 296.0f
+#define VISIBLE 12 /* rows shown at once: more do not fit above the message strip, so the list scrolls with the cursor (13 rows since Fusion Sprites, 2026-12-23) */
 
 /* Window Type is upstream's own setting (uiWindowStyle, label settings:windowType, values "1".."5"): the port keeps the grey 5 as its default */
 _Static_assert(GSET_WINDOW_STYLE_DEFAULT == GM_DEFAULT_WINDOW_STYLE, "the setting's default and the window layer's must be the same style");
 
-typedef enum { ROW_SPEED, ROW_BATTLE_STYLE, ROW_HP, ROW_EXP, ROW_ANIMS, ROW_TYPES, ROW_WINDOW, ROW_AUDIO, ROW_MASTER, ROW_MUSIC, ROW_SOUND, ROW_UNINTERRUPTED, ROWS } row_id;
+typedef enum { ROW_SPEED, ROW_BATTLE_STYLE, ROW_HP, ROW_EXP, ROW_ANIMS, ROW_TYPES, ROW_FUSION, ROW_WINDOW, ROW_AUDIO, ROW_MASTER, ROW_MUSIC, ROW_SOUND, ROW_UNINTERRUPTED, ROWS } row_id;
 
 static struct {
   settings_args a;
   gset_values v, opened_v;
   int speed, opened_speed; /* RSET_SPEED_* */
   int cursor;
+  int top; /* the first row shown */
 } S;
+
+/* keeps the cursor inside the VISIBLE rows */
+static void scroll_to_cursor(void) {
+  if (S.cursor < S.top) S.top = S.cursor;
+  if (S.cursor >= S.top + VISIBLE) S.top = S.cursor - VISIBLE + 1;
+}
 
 /* how many values a row has, and the one it is on */
 static int count_of(int row) {
@@ -36,6 +44,7 @@ static int count_of(int row) {
     case ROW_EXP: return GSET_BAR_SKIP + 1;
     case ROW_ANIMS:
     case ROW_TYPES:
+    case ROW_FUSION:
     case ROW_AUDIO:
     case ROW_UNINTERRUPTED: return 2;
     case ROW_WINDOW: return GSET_WINDOW_STYLE_MAX - GSET_WINDOW_STYLE_MIN + 1;
@@ -60,6 +69,7 @@ static int value_of(int row) {
   if (row == ROW_SPEED) return S.speed - RSET_SPEED_SLOW;
   if (row == ROW_ANIMS) return S.v.move_anims ? 0 : 1; /* On first, as upstream lists it */
   if (row == ROW_TYPES) return S.v.type_icons ? 0 : 1;
+  if (row == ROW_FUSION) return S.v.fusion_sprites ? 0 : 1;
   if (row == ROW_WINDOW) return S.v.window_style - GSET_WINDOW_STYLE_MIN;
   if (row == ROW_AUDIO) return S.v.audio ? 0 : 1;
   if (row == ROW_UNINTERRUPTED) return S.v.uninterrupted_bgm ? 1 : 0; /* Off first: upstream's default */
@@ -74,6 +84,7 @@ static void set_value(int row, int idx) {
   }
   if (row == ROW_ANIMS) S.v.move_anims = idx == 0;
   else if (row == ROW_TYPES) S.v.type_icons = idx == 0;
+  else if (row == ROW_FUSION) S.v.fusion_sprites = idx == 0;
   else if (row == ROW_WINDOW) S.v.window_style = GSET_WINDOW_STYLE_MIN + idx;
   else if (row == ROW_AUDIO) S.v.audio = idx == 0;
   else if (row == ROW_UNINTERRUPTED) S.v.uninterrupted_bgm = idx == 1;
@@ -95,7 +106,7 @@ static bool step(int row, int dir, bool wrap) {
 
 static bool same_values(const gset_values* a, const gset_values* b) {
   if (a->window_style != b->window_style) return false;
-  return a->battle_style == b->battle_style && a->hp_bar_speed == b->hp_bar_speed && a->exp_speed == b->exp_speed && a->move_anims == b->move_anims && a->type_icons == b->type_icons &&
+  return a->battle_style == b->battle_style && a->hp_bar_speed == b->hp_bar_speed && a->exp_speed == b->exp_speed && a->move_anims == b->move_anims && a->type_icons == b->type_icons && a->fusion_sprites == b->fusion_sprites &&
          a->audio == b->audio && a->uninterrupted_bgm == b->uninterrupted_bgm && a->master == b->master && a->music == b->music && a->sound == b->sound;
 }
 
@@ -104,10 +115,12 @@ static bool ss_input(ui_screen* s, ui_button b) {
   switch (b) {
     case BTN_UP:
       S.cursor = (S.cursor + ROWS - 1) % ROWS;
+      scroll_to_cursor();
       ui_play_select();
       return true;
     case BTN_DOWN:
       S.cursor = (S.cursor + 1) % ROWS;
+      scroll_to_cursor();
       ui_play_select();
       return true;
     case BTN_LEFT:
@@ -138,7 +151,7 @@ static bool ss_input(ui_screen* s, ui_button b) {
 }
 
 static const char* const ROW_KEYS[ROWS] = {"settings:gameSpeed", "settings:battleStyle", "settings:hpBarSpeed", "settings:expGainsSpeed",
-                                           "settings:moveAnimations", "settings:typeIcons", "settings:windowType", "settings:enableAudio", "settings:masterVolume", "settings:bgmVolume", "settings:seVolume",
+                                           "settings:moveAnimations", "settings:typeIcons", "settings:fusionSprites", "settings:windowType", "settings:enableAudio", "settings:masterVolume", "settings:bgmVolume", "settings:seVolume",
                                            "settings:uninterruptedBiomeBgm"};
 static const char* const BAR_KEYS[4] = {"settings:normal", "settings:fast", "settings:faster", "settings:skip"};
 
@@ -151,6 +164,7 @@ static void value_text(int row, char* out, int n) {
     case ROW_EXP: i18n_t(out, n, BAR_KEYS[v], NULL); break;
     case ROW_ANIMS:
     case ROW_TYPES:
+    case ROW_FUSION:
     case ROW_AUDIO: i18n_t(out, n, v == 0 ? "settings:on" : "settings:off", NULL); break;
     case ROW_UNINTERRUPTED: i18n_t(out, n, v == 0 ? "settings:off" : "settings:on", NULL); break;
     case ROW_WINDOW: snprintf(out, (size_t)n, "%d", GSET_WINDOW_STYLE_MIN + v); break;
@@ -168,6 +182,7 @@ static const char* const HELP[ROWS] = {
     "How fast the EXP bar fills. Skip: it jumps.",
     "Off: a move's animation is not played.",
     "Off: the info boxes do not show the Pokemon's types.",
+    "Off: fusions never use Infinite Fusion's own art, only the recolour.",
     "Window look: 1 red, 2 teal, 3 white, 4 yellow, 5 grey.",
     "Off: no music and no sound effects.",
     "The volume of everything.",
@@ -181,19 +196,19 @@ static void ss_draw(ui_screen* s, rr_screen which) {
   if (which != RR_BOTTOM) return;
   if (ui_space(UI_PHYS_BOTTOM)) rr_rect(0, 0, 320, 240, RR_RGBA(0x10, 0x10, 0x18, 255));
   if (!ui_space(UI_BOTTOM_UI)) return;
-  const float w = WIN_W, h = 16 + ROWS * ROW_H, x = 160 - w / 2, y = -48 - h - LIST_GAP;
+  const float w = WIN_W, h = 16 + VISIBLE * ROW_H, x = 160 - w / 2, y = -48 - h - LIST_GAP;
   ui_window(x, y, w, h, WIN_NORMAL);
   text_opts right = text_defaults();
   right.origin_x = 1;
-  for (int i = 0; i < ROWS; i++) {
+  for (int i = S.top; i < S.top + VISIBLE; i++) {
     char label[48], value[48];
     i18n_t(label, sizeof label, ROW_KEYS[i], NULL);
     value_text(i, value, sizeof value);
-    const float ry = y + 8 + i * ROW_H;
+    const float ry = y + 8 + (i - S.top) * ROW_H;
     text_draw(TS_WINDOW, x + 18, ry, label, NULL);
     text_draw(TS_WINDOW, x + w - 10, ry, value, &right);
   }
-  ui_cursor(x + 12, y + 8 + S.cursor * ROW_H + 8);
+  ui_cursor(x + 12, y + 8 + (S.cursor - S.top) * ROW_H + 8);
   ui_window(0, -48, 320, 48, WIN_NORMAL);
   text_opts help = text_defaults();
   help.wrap_w = 296;
@@ -202,9 +217,9 @@ static void ss_draw(ui_screen* s, rr_screen which) {
 
 /* A tap on a row is the cursor on it and A */
 static bool ss_touch(ui_screen* s, float x, float y) {
-  const float w = WIN_W, h = 16 + ROWS * ROW_H, left = 160 - w / 2, top = -48 - h - LIST_GAP, uy = ui_bottom_ui_y(y);
-  if (x < left || x >= left + w || uy < top + 8 || uy >= top + 8 + ROWS * ROW_H) return false;
-  S.cursor = (int)((uy - top - 8) / ROW_H);
+  const float w = WIN_W, h = 16 + VISIBLE * ROW_H, left = 160 - w / 2, top = -48 - h - LIST_GAP, uy = ui_bottom_ui_y(y);
+  if (x < left || x >= left + w || uy < top + 8 || uy >= top + 8 + VISIBLE * ROW_H) return false;
+  S.cursor = S.top + (int)((uy - top - 8) / ROW_H);
   return ss_input(s, BTN_ACTION);
 }
 

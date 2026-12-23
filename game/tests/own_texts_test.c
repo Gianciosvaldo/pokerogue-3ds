@@ -16,6 +16,8 @@ int main(void)
     /* the Settings row of lorenzo's Type Icons switch (upstream has none, so no locale text) */
     const char *types = own_text("settings:typeIcons");
     CHECK(types && !strcmp(types, "Type Icons"));
+    const char *fus = own_text("settings:fusionSprites");
+    CHECK(fus && !strcmp(fus, "Fusion Sprites"));
     CHECK(!own_text("settings:typeIcon") && !own_text("settings:typeIcons.name") && !own_text("settings:moveAnimations") && !own_text("settings:on"));
     /* what the locale pack holds is not ours */
     CHECK(!own_text("ability:intrepidSword.name") && !own_text("ability:waterCompaction.name") && !own_text("ability:waterCompaction.description"));

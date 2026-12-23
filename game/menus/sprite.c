@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "fusion_palette.h"
+#include "game_settings.h"
 #include "ifpak.h"
 #include "menus.h"
 #include "pak.h"
@@ -207,6 +208,7 @@ static int fusion_pairs(const menu_mon* m, rr_recolor_pair out[FP_MAX_PAIRS]) {
  * shiny, or a form, keeps the recoloured fallback, which can show those */
 static bool load_infinite_fusion(menu_sprite* s, const menu_mon* m, bool back) {
   if (!m->fusion || !m->fusion_species || m->form || m->fusion_form || m->shiny || m->fusion_shiny) return false;
+  if (!gset_fusion_sprites()) return false; /* Settings > Fusion Sprites Off */
   if (!ifpak_open_default() || !ifpak_has(m->species, m->fusion_species)) return false;
   size_t len;
   void* rrt = ifpak_read(m->species, m->fusion_species, &len);
