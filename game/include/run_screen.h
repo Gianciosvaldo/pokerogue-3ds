@@ -4,17 +4,16 @@
  * evolve, rewards, biome, game over) become the menus the game already has, and each answer goes back to
  * gc_run_choose. Replaces the demo battle (battle_setup.c).
  *
- * Where a real screen doesn't exist yet it uses a stand-in, listed here so none is mistaken for the real thing:
+ * What is still a stand-in is listed here so none is mistaken for the real thing (the mystery encounters, evolution, the trainers' sprites,
+ * item names, eggs and the Pokedex used to be on this list; they are real now: me_flow.c / me_screen.c, the evolve prompt, battle_view.c's
+ * draw_trainers, the catalog's names, egg_hatch_screen.c and the title's Pokedex and Egg List):
  *   - starters:   the team the starter select screen handed over (cfg.team); the species in rundriver.txt (a developer's run,
  *                 which has no system data); or, with neither (the host test's runs after the first), a random team within the
  *                 cost budget (of the species the system data has caught, when the run has system data)
- *   - rewards:    the reward / shop screen (menus/shop_ui.c, on the stack through reward_host.c); item names are the
- *                 item key ("RARE_CANDY"), and a Pokemon is picked on the party screen
+ *   - rewards:    the reward / shop screen (menus/shop_ui.c, on the stack through reward_host.c); a Pokemon is picked on
+ *                 the party screen
  *   - biome:      the biome map (menus/biome_map.c, through reward_host.c)
- *   - evolution:  automatic
- *   - mystery encounters: a message, then the first usable option
  *   - game over / clear: with an app around (cfg.on_end) the result screen; without one a message, then a new run
- *   - trainers:   the battle starts with their message; the trainer sprite is not drawn
  *   - catching:   the throw, bounce, shakes and "Gotcha!" are upstream's (AttemptCapturePhase); whether the ball held is the run's.
  *                 battle-core drops the number of shakes a ball made before it broke free, so a break-free always wobbles once.
  *                 Not drawn: the ball's open and star particles, the caught Pokemon's info panel, critical captures (battle-core
@@ -23,7 +22,7 @@
  *                 Nemesis that is asking on the enemy side (as a wild Pokemon is shown, with the line "The X that beat you wants a
  *                 rematch!"). Accepted, it is the battle's enemy; declined, it goes back to its ball and the wave's own enemy comes out
  * Saving and loading are wired (cfg.save, rs_resume). START on the command menu or the reward screen opens the in-run menu (run_menu.h): Save
- * and Quit calls cfg.on_quit. The music follows the scenes (bgm.h). Not wired yet: the Pokedex, eggs.
+ * and Quit calls cfg.on_quit. The music follows the scenes (bgm.h).
  */
 #ifndef GM_RUN_SCREEN_H
 #define GM_RUN_SCREEN_H
