@@ -48,7 +48,9 @@ static void start_save_quit(void) {
   if (M.a.turn > 1 || M.a.unsaved) {
     char text[256], wrapped[300];
     if (M.a.unsaved)
-      snprintf(text, sizeof text, "The last save did not reach the SD card, so the game goes back to the last one that did. Proceed?");
+      /* the box holds two lines of 204 px: upstream's own warning is 70 characters, so this is shorter than that (the earlier 97-character
+       * sentence needed a third line, which is dropped: the player saw Yes / No without the question) */
+      snprintf(text, sizeof text, "The last save did not reach the SD card. Go back to the one before?");
     else
       i18n_t(text, sizeof text, "menuUiHandler:losingProgressionWarning", NULL);
     text_opts o = text_defaults();
