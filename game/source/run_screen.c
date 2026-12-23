@@ -34,6 +34,7 @@
 #include "gm_item_ui.h"
 #include "i18n.h"
 #include "menus.h"
+#include "fusion_preview.h"
 #include "party_screen.h"
 #include "pr_enums.h"
 #include "reward_host.h"
@@ -1661,15 +1662,16 @@ static void on_unsplice(int party, void* arg) {
   gc_run_choose(&G.run, &c, &why);
 }
 
-static void on_fusion_picked(int keep, int donor, void* arg) {
+static void open_fusion_pick(void);
+
+/* The preview's answer: A does the fusion, B asks for the two members again */
+static void on_fusion_previewed(bool go, void* arg) {
   (void)arg;
   ps_close();
-  if (keep < 0 || keep >= G.run.n_party || donor < 0 || donor >= G.run.n_party || keep == donor) {
-    open_shop_ui();
+  if (!go) {
+    open_fusion_pick();
     return;
   }
-  rc.b = (int16_t)keep;
-  rc.c = (int16_t)donor;
   const int lead = shown_id(G.shown), ally = shown_id(G.shown_ally);
   if (!submit(&rc)) return; /* refused: told, and the reward screen comes back */
   G.shown = shown_index(lead);
@@ -1679,10 +1681,27 @@ static void on_fusion_picked(int keep, int donor, void* arg) {
   pump(NULL);
 }
 
+static void on_fusion_picked(int keep, int donor, void* arg) {
+  (void)arg;
+  if (keep < 0 || keep >= G.run.n_party || donor < 0 || donor >= G.run.n_party || keep == donor) {
+    ps_close();
+    open_shop_ui();
+    return;
+  }
+  rc.b = (int16_t)keep;
+  rc.c = (int16_t)donor;
+  /* a pair game-core refuses has no preview: submit tells why, as before */
+  if (!fusion_preview_open(&G.run, keep, donor, on_fusion_previewed, NULL)) on_fusion_previewed(true, NULL);
+}
+
+static void open_fusion_pick(void) {
+  ps_set_unsplice(on_unsplice, NULL);
+  ps_open_fusion(&G.run, on_fusion_picked, NULL);
+}
+
 static void prompt_item_target(const gc_offer* offer) {
   if (offer->target == GC_TARGET_FUSE) {
-    ps_set_unsplice(on_unsplice, NULL);
-    ps_open_fusion(&G.run, on_fusion_picked, NULL);
+    open_fusion_pick();
     return;
   }
   ps_open_reward(&G.run,offer->key,offer->target==GC_TARGET_MOVE,offer->arg,on_item_target_picked,NULL);
