@@ -74,8 +74,9 @@ expected=[(t,w,l,False)for t in[200,216,222,223]for w in[31,91,131]for l in[79,8
 expected +=[(t,w,l,True)for t in[222,223]for w in[31,91,131]for l in[79,80,120,121,169,170,200,201]for _ in range(2)]
 assert len(x['rows'])==len(x['parties'])==len(expected)==288
 assert len(x['api'])==18
-assert hashlib.sha256(json.dumps(x['rows'],sort_keys=True,separators=(',',':')).encode()).hexdigest()=='0ed95026655d9b433a836bac76687bee31d2b593d9cbfd13df1f394241f7d1f4'
-assert hashlib.sha256(json.dumps(x['parties'],sort_keys=True,separators=(',',':')).encode()).hexdigest()=='fefabea669dad0bed22dd1a0f9f47b4d748fc3d928640c5f90a3621ff7f8e05f'
+# the two hashes above were re-pinned 2026-12-23: the same 288 inputs observed with the move numbers of 1.12.3.0 (battle-core/tools/balance-code-overlay-1.12.3.0.patch); 6 rows and 20 parties changed
+assert hashlib.sha256(json.dumps(x['rows'],sort_keys=True,separators=(',',':')).encode()).hexdigest()=='801ca6f689865f78cc1ae4aa823e5aec7f3fdf6181aeb17693c3e05ed5e9a171'
+assert hashlib.sha256(json.dumps(x['parties'],sort_keys=True,separators=(',',':')).encode()).hexdigest()=='b2dad82fd15dd44786fa50576565e860c9be0a035ec2a65626a81b681e3024ef'
 member_rows=[];group_rows=[]
 for full,groups in[(False,x['rows']),(True,x['parties'])]:
  for index,r in enumerate(groups):
