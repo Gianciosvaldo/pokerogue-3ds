@@ -1273,6 +1273,11 @@ tools/trainerplant.sh <trace>          # card 97: six planted bugs replayed on a
 ```
 The upstream checkout is the one `battle-core/tools/setup-upstream.sh` prepares. To look into a mismatch: rerun the producer with `DIFF_ONLY=<case>` (it prints every pool entry's weight and every generator result for that case to stderr), and replay with `DEBUG_CASE=<case>` against a build made with `CFLAGS="-O0 -g -std=c99 -DPR_REWARD_DEBUG"`, which prints the port's.
 
+Since 2026-12-23 the evolution item weights are upstream 1.12.3.0's (`Clamp(ceil(wave / 10 - 1) * 2, 0, 10)` and `* 4, 0, 40`, max weights 10 and 40; the pin had `min(ceil(wave / 15), 8)` and `min(ceil(wave / 15) * 4, 32)`):
+`tools/evolution-item-weights-overlay-1.12.3.0.patch` carries that one hunk (`git apply` on the usual scratch tree, the balance-code overlay of battle-core applies independently), `tools/redump.sh` then
+regenerates `gen/out/reward_data.c` (only the two max weights change), and `game-core/tests/evo_weight_host_test.c` (CI) holds the weights at 22 waves computed with upstream's own expression, with
+`game-core/tools/evo-weight-guards.py` planting ten faults in it.
+
 The following Task91 results describe its separate prerequisite PR#107. This branch incorporates that API; combined replay still passes12000 applications,8000 evolution-state cases and8000 dual-input cases with zero mismatches. Merge#107 before#104 to keep each task's review/merge separate.
 
 ## Task 91: Separate TM and relearner caller inputs (2026-10-04)

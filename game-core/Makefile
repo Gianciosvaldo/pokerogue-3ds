@@ -270,6 +270,13 @@ test: up-achv-events-test
 up-achv-events-test: $(BUILD)/up_achv_events_test
 	$(BUILD)/up_achv_events_test
 .PHONY: up-achv-events-test
+all: $(BUILD)/evo_weight_host_test
+$(BUILD)/evo_weight_host_test: tests/evo_weight_host_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -lm -o $@
+test: evo-weight-host-test
+evo-weight-host-test: $(BUILD)/evo_weight_host_test
+	$(BUILD)/evo_weight_host_test
+.PHONY: evo-weight-host-test
 all: $(BUILD)/up_achv_diff_test
 $(BUILD)/up_achv_diff_test: tests/up_achv_diff_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -lm -o $@
