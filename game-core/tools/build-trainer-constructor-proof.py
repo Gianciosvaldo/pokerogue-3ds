@@ -65,8 +65,8 @@ x=json.loads(data,object_pairs_hook=unique)
 assert set(x)=={'version','upstream','rows','parties'}and type(x['version'])==int and x['version']==2
 assert x['upstream']=='8555c08c823b856cbec4eb99ca84ea52a955836d'
 assert len(x['rows'])==1400 and len(x['parties'])==856
-# Original 696 actual constructor observations must remain intact. (Hash re-pinned 2026-12-13: same 696 inputs, re-observed with upstream 1.12.3.0 balance data. Re-pinned again 2026-12-16 with 1.12.3.0's moveset generator, tools/regen-moveset-fixtures.sh; the parties hash below the same.)
-assert hashlib.sha256(json.dumps(x['rows'][:696],sort_keys=True,separators=(',',':')).encode()).hexdigest()=='6396fb845806b87099df0348578f2d359d212e9e9713c01130b912a122ebd394'
+# Original 696 actual constructor observations must remain intact. (Hash re-pinned 2026-12-13: same 696 inputs, re-observed with upstream 1.12.3.0 balance data. Re-pinned again 2026-12-16 with 1.12.3.0's moveset generator, tools/regen-moveset-fixtures.sh; the parties hash below the same. Re-pinned a third time 2026-12-23 with the move numbers of 1.12.3.0, battle-core/tools/balance-code-overlay-1.12.3.0.patch: row 131, a Sudowoodo with Rock Slide, is the only one of the 696 that changed; the parties hash is the same again.)
+assert hashlib.sha256(json.dumps(x['rows'][:696],sort_keys=True,separators=(',',':')).encode()).hexdigest()=='dffe3962565276c740a77aa9cafe404333ceee88e590405621a1d01a8dc5f8b6'
 expected=[(t,w,l)for t in[63,11]for w in[11,99]for l in[5,24,25,69,70,100]for _ in range(8)]
 expected +=[(t,w,l)for t in range(1,64)for w in[11,99]for l in[5,24]for _ in range(2)]
 higher=[1,11,6,36,58,59,62,63]

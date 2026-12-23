@@ -151,6 +151,7 @@ bool pr_move_hits_substitute(pr_battle *bt, int move, const pr_pokemon *user, co
     bool bypassed = false;
     pr_ab_params pp = {.pokemon = user, .move = -1, .flag = &bypassed};
     pr_apply_ab_attrs(bt, PR_AC_InfiltratorAbAttr, &pp);
+    pr_apply_ab_attrs(bt, PR_AC_BypassSubstituteAbAttr, &pp);   /* upstream 1.12.3.0: Stalwart */
     unsigned fl = pr_moves[move].flags;
     return !bypassed && !(fl & MOVE_FLAGS_SOUND_BASED) && !(fl & MOVE_FLAGS_IGNORE_SUBSTITUTE);
 }
@@ -1878,6 +1879,10 @@ static int apply_one(pr_battle *bt, const pr_attr *a, pr_ab_params *pp, ab_ctx *
 
     /* ---- screens and Substitute ---- */
     case PR_AC_InfiltratorAbAttr:
+        GATE(!*pp->flag);
+        *pp->flag = true;
+        return 1;
+    case PR_AC_BypassSubstituteAbAttr:                   /* Stalwart (1.12.3.0): Move.hitsSubstitute's second bypass */
         GATE(!*pp->flag);
         *pp->flag = true;
         return 1;

@@ -105,7 +105,7 @@ static const char* character_file(int id, bool* battle_first)
 }
 
 /* the Part (1..9) whose logo a Part set shows (lorenzo 2026-11-29), or 0: Phantom Blood, Battle Tendency, Stardust Crusaders, Diamond Is Unbreakable,
- * Golden Wind, Stone Ocean, Steel Ball Run, JoJolion, The JoJoLands (2026-11-30; images/achv/part9, his logo to come: none is shown until it is on the card); the Pillar Men show their members instead */
+ * Golden Wind, Stone Ocean, Steel Ball Run, JoJolion, The JoJoLands (2026-11-30; images/achv/part9, his logo: 128 x 56, sd-builder/extra-images/achv/part9.png since 2026-12-23); the Pillar Men show their members instead */
 int achv_set_part(int id)
 {
   switch (id) {
