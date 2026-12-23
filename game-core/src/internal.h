@@ -399,6 +399,7 @@ void gc_item_remove_at(gc_run *run, int idx);
 void gc_items_take_enemy_held(gc_run *run);      /* addToParty: findModifiers(held, false) -> addModifier: onto the player's list */
 void gc_items_drop_enemy_held(gc_run *run);      /* clearEnemyHeldItemModifiers() */
 void gc_items_drop_held_of(gc_run *run, uint32_t pokemon_id);   /* removePartyMemberModifiers: a released member's */
+int gc_items_prune_orphans(gc_run *run);   /* updateModifiers' removal of held items whose Pokemon is gone (a caught wild Pokemon's double-battle partner's): how many went */
 void gc_items_fuse_transfer(gc_run *run, uint32_t from_id, int to);   /* PlayerPokemon.fuse: all of `from_id`'s held items onto party[to] */
 int gc_item_remove_stacks(gc_run *run, const char *key, int count);
 void gc_items_from_battle(gc_run *run); /* persist consumed berries/White Herb */

@@ -436,6 +436,84 @@ static void full_party(void)
     CHECK(run.bt.field[0]->id == saved.b.id);
 }
 
+
+/* a full party and a wild Pokemon that holds items: whatever the answer (No, or releasing a member), no held item is left whose holder is not in the party */
+static int orphans(void)
+{
+    int n = 0;
+    for (int i = 0; i < run.n_items; i++) {
+        if (!run.items[i].pokemon_id) continue;
+        int found = 0;
+        for (int k = 0; k < run.n_party; k++) if (run.party[k].b.id == run.items[i].pokemon_id) found = 1;
+        if (!found) n++;
+    }
+    return n;
+}
+
+static void full_party_held_items(void)
+{
+    for (int answer = -1; answer < 6; answer += 6) {   /* -1 = No, 5 = release the last member */
+        new_run("catch-full-items", true);
+        fill_party(6);
+        gc_mon *foe = &run.enemy[0];
+        sure_catch(foe);
+        const uint32_t id = foe->b.id;
+        run.n_enemy_items = 0;
+        gc_item *a = &run.enemy_items[run.n_enemy_items++];
+        a->key = "BERRY"; a->arg = 3; a->stack = 1; a->pokemon_id = id;
+        gc_item *b = &run.enemy_items[run.n_enemy_items++];
+        b->key = "BASE_STAT_BOOSTER"; b->arg = 1; b->stack = 1; b->pokemon_id = id;
+        gc_items_to_battle(&run);
+        run.pokeballs[POKEBALL_TYPE_MASTER_BALL] = 3;
+        const char *why = "";
+        CHECK(throw_ball(POKEBALL_TYPE_MASTER_BALL, &why));
+        CHECK(settle() == GC_SCREEN_SWITCH);
+        CHECK(orphans() == 0);
+        gc_choice pick = {GC_CH_PICK, (int16_t)answer, 0, 0};
+        CHECK(gc_run_choose(&run, &pick, &why));
+        settle();
+        CHECK(orphans() == 0);
+        int held = 0;
+        for (int i = 0; i < run.n_items; i++) if (run.items[i].pokemon_id == id) held++;
+        CHECK(answer == -1 ? held == 0 : held == 2);
+    }
+}
+
+/* a double wild battle: catching one Pokemon takes its partner's held items too (addToParty takes every enemy held item), so the bag holds items
+ * whose holder is not in the party. A doubles fixture needs a target choice, so the partner's items are put in the bag as addToParty leaves them;
+ * when the battle is over nothing in the bag is held by a Pokemon that is not in the party, and the caught one keeps what it held */
+static void double_battle_partner_items(void)
+{
+    new_run("catch-partner-items", true);
+    gc_mon *foe = &run.enemy[0];
+    sure_catch(foe);
+    const uint32_t id = foe->b.id, pid = id + 777u;
+    run.n_enemy_items = 0;
+    gc_item *a = &run.enemy_items[run.n_enemy_items++];
+    a->key = "BERRY"; a->arg = 3; a->stack = 1; a->pokemon_id = id;
+    gc_items_to_battle(&run);
+    gc_item_add(&run, "LEFTOVERS", -1, run.party[0].b.id, 1);   /* a member's own */
+    gc_item_add(&run, "BASE_STAT_BOOSTER", 1, pid, 1);   /* the partner's, as the catch takes it */
+    gc_item_add(&run, "BERRY", 2, pid, 2);
+    CHECK(orphans() == 2);
+    run.pokeballs[POKEBALL_TYPE_MASTER_BALL] = 3;
+    const char *why = "";
+    CHECK(throw_ball(POKEBALL_TYPE_MASTER_BALL, &why));
+    CHECK(settle() == GC_SCREEN_REWARD);
+    int mine = 0, theirs = 0;
+    for (int i = 0; i < run.n_items; i++) {
+        if (run.items[i].pokemon_id == id) mine++;
+        if (run.items[i].pokemon_id == pid) theirs++;
+    }
+    CHECK(mine == 1);     /* the caught one keeps what it held */
+    CHECK(theirs == 0);   /* the partner's went with the battle */
+    CHECK(orphans() == 0);
+    /* the party's own items and the ones that belong to no Pokemon stay */
+    int leftovers = 0;
+    for (int i = 0; i < run.n_items; i++) if (!strcmp(run.items[i].key, "LEFTOVERS") && run.items[i].pokemon_id == run.party[0].b.id) leftovers++;
+    CHECK(leftovers == 1);
+}
+
 /* ------------------------------------------------------------------ the enemy's items */
 static void held_items(void)
 {
@@ -783,7 +861,9 @@ int main(int argc, char **argv)
     if (!only || !strcmp(only, "rules")) rules();
     if (!only || !strcmp(only, "balls")) ball_types();
     if (!only || !strcmp(only, "full")) full_party();
+    if (!only || !strcmp(only, "full")) full_party_held_items();
     if (!only || !strcmp(only, "items")) held_items();
+    if (!only || !strcmp(only, "double")) double_battle_partner_items();
     if (!only || !strcmp(only, "dex")) dex_and_candy();
     if (!only || !strcmp(only, "save")) save_load();
     if (!only || !strcmp(only, "shiny")) shiny_catch_rate();

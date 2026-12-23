@@ -508,6 +508,7 @@ static void battle_end(gc_run *run, gc_rphase *p)
     if (bt->money_scattered) gc_pick_up_scattered_money(run);
     /* clearEnemyHeldItemModifiers; then the bounded temporary booster lapse. */
     run->n_enemy_items = 0;
+    gc_items_prune_orphans(run);   /* updateModifiers() in BattleEndPhase: the enemies' items a catch carried over are nobody's now */
     if (!gc_temp_lapse(run, NULL)) gc_stub(run, GC_STUB_POST_BATTLE);
     if (!gc_lure_lapse(run, NULL)) gc_stub(run, GC_STUB_POST_BATTLE);
     if (!victory && !gc_rq_has(run, RP_SELECT_MODIFIER)) {
