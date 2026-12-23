@@ -36,7 +36,7 @@ plant hidden-lit-wrong          's/st->ability_attr \& 4\([,}]\)/st->ability_att
 plant hidden-header-missing     's/out\[n++\] = (pdp_entry){PDE_HIDDEN_HEADER, [^}]*};/;/'
 plant passive-always-lit        's/st->passive_attr > 0\([,}]\)/true\1/'
 plant passive-missing           's/if (f->passive) {/if (0) {/'
-plant natures-without-catch     's/if (!caught_of(s, s->starter)) return -1;/;/'
+plant natures-without-catch     '/^int pdp_natures/,/^}/s/if (!caught_of(s, s->starter)) return -1;/;/'
 plant natures-of-the-species    's/s->sys->dex\[page_starter(s)\].nature_attr/s->sys->dex[s->species].nature_attr/'
 plant nature-bit-off            's/attr \& (1u << (i + 1))/attr \& (1u << i)/'
 plant nature-one-short          's/for (int i = 0; i < 25; i++)$/for (int i = 0; i < 24; i++)/'

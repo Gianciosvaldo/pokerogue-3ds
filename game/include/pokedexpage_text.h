@@ -17,6 +17,9 @@ void pdt_biome_label(const pdp_entry* e, const esf_i18n* i18n, char* out, int n)
 void pdt_species_label(const pdp_entry* e, const esf_i18n* i18n, char* out, int n);
 /* change: an index in gm_pdf_changes (a PDE_FORM entry's ref). */
 void pdt_form_text(int change, const esf_i18n* i18n, char* out, int n);
+/* A ribbon by its bit (pdp_ribbons): the key of its description ("ribbons:<key>") and its icon's frame in the items atlas. */
+const char* pdt_ribbon_key(int bit);
+const char* pdt_ribbon_icon(int bit);
 #ifdef __cplusplus
 }
 #endif

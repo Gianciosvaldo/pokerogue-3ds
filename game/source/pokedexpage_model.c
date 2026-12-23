@@ -341,6 +341,9 @@ static void set_species(pdp_state* s) {
   }
 }
 
+/* what lights the Ribbons entry and lets A open it: a ribbon of its own, or a classic win */
+static bool has_ribbons(const pdp_state* s) { return s->sys->dex[s->species].ribbon_flags || s->sys->starters[s->species].classic_win_count; }
+
 void pdp_open(pdp_state* s, const gc_system* sys, uint16_t species, const pdp_prefs* given) {
   memset(s, 0, sizeof *s);
   s->sys = sys;
@@ -356,7 +359,7 @@ void pdp_open(pdp_state* s, const gc_system* sys, uint16_t species, const pdp_pr
   /* getMenuText */
   const bool sn = seen(s), starter_caught = caught_of(s, s->starter) != 0;
   for (int i = 0; i < PDP_MENU; i++) {
-    s->dark[i] = !sn || (!starter_caught && (i == 6 || i == 7)) || (i == 4 && !pdp_has_tms(species, s->form_index)) || (i == 7 && !sys->starters[species].classic_win_count);
+    s->dark[i] = !sn || (!starter_caught && (i == 6 || i == 7)) || (i == 4 && !pdp_has_tms(species, s->form_index)) || (i == 7 && !has_ribbons(s));
     s->v.menu_dark[i] = s->dark[i];
   }
   s->v.menu_cursor = s->cursor = 0;
@@ -686,6 +689,64 @@ int pdp_entry_form_name(const pdp_entry* e, bool* append) {
   if (!key || !*key) return -1;
   *append = true;
   return e->source; /* the form it opens is the first with that key */
+}
+
+/* ---- ribbons ---- */
+
+/* orderedRibbons (utils/ribbon-utils.ts), as bit numbers: 0..17 the single types, 18..26 the single generations, then the others */
+static const uint8_t RIBBON_ORDER[PDP_RIBBONS] = {27, 29, 32, 33, 34, 28, 35, 36, 37,
+                                                  18, 19, 20, 21, 22, 23, 24, 25, 26,
+                                                  0,  1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13, 14, 15, 16, 17,
+                                                  38, 31, 30};
+
+/* getAvailableRibbons: the run ribbons, and the generation and types (every form's) of the species and of all it can evolve into */
+static uint64_t ribbons_available(int species) {
+  uint64_t mask = ~UINT64_C(0) << 27; /* CLASSIC and up: every species */
+  uint16_t line[LINE_MAX];
+  int n = 0;
+  line_add(line, &n, (uint16_t)species);
+  chain_add(line, &n, (uint16_t)species);
+  for (int i = 0; i < n; i++) {
+    const pr_species* d = species_data(line[i]);
+    if (!d) continue;
+    if (d->generation >= 1 && d->generation <= 9) mask |= GC_RIBBON_MONO_GEN_1 << (d->generation - 1);
+    for (int f = 0; f < d->nforms; f++) {
+      const pr_form* form = &pr_forms[d->form0 + f];
+      if (form->type1 >= 0 && form->type1 < 18) mask |= GC_RIBBON_MONO_NORMAL << form->type1;
+      if (form->type2 >= 0 && form->type2 < 18) mask |= GC_RIBBON_MONO_NORMAL << form->type2;
+    }
+  }
+  return mask;
+}
+
+int pdp_ribbons(const pdp_state* s, uint8_t out[PDP_RIBBONS]) {
+  if (!caught_of(s, s->starter)) return -1;
+  if (!has_ribbons(s)) return PDP_NO_RIBBONS;
+  uint64_t has = s->sys->dex[s->species].ribbon_flags;
+  if (s->sys->starters[s->species].classic_win_count) has |= GC_RIBBON_CLASSIC;
+  if (has & GC_RIBBON_NO_SUPPORT) has |= GC_RIBBON_NO_HEAL | GC_RIBBON_NO_SHOP;
+  has &= ribbons_available(s->species);
+  int n = 0;
+  for (int i = 0; i < PDP_RIBBONS; i++)
+    if (has >> RIBBON_ORDER[i] & 1) out[n++] = RIBBON_ORDER[i];
+  return n;
+}
+
+int pdp_ribbon_move(int cursor, int n, pdp_tray_dir dir) {
+  if (n <= 0) return 0;
+  const int cols = PDP_RIBBON_COLUMNS, row = cursor / cols, rows = (n + cols - 1) / cols;
+  int to = cursor;
+  switch (dir) {
+    case PDP_TRAY_UP:
+      if (row > 0) to = cursor - cols;
+      else if (n % cols > cursor) to = n - n % cols + cursor; /* round to the last row, in this column */
+      else to = n - n % cols + cursor - cols;                  /* that row is too short: the one above it */
+      break;
+    case PDP_TRAY_DOWN: to = row < rows - 1 && cursor + cols < n ? cursor + cols : cursor % cols; break;
+    case PDP_TRAY_LEFT: to = cursor == 0 ? n - 1 : cursor - 1; break;
+    case PDP_TRAY_RIGHT: to = cursor == n - 1 ? 0 : cursor + 1; break;
+  }
+  return to < 0 ? 0 : to;
 }
 
 bool pdp_tm_info(int move, int* number, int* tier) {

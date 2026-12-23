@@ -1230,3 +1230,11 @@ $(PPB_EXE): pokedexpage_biomes_test.c $(PPB_MODEL) $(PPB_TEXT) ../include/pokede
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined pokedexpage_biomes_test.c $(PPB_MODEL) $(PPB_TEXT) ../source/egsummary_feed.c ../gen/gm_pokedex_forms.c ../gen/gm_enum_names.c build/ptx_core.a -lm -o $@
 pokedexpage_biomes_test: build/pokedexpage_biomes_test
 .PHONY: pokedexpage_biomes_test
+PPR_MODEL ?= ../source/pokedexpage_model.c
+PPR_TEXT ?= ../source/pokedexpage_text.c
+PPR_EXE ?= build/pokedexpage_ribbons_test
+$(PPR_EXE): pokedexpage_ribbons_test.c $(PPR_MODEL) $(PPR_TEXT) ../include/pokedexpage_model.h ../include/pokedexpage_text.h ../gen/gm_pokedex_forms.c build/ptx_core.a
+	@mkdir -p $(dir $@)
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined pokedexpage_ribbons_test.c $(PPR_MODEL) $(PPR_TEXT) ../source/egsummary_feed.c ../gen/gm_pokedex_forms.c ../gen/gm_enum_names.c build/ptx_core.a -lm -o $@
+pokedexpage_ribbons_test: build/pokedexpage_ribbons_test
+.PHONY: pokedexpage_ribbons_test

@@ -118,6 +118,16 @@ int pdp_biomes(const pdp_state* s, pdp_entry out[PDP_ENTRIES]);
 /* "Prevolutions" and what it evolved from, "Evolutions" and what it evolves to, "Forms" and its form changes (a part without entries is left out, except that
  * "Forms" stays when every change has no description), then Cancel. -1: refused (never seen); 0: it has none of the three. */
 int pdp_evolutions(const pdp_state* s, pdp_entry out[PDP_ENTRIES]);
+/* The ribbons the Ribbons tray shows (upstream's RibbonTray.open): those the species has among the ones its evolution line can get, in upstream's order. Each is
+ * the number of its bit in RibbonData (GC_RIBBON_* is 1 << it). -1: refused (the starter not caught); PDP_NO_RIBBONS: refused with upstream's "no ribbons"
+ * line; 0 is a tray with nothing in it (the species has ribbons, none of its line's). */
+#define PDP_NO_RIBBONS -2
+#define PDP_RIBBONS 39
+#define PDP_RIBBON_COLUMNS 6
+int pdp_ribbons(const pdp_state* s, uint8_t out[PDP_RIBBONS]);
+/* The tray's cursor over its n icons after one direction (upstream's RibbonTray.processInput). */
+typedef enum { PDP_TRAY_UP, PDP_TRAY_DOWN, PDP_TRAY_LEFT, PDP_TRAY_RIGHT } pdp_tray_dir;
+int pdp_ribbon_move(int cursor, int n, pdp_tray_dir dir);
 /* How a PDE_PREVO / PDE_EVO / PDE_FORM entry is named: the form to give getFormNameToDisplay, *append its second argument. -1: the species' own (expanded) name. */
 int pdp_entry_form_name(const pdp_entry* e, bool* append);
 /* A TM's number (upstream's getTmNumber) and tier (ModifierTier); false: the move is not a TM. */

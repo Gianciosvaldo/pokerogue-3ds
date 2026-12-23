@@ -236,3 +236,27 @@ void pdt_form_text(int change, const esf_i18n* i18n, char* out, int n) {
     at += snprintf(out + at, (size_t)(n - at), "%s%s", i ? ", " : "", one);
   }
 }
+
+/* getRibbonKey (utils/ribbon-utils.ts) and ribbonFlagToAssetKey, by RibbonData's bits */
+static const char* const RIBBON_KEYS[PDP_RIBBONS] = {
+    "monoNormal",  "monoFighting",  "monoFlying", "monoPoison",   "monoGround", "monoRock",     "monoBug",        "monoGhost",  "monoSteel",
+    "monoFire",    "monoWater",     "monoGrass",  "monoElectric", "monoPsychic", "monoIce",     "monoDragon",     "monoDark",   "monoFairy",
+    "monoGen1",    "monoGen2",      "monoGen3",   "monoGen4",     "monoGen5",   "monoGen6",     "monoGen7",       "monoGen8",   "monoGen9",
+    "classic",     "nuzlocke",      "friendship", "flipStats",    "inverse",    "freshStart",   "hardcore",       "limitedCatch", "noHeal",
+    "noShop",      "noSupport",     "activePassives"};
+static const char* const RIBBON_TYPE_ICONS[18] = {
+    "ribbon_normal",   "ribbon_fighting", "ribbon_flying",   "ribbon_poison",  "ribbon_ground", "ribbon_rock",   "ribbon_bug",  "ribbon_ghost",
+    "ribbon_steel",    "ribbon_fire",     "ribbon_water",    "ribbon_grass",   "ribbon_electric", "ribbon_psychic", "ribbon_ice", "ribbon_dragon",
+    "ribbon_dark",     "ribbon_fairy"};
+static const char* const RIBBON_GEN_ICONS[9] = {"ribbon_gen1", "ribbon_gen2", "ribbon_gen3", "ribbon_gen4", "ribbon_gen5",
+                                                "ribbon_gen6", "ribbon_gen7", "ribbon_gen8", "ribbon_gen9"};
+
+const char* pdt_ribbon_key(int bit) { return bit >= 0 && bit < PDP_RIBBONS ? RIBBON_KEYS[bit] : ""; }
+
+const char* pdt_ribbon_icon(int bit) {
+  if (bit >= 0 && bit < 18) return RIBBON_TYPE_ICONS[bit];
+  if (bit >= 18 && bit < 27) return RIBBON_GEN_ICONS[bit - 18];
+  if (bit == 27) return "classic_ribbon_default";
+  if (bit == 29) return "ribbon_friendship";
+  return "ribbon_typeless"; /* the rest have no art of their own upstream */
+}
