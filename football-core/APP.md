@@ -1,5 +1,7 @@
 # Playing the football playoff mode
 
+> **Retired 2026-12-23.** This page describes the older six-player playoff. Its screen (`football_screen.c`), save reader (`football_saves.c`) and match view (`football_match_view.c`) were removed from the app, and the pause menu of the live mode no longer opens it. The live mode's controls are in [LIVE.md](LIVE.md). The page stays only until the engine modules it names are removed too.
+
 Select **Football Playoff** from the title menu. This entry leaves existing
 Classic/Custom save slots and the Continue selection intact. The usual starter
 selector uses the shared profile's unlocks, starter costs and discounts; the mode

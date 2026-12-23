@@ -106,8 +106,6 @@ void football_live_art_defense_card(FootballRenderer *r,FootballDefenseId d,floa
 static unsigned icon_loads;static const rr_frame icon={.src_w=16,.src_h=16};
 const rr_frame *mui_frame(const char *key,const char *frame){assert(!strcmp(key,"items") && frame && frame[0]);++icon_loads;return &icon;}
 bool football_shop_prepare(FootballShopView *v,const FootballSeason *s){assert(s->phase==FB_SEASON_SHOP);memset(v,0,sizeof *v);const gm_item_ui *item=gm_item_ui_find("RARE_FORM_CHANGE_ITEM",s->shop[2].classic_arg);if(item)v->names[2]=item->name;return true;}
-static bool legacy_ok;
-bool football_legacy_screen_open(const football_screen_args *args){(void)args;if(!legacy_ok)return false;ui_set(&title);return true;} /* the real one replaces this screen with the six-player one */
 save_result save_write(const char *file,const void *b,size_t n){assert(!strcmp(file,"football_live"));++writes;if(!write_ok)return SAVE_IO_ERROR;assert(n<sizeof bytes);memcpy(bytes,b,n);length=n;return SAVE_OK;}
 save_result save_read(const char *file,char **b,size_t *n,bool *backup){assert(!strcmp(file,"football_live"));*backup=false;if(!length)return SAVE_NOT_FOUND;*b=malloc(length);assert(*b);memcpy(*b,bytes,length);*n=length;return SAVE_OK;}
 /* The checkpoint files are the fake store here: removing the live save empties it (the other two names are never there). */
@@ -156,7 +154,7 @@ int main(void)
     assert(bottom_has("Unlock cheaper starters or reduce Classic costs to fit 55 points.") && !bottom_has("A: pick")); /* 22 cheapest cost more than the points: the note takes the keys' place */
     for(unsigned i=0;i<25;++i){press(BTN_ACTION);press(BTN_DOWN);}
     assert(career()->phase==FB_CAREER_DRAFT && career()->roster.count<22 && writes==0);
-    press(BTN_MENU);answer(4);assert(top==&title);args.profile=&profile;
+    press(BTN_MENU);answer(3);assert(top==&title);args.profile=&profile;
     assert(football_screen_open(&args));game_screen=top;assert(speed==1);
     /* The draft is a grid of icons with a cost under each (lorenzo 2026-12-21): nine columns, four rows in view, the cursor moving over them, L and R paging, B undoing. */
     game_screen->update(game_screen,17);draw_both();
@@ -388,7 +386,7 @@ int main(void)
     }
     /* Weather in the draft (lorenzo 2026-12-19): a dot on each cell that sets or uses a condition, now or after it evolves; the ability is picked with SELECT, ZR or a tap
      * on the ability button and the pick is what the player is drafted with. A small catalog so each species is a few presses away. */
-    press(BTN_MENU);answer(4);assert(top==&title);
+    press(BTN_MENU);answer(3);assert(top==&title);
     {
         static gc_system few;few=profile;
         static const unsigned wanted[]={SPECIES_ID_WINGULL,SPECIES_ID_TORKOAL,SPECIES_ID_LARVITAR,SPECIES_ID_GOLDEEN,SPECIES_ID_RATTATA,SPECIES_ID_POLIWAG,SPECIES_ID_CLAMPERL,SPECIES_ID_REGIELEKI};
@@ -454,7 +452,7 @@ int main(void)
         {const unsigned n=football_draft_shown();bool wingull_in=false,rattata_in=false;
          for(unsigned i=0;i<n;++i){wingull_in|=species_log[i]==SPECIES_ID_WINGULL;rattata_in|=species_log[i]==SPECIES_ID_RATTATA;}
          assert(n>=4 && wingull_in && !rattata_in);}
-        press(BTN_MENU);answer(4);assert(top==&title);
+        press(BTN_MENU);answer(3);assert(top==&title);
         #undef GO_TO
     }
     args.profile=&profile;assert(football_screen_open(&args));game_screen=top;assert(speed==1);game_screen->update(game_screen,17);draw_both();
@@ -566,7 +564,7 @@ int main(void)
     for(unsigned i=0;i<30;++i)tick();
     assert(loops[1].volume>loops[0].volume && loops[2].volume>0 && loops_on()==3);
     /* Returning mid-play preserves the last safe checkpoint; resume opens a playcall. */
-    press(BTN_MENU);answer(4);assert(top==&title && speed==2);
+    press(BTN_MENU);answer(3);assert(top==&title && speed==2);
     assert(loops_on()==0 && loop_stops==loop_starts); /* leaving the screen stops every bed */
     assert(football_screen_open(&args));game_screen=top;assert(career()->phase==FB_CAREER_MATCH && career()->live.phase==FB_LIVE_CALL);tick();assert(draws>0);
     assert(loops_on()==3 && loop_starts==6); /* a match picked up again from its checkpoint has its crowd */
@@ -588,31 +586,26 @@ int main(void)
     {
         const unsigned started=loop_starts,stopped=loop_stops;
         pack_has_football=false;assert(football_screen_open(&args));game_screen=top;tick();tick();assert(career()->phase==FB_CAREER_MATCH && loops_on()==0 && loop_starts==started);
-        press(BTN_MENU);answer(4);assert(top==&title);
+        press(BTN_MENU);answer(3);assert(top==&title);
         pack_has_football=true;loop_allow=2;assert(football_screen_open(&args));game_screen=top;tick();tick();
         assert(loops_on()==0 && loop_starts==started+2 && loop_stops==stopped+2);
         for(unsigned i=0;i<20;++i)tick();
         assert(loop_starts==started+2); /* no retry on every frame */
-        press(BTN_MENU);answer(4);assert(top==&title && loops_on()==0);
+        press(BTN_MENU);answer(3);assert(top==&title && loops_on()==0);
         loop_allow=3;
-        /* the legacy six-player screen: its match is not this one's, so the beds are gone with this screen (when it opens), or, if it refuses to open and this screen stays, they start again */
         assert(football_screen_open(&args));game_screen=top;tick();assert(loops_on()==3);
-        legacy_ok=true;press(BTN_MENU);answer(2);assert(loops_on()==0 && top==&title && loop_stops==loop_starts);
-        legacy_ok=false;assert(football_screen_open(&args));game_screen=top;tick();assert(loops_on()==3);
         /* the crowd reads the match: a close fourth quarter, third down, the ball with the home side is a bigger moment than the start of a match, and the roar (silent in a calm crowd) stirs */
         assert(loops[1].volume==0);
         {FootballLive *lv=&((FootballCareer *)career())->live;lv->rules.quarter=4;lv->rules.score[0]=lv->rules.score[1]=7;lv->rules.down=3;lv->rules.offense=FB_HOME;
          for(unsigned i=0;i<120;++i)game_screen->update(game_screen,17);
          assert(loops[1].volume>0);}
-        press(BTN_MENU);answer(2);assert(loops_on()==0 && top==game_screen);
-        game_screen->update(game_screen,17);assert(loops_on()==3); /* (this screen now shows a failure note that is not the crowd's business: no drawing here) */
         /* the end of the match: the beds fade out over a few seconds and are stopped, never before the match is over */
         for(unsigned i=0;i<240;++i)game_screen->update(game_screen,17);
         assert(loops_on()==3);const float last=loops[0].volume;assert(last>0.05f);
         ((FootballCareer *)career())->phase=FB_CAREER_RESULT;
         unsigned frames=0;while(loops_on()){game_screen->update(game_screen,17);assert(++frames<60*20);if(frames==30)assert(loops[0].volume<last*0.8f);}
         assert(frames>60*2 && loop_stops==loop_starts);
-        press(BTN_MENU);answer(4);assert(top==&title);
+        press(BTN_MENU);answer(3);assert(top==&title);
         pack_has_football=true;
     }
     /* Egg vouchers wait the same way: a failed write leaves them due, the saved checkpoint hands them to the profile (once). */
@@ -1049,7 +1042,7 @@ int main(void)
         for(unsigned i=0;i<sizeof seen/sizeof seen[0];++i)if(!fake_saw(seen[i]))fprintf(stderr,"never drawn: %s\n",seen[i]);
         for(unsigned i=0;i<sizeof seen/sizeof seen[0];++i)assert(fake_saw(seen[i]));
     }
-    press(BTN_MENU);answer(4);assert(top==&title);
+    press(BTN_MENU);answer(3);assert(top==&title);
     /* A finished playoff starts over by itself: leaving its end screen removes the checkpoint, so the next visit is a new draft. */
     {
         static unsigned char stale[FB_CAREER_SAVE_MAX];size_t stale_length=0;
@@ -1073,28 +1066,37 @@ int main(void)
         assert(top==&title && length==0 && removed==before+1 && w->vouchers_regular==0 && profile.voucher_counts[GC_VOUCHER_REGULAR]==regular+2);
         assert(football_screen_open(&args));game_screen=top;
         assert(career()->phase==FB_CAREER_DRAFT && career()->roster.count==0 && career()->wins==0 && career()->round==1); /* nothing to resume, nothing to delete */
-        press(BTN_MENU);answer(4);assert(top==&title && length==0);
+        press(BTN_MENU);answer(3);assert(top==&title && length==0);
         /* By a tap, through the pause menu's save-and-return, and through its return without saving: every way out of the end screen clears it. */
         for(unsigned way=0;way<3;++way){
             DRAFT_ALL();END_SCREEN();tick();tick();assert(length>0);before=removed;
             if(way==0)game_screen->touch(game_screen,160,100);
-            else{press(BTN_MENU);answer(way==1?1:4);}
+            else{press(BTN_MENU);answer(way==1?1:3);}
             assert(top==&title && length==0 && removed==before+1);
         }
         /* A finished checkpoint left by an older version (or by a power cut on the end screen) is discarded when it is loaded. */
         DRAFT_ALL();END_SCREEN();tick();tick();assert(length>0);
         memcpy(stale,bytes,length);stale_length=length;
-        press(BTN_MENU);answer(4);assert(top==&title && length==0);
+        press(BTN_MENU);answer(3);assert(top==&title && length==0);
         memcpy(bytes,stale,stale_length);length=stale_length;before=removed;
         assert(football_screen_open(&args));game_screen=top;
         assert(career()->phase==FB_CAREER_DRAFT && career()->roster.count==0 && career()->round==1 && career()->wins==0);
         assert(length==0 && removed==before+1);
-        press(BTN_MENU);answer(4);assert(top==&title);
+        press(BTN_MENU);answer(3);assert(top==&title);
         /* A playoff that is not over is still resumed, and leaving it by the pause menu keeps its checkpoint. */
         DRAFT_ALL();assert(length>0);
         press(BTN_MENU);answer(1);assert(top==&title && length>0);
         assert(football_screen_open(&args));game_screen=top;assert(career()->phase==FB_CAREER_READY && career()->roster.count==22);
-        press(BTN_MENU);answer(4);assert(top==&title && length>0);
+        press(BTN_MENU);answer(3);assert(top==&title && length>0);
+        /* The pause menu has exactly four entries and no way into the older six-player playoff (retired 2026-12-23: its screen, its save reader and its menu entry are gone). Delete asks first. */
+        assert(football_screen_open(&args));game_screen=top;
+        press(BTN_MENU);
+        assert(pushed_count==4 && !strcmp(pushed[0],"Resume live playoff") && !strcmp(pushed[1],"Return (save at safe checkpoint)") && !strcmp(pushed[2],"Delete live playoff save") && !strcmp(pushed[3],"Return without saving latest changes"));
+        for(int i=0;i<pushed_count;++i)assert(!strstr(pushed[i],"six-player") && !strstr(pushed[i],"legacy") && !strstr(pushed[i],"Legacy"));
+        {const size_t kept_bytes=length;
+         answer(2);assert(pushed_count==2 && !strcmp(pushed[0],"Keep live playoff") && !strcmp(pushed[1],"Delete live playoff checkpoint"));
+         answer(0);assert(top==game_screen && length==kept_bytes); /* Keep: nothing is removed */
+         press(BTN_MENU);answer(2);answer(1);assert(top==&title && length==0);} /* Delete: the checkpoint goes and the title is back */
         #undef DRAFT_ALL
         #undef END_SCREEN
     }

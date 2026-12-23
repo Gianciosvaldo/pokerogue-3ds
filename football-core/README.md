@@ -48,7 +48,8 @@ visuals and runtime performance still require hardware or emulator validation.
 See [BALANCE.md](BALANCE.md) for the reproducible playoff pacing audit and its
 limits, including the automated economy and termination checks.
 
-The default Football entry now uses the [live mode](LIVE.md): 22 players, a
+The Football entry uses the [live mode](LIVE.md): 22 players, a
 55-point draft, editable offense/defense lineups, live movement and passing,
-diagram play cards and a closer eased camera. The earlier modules and audit
-remain available for legacy six-player checkpoint compatibility.
+diagram play cards and a closer eased camera. The older six-player mode is retired
+(2026-12-23): its screen, save reader and menu entry were removed from the app; the
+engine modules below that only it used are removed in the follow-up.

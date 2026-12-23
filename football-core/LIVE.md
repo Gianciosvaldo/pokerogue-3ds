@@ -1,9 +1,11 @@
 # Live football (default entry)
 
 The title's Football option now opens `football_live_screen.c`, a dedicated
-22-player, 55-point draft and live playoff. The older six-player mode is retained
-as `football_legacy_screen_open` and is explicitly accessible through START;
-its `football.sav` file is preserved. New checkpoints use `football_live.sav`.
+22-player, 55-point draft and live playoff. The older six-player mode was retired on
+2026-12-23 (lorenzo: "retire the 6 player football mode"): its screen, its save reader and the pause menu's
+"Open legacy six-player playoff" entry are gone, so it cannot be opened. A `football.sav` (with its `.bak`/`.tmp`) that it left on the SD card
+is not read and not deleted. It only held a six-player run in progress: football's achievements, vouchers and candy come only from this live mode, and what the old mode's evolutions wrote to the profile was saved to the profile at the time.
+Checkpoints use `football_live.sav`.
 Classic parties, cost limits, saves and battle APIs remain six-wide.
 
 ## Roster and lineup
@@ -124,7 +126,7 @@ a simulation step consumes them, then used once. Menus and overlays pause play.
 | After completion / run handoff | Control transfers to the receiver / RB |
 | Carrier evasion | B or touch Juke, with a 1.6-second cooldown |
 | Human defense | R / L switch to the next / previous defender, ordered by distance to the ball (nearest first, wrapping); A attempts a dive tackle |
-| Pause / checkpoint / legacy access | START |
+| Pause / checkpoint | START (Resume, Return with a save, Delete the live save, Return without saving) |
 
 Plays initialize formations and AI routes, rather than precomputing results.
 Actors accelerate, blockers hold nearby rushers for strength-dependent intervals,
@@ -689,7 +691,7 @@ scale and 0.004% of the samples go over 1.0, where the horn and the cheers alone
 rumble layers, the roar's moving low-pass (the roar loop is as his bank has it), the fan whistles, the chant. **Nothing here has been heard on a console.**
 
 The screen starts the three voices when a match begins (all or none; a pack built before them has no crowd bed), hands them the model's volumes each frame, goes distant under the
-pause menu, fades them out when the match is over and stops them on every way out (leaving, the legacy screen).
+pause menu, fades them out when the match is over and stops them on every way out (leaving).
 
 Not used: his chant, the fan whistles, the
 referee's whistle at every play (his `whistle` recipe exists; the match has no whistle event), his voices (`hut`, `oof`, `hah`: the players are Pokemon),

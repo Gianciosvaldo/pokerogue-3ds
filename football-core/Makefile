@@ -81,14 +81,6 @@ playoff-match-test: core-libs
 	$(BUILD)/playoff_match_test
 test: playoff-match-test
 
-.PHONY: match-view-test
-match-view-test: $(BUILD)/match_view_test
-	$(BUILD)/match_view_test
-$(BUILD)/match_view_test: tests/match_view_test.c ../game/source/football_match_view.c ../game/include/football_match_view.h $(MATCH_SRCS) include/football_match.h include/football_playbook.h
-	mkdir -p $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -D__3DS__ -Itests/stubs -I../game/include -I../game/menus -I../assets-pipeline/app-src/include tests/match_view_test.c ../game/source/football_match_view.c $(MATCH_SRCS) src/football_stats.c ../battle-core/gen/out/pr_data.c -lm -o $@
-test: match-view-test
-
 MODE_SRCS = src/football_save.c src/football_mode.c src/football_playoff_match.c src/playoff_season.c src/football_stats.c $(MATCH_SRCS) src/playcall_ui.c src/evolution_ui.c src/football_shop_ui.c
 .PHONY: mode-test
 mode-test: core-libs
@@ -96,13 +88,6 @@ mode-test: core-libs
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/mode_test.c $(MODE_SRCS) $(CORE_LIBS) -lm -o $(BUILD)/mode_test
 	$(BUILD)/mode_test
 test: mode-test
-
-.PHONY: screen-test
-screen-test: core-libs
-	mkdir -p $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -D__3DS__ -DFOOTBALL_SCREEN_TEST -Itests/stubs -I../game/include -I../game/menus -I../assets-pipeline/app-src/include tests/screen_test.c ../game/source/football_screen.c $(MODE_SRCS) $(CORE_LIBS) -lm -o $(BUILD)/screen_test
-	$(BUILD)/screen_test
-test: screen-test
 
 .PHONY: mega-test
 mega-test: core-libs
@@ -125,13 +110,6 @@ save-test: core-libs
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/save_test.c $(MODE_SRCS) $(CORE_LIBS) -lm -o $(BUILD)/save_test
 	$(BUILD)/save_test
 test: save-test
-
-.PHONY: save-file-test
-save-file-test: core-libs
-	mkdir -p $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -I../game/include -I../assets-pipeline/app-src/include tests/save_file_test.c ../game/source/football_saves.c ../assets-pipeline/app-src/source/save.c $(MODE_SRCS) $(CORE_LIBS) -lm -o $(BUILD)/save_file_test
-	$(BUILD)/save_file_test
-test: save-file-test
 
 .PHONY: defense-test
 defense-test: $(BUILD)/defense_test
