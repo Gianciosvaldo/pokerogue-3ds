@@ -273,7 +273,7 @@ def build_snd(assets, out_dir, jobs, encoder, report, extra=None):
 
 def _font_job(args):
     path, name, size = args
-    return name, size, font.bake(path, size)
+    return name, size, font.bake(path, size, name in font.BASELINE_ALIGNED)
 
 
 def build_font(assets, out_dir, jobs, report):
