@@ -11,6 +11,8 @@
  *                    at once, so the screen the player is on is redrawn in the new style the next frame
  *   Master / Music / Sound Effects Volume   0 (Mute) .. 10 (steps of 10%); the music plays at master x music, the effects at master x effects. All three default to 10:
  *                    the game's own loudness (upstream's own defaults are lower: this is a handheld with its own volume slider)
+ *   Egg Skip         Never, Ask (default) or Always: with two or more eggs ready to hatch together, Never plays each hatch, Ask offers to skip to the Egg Summary
+ *                    and Always skips to it (upstream's eggSkipPreference, read by EggLapsePhase)
  *   Enable Audio     On (default) or Off: no music and no sound effect is started, and what plays is stopped (upstream's audio.enableAudio; upstream loads no
  *                    sound when it is Off and asks for a reload, here it takes hold at once and the music resumes where the scene asks for it when On again)
  *   Uninterrupted Music   Off (default) or On: during a run the music is the biome's, whatever the battle, the trainer or the encounter (audio.uninterruptedBiomeBgm)
@@ -38,6 +40,8 @@ extern "C" {
 
 enum { GSET_BATTLE_SWITCH = 0, GSET_BATTLE_SET = 1 };
 enum { GSET_BAR_NORMAL = 0, GSET_BAR_FAST = 1, GSET_BAR_FASTER = 2, GSET_BAR_SKIP = 3 };
+/* upstream's EggSkipPreference (the saved numbers are its own): what happens when two or more eggs are ready to hatch together */
+enum { GSET_EGG_NEVER = 0, GSET_EGG_ASK = 1, GSET_EGG_ALWAYS = 2 };
 
 typedef struct {
   int battle_style;   /* GSET_BATTLE_* */
@@ -49,6 +53,7 @@ typedef struct {
   int window_style;         /* GSET_WINDOW_STYLE_MIN..MAX: upstream's uiWindowStyle */
   bool audio;               /* Enable Audio */
   bool uninterrupted_bgm;   /* Uninterrupted Music */
+  int egg_skip;             /* GSET_EGG_*: Egg Skip (upstream's settings.general.eggSkipPreference, default Ask) */
   int master, music, sound;   /* 0..GSET_VOLUME_MAX */
 } gset_values;
 
@@ -76,6 +81,7 @@ bool gset_type_icons(void);            /* Type Icons is On */
 int gset_window_style(void);           /* Window Type, 1..5 */
 bool gset_audio_enabled(void);         /* Enable Audio is On */
 bool gset_uninterrupted_bgm(void);     /* Uninterrupted Music is On */
+int gset_egg_skip(void);               /* Egg Skip: GSET_EGG_NEVER / ASK / ALWAYS */
 float gset_hp_ms(float ms);            /* the HP bar's tween of `ms` at the speed in force */
 float gset_exp_ms(float ms);           /* the same for the EXP bar */
 float gset_music_gain(void);           /* master x music, 0..1 (0 with Enable Audio Off) */
