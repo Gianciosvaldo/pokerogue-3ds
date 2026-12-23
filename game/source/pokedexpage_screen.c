@@ -54,10 +54,11 @@ static const char* const STAT_KEYS[6] = {"pokemonInfo:stat.hpShortened",    "pok
 #define OPT_ABILITIES 1
 #define OPT_LEVEL_MOVES 2
 #define OPT_EGG_MOVES 3
+#define OPT_TM_MOVES 4
 #define OPT_NATURES 6
 
 typedef enum { PANEL_NONE, PANEL_STATS, PANEL_LIST } panel_kind;
-enum { NOTE_NONE, NOTE_NOT_YET, NOTE_NO_EGG_MOVES };
+enum { NOTE_NONE, NOTE_NOT_YET, NOTE_NO_EGG_MOVES, NOTE_NO_TMS };
 
 typedef enum { H_BACK, H_SHINY, H_FORM, H_GENDER, H_COUNT } hint_id;
 static const char* const HINT_TEXT[H_COUNT] = {"B: back", "R: shiny", "L: form", "ZL: gender"};
@@ -121,11 +122,12 @@ static void open_entry(void) {
   const int at = S.P.v.menu_cursor;
   if (at == OPT_BASE_STATS) {
     if (pdp_base_stats(&S.P, S.stats, &S.total)) S.panel = PANEL_STATS;
-  } else if (at == OPT_ABILITIES || at == OPT_NATURES || at == OPT_LEVEL_MOVES || at == OPT_EGG_MOVES) {
+  } else if (at == OPT_ABILITIES || at == OPT_NATURES || at == OPT_LEVEL_MOVES || at == OPT_EGG_MOVES || at == OPT_TM_MOVES) {
     const int n = at == OPT_ABILITIES     ? pdp_abilities(&S.P, S.entries)
                   : at == OPT_NATURES     ? pdp_natures(&S.P, S.entries)
                   : at == OPT_LEVEL_MOVES ? pdp_level_moves(&S.P, S.entries)
-                                          : pdp_egg_moves(&S.P, S.entries);
+                  : at == OPT_EGG_MOVES   ? pdp_egg_moves(&S.P, S.entries)
+                                          : pdp_tm_moves(&S.P, i18n_move_name, S.entries);
     if (n > 0) {
       pdp_list_open(&S.list, S.entries, n);
       S.list_from = at;
@@ -134,6 +136,8 @@ static void open_entry(void) {
       S.note = NOTE_NO_EGG_MOVES;
       ui_play_select(); /* upstream means to answer with its line */
       return;
+    } else if (at == OPT_TM_MOVES && n == 0) {
+      S.note = NOTE_NO_TMS; /* upstream's line, with the error sound */
     }
   } else if (!S.P.v.menu_dark[at]) {
     S.note = NOTE_NOT_YET;
@@ -420,6 +424,20 @@ static void draw_move_box(const pr_move* m) {
   text_draw(TS_WINDOW, BOX_X + 12, 100, i18n_t(t, sizeof t, key, NULL), &o);
 }
 
+/* "Can be taught via TM007 (Common)" */
+static void tm_note(int move, char* out, size_t n) {
+  static const char* const TIER[6] = {"modifier:tier.common", "modifier:tier.great",  "modifier:tier.ultra",
+                                      "modifier:tier.rogue",  "modifier:tier.master", "modifier:tier.luxury"};
+  static const char* const NAME[6] = {"Common", "Great", "Ultra", "Rogue", "Master", "Luxury"};
+  int number, tier;
+  out[0] = 0;
+  if (!pdp_tm_info(move, &number, &tier) || tier > 5) return;
+  char num[12], name[32];
+  snprintf(num, sizeof num, "%03d", number);
+  snprintf(name, sizeof name, "%s", raw_or(TIER[tier], NAME[tier]));
+  i18n_t(out, (int)n, "pokedexUiHandler:tmMove", "number", num, "tier", name, NULL);
+}
+
 /* the line under a move list */
 static void level_note(const pdp_entry* e, char* out, size_t n) {
   if (e->kind == PDE_CANCEL) {
@@ -497,6 +515,14 @@ static void draw_list(void) {
       default: snprintf(t, sizeof t, "%s", raw_or("menu:cancel", "Cancel")); break;
     }
     float x = MENU_X + 24;
+    if (e->kind == PDE_MOVE && S.list_from == OPT_TM_MOVES && e->id < PR_MOVE_COUNT) {
+      char type[24], frame[32];
+      snprintf(frame, sizeof frame, "tm_%s", gm_enum_lower(GM_E_POKEMON_TYPE, pr_moves[e->id].type, type, sizeof type));
+      rr_draw_opts o = RR_DEFAULT_OPTS;
+      o.scale_x = o.scale_y = 0.5f;
+      img_draw_opts("images/items", frame, x, (float)LIST_ROW_Y(row) + 2, &o);
+      x += 20;
+    }
     if (e->kind == PDE_MOVE && S.list_from == OPT_LEVEL_MOVES) {
       if (e->level > 0) {
         char level[12];
@@ -521,9 +547,10 @@ static void draw_list(void) {
       o.max_lines = 3;
       text_draw(TS_TOOLTIP_CONTENT, 8, DESC_Y, raw_or(key, ""), &o);
     }
-    if (row == S.list.cursor && S.list_from == OPT_LEVEL_MOVES) {
+    if (row == S.list.cursor && (S.list_from == OPT_LEVEL_MOVES || (S.list_from == OPT_TM_MOVES && e->kind == PDE_MOVE))) {
       char line[200];
-      level_note(e, line, sizeof line);
+      if (S.list_from == OPT_TM_MOVES) tm_note(e->id, line, sizeof line);
+      else level_note(e, line, sizeof line);
       text_opts o = text_defaults();
       o.wrap_w = 304;
       o.max_lines = 3;
@@ -542,7 +569,10 @@ static void draw_menu(void) {
     text_opts o = text_defaults();
     o.origin_x = 0.5f;
     text_draw(TS_INSTRUCTIONS_TEXT, 160, NOTE_Y,
-              S.note == NOTE_NOT_YET ? "This page is not in this version yet." : raw_or("pokedexUiHandler:noEggMoves", "This Pokemon has no egg moves."), &o);
+              S.note == NOTE_NOT_YET     ? "This page is not in this version yet."
+              : S.note == NOTE_NO_TMS    ? raw_or("pokedexUiHandler:noTmMoves", "This Pokemon can't learn any TM.")
+                                         : raw_or("pokedexUiHandler:noEggMoves", "This Pokemon has no egg moves."),
+              &o);
   }
 }
 

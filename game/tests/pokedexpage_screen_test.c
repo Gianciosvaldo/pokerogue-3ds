@@ -153,11 +153,13 @@ bool i18n_exists(const char* key) { (void)key; return false; }
 const char* i18n_t(char* out, int n, const char* key, ...) {
   va_list ap;
   va_start(ap, key);
-  const char* name = va_arg(ap, const char*);
-  const char* value = name ? va_arg(ap, const char*) : NULL;
+  char pairs[160] = "";
+  for (const char* name; (name = va_arg(ap, const char*)) != NULL;) {
+    const char* value = va_arg(ap, const char*);
+    snprintf(pairs + strlen(pairs), sizeof pairs - strlen(pairs), " %s=%s", name, value);
+  }
   va_end(ap);
-  if (name) snprintf(out, (size_t)n, "<%s %s=%s>", key, name, value);
-  else snprintf(out, (size_t)n, "<%s>", key);
+  snprintf(out, (size_t)n, "<%s%s>", key, pairs);
   return out;
 }
 const char* i18n_move_name(int id) {
@@ -405,6 +407,7 @@ int main(void) {
   const pdp_button MODEL[5] = {PDP_UP, PDP_DOWN, PDP_CYCLE_SHINY, PDP_CYCLE_FORM, PDP_CYCLE_GENDER};
   int seen_special[6] = {0}, seen_crop = 0, seen_uncaught = 0, seen_female = 0, seen_star = 0, seen_black = 0, seen_grey = 0;
   int seen_stats = 0, seen_rows = 0, seen_scrolled = 0, cancels = 0, panels_closed_exits = 0;
+  int seen_tm_line = 0, seen_tm_icons = 0;
   int seen_noegg = 0, seen_unlevelled = 0, seen_unlit = 0, seen_icons = 0, seen_box = 0, seen_no_box = 0, seen_dashes = 0, seen_note[5] = {0};
   /* every species with a category of its own, on each of its forms, all of it caught and seen: the random trials below meet them only by luck */
   {
@@ -430,6 +433,22 @@ int main(void) {
       }
     }
     CHECK(swept > 12, "swept %d", swept);
+    /* the species with no TM move (Ditto, Smeargle, Cosmog): upstream's line, with the error sound */
+    static const uint16_t NONE[] = {132, 235, 789};
+    for (int k = 0; k < 3; k++) {
+      memset(&sys, 0, sizeof sys);
+      sys.dex[NONE[k]].seen_attr = 1;
+      const pokedexpage_args a = {&sys, NONE[k], NULL, exit_cb, NULL};
+      pokedexpage_screen_open(&a);
+      for (int i = 0; i < 4; i++) press(BTN_DOWN);
+      const int sel = n_select, err = n_error;
+      press(BTN_ACTION);
+      draw(1);
+      CHECK(n_error == err + 1 && n_select == sel && find("<pokedexUiHandler:noTmMoves>") && find("<pokedexUiHandler:menuBaseStats>"), "species %d: no TMs", NONE[k]);
+      press(BTN_DOWN);
+      draw(1);
+      CHECK(!find("<pokedexUiHandler:noTmMoves>"), "species %d: moving clears it", NONE[k]);
+    }
     memset(&sys, 0, sizeof sys);
   }
   for (int trial = 0; trial < 3000; trial++) {
@@ -496,16 +515,17 @@ int main(void) {
         press(BTN_DOWN);
       }
       draw(1);
-      CHECK(!find("This page is not in this version yet.") && !find("<pokedexUiHandler:noEggMoves>"), "trial %d: moving clears the line", trial);
+      CHECK(!find("This page is not in this version yet.") && !find("<pokedexUiHandler:noEggMoves>") && !find("<pokedexUiHandler:noTmMoves>"), "trial %d: moving clears the line", trial);
       int stats[6], total = 0, n = -1;
       pdp_entry e[PDP_ENTRIES];
       int kind = 0;
       if (opt == 0 && pdp_base_stats(&m, stats, &total)) kind = 1;
-      if (opt == 1 || opt == 6 || opt == 2 || opt == 3) {
-        n = opt == 1 ? pdp_abilities(&m, e) : opt == 6 ? pdp_natures(&m, e) : opt == 2 ? pdp_level_moves(&m, e) : pdp_egg_moves(&m, e);
+      if (opt == 1 || opt == 6 || opt == 2 || opt == 3 || opt == 4) {
+        n = opt == 1 ? pdp_abilities(&m, e) : opt == 6 ? pdp_natures(&m, e) : opt == 2 ? pdp_level_moves(&m, e) : opt == 3 ? pdp_egg_moves(&m, e) : pdp_tm_moves(&m, i18n_move_name, e);
         if (n > 0) kind = 2;
       }
       const bool no_eggs = opt == 3 && n == 0;
+      const bool no_tms = opt == 4 && n == 0;
       const int sel = n_select, err = n_error;
       press(BTN_ACTION);
       CHECK(n_select == sel + (kind || no_eggs ? 1 : 0) && n_error == err + (kind || no_eggs ? 0 : 1), "trial %d species %d entry %d: A", trial, sp, opt);
@@ -513,7 +533,8 @@ int main(void) {
       if (!kind) {
         CHECK(!!find("<pokedexUiHandler:noEggMoves>") == no_eggs, "trial %d species %d entry %d: no egg moves", trial, sp, opt);
         seen_noegg += no_eggs;
-        CHECK(!!find("This page is not in this version yet.") == (opt != 0 && opt != 1 && opt != 2 && opt != 3 && opt != 6 && !m.v.menu_dark[opt]), "trial %d species %d entry %d: the line", trial, sp, opt);
+        CHECK(!!find("<pokedexUiHandler:noTmMoves>") == no_tms, "trial %d species %d entry %d: no TMs", trial, sp, opt);
+        CHECK(!!find("This page is not in this version yet.") == (opt != 0 && opt != 1 && opt != 2 && opt != 3 && opt != 4 && opt != 6 && !m.v.menu_dark[opt]), "trial %d species %d entry %d: the line", trial, sp, opt);
         CHECK(find("<pokedexUiHandler:menuBaseStats>") != NULL, "trial %d: the menu stays", trial);
         continue;
       }
@@ -563,7 +584,7 @@ int main(void) {
             const drawn_t* d = NULL;
             const bool level_row = opt == 2 && en->kind == PDE_MOVE;
             for (int q = 0; q < n_drawn; q++)
-              if (g_drawn[q].x == (level_row ? 94 : 64) && g_drawn[q].y == 11.0f + 20.0f * (float)row) d = &g_drawn[q];
+              if (g_drawn[q].x == (level_row ? 94 : opt == 4 && en->kind == PDE_MOVE ? 84 : 64) && g_drawn[q].y == 11.0f + 20.0f * (float)row) d = &g_drawn[q];
             if (level_row) { /* its level, right-aligned before the name */
               const drawn_t* lv = NULL;
               for (int q = 0; q < n_drawn; q++)
@@ -596,10 +617,20 @@ int main(void) {
           }
           int rows_drawn = 0, descs = 0;
           for (int q = 0; q < n_drawn; q++)
-            rows_drawn += (g_drawn[q].x == 64 || g_drawn[q].x == 94) && g_drawn[q].style != TS_TOOLTIP_CONTENT, descs += g_drawn[q].style == TS_TOOLTIP_CONTENT;
+            rows_drawn += (g_drawn[q].x == 64 || g_drawn[q].x == 84 || g_drawn[q].x == 94) && g_drawn[q].style != TS_TOOLTIP_CONTENT, descs += g_drawn[q].style == TS_TOOLTIP_CONTENT;
           CHECK(rows_drawn == l.rows, "trial %d: %d rows for %d", trial, rows_drawn, l.rows);
           const pdp_entry* at = &e[l.scroll + l.cursor];
-          CHECK(descs == (at->kind == PDE_ABILITY || opt == 2), "trial %d species %d: description", trial, sp);
+          CHECK(descs == (at->kind == PDE_ABILITY || opt == 2 || (opt == 4 && at->kind == PDE_MOVE)), "trial %d species %d: description", trial, sp);
+          if (opt == 4 && at->kind == PDE_MOVE) { /* the line under the TM moves */
+            int number = 0, tier = 0;
+            CHECK(pdp_tm_info(at->id, &number, &tier) && tier >= 0 && tier < 6, "trial %d: a TM", trial);
+            static const char* const TIER[6] = {"common", "great", "ultra", "rogue", "master", "luxury"};
+            char t[200];
+            snprintf(t, sizeof t, "<pokedexUiHandler:tmMove number=%03d tier=<modifier:tier.%s>>", number, TIER[tier % 6]);
+            const drawn_t* d = find(t);
+            CHECK(d && d->y == 178 && d->x == 8, "trial %d species %d: '%s'", trial, sp, t);
+            seen_tm_line++;
+          }
           if (opt == 2) { /* the line under the level moves */
             char t[160];
             static const char* const KEY[5] = {"onlyEvolutionMove", "onlyRecallMove", "onStarterSelectMove", "prevoRelearnMove", "byLevelUpMove"};
@@ -618,6 +649,25 @@ int main(void) {
           }
           seen_rows += l.rows;
           seen_scrolled += l.scroll > 0;
+          if (opt == 4) { /* each TM row has its type's TM icon */
+            draw(0);
+            const int before = n_images;
+            draw(1);
+            int wanted = 0;
+            for (int row = 0; row < l.rows; row++) {
+              const pdp_entry* en = &e[l.scroll + row];
+              if (en->kind != PDE_MOVE) continue;
+              wanted++;
+              char lower[32], frame[40];
+              snprintf(frame, sizeof frame, "tm_%s", gm_enum_lower(GM_E_POKEMON_TYPE, pr_moves[en->id].type, lower, sizeof lower));
+              bool here = false;
+              for (int q = before; q < n_images; q++)
+                here = here || (!strcmp(g_images[q].key, "images/items") && !strcmp(g_images[q].frame, frame) && g_images[q].x == 64 && g_images[q].y == 11.0f + 20.0f * (float)row);
+              CHECK(here, "trial %d species %d row %d: no %s", trial, sp, row, frame);
+            }
+            CHECK(n_images - before == wanted, "trial %d species %d: %d icons for %d", trial, sp, n_images - before, wanted);
+            seen_tm_icons += wanted;
+          }
           if (opt == 2 || opt == 3) {
             /* the icons of the rows: the ones from before evolving or not by level, and nothing else */
             draw(0);
@@ -638,6 +688,8 @@ int main(void) {
             }
             CHECK(icons == wanted, "trial %d species %d: %d icons for %d", trial, sp, icons, wanted);
             seen_icons += icons;
+          }
+          if (opt == 2 || opt == 3 || opt == 4) {
             /* the top screen: the move under the cursor in place of the right window */
             draw(0);
             if (at->kind == PDE_MOVE) {
@@ -776,6 +828,7 @@ int main(void) {
   CHECK(seen_noegg > 10 && seen_unlevelled > 100 && seen_unlit > 500 && seen_icons > 1000 && seen_box > 2000 && seen_no_box > 200 && seen_dashes > 100, "moves %d %d %d %d %d %d %d", seen_noegg,
         seen_unlevelled, seen_unlit, seen_icons, seen_box, seen_no_box, seen_dashes);
   CHECK(seen_note[0] > 20 && seen_note[1] > 20 && seen_note[2] > 100 && seen_note[3] > 20 && seen_note[4] > 100, "notes %d %d %d %d %d", seen_note[0], seen_note[1], seen_note[2], seen_note[3], seen_note[4]);
+  CHECK(seen_tm_line > 2000 && seen_tm_icons > 2000, "TM moves %d %d", seen_tm_line, seen_tm_icons);
   CHECK(seen_crop > 50 && seen_uncaught > 50 && seen_female > 50 && seen_star > 20 && seen_black > 20 && seen_grey > 20, "reach %d %d %d %d %d %d", seen_crop, seen_uncaught, seen_female, seen_star, seen_black, seen_grey);
   printf("pokedexpage_screen_test: %d checks, %d failed\n", checks, failed);
   return failed ? 1 : 0;

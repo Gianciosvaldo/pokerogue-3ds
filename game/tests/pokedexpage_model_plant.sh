@@ -25,7 +25,7 @@ plant() {
   [ "$st" = 1 ] || fails=$((fails + 1))
 }
 plant normal-form-one-missing   's/static const uint16_t NORMAL_FORM\[\] = {25, 26, /static const uint16_t NORMAL_FORM[] = {25, /'
-plant no-tms-one-missing        's/static const uint16_t NO_TMS\[\] = {132, 235, 789};/static const uint16_t NO_TMS[] = {132, 235};/'
+plant tms-never-dimmed          's/(i == 4 \&\& !pdp_has_tms(species, s->form_index))/0/'
 plant pikachu-always-own        's/if (s->species == SP_PIKACHU) return/if (s->species == 0) return/'
 plant caught-ignores-unlocks    's/return s->sys->dex\[species\].caught_attr \& full_unlocks(species); }/return s->sys->dex[species].caught_attr; }/'
 plant form-caught-one-form-only 's/if (a \&\& d \&\& d->nforms <= 1) return true;/if (a \&\& d \&\& d->nforms < 1) return true;/'

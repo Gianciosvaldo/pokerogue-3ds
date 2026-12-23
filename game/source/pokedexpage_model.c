@@ -4,10 +4,12 @@
  */
 #include "pokedexpage_model.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "gc/data.h"
 #include "gc/gacha.h"
+#include "pr/reward.h"
 #include "pr_data.h"
 #include "pr_enums.h"
 
@@ -27,7 +29,6 @@
 /* normalForm (data/pokemon-species.ts): species whose form 0 has no name on the form line */
 static const uint16_t NORMAL_FORM[] = {25, 26, 133, 135, 136, 134, 196, 197, 470, 471, 700, 172, 479, 483, 484, 646, 649, 2658, 744, 800, 801, 802, 845, 893, 898};
 /* the species with no TM move in any form (the differential checks the list over every species) */
-static const uint16_t NO_TMS[] = {132, 235, 789};
 
 static const pr_species* species_data(uint16_t id) {
   int lo = 0, hi = PR_SPECIES_COUNT - 1;
@@ -95,9 +96,25 @@ static bool in_list(const uint16_t* v, int n, uint16_t x) {
   return false;
 }
 
+/* the species form's row of reward-core's tables: upstream's species.getTms(formKey), the prevolutions' included */
+static const pr_tm_list* tm_list(uint16_t species, int form) {
+  int lo = 0, hi = pr_reward_species_count - 1;
+  while (lo <= hi) {
+    const int mid = (lo + hi) / 2;
+    const pr_reward_species* r = &pr_reward_species_data[mid];
+    if (r->id == species) {
+      const int f = r->n_forms && form >= 0 && form < r->n_forms ? form : 0;
+      return &pr_tm_lists[pr_reward_forms[r->form_start + f].tms];
+    }
+    if (r->id < species) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return NULL;
+}
+
 bool pdp_has_tms(uint16_t species, int form) {
-  (void)form;
-  return !in_list(NO_TMS, (int)(sizeof NO_TMS / sizeof *NO_TMS), species);
+  const pr_tm_list* l = tm_list(species, form);
+  return l && l->n > 0;
 }
 
 /* isCaught: the dex's attributes that the species can unlock */
@@ -473,6 +490,32 @@ int pdp_egg_moves(const pdp_state* s, pdp_entry out[PDP_ENTRIES]) {
   }
   out[n++] = (pdp_entry){PDE_CANCEL, 0, true, 0, 0};
   return n;
+}
+
+int pdp_tm_moves(const pdp_state* s, pdp_name_fn name, pdp_entry out[PDP_ENTRIES]) {
+  if (!seen(s)) return -1;
+  const pr_tm_list* l = tm_list(s->species, s->form_index);
+  if (!l || !l->n) return 0;
+  int n = 0;
+  for (unsigned i = 0; i < l->n && n < PDP_ENTRIES - 1; i++) {
+    const int move = pr_tm_pool[l->start + i];
+    char own[64]; /* the next call may reuse name()'s buffer */
+    snprintf(own, sizeof own, "%s", name(move));
+    int at = n++;
+    for (; at > 0 && strcmp(name(out[at - 1].id), own) > 0; at--) out[at] = out[at - 1];
+    out[at] = (pdp_entry){PDE_MOVE, move, true, 0, 0};
+  }
+  out[n++] = (pdp_entry){PDE_CANCEL, 0, true, 0, 0};
+  return n;
+}
+
+bool pdp_tm_info(int move, int* number, int* tier) {
+  if (move < 0 || move >= pr_tm_tier_count || pr_tm_tier[move] < 0) return false;
+  int k = 0;
+  for (int i = 0; i <= move; i++) k += pr_tm_tier[i] >= 0;
+  *number = k;
+  *tier = pr_tm_tier[move] & 7;
+  return true;
 }
 
 pdp_note pdp_move_note(const pdp_entry* e) {

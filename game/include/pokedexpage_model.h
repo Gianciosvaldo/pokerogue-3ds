@@ -89,7 +89,7 @@ typedef struct {
   int16_t level;       /* a level move: its level, -1 the move relearner only, 0 on evolving */
   uint8_t source;      /* a level move: upstream's LearnableMoveSource (2 and up: from before evolving, or not by level) */
 } pdp_entry;
-#define PDP_ENTRIES 64 /* 25 natures and Cancel, or the longest level move list (36) and Cancel, with room */
+#define PDP_ENTRIES 384 /* the longest TM list (Mew's, 320) and Cancel, with room; the natures and level moves are far shorter */
 
 /* The form's base stats (HP, Atk, Def, SpAtk, SpDef, Spd) and their total; false where upstream refuses (never seen). */
 bool pdp_base_stats(const pdp_state* s, int out[6], int* total);
@@ -101,6 +101,11 @@ int pdp_natures(const pdp_state* s, pdp_entry out[PDP_ENTRIES]);
 int pdp_level_moves(const pdp_state* s, pdp_entry out[PDP_ENTRIES]);
 /* "Common", three egg moves, "Rare", the fourth, Cancel. -1: refused (never seen); 0: the starter has no egg moves. */
 int pdp_egg_moves(const pdp_state* s, pdp_entry out[PDP_ENTRIES]);
+/* The TM moves of the page's species and form, in the order of their names, then Cancel. -1: refused (never seen); 0: it has none. name() gives a move's name. */
+typedef const char* (*pdp_name_fn)(int move);
+int pdp_tm_moves(const pdp_state* s, pdp_name_fn name, pdp_entry out[PDP_ENTRIES]);
+/* A TM's number (upstream's getTmNumber) and tier (ModifierTier); false: the move is not a TM. */
+bool pdp_tm_info(int move, int* number, int* tier);
 /* The line under a level move: */
 typedef enum { PDP_NOTE_EVOLUTION, PDP_NOTE_RECALL, PDP_NOTE_STARTER, PDP_NOTE_PREVO, PDP_NOTE_LEVEL_UP } pdp_note;
 pdp_note pdp_move_note(const pdp_entry* e);
