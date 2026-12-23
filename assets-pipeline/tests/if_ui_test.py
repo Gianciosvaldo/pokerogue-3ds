@@ -102,6 +102,10 @@ def main():
         r = rpak.Reader(out)
         want = {"images/ifui/pc", "images/ifui/hand", "images/ifui/fusion"} | {f"images/ifui/wall_{n}" for n in range(17)} | set(if_ui.SOUNDS)
         assert set(r.keys()) == want, set(r.keys()) ^ want
+        # the names sd-builder/tests/check_game_image_keys.py lets the game ask for because this pack has them: it does
+        with open(os.path.join(HERE, "..", "..", "sd-builder", "tests", "image_keys_allow.txt"), encoding="utf-8") as f:
+            allowed = {line.split("#", 1)[0].strip() for line in f if line.startswith("images/ifui/")}
+        assert allowed and allowed <= want, allowed - want
         assert frames(r.read("images/ifui/pc")) == {"base": (320, 192)}
         assert frames(r.read("images/ifui/wall_16")) == {"wall": (162, 148)}
         assert frames(r.read("images/ifui/hand")) == {k: (32, 32) for k in ("point_1", "point_2", "grab", "fist")}
