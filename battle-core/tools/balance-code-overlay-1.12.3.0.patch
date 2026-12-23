@@ -1,0 +1,149 @@
+diff --git a/src/data/abilities/ab-attrs.ts b/src/data/abilities/ab-attrs.ts
+index fae262b76..531978517 100644
+--- a/src/data/abilities/ab-attrs.ts
++++ b/src/data/abilities/ab-attrs.ts
+@@ -5328,6 +5321,30 @@ export class InfiltratorAbAttr extends AbAttr {
+   }
+ }
+ 
++export interface BypassSubstituteAbAttrParams extends AbAttrBaseParams {
++  /** Holds a flag indicating that the bypass is active */
++  bypassed: ValueHolder<boolean>;
++}
++
++/**
++ * Attribute implementing Stalwart's ability to bypass a target's Substitute.
++ * @sealed
++ */
++export class BypassSubstituteAbAttr extends AbAttr {
++  declare private readonly _: never;
++  constructor() {
++    super(false);
++  }
++
++  override canApply({ bypassed }: BypassSubstituteAbAttrParams): boolean {
++    return !bypassed.value;
++  }
++
++  override apply({ bypassed }: BypassSubstituteAbAttrParams): void {
++    bypassed.value = true;
++  }
++}
++
+ /**
+  * Attribute implementing the effects of {@link https://bulbapedia.bulbagarden.net/wiki/Magic_Bounce_(ability) | Magic Bounce}.
+  *
+@@ -6183,6 +6198,7 @@ export const AbilityAttrs = Object.freeze({
+   BonusCritAbAttr,
+   BypassBurnDamageReductionAbAttr,
+   BypassSpeedChanceAbAttr,
++  BypassSubstituteAbAttr,
+   ChangeMovePriorityAbAttr,
+   ChangeMovePriorityInBracketAbAttr,
+   CheckTrappedAbAttr,
+diff --git a/src/data/abilities/init-abilities.ts b/src/data/abilities/init-abilities.ts
+index 56f22c944..5b329d872 100644
+--- a/src/data/abilities/init-abilities.ts
++++ b/src/data/abilities/init-abilities.ts
+@@ -18,6 +18,7 @@ import {
+   BonusCritAbAttr,
+   BypassBurnDamageReductionAbAttr,
+   BypassSpeedChanceAbAttr,
++  BypassSubstituteAbAttr,
+   ChangeMovePriorityAbAttr,
+   ChangeMovePriorityInBracketAbAttr,
+   CommanderAbAttr,
+@@ -951,7 +953,7 @@ export function initAbilities() {
+         (user, _target, move) =>
+           move.category === MoveCategory.PHYSICAL
+           && (user.status?.effect === StatusEffect.POISON || user.status?.effect === StatusEffect.TOXIC),
+-        1.5,
++        2,
+       )
+       .build(),
+     new AbBuilder(AbilityId.FLARE_BOOST, 5) //
+@@ -1686,6 +1690,7 @@ export function initAbilities() {
+       .build(),
+     new AbBuilder(AbilityId.STALWART, 8) //
+       .attr(BlockRedirectAbAttr)
++      .attr(BypassSubstituteAbAttr)
+       .build(),
+     new AbBuilder(AbilityId.STEAM_ENGINE, 8) //
+       .attr(
+diff --git a/src/data/moves/move.ts b/src/data/moves/move.ts
+index eb09c5fcd..0f205e5b1 100644
+--- a/src/data/moves/move.ts
++++ b/src/data/moves/move.ts
+@@ -495,6 +496,7 @@ export abstract class Move implements Localizable {
+     const bypassed = new BooleanHolder(false);
+     // TODO: Allow this to be simulated
+     applyAbAttrs("InfiltratorAbAttr", { pokemon: user, bypassed });
++    applyAbAttrs("BypassSubstituteAbAttr", { pokemon: user, bypassed });
+ 
+     return !bypassed.value && !this.hasFlag(MoveFlags.SOUND_BASED) && !this.hasFlag(MoveFlags.IGNORE_SUBSTITUTE);
+   }
+@@ -6717,15 +6720,17 @@ export class JawLockAttr extends AddBattlerTagAttr {
+   }
+ }
+ 
++// TODO: Use composition once `StatStageChangeAttr` is refactored to accept a grouped stats object
+ export class CurseAttr extends MoveEffectAttr {
+   apply(user: Pokemon, target: Pokemon, move: Move, _args: any[]): boolean {
+-    if (user.getTypes().includes(PokemonType.GHOST)) {
++    if (user.isOfType(PokemonType.GHOST, { returnOriginalTypesIfStellar: true })) {
+       if (target.getTag(BattlerTagType.CURSED)) {
+         globalScene.phaseManager.queueMessage(i18next.t("battle:attackFailed"));
+         return false;
+       }
+-      const curseRecoilDamage = Math.max(1, Math.floor(user.getMaxHp() / 2));
++      const curseRecoilDamage = toDmgValue(user.getMaxHp() / 2);
+       user.damageAndUpdate(curseRecoilDamage, { result: HitResult.INDIRECT, ignoreSegments: true });
++
+       globalScene.phaseManager.queueMessage(
+         i18next.t("battlerTags:cursedOnAdd", {
+           pokemonNameWithAffix: getPokemonNameWithAffix(user),
+@@ -9710,7 +9714,7 @@ export function initMoves() {
+     new StatusMove(MoveId.MIMIC, PokemonType.NORMAL, -1, 10, -1, 0, 1) //
+       .attr(MovesetCopyMoveAttr)
+       .ignoresSubstitute(),
+-    new StatusMove(MoveId.SCREECH, PokemonType.NORMAL, 85, 40, -1, 0, 1) //
++    new StatusMove(MoveId.SCREECH, PokemonType.NORMAL, 100, 40, -1, 0, 1) //
+       .attr(StatStageChangeAttr, [Stat.DEF], -2)
+       .soundBased()
+       .reflectable(),
+@@ -9872,7 +9876,7 @@ export function initMoves() {
+     new SelfStatusMove(MoveId.REST, PokemonType.PSYCHIC, -1, 5, -1, 0, 1) //
+       .attr(RestAttr, 3)
+       .healingMove(),
+-    new AttackMove(MoveId.ROCK_SLIDE, PokemonType.ROCK, MoveCategory.PHYSICAL, 75, 90, 10, 30, 0, 1)
++    new AttackMove(MoveId.ROCK_SLIDE, PokemonType.ROCK, MoveCategory.PHYSICAL, 75, 95, 10, 20, 0, 1)
+       .attr(FlinchAttr)
+       .makesContact(false)
+       .target(MoveTarget.ALL_NEAR_ENEMIES),
+@@ -10070,7 +10074,7 @@ export function initMoves() {
+     new AttackMove(MoveId.FURY_CUTTER, PokemonType.BUG, MoveCategory.PHYSICAL, 40, 95, 20, -1, 0, 2)
+       .attr(ConsecutiveUseDoublePowerAttr, 3, true)
+       .slicingMove(),
+-    new AttackMove(MoveId.STEEL_WING, PokemonType.STEEL, MoveCategory.PHYSICAL, 70, 90, 25, 10, 0, 2) //
++    new AttackMove(MoveId.STEEL_WING, PokemonType.STEEL, MoveCategory.PHYSICAL, 70, 100, 25, 10, 0, 2) //
+       .attr(StatStageChangeAttr, [Stat.DEF], 1, true),
+     new StatusMove(MoveId.MEAN_LOOK, PokemonType.NORMAL, -1, 5, -1, 0, 2)
+       .condition(failIfGhostTypeCondition)
+@@ -10481,7 +10485,7 @@ export function initMoves() {
+     new AttackMove(MoveId.SILVER_WIND, PokemonType.BUG, MoveCategory.SPECIAL, 60, 100, 5, 10, 0, 3)
+       .attr(StatStageChangeAttr, [Stat.ATK, Stat.DEF, Stat.SPATK, Stat.SPDEF, Stat.SPD], 1, true)
+       .windMove(),
+-    new StatusMove(MoveId.METAL_SOUND, PokemonType.STEEL, 85, 40, -1, 0, 3)
++    new StatusMove(MoveId.METAL_SOUND, PokemonType.STEEL, 100, 40, -1, 0, 3)
+       .attr(StatStageChangeAttr, [Stat.SPDEF], -2)
+       .soundBased()
+       .reflectable(),
+@@ -11178,7 +11182,7 @@ export function initMoves() {
+       )
+       .makesContact(false)
+       .target(MoveTarget.ALL_NEAR_OTHERS),
+-    new AttackMove(MoveId.FROST_BREATH, PokemonType.ICE, MoveCategory.SPECIAL, 60, 90, 10, -1, 0, 5) //
++    new AttackMove(MoveId.FROST_BREATH, PokemonType.ICE, MoveCategory.SPECIAL, 60, 100, 10, -1, 0, 5) //
+       .attr(CritOnlyAttr),
+     new AttackMove(MoveId.DRAGON_TAIL, PokemonType.DRAGON, MoveCategory.PHYSICAL, 60, 90, 10, -1, -6, 5)
+       .attr(ForceSwitchOutAttr, false, SwitchType.FORCE_SWITCH)
