@@ -19,6 +19,7 @@
 #include "pokedex_filter_menu.h"
 #include "pokedex_model.h"
 #include "pokedex_screen.h"
+#include "pokedexpage_screen.h"
 #include "ui.h"
 #include "ui_text.h"
 #include "ui_widgets.h"
@@ -82,6 +83,14 @@ static float g_now;
 
 void ui_set(ui_screen* s) { g_top = s; }
 void ui_play_select(void) { n_select++; }
+/* the species page is another screen (pokedexpage_screen_test has it): here only what the list asks for is kept */
+static int n_pages, n_pops;
+static pokedexpage_args g_page;
+void pokedexpage_screen_open(const pokedexpage_args* a) {
+  g_page = *a;
+  n_pages++;
+}
+void ui_pop(void) { n_pops++; }
 void ui_play_error(void) {}
 float ui_now(void) { return g_now; }
 bool ui_space(ui_space_id sp) {
@@ -442,6 +451,24 @@ int main(void) {
   }
   check_all(&m, 0, "400 presses up, round the list");
 
+  /* A opens the page of the species under the cursor, over the list; its B pops it and the list is as it was */
+  pdx_open(&m, &sys);
+  pokedex_screen_open(&a);
+  for (int k = 0; k < 3; k++) {
+    press(BTN_RIGHT);
+    mirror(&m, PDX_RIGHT);
+  }
+  {
+    const int pages = n_pages, pops = n_pops;
+    sel = n_select;
+    CHECK(g_top->input(g_top, BTN_ACTION) && n_pages == pages + 1 && n_select == sel + 1, "A opens a page, once, with the sound");
+    CHECK(g_page.sys == &sys && g_page.species == m.cell_species[3] && g_page.species == 4, "the page is Charmander's, on this profile (%d)", g_page.species);
+    CHECK(g_page.on_exit != NULL && n_pops == pops, "it has a way back");
+    if (g_page.on_exit) g_page.on_exit(g_page.arg);
+    CHECK(n_pops == pops + 1, "the way back pops the page");
+    check_all(&m, 0, "back from the page");
+  }
+
   /* a tap on an icon moves the cursor there (the bottom screen's px: 34 px cells from (5, 32); cell 20 is column 2, row 2) */
   pdx_open(&m, &sys);
   pokedex_screen_open(&a);
@@ -450,6 +477,10 @@ int main(void) {
   pdx_select_cell(&m, 2 * 9 + 2);
   CHECK(n_select == sel + 1, "and plays the sound");
   check_all(&m, 0, "tap");
+  {
+    const int pages = n_pages;
+    CHECK(g_top->touch(g_top, 5 + 2 * 34 + 5, 32 + 2 * 34 + 5) && n_pages == pages + 1 && g_page.species == m.cell_species[2 * 9 + 2], "a tap on the icon under the cursor opens its page");
+  }
   CHECK(!g_top->touch(g_top, 4, 100), "a tap left of the grid is not taken");
   CHECK(!g_top->touch(g_top, 5 + 9 * 34 + 2, 70), "nor one right of the nine columns (on the scroll bar)");
   CHECK(!g_top->touch(g_top, 100, 32 + 5 * 34 + 1), "nor one under the fifth row");
@@ -508,10 +539,11 @@ int main(void) {
     n_exit = 0;
     pokedex_screen_open(&a);
     {
-      const char* const hints[3] = {"B: back", "D-pad: move", "START: filter"};
-      const int menus = n_menus;
-      CHECK(g_top->touch(g_top, hint_x(TS_INSTRUCTIONS_TEXT, 10, hints, 2) + 3, 224) && n_menus == menus + 1, "a tap on the START hint opens the filter menu");
+      const char* const hints[4] = {"B: back", "D-pad: move", "START: filter", "A: open"};
+      const int menus = n_menus, pages = n_pages;
+      CHECK(g_top->touch(g_top, hint_x(TS_INSTRUCTIONS_TEXT, 10, hints, 2) + 3, 224) && n_menus == menus + 1 && n_pages == pages, "a tap on the START hint opens the filter menu");
       g_opt_done(-2, NULL);
+      CHECK(g_top->touch(g_top, hint_x(TS_INSTRUCTIONS_TEXT, 10, hints, 3) + 3, 224) && n_menus == menus + 1 && n_pages == pages + 1 && g_page.species == 1, "a tap on the A hint opens the page");
     }
   }
 
@@ -645,6 +677,10 @@ int main(void) {
     pdx_apply_filter(&m, &want);
     m.cursor = 0;
     CHECK(m.n == 0, "no starter lacks being a starter (%d)", m.n);
+    {
+      const int pages = n_pages, s0 = n_select;
+      CHECK(!g_top->input(g_top, BTN_ACTION) && n_pages == pages && n_select == s0, "A on an empty list opens nothing");
+    }
     draw(1);
     {
       int frame_rects = 0;
@@ -692,13 +728,14 @@ int main(void) {
   draw(1);
   CHECK(n_recs > 0 && g_rects[0].x == 0 && g_rects[0].y == 0 && g_rects[0].w == 320 && g_rects[0].h == 240, "the bottom screen's colour covers all of it");
 
-  /* the three hints, in the band below the list */
+  /* the four hints, in the band below the list */
   {
     int hints = 0;
     for (int i = 0; i < n_drawn; i++)
       if (g_drawn[i].y == 224 && g_drawn[i].style == TS_INSTRUCTIONS_TEXT) hints++;
-    CHECK(hints == 3, "three hints (%d)", hints);
+    CHECK(hints == 4, "four hints (%d)", hints);
     CHECK(find_at(hint_x(TS_INSTRUCTIONS_TEXT, 10, (const char* const[]){"B: back", "D-pad: move", "START: filter"}, 2), 224) != NULL, "START: filter is the third");
+    CHECK(find_at(hint_x(TS_INSTRUCTIONS_TEXT, 10, (const char* const[]){"B: back", "D-pad: move", "START: filter", "A: open"}, 3), 224) != NULL, "A: open is the fourth");
   }
   /* what is known of the dex, above the list */
   {

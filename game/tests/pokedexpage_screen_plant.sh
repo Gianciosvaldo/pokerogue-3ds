@@ -1,0 +1,98 @@
+#!/bin/sh
+# The species page screen: show pokedexpage_screen_test can fail. Each plant changes one line of a copy of source/pokedexpage_screen.c, rebuilds the test
+# with it and runs it; every copy must exit non-zero.
+# Usage: tests/pokedexpage_screen_plant.sh   (from any folder)
+set -e
+HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+WORK=${WORK:-/tmp/pokedexpage-screen-plant}
+fails=0; total=0
+rm -rf "$WORK"; mkdir -p "$WORK"
+# plant <name> <sed expression>
+plant() {
+  NAME=$1; EXPR=$2
+  cp "$HERE/../source/pokedexpage_screen.c" "$WORK/pokedexpage_screen.c"
+  sed -i "$EXPR" "$WORK/pokedexpage_screen.c"
+  n=$(diff "$HERE/../source/pokedexpage_screen.c" "$WORK/pokedexpage_screen.c" | grep -c '^>' || true)
+  [ "$n" = 1 ] || { echo "$NAME: the change didn't apply ($n lines)"; exit 2; }
+  rm -f "$WORK/t"
+  make -s -C "$HERE" PPS_SCREEN="$WORK/pokedexpage_screen.c" PPS_OUT="$WORK/t" "$WORK/t" >/dev/null 2>&1 || { echo "$NAME: the changed copy doesn't build"; exit 2; }
+  st=0; (cd "$HERE" && timeout 60 "$WORK/t" >"$WORK/out.txt" 2>&1) || st=$?
+  echo "$NAME: exit $st, $(tail -1 "$WORK/out.txt")"
+  total=$((total + 1))
+  [ "$st" != 0 ] || fails=$((fails + 1))
+}
+# the words
+plant number-never-gold          's/v->number_gold ? TS_SUMMARY_DEX_NUM_GOLD : TS_SUMMARY_DEX_NUM/TS_SUMMARY_DEX_NUM/'
+plant number-unpadded            's/snprintf(dex, sizeof dex, "%04d", v->dex_number);/snprintf(dex, sizeof dex, "%d", v->dex_number);/'
+plant name-of-the-unseen         's/const char\* name = v->name_shown ? i18n_species_name(S.P.species) : "???";/const char* name = i18n_species_name(S.P.species);/'
+plant category-of-the-uncaught   's/if (v->category_shown) {/if (1) {/'
+plant category-special-ignored   's/category_text(v->category_special)/category_text(0)/'
+plant mega-category-mixed-up     's/sp == 160 ? "Feraligatr"/sp == 161 ? "Feraligatr"/'
+plant hoopa-category             's/pokemonCategory:hoopaUnboundCategory/pokemonCategory:hoopaCategory/'
+plant calyrex-category           's/case 3: /case 33: /'
+plant palafin-category           's/pokemonCategory:palafinHeroCategory/pokemonCategory:palafinCategory/'
+plant gimmighoul-category        's/case 5: /case 55: /'
+plant gender-swapped             's/v->gender == 1 ? "\\xE2\\x99\\x80" : "\\xE2\\x99\\x82"/v->gender == 1 ? "\\xE2\\x99\\x82" : "\\xE2\\x99\\x80"/'
+plant gender-colour              's/g.color = v->gender == 1 ? RR_RGBA(0xf8, 0x98, 0x90, 255) : RR_RGBA(0x40, 0xc8, 0xf8, 255);/g.color = RR_RGBA(0x40, 0xc8, 0xf8, 255);/'
+plant genderless-shown           's/if (v->gender >= 0) {/if (v->gender >= -1) {/'
+plant second-type-dropped        's/if (two) pxa_type(v->type2/if (0) pxa_type(v->type2/'
+plant one-type-not-centred       's/SPR_X - (two ? 36 : 16)/SPR_X - 36/'
+plant form-blank-written         's/if (v->form_shown \&\& !v->form_blank) {/if (v->form_shown) {/'
+plant form-of-form-zero          's/esf_form_text(S.P.species, v->form_text_of, /esf_form_text(S.P.species, 0, /'
+plant growth-off-by-one          's/raw_or(GROWTH_KEYS\[v->growth\], "")/raw_or(GROWTH_KEYS[(v->growth + 1) % 6], "")/'
+plant growth-always              's/if (v->growth >= 0 \&\& v->growth < 6) {/if (v->growth < 6) {/'
+plant luck-zero-shown            's/if (v->luck > 0) {/if (v->luck >= 0) {/'
+plant luck-tint                  's/o.color = rgb(VARIANT_TINT\[v->luck - 1\]);/o.color = rgb(VARIANT_TINT[0]);/'
+plant uncaught-never-said        's/if (v->uncaught) text_draw(/if (0) text_draw(/'
+plant caught-count-hatched       's/snprintf(t, sizeof t, "%d", v->caught_count);/snprintf(t, sizeof t, "%d", v->hatched_count);/'
+plant hatched-count-caught       's/snprintf(t, sizeof t, "%d", v->hatched_count);/snprintf(t, sizeof t, "%d", v->caught_count);/'
+plant egg-icon-always            's/if (v->hatched_icon >= 0) {/if (v->hatched_icon >= -1) {/'
+plant egg-icon-manaphy           's/if (v->hatched_icon == 4)/if (v->hatched_icon == 5)/'
+# candy
+plant candy-colour-of-species    's/starter_colors(S.P.starter_id, \&candy, \&overlay);/starter_colors(S.P.species, \&candy, \&overlay);/'
+plant candy-overlay-colour       's/o.tint = rgb(overlay);/o.tint = rgb(candy);/'
+plant candy-not-darkened         's/if (f \&\& v->candy_crop > 0) {/if (0) {/'
+plant candy-crop-inverted        's/(int)(v->candy_crop \* (float)f->src_h \/ 16.0f)/(int)((16.0f - v->candy_crop) * (float)f->src_h \/ 16.0f)/'
+plant candy-hidden-zero          's/if (v->candy >= 0) draw_candy(/if (v->candy > 0) draw_candy(/'
+# the stars
+plant hidden-star-drawn          's/if (v->icons\[i\] == PDP_ICON_HIDDEN) continue;/;/'
+plant black-star-grey            's/if (v->icons\[i\] == PDP_ICON_BLACK) o.tint = RR_RGBA(0, 0, 0, 255);/if (v->icons[i] == PDP_ICON_BLACK) o.tint = RR_RGBA(0x80, 0x80, 0x80, 255);/'
+plant star-colour-first          's/else o.tint = rgb(VARIANT_TINT\[i\]);/else o.tint = rgb(VARIANT_TINT[0]);/'
+# the sprite
+plant sprite-at-once             's/if (S.spr_wait < SPR_DELAY_MS) return;/;/'
+plant sprite-every-frame         's/^  if (S.spr_tried) return;/;/'
+plant sprite-form-ignored        's/form != S.spr_form || female != S.spr_female/female != S.spr_female/'
+plant sprite-shiny-ignored       's/|| shiny != S.spr_shiny ||/||/'
+plant sprite-never-shiny         's/S.spr_ok = ppa_sprite_load(S.P.species, form, female, shiny, variant);/S.spr_ok = ppa_sprite_load(S.P.species, form, female, false, variant);/'
+plant sprite-tint-lost           's/ppa_sprite_draw(SPR_X, SPR_Y, (uint32_t)(ui_now() - S.spr_t0), SPR_MAX_H, tint)/ppa_sprite_draw(SPR_X, SPR_Y, (uint32_t)(ui_now() - S.spr_t0), SPR_MAX_H, RR_RGBA(255, 255, 255, 255))/'
+plant grey-is-black              's/v->sprite_tint == PDP_SPRITE_GREY ? RR_RGBA(0x80, 0x80, 0x80, 255)/v->sprite_tint == PDP_SPRITE_GREY ? RR_RGBA(0, 0, 0, 255)/'
+plant sprite-not-freed           's/^  ppa_sprite_free();$/  ;/'
+plant no-icon-stand-in           's/pxa_icon(S.P.species, SPR_X - 32, SPR_Y - 32, 2.0f, tint);/;/'
+# the menu
+plant menu-never-dim             's/S.P.v.menu_dark\[i\] ? TS_SHADOW_TEXT : TS_WINDOW/TS_WINDOW/'
+plant menu-one-short             's/for (int i = 0; i < PDP_MENU; i++)$/for (int i = 0; i < PDP_MENU - 1; i++)/'
+plant cursor-stuck               's/ui_cursor(MENU_X + 14, (float)ROW_Y(S.P.v.menu_cursor) + ROW_H \/ 2);/ui_cursor(MENU_X + 14, (float)ROW_Y(0) + ROW_H \/ 2);/'
+plant up-goes-down               's/press(b == BTN_UP ? PDP_UP : PDP_DOWN);/press(PDP_DOWN);/'
+plant shiny-button-dead          's/case BTN_CYCLE_SHINY: press(PDP_CYCLE_SHINY); return true;/case BTN_CYCLE_SHINY: return true;/'
+plant form-button-gender         's/case BTN_CYCLE_FORM: press(PDP_CYCLE_FORM); return true;/case BTN_CYCLE_FORM: press(PDP_CYCLE_GENDER); return true;/'
+plant gender-button-dead         's/case BTN_CYCLE_GENDER: press(PDP_CYCLE_GENDER); return true;/case BTN_CYCLE_GENDER: return true;/'
+plant sound-always               's/if (pdp_input(\&S.P, b)) ui_play_select();/pdp_input(\&S.P, b), ui_play_select();/'
+plant a-silent                   's/^      ui_play_error();$/      ;/'
+plant a-line-on-dim-too          's/S.note = !S.P.v.menu_dark\[S.P.v.menu_cursor\];/S.note = true;/'
+plant a-line-stays               '/case BTN_DOWN:/{n;s/S.note = false;/;/}'
+# the hints and taps
+plant every-hint-always          's/const bool on\[H_COUNT\] = {true, S.P.v.can_shiny, S.P.v.can_form, S.P.v.can_gender};/const bool on[H_COUNT] = {true, true, true, true};/'
+plant form-hint-from-shiny       's/const bool on\[H_COUNT\] = {true, S.P.v.can_shiny, S.P.v.can_form, S.P.v.can_gender};/const bool on[H_COUNT] = {true, S.P.v.can_shiny, S.P.v.can_shiny, S.P.v.can_gender};/'
+plant hint-tap-wrong-button      's/return pp_input(s, B\[id\[h\]\]);/return pp_input(s, B[h]);/'
+plant hint-past-the-end          's/if (h < 0) return false;/if (h < 0) return pp_input(s, BTN_CANCEL);/'
+plant row-tap-off-by-one         's/const int row = (int)((y - (float)ROW_Y(0)) \/ ROW_H);/const int row = (int)((y - (float)ROW_Y(0) + 6) \/ ROW_H);/'
+plant row-tap-same-row-sounds    's/if (row == S.P.v.menu_cursor) return false;/;/'
+plant rows-wider                 's/x >= MENU_X + MENU_W ||/x >= MENU_X + MENU_W + 8 ||/'
+# leaving
+plant leave-repeats              's/^      S.left = true;/      S.left = false;/'
+plant leave-silent               '/case BTN_CANCEL:/{n;s/ui_play_select();/;/}'
+plant no-push                    's/^  ui_push(\&g_screen);/  ;/'
+plant no-fade                    's/"pokedex-page", UI_FADE,/"pokedex-page", 0,/'
+plant given-prefs-lost           's/pdp_open(\&S.P, a->sys, a->species, a->prefs);/pdp_open(\&S.P, a->sys, a->species, NULL);/'
+echo "plants: $total run, $fails not caught"
+[ "$fails" = 0 ]
