@@ -900,19 +900,24 @@ events_host_test: build/events_host_test
 .PHONY: events_host_test
 
 # what the title screen says about the timed events (source/events_view.c) on the shipped table; make events_view_test && build/events_view_test
-EVV_SRCS := events_view_test.c ../source/events_view.c ../source/custom_core_build.c
-build/events_view_test: $(EVV_SRCS)
-	@mkdir -p build
+EVV_VIEW ?= ../source/events_view.c
+EVV_OUT ?= build/events_view_test
+EVV_SRCS := events_view_test.c $(EVV_VIEW) ../source/custom_core_build.c
+$(EVV_OUT): $(EVV_SRCS)
+	@mkdir -p $(dir $@)
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(EVV_SRCS) -lm -o $@
-events_view_test: build/events_view_test
+events_view_test: $(EVV_OUT)
 .PHONY: events_view_test
 
 # the title screen with the events banner and panel (source/title_screen.c) over the real table and clock adapter, with a fake drawing layer; make title_events_test && build/title_events_test
-TEV_SRCS := title_events_test.c ../source/title_screen.c ../source/events_view.c ../source/events_host.c ../source/custom_core_build.c
-build/title_events_test: $(TEV_SRCS)
-	@mkdir -p build
+TEV_TITLE ?= ../source/title_screen.c
+TEV_VIEW ?= ../source/events_view.c
+TEV_OUT ?= build/title_events_test
+TEV_SRCS := title_events_test.c $(TEV_TITLE) $(TEV_VIEW) ../source/events_host.c ../source/custom_core_build.c
+$(TEV_OUT): $(TEV_SRCS)
+	@mkdir -p $(dir $@)
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(TEV_SRCS) -lm -o $@
-title_events_test: build/title_events_test
+title_events_test: $(TEV_OUT)
 .PHONY: title_events_test
 
 # the Egg List's model (source/egglist_model.c, source/scroll_grid.c) against upstream's own EggListUiHandler (fixtures/egg-list.native.txt.gz, made by
