@@ -10,6 +10,10 @@
  * the default pokerogue one, but you can still change the sprite to the infinite fusion custom one, same thing for gmax"): the pack knows the pair only, so
  * such a fusion starts with PokeRogue's own sprite (FDES_OWN) and every design of the pair can be chosen instead. Each form has a choice of its own: the
  * normal form's does not carry over, and Mega X's is not Mega Y's.
+ *
+ * A fusion with a shiny half is drawn with the design its pair has when it is not shiny, in Infinite Fusion's own shiny colours (menus/ifpak.h), and
+ * PokeRogue's own shiny sprite, which shows the tier, can be chosen instead (lorenzo 2026-12-23: "please add it"). What is chosen for the shiny one is
+ * the shiny one's only.
  */
 #ifndef GM_FUSION_DESIGN_H
 #define GM_FUSION_DESIGN_H
@@ -26,13 +30,13 @@ extern "C" {
 /* The pairs remembered; the one chosen longest ago makes room */
 #define FDES_MAX 512
 
-/* The "design" that is PokeRogue's own sprite: a Mega, Primal or Gigantamax fusion has it as its default, any other has not got it */
+/* The "design" that is PokeRogue's own sprite: a choice for a shiny, Mega, Primal or Gigantamax fusion (the last three's default), not for any other */
 #define FDES_OWN (-1)
 
-/* An Infinite Fusion picture can stand for the Pokemon: a fusion the pack has, neither half shiny or in another form than its normal, Mega, Primal or
- * Gigantamax one, and Settings > Fusion Sprites On */
+/* An Infinite Fusion picture can stand for the Pokemon: a fusion the pack has, neither half in another form than its normal, Mega, Primal or Gigantamax
+ * one, shiny colours in the pack for a half that is shiny, and Settings > Fusion Sprites On */
 bool fdes_applies(const menu_mon* m);
-/* PokeRogue's own sprite is one of the choices (either half is Mega, Primal or Gigantamax) */
+/* PokeRogue's own sprite is one of the choices (either half is shiny, Mega, Primal or Gigantamax) */
 bool fdes_has_own(const menu_mon* m);
 /* ...and there is more than one to choose from */
 bool fdes_has_choice(const menu_mon* m);

@@ -1,6 +1,6 @@
 /*
  * fusion_design_screen: the picker for a fusion's Infinite Fusion picture (fusion_design.h), after a fusion and from the party menu's Design option.
- * A Mega, Primal or Gigantamax fusion has PokeRogue's own sprite as its first choice. An overlay on the bottom screen: one design at a time, Left / Right (or a tap beside it) for the next, A keeps it, B leaves it as it was.
+ * A shiny, Mega, Primal or Gigantamax fusion has PokeRogue's own sprite as its first choice. An overlay on the bottom screen: one design at a time, Left / Right (or a tap beside it) for the next, A keeps it, B leaves it as it was.
  */
 #ifndef GM_FUSION_DESIGN_SCREEN_H
 #define GM_FUSION_DESIGN_SCREEN_H

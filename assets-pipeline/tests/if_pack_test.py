@@ -61,8 +61,12 @@ def sheet(path, sprites):
 def read_pack(path):
     """(n, species table, {(head, body): [(tag, texture)]})"""
     d = open(path, "rb").read()
-    magic, ver, n, npairs, map_off, bits_off, dir_off, art_off = struct.unpack_from("<4sIIIIIII", d)
-    assert magic == b"IFP1" and ver == 2
+    magic, ver, n, npairs, map_off, bits_off, dir_off, art_off, shiny_off, zero = struct.unpack_from("<4sIIIIIIIII", d)
+    assert magic == b"IFP1" and ver == 2 and zero == 0
+    at = struct.unpack_from(f"<{n + 1}I", d, shiny_off)
+    rules = shiny_off + 4 * (n + 1)
+    shiny = {i: d[rules + 6 * at[i] : rules + 6 * at[i + 1]].hex() for i in range(n) if at[i + 1] > at[i]}
+    assert bits_off == rules + 6 * at[n]
     pr_of_if = struct.unpack_from(f"<{n}H", d, map_off)
     first = struct.unpack_from(f"<{npairs + 1}I", d, dir_off)
     assert first[0] == 0 and art_off == dir_off + 4 * (npairs + 1)
@@ -79,7 +83,7 @@ def read_pack(path):
             pairs[(i // n, i % n)] = arts
             k += 1
     assert k == npairs
-    return n, pr_of_if, pairs
+    return n, pr_of_if, pairs, shiny
 
 
 def main():
@@ -101,9 +105,17 @@ def main():
         sheet(os.path.join(base, "2", "2.png"), {1: (2, 2, 20, 20, (7, 7, 7)), 6: (1, 1, 2, 2, (4, 4, 4))})
         sheet(os.path.join(base, "6", "6.png"), {1: (2, 2, 20, 20, (7, 7, 7))})  # a head only Infinite Fusion has
 
+        # the shiny colours: in the file's order, a key given twice is its last value, what is not two colours is left out, and so is a species PokeRogue has not
+        os.makedirs(os.path.join(if_dir, "Data", "Scripts", "052", "S"))
+        open(os.path.join(if_dir, "Data", "Scripts", "052", "S", "SHINY_COLOR_OFFSETS.rb"), "w").write(
+            'SHINY_COLOR_OFFSETS = {\n  1 => { c1: "#FFFFFF.#fffffe", c2: "#010203.#040506", c1: "#0A0B0C.#0D0E0F" },\n\n'
+            '  3 => { c1: 120, c2: "#1.#2" },\n  6 => { c1: "#111111.#222222" },\n  7 => { c1: "#a0b0c0.#d0e0f0" }\n}\n')
+        want_shiny = {1: "0a0b0c0d0e0f" "010203040506", 7: "a0b0c0d0e0f0"}
+
         for jobs in (1, 2):
             stats = if_pack.build(if_dir, enum, out, jobs=jobs, log=lambda *_: None)
-            n, pr_of_if, pairs = read_pack(out)
+            n, pr_of_if, pairs, shiny = read_pack(out)
+            assert shiny == want_shiny and stats["shiny"] == len(want_shiny), shiny
             assert pr_of_if[:8] == (0, 1, 122, 29, 741, 0, 0, 133), pr_of_if[:8]  # the second Oricorio and the unknown one stay 0
             assert sorted(pairs) == [(1, 1), (1, 2), (1, 3), (2, 1)], sorted(pairs)  # bodies 5 and 6 are not in PokeRogue, head 6 neither
             assert stats["pairs"] == 4 and stats["species"] == 5 and stats["designs"] == 6
@@ -123,6 +135,8 @@ def main():
             # a pair only an alternative has still gets it
             assert pairs[(1, 3)][0][1][:4] == b"RRT1"
             assert pairs[(1, 1)][1][1] != rrt and pairs[(1, 1)][2][1] != pairs[(1, 1)][1][1]
+        os.remove(os.path.join(if_dir, "Data", "Scripts", "052", "S", "SHINY_COLOR_OFFSETS.rb"))  # an install without the file: a pack without shiny colours
+        assert if_pack.build(if_dir, enum, out, jobs=1, log=lambda *_: None)["shiny"] == 0 and read_pack(out)[3] == {}
         print("if_pack_test: OK")
         _ = if_marshal
 

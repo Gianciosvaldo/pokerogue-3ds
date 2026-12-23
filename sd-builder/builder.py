@@ -26,6 +26,7 @@ The packs contain Pokemon and PokeRogue art and music: they are for your own con
 and must never be shared.
 """
 import argparse
+import glob
 import hashlib
 import http.client
 import json
@@ -630,6 +631,8 @@ def _if_sheets_signature(d):
             st = os.stat(os.path.join(dirpath, f))
             h.update(f"{os.path.relpath(os.path.join(dirpath, f), root)} {st.st_size} {st.st_mtime_ns}".encode())
     h.update(open(os.path.join(d, "Data", "species.dat"), "rb").read())
+    for f in sorted(glob.glob(os.path.join(glob.escape(d), "Data", "Scripts", "**", "SHINY_COLOR_OFFSETS.rb"), recursive=True)):
+        h.update(open(f, "rb").read())
     return h.hexdigest()
 
 

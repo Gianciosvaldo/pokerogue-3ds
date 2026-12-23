@@ -203,20 +203,22 @@ static int fusion_pairs(const menu_mon* m, rr_recolor_pair out[FP_MAX_PAIRS]) {
 }
 
 /* Infinite Fusion's own picture of the pair, when the optional pack has it. It is one picture of the usual 96x96 size with no animation and
- * no back view (Infinite Fusion mirrors the front for that, and so does the app: menu_sprite.mirror), of the normal form and colours: a
- * shiny, or a form, keeps the recoloured fallback, which can show those, unless the player chose a design for the Mega or Gigantamax one */
+ * no back view (Infinite Fusion mirrors the front for that, and so does the app: menu_sprite.mirror), of the normal form. A
+ * shiny half gives it Infinite Fusion's own shiny colours; a form keeps the recoloured fallback, unless the player chose a design for the Mega or
+ * Gigantamax one */
 static bool load_infinite_fusion(menu_sprite* s, const menu_mon* m, bool back) {
   const int design = fdes_applies(m) ? fdes_current(m) : FDES_OWN;
-  if (design == FDES_OWN || !menu_sprite_load_design(s, m->species, m->fusion_species, design)) return false;
+  if (design == FDES_OWN || !menu_sprite_load_design(s, m, design)) return false;
   s->mirror = back;
   return true;
 }
 
-bool menu_sprite_load_design(menu_sprite* s, uint16_t head, uint16_t body, int design) {
+bool menu_sprite_load_design(menu_sprite* s, const menu_mon* m, int design) {
   memset(s, 0, sizeof *s);
   size_t len;
-  void* rrt = ifpak_read(head, body, design, &len);
+  void* rrt = ifpak_read(m->species, m->fusion_species, design, &len);
   if (!rrt) return false;
+  if (m->shiny || m->fusion_shiny) ifpak_shine(m->species, m->fusion_species, m->shiny, m->fusion_shiny, rrt, len);
   s->atlas = rr_atlas_load_rrt(rrt, len, NULL, 0);
   free(rrt);
   if (!s->atlas || !rr_atlas_count(s->atlas)) {

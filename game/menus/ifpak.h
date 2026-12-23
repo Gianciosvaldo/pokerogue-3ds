@@ -28,5 +28,10 @@ bool ifpak_tag(uint16_t head_species, uint16_t body_species, int design, uint32_
 void* ifpak_read(uint16_t head_species, uint16_t body_species, int design, size_t* len);
 /* How many fusions the pack holds, 0 when none is open */
 int ifpak_count(void);
+/* Infinite Fusion's own shiny colours for the species are in the pack */
+bool ifpak_has_shiny(uint16_t species);
+/* Turns a design just read (ifpak_read) into the shiny one, as Infinite Fusion does when it draws it: every colour moves as the nearest of the shiny
+ * half's colours does. One set of colours, whatever PokeRogue's shiny tier. False when no shiny half has colours: the picture is as it was */
+bool ifpak_shine(uint16_t head_species, uint16_t body_species, bool head_shiny, bool body_shiny, void* rrt, size_t len);
 
 #endif

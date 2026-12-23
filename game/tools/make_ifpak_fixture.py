@@ -19,6 +19,26 @@ import if_pack  # noqa: E402
 import if_pack_test as T  # noqa: E402
 
 
+# made-up rules for dex numbers 1 and 2; 3 has none. The first and the last of 1 change nothing: they only count as such when both halves are shiny
+SHINY = {1: [("ffffff", "ffffff"), ("ff0000", "00ff80"), ("0000ff", "f0a000"), ("101010", "101010")], 2: [("00ff00", "8000ff"), ("202020", "050505"), ("80ff40", "80ff40")]}
+
+
+def shine(px, body, head, body_shiny, head_shiny):
+    """Infinite Fusion's calculateCustomShinyHueOffset and hue_customcolor, as its Ruby reads"""
+    rules, stay = [], []
+    for num, on in ((body, body_shiny), (head, head_shiny)):
+        for a, b in SHINY.get(num, []) if on else []:
+            pair = tuple([max(10, v) for v in bytes.fromhex(c)] for c in (a, b))
+            (stay if a == b and body_shiny and head_shiny else rules).append(pair)
+    out = px.copy()
+    for y, x in np.argwhere(px[..., 3] > 0):
+        for part in filter(None, (rules, stay)):
+            c = [max(10.0, float(v)) for v in out[y, x, :3]]
+            frm, to = min(part, key=lambda r: sum((c[k] - r[0][k]) ** 2 for k in range(3)))
+            out[y, x, :3] = [int(min(255.0, to[k] * (c[k] / frm[k]))) for k in range(3)]
+    return out
+
+
 def main():
     random.seed(11)
     rows = [(1, "BULBASAUR"), (2, "MRMIME"), (3, "NIDORANfE")]   # Infinite Fusion's dex numbers 1, 2, 3 are PokeRogue's 1, 122, 29
@@ -39,6 +59,12 @@ def main():
         d = os.path.join(t, "if")
         os.makedirs(os.path.join(d, "Data"))
         open(os.path.join(d, "Data", "species.dat"), "wb").write(T.dump_species(rows))
+        os.makedirs(os.path.join(d, "Data", "Scripts", "x"))
+        with open(os.path.join(d, "Data", "Scripts", "x", "SHINY_COLOR_OFFSETS.rb"), "w") as f:
+            f.write("SHINY_COLOR_OFFSETS = {\n")
+            for num, rules in SHINY.items():
+                f.write(f"  {num} => {{ " + ", ".join(f'c{k}: "#{a}.#{b}"' for k, (a, b) in enumerate(rules, 1)) + " },\n")
+            f.write("}\n")
         enum = os.path.join(t, "species-id.ts")
         lines = ["export enum SpeciesId {", "  BULBASAUR = 1,", "  MR_MIME = 122,", "  NIDORAN_F = 29,"]
         lines += [f"  FILLER_{i} = {1000 + i}," for i in range(600)] + ["}"]
@@ -67,6 +93,10 @@ def main():
             e = px.copy()
             e[e[..., 3] == 0] = 0
             f.write(f"E {h} {b} {design} {tag} {px.shape[1]} {px.shape[0]} {e.tobytes().hex()}\n")
+        # S <head> <body> <design> <head shiny> <body shiny> <first frame's RGBA hex>
+        for (h, b, hd, bd, px) in ((1, 1, 1, 1, red[20:60, 10:40]), (1, 122, 1, 2, noise[20:80, 20:80]), (122, 1, 2, 1, green[50:96, 30:70])):
+            for w in (1, 2, 3):
+                f.write(f"S {h} {b} 0 {w & 1} {w >> 1} {shine(px, bd, hd, bool(w >> 1), bool(w & 1)).tobytes().hex()}\n")
     print("wrote", os.path.relpath(fx), len(pak), "bytes of pak")
 
 

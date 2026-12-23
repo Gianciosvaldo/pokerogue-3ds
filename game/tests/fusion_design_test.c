@@ -75,8 +75,8 @@ float hint_x(text_style st, float x0, const char* const* t, int i) { (void)st, (
 int hint_at(text_style st, float x0, const char* const* t, int n, float x) { (void)st, (void)t, (void)n; return x < x0 + 60 ? 0 : x < x0 + 120 ? 1 : -1; }
 const char* i18n_species_name(int id) { static char b[16]; snprintf(b, sizeof b, "S%d", id); return b; }
 size_t pr_fused_species_name(const char* a, const char* b, char* out, size_t cap) { return (size_t)snprintf(out, cap, "%s~%s", a, b); }
-bool menu_sprite_load_design(menu_sprite* s, uint16_t head, uint16_t body, int design) {
-  CHECK(head == 1 && (body == 1 || body == 122) && !s->atlas);
+bool menu_sprite_load_design(menu_sprite* s, const menu_mon* m, int design) {
+  CHECK(m->species == 1 && (m->fusion_species == 1 || m->fusion_species == 122) && !s->atlas);
   s->atlas = (rr_atlas*)&g_loaded;
   g_loaded = design;
   n_live++;
@@ -128,8 +128,8 @@ int main(int argc, char** argv) {
   menu_mon m = {.species = 1, .fusion = true, .fusion_species = 1};
   CHECK(fdes_applies(&m) && fdes_has_choice(&m));
   g_setting = false; CHECK(!fdes_applies(&m) && !fdes_has_choice(&m)); g_setting = true;
-  m.shiny = true; CHECK(!fdes_applies(&m)); m.shiny = false;
-  m.fusion_shiny = true; CHECK(!fdes_applies(&m)); m.fusion_shiny = false;
+  m.shiny = true; CHECK(fdes_applies(&m) && fdes_has_own(&m) && fdes_has_choice(&m) && fdes_current(&m) == 0); m.shiny = false;
+  m.fusion_shiny = true; CHECK(fdes_applies(&m) && fdes_has_own(&m) && fdes_current(&m) == 0); m.fusion_shiny = false;
   CHECK(!fdes_has_own(&m));
   m.form = 5; CHECK(!fdes_applies(&m) && !fdes_has_choice(&m)); m.form = 0;
   m.fusion_form = 5; CHECK(!fdes_applies(&m)); m.fusion_form = 0;
@@ -139,7 +139,7 @@ int main(int argc, char** argv) {
     m.form = 0; m.fusion_form = (uint8_t)f; CHECK(fdes_applies(&m) && fdes_has_own(&m) && fdes_current(&m) == FDES_OWN); m.fusion_form = 0;
   }
   m.form = 1; m.fusion_species = 122; CHECK(fdes_has_choice(&m)); /* one design and PokeRogue's sprite */
-  m.shiny = true; CHECK(!fdes_has_choice(&m)); m.shiny = false; m.form = 0; m.fusion_species = 1;
+  m.shiny = true; CHECK(fdes_has_choice(&m) && fdes_current(&m) == FDES_OWN); m.form = 0; CHECK(fdes_has_choice(&m)); m.shiny = false; m.fusion_species = 1;
   m.fusion = false; CHECK(!fdes_applies(&m)); m.fusion = true;
   m.fusion_species = 122; CHECK(fdes_applies(&m) && !fdes_has_choice(&m)); /* one design */
   m.fusion_species = 29; CHECK(!fdes_applies(&m));                         /* not in the pack */
@@ -179,6 +179,32 @@ int main(int argc, char** argv) {
   CHECK(fdes_current(&x) == 0 && fdes_choose(&y, 2) && fdes_current(&y) == 2 && fdes_current(&x) == 0 && !fdes_choose(&y, 3));
   CHECK(fdes_choose(&x, FDES_OWN) && fdes_current(&x) == FDES_OWN && fdes_current(&y) == 2 && g_len == 24);
   CHECK(!fdes_choose(of(1, 1), FDES_OWN));
+
+  /* a shiny: the design of the pair until it has one of its own, which is then the shiny's only */
+  g_present = false; fdes_reset(); n_writes = 0;
+  menu_mon sh = *of(1, 1), other = *of(1, 1);
+  sh.shiny = other.fusion_shiny = true;
+  CHECK(fdes_choose(of(1, 1), 2) && fdes_current(&sh) == 2 && fdes_choose(&sh, 2) && n_writes == 1);
+  CHECK(fdes_choose(&sh, FDES_OWN) && fdes_current(&sh) == FDES_OWN && fdes_current(&other) == FDES_OWN && fdes_current(of(1, 1)) == 2 && g_len == 24);
+  fdes_reset();
+  CHECK(fdes_current(&sh) == FDES_OWN && fdes_choose(&sh, 0) && fdes_current(&sh) == 0 && fdes_current(of(1, 1)) == 2 && g_len == 24);
+  CHECK(fdes_choose(&sh, 2) && g_len == 12 && fdes_choose(of(1, 1), 1) && fdes_current(&sh) == 1);
+  sh.form = 1;
+  CHECK(fdes_current(&sh) == FDES_OWN && fdes_choose(&sh, 1) && fdes_current(&sh) == 1 && fdes_current(&other) == 1);
+  /* a half the pack has no shiny colours for (its rules' end moved to their start): PokeRogue's sprite, no choice */
+  {
+    FILE* pf = fopen(path, "r+b");
+    uint32_t at, from;
+    CHECK(pf && !fseek(pf, 32, SEEK_SET) && fread(&at, 4, 1, pf) == 1 && !fseek(pf, (long)at + 8, SEEK_SET) && fread(&from, 4, 1, pf) == 1);
+    uint32_t to;
+    CHECK(!fseek(pf, (long)at + 12, SEEK_SET) && fread(&to, 4, 1, pf) == 1 && !fseek(pf, (long)at + 12, SEEK_SET) && fwrite(&from, 4, 1, pf) == 1 && !fclose(pf));
+    CHECK(ifpak_open(path));
+    menu_mon none = *of(1, 122);
+    CHECK(fdes_applies(&none)); none.fusion_shiny = true; CHECK(!fdes_applies(&none) && !fdes_has_choice(&none));
+    none.fusion_shiny = false; none.shiny = true; CHECK(fdes_applies(&none));
+    none = *of(122, 1); none.shiny = true; CHECK(!fdes_applies(&none));
+    (void)to;
+  }
 
   /* ---- the picker */
   g_present = false; fdes_reset(); n_writes = 0;

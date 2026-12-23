@@ -324,8 +324,8 @@ typedef struct {
   bool mirror; /* draw it flipped left to right: the back view of an Infinite Fusion sprite, which only has a front (menus/ifpak.h) */
 } menu_sprite;
 bool menu_sprite_load(menu_sprite* s, const menu_mon* m, bool back);
-/* One design of an Infinite Fusion picture (menus/ifpak.h), whatever the player chose: the design picker (source/fusion_design_screen.c) */
-bool menu_sprite_load_design(menu_sprite* s, uint16_t head, uint16_t body, int design);
+/* One design of an Infinite Fusion picture (menus/ifpak.h) for this fusion, in its shiny colours when a half is shiny, whatever the player chose: the design picker (source/fusion_design_screen.c) */
+bool menu_sprite_load_design(menu_sprite* s, const menu_mon* m, int design);
 /* PokeRogue's own sprite, whatever the player chose: the same picker */
 bool menu_sprite_load_own(menu_sprite* s, const menu_mon* m, bool back);
 void menu_sprite_free(menu_sprite* s);

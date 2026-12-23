@@ -9,6 +9,8 @@ What it reads (Infinite Fusion 6.x, a git checkout or the downloaded game):
   Graphics/CustomBattlers/spritesheets/spritesheets_custom/<head>/<head><alt>.png
                                                                 one sheet per head Pokemon and alternative ("" = the main art, then "a", "b"
                                                                 ...): a grid of 96x96 cells, cell number = body dex number (row * columns + column).
+  Data/Scripts/**/SHINY_COLOR_OFFSETS.rb                        what a shiny half does to the colours: for each dex number a list of "#from.#to"
+                                                                colours (optional: without it a shiny fusion keeps PokeRogue's recolour)
 A cell with a visible pixel is the sprite of "head fused with body". PokeRogue's first species is the head (its fused name takes the head's
 first half, as Infinite Fusion's does), so the pair is (first species, fusion species).
 
@@ -17,8 +19,11 @@ the internal id with everything but letters and digits dropped, against the spec
 internal ids per name (Oricorio, Lycanroc, Castform's weathers, ...) keep the first form only; the app uses the pack for form 0 anyway.
 
 ifusion.pak (little endian), see game/menus/ifpak.c for the reader:
-  header  32 bytes: "IFP1", u32 version = 2, u32 N (dex numbers are 1..N-1), u32 npairs, u32 map_off, u32 bits_off, u32 dir_off, u32 art_off
+  header  40 bytes: "IFP1", u32 version = 2, u32 N (dex numbers are 1..N-1), u32 npairs, u32 map_off, u32 bits_off, u32 dir_off, u32 art_off,
+          u32 shiny_off, u32 0
   map     N x u16: the PokeRogue species id of each Infinite Fusion dex number, 0 = none
+  shiny   (N + 1) x u32: the dex number's first colour rule, its rules end where the next one's begin; then the rules, 6 bytes each: the colour
+          (r, g, b) and what it is on a shiny (game/menus/ifpak.c ifpak_shine applies them as Infinite Fusion does)
   bits    N*N bits, bit (head * N + body), least significant bit first within each byte: this pair has a sprite
   dir     (npairs + 1) x u32: the pair's first design in art, in the order of the set bits; its designs end where the next pair's begin
   art     per design {u32 offset, u32 stored size, u32 size, u32 tag}: a pair's main art first (tag 0), then its alternatives in Infinite
@@ -123,6 +128,20 @@ def match_species(species, enum):
     return out
 
 
+def read_shiny(if_dir):
+    """{Infinite Fusion dex number: [(r, g, b, shiny r, g, b)]} in the file's order, {} when there is no such file"""
+    found = sorted(glob.glob(os.path.join(glob.escape(if_dir), "Data", "Scripts", "**", "SHINY_COLOR_OFFSETS.rb"), recursive=True))
+    if not found:
+        return {}
+    out = {}
+    for m in re.finditer(r"^\s*(\d+)\s*=>\s*\{(.*?)\}", open(found[0], encoding="utf-8", errors="replace").read(), re.M):
+        colours = dict(re.findall(r'(\w+):\s*"([^"]*)"', m.group(2)))  # a key given twice is its last value, as in Ruby
+        rules = [bytes.fromhex(v[1:7] + v[9:15]) for v in colours.values() if re.fullmatch(r"#[0-9a-fA-F]{6}\.#[0-9a-fA-F]{6}", v)]
+        if rules:
+            out[int(m.group(1))] = [tuple(r) for r in rules]
+    return out
+
+
 def sheet_files(if_dir):
     """[(head, alt letters, path)] sorted by head, then main art first"""
     out = []
@@ -180,6 +199,7 @@ def build(if_dir, enum_path, out_path, jobs=1, log=print):
     if not sheets:
         raise PackError(f"no sprite sheets for the shared species under {os.path.join(if_dir, SHEETS)}")
     n = max(pr_of_if) + 1
+    shiny = read_shiny(if_dir)
     log(f"Infinite Fusion: {len(species)} species, {len(pr_of_if)} also in PokeRogue, {len(sheets)} sprite sheets")
     bodies = frozenset(pr_of_if)
 
@@ -213,9 +233,18 @@ def build(if_dir, enum_path, out_path, jobs=1, log=print):
         i = head * n + body
         bits[i >> 3] |= 1 << (i & 7)
     with open(out_path, "wb") as f:
-        f.write(b"\0" * 32)
+        f.write(b"\0" * 40)
         map_off = f.tell()
         f.write(b"".join(struct.pack("<H", pr_of_if.get(i, 0)) for i in range(n)))
+        f.write(b"\0" * (-f.tell() & 3))
+        shiny_off = f.tell()
+        rules = [shiny.get(i, []) if i in pr_of_if else [] for i in range(n)]
+        first = 0
+        for r in rules:
+            f.write(struct.pack("<I", first))
+            first += len(r)
+        f.write(struct.pack("<I", first))
+        f.write(b"".join(bytes(c) for r in rules for c in r))
         bits_off = f.tell()
         f.write(bytes(bits))
         f.write(b"\0" * (-f.tell() & 3))
@@ -237,11 +266,11 @@ def build(if_dir, enum_path, out_path, jobs=1, log=print):
                     break
                 f.write(chunk)
         f.seek(0)
-        f.write(struct.pack("<4sIIIIIII", b"IFP1", 2, n, len(pairs), map_off, bits_off, dir_off, art_off))
+        f.write(struct.pack("<4sIIIIIIIII", b"IFP1", 2, n, len(pairs), map_off, bits_off, dir_off, art_off, shiny_off, 0))
     os.remove(tmp)
     size = os.path.getsize(out_path)
-    log(f"ifusion.pak: {len(pairs)} fusions, {nart} designs, {size / 1e6:.0f} MB")
-    return {"pairs": len(pairs), "designs": nart, "bytes": size, "species": len(pr_of_if)}
+    log(f"ifusion.pak: {len(pairs)} fusions, {nart} designs, shiny colours for {sum(map(bool, rules))} species, {size / 1e6:.0f} MB")
+    return {"shiny": sum(map(bool, rules)), "pairs": len(pairs), "designs": nart, "bytes": size, "species": len(pr_of_if)}
 
 
 def main():

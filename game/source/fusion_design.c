@@ -9,12 +9,13 @@
 #include "save.h"
 
 #define FILE_NAME "designs"
+#define TAG_OWN 0xFFFFFFFFu /* PokeRogue's sprite; a design's tag is ASCII letters */
 
 /* the file is these, oldest choice first */
 typedef struct {
   uint16_t head, body;
   uint8_t head_form, body_form; /* 0, or a Mega, Primal or Gigantamax form */
-  uint16_t zero;
+  uint8_t shiny, zero;          /* either half */
   uint32_t tag;
 } entry;
 _Static_assert(sizeof(entry) == 12, "the file's record");
@@ -41,10 +42,13 @@ static void load(void) {
   free(d);
 }
 
+static bool is_shiny(const menu_mon* m) { return m->shiny || m->fusion_shiny; }
+
 static int find(const menu_mon* m) {
   load();
   for (int i = 0; i < n_entries; i++)
-    if (E[i].head == m->species && E[i].body == m->fusion_species && E[i].head_form == m->form && E[i].body_form == m->fusion_form) return i;
+    if (E[i].head == m->species && E[i].body == m->fusion_species && E[i].head_form == m->form && E[i].body_form == m->fusion_form &&
+        E[i].shiny == is_shiny(m)) return i;
   return -1;
 }
 
@@ -58,28 +62,38 @@ static bool big(uint16_t species, uint8_t form) {
 }
 
 bool fdes_applies(const menu_mon* m) {
-  if (!m->fusion || !m->fusion_species || m->shiny || m->fusion_shiny) return false;
+  if (!m->fusion || !m->fusion_species) return false;
   if ((m->form && !big(m->species, m->form)) || (m->fusion_form && !big(m->fusion_species, m->fusion_form))) return false;
-  return gset_fusion_sprites() && ifpak_open_default() && ifpak_has(m->species, m->fusion_species);
+  return gset_fusion_sprites() && ifpak_open_default() && ifpak_has(m->species, m->fusion_species) && (!m->shiny || ifpak_has_shiny(m->species)) &&
+         (!m->fusion_shiny || ifpak_has_shiny(m->fusion_species));
 }
 
-bool fdes_has_own(const menu_mon* m) { return big(m->species, m->form) || big(m->fusion_species, m->fusion_form); }
+bool fdes_has_own(const menu_mon* m) { return is_shiny(m) || big(m->species, m->form) || big(m->fusion_species, m->fusion_form); }
 
 bool fdes_has_choice(const menu_mon* m) { return fdes_applies(m) && ifpak_designs(m->species, m->fusion_species) + fdes_has_own(m) > 1; }
 
+/* what it is drawn with when nothing was chosen for it: a shiny follows the one that is not */
+static int by_default(const menu_mon* m) {
+  if (!is_shiny(m)) return fdes_has_own(m) ? FDES_OWN : 0;
+  menu_mon plain = *m;
+  plain.shiny = plain.fusion_shiny = false;
+  return fdes_current(&plain);
+}
+
 int fdes_current(const menu_mon* m) {
-  const int i = find(m), none = fdes_has_own(m) ? FDES_OWN : 0;
-  if (i < 0) return none;
+  const int i = find(m);
+  if (i < 0) return by_default(m);
+  if (E[i].tag == TAG_OWN) return FDES_OWN;
   uint32_t tag;
   for (int d = 0; ifpak_tag(m->species, m->fusion_species, d, &tag); d++)
     if (tag == E[i].tag) return d;
-  return none;
+  return by_default(m);
 }
 
 bool fdes_choose(const menu_mon* m, int design) {
-  const int none = fdes_has_own(m) ? FDES_OWN : 0;
-  uint32_t tag = 0;
-  if (!(design == FDES_OWN && none == FDES_OWN) && !ifpak_tag(m->species, m->fusion_species, design, &tag)) return false;
+  const int none = by_default(m);
+  uint32_t tag = TAG_OWN;
+  if (design == FDES_OWN ? !fdes_has_own(m) : !ifpak_tag(m->species, m->fusion_species, design, &tag)) return false;
   int i = find(m);
   if (i < 0 ? design == none : E[i].tag == tag && design != none) return true; /* nothing changes */
   if (i < 0 && n_entries == FDES_MAX) i = 0;
@@ -87,6 +101,6 @@ bool fdes_choose(const menu_mon* m, int design) {
     memmove(&E[i], &E[i + 1], (size_t)(n_entries - i - 1) * sizeof(entry));
     n_entries--;
   }
-  if (design != none) E[n_entries++] = (entry){m->species, m->fusion_species, m->form, m->fusion_form, 0, tag};
+  if (design != none) E[n_entries++] = (entry){m->species, m->fusion_species, m->form, m->fusion_form, is_shiny(m), 0, tag};
   return save_write(FILE_NAME, E, (size_t)n_entries * sizeof(entry)) == SAVE_OK;
 }

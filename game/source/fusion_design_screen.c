@@ -33,7 +33,7 @@ static void show(int design) {
   D.cur = design;
   menu_sprite_free(&D.sprite);
   if (design == FDES_OWN) menu_sprite_load_own(&D.sprite, &D.m, false);
-  else menu_sprite_load_design(&D.sprite, D.m.species, D.m.fusion_species, design);
+  else menu_sprite_load_design(&D.sprite, &D.m, design);
 }
 
 static void finish(bool choose) {
