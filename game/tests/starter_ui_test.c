@@ -323,6 +323,7 @@ const char* i18n_type_name(int t) {static char b[24];snprintf(b,sizeof b,"Type%d
 const char* i18n_ability_name(int id) {static char b[40];snprintf(b,sizeof b,"Ability%d",id);return b;}
 const char* i18n_move_name(int id) {return id>0 && id<PR_MOVE_COUNT?pr_moves[id].name:"?";}
 
+ui_screen* ui_top(void) { return g_screen; }
 void ui_set(ui_screen* s) {
   if (g_screen && g_screen->leave) g_screen->leave(g_screen);
   g_screen = s;
@@ -874,6 +875,37 @@ static void test_fresh_start_screen(void) {
   ui_screen other = {0};
   ui_set(&other); /* the app moves on: the screen is left */
   CHECK(ss_challenge_listed(1) && ss_challenge_pick_valid(&SYS, 1, false), "the challenges are off again after the screen");
+}
+
+/* Challenge Mode: Exit on the starter select opens the challenge screen over it, and that screen's Start calls sh_open again while the starter
+ * select is still the screen below. The screen that comes back must answer buttons (it used to be left by its own ui_set and come back
+ * closed: a black screen that took nothing), and Fresh Start's copy of the system is not leaked (ASan checks) */
+static void test_reopen_over_itself(void) {
+  gc_system_init_defaults(&SYS);
+  gc_challenge_set fresh = {{0}};
+  fresh.value[CHALLENGES_FRESH_START] = 1;
+  memset(&R, 0, sizeof R);
+  g_screen = NULL;
+  g_option_cb = NULL;
+  reset_logs();
+  sh_events ev = {on_start, on_exit_cb, NULL};
+  ev.mode = GAME_MODES_CHALLENGE;
+  ev.challenges = &fresh;
+  CHECK(sh_open(&SYS, NULL, &ev), "the starter select opens (Fresh Start)");
+  ui_screen* first = g_screen;
+  CHECK(first && starter_active(), "it is up and active");
+  CHECK(sh_open(&SYS, NULL, &ev), "it opens again while it is the screen below");
+  CHECK(g_screen == first, "still the same screen");
+  CHECK(starter_active(), "the reopened starter select is active (not closed by its own ui_set)");
+  const int before = starter_model()->cursor;
+  press(MB_RIGHT);
+  CHECK(starter_model()->cursor != before, "and it takes a button (cursor %d -> %d)", before, starter_model()->cursor);
+  /* a new run after leaving it opens it as usual */
+  ui_screen other = {0};
+  ui_set(&other);
+  CHECK(!starter_active(), "leaving it closes it");
+  CHECK(sh_open(&SYS, NULL, &ev) && starter_active(), "and it opens again from another screen");
+  ui_set(&other);
 }
 
 /* random buttons on random systems: nothing breaks, and every team handed over starts a run */
@@ -1491,6 +1523,7 @@ int main(int argc, char** argv) {
   test_budget();
   test_budget_endless();
   test_fresh_start_screen();
+  test_reopen_over_itself();
   test_fuzz(sessions);
   printf("%d checks, %d failed\n", checks, failed);
   printf(failed ? "FAILED\n" : "OK\n");
