@@ -376,7 +376,7 @@ static void draw_panel(void) {
     rr_draw_opts o = RR_DEFAULT_OPTS;
     o.scale_x = o.scale_y = 0.75f;
     o.tint = rgb(VARIANT_TINT[h->variant >= 0 && h->variant < 3 ? h->variant : 0], 255);
-    img_draw_opts("images/ui/shiny_star", NULL, (float)PX + 82.0f, (float)PY + 87.0f, &o);
+    img_draw_opts("images/ui/shiny", NULL, (float)PX + 82.0f, (float)PY + 87.0f, &o);
     if (I->shiny_new) {
       text_opts n = text_defaults();
       n.font_px = 64;
@@ -422,7 +422,7 @@ static void draw_icons(void) {
     if (ic->shiny) {
       static const uint32_t VARIANT_TINT[3] = {0xf8c020, 0x20f8f0, 0xe81048};
       o.tint = rgb(VARIANT_TINT[h->variant >= 0 && h->variant < 3 ? h->variant : 0], 255);
-      img_draw_opts("images/ui/shiny_star_small", NULL, x + 12.0f, y + 2.0f, &o);
+      img_draw_opts("images/ui/shiny_small", NULL, x + 12.0f, y + 2.0f, &o);
       o.tint = RR_RGBA(255, 255, 255, 255);
     }
     if (ic->hidden_ability) img_draw_opts("images/ui/ha_capsule", NULL, x + 12.0f, y + 8.0f, &o);

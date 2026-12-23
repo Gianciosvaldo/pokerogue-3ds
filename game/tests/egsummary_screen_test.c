@@ -358,12 +358,12 @@ static void test_layout(void) {
     }
   CHECK(found25 == 2, "two Pikachu icons: %d", found25);
   /* marks of cell 1 (x 130, y 9): the shiny star tinted by variant 1, the hidden-ability capsule, the owned ball and the egg-move marker */
-  const image_t* star = image_at("images/ui/shiny_star_small", 130 + 12, 9 + 2);
+  const image_t* star = image_at("images/ui/shiny_small", 130 + 12, 9 + 2);
   CHECK(star && star->scale == 0.5f && star->tint == RR_RGBA(0x20, 0xf8, 0xf0, 255), "star: %p", (const void*)star);
   CHECK(image_at("images/ui/ha_capsule", 130 + 12, 9 + 8), "capsule");
   CHECK(image_at("images/ui/icon_owned", 130 + 12, 9 + 14), "owned ball");
   CHECK(image_at("images/ui/icon_egg_move", 130, 9 + 2), "egg move marker");
-  CHECK(count_images("images/ui/shiny_star_small") == 1 && count_images("images/ui/ha_capsule") == 1 && count_images("images/ui/icon_owned") == 1 &&
+  CHECK(count_images("images/ui/shiny_small") == 1 && count_images("images/ui/ha_capsule") == 1 && count_images("images/ui/icon_owned") == 1 &&
             count_images("images/ui/icon_egg_move") == 1,
         "the other icons have no marks");
   CHECK(image_at("images/ui/select_cursor", 112 - 1, 9 + 1), "the cursor on cell 0");
@@ -451,7 +451,7 @@ static void test_panel2(void) {
   d = text_at(100, 7);
   CHECK(d && !strcmp(d->text, "\xE2\x99\x82") && d->color == RR_RGBA(0x40, 0xc8, 0xf8, 255), "male sign in its blue");
   CHECK(text_near(11 + 79, 9 - 2) == NULL, "no gender (+): the male was caught");
-  CHECK(image_at("images/ui/shiny_star", 93, 96) == NULL, "not shiny");
+  CHECK(image_at("images/ui/shiny", 93, 96) == NULL, "not shiny");
   /* the stat line: a perfect IV is gold, "(+N)" is blue, an unchanged one has "(-)" */
   const icon_t* pi = icon_of(25);
   CHECK(pi && pi->form == 1 && pi->shiny == 0, "the icon is of the hatched form: %d", pi ? pi->form : -1);
@@ -540,7 +540,7 @@ static void test_cursor_panel(void) {
   CHECK(c && !strcmp(c->text, "\xC3\x97" "9999") && c->color == text_color(TS_SUMMARY_GOLD, false), "the candy count at the cap is gold");
   const drawn_t* ab = text_at(36, 120);
   CHECK(ab && !strcmp(ab->text, "Ability34") && ab->color == text_color(TS_MONEY, false), "the hidden ability in the money colour");
-  const image_t* pstar = image_at("images/ui/shiny_star", 11 + 82, 9 + 87);
+  const image_t* pstar = image_at("images/ui/shiny", 11 + 82, 9 + 87);
   CHECK(pstar != NULL && pstar->scale == 0.75f && pstar->tint == RR_RGBA(0x20, 0xf8, 0xf0, 255), "the shiny star at (93, 96), the variant's tint");
   const drawn_t* nw = text_at(11 + 79, 9 - 2);
   CHECK(nw && !strcmp(nw->text, "(+)"), "gender (+) at (90, 7)");

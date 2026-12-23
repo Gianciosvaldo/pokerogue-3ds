@@ -34,7 +34,7 @@ plant bob-active             's|-2.0f \* (float)bob : mode|-3.0f * (float)bob : 
 plant bob-passive            's|-1.0f \* (float)bob : 0.0f;|-2.0f * (float)bob : 0.0f;|'
 plant animate-never          's|S.animate\[i\] = S.icon\[i\].animate ? 1 : 0;|S.animate[i] = 0;|'
 plant order-ignored          's|S.H\[i\] = a->hatches\[order\[i\]\];|S.H[i] = a->hatches[i];|'
-plant star-x                 's|img_draw_opts("images/ui/shiny_star_small", NULL, x + 12.0f, y + 2.0f, \&o);|img_draw_opts("images/ui/shiny_star_small", NULL, x + 11.0f, y + 2.0f, \&o);|'
+plant star-x                 's|img_draw_opts("images/ui/shiny_small", NULL, x + 12.0f, y + 2.0f, \&o);|img_draw_opts("images/ui/shiny_small", NULL, x + 11.0f, y + 2.0f, \&o);|'
 plant capsule-y              's|"images/ui/ha_capsule", NULL, x + 12.0f, y + 8.0f|"images/ui/ha_capsule", NULL, x + 12.0f, y + 9.0f|'
 plant owned-y                's|"images/ui/icon_owned", NULL, x + 12.0f, y + 14.0f|"images/ui/icon_owned", NULL, x + 12.0f, y + 15.0f|'
 plant egg-move-marker-x      's|"images/ui/icon_egg_move", NULL, x, y + 2.0f|"images/ui/icon_egg_move", NULL, x + 1.0f, y + 2.0f|'
