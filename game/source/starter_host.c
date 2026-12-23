@@ -492,6 +492,10 @@ bool sh_open(gc_system* sys, const char* notice, const sh_events* ev) {
   img_drop_prefix("images/arenas/");
   img_drop_prefix("images/battle_anims/");
   img_drop_prefix("images/effects/");
+  /* Challenge Mode: Exit on the starter select opens the challenge screen OVER it, and the challenge screen's Start comes back here while the
+   * starter select is still the screen below. Its copy of the system (Fresh Start) is made again below, so the old one goes first */
+  const bool still_up = ui_top() == &g_screen;
+  if (still_up && H.real) free(H.sys);
   H.real = NULL;
   H.sys = sys;
   H.ev = *ev;
@@ -520,7 +524,9 @@ bool sh_open(gc_system* sys, const char* notice, const sh_events* ev) {
     events.party_ok = party_ok;
   }
   starter_open(&args, &events);
-  ui_set(&g_screen);
+  /* ui_set on the screen that is already up would leave it first (sh_leave: starter_close) and the reopened screen would be dead: nothing
+   * answers a button and the player is stuck on black. It is already the top screen and was opened above, so there is nothing to switch */
+  if (!still_up) ui_set(&g_screen);
   if (notice && *notice) starter_message(notice);
   return true;
 }

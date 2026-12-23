@@ -47,7 +47,9 @@ size_t img_bytes(void);
 
 /* ---- windows ---- */
 /* uiWindowStyle: upstream's default is 1 (UiWindowStyle.RED_ORANGE, red edges); the screenshots the project is matched against
- * (lorenzo, 2026-10-12) use 5 (MEDIUM_GRAY, the grey bevelled windows). main.c hands this to the menus (mui_set_window_style). */
+ * (lorenzo, 2026-10-12) use 5 (MEDIUM_GRAY, the grey bevelled windows). It is the default of the Window Type setting (game_settings.h, GSET_WINDOW_STYLE_DEFAULT):
+ * the style on the card, or the one chosen in Settings, replaces it through main.c's window hook, which tells both ui_set_window_style and the menus'
+ * mui_set_window_style. */
 #define GM_DEFAULT_WINDOW_STYLE 5
 typedef enum { WIN_NORMAL, WIN_THIN, WIN_XTHIN } win_variant;
 /* Upstream's addWindow(x, y, w, h): window_<style><variant> as a 9-slice with 8 px borders,

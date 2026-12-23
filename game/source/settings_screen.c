@@ -11,11 +11,14 @@
 #include "ui_text.h"
 #include "ui_widgets.h"
 
-#define ROW_H 15.0f /* eleven rows have to fit above the message strip: 16 px rows would put the top of the window off the screen */
+#define ROW_H 14.0f /* twelve rows have to fit above the message strip (14 px is the font's own line height): 15 px rows would put the top of the window off the screen */
 #define LIST_GAP 4.0f /* between the window and the message strip */
 #define WIN_W 296.0f
 
-typedef enum { ROW_SPEED, ROW_BATTLE_STYLE, ROW_HP, ROW_EXP, ROW_ANIMS, ROW_TYPES, ROW_AUDIO, ROW_MASTER, ROW_MUSIC, ROW_SOUND, ROW_UNINTERRUPTED, ROWS } row_id;
+/* Window Type is upstream's own setting (uiWindowStyle, label settings:windowType, values "1".."5"): the port keeps the grey 5 as its default */
+_Static_assert(GSET_WINDOW_STYLE_DEFAULT == GM_DEFAULT_WINDOW_STYLE, "the setting's default and the window layer's must be the same style");
+
+typedef enum { ROW_SPEED, ROW_BATTLE_STYLE, ROW_HP, ROW_EXP, ROW_ANIMS, ROW_TYPES, ROW_WINDOW, ROW_AUDIO, ROW_MASTER, ROW_MUSIC, ROW_SOUND, ROW_UNINTERRUPTED, ROWS } row_id;
 
 static struct {
   settings_args a;
@@ -35,6 +38,7 @@ static int count_of(int row) {
     case ROW_TYPES:
     case ROW_AUDIO:
     case ROW_UNINTERRUPTED: return 2;
+    case ROW_WINDOW: return GSET_WINDOW_STYLE_MAX - GSET_WINDOW_STYLE_MIN + 1;
     default: return GSET_VOLUME_MAX + 1;
   }
 }
@@ -56,6 +60,7 @@ static int value_of(int row) {
   if (row == ROW_SPEED) return S.speed - RSET_SPEED_SLOW;
   if (row == ROW_ANIMS) return S.v.move_anims ? 0 : 1; /* On first, as upstream lists it */
   if (row == ROW_TYPES) return S.v.type_icons ? 0 : 1;
+  if (row == ROW_WINDOW) return S.v.window_style - GSET_WINDOW_STYLE_MIN;
   if (row == ROW_AUDIO) return S.v.audio ? 0 : 1;
   if (row == ROW_UNINTERRUPTED) return S.v.uninterrupted_bgm ? 1 : 0; /* Off first: upstream's default */
   return *int_of(row);
@@ -69,6 +74,7 @@ static void set_value(int row, int idx) {
   }
   if (row == ROW_ANIMS) S.v.move_anims = idx == 0;
   else if (row == ROW_TYPES) S.v.type_icons = idx == 0;
+  else if (row == ROW_WINDOW) S.v.window_style = GSET_WINDOW_STYLE_MIN + idx;
   else if (row == ROW_AUDIO) S.v.audio = idx == 0;
   else if (row == ROW_UNINTERRUPTED) S.v.uninterrupted_bgm = idx == 1;
   else *int_of(row) = idx;
@@ -88,6 +94,7 @@ static bool step(int row, int dir, bool wrap) {
 }
 
 static bool same_values(const gset_values* a, const gset_values* b) {
+  if (a->window_style != b->window_style) return false;
   return a->battle_style == b->battle_style && a->hp_bar_speed == b->hp_bar_speed && a->exp_speed == b->exp_speed && a->move_anims == b->move_anims && a->type_icons == b->type_icons &&
          a->audio == b->audio && a->uninterrupted_bgm == b->uninterrupted_bgm && a->master == b->master && a->music == b->music && a->sound == b->sound;
 }
@@ -131,7 +138,7 @@ static bool ss_input(ui_screen* s, ui_button b) {
 }
 
 static const char* const ROW_KEYS[ROWS] = {"settings:gameSpeed", "settings:battleStyle", "settings:hpBarSpeed", "settings:expGainsSpeed",
-                                           "settings:moveAnimations", "settings:typeIcons", "settings:enableAudio", "settings:masterVolume", "settings:bgmVolume", "settings:seVolume",
+                                           "settings:moveAnimations", "settings:typeIcons", "settings:windowType", "settings:enableAudio", "settings:masterVolume", "settings:bgmVolume", "settings:seVolume",
                                            "settings:uninterruptedBiomeBgm"};
 static const char* const BAR_KEYS[4] = {"settings:normal", "settings:fast", "settings:faster", "settings:skip"};
 
@@ -146,6 +153,7 @@ static void value_text(int row, char* out, int n) {
     case ROW_TYPES:
     case ROW_AUDIO: i18n_t(out, n, v == 0 ? "settings:on" : "settings:off", NULL); break;
     case ROW_UNINTERRUPTED: i18n_t(out, n, v == 0 ? "settings:off" : "settings:on", NULL); break;
+    case ROW_WINDOW: snprintf(out, (size_t)n, "%d", GSET_WINDOW_STYLE_MIN + v); break;
     default:
       if (v == 0) i18n_t(out, n, "settings:mute", NULL);
       else snprintf(out, (size_t)n, "%d", v * 10);
@@ -160,6 +168,7 @@ static const char* const HELP[ROWS] = {
     "How fast the EXP bar fills. Skip: it jumps.",
     "Off: a move's animation is not played.",
     "Off: the info boxes do not show the Pokemon's types.",
+    "Window look: 1 red, 2 teal, 3 white, 4 yellow, 5 grey.",
     "Off: no music and no sound effects.",
     "The volume of everything.",
     "The volume of the music.",

@@ -5,7 +5,8 @@
  * Checks: the defaults; the file's exact text; every combination written is read back as it was; a missing, empty, partial, damaged, out-of-range or duplicated file is
  * read key by key (the default for what is not valid); a read never writes; a save with a value out of range, or one the card refuses, says so (and the first writes
  * nothing); gset_set puts values in force, clamps them and tells the sound hook the gains; the HP and EXP bar durations at each speed (upstream's `duration /
- * 2^speed`, none for Skip), each bar on its own setting; Battle Style and Move Animations as what the game reads. Exit 1 on a failed check. */
+ * 2^speed`, none for Skip), each bar on its own setting; Battle Style and Move Animations as what the game reads; Window Type (the key window_style, 1..5, default 5 = the
+ * grey of the reference screenshots; a missing or bad value is the default) and the window hook gset_set tells with the style in force. Exit 1 on a failed check. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -58,7 +59,7 @@ static void put(const char* text) {
 }
 
 static bool same(const gset_values* a, const gset_values* b) {
-  return a->battle_style == b->battle_style && a->hp_bar_speed == b->hp_bar_speed && a->exp_speed == b->exp_speed && a->move_anims == b->move_anims && a->type_icons == b->type_icons && a->audio == b->audio && a->uninterrupted_bgm == b->uninterrupted_bgm &&
+  return a->battle_style == b->battle_style && a->hp_bar_speed == b->hp_bar_speed && a->exp_speed == b->exp_speed && a->move_anims == b->move_anims && a->type_icons == b->type_icons && a->window_style == b->window_style && a->audio == b->audio && a->uninterrupted_bgm == b->uninterrupted_bgm &&
          a->master == b->master && a->music == b->music && a->sound == b->sound;
 }
 
@@ -72,6 +73,12 @@ static void hook(float music, float sound) {
 
 static bool near(float a, float b) { return (a > b ? a - b : b - a) < 0.001f; }
 
+static int n_window_hook, last_window;
+static void window_hook(int style) {
+  last_window = style;
+  n_window_hook++;
+}
+
 int main(void) {
   const gset_io io = {fake_read, fake_write};
   gset_set_io(&io);
@@ -79,15 +86,15 @@ int main(void) {
   /* the defaults */
   gset_values d, v;
   gset_defaults(&d);
-  CHECK(d.battle_style == GSET_BATTLE_SWITCH && d.hp_bar_speed == GSET_BAR_NORMAL && d.exp_speed == GSET_BAR_NORMAL && d.move_anims && d.type_icons && d.audio && !d.uninterrupted_bgm && d.master == 10 && d.music == 10 &&
+  CHECK(d.battle_style == GSET_BATTLE_SWITCH && d.hp_bar_speed == GSET_BAR_NORMAL && d.exp_speed == GSET_BAR_NORMAL && d.move_anims && d.type_icons && d.window_style == 5 && d.audio && !d.uninterrupted_bgm && d.master == 10 && d.music == 10 &&
             d.sound == 10,
-        "the defaults: Switch, Normal, Normal, animations on, type icons on, audio on, music not locked, full volume");
+        "the defaults: Switch, Normal, Normal, animations on, type icons on, window 5 (grey), audio on, music not locked, full volume");
   CHECK(same(gset_get(), &d), "and in force before anything is set");
-  CHECK(gset_ask_switch() && gset_move_anims() && gset_type_icons() && gset_hp_ms(1000) == 1000 && gset_exp_ms(1000) == 1000 && near(gset_music_gain(), 1.0f) && near(gset_sound_gain(), 1.0f),
+  CHECK(gset_ask_switch() && gset_move_anims() && gset_type_icons() && gset_window_style() == 5 && gset_hp_ms(1000) == 1000 && gset_exp_ms(1000) == 1000 && near(gset_music_gain(), 1.0f) && near(gset_sound_gain(), 1.0f),
         "which the game reads: ask to switch, animations, bars as they are, full gain");
 
   /* the file's text */
-  CHECK(gset_save(&d) && !strncmp(g_file, "battle_style=0\nhp_bar_speed=0\nexp_speed=0\nmove_anims=1\ntype_icons=1\naudio=1\nuninterrupted_bgm=0\nmaster=10\nmusic=10\nsound=10\n", g_len) && g_len == strlen("battle_style=0\nhp_bar_speed=0\nexp_speed=0\nmove_anims=1\ntype_icons=1\naudio=1\nuninterrupted_bgm=0\nmaster=10\nmusic=10\nsound=10\n"),
+  CHECK(gset_save(&d) && !strncmp(g_file, "battle_style=0\nhp_bar_speed=0\nexp_speed=0\nmove_anims=1\ntype_icons=1\nwindow_style=5\naudio=1\nuninterrupted_bgm=0\nmaster=10\nmusic=10\nsound=10\n", g_len) && g_len == strlen("battle_style=0\nhp_bar_speed=0\nexp_speed=0\nmove_anims=1\ntype_icons=1\nwindow_style=5\naudio=1\nuninterrupted_bgm=0\nmaster=10\nmusic=10\nsound=10\n"),
         "the file is lines of key=value");
 
   /* every combination written is read as it was */
@@ -103,15 +110,16 @@ int main(void) {
               for (int s = 0; s < 3; s++)
                 for (int au = 0; au < 2; au++)
                   for (int un = 0; un < 2; un++)
-                    for (int ty = 0; ty < 2; ty++) {
-                const gset_values w = {.battle_style = b, .hp_bar_speed = h, .exp_speed = e, .move_anims = m == 1, .type_icons = ty == 1, .audio = au == 1, .uninterrupted_bgm = un == 1,
-                                       .master = VOL[a], .music = VOL[mu], .sound = VOL[s]};
+                    for (int ty = 0; ty < 2; ty++)
+                      for (int ws = GSET_WINDOW_STYLE_MIN; ws <= GSET_WINDOW_STYLE_MAX; ws++) {
+                const gset_values w = {.battle_style = b, .hp_bar_speed = h, .exp_speed = e, .move_anims = m == 1, .type_icons = ty == 1, .window_style = ws, .audio = au == 1,
+                                       .uninterrupted_bgm = un == 1, .master = VOL[a], .music = VOL[mu], .sound = VOL[s]};
                 gset_values r;
                 g_exists = false;
                 combos++;
                 all_ok &= gset_save(&w) && gset_load(&r) && same(&r, &w);
               }
-  CHECK(all_ok && combos == 13824, "%d combinations survive a save and a load", combos);
+  CHECK(all_ok && combos == 69120, "%d combinations survive a save and a load", combos);
   for (int vol = 0; vol <= 10; vol++) {
     gset_values w = d;
     w.master = vol;
@@ -150,6 +158,27 @@ int main(void) {
   CHECK(gset_load(&v) && v.type_icons, "type_icons=2 is out of range: the default (shown)");
   put("type_icons=\ntype_icons=-1\ntype_icons=x\ntype_icons=0x0\n");
   CHECK(gset_load(&v) && v.type_icons, "an empty, a negative and a text value are not a 0: the default");
+  /* Window Type: 1..5, a file from before it has no key and is the grey 5; anything outside 1..5 is the default */
+  put("master=3\n");
+  CHECK(gset_load(&v) && v.window_style == 5, "a file with no window_style key (an older one): the grey 5");
+  for (int ws = 1; ws <= 5; ws++) {
+    char line[64];
+    snprintf(line, sizeof line, "window_style=%d\n", ws);
+    put(line);
+    CHECK(gset_load(&v) && v.window_style == ws && v.master == 10 && v.type_icons && v.move_anims && v.battle_style == 0, "window_style=%d is read, nothing else changes", ws);
+  }
+  put("window_style=1\nwindow_style=3\n");
+  CHECK(gset_load(&v) && v.window_style == 3, "a key twice: the last one");
+  put("window_style=1\nwindow_style=bad\nwindow_style=9\n");
+  CHECK(gset_load(&v) && v.window_style == 1, "a bad value does not undo an earlier good one");
+  put("window_style=0\n");
+  CHECK(gset_load(&v) && v.window_style == 5, "window_style=0 is out of range: the default (no 0-based index)");
+  put("window_style=6\n");
+  CHECK(gset_load(&v) && v.window_style == 5, "window_style=6 is out of range: the default");
+  put("window_style=\nwindow_style=-1\nwindow_style=x\nwindow_style=0x3\nwindow_style=3a\nwindow_style= 3\n");
+  CHECK(gset_load(&v) && v.window_style == 5, "an empty, a negative, a text and a hex value are not a style: the default");
+  put("window_styles=2\nwindow_style2=2\nxwindow_style=2\nwindow_=2\n");
+  CHECK(gset_load(&v) && v.window_style == 5, "a key that only starts or ends like it is not it");
   put("battle_style=2\nhp_bar_speed=4\nexp_speed=9\nmove_anims=2\nmaster=11\nmusic=-1\nsound=99999\n");
   CHECK(gset_load(&v) && same(&v, &d), "every value out of its range is the default");
   put("battle_style=2\nhp_bar_speed=4\nexp_speed=4\nmove_anims=2\nmaster=11\nmusic=11\nsound=11\n");
@@ -236,6 +265,15 @@ int main(void) {
   bad = d;
   bad.battle_style = -1;
   CHECK(!gset_save(&bad) && n_writes == 0, "Battle Style -1");
+  bad = d;
+  bad.window_style = 0;
+  CHECK(!gset_save(&bad) && n_writes == 0 && g_len == len0, "Window Type 0: refused, nothing written");
+  bad = d;
+  bad.window_style = 6;
+  CHECK(!gset_save(&bad) && n_writes == 0, "Window Type 6");
+  bad = d;
+  bad.window_style = -1;
+  CHECK(!gset_save(&bad) && n_writes == 0, "Window Type -1");
   CHECK(!gset_save(NULL), "no values");
   g_refuse_write = true;
   CHECK(!gset_save(&d) && n_writes == 1, "a card that refuses the write: false");
@@ -281,6 +319,46 @@ int main(void) {
   n_hook = 0;
   gset_set(&d);
   CHECK(n_hook == 0 && same(gset_get(), &d), "no hook: set still works");
+
+  /* Window Type: gset_set clamps it to 1..5 and tells the window hook, each time, with the style in force; no hook is fine */
+  {
+    n_window_hook = 0;
+    last_window = -1;
+    gset_set_window_hook(window_hook);
+    gset_values q = d;
+    for (int ws = 1; ws <= 5; ws++) {
+      q.window_style = ws;
+      gset_set(&q);
+      CHECK(gset_window_style() == ws && gset_get()->window_style == ws && last_window == ws && n_window_hook == ws, "Window Type %d: in force, the hook has it (%d, %d calls)", ws, last_window, n_window_hook);
+    }
+    q.window_style = 0;
+    gset_set(&q);
+    CHECK(gset_window_style() == 1 && last_window == 1, "0 is clamped to 1: in force and told as 1 (%d)", last_window);
+    q.window_style = 6;
+    gset_set(&q);
+    CHECK(gset_window_style() == 5 && last_window == 5, "6 is clamped to 5 (%d)", last_window);
+    q.window_style = -40;
+    gset_set(&q);
+    CHECK(gset_window_style() == 1 && last_window == 1, "-40 is clamped to 1 (%d)", last_window);
+    q.window_style = 12345;
+    gset_set(&q);
+    CHECK(gset_window_style() == 5 && last_window == 5, "12345 is clamped to 5 (%d)", last_window);
+    const int calls = n_window_hook;
+    gset_load(&q);
+    gset_save(&d);
+    CHECK(n_window_hook == calls, "loading and saving do not tell the hook (only gset_set puts a style in force)");
+    q = d;
+    q.window_style = 2;
+    q.master = 4;
+    gset_set(&q);
+    CHECK(last_window == 2 && gset_get()->master == 4, "the style is told with the other options of the same set");
+    gset_set_window_hook(NULL);
+    last_window = -1;
+    q.window_style = 4;
+    gset_set(&q);
+    CHECK(last_window == -1 && gset_window_style() == 4, "no hook: set still puts the style in force");
+    gset_set(&d);
+  }
 
   /* the bars: each speed on its own */
   v = d;

@@ -907,19 +907,24 @@ events_host_test: build/events_host_test
 .PHONY: events_host_test
 
 # what the title screen says about the timed events (source/events_view.c) on the shipped table; make events_view_test && build/events_view_test
-EVV_SRCS := events_view_test.c ../source/events_view.c ../source/custom_core_build.c
-build/events_view_test: $(EVV_SRCS)
-	@mkdir -p build
+EVV_VIEW ?= ../source/events_view.c
+EVV_OUT ?= build/events_view_test
+EVV_SRCS := events_view_test.c $(EVV_VIEW) ../source/custom_core_build.c
+$(EVV_OUT): $(EVV_SRCS)
+	@mkdir -p $(dir $@)
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(EVV_SRCS) -lm -o $@
-events_view_test: build/events_view_test
+events_view_test: $(EVV_OUT)
 .PHONY: events_view_test
 
 # the title screen with the events banner and panel (source/title_screen.c) over the real table and clock adapter, with a fake drawing layer; make title_events_test && build/title_events_test
-TEV_SRCS := title_events_test.c ../source/title_screen.c ../source/events_view.c ../source/events_host.c ../source/custom_core_build.c
-build/title_events_test: $(TEV_SRCS)
-	@mkdir -p build
+TEV_TITLE ?= ../source/title_screen.c
+TEV_VIEW ?= ../source/events_view.c
+TEV_OUT ?= build/title_events_test
+TEV_SRCS := title_events_test.c $(TEV_TITLE) $(TEV_VIEW) ../source/events_host.c ../source/custom_core_build.c
+$(TEV_OUT): $(TEV_SRCS)
+	@mkdir -p $(dir $@)
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(TEV_SRCS) -lm -o $@
-title_events_test: build/title_events_test
+title_events_test: $(TEV_OUT)
 .PHONY: title_events_test
 
 # the Egg List's model (source/egglist_model.c, source/scroll_grid.c) against upstream's own EggListUiHandler (fixtures/egg-list.native.txt.gz, made by
@@ -1042,3 +1047,11 @@ $(SUMSTARTER_OUT): summary_starter_test.c $(SUMSTARTER_SRC) ../source/starter_co
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined summary_starter_test.c $(SUMSTARTER_SRC) ../source/starter_colors.c $(CORE_SRCS) -lm -o $@
 summary_starter_test: build/summary_starter_test
 .PHONY: summary_starter_test
+
+# text_style and mui_style are ints in every file: with the console's -fshort-enums an enum is 1 byte, and a struct holding one (optlist) was two
+# sizes in the files that included mui.h first. Built here with that flag and both include orders (the host's enums are int-sized and hid it).
+build/text_style_abi_test: text_style_abi_test.c text_style_abi_a.c text_style_abi_b.c
+	@mkdir -p build
+	$(CC) $(CFLAGS) -fshort-enums -D__3DS__ -I../include -I../menus -I../../assets-pipeline/app-src/include -I../../football-core/tests/stubs $^ -o $@
+text_style_abi_test: build/text_style_abi_test
+.PHONY: text_style_abi_test
