@@ -50,16 +50,16 @@ int main(int argc, char** argv) {
   static char line[400000];
   uint8_t* pak = NULL;
   size_t plen = 0;
-  struct { int h, b, w, hh; uint8_t* px; } ex[8];
+  struct { int h, b, d, tag, w, hh; uint8_t* px; } ex[8];
   int nex = 0;
   while (fgets(line, sizeof line, f)) {
     line[strcspn(line, "\n")] = 0;
     if (line[0] == 'P' && line[1] == ' ') pak = from_hex(line + 2, &plen);
     else if (line[0] == 'E') {
-      int h, b, w, hh, at;
-      if (sscanf(line, "E %d %d %d %d %n", &h, &b, &w, &hh, &at) < 4) return 2;
+      int h, b, d, tag, w, hh, at;
+      if (sscanf(line, "E %d %d %d %d %d %d %n", &h, &b, &d, &tag, &w, &hh, &at) < 6) return 2;
       size_t n;
-      ex[nex].h = h; ex[nex].b = b; ex[nex].w = w; ex[nex].hh = hh;
+      ex[nex].h = h; ex[nex].b = b; ex[nex].d = d; ex[nex].tag = tag; ex[nex].w = w; ex[nex].hh = hh;
       ex[nex++].px = from_hex(line + at, &n);
     }
   }
@@ -78,7 +78,9 @@ int main(int argc, char** argv) {
         "pairs that are not in it, and species it does not know");
   for (int i = 0; i < nex; i++) {
     size_t len;
-    void* rrt = ifpak_read((uint16_t)ex[i].h, (uint16_t)ex[i].b, &len);
+    void* rrt = ifpak_read((uint16_t)ex[i].h, (uint16_t)ex[i].b, ex[i].d, &len);
+    uint32_t tag = 12345;
+    CHECK(ifpak_tag((uint16_t)ex[i].h, (uint16_t)ex[i].b, ex[i].d, &tag) && tag == (uint32_t)ex[i].tag, "pair %d/%d design %d has tag %u, want %d", ex[i].h, ex[i].b, ex[i].d, tag, ex[i].tag);
     CHECK(rrt != NULL, "pair %d/%d reads", ex[i].h, ex[i].b);
     if (!rrt) continue;
     int w = 0, h = 0;
@@ -90,15 +92,44 @@ int main(int argc, char** argv) {
     free(got);
     free(rrt);
   }
-  CHECK(ifpak_read(122, 122, NULL) == NULL, "no sprite, no buffer");
+  CHECK(ifpak_designs(1, 1) == 3 && ifpak_designs(1, 122) == 1 && ifpak_designs(122, 1) == 1 && ifpak_designs(122, 122) == 0 && ifpak_designs(1, 29) == 0, "how many designs each pair has");
+  uint32_t none = 7;
+  CHECK(!ifpak_tag(1, 1, 3, &none) && !ifpak_tag(1, 1, -1, &none) && !ifpak_tag(122, 122, 0, &none) && none == 7, "no such design, no tag");
+  CHECK(ifpak_read(122, 122, 0, NULL) == NULL && ifpak_read(1, 1, 3, NULL) == NULL && ifpak_read(1, 1, -1, NULL) == NULL && ifpak_read(1, 122, 1, NULL) == NULL, "no sprite, no buffer");
   ifpak_close();
   CHECK(!ifpak_has(1, 1), "closed");
+
+  /* a texture LZ4 cannot shrink is stored as it is (stored size == size): the same pack with its first design rewritten that way */
+  {
+    CHECK(ifpak_open(path), "opens again");
+    size_t len = 0;
+    uint8_t* rrt = ifpak_read(1, 1, 0, &len);
+    ifpak_close();
+    uint32_t art_off;
+    memcpy(&art_off, pak + 28, 4);
+    uint8_t* raw = malloc(plen + len);
+    memcpy(raw, pak, plen);
+    memcpy(raw + plen, rrt, len);
+    const uint32_t rec[3] = {(uint32_t)plen, (uint32_t)len, (uint32_t)len};
+    memcpy(raw + art_off, rec, sizeof rec);
+    o = fopen(path, "wb"); fwrite(raw, 1, plen + len, o); fclose(o);
+    size_t got_len = 0;
+    CHECK(ifpak_open(path), "the rewritten pack opens");
+    uint8_t* got = ifpak_read(1, 1, 0, &got_len);
+    CHECK(got && got_len == len && !memcmp(got, rrt, len), "a design stored as it is reads back");
+    ifpak_close();
+    free(got); free(raw); free(rrt);
+  }
 
   /* a damaged pack is refused: bad magic, then a bit count that does not match */
   pak[0] = 'X';
   o = fopen(path, "wb"); fwrite(pak, 1, plen, o); fclose(o);
   CHECK(!ifpak_open(path), "bad magic refused");
   pak[0] = 'I';
+  pak[4] = 1;
+  o = fopen(path, "wb"); fwrite(pak, 1, plen, o); fclose(o);
+  CHECK(!ifpak_open(path), "version 1 (one design a pair) is another layout: refused");
+  pak[4] = 2;
   uint32_t npairs;
   memcpy(&npairs, pak + 12, 4);
   npairs++;

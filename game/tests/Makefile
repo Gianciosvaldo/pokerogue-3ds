@@ -475,6 +475,17 @@ $(FPV_OUT): fusion_preview_test.c $(FPV_SRC) ../include/fusion_preview.h
 fusion_preview_test: $(FPV_OUT)
 .PHONY: fusion_preview_test
 
+# which Infinite Fusion picture a pair is drawn with (source/fusion_design.c) and its picker (source/fusion_design_screen.c) over the real pack reader and a
+# pack of made-up pictures, a fake card and drawing layer; make fusion_design_test && build/fusion_design_test fixtures/ifpak.txt
+FDES_SRC ?= ../source/fusion_design.c
+FDSC_SRC ?= ../source/fusion_design_screen.c
+FDES_OUT ?= build/fusion_design_test
+$(FDES_OUT): fusion_design_test.c $(FDES_SRC) $(FDSC_SRC) ../menus/ifpak.c ../include/fusion_design.h ../include/fusion_design_screen.h
+	@mkdir -p $(dir $@)
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined fusion_design_test.c $(FDES_SRC) $(FDSC_SRC) ../menus/ifpak.c -lm -o $@
+fusion_design_test: $(FDES_OUT)
+.PHONY: fusion_design_test
+
 # the options the port obeys (source/game_settings.c); make game_settings_test && build/game_settings_test
 GSET_SRC ?= ../source/game_settings.c
 GSET_OUT ?= build/game_settings_test

@@ -17,11 +17,13 @@ the internal id with everything but letters and digits dropped, against the spec
 internal ids per name (Oricorio, Lycanroc, Castform's weathers, ...) keep the first form only; the app uses the pack for form 0 anyway.
 
 ifusion.pak (little endian), see game/menus/ifpak.c for the reader:
-  header  32 bytes: "IFP1", u32 version = 1, u32 N (dex numbers are 1..N-1), u32 npairs, u32 map_off, u32 bits_off, u32 dir_off, u32 0
+  header  32 bytes: "IFP1", u32 version = 2, u32 N (dex numbers are 1..N-1), u32 npairs, u32 map_off, u32 bits_off, u32 dir_off, u32 art_off
   map     N x u16: the PokeRogue species id of each Infinite Fusion dex number, 0 = none
   bits    N*N bits, bit (head * N + body), least significant bit first within each byte: this pair has a sprite
-  dir     npairs x {u32 offset, u32 stored size, u32 size}, in the order of the set bits
-  data    one RRT texture per pair (gfx.py), LZ4 block compressed (stored == size: not compressed), a single frame "0001.png"
+  dir     (npairs + 1) x u32: the pair's first design in art, in the order of the set bits; its designs end where the next pair's begin
+  art     per design {u32 offset, u32 stored size, u32 size, u32 tag}: a pair's main art first (tag 0), then its alternatives in Infinite
+          Fusion's order, tag = the sheet's letters as ASCII, first letter in the low byte. The app remembers a chosen design by its tag
+  data    one RRT texture per design (gfx.py), LZ4 block compressed (stored == size: not compressed), a single frame "0001.png"
           whose source size is the 96x96 cell, so the app draws it where it draws any other 96x96 Pokemon picture
 """
 import glob
@@ -126,10 +128,15 @@ def sheet_files(if_dir):
     out = []
     for p in glob.glob(os.path.join(if_dir, SHEETS, "*", "*.png")):
         head = os.path.basename(os.path.dirname(p))
-        m = re.fullmatch(r"(\d+)([a-z]*)\.png", os.path.basename(p))
+        m = re.fullmatch(r"(\d+)([a-z]{0,4})\.png", os.path.basename(p))
         if head.isdigit() and m and m.group(1) == head:
             out.append((int(head), m.group(2), p))
     return sorted(out, key=lambda t: (t[0], len(t[1]), t[1]))
+
+
+def tag_of(alt):
+    """The design's tag in the pack: 0 for the main art, else its letters as ASCII, the first in the low byte"""
+    return int.from_bytes(alt.encode("ascii"), "little")
 
 
 def cells(path):
@@ -177,7 +184,8 @@ def build(if_dir, enum_path, out_path, jobs=1, log=print):
     bodies = frozenset(pr_of_if)
 
     tmp = out_path + ".data"
-    chosen = {}  # (head, body) -> (offset in tmp, stored, size); the main art wins over an alternative because sheets come main first
+    designs = {}  # (head, body) -> [(offset in tmp, stored, size, tag)], main art first because the sheets come main first
+    nart = 0
     with open(tmp, "wb") as data:
         work = [(p, bodies) for _h, _alt, p in sheets]
         if jobs > 1:
@@ -187,19 +195,19 @@ def build(if_dir, enum_path, out_path, jobs=1, log=print):
             results = pool.imap(_job, work, chunksize=2)
         else:
             pool, results = None, map(_job, work)
-        for k, ((head, _alt, _p), sprites) in enumerate(zip(sheets, results), 1):
+        for k, ((head, alt, _p), sprites) in enumerate(zip(sheets, results), 1):
             for body, blob, size in sprites:
-                if (head, body) not in chosen:
-                    chosen[(head, body)] = (data.tell(), len(blob), size)
-                    data.write(blob)
-                    data.write(b"\0" * (-len(blob) & 3))
+                designs.setdefault((head, body), []).append((data.tell(), len(blob), size, tag_of(alt)))
+                data.write(blob)
+                data.write(b"\0" * (-len(blob) & 3))
+                nart += 1
             if k % 300 == 0:
-                log(f"  {k}/{len(sheets)} sheets, {len(chosen)} fusions")
+                log(f"  {k}/{len(sheets)} sheets, {len(designs)} fusions, {nart} designs")
         if pool:
             pool.close()
             pool.join()
 
-    pairs = sorted(chosen)
+    pairs = sorted(designs)
     bits = bytearray((n * n + 7) // 8)
     for head, body in pairs:
         i = head * n + body
@@ -212,10 +220,16 @@ def build(if_dir, enum_path, out_path, jobs=1, log=print):
         f.write(bytes(bits))
         f.write(b"\0" * (-f.tell() & 3))
         dir_off = f.tell()
-        data_off = dir_off + 12 * len(pairs)
+        first = 0
         for key in pairs:
-            off, stored, size = chosen[key]
-            f.write(struct.pack("<III", data_off + off, stored, size))
+            f.write(struct.pack("<I", first))
+            first += len(designs[key])
+        f.write(struct.pack("<I", first))
+        art_off = f.tell()
+        data_off = art_off + 16 * nart
+        for key in pairs:
+            for off, stored, size, tag in designs[key]:
+                f.write(struct.pack("<IIII", data_off + off, stored, size, tag))
         with open(tmp, "rb") as data:
             while True:
                 chunk = data.read(1 << 20)
@@ -223,11 +237,11 @@ def build(if_dir, enum_path, out_path, jobs=1, log=print):
                     break
                 f.write(chunk)
         f.seek(0)
-        f.write(struct.pack("<4sIIIIIII", b"IFP1", 1, n, len(pairs), map_off, bits_off, dir_off, 0))
+        f.write(struct.pack("<4sIIIIIII", b"IFP1", 2, n, len(pairs), map_off, bits_off, dir_off, art_off))
     os.remove(tmp)
     size = os.path.getsize(out_path)
-    log(f"ifusion.pak: {len(pairs)} fusions, {size / 1e6:.0f} MB")
-    return {"pairs": len(pairs), "bytes": size, "species": len(pr_of_if)}
+    log(f"ifusion.pak: {len(pairs)} fusions, {nart} designs, {size / 1e6:.0f} MB")
+    return {"pairs": len(pairs), "designs": nart, "bytes": size, "species": len(pr_of_if)}
 
 
 def main():

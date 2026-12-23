@@ -31,6 +31,10 @@ def main():
     red[20:60, 10:40] = (255, 0, 0, 255)   # does
     green = np.zeros((96, 96, 4), np.uint8)
     green[50:96, 30:70] = (0, 255, 0, 255)
+    blue = np.zeros((96, 96, 4), np.uint8)
+    blue[8:40, 8:72] = (0, 0, 255, 255)
+    dot = np.zeros((96, 96, 4), np.uint8)
+    dot[90:92, 3:6] = (9, 8, 7, 255)
     with tempfile.TemporaryDirectory() as t:
         d = os.path.join(t, "if")
         os.makedirs(os.path.join(d, "Data"))
@@ -46,18 +50,23 @@ def main():
                 sheet[:, body * 96 : (body + 1) * 96] = px
             os.makedirs(os.path.join(base, str(head)))
             Image.fromarray(sheet).save(os.path.join(base, str(head), f"{head}.png"))
+        for alt, px in (("a", blue), ("c", dot)):   # two alternatives of pair 1/1; "b" does not exist
+            sheet = np.zeros((96, 4 * 96, 4), np.uint8)
+            sheet[:, 96:192] = px
+            Image.fromarray(sheet).save(os.path.join(base, "1", f"1{alt}.png"))
         out = os.path.join(t, "ifusion.pak")
         if_pack.build(d, enum, out, jobs=1, log=lambda *_: None)
         pak = open(out, "rb").read()
-    sprites = {(1, 1): red[20:60, 10:40], (1, 122): noise[20:80, 20:80], (122, 1): green[50:96, 30:70]}
+    sprites = {(1, 1, 0, 0): red[20:60, 10:40], (1, 1, 1, ord("a")): blue[8:40, 8:72], (1, 1, 2, ord("c")): dot[90:92, 3:6],
+               (1, 122, 0, 0): noise[20:80, 20:80], (122, 1, 0, 0): green[50:96, 30:70]}
     fx = os.path.join(HERE, "..", "tests", "fixtures", "ifpak.txt")
     with open(fx, "w") as f:
-        f.write("# made by game/tools/make_ifpak_fixture.py: P <pak hex>, then E <head species> <body species> <w> <h> <first frame's RGBA hex>\n")
+        f.write("# made by game/tools/make_ifpak_fixture.py: P <pak hex>, then E <head species> <body species> <design> <tag> <w> <h> <first frame's RGBA hex>\n")
         f.write("P " + pak.hex() + "\n")
-        for (h, b), px in sprites.items():
+        for (h, b, design, tag), px in sprites.items():
             e = px.copy()
             e[e[..., 3] == 0] = 0
-            f.write(f"E {h} {b} {px.shape[1]} {px.shape[0]} {e.tobytes().hex()}\n")
+            f.write(f"E {h} {b} {design} {tag} {px.shape[1]} {px.shape[0]} {e.tobytes().hex()}\n")
     print("wrote", os.path.relpath(fx), len(pak), "bytes of pak")
 
 

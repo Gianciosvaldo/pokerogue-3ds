@@ -136,6 +136,7 @@ typedef enum {
 enum {
   PO_CANCEL = -1, PO_SEND_OUT, PO_PASS_BATON, PO_REVIVE, PO_APPLY, PO_TEACH, PO_TRANSFER, PO_SUMMARY, PO_POKEDEX,
   PO_UNPAUSE_EVOLUTION, PO_SPLICE, PO_UNSPLICE, PO_RELEASE, PO_RENAME, PO_SELECT, PO_DISCARD, PO_SWITCH,
+  PO_DESIGN, /* the port's own (lorenzo 2026-12-23): which Infinite Fusion picture a fusion is drawn with */
   PO_SCROLL_UP = 1000, PO_SCROLL_DOWN = 1001, PO_FORM_CHANGE_ITEM = 2000, PO_MOVE_1 = 3000, PO_MOVE_2, PO_MOVE_3,
   PO_MOVE_4, PO_ALL = 4000,
 };
@@ -178,6 +179,10 @@ typedef struct party_events {
    * with the cursor on `to`. */
   bool (*can_swap)(void* ctx, int slot);
   void (*on_switch)(void* ctx, int from, int to);
+  /* DESIGN (the port's own, after Rename): shown for a member can_design says yes to, a fusion with more than one Infinite Fusion picture. The caller
+   * shows the picker and calls party_resume when it closes. NULL = the option is hidden. */
+  bool (*can_design)(void* ctx, int slot);
+  void (*on_design)(void* ctx, int slot);
 } party_events;
 
 typedef struct {
@@ -319,6 +324,8 @@ typedef struct {
   bool mirror; /* draw it flipped left to right: the back view of an Infinite Fusion sprite, which only has a front (menus/ifpak.h) */
 } menu_sprite;
 bool menu_sprite_load(menu_sprite* s, const menu_mon* m, bool back);
+/* One design of an Infinite Fusion picture (menus/ifpak.h), whatever the player chose: the design picker (source/fusion_design_screen.c) */
+bool menu_sprite_load_design(menu_sprite* s, uint16_t head, uint16_t body, int design);
 void menu_sprite_free(menu_sprite* s);
 /* The frame `ms` into the animation (upstream: 10 frames a second, looping). */
 const rr_frame* menu_sprite_frame(const menu_sprite* s, uint32_t ms);

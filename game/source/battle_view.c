@@ -379,6 +379,14 @@ static void load_mon_sprite(side* sd, bool player) {
   sprite_key(m,player,sd->sprite_key,sizeof sd->sprite_key);
 }
 
+/* The player chose another Infinite Fusion picture for this pair: every one of them on the field is drawn with it from now on */
+void bv_fusion_design_changed(int head, int body) {
+  for (int b = 0; b < 4; b++) {
+    side* sd = side_of(b);
+    if (sd->present && sd->mon.species == head && sd->mon.fusion_species == body) load_mon_sprite(sd, b % 2 == 0);
+  }
+}
+
 static void set_mon(side* sd, const bv_mon* m, bool player) {
   sd->mon = *m;
   load_mon_sprite(sd, player);

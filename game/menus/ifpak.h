@@ -1,5 +1,5 @@
 /* The optional pack of Infinite Fusion's custom fusion sprites (sdmc:/3ds/pokerogue/ifusion.pak, made on the user's PC by
- * assets-pipeline/if_pack.py, whose header comment has the layout). A fused Pokemon whose pair has a sprite in it is drawn with that
+ * assets-pipeline/infinite-fusion/if_pack.py, whose header comment has the layout). A fused Pokemon whose pair has a sprite in it is drawn with that
  * instead of the first species' recoloured sprite (menus/sprite.c). The art is not in the repository and the pack is optional: without
  * it every call here says "none". Species are PokeRogue's ids; the pack carries the table that translates them to Infinite Fusion's
  * dex numbers. */
@@ -19,8 +19,13 @@ void ifpak_close(void);
 
 /* Whether the pack has a sprite for the first species (Infinite Fusion's head) fused with the second (its body) */
 bool ifpak_has(uint16_t head_species, uint16_t body_species);
-/* That sprite as an RRT texture (assets-pipeline/gfx.py): one frame, "0001.png", source size 96x96. malloc'd, NULL when there is none */
-void* ifpak_read(uint16_t head_species, uint16_t body_species, size_t* len);
+/* How many designs the pair has (0 when it is not in the pack). Design 0 is Infinite Fusion's main art, the others its alternatives */
+int ifpak_designs(uint16_t head_species, uint16_t body_species);
+/* What names a design from one pack to the next (a new Infinite Fusion version may add designs and move the numbers): 0 for the main art, else the
+ * alternative's letters. False when there is no such design */
+bool ifpak_tag(uint16_t head_species, uint16_t body_species, int design, uint32_t* tag);
+/* A design as an RRT texture (assets-pipeline/gfx.py): one frame, "0001.png", source size 96x96. malloc'd, NULL when there is none */
+void* ifpak_read(uint16_t head_species, uint16_t body_species, int design, size_t* len);
 /* How many fusions the pack holds, 0 when none is open */
 int ifpak_count(void);
 

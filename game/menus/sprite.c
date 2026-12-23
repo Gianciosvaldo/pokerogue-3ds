@@ -6,8 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "fusion_design.h"
 #include "fusion_palette.h"
-#include "game_settings.h"
 #include "ifpak.h"
 #include "menus.h"
 #include "pak.h"
@@ -207,11 +207,15 @@ static int fusion_pairs(const menu_mon* m, rr_recolor_pair out[FP_MAX_PAIRS]) {
  * no back view (Infinite Fusion mirrors the front for that, and so does the app: menu_sprite.mirror), of the normal form and colours: a
  * shiny, or a form, keeps the recoloured fallback, which can show those */
 static bool load_infinite_fusion(menu_sprite* s, const menu_mon* m, bool back) {
-  if (!m->fusion || !m->fusion_species || m->form || m->fusion_form || m->shiny || m->fusion_shiny) return false;
-  if (!gset_fusion_sprites()) return false; /* Settings > Fusion Sprites Off */
-  if (!ifpak_open_default() || !ifpak_has(m->species, m->fusion_species)) return false;
+  if (!fdes_applies(m) || !menu_sprite_load_design(s, m->species, m->fusion_species, fdes_current(m->species, m->fusion_species))) return false;
+  s->mirror = back;
+  return true;
+}
+
+bool menu_sprite_load_design(menu_sprite* s, uint16_t head, uint16_t body, int design) {
+  memset(s, 0, sizeof *s);
   size_t len;
-  void* rrt = ifpak_read(m->species, m->fusion_species, &len);
+  void* rrt = ifpak_read(head, body, design, &len);
   if (!rrt) return false;
   s->atlas = rr_atlas_load_rrt(rrt, len, NULL, 0);
   free(rrt);
@@ -221,7 +225,6 @@ static bool load_infinite_fusion(menu_sprite* s, const menu_mon* m, bool back) {
     return false;
   }
   s->frames[s->n++] = rr_atlas_frame(s->atlas, 0);
-  s->mirror = back;
   return true;
 }
 

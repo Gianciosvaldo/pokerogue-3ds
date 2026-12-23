@@ -1,4 +1,4 @@
-/* See ifpak.h. The pack's layout is in assets-pipeline/if_pack.py. */
+/* See ifpak.h. The pack's layout is in assets-pipeline/infinite-fusion/if_pack.py. */
 #include "ifpak.h"
 
 #include <stdio.h>
@@ -10,7 +10,7 @@ int LZ4_decompress_safe(const char* src, char* dst, int compressed_size, int dst
 
 typedef struct {
   FILE* f;
-  uint32_t n, npairs, dir_off;
+  uint32_t n, npairs, dir_off, art_off;
   uint16_t* pr_of_if;   /* n entries */
   uint8_t* bits;        /* n*n bits */
   uint32_t* prefix;     /* set bits before each 64-byte block */
@@ -39,7 +39,7 @@ bool ifpak_open(const char* path) {
   FILE* f = fopen(path, "rb");
   if (!f) return false;
   uint32_t h[8];
-  if (fread(h, 4, 8, f) != 8 || memcmp(h, "IFP1", 4) || h[1] != 1 || h[2] < 2 || h[2] > 4096) {
+  if (fread(h, 4, 8, f) != 8 || memcmp(h, "IFP1", 4) || h[1] != 2 || h[2] < 2 || h[2] > 4096) {
     fclose(f);
     return false;
   }
@@ -47,6 +47,7 @@ bool ifpak_open(const char* path) {
   P.n = h[2];
   P.npairs = h[3];
   P.dir_off = h[6];
+  P.art_off = h[7];
   const size_t nbytes = ((size_t)P.n * P.n + 7) / 8;
   P.pr_of_if = malloc(sizeof(uint16_t) * P.n);
   P.bits = malloc(nbytes);
@@ -102,11 +103,38 @@ static int64_t rank_of(uint16_t head_species, uint16_t body_species) {
 
 bool ifpak_has(uint16_t head_species, uint16_t body_species) { return rank_of(head_species, body_species) >= 0; }
 
-void* ifpak_read(uint16_t head_species, uint16_t body_species, size_t* len) {
+/* The pair's designs are art entries first .. first + n - 1; n = 0 when it has none */
+static int designs_of(uint16_t head_species, uint16_t body_species, uint32_t* first) {
   const int64_t r = rank_of(head_species, body_species);
-  if (r < 0) return NULL;
-  uint32_t rec[3];
-  if (fseek(P.f, (long)(P.dir_off + 12u * (uint32_t)r), SEEK_SET) || fread(rec, 4, 3, P.f) != 3) return NULL;
+  uint32_t at[2];
+  if (r < 0 || fseek(P.f, (long)(P.dir_off + 4u * (uint32_t)r), SEEK_SET) || fread(at, 4, 2, P.f) != 2) return 0;
+  if (at[1] <= at[0] || at[1] - at[0] > 1000) return 0;
+  *first = at[0];
+  return (int)(at[1] - at[0]);
+}
+
+/* {offset, stored size, size, tag} */
+static bool art_entry(uint16_t head_species, uint16_t body_species, int design, uint32_t rec[4]) {
+  uint32_t first;
+  const int n = designs_of(head_species, body_species, &first);
+  return design >= 0 && design < n && !fseek(P.f, (long)(P.art_off + 16u * (first + (uint32_t)design)), SEEK_SET) && fread(rec, 4, 4, P.f) == 4;
+}
+
+int ifpak_designs(uint16_t head_species, uint16_t body_species) {
+  uint32_t first;
+  return designs_of(head_species, body_species, &first);
+}
+
+bool ifpak_tag(uint16_t head_species, uint16_t body_species, int design, uint32_t* tag) {
+  uint32_t rec[4];
+  if (!art_entry(head_species, body_species, design, rec)) return false;
+  *tag = rec[3];
+  return true;
+}
+
+void* ifpak_read(uint16_t head_species, uint16_t body_species, int design, size_t* len) {
+  uint32_t rec[4];
+  if (!art_entry(head_species, body_species, design, rec)) return NULL;
   const uint32_t off = rec[0], stored = rec[1], size = rec[2];
   if (!size || size > (1u << 20) || stored > size + 64) return NULL;
   uint8_t* in = malloc(stored ? stored : 1);

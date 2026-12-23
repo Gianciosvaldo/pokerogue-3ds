@@ -651,7 +651,7 @@ def infinite_fusion_items():
     d, named = find_infinite_fusion()
     if not d:
         return []
-    if not named and not ask(f"Found Infinite Fusion in {d}. Use its custom fusion sprites in the game? They need about 250 MB more on the "
+    if not named and not ask(f"Found Infinite Fusion in {d}. Use its custom fusion sprites in the game? They need about 360 MB more on the "
                              "card and a few minutes here, and only the fusions that Infinite Fusion drew use them; the others look as "
                              "they always did."):
         return []
