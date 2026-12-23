@@ -82,6 +82,7 @@ void ui_play_select(void) { n_selects++; }
 void ui_play_error(void) {}
 void ui_push(ui_screen* s) { (void)s; }
 void ui_pop(void) {}
+bool ui_input_repeating(void) { return false; }
 bool ui_input_below(ui_button b) { (void)b; return false; }
 bool ui_space(ui_space_id sp) { (void)sp; return true; }
 
