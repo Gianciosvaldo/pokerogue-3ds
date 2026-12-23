@@ -645,6 +645,28 @@ void gc_items_drop_held_of(gc_run *run, uint32_t pokemon_id)
     gc_items_to_battle(run);
 }
 
+/* A held item whose Pokemon is not in the party is nobody's. Catching a Pokemon takes every enemy held item with it (addToParty, above),
+ * those of its double-battle partner too, and once that battle is over they stay in the bag with a holder that no longer exists. They are
+ * invisible, but this port's reward adapters hand the whole inventory to reward-core, which refuses one whose holder is not in the party:
+ * a vitamin, Mint or lens then fell to the "no effect" stand-in (found by a deep soak: 313 times in 200 runs). Called when the battle ends,
+ * where upstream's BattleEndPhase runs updateModifiers (I could not check upstream for what it removes there) */
+int gc_items_prune_orphans(gc_run *run)
+{
+    int w = 0, removed = 0;
+    for (int i = 0; i < run->n_items; i++) {
+        bool keep = !run->items[i].pokemon_id;
+        for (int k = 0; k < run->n_party && !keep; k++) keep = run->party[k].b.id == run->items[i].pokemon_id;
+        if (keep) run->items[w++] = run->items[i];
+        else removed++;
+    }
+    if (removed) {
+        memset(&run->items[w], 0, (size_t)(run->n_items - w) * sizeof *run->items);
+        run->n_items = w;
+        gc_items_to_battle(run);
+    }
+    return removed;
+}
+
 /* PokemonHeldItemModifier.getMaxStackCount() for `mon` holding `key`/`arg`: getMaxHeldItemCount(), which is the holder's IV for a
  * vitamin (BaseStatBoosterModifier) and per generated type for a generator's items (berries) */
 int gc_item_max_held(const gc_run *run, const char *key, int16_t arg, const gc_mon *mon)
