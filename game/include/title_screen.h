@@ -11,6 +11,9 @@
  *
  * "Settings" (settings_screen.h: the options of upstream's menu that the port obeys) comes after the Pokedex.
  *
+ * The timed events (events_view.h) are on both screens: the bottom one lists every event in a window beside the option list (ON NOW, COMING UP,
+ * LATER), the top one shows the picked event's details under the logo. Left / Right (or L / R) pick the previous / next one, and a tap on a row picks it.
+ *
  * Not on it, on purpose: Daily Run (it is a New Game's Mode row value), the player count and the account line (the
  * game is fully offline), the splash message and the version text.
  */

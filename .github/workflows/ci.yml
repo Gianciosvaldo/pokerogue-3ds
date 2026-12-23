@@ -220,6 +220,8 @@ jobs:
         run: game/tests/run_host_tests.sh
       - name: Check the sound code's looping-voice test catches its planted faults
         run: game/tests/snd_loop_plant.sh
+      - name: Check the title screen's events tests catch their planted faults
+        run: game/tests/events_ui_plant.sh
       - name: Animation player host test (needs libjansson; every move's animation file loads, not Tackle's)
         run: |
           sd-builder/tests/apt_install.sh libjansson-dev
