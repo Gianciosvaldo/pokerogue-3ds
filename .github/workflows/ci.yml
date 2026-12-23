@@ -179,6 +179,8 @@ jobs:
         run: python3 game-core/tools/sky-drop-guards.py
       - name: Check the money item (Nugget) species test catches its planted faults
         run: python3 game-core/tools/money-species-guards.py
+      - name: Check the evolution item weight test catches its planted faults
+        run: python3 game-core/tools/evo-weight-guards.py
       - name: Check mystery encounter UI and reward failure controls
         run: python3 game/tests/check_mystery_ui_faults.py
       - name: Check the app's nickname tests catch their planted faults

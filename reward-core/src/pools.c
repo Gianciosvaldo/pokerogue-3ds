@@ -213,6 +213,10 @@ static int ceil_div(int a, int b) { return (a + b - 1) / b; }   /* Math.ceil(a /
 static int imin(int a, int b) { return a < b ? a : b; }
 static int imax(int a, int b) { return a > b ? a : b; }
 
+/* upstream 1.12.3.0 evolution item weight: Phaser.Math.Clamp(Math.ceil(wave / 10 - 1) * mult, 0, cap).
+ * ceil(wave / 10 - 1) is ceil((wave - 10) / 10): 0 up to wave 10 (and -1 at wave 0, clamped), 1 at waves 11..20, ... */
+static int evo_weight(int wave, int mult, int cap) { return imin(ceil_div(imax(wave - 10, 0), 10) * mult, cap); }
+
 int pr_reward_weight(pr_reward_ctx *ctx, int item, int tier, int reroll_count)
 {
     const pr_run *run = ctx->run;
@@ -253,8 +257,8 @@ int pr_reward_weight(pr_reward_ctx *ctx, int item, int tier, int reroll_count)
     case PR_ITEM_SUPER_EXP_CHARM: return skip_in_classic_after(ctx, 199, 8);
     case PR_ITEM_ABILITY_CHARM: return skip_in_classic_after(ctx, 189, 6);
     /* by wave */
-    case PR_ITEM_EVOLUTION_ITEM: return imin(ceil_div(wave, 15), 8);
-    case PR_ITEM_RARE_EVOLUTION_ITEM: return imin(ceil_div(wave, 15) * 4, 32);
+    case PR_ITEM_EVOLUTION_ITEM: return evo_weight(wave, 2, 10);
+    case PR_ITEM_RARE_EVOLUTION_ITEM: return evo_weight(wave, 4, 40);
     case PR_ITEM_FORM_CHANGE_ITEM: case PR_ITEM_RARE_FORM_CHANGE_ITEM: return imin(ceil_div(wave, 50), 4) * 6;
     case PR_ITEM_MEGA_BRACELET: case PR_ITEM_DYNAMAX_BAND: return imin(ceil_div(wave, 50), 4) * 9;
     case PR_ITEM_MAP: return pr_reward_is_classic(run) && wave < 180 ? 2 : 0;
