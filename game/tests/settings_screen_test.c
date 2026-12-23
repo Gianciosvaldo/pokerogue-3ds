@@ -3,7 +3,7 @@
  *
  *   make settings_screen_test && build/settings_screen_test
  *
- * Checks: the eleven rows and their values in the order of upstream's menu (Type Icons, the port's own, after Move Animations); Up / Down wrap; Left / Right step a value and stay at the ends, A steps on and wraps;
+ * Checks: the twelve rows and their values in the order of upstream's menu (Type Icons, the port's own, after Move Animations; Window Type after it); Up / Down wrap; Left / Right step a value and stay at the ends, A steps on and wraps;
  * every change is in force at once (the values in game_settings.h, the sound hook told, the game speed set) without a write to the card; B writes the
  * options only when one changed and the speed (keeping the mode) only when it changed, then pops and tells the app once; a tap is the cursor on the row and A;
  * the bottom screen is drawn (window, one label and one value per row, cursor, the help line), the top one is left to the title below. Exit 1 on a failure. */
@@ -115,6 +115,10 @@ static int n_hook;
 static float g_music_gain = -1, g_sound_gain = -1;
 static void hook(float music, float sound) { n_hook++; g_music_gain = music; g_sound_gain = sound; }
 
+/* the window hook: the styles it was told */
+static int n_window_hook, g_window_told = -1;
+static void window_hook(int style) { n_window_hook++; g_window_told = style; }
+
 static int n_exit;
 static void on_exit_cb(void* arg) { (void)arg; n_exit++; }
 
@@ -131,9 +135,9 @@ static const drawn_t* find(const char* exact) {
 }
 static bool near(float a, float b) { return (a > b ? a - b : b - a) < 0.001f; }
 
-enum { R_SPEED, R_STYLE, R_HP, R_EXP, R_ANIMS, R_TYPES, R_AUDIO, R_MASTER, R_MUSIC, R_SOUND, R_UNINT, N_ROWS };
+enum { R_SPEED, R_STYLE, R_HP, R_EXP, R_ANIMS, R_TYPES, R_WINDOW, R_AUDIO, R_MASTER, R_MUSIC, R_SOUND, R_UNINT, N_ROWS };
 static const char* const LABELS[N_ROWS] = {"settings:gameSpeed", "settings:battleStyle", "settings:hpBarSpeed", "settings:expGainsSpeed", "settings:moveAnimations",
-                                           "settings:typeIcons", "settings:enableAudio", "settings:masterVolume", "settings:bgmVolume", "settings:seVolume", "settings:uninterruptedBiomeBgm"};
+                                           "settings:typeIcons", "settings:windowType", "settings:enableAudio", "settings:masterVolume", "settings:bgmVolume", "settings:seVolume", "settings:uninterruptedBiomeBgm"};
 
 /* the value text row `i` shows: the one drawn on the same line as its label, to the right */
 static const char* value_of_row(int i) {
@@ -151,7 +155,10 @@ static void open_fresh(void) {
   gset_values d;
   gset_defaults(&d);
   gset_set_sound_hook(hook);
+  gset_set_window_hook(window_hook);
   gset_set(&d);
+  n_window_hook = 0;
+  g_window_told = -1;
   g_game_speed = 3.0f;
   n_exit = n_pop = n_push = n_select = n_set_speed = 0;
   const settings_args a = {on_exit_cb, NULL};
@@ -165,19 +172,19 @@ int main(void) {
   draw(1);
   for (int i = 0; i < N_ROWS; i++) CHECK(find(LABELS[i]) != NULL, "label %d (%s) drawn", i, LABELS[i]);
   CHECK(VALUE_IS(R_SPEED, "settings:gameSpeedNormal") && VALUE_IS(R_STYLE, "settings:switch") && VALUE_IS(R_HP, "settings:normal") && VALUE_IS(R_EXP, "settings:normal") &&
-        VALUE_IS(R_ANIMS, "settings:on") && VALUE_IS(R_TYPES, "settings:on") && VALUE_IS(R_AUDIO, "settings:on") && VALUE_IS(R_MASTER, "100") && VALUE_IS(R_MUSIC, "100") &&
-        VALUE_IS(R_SOUND, "100") && VALUE_IS(R_UNINT, "settings:off"),
-        "defaults: %s %s %s %s %s %s %s %s %s %s %s", value_of_row(0), value_of_row(1), value_of_row(2), value_of_row(3), value_of_row(4), value_of_row(5), value_of_row(6),
-        value_of_row(7), value_of_row(8), value_of_row(9), value_of_row(10));
+        VALUE_IS(R_ANIMS, "settings:on") && VALUE_IS(R_TYPES, "settings:on") && VALUE_IS(R_WINDOW, "5") && VALUE_IS(R_AUDIO, "settings:on") && VALUE_IS(R_MASTER, "100") &&
+        VALUE_IS(R_MUSIC, "100") && VALUE_IS(R_SOUND, "100") && VALUE_IS(R_UNINT, "settings:off"),
+        "defaults: %s %s %s %s %s %s %s %s %s %s %s %s", value_of_row(0), value_of_row(1), value_of_row(2), value_of_row(3), value_of_row(4), value_of_row(5), value_of_row(6),
+        value_of_row(7), value_of_row(8), value_of_row(9), value_of_row(10), value_of_row(11));
   CHECK(n_win == 2 && n_cursor == 1 && n_phys_rect == 1, "a window for the rows, the strip, one cursor (%d, %d)", n_win, n_cursor);
   CHECK(find("How fast animations and text play.") != NULL, "the first row's help is in the strip");
   {
     const drawn_t* a = find(LABELS[0]);
     const drawn_t* b = find(LABELS[N_ROWS - 1]);
-    CHECK(a && b && near(b->y - a->y, (N_ROWS - 1) * 15.0f), "rows are 15 px apart (%.1f)", b ? b->y - a->y : -1.0f);
-    /* eleven rows must fit: the window is wholly on the screen (physical y = ui y + 240, so >= 0) and above the message strip (which starts at -48) */
+    CHECK(a && b && near(b->y - a->y, (N_ROWS - 1) * 14.0f), "rows are 14 px apart (%.1f)", b ? b->y - a->y : -1.0f);
+    /* twelve rows must fit: the window is wholly on the screen (physical y = ui y + 240, so >= 0) and above the message strip (which starts at -48) */
     CHECK(n_win == 2 && g_win[0].y + 240 >= 0 && g_win[0].y + g_win[0].h <= -48 && g_win[0].screen == 1, "the rows' window is on the screen: y %.1f, bottom %.1f", g_win[0].y + 240, g_win[0].y + g_win[0].h);
-    CHECK(a->y >= g_win[0].y && b->y + 15 <= g_win[0].y + g_win[0].h, "and holds every row (first %.1f, last %.1f in %.1f..%.1f)", a->y, b->y, g_win[0].y, g_win[0].y + g_win[0].h);
+    CHECK(a->y >= g_win[0].y && b->y + 14 <= g_win[0].y + g_win[0].h, "and holds every row (first %.1f, last %.1f in %.1f..%.1f)", a->y, b->y, g_win[0].y, g_win[0].y + g_win[0].h);
     CHECK(near(g_cursor_y, a->y + 8), "the cursor is on the first row (%.1f vs %.1f)", g_cursor_y, a->y + 8);
   }
   n_drawn = 0;
@@ -303,6 +310,62 @@ int main(void) {
     gset_values back;
     CHECK(file_of("options")->writes == 1 && gset_load(&back) && !back.type_icons && back.move_anims && back.audio, "B writes it: type_icons off on the card, the rest as it was");
   }
+
+  /* ---- Window Type (the row after Type Icons): 1 .. 5, default 5; Left / Right stop at the ends, A wraps; each step is in force at once and told to the window hook */
+  open_fresh();
+  for (int i = 0; i < R_WINDOW; i++) press(BTN_DOWN);
+  draw(1);
+  CHECK(gset_get()->window_style == 5 && gset_window_style() == 5 && VALUE_IS(R_WINDOW, "5") && find("Window look: 1 red, 2 teal, 3 white, 4 yellow, 5 grey.") != NULL,
+        "5 at first, with its help line (%s)", value_of_row(R_WINDOW));
+  CHECK(near(g_cursor_y, find(LABELS[R_WINDOW])->y + 8), "the cursor is on the Window Type row");
+  press(BTN_RIGHT);
+  CHECK(gset_window_style() == 5 && n_window_hook == 0, "Right at 5 stays (no change, the hook not told)");
+  static const char* const STYLE_TEXT[5] = {"1", "2", "3", "4", "5"};
+  for (int want = 4; want >= 1; want--) {
+    press(BTN_LEFT);
+    draw(1);
+    CHECK(gset_get()->window_style == want && gset_window_style() == want && g_window_told == want && VALUE_IS(R_WINDOW, STYLE_TEXT[want - 1]),
+          "Left: %d in force, told to the window hook, drawn (%s)", want, value_of_row(R_WINDOW));
+  }
+  CHECK(n_window_hook == 4, "one hook call for each of the four steps (%d)", n_window_hook);
+  press(BTN_LEFT);
+  CHECK(gset_window_style() == 1 && n_window_hook == 4, "Left at 1 stays (no 0)");
+  CHECK(gset_get()->move_anims && gset_get()->type_icons && gset_get()->audio && gset_get()->battle_style == GSET_BATTLE_SWITCH && gset_get()->master == 10 && gset_get()->hp_bar_speed == 0,
+        "and no other option moved");
+  press(BTN_ACTION);
+  CHECK(gset_window_style() == 2 && g_window_told == 2, "A steps on");
+  press(BTN_ACTION);
+  press(BTN_ACTION);
+  press(BTN_ACTION);
+  CHECK(gset_window_style() == 5, "A to 5");
+  press(BTN_ACTION);
+  CHECK(gset_window_style() == 1 && g_window_told == 1, "A wraps from 5 to 1");
+  for (int i = 0; i < 4; i++) press(BTN_RIGHT);
+  CHECK(gset_window_style() == 5 && g_window_told == 5, "Right: up to 5");
+  /* the other rows do not tell the window hook a different style */
+  open_fresh();
+  press(BTN_RIGHT);   /* Game Speed */
+  press(BTN_DOWN);
+  press(BTN_RIGHT);   /* Battle Style */
+  CHECK(n_window_hook == 1 && g_window_told == 5 && gset_window_style() == 5, "another row's change tells the hook the style as it is, 5 (%d calls, told %d)", n_window_hook, g_window_told);
+  /* a style chosen is written on B, with the rest as it was */
+  open_fresh();
+  for (int i = 0; i < R_WINDOW; i++) press(BTN_DOWN);
+  press(BTN_LEFT);
+  press(BTN_LEFT);   /* 3 */
+  press(BTN_CANCEL);
+  {
+    gset_values back;
+    CHECK(file_of("options")->writes == 1 && gset_load(&back) && back.window_style == 3 && back.type_icons && back.move_anims && back.audio && back.master == 10,
+          "B writes it: window_style 3 on the card, the rest as it was");
+  }
+  /* back where it began is no change: nothing is written */
+  open_fresh();
+  for (int i = 0; i < R_WINDOW; i++) press(BTN_DOWN);
+  press(BTN_LEFT);
+  press(BTN_RIGHT);
+  press(BTN_CANCEL);
+  CHECK(file_of("options")->writes == 0, "5 -> 4 -> 5: nothing to write");
 
   /* ---- the volumes (rows R_MASTER..R_SOUND): Mute, 10 .. 100, in force at once, the hook told */
   for (int row = R_MASTER; row <= R_SOUND; row++) {
@@ -432,7 +495,7 @@ int main(void) {
   for (int row = 0; row < N_ROWS; row++) {
     open_fresh();
     for (int i = 0; i < row; i++) press(BTN_DOWN);
-    press(row <= 1 || row == R_ANIMS || row == R_TYPES || row == R_AUDIO || row == R_UNINT ? BTN_RIGHT : row <= 3 ? BTN_ACTION : BTN_LEFT);   /* the first value of the speed, battle style, animations, type icons, audio and uninterrupted rows is stepped off with Right, rows 2 and 3 with A, a volume is turned down */
+    press(row <= 1 || row == R_ANIMS || row == R_TYPES || row == R_AUDIO || row == R_UNINT ? BTN_RIGHT : row <= 3 || row == R_WINDOW ? BTN_ACTION : BTN_LEFT);   /* the first value of the speed, battle style, animations, type icons, audio and uninterrupted rows is stepped off with Right, rows 2 and 3 and the window style (5 -> 1) with A, a volume is turned down */
     press(BTN_CANCEL);
     CHECK((row == 0) == (file_of("settings")->writes == 1) && (row == 0) == (file_of("options")->writes == 0) && (row != 0) == (file_of("options")->writes == 1),
           "row %d: options written %d, settings written %d", row, file_of("options")->writes, file_of("settings")->writes);
@@ -460,6 +523,7 @@ int main(void) {
     g.exp_speed = GSET_BAR_SKIP;
     g.move_anims = false;
     g.type_icons = false;
+    g.window_style = 2;
     g.audio = false;
     g.uninterrupted_bgm = true;
     g.master = 0;
@@ -469,10 +533,10 @@ int main(void) {
     const settings_args a = {on_exit_cb, NULL};
     settings_screen_open(&a);
     draw(1);
-    CHECK(VALUE_IS(R_STYLE, "settings:set") && VALUE_IS(R_HP, "settings:faster") && VALUE_IS(R_EXP, "settings:skip") && VALUE_IS(R_ANIMS, "settings:off") && VALUE_IS(R_TYPES, "settings:off") &&
+    CHECK(VALUE_IS(R_STYLE, "settings:set") && VALUE_IS(R_HP, "settings:faster") && VALUE_IS(R_EXP, "settings:skip") && VALUE_IS(R_ANIMS, "settings:off") && VALUE_IS(R_TYPES, "settings:off") && VALUE_IS(R_WINDOW, "2") &&
           VALUE_IS(R_AUDIO, "settings:off") && VALUE_IS(R_MASTER, "settings:mute") && VALUE_IS(R_MUSIC, "30") && VALUE_IS(R_SOUND, "70") && VALUE_IS(R_UNINT, "settings:on"),
-          "the options in force are shown: %s %s %s %s %s %s %s %s %s %s", value_of_row(1), value_of_row(2), value_of_row(3), value_of_row(4), value_of_row(5), value_of_row(6),
-          value_of_row(7), value_of_row(8), value_of_row(9), value_of_row(10));
+          "the options in force are shown: %s %s %s %s %s %s %s %s %s %s %s", value_of_row(1), value_of_row(2), value_of_row(3), value_of_row(4), value_of_row(5), value_of_row(6),
+          value_of_row(7), value_of_row(8), value_of_row(9), value_of_row(10), value_of_row(11));
     press(BTN_CANCEL);
     CHECK(file_of("options")->writes == 0, "nothing changed: nothing written");
   }
@@ -482,7 +546,7 @@ int main(void) {
   draw(1);
   {
     const drawn_t* hp = find(LABELS[2]);
-    const float y_tap = hp->y + 240 + 14;   /* physical y: UI_BOTTOM_UI y + 240; near the foot of the row */
+    const float y_tap = hp->y + 240 + 13;   /* physical y: UI_BOTTOM_UI y + 240; near the foot of the row (rows are 14 px) */
     CHECK(g_screen->touch(g_screen, 160, y_tap), "a tap on HP Bar Speed");
     CHECK(gset_get()->hp_bar_speed == GSET_BAR_FAST, "it stepped the row on");
     draw(1);
