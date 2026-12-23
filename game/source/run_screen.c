@@ -3,8 +3,12 @@
 #include "run_exp.h"
 #include "run_foe_items.h"
 #include "egg_hatch_screen.h"
+#include "egsummary_feed.h"
+#include "egsummary_screen.h"
+#include "game_settings.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -403,9 +407,16 @@ static void say_text_after_wave_scene(void) {
   }
 }
 
+/* the eggs of one wave (see "eggs: EggLapsePhase" below) */
+static struct {
+  int first, n; /* the batch: G.q[first .. first + n) are consecutive hatches */
+  int each_end; /* hatches before this index play one at a time: the player said No, or there was no memory for the summary */
+} EH;
+
 static void drain(void) {
   G.nq = G.qi = 0;
   G.swap_prompt = false;
+  EH.each_end = 0;
   memset(G.skip, 0, sizeof G.skip);
   while (G.nq < GC_MAX_EVENTS && gc_run_next_event(&G.run, &G.q[G.nq])) G.nq++;
   /* The combat history takes the raw events here, once per drain, before anything is converted or played: the screen's timing,
@@ -780,14 +791,93 @@ static void me_fight_double(void) {
 
 /* Converts and starts the events of one game-core event. True when something is playing (the driver
  * goes on when it ends), false to go straight on to the next event. */
+/* ---- eggs: EggLapsePhase (src/phases/egg-lapse-phase.ts) ---- */
+
+/* Two or more eggs hatching on one wave: with Egg Skip Ask the player is asked ("Oh?", "N Eggs are ready to hatch.\nSkip to Egg summary?"), with Always the
+ * summary comes at once, and a Yes (or Always) shows every one of them in the Egg Summary instead of one hatch screen each. NEVER IS NOT UPSTREAM'S: the phase
+ * has no case for Never (with two or more eggs it seems to end nothing; read, not run), so each hatch plays here, as with a single egg. */
+static void eh_each(int i) {
+  egg_hatch_open(&G.q[i], pump, NULL);
+}
+
+static void eh_summary_left(void* arg) {
+  (void)arg;
+  ui_pop();
+  pump(NULL);
+}
+
+static void eh_summary(int block_ms) {
+  esm_hatch* h = malloc((size_t)EH.n * sizeof *h);   /* the screen copies them: not kept (about 150 bytes each, a hundred at most) */
+  if (!h) {
+    EH.each_end = EH.first + EH.n;
+    eh_each(EH.first);
+    return;
+  }
+  for (int k = 0; k < EH.n; k++) esf_hatch_of(&G.q[EH.first + k], G.run.sys, &h[k]);
+  for (int k = 1; k < EH.n; k++) G.skip[EH.first + k] = true;   /* the driver goes on after the batch */
+  const egsummary_args a = {h, EH.n, block_ms, eh_summary_left, NULL, true};
+  egsummary_screen_open(&a);
+  free(h);
+}
+
+static void eh_answered(int yes, void* arg) {
+  (void)arg;
+  if (yes == 1) {
+    eh_summary(1000);
+    return;
+  }
+  EH.each_end = EH.first + EH.n;   /* No and B */
+  eh_each(EH.first);
+}
+
+static void eh_asked(void* arg) {
+  (void)arg;
+  ui_push_confirm(eh_answered, NULL);
+}
+
+/* one message, then `done` (the driver goes on later, with pump: what is said here is not played again then) */
+static void eh_say(const char* text, void (*done)(void*)) {
+  G.n_ev = G.ev_pos = G.n_txt = 0;
+  put_msg(text, false);
+  G.ev_pos = G.n_ev;
+  G.st.bev++;
+  bv_play(&G.ev[0], 1, done, NULL);
+}
+
+static void eh_oh_said(void* arg) {
+  (void)arg;
+  if (gset_egg_skip() == GSET_EGG_ALWAYS) {
+    eh_summary(2000);
+    return;
+  }
+  char num[16], text[TXT_LEN];
+  snprintf(num, sizeof num, "%d", EH.n);
+  i18n_t(text, sizeof text, "battle:eggSkipPrompt", "eggsToHatch", num, NULL);
+  eh_say(text, eh_asked);
+}
+
+static bool egg_hatch_event(int i) {
+  int n = 0;
+  while (i + n < G.nq && G.q[i + n].kind == GC_EV_EGG_HATCH && !G.skip[i + n]) n++;
+  if (i < EH.each_end || n < 2 || !G.run.sys || gset_egg_skip() == GSET_EGG_NEVER) {
+    eh_each(i);
+    return true;
+  }
+  EH.first = i;
+  EH.n = n;
+  char text[TXT_LEN];
+  i18n_t(text, sizeof text, "battle:eggHatching", NULL);
+  eh_say(text, eh_oh_said);
+  return true;
+}
+
 static bool handle_event(int i) {
   const gc_event* e = &G.q[i];
   if(e->kind<GC_EV_COUNT)G.st.events[e->kind]++;
   G.n_ev = G.ev_pos = G.n_txt = 0;
   switch (e->kind) {
     case GC_EV_EGG_HATCH:
-      egg_hatch_open(e,pump,NULL);
-      return true;
+      return egg_hatch_event(i);
     case GC_EV_MESSAGE:
       if (msg_is(e, "mysteryEncounters/weirdDream:option.1.cutscene") && i + 1 < G.nq && G.q[i + 1].kind == GC_EV_DREAM) {
         /* the text starts with the transformations and waits for a button while they go on (showEncounterText is not awaited until they end):

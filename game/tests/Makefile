@@ -140,10 +140,13 @@ RW := ../../reward-core
 CCORE := ../../custom-core
 OBS_SRCS := ../source/combat_observer.c ../source/custom_core_build.c
 RUN_CPPFLAGS := $(CPPFLAGS) -I$(CCORE)/include -I../menus -I../gen -I$(GC)/include -I$(GC)/gen/out -I$(RC)/include -I$(RC)/gen/out -I$(RW)/include -I$(RW)/gen/out -I$(APP)/include
-RUN_SRCS := me_fake.c ../source/field_panel_state.c ../source/game_settings.c ../source/achv_hooks.c ../source/achv_toast_text.c ../source/up_achv_text.c ../source/daily_clears.c ../gen/gm_trainer_art.c runtest.c snd_fake.c ../menus/item_ui.c ../gen/gm_item_ui.c ../source/bgm.c ../source/bgm_choose.c ../source/bgm_player.c ../gen/gm_bgm_data.c party_fake.c ../menus/party.c ../menus/menus_names.c ../menus/move_names.c ../menus/menus_data.c ../source/starter_data.c ../source/run_screen.c ../source/events_host.c ../source/battle_event_store.c ../source/battle_events.c ../source/run_saves.c ../source/run_history.c ../source/history_record.c ../source/run_text.c ../source/custom_run.c ../source/custom_store.c ../source/profile_tx.c ../source/system_data.c $(OBS_SRCS) $(APP)/source/save.c ../gen/gm_enum_names.c $(wildcard $(GC)/src/*.c) $(wildcard $(GC)/gen/out/*.c) $(wildcard $(RC)/src/*.c) $(wildcard $(RC)/gen/out/*.c) $(wildcard $(RW)/src/*.c) $(RW)/gen/out/reward_data.c $(wildcard $(BC)/src/*.c $(BC)/gen/out/*.c) $(wildcard $(AI)/src/*.c $(AI)/gen/out/*.c)
-build/runtest: $(RUN_SRCS)
-	@mkdir -p build
-	$(CC) $(RUN_CPPFLAGS) -I$(GC)/src $(CFLAGS) $(RUN_SRCS) -Wl,--wrap=gc_ev_battle -Wl,--wrap=gc_ev_battle_chunk -Wl,--wrap=bgm_on_mystery -Wl,--wrap=bgm_on_trainer_defeated -lm -o $@
+# egg_flow_plant.sh builds runtest from a planted copy of run_screen.c, into build/eggflow (both set before RUN_SRCS, which := expands at once)
+RUNSCREEN ?= ../source/run_screen.c
+RUNTEST_OUT ?= build/runtest
+RUN_SRCS := me_fake.c ../source/field_panel_state.c ../source/game_settings.c ../source/egsummary_feed.c ../source/achv_hooks.c ../source/achv_toast_text.c ../source/up_achv_text.c ../source/daily_clears.c ../gen/gm_trainer_art.c runtest.c snd_fake.c ../menus/item_ui.c ../gen/gm_item_ui.c ../source/bgm.c ../source/bgm_choose.c ../source/bgm_player.c ../gen/gm_bgm_data.c party_fake.c ../menus/party.c ../menus/menus_names.c ../menus/move_names.c ../menus/menus_data.c ../source/starter_data.c $(RUNSCREEN) ../source/events_host.c ../source/battle_event_store.c ../source/battle_events.c ../source/run_saves.c ../source/run_history.c ../source/history_record.c ../source/run_text.c ../source/custom_run.c ../source/custom_store.c ../source/profile_tx.c ../source/system_data.c $(OBS_SRCS) $(APP)/source/save.c ../gen/gm_enum_names.c $(wildcard $(GC)/src/*.c) $(wildcard $(GC)/gen/out/*.c) $(wildcard $(RC)/src/*.c) $(wildcard $(RC)/gen/out/*.c) $(wildcard $(RW)/src/*.c) $(RW)/gen/out/reward_data.c $(wildcard $(BC)/src/*.c $(BC)/gen/out/*.c) $(wildcard $(AI)/src/*.c $(AI)/gen/out/*.c)
+$(RUNTEST_OUT): $(RUN_SRCS)
+	@mkdir -p $(dir $@)
+	$(CC) $(RUN_CPPFLAGS) -I$(GC)/src -I../source $(CFLAGS) $(RUN_SRCS) -Wl,--wrap=gc_ev_battle -Wl,--wrap=gc_ev_battle_chunk -Wl,--wrap=bgm_on_mystery -Wl,--wrap=bgm_on_trainer_defeated -lm -o $@
 runtest: build/runtest
 .PHONY: runtest
 
@@ -1031,6 +1034,22 @@ ESF_EXE ?= build/egsummary_feed_test
 ifneq ($(ESF_EXE),build/egsummary_feed_test)
 $(ESF_EXE): egsummary_feed_test.c $(ESF_FEED) build/ptx_core.a
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined egsummary_feed_test.c $(ESF_FEED) ../source/egsummary_model.c ../source/scroll_grid.c ../gen/gm_enum_names.c build/ptx_core.a -lm -o $@
+endif
+
+# the Egg Summary screen (source/egsummary_screen.c) over the real model and data feed and a fake drawing layer; make egsummary_screen_test && build/egsummary_screen_test
+ESS_DEPS := ../source/egsummary_model.c ../source/egsummary_feed.c ../source/scroll_grid.c ../gen/gm_enum_names.c
+build/egsummary_screen_test: egsummary_screen_test.c ../source/egsummary_screen.c $(ESS_DEPS) build/ptx_core.a
+	@mkdir -p build
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined egsummary_screen_test.c ../source/egsummary_screen.c $(ESS_DEPS) build/ptx_core.a -lm -o $@
+egsummary_screen_test: build/egsummary_screen_test
+.PHONY: egsummary_screen_test
+
+# the same test built over another copy of the screen (egsummary_screen_plant.sh): make ESS_SCREEN=<egsummary_screen.c> ESS_OUT=<exe> <exe>
+ESS_SCREEN ?= ../source/egsummary_screen.c
+ESS_OUT ?= build/egsummary_screen_test
+ifneq ($(ESS_OUT),build/egsummary_screen_test)
+$(ESS_OUT): egsummary_screen_test.c $(ESS_SCREEN) $(ESS_DEPS) build/ptx_core.a
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined egsummary_screen_test.c $(ESS_SCREEN) $(ESS_DEPS) build/ptx_core.a -lm -o $@
 endif
 
 # the Egg List screen (source/egglist_screen.c) over the real model and a fake drawing layer; make egglist_screen_test && build/egglist_screen_test

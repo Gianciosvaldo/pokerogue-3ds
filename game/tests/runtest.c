@@ -40,7 +40,10 @@
  *   RUNTEST_SYS=1        the runs have system data (gc_run.sys), as the app gives them: a new save's (the nine default starters),
  *                        and every run starts with a team the starter select would offer. RUNTEST_SYS=all: every starter unlocked.
  *                        The system data lives across the runs (what one catches the next one can pick), and with RUNTEST_SAVE
- *                        each save point serializes it and loads it back: the copy must be byte for byte the same. */
+ *                        each save point serializes it and loads it back: the copy must be byte for byte the same.
+ *   RUNTEST_EGGS=N       (with RUNTEST_SYS) every run starts with N eggs due on the first three waves (1, 2, 3, 1, 2, 3, ...), and RUNTEST_EGG_SKIP=0|1|2
+ *                        (Never, Ask, Always; Ask when not given) is the Egg Skip setting: one egg plays its own hatch, two or more on a wave ask (Ask), go
+ *                        to the Egg Summary (Always) or play each (Never); every hatch is shown once, and the prompts and the summaries are counted. */
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -49,6 +52,8 @@
 #include <unistd.h>
 
 #include "gc/data.h"
+#include "egsummary_screen.h"
+#include "game_settings.h"
 #include "gc/reward.h"
 #include "../../game-core/src/internal.h"   /* gc_mon_recalc, for the strong party of RUNTEST_CUSTOM=strong */
 #include "starter_data.h"
@@ -83,10 +88,42 @@
 #include "ui_widgets.h"
 
 /* The render-specific hatch test checks animation; this driver resumes after it. */
+static int n_egg_each, n_egg_summary, n_egg_summary_hatches, n_egg_pops;
+static int egg_given;     /* RUNTEST_EGGS (give_eggs, below) */
+static bool eggs_enabled;
+static void give_eggs(void);
+/* the wave of a run an egg thing happened on: the flow asks once, shows the summary once, and plays the rest one at a time only after a No */
+static void bad(const char* fmt, ...);
+typedef struct { int run, wave; } egg_key;
+static egg_key egg_asked = {-1, -1}, egg_no = {-1, -1}, egg_each = {-1, -1}, egg_summed = {-1, -1};
+static bool egg_same(const egg_key* k) { return k->run == rs_stats_get()->runs && k->wave == rs_run()->wave; }
+static void egg_mark(egg_key* k) { k->run = rs_stats_get()->runs; k->wave = rs_run()->wave; }
 void egg_hatch_open(const gc_event *e,void (*done)(void *),void *arg) {
   if(e->a<=0||e->a>GC_MAX_SPECIES_ID)abort();
+  if (gset_egg_skip() != GSET_EGG_NEVER && egg_same(&egg_each) && !egg_same(&egg_no)) bad("two hatches of one wave played one at a time with no No to the summary");
+  if (egg_same(&egg_summed)) bad("a hatch played after its wave's summary");
+  egg_mark(&egg_each);
+  n_egg_each++;
   if(done)done(arg);
 }
+/* RUNTEST_EGGS: the Egg Summary (egsummary_screen_test checks what it draws): the flow gives it every hatch of the wave, over the battle screen, and goes on when it leaves */
+static int egg_summary_block_ms, n_egg_oh, n_egg_prompts, n_egg_yes;
+void egsummary_screen_open(const egsummary_args* a) {
+  if (!a->overlay) { fprintf(stderr, "the Egg Summary was not put over the battle screen\n"); abort(); }
+  if (a->n < 2 || !a->hatches || !a->on_exit) { fprintf(stderr, "the Egg Summary was opened with %d hatches\n", a->n); abort(); }
+  for (int i = 0; i < a->n; i++)
+    if (a->hatches[i].species <= 0 || a->hatches[i].species > GC_MAX_SPECIES_ID || a->hatches[i].tier < 0 || a->hatches[i].tier > 3) { fprintf(stderr, "hatch %d of the Egg Summary has species %d tier %d\n", i, a->hatches[i].species, a->hatches[i].tier); abort(); }
+  if (egg_same(&egg_summed) || egg_same(&egg_each)) bad("a summary on a wave that had a summary or a hatch one at a time already");
+  int distinct = 0;
+  for (int i = 1; i < a->n; i++) distinct |= a->hatches[i].species != a->hatches[0].species;
+  if (!distinct) bad("every hatch of a summary is species %d (a wave's eggs differ)", a->hatches[0].species);
+  egg_mark(&egg_summed);
+  egg_summary_block_ms = a->block_ms;
+  n_egg_summary++;
+  n_egg_summary_hatches += a->n;
+  a->on_exit(a->arg);
+}
+void ui_pop(void) { n_egg_pops++; }
 
 /* ------------------------------------------------------------------ the fake world */
 
@@ -751,6 +788,7 @@ void bv_play(const bv_event* ev, int n, void (*on_done)(void*), void* arg) {
       case BEV_MESSAGE:
         if (!e->text) BAD("a message with no text");
         else {
+          if (!strcmp(e->text, "battle:eggHatching")) { n_egg_oh++; }
           if (strstr(e->text, "Tonio's meal has done wonders for")) n_tonio_survived++;       /* the wave after the meals ended: the Pokemon still standing */
           if (strstr(e->text, "could not keep Tonio's meal down")) n_tonio_fainted++;         /* ... and one that fainted in it */
           /* game-core's copy of the farewell must not reach the screen: the party screen said it (party_fake.c counts those) */
@@ -2183,6 +2221,15 @@ static bool lock_fixture(const gc_screen* sc, const shop_ui_events* ev) {
 }
 
 static bool step(void) {
+  if (eggs_enabled) {
+    /* the eggs of every run after the first (the first has its own, given before rs_start) */
+    static int last_runs;
+    const int runs_now = rs_stats_get()->runs;
+    if (runs_now != last_runs) {
+      if (last_runs) give_eggs();
+      last_runs = runs_now;
+    }
+  }
   {
     static int last_refused;
     const int r = rs_stats_get()->refused;
@@ -2408,6 +2455,13 @@ static bool step(void) {
         if (cs->double_battle && cs->bt.engine == NULL && cs->eng.pick_phase >= 0 && cs->eng.pool[cs->eng.pick_phase].sw_field_index == 1) n_switch_second++;
       }
     }
+    if (!strcmp(W.last_text, "battle:eggSkipPrompt")) {
+      n_egg_prompts++;
+      n_egg_yes += yes;
+      if (egg_same(&egg_asked)) BAD("the Skip to Egg summary question was asked twice on one wave");
+      egg_mark(&egg_asked);
+      if (!yes) egg_mark(&egg_no);
+    }
     const gc_run* scan_run = rs_run();
     /* the Safari Zone's own question (ScanIvsPhase after summonSafariPokemon): the actions screen is up behind it, a Pokemon at most once, never without a scanner */
     const bool safari_q = scan_run->screen.kind == GC_SCREEN_MYSTERY && scan_run->screen.me_stage == GC_ME_STAGE_SAFARI;
@@ -2540,6 +2594,26 @@ static bool step(void) {
 /* ------------------------------------------------------------------ system data (RUNTEST_SYS) */
 
 static gc_system g_sys, g_sys_back; /* 724 KB each */
+
+/* RUNTEST_EGGS=N: N eggs of the four tiers, due on the first three waves (hatch_waves 1, 2, 3, 1, ...), for every run (one that ends early leaves some) */
+static void give_eggs(void) {
+  const char* n = getenv("RUNTEST_EGGS");
+  if (!eggs_enabled || !n) return;
+  /* species with no prevolution: a hatch of an evolved species also raises the IVs of its unseen prevolutions in the dex (as upstream's updateSpeciesDexIvs does),
+   * and the save drops a dex entry that is neither seen, caught nor ribboned: a latent game-core difference that the system data check below would report (Pichu,
+   * from a Pikachu). Not this driver's to fix. */
+  static const int SP[] = {4, 1, 7, 133, 129, 147, 252, 150, 152, 155, 158, 175};
+  const int count = atoi(n);
+  for (int i = 0; i < count && g_sys.n_eggs < GC_MAX_EGGS; i++) {
+    gc_egg* e = &g_sys.eggs[g_sys.n_eggs++];
+    memset(e, 0, sizeof *e);
+    e->id = 1000u + (uint32_t)egg_given++;
+    e->hatch_waves = 1 + i % 3;
+    e->tier = (uint8_t)(i % 4);
+    e->species = (uint16_t)SP[i % (int)(sizeof SP / sizeof *SP)];
+    e->is_shiny = i % 5 == 4;
+  }
+}
 static int n_sys_saves, caught_at_start;
 static void unlock_all_starters(gc_system* sys) {
   gc_system_init_defaults(sys);
@@ -2792,6 +2866,12 @@ int main(int argc, char** argv) {
       gc_system_init_defaults(&g_sys);
     cfg.sys = &g_sys;
     cfg.save_sys = save_sys_check;
+    eggs_enabled = getenv("RUNTEST_EGGS") != NULL;
+    if (getenv("RUNTEST_EGG_SKIP")) {
+      gset_values v = *gset_get();
+      v.egg_skip = atoi(getenv("RUNTEST_EGG_SKIP"));
+      gset_set(&v);
+    }
     for (int i = 0; i <= GC_MAX_SPECIES_ID; i++) caught_at_start += g_sys.dex[i].caught_attr != 0;
   }
   /* RUNTEST_DARBY (with RUNTEST_CUSTOM): the playtest hook forces D'Arby from wave 5 (rundriver "mystery=darby,5") so his table is played */
@@ -2841,6 +2921,7 @@ int main(int argc, char** argv) {
   SND.on_start = snd_start;
   themes = getenv("RUNTEST_THEMES") != NULL;
   SND.has = pack_has;
+  give_eggs();
   rs_start(&cfg);
 
   const rs_stats* st = rs_stats_get();
@@ -2976,6 +3057,7 @@ int main(int argc, char** argv) {
         {
           /* a new run from the title, as a player who walks away would start one: rs_start zeroes the session's statistics, which go on counting */
           const rs_stats before = *st;
+          give_eggs();
           rs_start(&cfg);
           rs_stats* live = (rs_stats*)st;
           _Static_assert(sizeof(rs_stats) % sizeof(int) == 0, "rs_stats is made of 4-byte counts");
@@ -3216,6 +3298,18 @@ int main(int argc, char** argv) {
     save_sys_check(); /* and once more at the end */
     printf("system data (%s): %d species caught at the start, %d at the end (%d seen); %d serialized and loaded back\n", sys_mode,
            caught_at_start, caught, seen, n_sys_saves);
+    if (eggs_enabled) {
+      const int skip = gset_egg_skip();
+      printf("eggs (Egg Skip %s): %d given, %d hatched: %d one at a time, %d in %d summaries; %d Oh? lines, %d prompts (%d yes), %d pops\n", skip == GSET_EGG_NEVER ? "Never" : skip == GSET_EGG_ASK ? "Ask" : "Always",
+             egg_given, (int)g_sys.stats.total_hatches, n_egg_each, n_egg_summary_hatches, n_egg_summary, n_egg_oh, n_egg_prompts, n_egg_yes, n_egg_pops);
+      if (n_egg_each + n_egg_summary_hatches != (int)g_sys.stats.total_hatches) BAD("%d hatches were shown (%d + %d), %d happened", n_egg_each + n_egg_summary_hatches, n_egg_each, n_egg_summary_hatches, (int)g_sys.stats.total_hatches);
+      if (n_egg_pops != n_egg_summary) BAD("%d summaries, %d pops", n_egg_summary, n_egg_pops);
+      if (n_egg_summary_hatches < 2 * n_egg_summary) BAD("a summary of fewer than two hatches");
+      if (skip == GSET_EGG_NEVER && (n_egg_summary || n_egg_prompts || n_egg_oh)) BAD("Never: %d summaries, %d prompts, %d Oh?", n_egg_summary, n_egg_prompts, n_egg_oh);
+      if (skip == GSET_EGG_ALWAYS && (n_egg_prompts || n_egg_oh != n_egg_summary || (n_egg_summary && egg_summary_block_ms != 2000))) BAD("Always: %d prompts, %d Oh? for %d summaries, blocked %d ms", n_egg_prompts, n_egg_oh, n_egg_summary, egg_summary_block_ms);
+      if (skip == GSET_EGG_ASK && (n_egg_oh != n_egg_prompts || n_egg_summary != n_egg_yes || (n_egg_summary && egg_summary_block_ms != 1000))) BAD("Ask: %d Oh?, %d prompts, %d yes, %d summaries, blocked %d ms", n_egg_oh, n_egg_prompts, n_egg_yes, n_egg_summary, egg_summary_block_ms);
+      if (egg_given >= 2 && skip != GSET_EGG_NEVER && !n_egg_oh) BAD("no wave hatched two eggs: the flow was not exercised");
+    }
   }
   printf("events handled: message %d, battle %d, wave %d, summon %d, recall %d, hp %d, exp %d, level up %d, learned %d, evolved %d, mystery %d\n",
          st->events[GC_EV_MESSAGE], st->events[GC_EV_BATTLE], st->events[GC_EV_WAVE], st->events[GC_EV_SUMMON], st->events[GC_EV_RECALL],

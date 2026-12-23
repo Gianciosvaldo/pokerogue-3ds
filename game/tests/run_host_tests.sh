@@ -15,7 +15,7 @@ EXTRA_TESTS="summary_starter_test tween_test tod_widget_test candy_bar_test star
 EXTRA_TESTS="$EXTRA_TESTS fusion_design_test fusion_ui_test fusion_scene_test"   # the fusion screens (a line of their own: no conflicts with other work on the line above)
 JOBS=${JOBS:-$(nproc 2>/dev/null || echo 2)}
 EXTRA_TESTS="$EXTRA_TESTS quit_chord_test"   # the START + SELECT exit (a line of its own, away from the others)
-EXTRA_TESTS="$EXTRA_TESTS egsummary_model_test egsummary_feed_test"   # Egg Summary
+EXTRA_TESTS="$EXTRA_TESTS egsummary_model_test egsummary_feed_test egsummary_screen_test"   # Egg Summary
 TESTS="event_store_test charge_visibility_test battle_feedback_test persistent_item_bar_test item_description_test tera_button_test bottom_view_test tera_icon_test tera_sprite_test tera_visual_test battle_stat_panels_test boss_panel_test dream_anim_test boss_shield_events_test final_boss_double_layout_test lone_player_layout_test lone_player_events_test enemy_switch_in_test final_boss_form_anim_test perfect_being_view_test perfect_being_events_test over_heaven_view_test nemesis_intro_view_test over_heaven_events_test doubles_layout_test anim_hide_test target_select_test final_boss_double_events_test final_boss_dialogue_events_test final_boss_dialogue_playback_test the_world_sound_test field_overlay_test egg_hatch_ui_test trainer_render_test party_item_test stat_banner_test fused_name_test form_anim_test transform_visual_test map_ui_test splicer_ui_test shop_ui_test summary_ui_test saves_test fusion_palette_test rrt_first_frame_test
        starter_data_test starter_ui_test challenge_model_test challenge_screen_test img_cache_test observer_test postmortem_test result_gains_test win_gains_test char_sprite_test msgbox_test confirm_stats_test foe_items_test store_test custom_run_test profile_tx_test gacha_host_test gacha_screen_test flowtest run_settings_test radar_test achv_screen_test achv_hooks_test me_screen_test capsule_test run_menu_test name_entry_test slot_screen_test run_history_test history_screen_test bgmtest events_host_test events_view_test title_events_test"
 make -j"$JOBS" $TESTS $EXTRA_TESTS runtest || { echo "game/tests: build failed" >&2; exit 1; }
@@ -81,6 +81,12 @@ echo "== runtest (external event storage, system data, save/resume) 300"
 RUNTEST_EVENT_STORE=1 RUNTEST_SYS=1 RUNTEST_SAVE=resume build/runtest 300 0 || failed="$failed runtest-event-store-save"
 echo "== runtest (external event storage, custom save/resume) 100"
 RUNTEST_EVENT_STORE=1 RUNTEST_CUSTOM=strong RUNTEST_SAVE=resume build/runtest 100 0 || failed="$failed runtest-event-store-custom"
+# Eggs that hatch on the first three waves of every run, under each Egg Skip setting: one egg plays its hatch; two or more on a wave ask, go to the Egg Summary,
+# or play each. 7 eggs make waves of three and two; 4 make waves of two and one. (egg_flow_plant.sh runs these over planted copies of run_screen.c.)
+echo "== runtest (eggs: the Egg Skip settings and the Egg Summary) 4 x 300"
+for eggs in "7 0" "7 1" "7 2" "4 1"; do
+  RUNTEST_SYS=1 RUNTEST_EGGS=${eggs% *} RUNTEST_EGG_SKIP=${eggs#* } build/runtest 300 0 || failed="$failed runtest-eggs-${eggs% *}-${eggs#* }"
+done
 # Keep the original first 100 cases and extend their deterministic sequence:
 # the smaller corpus can make every full-party choice Release, missing Cancel.
 # 400, not 300 (2026-12-16, lorenzo's OK): with upstream 1.12.3.0's moveset generator none of the first 300 runs catches with a full party, so the
