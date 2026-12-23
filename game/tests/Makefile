@@ -674,6 +674,13 @@ build/run_menu_test: $(RUN_MENU_SRCS)
 run_menu_test: build/run_menu_test
 .PHONY: run_menu_test
 
+# the START + SELECT exit (include/quit_chord.h); make quit_chord_test && build/quit_chord_test
+build/quit_chord_test: quit_chord_test.c ../include/quit_chord.h
+	@mkdir -p build
+	$(CC) -I../include $(CFLAGS) -fsanitize=address,undefined quit_chord_test.c -o $@
+quit_chord_test: build/quit_chord_test
+.PHONY: quit_chord_test
+
 # Real item-party adapter + real menus: TM labels, filtering and both ways to back out.
 # (party_move_edit_plant.sh and party_swap_plant.sh build the test with a changed copy of party_screen.c / menus/party.c through PARTY_SCREEN_C, PARTY_C and PARTY_ITEM_OUT)
 PARTY_SCREEN_C ?= ../source/party_screen.c
