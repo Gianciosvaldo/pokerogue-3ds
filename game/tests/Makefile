@@ -999,6 +999,40 @@ $(EGM_OUT): egglist_model_test.c $(EGM_MODEL) $(EGM_GRID) build/ptx_core.a
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined egglist_model_test.c $(EGM_MODEL) $(EGM_GRID) build/ptx_core.a -lm -o $@
 endif
 
+# the Egg Summary's model (source/egsummary_model.c, source/scroll_grid.c) against upstream's own EggSummaryUiHandler (fixtures/egg-summary.native.txt.gz,
+# made by egg-summary.producer.test.ts); make egsummary_model_test && build/egsummary_model_test fixtures/egg-summary.native.txt.gz
+ESM_OWN := egsummary_model_test.c ../source/egsummary_model.c ../source/scroll_grid.c
+build/egsummary_model_test: $(ESM_OWN) build/ptx_core.a
+	@mkdir -p build
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined $(ESM_OWN) build/ptx_core.a -lm -o $@
+egsummary_model_test: build/egsummary_model_test
+.PHONY: egsummary_model_test
+# the same test built over another copy of the model files (egsummary_model_plant.sh): make ESM_MODEL=<egsummary_model.c> ESM_GRID=<scroll_grid.c> ESM_EXE=<exe> <exe>
+ESM_MODEL ?= ../source/egsummary_model.c
+ESM_GRID ?= ../source/scroll_grid.c
+ESM_EXE ?= build/egsummary_model_test
+ifneq ($(ESM_EXE),build/egsummary_model_test)
+$(ESM_EXE): egsummary_model_test.c $(ESM_MODEL) $(ESM_GRID) build/ptx_core.a
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined egsummary_model_test.c $(ESM_MODEL) $(ESM_GRID) build/ptx_core.a -lm -o $@
+endif
+
+# the data behind the Egg Summary (source/egsummary_feed.c: egg tier, abilities, egg moves, form text) against upstream's, over the model's fixture;
+# make egsummary_feed_test && build/egsummary_feed_test fixtures/egg-summary.native.txt.gz
+ESF_OWN := egsummary_feed_test.c ../source/egsummary_feed.c ../source/egsummary_model.c ../source/scroll_grid.c ../gen/gm_enum_names.c
+build/egsummary_feed_test: $(ESF_OWN) build/ptx_core.a
+	@mkdir -p build
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined $(ESF_OWN) build/ptx_core.a -lm -o $@
+egsummary_feed_test: build/egsummary_feed_test
+.PHONY: egsummary_feed_test
+
+# the same test built over another copy of the feed (egsummary_feed_plant.sh): make ESF_FEED=<egsummary_feed.c> ESF_EXE=<exe> <exe>
+ESF_FEED ?= ../source/egsummary_feed.c
+ESF_EXE ?= build/egsummary_feed_test
+ifneq ($(ESF_EXE),build/egsummary_feed_test)
+$(ESF_EXE): egsummary_feed_test.c $(ESF_FEED) build/ptx_core.a
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined egsummary_feed_test.c $(ESF_FEED) ../source/egsummary_model.c ../source/scroll_grid.c ../gen/gm_enum_names.c build/ptx_core.a -lm -o $@
+endif
+
 # the Egg List screen (source/egglist_screen.c) over the real model and a fake drawing layer; make egglist_screen_test && build/egglist_screen_test
 ELS_OWN := egglist_screen_test.c ../source/egglist_screen.c ../source/egglist_model.c ../source/scroll_grid.c
 build/egglist_screen_test: $(ELS_OWN) build/ptx_core.a
