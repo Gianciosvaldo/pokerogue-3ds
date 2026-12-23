@@ -47,7 +47,7 @@ def main():
         home = os.path.join(t, "home")
         os.environ["HOME"] = os.environ["USERPROFILE"] = home
         os.makedirs(os.path.join(home, "Downloads"))
-        b.say = lambda *_a, **_k: None
+        b.say = lambda *a, **k: print("say:", *a)
         asked = []
         b.ask = lambda q, default_yes=True: asked.append(q) or ANSWER[0]
         ANSWER = [True]
