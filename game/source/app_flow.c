@@ -48,6 +48,7 @@ static struct {
   const co_report* kept;    /* the report whose custom store write failed: tried once more when the result screen is left */
   bool custom;              /* the run on screen (or about to start) has the rematch overlay (csession_<n>, custom_run.h): Classic and Bizarre runs */
   bool bizarre;             /* ... and it is a Classic (Bizarre) one: the JoJo trainers and the Pillar Men are on. Only read for a run about to start */
+  bool fusion;               /* ... and a Classic (Fusion) one: free fusions and a PC. Only read for a run about to start */
   bool kind[RSV_SLOTS];     /* what each slot of the list holds: true = a custom run (csession_<n>), false = an ordinary one */
   rset_values settings;     /* the run settings screen's last values */
   gc_challenge_set challenges;  /* Challenge Mode: the challenge screen's last values (the screen opens on them again) */
@@ -82,6 +83,7 @@ static rs_config run_config(int slot, bool fresh) {
   }
   c.custom = A.custom;
   c.bizarre = A.custom && A.bizarre;
+  c.fusion = A.fusion && A.settings.mode == GAME_MODES_CLASSIC;
   c.ask_switch = gset_ask_switch(); /* Settings' Battle Style: SWITCH (upstream's default) asks "Will you switch?" at a wild battle's start, SET does not */
   c.mode = A.settings.mode;
   if (c.mode == GAME_MODES_CHALLENGE) c.challenges = A.challenges;
@@ -221,7 +223,7 @@ static void new_run_in(int slot) {
   char custom_note[CR_WHY_LEN + 64];
   custom_note[0] = 0;
   /* the first New Game of a session with a developer's team (rundriver.txt) is an ordinary run, as before the rematches were Classic's */
-  if (A.custom && !A.first_used && A.first.n_starters > 0) A.custom = A.bizarre = false;
+  if (A.custom && !A.first_used && A.first.n_starters > 0) A.custom = A.bizarre = A.fusion = false;
   if (A.custom) {
     char why[CR_WHY_LEN];
     if (!cr_usable(why)) {
@@ -420,7 +422,8 @@ static void on_settings_start(const rset_values* v, void* arg) {
     A.settings.mode=sys&&sys->unlocks.endless_mode?GAME_MODES_ENDLESS:GAME_MODES_CLASSIC;
   A.challenges_chosen = false;
   A.bizarre = A.settings.mode == RSET_MODE_BIZARRE;
-  if (A.bizarre) A.settings.mode = GAME_MODES_CLASSIC;   /* the run underneath is a Classic one */
+  A.fusion = A.settings.mode == RSET_MODE_FUSION;
+  if (A.bizarre || A.fusion) A.settings.mode = GAME_MODES_CLASSIC;   /* the run underneath is a Classic one */
   A.custom = A.settings.mode == GAME_MODES_CLASSIC;
   show_slots(SLOTS_NEW, 0);
   char why[CR_WHY_LEN];
@@ -459,7 +462,7 @@ static void on_title(title_choice c, void* arg) {
       break;
     }
     case TITLE_LOAD_GAME:
-      A.custom = A.bizarre = false;
+      A.custom = A.bizarre = A.fusion = false;
       show_slots(SLOTS_LOAD, 0);
       break;
     case TITLE_HISTORY:
@@ -643,7 +646,7 @@ static void show_capsule_preview(int n) {
 void app_debug_capsule(int n) { g_capsule_preview = n >= 1 && n <= CAP_MAX ? n : 0; }
 
 static void show_title(void) {
-  A.custom = A.bizarre = false;
+  A.custom = A.bizarre = A.fusion = false;
   look();
   int last = rsv_last_slot();
   /* Continue needs a file in the slot it would load; a slot that is gone (cleared, deleted by hand) is forgotten. An

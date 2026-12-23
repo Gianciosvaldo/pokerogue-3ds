@@ -627,6 +627,51 @@ static void design_cases(void) {
   ps_close();
   run.party[0].b.fusion_species = 0;
 }
+/* Classic (Fusion)'s options on Check Team: Fuse for a single Pokemon with somebody to fuse with, Unfuse and Reverse for a fusion, none without the host.
+ * The host gets the party[] index; the screen waits, and ps_resume gives it back */
+static int op_member = -1, op_kind = -1;
+static void on_op(int party, ps_op op, void* arg) { assert(arg == &op_member); op_member = party, op_kind = op; }
+static void options(int slot) {
+  ps_open_check(&run, slot, form_pick, NULL, check_done, NULL);
+  input(BTN_ACTION);
+  pf_clear_text(); ui_top()->draw(ui_top(), RR_BOTTOM);
+}
+static void fusion_mode_cases(void) {
+  assert(run.n_party >= 2 && !run.party[0].b.fusion_species && !run.party[1].b.fusion_species);
+  run.party[1].b.fusion_species = SPECIES_ID_BULBASAUR;
+  options(0);
+  assert(!pf_text_count("partyUiHandler:fuse") && !pf_text_count("partyUiHandler:unfuse") && !pf_text_count("partyUiHandler:reverse"));
+  ps_close();
+  for (int k = 0; k < 3; k++) {
+    const int slot = k > 0;
+    ps_set_fusion_ops(on_op, &op_member);
+    options(slot);
+    assert(pf_text_count("partyUiHandler:fuse") == !slot && pf_text_count("partyUiHandler:unfuse") == slot && pf_text_count("partyUiHandler:reverse") == slot);
+    assert(!pf_text_count("Unsplice"));
+    op_member = op_kind = -1;
+    for (int i = 0; i < 3 + (k == 2); i++) input(BTN_DOWN);                   /* Summary, Swap, Rename, then these */
+    input(BTN_ACTION);
+    assert(op_member == slot && op_kind == (k == 0 ? PS_OP_FUSE : k == 1 ? PS_OP_UNFUSE : PS_OP_REVERSE));
+    op_member = -1;
+    assert(!ui_top()->input(ui_top(), BTN_ACTION) && op_member < 0);          /* it waits for the answer */
+    ps_resume();
+    input(BTN_ACTION);
+    pf_clear_text(); ui_top()->draw(ui_top(), RR_BOTTOM);
+    assert(pf_text_count("partyUiHandler:rename") == 1);
+    ps_close();
+  }
+  options(0);                                                                 /* the callback went with the screen */
+  assert(!pf_text_count("partyUiHandler:fuse"));
+  ps_close();
+  run.party[1].b.fusion_species = 0;
+  const int n = run.n_party;                                                  /* alone: nobody to fuse with */
+  run.n_party = 1;
+  ps_set_fusion_ops(on_op, &op_member);
+  options(0);
+  assert(!pf_text_count("partyUiHandler:fuse"));
+  ps_close();
+  run.n_party = n;
+}
 /* Rename (processRenameOption): the option is in the common options after Summary, the form starts with the name the Pokemon shows, the nickname
  * goes to the right member (the reward screens list the party order, the battle's switch screen battle-core's), an empty text clears it, cancelling
  * and a text the run does not keep leave it as it was, and the party works again afterwards. */
@@ -949,6 +994,7 @@ int main(void) {
   remember_reward_cases();
   fusion_cases();
   design_cases();
+  fusion_mode_cases();
   rename_cases();
   hardcore_cases();
   puts("party_item_test: TM labels, Teach/filter, B/touch cancellation, move-item reset, remembered moves, the DNA Splicers screen and Rename passed");

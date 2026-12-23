@@ -11,7 +11,8 @@
 void rsum_draw(const rsv_info* in, float x, float y) {
   if (in->status != RSV_OK) return;
   char a[96], b[96], buf[200], lvl[48];
-  rt_mode_name(in->mode, a, sizeof a);
+  if (in->fusion) snprintf(a, sizeof a, "Classic (Fusion)"); /* the port's own mode: no upstream string */
+  else rt_mode_name(in->mode, a, sizeof a);
   i18n_t(lvl, sizeof lvl, "saveSlotSelectUiHandler:wave", NULL);
   snprintf(buf, sizeof buf, "%s - %s %d%s", a, lvl, in->wave, in->from_backup ? " (backup)" : "");
   text_draw(TS_WINDOW, x, y, buf, NULL);

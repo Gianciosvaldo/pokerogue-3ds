@@ -475,6 +475,24 @@ $(FPV_OUT): fusion_preview_test.c $(FPV_SRC) ../include/fusion_preview.h
 fusion_preview_test: $(FPV_OUT)
 .PHONY: fusion_preview_test
 
+# the scene of a fusion (source/fusion_scene.c) over a fake drawing layer; make fusion_scene_test && build/fusion_scene_test
+FSC_SRC ?= ../source/fusion_scene.c
+FSC_OUT ?= build/fusion_scene_test
+$(FSC_OUT): fusion_scene_test.c $(FSC_SRC) ../include/fusion_scene.h
+	@mkdir -p $(dir $@)
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined fusion_scene_test.c $(FSC_SRC) -lm -o $@
+fusion_scene_test: $(FSC_OUT)
+.PHONY: fusion_scene_test
+
+# Classic (Fusion)'s questions and PC (source/fusion_ops.c, source/pc_screen.c) over the real game-core; make fusion_ui_test && build/fusion_ui_test
+FUI_SRC ?= ../source/fusion_ops.c ../source/pc_screen.c ../source/fusion_preview.c
+FUI_OUT ?= build/fusion_ui_test
+$(FUI_OUT): fusion_ui_test.c $(FUI_SRC) $(CORE_SRCS) ../include/fusion_ops.h ../include/pc_screen.h ../include/fusion_preview.h
+	@mkdir -p $(dir $@)
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined fusion_ui_test.c $(FUI_SRC) $(CORE_SRCS) -lm -o $@
+fusion_ui_test: $(FUI_OUT)
+.PHONY: fusion_ui_test
+
 # which Infinite Fusion picture a pair is drawn with (source/fusion_design.c) and its picker (source/fusion_design_screen.c) over the real pack reader and a
 # pack of made-up pictures, a fake card and drawing layer; make fusion_design_test && build/fusion_design_test fixtures/ifpak.txt
 FDES_SRC ?= ../source/fusion_design.c

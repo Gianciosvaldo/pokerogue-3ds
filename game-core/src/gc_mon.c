@@ -34,7 +34,7 @@ bool gc_mon_fainted(const gc_mon *m) { return m->b.hp <= 0; }
 /* isAllowedInBattle(): not fainted, and allowed by the challenges (battle-core's pr_allowed_in_battle, on the run's battle) */
 bool gc_mon_allowed(const gc_run *run, const gc_mon *m) { return pr_allowed_in_battle(&run->bt, &m->b); }
 
-static void init_common(gc_mon *m)
+void gc_mon_init_common(gc_mon *m)
 {
     pr_pokemon *p = &m->b;
     p->variant = m->variant;
@@ -198,7 +198,7 @@ void gc_mon_new_player_id(gc_run *run, gc_mon *m, const gc_starter *s, int level
     m->met_biome = -1;
     m->met_species = s->species;
     m->pokeball = POKEBALL_TYPE_POKEBALL;
-    init_common(m);
+    gc_mon_init_common(m);
     uint16_t mv[4] = {0};
     int n = 0;
     for (int i = 0; i < 4; i++) if (s->moves[i]) mv[n++] = s->moves[i];
@@ -251,7 +251,7 @@ void gc_mon_new_enemy(gc_run *run, gc_mon *m, int species, int level, const pr_e
     m->met_level = level;
     m->met_biome = (int8_t)run->biome;
     m->met_species = (uint16_t)species;
-    init_common(m);
+    gc_mon_init_common(m);
     m->exp = gc_level_total_exp(level, sp ? sp->growth_rate : 0);
 }
 
@@ -341,7 +341,7 @@ bool gc_mon_roll_player(gc_run *run, pr_rng *rng, gc_mon *m, int species, int le
     p->tera_type = n_types == 1 ? types[0] : types[pr_rng_integer_in_range(rng, 0, n_types - 1)];
 
     p->is_player = true;   /* the constructor's stats are a PlayerPokemon's */
-    init_common(m);
+    gc_mon_init_common(m);
     m->exp = gc_level_total_exp(level, sp->growth_rate);
     pr_update_passive(&run->bt, p);
     pr_calculate_stats(&run->bt, p);

@@ -13,6 +13,7 @@
 #define ROW_H 16.0f
 /* the Mode row's name for the port's own mode (run_settings.h's RSET_MODE_BIZARRE) */
 #define BIZARRE_NAME "Classic (Bizarre)"
+#define FUSION_NAME "Classic (Fusion)"
 
 /* ------------------------------------------------------------------ the screen */
 
@@ -22,11 +23,12 @@ static struct {
   int cursor; /* 0 Mode, 1 Game Speed, 2 Start */
 } R;
 
-/* The Mode row's values: Classic, then Classic (Bizarre) beside it, then upstream's Daily Run (its title menu has it from the start, no unlock),
+/* The Mode row's values: Classic, then Classic (Bizarre) and Classic (Fusion) beside it, then upstream's Daily Run (its title menu has it from the start, no unlock),
  * then its Challenge and Endless modes, each once unlocked (upstream's title phase lists Challenge with Endless: both come with Unlockables.ENDLESS_MODE) */
-static int available_modes(int out[6]) {
+static int available_modes(int out[7]) {
   int n=0;out[n++]=GAME_MODES_CLASSIC;
   if(R.a.bizarre_unlocked)out[n++]=RSET_MODE_BIZARRE;
+  out[n++]=RSET_MODE_FUSION;
   out[n++]=GAME_MODES_DAILY;
   if(R.a.endless_unlocked)out[n++]=GAME_MODES_CHALLENGE;
   if(R.a.endless_unlocked)out[n++]=GAME_MODES_ENDLESS;
@@ -36,7 +38,7 @@ static int available_modes(int out[6]) {
 
 static void change(int row, int dir) {
   if (row == 0) {
-    int modes[6],n=available_modes(modes),current=0;
+    int modes[7],n=available_modes(modes),current=0;
     for(int i=0;i<n;i++)if(modes[i]==R.v.mode)current=i;
     current=(current+dir+n)%n;R.v.mode=modes[current];
   } else if (row == 1) {
@@ -103,6 +105,8 @@ static void rs_draw(ui_screen* s, rr_screen which) {
   static const char* const MODE_KEYS[] = {"gameMode:classic","gameMode:endless","gameMode:endlessSpliced","gameMode:dailyRun","gameMode:challenge"};
   if (R.v.mode == RSET_MODE_BIZARRE)
     snprintf(value[0], sizeof value[0], "%s", BIZARRE_NAME); /* the port's own mode: no upstream string */
+  else if (R.v.mode == RSET_MODE_FUSION)
+    snprintf(value[0], sizeof value[0], "%s", FUSION_NAME);
   else
     i18n_t(value[0], sizeof value[0], MODE_KEYS[R.v.mode], NULL);
   i18n_t(value[1], sizeof value[1], rset_speed_key(R.v.speed), NULL);
@@ -119,7 +123,8 @@ static void rs_draw(ui_screen* s, rr_screen which) {
   /* what the highlighted row does, in the message strip */
   ui_window(0, -48, 320, 48, WIN_NORMAL);
   const char* const HELP[ROWS] = {
-    !R.a.bizarre_unlocked ? "Classic Pokemon with Nemesis rematches. More modes unlock after a Classic win."
+    R.v.mode == RSET_MODE_FUSION ? "Classic, with free fusions between waves, many fused foes and a PC"
+    : !R.a.bizarre_unlocked ? "Classic Pokemon with Nemesis rematches. More modes unlock after a Classic win."
     : R.v.mode == RSET_MODE_BIZARRE ? "Classic rules, with rivals from JoJo's Bizarre Adventures"
     : R.v.mode == GAME_MODES_CLASSIC ? "Classic rules with Nemesis rematches. Left and Right pick the mode."
     : R.v.mode == GAME_MODES_CHALLENGE ? "Classic with challenge modifiers, upstream's rules. No rematches."
@@ -145,7 +150,7 @@ void rset_open(const rset_args* a) {
   memset(&R, 0, sizeof R);
   R.a = *a;
   R.v = a->values;
-  if(R.v.mode< GAME_MODES_CLASSIC || R.v.mode>RSET_MODE_BIZARRE)R.v.mode=GAME_MODES_CLASSIC;
+  if(R.v.mode< GAME_MODES_CLASSIC || R.v.mode>RSET_MODE_LAST)R.v.mode=GAME_MODES_CLASSIC;
   if(R.v.mode==RSET_MODE_BIZARRE&&!a->bizarre_unlocked)R.v.mode=GAME_MODES_CLASSIC;
   if((R.v.mode==GAME_MODES_ENDLESS||R.v.mode==GAME_MODES_CHALLENGE)&&!a->endless_unlocked)R.v.mode=GAME_MODES_CLASSIC;
   if(R.v.mode==GAME_MODES_SPLICED_ENDLESS&&!a->spliced_endless_unlocked)R.v.mode=a->endless_unlocked?GAME_MODES_ENDLESS:GAME_MODES_CLASSIC;

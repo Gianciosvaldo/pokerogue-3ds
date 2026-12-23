@@ -248,6 +248,8 @@ static void draw_slot(float x, float y, const rsv_info* in, bool selected) {
   char lvl[48];
   if (in->bizarre)
     snprintf(a, sizeof a, "Classic (Bizarre)"); /* the port's own mode: no upstream string */
+  else if (in->fusion)
+    snprintf(a, sizeof a, "Classic (Fusion)");
   else
     rt_mode_name(in->mode, a, sizeof a);
   i18n_t(lvl, sizeof lvl, "saveSlotSelectUiHandler:wave", NULL);

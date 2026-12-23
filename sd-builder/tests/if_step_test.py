@@ -23,12 +23,14 @@ sys.path.insert(0, os.path.join(PIPE, "tests"))
 sys.path.insert(0, os.path.join(PIPE, "infinite-fusion"))
 import if_pack  # noqa: E402
 import if_pack_test as T  # noqa: E402
+import if_ui_test as U  # noqa: E402
 
 
 def make_if_folder(d, sprite_rgb=(255, 0, 0)):
     os.makedirs(os.path.join(d, "Data"))
     open(os.path.join(d, "Data", "species.dat"), "wb").write(T.dump_species([(1, "BULBASAUR"), (2, "EEVEE")]))
     T.sheet(os.path.join(d, if_pack.SHEETS, "1", "1.png"), {1: (4, 4, 30, 30, sprite_rgb), 2: (4, 4, 20, 20, (0, 0, 255))})
+    U.make_ui(d)
 
 
 def main():
@@ -67,24 +69,32 @@ def main():
         # the test's species file needs EEVEE and BULBASAUR: the real species-ids.txt has them
         items = b.infinite_fusion_items()
         assert len(asked) == 1 and "Infinite Fusion" in asked[0], asked
-        assert len(items) == 1 and items[0][1] == os.path.join("3ds", "pokerogue", "ifusion.pak"), items
+        assert [i[1] for i in items] == [os.path.join("3ds", "pokerogue", n) for n in ("ifusion.pak", "ifui.pak")], items
         pak = items[0][0]
         assert os.path.getsize(pak) > 100 and open(pak, "rb").read(4) == b"IFP1"
         assert not os.path.exists(pak + ".part") and not os.path.exists(pak + ".part.data")
-        m1 = os.stat(pak).st_mtime_ns
+        ui = items[1][0]
+        assert open(ui, "rb").read(4) == b"RPK1" and not os.path.exists(ui + ".part")
+        m1, u1 = os.stat(pak).st_mtime_ns, os.stat(ui).st_mtime_ns
         # nothing changed: kept, not made again
-        assert b.infinite_fusion_items() == items and os.stat(pak).st_mtime_ns == m1, "made again with nothing changed"
+        assert b.infinite_fusion_items() == items and (os.stat(pak).st_mtime_ns, os.stat(ui).st_mtime_ns) == (m1, u1), "made again with nothing changed"
         # a sprite sheet changed: made again
         T.sheet(os.path.join(d, if_pack.SHEETS, "1", "1.png"), {1: (4, 4, 31, 30, (255, 0, 0)), 2: (4, 4, 20, 20, (0, 0, 255))})
         os.utime(os.path.join(d, if_pack.SHEETS, "1", "1.png"), (1, 2))
         b.infinite_fusion_items()
         assert os.stat(pak).st_mtime_ns != m1, "not made again after a sheet changed"
+        assert os.stat(ui).st_mtime_ns == u1, "the PC's pictures don't depend on the sprite sheets"
         # the shiny colours changed: made again
         m1 = os.stat(pak).st_mtime_ns
         os.makedirs(os.path.join(d, "Data", "Scripts", "S"), exist_ok=True)
         open(os.path.join(d, "Data", "Scripts", "S", "SHINY_COLOR_OFFSETS.rb"), "w").write('X = {\n  1 => { c1: "#FFFFFF.#000000" },\n}\n')
         b.infinite_fusion_items()
-        assert os.stat(pak).st_mtime_ns != m1, "not made again after the shiny colours changed"
+        assert os.stat(pak).st_mtime_ns != m1 and os.stat(ui).st_mtime_ns == u1, "not made again after the shiny colours changed"
+        # a picture of the PC changed: only the PC's pack is made again
+        m1 = os.stat(pak).st_mtime_ns
+        U.save(d, ("Pictures", "Storage", "bg.png"), U.flat(256, 192, (1, 1, 1)))
+        b.infinite_fusion_items()
+        assert os.stat(ui).st_mtime_ns != u1 and os.stat(pak).st_mtime_ns == m1
         # the answer no: nothing, and what was made stays
         ANSWER[0] = False
         assert b.infinite_fusion_items() == []
@@ -93,7 +103,7 @@ def main():
         asked.clear()
         args()
         b._args.infinite_fusion = d
-        assert len(b.infinite_fusion_items()) == 1 and not asked
+        assert len(b.infinite_fusion_items()) == 2 and not asked
         # --no-infinite-fusion
         args()
         b._args.no_infinite_fusion = True
@@ -111,7 +121,10 @@ def main():
         os.remove(os.path.join(d, "Data", "species.dat"))
         open(os.path.join(d, "Data", "species.dat"), "wb").write(b"junk")
         shutil.rmtree(os.path.join(root, "files", "build"))
-        assert b.infinite_fusion_items() == [] and not os.path.exists(os.path.join(b.PACK_DIR, "ifusion.pak")), "a failed conversion left a pack"
+        assert [i[0] for i in b.infinite_fusion_items()] == [ui] and not os.path.exists(os.path.join(b.PACK_DIR, "ifusion.pak")), "a failed conversion left a pack"
+        # the PC's pictures failing too: nothing, and still no stop
+        os.remove(os.path.join(d, "Graphics", "Pictures", "DNAbg.png"))
+        assert b.infinite_fusion_items() == [] and not os.path.exists(ui + ".part")
         # and the five packs' recipe never saw any of it
         assert b.recipe() == stock_recipe, "the Infinite Fusion tools changed the packs' recipe"
     print("if_step_test: OK")

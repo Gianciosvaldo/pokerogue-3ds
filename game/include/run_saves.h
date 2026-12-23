@@ -62,6 +62,7 @@ typedef struct {
   uint64_t run_key;       /* OK: tells this run from another (a hash of its seed); a name belongs to it, see rsv_name_get */
   char name[RSV_NAME_LEN]; /* the name the player gave the run (Rename Run), "" = none. Not set by rsv_inspect: the caller asks rsv_name_get */
   bool custom;            /* a run with the rematch overlay (custom_run.h, file "csession_<n>"). Set by the app's slot list */
+  bool fusion;            /* a Classic (Fusion) run: labelled so too */
   bool bizarre;           /* custom, and a Classic (Bizarre) run: the slot list labels it so instead of its mode. Set by cr_inspect */
 } rsv_info;
 

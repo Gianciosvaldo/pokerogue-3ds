@@ -834,7 +834,7 @@ static bool generate_moveset(gc_run *run, pr_rng *rng, gc_mon *m, const gc_mon *
         || m->b.level < 1 || m->b.n_moves || run->battle_type != BATTLE_TYPE_TRAINER
         || (plain_egg_gym(run->trainer_type) && run->double_battle && run->trainer_type != TRAINER_TYPE_TATE
             && run->trainer_type != TRAINER_TYPE_LIZA)
-        || m->b.fusion_species || (m->b.is_boss && !stats_of && !run->me_battle) || m->b.passive_flag || m->b.terastallized
+        || (m->b.fusion_species && !run->fm.on) || (m->b.is_boss && !stats_of && !run->me_battle) || m->b.passive_flag || m->b.terastallized
         || m->b.n_tags || m->b.on_field || !gc_is_classic_mode(run->run.mode)
         || run->trainer_type <= 0 || run->trainer_type >= gc_mg_trainer_egg_count)) return false;
     const pr_species *sp = gc_species(m->b.species);

@@ -72,3 +72,5 @@ Copy `sd-card/` to the SD card root; the packs go to `sd:/3ds/pokerogue/`. `--on
 
 ## Infinite Fusion pack (optional)
 `infinite-fusion/if_pack.py` turns an installed Infinite Fusion's custom fusion sprites into `ifusion.pak` (format IFP1, documented in the script's header; read by `game/menus/ifpak.c`). It lives in its own folder on purpose: the SD builder hashes every `.py` in `assets-pipeline/`, so a script here would force a rebuild of all five packs. The pack also holds Infinite Fusion's shiny colour rules per species. Needs numpy, Pillow and lz4. Test: `python3 assets-pipeline/tests/if_pack_test.py`.
+
+`infinite-fusion/if_ui.py` makes `ifui.pak`, an ordinary pack with the PC's pictures, the fusion animation's pictures and three sounds from the same install (pictures halved, Infinite Fusion draws at twice the size). The app mounts it as an optional sixth pack; everything that uses it has a plain fallback. Test: `python3 assets-pipeline/tests/if_ui_test.py`.
