@@ -26,7 +26,7 @@ static void scene_of(const gc_run* r, bgm_scene* s) {
   s->wave = W.wave;
   s->biome = W.biome;
   s->battle_type = W.battle_type;
-  s->me_default = W.battle_type == BATTLE_TYPE_MYSTERY_ENCOUNTER; /* the encounters are stand-ins that set no music of their own */
+  s->me_default = W.battle_type == BATTLE_TYPE_MYSTERY_ENCOUNTER; /* an encounter's own track (bgm_on_mystery) replaces the battle's default */
   s->started = W.started;
   s->final_boss = (r->run.mode == GAME_MODES_CLASSIC || r->run.mode == GAME_MODES_CHALLENGE) && pr_run_is_wave_final(r->run.mode, W.wave);
   s->all_gens = true; /* the default music preference; the app has no settings screen */

@@ -1,5 +1,7 @@
 # Handoff for outside coding agents
 
+> **Historical snapshot.** Written between 2026-09-28 and 2026-10-16, before most of the app existed: its tasks, stand-ins and "not done" lists were completed or superseded. Start from the [README](../README.md), the folder READMEs and `git log`; the change indexes are [CHANGES-SINCE-2026-10-04](CHANGES-SINCE-2026-10-04.md) and [CHANGES-SINCE-2026-10-25](CHANGES-SINCE-2026-10-25.md) (work after 2026-11-19 has no index yet). The rules and the owner's settled decisions in it still apply: offline game, no Pokemon assets in git, Node 22 for the pinned differentials.
+
 **2026-10-11 follow-up:** [retained ITEMS/TRAINER failure repairs](../battle-core/RETAINED-FAILURES-REPAIR.md) implement the user's subsequent request to fix the remaining test failures. Poltergeist now announces the first transferable held item; trainer CASE 1051 compares absent metadata correctly without erasing genuine `-1`. The established test exits nonzero for missing/differing covered texts. See the linked record for current source/host evidence; older failure statements below are historical.
 
 Written 2026-09-30 from the repo at `fb8d2dc` (main). **The author read the repo and did not build or run anything**,

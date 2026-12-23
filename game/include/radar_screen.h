@@ -18,8 +18,8 @@
  * only. Species, move, ability, nature and biome names are the game's (i18n); the screen's own words are plain English, as the
  * post-mortem's are.
  *
- * Buttons: UP / DOWN select (scroll on the Scout page), LEFT / RIGHT jump a page, A Scout, B back. The game framework has no touch
- * input for these screens (only the shop's own layer reads the touch screen), so there are no touch buttons.
+ * Buttons: UP / DOWN select (scroll on the Scout page), LEFT / RIGHT jump a page, A Scout, B back. A tap on a hint, a row or the
+ * detail list does what its button does (rd_touch).
  */
 #ifndef GM_RADAR_SCREEN_H
 #define GM_RADAR_SCREEN_H
