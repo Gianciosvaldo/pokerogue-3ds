@@ -82,6 +82,10 @@ static ui_button below_last;
 static bool below_takes = true;
 bool ui_input_below(ui_button b) { below_calls++; below_last = b; return below_takes && b == BTN_STATS; }
 
+/* a held button's auto-repeat (ui_input_repeating), set by the test */
+static bool g_repeating;
+bool ui_input_repeating(void) { return g_repeating; }
+
 static int answer = -1, answers;
 static void answered(int yes, void* arg) { (void)arg; answer = yes; answers++; }
 static int picked = -1;
@@ -130,6 +134,23 @@ int main(void) {
   CHECK(below_calls == 0, "an option list keeps SELECT to itself");
   g_pushed->input(g_pushed, BTN_ACTION);
   CHECK(picked == 0, "and still picks (%d)", picked);
+
+  /* a held A: its auto-repeat arrives in the box that the first press opened, and is not an answer (the box opens on Yes) */
+  answer = -1; answers = 0; n_pops = 0; ui_push_confirm(answered, NULL);
+  g_repeating = true;
+  CHECK(g_pushed->input(g_pushed, BTN_ACTION), "a repeat of A is taken (nothing under the box sees it)");
+  CHECK(answers == 0 && n_pops == 0, "but it answers nothing (%d answers, %d pops)", answers, n_pops);
+  g_pushed->input(g_pushed, BTN_DOWN);
+  g_repeating = false;
+  g_pushed->input(g_pushed, BTN_ACTION);
+  CHECK(answers == 1 && answer == 0, "a repeated DOWN moved the cursor to No, and the next fresh A answers No (answer %d)", answer);
+  ui_push_options(labels, 2, true, chose, NULL);
+  picked = -1; g_repeating = true;
+  g_pushed->input(g_pushed, BTN_ACTION);
+  CHECK(picked == -1, "an option list ignores a repeat of A too");
+  g_repeating = false;
+  g_pushed->input(g_pushed, BTN_ACTION);
+  CHECK(picked == 0, "and takes the fresh press (%d)", picked);
 
   printf("confirm_stats_test: %d checks, %d failed\n", checks, failed);
   return failed ? 1 : 0;

@@ -27,5 +27,7 @@ plant says-nothing-done       's/return ui_input_below(b);/{ ui_input_below(b); 
 plant confirm-never-flagged   's/g_opt_data.pass_stats = true;/g_opt_data.pass_stats = false;/'
 plant options-keep-the-flag   's/g_opt_data.pass_stats = false;/g_opt_data.pass_stats = true;/'
 plant select-not-sent         's/return ui_input_below(b);/return ui_input_below(BTN_MENU);/'
+plant repeat-answers          's/if (ui_input_repeating() \&\& b == BTN_ACTION) return true;/if (false) return true;/'
+plant repeat-blocks-all       's/if (ui_input_repeating() \&\& b == BTN_ACTION) return true;/if (ui_input_repeating()) return true;/'
 echo "plants: $total run, $fails not caught"
 [ "$fails" = 0 ]
