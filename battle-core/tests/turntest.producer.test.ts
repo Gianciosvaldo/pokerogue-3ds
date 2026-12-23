@@ -77,7 +77,7 @@
  * TURN_PROTECT=1 aims at Leech Seed, Substitute and the protections: most moves are Protect-family
  * moves (Endure included), Substitute, Shed Tail, Tidy Up, Leech Seed, Rapid Spin, Feint, or
  * attacks that hit several times, are sound-based, go through a Substitute or a protection, or
- * make contact, and status moves aimed at the other Pokemon; a third of the abilities are Infiltrator,
+ * make contact, and status moves aimed at the other Pokemon; a third of the abilities are Infiltrator, Stalwart,
  * Unseen Fist, Long Reach, Liquid Ooze, Magic Guard, Skill Link, Sap Sipper, Rough Skin or
  * Soundproof; a third of the Pokemon start seeded by the other one, a third behind a Substitute
  * with some of its HP left, and a third of those knowing a protection used it successfully on the
@@ -496,7 +496,7 @@ it("turntest producer", async () => {
     || (m.category === MoveCategory.STATUS && [MoveTarget.NEAR_OTHER, MoveTarget.NEAR_ENEMY, MoveTarget.ALL_NEAR_ENEMIES].includes(m.moveTarget)),
   );
   const protectAbilityIds = [
-    AbilityId.INFILTRATOR, AbilityId.UNSEEN_FIST, AbilityId.LONG_REACH, AbilityId.LIQUID_OOZE, AbilityId.MAGIC_GUARD,
+    AbilityId.INFILTRATOR, AbilityId.STALWART, AbilityId.UNSEEN_FIST, AbilityId.LONG_REACH, AbilityId.LIQUID_OOZE, AbilityId.MAGIC_GUARD,
     AbilityId.SKILL_LINK, AbilityId.SAP_SIPPER, AbilityId.ROUGH_SKIN, AbilityId.SOUNDPROOF,
   ];
   // TURN_ARENA pools
@@ -1458,9 +1458,15 @@ it("turntest producer", async () => {
               commandMove(other, MoveId.ATTRACT);
             }
             if (type === BattlerTagType.CURSED && rnd(2) === 0) {
-              // a Ghost-type Curse on a Pokemon already cursed (it fails with its message)
+              // a Ghost-type Curse on a Pokemon already cursed (it fails with its message); now and then the user's Tera type is
+              // Stellar, which does not count (1.12.3.0): the user's own types decide whether it is the Ghost kind of Curse
+              // (most of those are Ghost-type now, written the way Soak and Conversion write theirs, the rest keep their species' types)
               other.isTerastallized = true;
-              other.teraType = PokemonType.GHOST;
+              const stellarTera = rnd(3) === 0;
+              other.teraType = stellarTera ? PokemonType.STELLAR : PokemonType.GHOST;
+              if (stellarTera && rnd(3) !== 0) {
+                other.summonData.types = [PokemonType.GHOST];
+              }
               commandMove(other, MoveId.CURSE);
             }
             if (type === BattlerTagType.POWDER && rnd(2) === 0) {
