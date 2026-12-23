@@ -33,7 +33,7 @@ static int checks, failed;
   } while (0)
 
 /* ------------------------------------------------------------------ the names the fixture ends with */
-static char species_n[2100][64];
+static char species_n[10000][64];
 static char ability_n[1100][64];
 static char nature_n[25][32];
 static char move_n[1200][64];
@@ -47,7 +47,7 @@ static int n_forms;
 
 static const char* n_species(void* ud, int id) {
   (void)ud;
-  return id >= 0 && id < 2100 && species_n[id][0] ? species_n[id] : "?";
+  return id >= 0 && id < 10000 && species_n[id][0] ? species_n[id] : "?";
 }
 static const char* n_form(void* ud, int species, int form) {
   (void)ud;
@@ -170,7 +170,7 @@ static void load_names(const char* path) {
     if (!strncmp(line, "STAT ", 5)) {
       if (sscanf(line + 5, "%d %n", &a, &off) >= 1 && a >= 0 && a < 6) snprintf(stat_n[a], sizeof stat_n[a], "%s", line + 5 + off);
     } else if (!strncmp(line, "SPN ", 4)) {
-      if (sscanf(line + 4, "%d %n", &a, &off) >= 1 && a >= 0 && a < 2100) snprintf(species_n[a], sizeof species_n[a], "%s", line + 4 + off);
+      if (sscanf(line + 4, "%d %n", &a, &off) >= 1 && a >= 0 && a < 10000) snprintf(species_n[a], sizeof species_n[a], "%s", line + 4 + off);
     } else if (!strncmp(line, "FORM ", 5)) {
       if (sscanf(line + 5, "%d %d %n", &a, &b, &off) >= 2 && n_forms < 2048) {
         forms[n_forms].species = a;

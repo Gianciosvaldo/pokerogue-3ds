@@ -19,6 +19,8 @@
  * plus the names (species, forms, abilities, natures, moves) and the short stat names the texts use. Run with TZ=UTC.
  *
  * Copy into an upstream checkout as test/tests/zz-dump/gc-egg-summary.producer.test.ts. GC_ES_N cases (default 14), GC_ES_SEED, GC_ES_OUT.
+ * The checkout is the pin with battle-core/tools/balance-overlay-1.12.3.0.patch applied (the port's data are 1.12.3.0's: abilities, egg moves, forms; see
+ * battle-core/tools/BALANCE-OVERLAY.md). On the plain pin 38 species have other egg moves than the port's table.
  */
 import { globalScene } from "#app/global-scene";
 import { speciesDataRegistry } from "#app/globals/global-species-data-registry";
@@ -34,6 +36,7 @@ import { TextStyle } from "#enums/text-style";
 import { UiMode } from "#enums/ui-mode";
 import { GameManager } from "#test/framework/game-manager";
 import { getTextColor } from "#ui/text";
+import { toPascalCase } from "#utils/strings";
 import * as fs from "node:fs";
 import i18next from "i18next";
 import Phaser from "phaser";
@@ -116,7 +119,8 @@ it("dump egg summary", async () => {
 
   const bit = (n: bigint, b: bigint) => ((n & b) === b ? 1 : 0);
   const starters: number[] = [];
-  for (const t of [0, 1, 2, 3]) for (const s of speciesDataRegistry.getSpeciesForEggTier(t)) if (s.speciesId <= 1025) starters.push(s.speciesId);
+  for (const t of [0, 1, 2, 3]) for (const s of speciesDataRegistry.getSpeciesForEggTier(t)) starters.push(s.speciesId);
+  // (the regional species hatch too, at half the weight: their form line reads "Alolan Form" and so on)
   // Phione and Manaphy (their own tier frame), species with a form name longer than 16 characters (Basculin, Scatterbug, Minior, Zacian, Zamazenta, Zygarde)
   // and Pikachu are hatched more often than chance would
   const special = [25, 489, 490, 550, 664, 718, 774, 888, 889];
@@ -132,10 +136,12 @@ it("dump egg summary", async () => {
 
   for (let c = 0; c < cases; c++) {
     // a few species in some cases so the hatches chain through the same dex entries; one hatch, 99 and 100 and more for the scroll
-    const total = c === 0 ? 1 : rnd.pick([1, 2, 3, 10, 11, 12, 22, 40, 98, 99, 100, 101, 130]);
+    // (case 1 hatches each of the special species three times, so every seed has them)
+    const total = c === 0 ? 1 : c === 1 ? special.length * 3 : rnd.pick([1, 2, 3, 10, 11, 12, 22, 40, 98, 99, 100, 101, 130]);
     const pool: number[] = [];
     const poolSize = rnd.pick([2, 3, 6, 40]);
     for (let i = 0; i < poolSize; i++) pool.push(rnd.integerInRange(0, 4) === 0 ? rnd.pick(special) : rnd.pick(starters));
+    if (c === 1) pool.splice(0, pool.length, ...special);
     // a random profile for every species the batch can hatch
     for (const sp of new Set(pool)) {
       const species = speciesDataRegistry.getSpecies(sp);
@@ -160,7 +166,7 @@ it("dump egg summary", async () => {
     const datas: EggHatchData[] = [];
     const seeds = new Map<EggHatchData, number>();
     for (let i = 0; i < total; i++) {
-      const species = rnd.pick(pool);
+      const species = c === 1 ? special[i % special.length] : rnd.pick(pool);
       const egg = new Egg({
         id: rnd.integerInRange(1, 4000000000),
         sourceType: rnd.integerInRange(0, 4),
@@ -292,6 +298,28 @@ it("dump egg summary", async () => {
     info.showHatchInfo = showHatchInfo;
   }
 
+  // the locale strings behind PokemonSpecies.getFormNameToDisplay: pokemonForm:* (and the type names Arceus shows), for the port's own lookup to be run on
+  const lang = i18next.language;
+  const flatten = (ns: string, prefix: string, o: Record<string, unknown>) => {
+    for (const [k, v] of Object.entries(o)) {
+      if (typeof v === "string") out.push(`LOCALE ${ns}:${prefix}${k}\t${v}`);
+      else if (v && typeof v === "object") flatten(ns, `${prefix}${k}.`, v as Record<string, unknown>);
+    }
+  };
+  flatten("pokemonForm", "", i18next.getResourceBundle(lang, "pokemonForm") as Record<string, unknown>);
+  for (const [k, v] of Object.entries((i18next.getResourceBundle(lang, "pokemonInfo") as any).type as Record<string, unknown>)) {
+    if (typeof v === "string") out.push(`LOCALE pokemonInfo:type.${k}\t${v}`);
+  }
+  // every form text of every species and toPascalCase over the form keys and some awkward words, for the port's own copy of both
+  const pascal = new Set<string>(["", "a", "hero-of-many-battles", "Hero-of-Many_Battles", "XYZFoo", "fooBar", "a1B2", "foo--bar", " lead", "trail ", "AB", "ABc", "x2y", "_"]);
+  for (const idStr of Object.keys(speciesDataRegistry.data)) {
+    const sp = speciesDataRegistry.getSpecies(Number(idStr));
+    for (let f = 0; f < Math.max(sp.forms.length, 1); f++) {
+      out.push(`FORMALL ${sp.speciesId} ${f} ${sp.getFormNameToDisplay(f)}`);
+      pascal.add(sp.forms[f]?.formKey ?? "");
+    }
+  }
+  for (const w of pascal) out.push(`PASCAL ${w}\t${toPascalCase(w)}`);
   for (const [id, n] of names.species) out.push(`SPN ${id} ${n}`);
   for (const [k, n] of names.forms) out.push(`FORM ${k} ${n}`);
   for (const [id, n] of names.abilities) out.push(`ABIL ${id} ${n}`);

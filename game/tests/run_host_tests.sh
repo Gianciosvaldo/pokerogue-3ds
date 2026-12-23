@@ -27,7 +27,7 @@ for t in $TESTS $EXTRA_TESTS; do
         "build/$t" fixtures/game-stats-screen.native.txt.gz || failed="$failed $t"
     elif [ "$t" = egglist_model_test ]; then
         "build/$t" fixtures/egg-list.native.txt.gz || failed="$failed $t"
-    elif [ "$t" = egsummary_model_test ]; then
+    elif [ "$t" = egsummary_model_test ] || [ "$t" = egsummary_feed_test ]; then
         "build/$t" fixtures/egg-summary.native.txt.gz || failed="$failed $t"
     elif [ "$t" = pokedex_model_test ]; then
         "build/$t" fixtures/pokedex-list.native.txt.gz || failed="$failed $t"
