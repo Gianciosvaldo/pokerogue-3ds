@@ -161,6 +161,7 @@ int main(void) {
   gc_system_set_candy_hook(candybar_note);   /* a starter's candy slides the candy bar in once the run's screen settles (candy_bar.h) */
   bv_set_speed_hook(speed_key);
   bv_set_field_view(fp_draw);
+  bv_set_field_touch(fp_touch);
   ba_set_reclaim(mui_reclaim_images);   /* a move's background that will not load frees the menus' idle icon sheets and tries again (battle_anim.h) */
   ba_set_clip(field_clip, field_clip_off);   /* a move's background is mirrored out over the top screen's bands instead of repeating (battle_anim.h) */
   ps_init();

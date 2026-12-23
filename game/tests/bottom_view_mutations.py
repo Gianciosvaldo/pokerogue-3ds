@@ -26,6 +26,7 @@ VT = (TESTS, "bottom_view_test", ["build/bottom_view_test"])
 ST = (TESTS, "run_settings_test", ["build/run_settings_test"])
 FT = (TESTS, "flowtest", ["build/flowtest"])
 RT = (TESTS, "build/runtest", ["build/runtest", "200", "0"])
+RTF = (TESTS, "build/runtest", ["env", "RUNTEST_FUSION=1", "build/runtest", "200", "0"])
 
 # Not a mutation that can be seen: with two views, stepping backwards (g_view + BV_VIEW_COUNT - 1) is stepping forwards. A third view
 # makes it one worth a mutation.
@@ -66,6 +67,11 @@ M = [
     (BV, "  if (g_view == BV_VIEW_FIELD && field_view_hook && B.mode != M_TARGET) field_view_hook();", "  if (g_view == BV_VIEW_FIELD && field_view_hook) field_view_hook();", VT, "the panel is drawn over the target choice's tiles"),
     (BV, "  if (g_view == BV_VIEW_FIELD && field_view_hook && B.mode != M_TARGET) field_view_hook();", "  if (g_view == BV_VIEW_FIELD && field_view_hook && B.mode != M_EVENTS && B.mode != M_TARGET) field_view_hook();", VT, "the panel is not drawn while the events play"),
     (BV, "void bv_set_field_view(void (*draw)(void)) { field_view_hook = draw; }", "void bv_set_field_view(void (*draw)(void)) { }", VT, "the panel's hook is never kept"),
+    (BV, "void bv_set_field_touch(bool (*touch)(float x, float y)) { field_touch_hook = touch; }", "void bv_set_field_touch(bool (*touch)(float x, float y)) { }", VT, "the panel's taps are never kept"),
+    (BV, "  if (g_view != BV_VIEW_FIELD || !field_touch_hook", "  if (!field_touch_hook", VT, "the panel takes taps in the other views"),
+    (BV, "    return field_touch(px, py);", "    return false;", VT, "no tap on the panel in the command menu"),
+    (BV, "    if (y < -48 && field_touch(px, py)) return true;", "", VT, "a tap on the panel in the fight menu goes back"),
+    (RSC, "  for(int i=0;i<2;i++)fp_set_halves(i,foe_half[i][0],foe_half[i][1]);\n", "", RTF, "the panel is not told a foe's halves"),
     (BV, "typedef enum { BV_VIEW_DEBUG, BV_VIEW_STANDARD, BV_VIEW_FIELD, BV_VIEW_COUNT } bottom_view;", "typedef enum { BV_VIEW_DEBUG, BV_VIEW_STANDARD, BV_VIEW_FIELD, BV_VIEW_FIELD2, BV_VIEW_COUNT } bottom_view;", VT, "a fourth, empty view"),
     (BV, "typedef enum { BV_VIEW_DEBUG, BV_VIEW_STANDARD, BV_VIEW_FIELD, BV_VIEW_COUNT } bottom_view;", "typedef enum { BV_VIEW_DEBUG, BV_VIEW_FIELD, BV_VIEW_STANDARD, BV_VIEW_COUNT } bottom_view;", VT, "Field comes before Standard in the cycle"),
     # ---- where the X / Y line sits (lorenzo, 2026-11-17)

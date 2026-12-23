@@ -1490,14 +1490,17 @@ static void refresh_item_bars(void){
   /* the Field view's panel: the arena as it stands now (weather, terrain, tags; the events of a turn have not all played when this runs mid-turn: the panel
    * is a copy taken each time the screen settles, field_panel.h), and the foes on the field, named as the player sees them (a disguise shows its disguise's name) */
   char foe_name[2][BV_NAME_BYTES]={"",""};
+  int foe_half[2][2]={{0,0},{0,0}};
   for(int i=0;i<2;i++){
     const pr_pokemon* p=G.run.bt.field[2+i];
     if(!p||!p->on_field||p->hp<=0)continue;
     bv_mon look;
     be_mon(&G.run.bt,p,&look);
     snprintf(foe_name[i],sizeof foe_name[i],"%s",look.name);
+    foe_half[i][0]=look.species;foe_half[i][1]=look.illusion?p->illusion.fusion_species:look.fusion_species;
   }
   fp_snapshot(&G.run.bt,foe_name[0],foe_name[1]);
+  for(int i=0;i<2;i++)fp_set_halves(i,foe_half[i][0],foe_half[i][1]);
 }
 
 static void ask(void) {

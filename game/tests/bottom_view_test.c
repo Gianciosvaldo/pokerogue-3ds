@@ -65,6 +65,9 @@ static void fresh(mode m){
     memset(&got,0,sizeof got);answers=0;selects=0;
     g_view_held=g_speed_held=false;
 }
+int hint_at(text_style st,float x0,const char*const*texts,int n,float x){(void)st;(void)x0;(void)texts;(void)n;(void)x;return -1;}
+static int taps;static bool tap_taken;static float tap_x,tap_y;
+static bool field_tap(float x,float y){taps++;tap_x=x;tap_y=y;return tap_taken;}
 static void field_probe(void){field_calls++;}
 static bool tap(ui_button b){bool r=bv_input(NULL,b);bv_release(NULL,b);return r;}
 static bool has_drawn(const char* text){for(int i=0;i<n_drawn;i++)if(!strcmp(drawn[i],text))return true;return false;}
@@ -165,6 +168,15 @@ int main(void){
     const mode OTHERS[4]={M_IDLE,M_EVENTS,M_COMMAND,M_FIGHT};
     for(int m=0;m<4;m++){fresh(OTHERS[m]);const int before=field_calls;draw_extras();assert(field_calls==before+1);}   /* every other mode shows it (the events play on) */
     fresh(M_COMMAND);space_ok=false;draw_extras();assert(field_calls==6&&!n_drawn);space_ok=true;   /* off the bottom screen: nothing */
+    /* a tap goes to the panel first, in the command and the fight menu of this view only; one it does not take does what it did */
+    bv_set_field_touch(field_tap);
+    fresh(M_COMMAND);tap_taken=true;assert(bv_touch(NULL,160,110)&&taps==1&&tap_x==160&&tap_y==110&&B.mode==M_COMMAND);
+    tap_taken=false;assert(!bv_touch(NULL,160,110)&&taps==2);
+    fresh(M_FIGHT);tap_taken=true;assert(bv_touch(NULL,160,110)&&taps==3&&B.mode==M_FIGHT);                 /* not "back" */
+    tap_taken=false;assert(bv_touch(NULL,160,110)&&taps==4&&B.mode==M_COMMAND);                               /* "back" as before */
+    g_view=BV_VIEW_STANDARD;fresh(M_FIGHT);tap_taken=true;assert(bv_touch(NULL,160,110)&&taps==4&&B.mode==M_COMMAND);
+    g_view=BV_VIEW_FIELD;fresh(M_EVENTS);bv_touch(NULL,160,110);assert(taps==4);                               /* a message's tap is A */
+    bv_set_field_touch(NULL);fresh(M_COMMAND);assert(!bv_touch(NULL,160,110)&&taps==4);
     bv_set_field_view(NULL);draw_extras();assert(field_calls==6&&has_drawn("X  Screen: Field"));      /* no hook: the labels alone */
     bv_set_field_view(field_probe);g_view=BV_VIEW_DEBUG;
 

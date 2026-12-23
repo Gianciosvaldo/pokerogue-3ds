@@ -16,6 +16,9 @@
  * from MoveUsedEvent, which MovePhase sends when it takes PP (a move another move calls takes none: not listed there either), and it also keeps a move listed
  * when a Leppa Berry brings its PP back, so a seen move stays. Reading the PP at a settle also lists the moves a loaded run's foe had used before the save.
  *
+ * A foe that is a fusion says "(tap)" after its name: a tap on its window shows the two Pokemon it is made of in place of the moves, another one the moves
+ * again (lorenzo, 2026-12-23: "clicking on the relative opposing pokemon rectangle ... would let you see which pokemon make that one up"; upstream has none).
+ *
  * The state is a copy taken when the screen settles (run_screen.c's refresh_item_bars), not read live: the events of a turn play after the engine has
  * finished it, and a panel that changed before the weather's message would give the turn away. */
 #ifndef GM_FIELD_PANEL_H
@@ -52,6 +55,7 @@ typedef struct {
   char name[FP_NAME_CHARS];
   int n_moves;     /* seen so far, first use first */
   fp_foe_move moves[FP_FOE_MOVES];
+  int species, fusion_species;   /* a fusion's two halves as the player sees them; fusion_species 0 = not a fusion */
 } fp_foe;
 
 typedef struct {
@@ -82,8 +86,12 @@ void fp_set_state(const fp_state* st);
 /* the arena and the foes on the field as they stand (foe_name = what to call the foe at BattlerIndex 2 and 3), and the moves each has been seen to
  * use so far; fp_new_battle forgets who was seen (a new wave) */
 void fp_snapshot(const pr_battle* bt, const char* name2, const char* name3);
+/* the halves of the foe at BattlerIndex 2 + foe, after fp_snapshot (fusion_species 0 = not a fusion) */
+void fp_set_halves(int foe, int species, int fusion_species);
 void fp_new_battle(void);
 const fp_state* fp_current(void);   /* the state it keeps now (never NULL) */
 void fp_draw(void);
+/* a tap on the panel (physical px): on a fused foe's window it swaps the moves and the two halves; false = nothing there takes it */
+bool fp_touch(float x, float y);
 
 #endif

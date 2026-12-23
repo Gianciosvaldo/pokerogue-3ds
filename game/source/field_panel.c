@@ -139,6 +139,29 @@ static void fp_layout_of(const fp_state* st, const fp_view* v, fp_layout* l) {
   l->foe_y = WIN_Y + l->arena_h + FOE_GAP_Y;
 }
 
+/* the foes whose window shows their halves: Pokemon.id by slot, so another Pokemon in the slot starts with its moves */
+static uint32_t g_halves_id[FP_FOES];
+static bool shows_halves(const fp_state* st, int i) { return st->foes[i].fusion_species > 0 && st->foes[i].id != 0 && g_halves_id[i] == st->foes[i].id; }
+
+bool fp_touch(float x, float y) {
+  const fp_state* st = fp_current();
+  fp_view v;
+  fp_build(st, &v);
+  fp_layout l;
+  fp_layout_of(st, &v, &l);
+  if (y < l.foe_y || y >= l.foe_y + l.foe_h) return false;
+  const float w = l.n_foes == 1 ? WIN_W : (WIN_W - FOE_GAP) / 2;
+  for (int i = 0, k = 0; i < FP_FOES; i++) {
+    if (!st->foes[i].present) continue;
+    const float left = WIN_X + (float)k++ * (w + FOE_GAP);
+    if (x < left || x >= left + w) continue;
+    if (st->foes[i].fusion_species <= 0) return false;
+    g_halves_id[i] = shows_halves(st, i) ? 0 : st->foes[i].id;
+    return true;
+  }
+  return false;
+}
+
 static void draw_foes(const fp_layout* l) {
   const fp_state* st = fp_current();
   int shown[FP_FOES], n = 0;
@@ -149,7 +172,17 @@ static void draw_foes(const fp_layout* l) {
     const fp_foe* foe = &st->foes[shown[k]];
     const float x = WIN_X + k * (w + FOE_GAP);
     ui_window(x, l->foe_y, w, l->foe_h, WIN_THIN);
-    draw_fit(TS_BATTLE_INFO, x + w / 2, l->foe_y + FOE_NAME_Y, foe->name, HEAD_PX, 0.5f, w - 2 * PAD);
+    char name[FP_NAME_CHARS + 8];
+    snprintf(name, sizeof name, "%s%s", foe->name, foe->fusion_species > 0 ? "  (tap)" : "");
+    draw_fit(TS_BATTLE_INFO, x + w / 2, l->foe_y + FOE_NAME_Y, name, HEAD_PX, 0.5f, w - 2 * PAD);
+    if (shows_halves(st, shown[k])) {
+      char half[FP_LINE_CHARS];
+      snprintf(half, sizeof half, "%s", i18n_species_name(foe->species));
+      draw_fit(TS_BATTLE_INFO, x + w / 2, l->foe_y + FOE_ROW_Y, half, TEXT_PX, 0.5f, w - 4 * FOE_PAD);
+      snprintf(half, sizeof half, "+ %s", i18n_species_name(foe->fusion_species));
+      draw_fit(TS_BATTLE_INFO, x + w / 2, l->foe_y + FOE_ROW_Y + FOE_ROW_H, half, TEXT_PX, 0.5f, w - 4 * FOE_PAD);
+      continue;
+    }
     char cells[FP_FOE_MOVES][FP_LINE_CHARS];
     fp_foe_cells(foe, cells);
     for (int c = 0; c < FP_FOE_MOVES; c++) {
