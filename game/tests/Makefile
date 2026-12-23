@@ -289,6 +289,13 @@ build/rrt_first_frame_test: rrt_first_frame_test.c ../source/fusion_palette.c $(
 rrt_first_frame_test: build/rrt_first_frame_test
 .PHONY: rrt_first_frame_test
 
+# menus/ifpak.c (the optional Infinite Fusion sprite pack) on a pack made by assets-pipeline/if_pack.py: fixtures/ifpak.txt from game/tools/make_ifpak_fixture.py
+build/ifpak_test: ifpak_test.c ../menus/ifpak.c ../source/fusion_palette.c $(BC)/src/rng.c
+	@mkdir -p build
+	$(CC) -I../include -I../menus -I$(BC)/include $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $^ -lm -o $@
+ifpak_test: build/ifpak_test
+.PHONY: ifpak_test
+
 # upstream's CharSprite (source/char_sprite.c) with a fake drawing layer
 CS_SRCS := char_sprite_test.c ../source/char_sprite.c
 build/char_sprite_test: $(CS_SRCS)

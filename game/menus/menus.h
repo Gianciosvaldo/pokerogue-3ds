@@ -309,12 +309,14 @@ void learn_move_start(const learn_move_args* args, const learn_move_host* host);
 /* A Pokemon's battle sprite (front or back; upstream getSpriteKey: forms,
  * female sprites, shiny and variant colours) and its animation. A fusion
  * (menu_mon.fusion) is the base species' sprite with its colours moved towards
- * the fusion half's palette (source/fusion_palette.c, upstream updateFusionPalette). */
+ * the fusion half's palette (source/fusion_palette.c, upstream updateFusionPalette), unless the optional pack of Infinite Fusion's own
+ * sprites (menus/ifpak.h) has that pair: then that picture is drawn. */
 #define MENU_SPRITE_MAX_FRAMES 400
 typedef struct {
   rr_atlas* atlas;
   const rr_frame* frames[MENU_SPRITE_MAX_FRAMES]; /* 0001.png, 0002.png... in order */
   int n;
+  bool mirror; /* draw it flipped left to right: the back view of an Infinite Fusion sprite, which only has a front (menus/ifpak.h) */
 } menu_sprite;
 bool menu_sprite_load(menu_sprite* s, const menu_mon* m, bool back);
 void menu_sprite_free(menu_sprite* s);

@@ -18,6 +18,9 @@ libraries are unpacked for build_sd.py alone.
 --yes       answer yes to every question (tests)
 --mirror    fetch every download from DIR by file name instead of the internet (tests)
 --existing-packs  skip the downloads and the conversion and use the packs already in files/build (tests)
+--infinite-fusion DIR  your Infinite Fusion folder: its custom fusion sprites become ifusion.pak, which the game uses for the
+            fusions that have one (it looks for the folder by itself when this isn't given, and asks)
+--no-infinite-fusion  don't look for it
 
 The packs contain Pokemon and PokeRogue art and music: they are for your own console
 and must never be shared.
@@ -48,6 +51,8 @@ RUNTIME = os.path.join(FILES, "runtime")
 DOWNLOADS = os.path.join(FILES, "downloads")
 EXTRA_IMAGES = os.path.join(FILES, "extra-images")  # optional: PNGs laid out like images/ (trainer/custom/kira.png), packed into gfx.pak
 EXTRA_AUDIO = os.path.join(FILES, "extra-audio")  # optional: the zip ships the JoJo themes and DIO's sounds here; tracks laid out like audio/bgm/ (custom/jotaro.mp3), packed into bgm.pak
+IF_TOOLS = os.path.join(PIPELINE, "infinite-fusion")  # not in recipe(): the sprites pack is separate from the five and never redoes them
+IF_PATH_FILE = os.path.join(FILES, "infinite-fusion.txt")  # optional: the Infinite Fusion folder's path on its first line
 BUILD = os.path.join(FILES, "build")  # build_sd.py's --out; its reports and our markers stay here
 PACK_DIR = os.path.join(BUILD, "3ds", "pokerogue")
 GAME = os.path.join(FILES, "game")  # the game app (pokerogue.3dsx, .elf, .smdh), its banner and makerom's spec
@@ -581,6 +586,109 @@ def _run_quietly(cmd, env, stage, t0):
                    "same way, send build-log.txt in the project thread.")
 
 
+# ---------------------------------------------------------------- Infinite Fusion's custom fusion sprites (optional)
+
+
+def _is_infinite_fusion(d):
+    return (os.path.isfile(os.path.join(d, "Data", "species.dat"))
+            and os.path.isdir(os.path.join(d, "Graphics", "CustomBattlers", "spritesheets", "spritesheets_custom")))
+
+
+def find_infinite_fusion():
+    """(folder, was it named by the user) of the Infinite Fusion folder to take sprites from, or (None, False): --infinite-fusion, the path
+    in files/infinite-fusion.txt, else a folder one level inside Downloads, Desktop, Documents or the home folder whose name has "fusion"."""
+    if _args.no_infinite_fusion:
+        return None, False
+    named = _args.infinite_fusion
+    if not named and os.path.isfile(IF_PATH_FILE):
+        named = open(IF_PATH_FILE, encoding="utf-8").readline().strip().strip('"')
+    if named:
+        if not _is_infinite_fusion(named):
+            raise Stop(f"{named} isn't an Infinite Fusion folder (it has no Data\\species.dat and Graphics\\CustomBattlers\\spritesheets). "
+                       "Point the builder at the folder that holds Game.exe, or leave it out.")
+        return named, True
+    home = os.path.expanduser("~")
+    for parent in (os.path.join(home, "Downloads"), os.path.join(home, "Desktop"), os.path.join(home, "Documents"), home):
+        try:
+            names = sorted(os.listdir(parent))
+        except OSError:
+            continue
+        for n in names:
+            d = os.path.join(parent, n)
+            if "fusion" in n.lower() and os.path.isdir(d) and _is_infinite_fusion(d):
+                return d, False
+    return None, False
+
+
+def _if_sheets_signature(d):
+    """The sprite sheets' names, sizes and times: what a new sprite pack from Infinite Fusion changes"""
+    h = hashlib.sha256()
+    root = os.path.join(d, "Graphics", "CustomBattlers", "spritesheets", "spritesheets_custom")
+    for dirpath, dirs, files in os.walk(root):
+        dirs.sort()
+        for f in sorted(files):
+            st = os.stat(os.path.join(dirpath, f))
+            h.update(f"{os.path.relpath(os.path.join(dirpath, f), root)} {st.st_size} {st.st_mtime_ns}".encode())
+    h.update(open(os.path.join(d, "Data", "species.dat"), "rb").read())
+    return h.hexdigest()
+
+
+def _if_recipe(d):
+    h = hashlib.sha256(_if_sheets_signature(d).encode())
+    for f in ("if_pack.py", "if_marshal.py", "species-ids.txt"):
+        h.update(f.encode() + open(os.path.join(IF_TOOLS, f), "rb").read())
+    for f in ("gfx.py", "rpak.py"):  # the texture encoder
+        h.update(f.encode() + open(os.path.join(PIPELINE, f), "rb").read())
+    return h.hexdigest()
+
+
+def infinite_fusion_items():
+    """Makes ifusion.pak from the Infinite Fusion folder, when there is one and the user wants it, and returns what to put on the card:
+    [(file on this PC, path inside the card, name to show)]. The pack is a loose file in 3ds/pokerogue for every format: the game opens it
+    from there even when the app is one PokeRogue.3dsx or .cia, and a change in Infinite Fusion never remakes those or the five packs."""
+    if not os.path.isfile(os.path.join(IF_TOOLS, "if_pack.py")):
+        return []
+    d, named = find_infinite_fusion()
+    if not d:
+        return []
+    if not named and not ask(f"Found Infinite Fusion in {d}. Use its custom fusion sprites in the game? They need about 250 MB more on the "
+                             "card and a few minutes here, and only the fusions that Infinite Fusion drew use them; the others look as "
+                             "they always did."):
+        return []
+    pak = os.path.join(PACK_DIR, "ifusion.pak")
+    marker = os.path.join(PACK_DIR, ".ifusion.done")
+    want = _if_recipe(d)
+    if os.path.exists(pak) and os.path.exists(marker) and open(marker).read() == want:
+        say("Infinite Fusion's sprites: already made")
+    else:
+        os.makedirs(PACK_DIR, exist_ok=True)
+        lib = unpack_wheels()
+        env = dict(os.environ)
+        env["PYTHONPATH"] = os.pathsep.join(p for p in (lib, PIPELINE) if p)
+        jobs = _args.jobs or max(1, (os.cpu_count() or 2) - 1)
+        say("Converting Infinite Fusion's custom fusion sprites...")
+        if os.path.exists(marker):
+            os.remove(marker)
+        cmd = [sys.executable, "-X", "utf8", os.path.join(IF_TOOLS, "if_pack.py"), "--if-dir", d, "--out", pak + ".part", "--jobs", str(jobs)]
+        log("run " + " ".join(cmd))
+        t0 = time.time()
+        p = subprocess.run(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+        for line in p.stdout.splitlines():
+            log(f"  ifusion| {line}")
+        if p.returncode != 0:
+            # the rest of the game does not need it: say so and go on without
+            say("   Infinite Fusion's sprites couldn't be converted, so the game is made without them. Last lines:")
+            for line in p.stdout.splitlines()[-4:]:
+                say("     " + line)
+            if os.path.exists(pak + ".part"):
+                os.remove(pak + ".part")
+            return []
+        os.replace(pak + ".part", pak)
+        open(marker, "w").write(want)
+        say(f"   done in {(time.time() - t0) / 60:.0f} min, {os.path.getsize(pak) / MB:,.0f} MB")
+    return [(pak, os.path.join("3ds", "pokerogue", "ifusion.pak"), "ifusion.pak (Infinite Fusion's sprites)")]
+
+
 # ---------------------------------------------------------------- the single-file builds
 
 
@@ -853,6 +961,8 @@ def main():
     ap.add_argument("--jobs", type=int)
     ap.add_argument("--mirror")
     ap.add_argument("--existing-packs", action="store_true")
+    ap.add_argument("--infinite-fusion", help="the Infinite Fusion folder whose custom fusion sprites go in the game (see README.md)")
+    ap.add_argument("--no-infinite-fusion", action="store_true")
     _args = ap.parse_args()
     if WINDOWS:
         import ctypes
@@ -913,7 +1023,7 @@ def main():
             build(None, None, None, None, None)
             say("")
         outputs = bundle_game(kinds_of(fmt))
-        items = sd_items(fmt, outputs)
+        items = sd_items(fmt, outputs) + infinite_fusion_items()
         copied = copy_to_sd(sd, items) if sd else False
         sound = check_sound(sd) if copied else None
         if not copied:

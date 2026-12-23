@@ -53,6 +53,14 @@ The only slow thing a game refresh can force is a pack rebuild, and it is all or
 
 Everything is logged to `build-log.txt` next to the .bat. It stops with a plain explanation for the cases a user can fix: no internet, a locked or full card, low disk space, a damaged download, or the folder being inside OneDrive (which would upload 2 GB). Anything else keeps the traceback in the log.
 
+## Infinite Fusion sprites (optional)
+If you have the Pokemon Infinite Fusion fan game installed (6.2.4 tested), the builder can add its community fusion sprites. The game then shows the custom sprite when a fused Pokemon's exact pair exists there, and keeps PokeRogue's own recolour for every other pair. The art is yours and is never in Git or in the zip.
+- **Finding it:** `--infinite-fusion FOLDER`, or the folder path on one line in `files/infinite-fusion.txt`, or a folder with "fusion" in its name one level inside Downloads, Desktop, Documents or your home folder (then the builder asks first). `--no-infinite-fusion` skips it. A folder that is not Infinite Fusion with `--infinite-fusion` stops with a message; a conversion that fails is reported and the rest of the build goes on without it.
+- **What it makes:** one loose file, `3ds/pokerogue/ifusion.pak` (never inside the `.3dsx`/`.cia`: it is too big for the 4 GB limit next to the packs). Measured on 6.2.4: 173,583 pairs (a bit over half of the 576 x 575 Infinite Fusion species pairs, about a sixth of every PokeRogue pair). Size is an estimate, 190 to 260 MB (compression measured with zlib, not LZ4); a full run on all sheets has not been done. It is made again only when a sprite sheet or `Data/species.dat` changes. It does not touch the five packs' recipe.
+- **Rules:** one sprite per pair (the main art, else the first alternate); head = PokeRogue's first species, body = the second; the back view is the front mirrored (as Infinite Fusion does); used only for the base form and not shiny on both halves, anything else keeps the recolour. Species are matched by name; the Infinite Fusion forms listed in `assets-pipeline/infinite-fusion/if_pack.py` (`OVERRIDES`) are mapped by hand, other forms and triple fusions are skipped.
+- **Not checked:** nothing here has run on a console or in an emulator; texture-heap cost per sprite and the Windows path of this step are unmeasured.
+- Tests: `assets-pipeline/tests/if_pack_test.py` (converter, made-up folder), `tests/if_step_test.py` (this step), `game/tests/ifpak_test.c` (the game's reader).
+
 ## One file instead of loose packs
 `PokeRogue.3dsx` and `PokeRogue.cia` are made on the user's PC, from the packs that were just built and the game app that came in the zip. Neither the packs nor a finished file ever enter Git or a CI artifact.
 
