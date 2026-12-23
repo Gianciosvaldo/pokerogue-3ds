@@ -18,6 +18,8 @@ int main(void)
     CHECK(types && !strcmp(types, "Type Icons"));
     const char *des = own_text("partyUiHandler:design");
     CHECK(des && !strcmp(des, "Design"));
+    static const char *const ops[3][2] = {{"partyUiHandler:fuse", "Fuse"}, {"partyUiHandler:unfuse", "Unfuse"}, {"partyUiHandler:reverse", "Reverse"}};
+    for (int i = 0; i < 3; i++) { const char *t = own_text(ops[i][0]); CHECK(t && !strcmp(t, ops[i][1])); }
     const char *fus = own_text("settings:fusionSprites");
     CHECK(fus && !strcmp(fus, "Fusion Sprites"));
     CHECK(!own_text("settings:typeIcon") && !own_text("settings:typeIcons.name") && !own_text("settings:moveAnimations") && !own_text("settings:on"));

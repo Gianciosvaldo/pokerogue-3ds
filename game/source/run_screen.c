@@ -36,7 +36,11 @@
 #include "menus.h"
 #include "fusion_design.h"
 #include "fusion_design_screen.h"
+#include "fused_name.h"
+#include "fusion_ops.h"
 #include "fusion_preview.h"
+#include "fusion_scene.h"
+#include "pc_screen.h"
 #include "party_screen.h"
 #include "pr_enums.h"
 #include "reward_host.h"
@@ -79,6 +83,7 @@ static struct {
   bool question_last;           /* ... and it is the last text the screen wrote: the Yes / No opens under it */
   bool return_to_check;
   int check_cursor;
+  bool pc_open;                 /* the PC has been on screen since the last move to a new biome: it opens again where it was */
   bool release_drop;            /* the next drain follows a release picked on the party screen, which said goodbye itself */
   int ball;                     /* PokeballType of the ball the player just threw (the turn's first events start with its throw), -1 none */
   bool learn_drop;              /* the next drain starts with the learn dialog's own messages */
@@ -146,7 +151,7 @@ static void reset_driver(void) {
   g_n_earlier_enemy = 0;   /* (a run's own: not one of the run before) */
   G.nq = G.qi = 0;
   G.n_ev = G.ev_pos = G.n_txt = 0;
-  G.swap_prompt = G.learn_drop = G.swap_replaced = G.release_drop = false;
+  G.swap_prompt = G.learn_drop = G.swap_replaced = G.release_drop = G.pc_open = false;
   G.switch_question[0] = 0;
   G.question_last = false;
   G.return_to_check = false;
@@ -1197,7 +1202,33 @@ static void restyle_look(bv_mon *look, const bv_mon *shown, const bv_mon *live) 
   memcpy(look->name, live->name, sizeof look->name);
 }
 
+/* Classic (Fusion): a fusion, an unfusion or a reversal can leave the same species in front with another half, shine or form */
+static bool fused_look_stale(const gc_mon *m, const bv_mon *shown) {
+  if (!G.run.fm.on || m->b.illusion.active) return false;
+  const bv_mon live = make_mon(m, true);
+  return live.species != shown->species || live.fusion_species != shown->fusion_species || live.fusion_form != shown->fusion_form || live.form != shown->form || live.gender != shown->gender
+         || live.shiny != shown->shiny || live.variant != shown->variant;
+}
+
+/* the player's right-hand Pokemon in a double, on the field and able to fight */
+static const gc_mon *field_ally(void) {
+  const pr_pokemon *p = G.run.bt.field[1];
+  for (int i = 0; p && i < G.run.n_party; i++)
+    if (&G.run.party[i].b == p) return p->on_field && p->hp > 0 ? &G.run.party[i] : NULL;
+  return NULL;
+}
+
 static bool resync_field(void) {
+  const gc_mon *ally = field_ally();
+  if (ally && G.present[2] && fused_look_stale(ally, bv_mon_of(1))) {
+    static bv_mon again;
+    again = make_mon(ally, true);
+    G.n_ev = G.ev_pos = G.n_txt = 0;
+    *ev_new() = (bv_event){.type = BEV_WITHDRAW, .battler = 1};
+    *ev_new() = (bv_event){.type = BEV_SUMMON, .battler = 1, .mon = &again};
+    play_chunk();
+    return true;
+  }
   /* Illusion can begin/end between waves without a move event, on either
    * secondary slot as well as on the lead. Preserve bars while replacing the look. */
   for(int field=1;field<4;field++){
@@ -1229,7 +1260,9 @@ static bool resync_field(void) {
       return true;
     }
   }
-  if (G.present[0] && G.shown == idx && bv_mon_of(BV_PLAYER)->species == pr_shown_form(&G.run.bt, &me->b)->species) {
+  const bool same = G.present[0] && G.shown == idx && bv_mon_of(BV_PLAYER)->species == pr_shown_form(&G.run.bt, &me->b)->species;
+  const bool restyled = same && fused_look_stale(me, bv_mon_of(BV_PLAYER));
+  if (same && !restyled) {
     /* the same Pokemon: its HP and status are what the run says (battle-core doesn't make an event for every change, e.g.
      * a Disguise that busts as the battle ends; the converter catches up only while the battle goes on) */
     G.n_ev = G.ev_pos = G.n_txt = 0;
@@ -1253,7 +1286,7 @@ static bool resync_field(void) {
   }
   if (G.swap_replaced)
     G.swap_replaced = false;
-  else
+  else if (!restyled)
     G.st.shown_mismatch++;
   G.n_ev = G.ev_pos = G.n_txt = 0;
   if (G.present[0]) *ev_new() = (bv_event){.type = BEV_WITHDRAW, .battler = BV_PLAYER};
@@ -1486,10 +1519,10 @@ static void on_command(bv_command c, void* arg) {
 static void ask_release(void);
 
 /* Answers the switch screen with party index `a` (-1: nobody: the full-party question's No, or backing out of a switch) */
-static void finish_pick(int a) {
+static void finish_pick_to(int a, int leave) {
   const bool swap = G.swap_prompt;
-  gc_choice c = {.kind = GC_CH_PICK, .a = (int16_t)a};
-  G.release_drop = swap && a >= 0;
+  gc_choice c = {.kind = GC_CH_PICK, .a = (int16_t)a, .b = (int16_t)leave};
+  G.release_drop = swap && a >= 0 && !G.run.fm.on; /* Classic (Fusion) asks in fusion_ops, which says no goodbye */
   if (!submit(&c)) {
     G.release_drop = false;
     return;
@@ -1497,7 +1530,7 @@ static void finish_pick(int a) {
   if (swap) {
     if (a >= 0)
       G.st.releases++;
-    else
+    else if (a != GC_PICK_TO_PC)
       G.st.kept_out++;
   }
   if (swap && a >= 0 && a == G.shown) {
@@ -1506,6 +1539,8 @@ static void finish_pick(int a) {
   }
   pump(NULL);
 }
+
+static void finish_pick(int a) { finish_pick_to(a, GC_LEAVE_RELEASE); }
 
 static void on_send_pick(int slot, int option, void* arg) {
   (void)arg;
@@ -1535,7 +1570,24 @@ static void on_release_answer(int yes, void* arg) {
   finish_pick(-1);
 }
 
-static void ask_release(void) { ui_push_confirm(on_release_answer, NULL); }
+/* Classic (Fusion): the caught Pokemon, or the member it takes the place of, can go to the PC */
+static void on_catch_room(int who, int leave, void* arg) {
+  (void)arg;
+  if (who == GC_SPLIT_NOBODY) ask_release();   /* no way round the question: letting it go is one of the answers */
+  else if (who == GC_SPLIT_SECOND) finish_pick_to(leave == GC_LEAVE_PC ? GC_PICK_TO_PC : -1, 0);
+  else finish_pick_to(who, leave);
+}
+
+static void ask_release(void) {
+  if (!G.run.fm.on) {
+    ui_push_confirm(on_release_answer, NULL);
+    return;
+  }
+  char name[96];
+  const gc_mon* m = &G.run.enemy[G.run.screen.party];
+  mon_display_name(name, sizeof name, m->b.species, m->b.fusion_species, NULL);
+  fop_make_room(&G.run, name, on_catch_room, NULL);
+}
 
 static void open_switch(const gc_screen* s) {
   if (G.swap_prompt)
@@ -1664,6 +1716,24 @@ static void on_unsplice(int party, void* arg) {
   gc_run_choose(&G.run, &c, &why);
 }
 
+/* A choice that can move the party around: the indexes the screen keeps for the Pokemon on show follow the Pokemon, and one that has left the party
+ * goes back into its ball. False: refused, the player is being told. The driver goes on with pump. */
+static bool submit_party(const gc_choice* c) {
+  const int id[2] = {G.present[0] ? shown_id(G.shown) : 0, G.present[2] ? shown_id(G.shown_ally) : 0};
+  if (!submit(c)) return false;
+  int* const shown[2] = {&G.shown, &G.shown_ally};
+  G.n_ev = G.ev_pos = G.n_txt = 0;
+  for (int k = 0; k < 2; k++) {
+    if (!id[k]) continue;
+    *shown[k] = shown_index(id[k]);
+    if (*shown[k] >= 0) continue;
+    *ev_new() = (bv_event){.type = BEV_WITHDRAW, .battler = k};
+    G.present[2 * k] = false;
+  }
+  G.swap_replaced = true; /* the species on show may be another one now: resync_field shows it */
+  return true;
+}
+
 static void open_fusion_pick(void);
 static void on_design_chosen(bool changed, void* arg) {
   (void)changed, (void)arg;
@@ -1681,6 +1751,79 @@ static bool ask_fusion_design(int party) {
   return fdes_has_choice(&m) && fusion_design_open(&m, on_design_chosen, NULL);
 }
 
+/* A fusion on screen: the two as they are before the choice is made (scene_before), then, once game-core has done it, the scene (fusion_scene.h, when its
+ * optional pictures are there), the design when there are several, and the run goes on */
+static struct { menu_mon first, second; int id; } FS;
+static void scene_before(int keep, int donor) {
+  FS.id = 0;
+  if (keep < 0 || keep >= G.run.n_party || donor < 0 || donor >= G.run.n_party) return;
+  FS.first = look_of(&G.run.party[keep]);
+  FS.second = look_of(&G.run.party[donor]);
+  FS.id = shown_id(keep);
+}
+static void after_fusion_scene(void* arg) {
+  (void)arg;
+  if (!ask_fusion_design(shown_index(FS.id))) pump(NULL);
+}
+static void show_fusion(void) {
+  const int at = shown_index(FS.id);
+  if (at >= 0) {
+    const gc_mon* g = &G.run.party[at];
+    const menu_mon fused = look_of(g);
+    char name[96];
+    fused_mon_name(name, sizeof name, g->b.species, g->b.fusion_species);
+    if (fusion_scene_open(&FS.first, &FS.second, &fused, name, after_fusion_scene, NULL)) return;
+  }
+  after_fusion_scene(NULL);
+}
+
+/* Classic (Fusion): a choice made on Check Team or in the PC. The screen it came from is closed; game-core's next screen opens it again */
+static void do_fusion_choice(const gc_choice* c) {
+  const int id = c->a >= 0 && (c->kind == GC_CH_FUSE || c->kind == GC_CH_SPLIT || c->kind == GC_CH_REVERSE) ? shown_id(c->a) : 0;
+  if (c->kind == GC_CH_FUSE) scene_before(c->a, c->b);
+  if (!submit_party(c)) return;
+  const int at = shown_index(id);
+  G.check_cursor = at < 0 ? 0 : at;
+  if (c->kind == GC_CH_FUSE) {
+    show_fusion();
+    return;
+  }
+  if (c->kind != GC_CH_SPLIT && ask_fusion_design(at)) return;
+  pump(NULL);
+}
+static void on_check_op_done(const gc_choice* c, void* arg) {
+  (void)arg;
+  if (!c) {
+    ps_resume();
+    return;
+  }
+  const gc_choice choice = *c;
+  ps_close();
+  G.return_to_check = true;
+  do_fusion_choice(&choice);
+}
+static void on_check_op(int party, ps_op op, void* arg) {
+  (op == PS_OP_FUSE ? fop_fuse : op == PS_OP_UNFUSE ? fop_unfuse : fop_reverse)(&G.run, party, on_check_op_done, arg);
+}
+
+/* The PC after a move to a new biome. NULL: two members traded places, which game-core has done already */
+static void on_pc_choice(const gc_choice* c, void* arg) {
+  (void)arg;
+  if (!c) {
+    drain();
+    pump(NULL);
+    return;
+  }
+  const gc_choice choice = *c;
+  if (choice.kind == GC_CH_SKIP) G.pc_open = false;
+  do_fusion_choice(&choice);
+}
+static void open_pc(void) {
+  const bool fresh = !G.pc_open;
+  G.pc_open = true;
+  pc_open(&G.run, fresh, on_pc_choice, NULL);
+}
+
 /* The preview's answer: A does the fusion, B asks for the two members again */
 static void on_fusion_previewed(bool go, void* arg) {
   (void)arg;
@@ -1689,13 +1832,14 @@ static void on_fusion_previewed(bool go, void* arg) {
     open_fusion_pick();
     return;
   }
-  const int lead = shown_id(G.shown), ally = shown_id(G.shown_ally), fused = shown_id(rc.b);
+  const int lead = shown_id(G.shown), ally = shown_id(G.shown_ally);
+  scene_before(rc.b, rc.c);
   if (!submit(&rc)) return; /* refused: told, and the reward screen comes back */
   G.shown = shown_index(lead);
   G.shown_ally = shown_index(ally);
   if (G.shown < 0) G.present[0] = false;
   if (G.shown_ally < 0) G.present[2] = false;
-  if (!ask_fusion_design(shown_index(fused))) pump(NULL);
+  show_fusion();
 }
 
 static void on_fusion_picked(int keep, int donor, void* arg) {
@@ -1712,7 +1856,7 @@ static void on_fusion_picked(int keep, int donor, void* arg) {
 }
 
 static void open_fusion_pick(void) {
-  ps_set_unsplice(on_unsplice, NULL);
+  if (!G.run.fm.on) ps_set_unsplice(on_unsplice, NULL);
   ps_open_fusion(&G.run, on_fusion_picked, NULL);
 }
 
@@ -1832,7 +1976,8 @@ static void on_check_done(void* arg) {
   (void)arg;ps_close();G.return_to_check=false;open_shop_ui();
 }
 static void open_check_team(void) {
-  ps_set_unsplice(on_unsplice,NULL);
+  if (G.run.fm.on) ps_set_fusion_ops(on_check_op,NULL); /* its Unfuse gives both back: no Unsplice */
+  else ps_set_unsplice(on_unsplice,NULL);
   ps_open_check(&G.run,G.check_cursor,on_check_form,on_check_pause,on_check_done,NULL);
 }
 static void on_shop_check_team(void* ctx) {
@@ -2273,6 +2418,9 @@ static void screen_step(void) {
     case GC_SCREEN_BIOME:
       open_biome_map();
       break;
+    case GC_SCREEN_PC:
+      open_pc();
+      break;
     case GC_SCREEN_MYSTERY:
       mystery_screen();
       break;
@@ -2415,6 +2563,10 @@ static bool new_run(bool from_black) {
     n = random_team(team);
   }
   const char* why = NULL;
+  if (G.cfg.fusion && !gc_run_set_fusion_mode(&G.run, &why)) {
+    G.st.stuck++;
+    return false;
+  }
   if (!n || !gc_run_set_starters(&G.run, team, n, &why)) {
     G.st.stuck++;
     return false;

@@ -59,6 +59,10 @@ int main(void) {
   load_case(bizarre, sizeof bizarre, (rset_values){.speed=RSET_SPEED_NORMAL,.mode=RSET_MODE_BIZARRE}, "Bizarre mode persists");
   const char daily[] = {RSET_SPEED_NORMAL, 0, GAME_MODES_DAILY};
   load_case(daily, sizeof daily, (rset_values){.speed=RSET_SPEED_NORMAL,.mode=GAME_MODES_DAILY}, "Daily Run persists");
+  const char fusion[] = {RSET_SPEED_NORMAL, 0, RSET_MODE_FUSION};
+  load_case(fusion, sizeof fusion, (rset_values){.speed=RSET_SPEED_NORMAL,.mode=RSET_MODE_FUSION}, "Classic (Fusion) persists");
+  const char past[] = {RSET_SPEED_NORMAL, 0, RSET_MODE_LAST + 1};
+  load_case(past, sizeof past, defaults, "a mode of a later build falls back");
   const char endless[] = {RSET_SPEED_SLOW, 0, GAME_MODES_ENDLESS};
   load_case(endless, sizeof endless, (rset_values){.speed=RSET_SPEED_SLOW,.mode=GAME_MODES_ENDLESS},
             "Endless mode persists");

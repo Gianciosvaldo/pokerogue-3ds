@@ -138,6 +138,7 @@ typedef enum {
     GC_SCREEN_CUSTOM_OFFER, /* custom content (gc/custom.h): the app's hook offered a rematch before the battle's save point:
                              * GC_CH_CONFIRM, a = 1 accept, 0 decline. Only with hooks installed; never saved (no save point yet) */
     GC_SCREEN_TARGET,       /* choose one of target_ok; GC_CH_TARGET or GC_CH_CANCEL */
+    GC_SCREEN_PC,           /* Classic (Fusion): the PC, after a move to a new biome: the GC_CH_PC_* choices, the fusion ones, GC_CH_SKIP to go on */
 } gc_screen_kind;
 
 typedef enum {
@@ -167,7 +168,21 @@ typedef enum {
     GC_CH_DISCARD,          /* REWARD: Manage Items' discard: b = the held item's index in run->items, c = how many copies */
     GC_CH_TARGET,           /* TARGET: a = target BattlerIndex 0..3 */
     GC_CH_UNFUSE,           /* REWARD: the party screen's Unsplice (PlayerPokemon.unfuse): a = the fused member's party index; the screen stays open */
+    /* Classic (Fusion) only (gc_fusion_mode.c), on REWARD and PC. Party members are party indexes, box places 0..GC_BOX_SLOTS-1 */
+    GC_CH_FUSE,             /* a = the first member (stays), b = the second (goes in): a fusion with no item; the second's moves are offered next */
+    GC_CH_SPLIT,            /* a = the fused member: both Pokemon come back. b = who leaves the party to make room: GC_SPLIT_NOBODY (there is room),
+                             * GC_SPLIT_SECOND (the second one itself) or a member; c = where that one goes: GC_LEAVE_RELEASE or GC_LEAVE_PC */
+    GC_CH_REVERSE,          /* a = the fused member: its two halves change places */
+    GC_CH_PC_DEPOSIT,       /* PC: a = the member, b = the box place (-1 = the first empty one) */
+    GC_CH_PC_WITHDRAW,      /* PC: a = the box place */
+    GC_CH_PC_SWAP,          /* PC: a = the member, b = the box place */
+    GC_CH_PC_MOVE,          /* PC: a, b = two box places */
+    GC_CH_PC_RELEASE,       /* PC: a = the box place */
 } gc_choice_kind;
+enum { GC_SPLIT_NOBODY = -1, GC_SPLIT_SECOND = -2 };
+enum { GC_LEAVE_RELEASE = 0, GC_LEAVE_PC = 1 };
+/* GC_CH_PICK for a catch with a full party, Classic (Fusion): a = GC_PICK_TO_PC the caught Pokemon goes to the PC; b = GC_LEAVE_PC the member does */
+enum { GC_PICK_TO_PC = -2 };
 
 typedef struct {
     uint8_t kind;           /* gc_choice_kind */
@@ -392,6 +407,45 @@ typedef struct {
     int wave, turn;
 } gc_faint_record;
 
+/* Classic (Fusion): lorenzo's own mode (2026-12-23), a Classic run with free fusions (src/gc_fusion_mode.c). Upstream has none of it.
+ * A Pokemon outside the party, in the PC or inside a fusion: what a gc_mon keeps between battles, without its battle state (a gc_mon is 4 KB) */
+typedef struct {
+    uint32_t id;
+    uint16_t species;           /* 0 = an empty place */
+    uint16_t fusion_species, met_species;
+    uint8_t form, fusion_form;
+    int8_t fusion_gender, fusion_ability_index, gender;
+    bool fusion_gender_known, shiny, fusion_shiny, passive_flag, pokerus, pause_evolutions, has_custom_nature;
+    int32_t level, met_level;
+    double exp;
+    uint8_t ivs[6], nature, base_nature, ability_index, variant, fusion_variant, friendship, pokeball;
+    int16_t custom_passive, custom_ability, fusion_custom_ability, met_wave;
+    uint8_t custom_types[2], fusion_custom_types[2];
+    int8_t tera_type, luck, fusion_luck, met_biome;
+    uint32_t stellar_types_boosted;
+    uint16_t moves[4];
+    uint8_t pp_used[4], n_moves;
+    int8_t pp_up[4];
+    int16_t max_pp_override[4];
+    char nickname[PR_NICKNAME_BYTES];
+    uint16_t n_used_tms, used_tms[PR_TM_HISTORY_CAPACITY];
+    /* a second half inside a fusion only */
+    uint32_t host;              /* the fused Pokemon's id */
+    int32_t host_level;         /* the fused Pokemon's level when they were fused */
+    bool reversed;              /* the halves have changed places since */
+} gc_stored;
+#define GC_BOX_SLOTS 30
+#define GC_HALF_SLOTS (GC_BOX_SLOTS + 6 + 4)   /* every Pokemon of the box and the party can be a fusion; the rest is for those an encounter took away for a while */
+#define GC_BOX_ITEMS 160
+typedef struct {
+    bool on;
+    gc_stored box[GC_BOX_SLOTS];
+    gc_stored half[GC_HALF_SLOTS];
+    gc_item items[GC_BOX_ITEMS];   /* held by the Pokemon in the box, by their ids */
+    int32_t n_items;
+    gc_screen held;             /* the reward screen a fusion left for its moves, shown again as it was (never saved: no save point there) */
+} gc_fusion_mode;
+
 typedef struct gc_run {
     int api_version;
     gc_faint_record last_faint[2]; /* most recent actual faint per side; not saved mid-battle */
@@ -407,6 +461,7 @@ typedef struct gc_run {
     uint8_t pokeballs[8];       /* pokeballCounts by PokeballType */
     gc_mon party[6];
     int n_party;
+    gc_fusion_mode fm;          /* Classic (Fusion) */
     /* upstream's party order (the party screen's, which switching in battle changes), as indexes into
      * party[]. party[] itself never moves, so an index in an event or a choice always means the same
      * Pokemon */
@@ -640,6 +695,17 @@ typedef struct {
     bool has_passive;
 } gc_fusion_preview_t;
 bool gc_fusion_preview(gc_run *run, int primary, int donor, gc_fusion_preview_t *out);
+
+/* ---- Classic (Fusion) (src/gc_fusion_mode.c) ---- */
+bool gc_run_set_fusion_mode(gc_run *run, const char **why);   /* a Classic run on the STARTERS screen becomes one */
+/* What GC_CH_SPLIT brings back: the first half in place of the fusion and the second one, both as they would be (the run is not changed).
+ * A fusion that was caught or met as one has no second Pokemon on record: it is made from what the fusion shows */
+bool gc_fusion_split_preview(gc_run *run, int member, gc_mon *first, gc_mon *second);
+/* A fused member with its halves changed (the preview of GC_CH_REVERSE) */
+bool gc_fusion_reverse_preview(gc_run *run, int member, gc_mon *out);
+int gc_box_count(const gc_run *run);
+bool gc_box_mon(gc_run *run, int slot, gc_mon *out);          /* the Pokemon in a box place as a party member would be; false = empty */
+int gc_box_held_items(const gc_run *run, int slot, const gc_item **out, int max);
 int gc_starter_budget(int mode);                       /* the cost limit: 10 in Classic, 15 in Endless */
 int gc_starter_cost(int species);                      /* base speciesStarterCosts, -1 = not a starter */
 void gc_pokerus_starters(uint64_t unix_ms,uint16_t out[3]);

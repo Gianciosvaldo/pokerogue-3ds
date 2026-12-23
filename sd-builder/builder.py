@@ -645,10 +645,68 @@ def _if_recipe(d):
     return h.hexdigest()
 
 
+def _if_ui_recipe(d):
+    """What the PC and fusion scene pictures are made from: the tools, and the size and time of every file they read"""
+    h = hashlib.sha256()
+    for folder, f in ((IF_TOOLS, "if_ui.py"), (PIPELINE, "gfx.py"), (PIPELINE, "rpak.py"), (PIPELINE, "audio.py")):
+        h.update(f.encode() + open(os.path.join(folder, f), "rb").read())
+    for rel in (("Graphics", "Pictures", "Storage"), ("Graphics", "Pictures", "Storage", "Wallpapers"), ("Graphics", "Pictures"), ("Graphics", "Items"),
+                ("Graphics", "Pictures", "Confetti"), ("Audio", "SE"), ("Audio", "BGM")):
+        folder = os.path.join(d, *rel)
+        try:
+            names = sorted(os.listdir(folder))
+        except OSError:
+            continue
+        for n in names:
+            p = os.path.join(folder, n)
+            if os.path.isfile(p):
+                st = os.stat(p)
+                h.update(f"{'/'.join(rel)}/{n} {st.st_size} {st.st_mtime_ns}".encode())
+    return h.hexdigest()
+
+
+def _if_convert(what, name, script, want, d, extra, sounds=False):
+    """Runs one of the Infinite Fusion converters into PACK_DIR/<name>, unless what it made is still right. The rest of the game needs neither:
+    a failure is said and the game is made without. True when the file is there."""
+    pak = os.path.join(PACK_DIR, name)
+    marker = os.path.join(PACK_DIR, "." + name.replace(".pak", ".done"))
+    if os.path.exists(pak) and os.path.exists(marker) and open(marker).read() == want:
+        say(f"{what}: already made")
+        return True
+    os.makedirs(PACK_DIR, exist_ok=True)
+    lib = unpack_wheels()
+    env = dict(os.environ)
+    env["PYTHONPATH"] = os.pathsep.join(p for p in (lib, PIPELINE) if p)
+    ffmpeg = unpack_ffmpeg() if sounds else ""
+    if ffmpeg:
+        env["PATH"] = ffmpeg + os.pathsep + env.get("PATH", "")
+    say(f"Converting {what}...")
+    if os.path.exists(marker):
+        os.remove(marker)
+    cmd = [sys.executable, "-X", "utf8", os.path.join(IF_TOOLS, script), "--if-dir", d, "--out", pak + ".part", *extra]
+    log("run " + " ".join(cmd))
+    t0 = time.time()
+    p = subprocess.run(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+    for line in p.stdout.splitlines():
+        log(f"  {name.replace('.pak', '')}| {line}")
+    if p.returncode != 0:
+        say(f"   {what} couldn't be converted, so the game is made without them. Last lines:")
+        for line in p.stdout.splitlines()[-4:]:
+            say("     " + line)
+        if os.path.exists(pak + ".part"):
+            os.remove(pak + ".part")
+        return False
+    os.replace(pak + ".part", pak)
+    open(marker, "w").write(want)
+    say(f"   done in {(time.time() - t0) / 60:.0f} min, {os.path.getsize(pak) / MB:,.1f} MB")
+    return True
+
+
 def infinite_fusion_items():
-    """Makes ifusion.pak from the Infinite Fusion folder, when there is one and the user wants it, and returns what to put on the card:
-    [(file on this PC, path inside the card, name to show)]. The pack is a loose file in 3ds/pokerogue for every format: the game opens it
-    from there even when the app is one PokeRogue.3dsx or .cia, and a change in Infinite Fusion never remakes those or the five packs."""
+    """Makes ifusion.pak (the fusion sprites) and ifui.pak (the PC's pictures and the fusion scene) from the Infinite Fusion folder, when there is
+    one and the user wants it, and returns what to put on the card: [(file on this PC, path inside the card, name to show)]. They are loose files
+    in 3ds/pokerogue for every format: the game opens them from there even when the app is one PokeRogue.3dsx or .cia, and a change in Infinite
+    Fusion never remakes those or the five packs."""
     if not os.path.isfile(os.path.join(IF_TOOLS, "if_pack.py")):
         return []
     d, named = find_infinite_fusion()
@@ -656,40 +714,16 @@ def infinite_fusion_items():
         return []
     if not named and not ask(f"Found Infinite Fusion in {d}. Use its custom fusion sprites in the game? They need about 360 MB more on the "
                              "card and a few minutes here, and only the fusions that Infinite Fusion drew use them; the others look as "
-                             "they always did."):
+                             "they always did. Its PC box pictures and fusion animation come along."):
         return []
-    pak = os.path.join(PACK_DIR, "ifusion.pak")
-    marker = os.path.join(PACK_DIR, ".ifusion.done")
-    want = _if_recipe(d)
-    if os.path.exists(pak) and os.path.exists(marker) and open(marker).read() == want:
-        say("Infinite Fusion's sprites: already made")
-    else:
-        os.makedirs(PACK_DIR, exist_ok=True)
-        lib = unpack_wheels()
-        env = dict(os.environ)
-        env["PYTHONPATH"] = os.pathsep.join(p for p in (lib, PIPELINE) if p)
-        jobs = _args.jobs or max(1, (os.cpu_count() or 2) - 1)
-        say("Converting Infinite Fusion's custom fusion sprites...")
-        if os.path.exists(marker):
-            os.remove(marker)
-        cmd = [sys.executable, "-X", "utf8", os.path.join(IF_TOOLS, "if_pack.py"), "--if-dir", d, "--out", pak + ".part", "--jobs", str(jobs)]
-        log("run " + " ".join(cmd))
-        t0 = time.time()
-        p = subprocess.run(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
-        for line in p.stdout.splitlines():
-            log(f"  ifusion| {line}")
-        if p.returncode != 0:
-            # the rest of the game does not need it: say so and go on without
-            say("   Infinite Fusion's sprites couldn't be converted, so the game is made without them. Last lines:")
-            for line in p.stdout.splitlines()[-4:]:
-                say("     " + line)
-            if os.path.exists(pak + ".part"):
-                os.remove(pak + ".part")
-            return []
-        os.replace(pak + ".part", pak)
-        open(marker, "w").write(want)
-        say(f"   done in {(time.time() - t0) / 60:.0f} min, {os.path.getsize(pak) / MB:,.0f} MB")
-    return [(pak, os.path.join("3ds", "pokerogue", "ifusion.pak"), "ifusion.pak (Infinite Fusion's sprites)")]
+    items = []
+    jobs = _args.jobs or max(1, (os.cpu_count() or 2) - 1)
+    if _if_convert("Infinite Fusion's custom fusion sprites", "ifusion.pak", "if_pack.py", _if_recipe(d), d, ["--jobs", str(jobs)]):
+        items.append((os.path.join(PACK_DIR, "ifusion.pak"), os.path.join("3ds", "pokerogue", "ifusion.pak"), "ifusion.pak (Infinite Fusion's sprites)"))
+    encoder = os.path.join(PIPELINE, "tools", "dspadpcm.exe") if WINDOWS else _unix_encoder()
+    if _if_convert("Infinite Fusion's PC and fusion animation", "ifui.pak", "if_ui.py", _if_ui_recipe(d), d, ["--encoder", encoder], sounds=True):
+        items.append((os.path.join(PACK_DIR, "ifui.pak"), os.path.join("3ds", "pokerogue", "ifui.pak"), "ifui.pak (Infinite Fusion's PC and fusion animation)"))
+    return items
 
 
 # ---------------------------------------------------------------- the single-file builds

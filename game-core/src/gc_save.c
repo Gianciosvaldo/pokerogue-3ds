@@ -118,6 +118,22 @@ static const sfield fight_weather_fields[]={SF(sv_fight_weather,weather),SF(sv_f
  * while some are pending, so older saves load with none */
 typedef struct { uint8_t n; uint16_t wave; uint32_t id[6]; } sv_tonio;
 static const sfield tonio_fields[]={SF(sv_tonio,n),SF(sv_tonio,wave),SF(sv_tonio,id)};
+/* Classic (Fusion) (gc_run.fm): a section of its own, written only in that mode, so older saves load with it off. The Pokemon of the box and the second halves
+ * are one list, each with its place (the halves behind the box), then the TMs of each; the box's items are a section beside it */
+typedef struct { uint8_t n_mons; int32_t n_items; } sv_fm;
+static const sfield fm_fields[]={SF(sv_fm,n_mons),SF(sv_fm,n_items)};
+typedef struct { uint8_t place; gc_stored m; } sv_stored;
+#define ST(f) {#f,(uint32_t)(offsetof(sv_stored,m)+offsetof(gc_stored,f)),(uint16_t)sizeof(((gc_stored *)0)->f)}
+static const sfield stored_fields[]={SF(sv_stored,place),ST(id),ST(species),ST(fusion_species),ST(met_species),ST(form),ST(fusion_form),ST(fusion_gender),
+    ST(fusion_ability_index),ST(gender),ST(fusion_gender_known),ST(shiny),ST(fusion_shiny),ST(passive_flag),ST(pokerus),ST(pause_evolutions),ST(has_custom_nature),
+    ST(level),ST(met_level),ST(exp),ST(ivs),ST(nature),ST(base_nature),ST(ability_index),ST(variant),ST(fusion_variant),ST(friendship),ST(pokeball),
+    ST(custom_passive),ST(custom_ability),ST(fusion_custom_ability),ST(met_wave),ST(custom_types),ST(fusion_custom_types),ST(tera_type),ST(luck),ST(fusion_luck),
+    ST(met_biome),ST(stellar_types_boosted),ST(moves),ST(pp_used),ST(n_moves),ST(pp_up),ST(max_pp_override),ST(nickname),ST(n_used_tms),
+    ST(host),ST(host_level),ST(reversed)};
+#undef ST
+static const sfield tm_fields[]={{"tm",0,2}};
+#define FM_PLACES (GC_BOX_SLOTS+GC_HALF_SLOTS)
+static const gc_stored *fm_place(const gc_fusion_mode *f,int k){return k<GC_BOX_SLOTS?&f->box[k]:&f->half[k-GC_BOX_SLOTS];}
 typedef struct { uint8_t terminal_result; } sv_terminal;
 static const sfield terminal_fields[]={SF(sv_terminal,terminal_result)};
 /* Challenge Mode's values (gc_run.challenges): a section of its own, written only in that mode, so a save from before it loads as it was written
@@ -764,6 +780,22 @@ size_t gc_run_save(const gc_run *run, void *buf, size_t cap)
             s=section_start(&w,"ability_randomizer");put_block(&w,ability_randomizer_fields,NF(ability_randomizer_fields),&run->challenges,sizeof run->challenges,1);section_end(&w,s);
         }
     }
+    if (run->fm.on) {
+        static sv_stored one;
+        sv_fm head;memset(&head,0,sizeof head);
+        for(int k=0;k<FM_PLACES;k++)head.n_mons+=fm_place(&run->fm,k)->species!=0;
+        head.n_items=run->fm.n_items;
+        s=section_start(&w,"fusion_mode");
+        put_block(&w,fm_fields,NF(fm_fields),&head,sizeof head,1);
+        for(int k=0;k<FM_PLACES;k++){
+            if(!fm_place(&run->fm,k)->species)continue;
+            one.place=(uint8_t)k;one.m=*fm_place(&run->fm,k);
+            put_block(&w,stored_fields,NF(stored_fields),&one,sizeof one,1);
+            put_block(&w,tm_fields,NF(tm_fields),one.m.used_tms,sizeof one.m.used_tms[0],one.m.n_used_tms);
+        }
+        section_end(&w,s);
+        put_items(&w,"fusion_mode_items",run->fm.items,run->fm.n_items);
+    }
     if (run->terminal_result) {
         sv_terminal terminal={run->terminal_result};
         s=section_start(&w,"terminal");put_block(&w,terminal_fields,NF(terminal_fields),&terminal,sizeof terminal,1);section_end(&w,s);
@@ -1159,6 +1191,46 @@ static bool get_items(const reader *body, const char *name, gc_item *items, int 
     return true;
 }
 
+static bool flag_ok(const bool *b){uint8_t v;memcpy(&v,b,1);return v<=1;}
+static bool stored_ok(const gc_stored *m,bool half)
+{
+    const pr_species *sp=gc_species(m->species);
+    if(!sp||m->form>=most_forms()||m->level<1||m->met_level<0||!isfinite(m->exp)||m->exp<0||m->nature>24||m->base_nature>24||m->ability_index>2)return false;
+    if(m->fusion_species&&(half||!gc_species(m->fusion_species)||m->fusion_form>=most_forms()))return false;
+    if(m->fusion_ability_index<-1||m->fusion_ability_index>2||m->gender<-1||m->gender>1||m->fusion_gender<-1||m->fusion_gender>1)return false;
+    if(m->custom_ability<-1||m->custom_ability>=PR_ABILITY_COUNT||m->fusion_custom_ability<-1||m->fusion_custom_ability>=PR_ABILITY_COUNT)return false;
+    if(m->n_moves>4||m->n_used_tms>PR_TM_HISTORY_CAPACITY||m->variant>2||m->fusion_variant>2)return false;
+    for(int i=0;i<4;i++)if(m->moves[i]>=PR_MOVE_COUNT||m->pp_up[i]>3||(m->pp_up[i]<0&&m->pp_up[i]!=-4))return false;
+    for(int i=0;i<2;i++)if(m->custom_types[i]>18||m->fusion_custom_types[i]>18)return false;
+    return flag_ok(&m->fusion_gender_known)&&flag_ok(&m->shiny)&&flag_ok(&m->fusion_shiny)&&flag_ok(&m->passive_flag)&&flag_ok(&m->pokerus)
+        &&flag_ok(&m->pause_evolutions)&&flag_ok(&m->has_custom_nature)&&flag_ok(&m->reversed)&&(!half||m->host);
+}
+
+/* Classic (Fusion): off in a save without the section */
+static bool get_fusion_mode(const reader *body,gc_run *run,int *dropped)
+{
+    memset(&run->fm,0,sizeof run->fm);
+    reader r=section(body,"fusion_mode");
+    if(r.bad)return true;
+    static sv_stored one;
+    sv_fm head;memset(&head,0,sizeof head);
+    if(get_block(&r,fm_fields,NF(fm_fields),&head,sizeof head,1,dropped)!=1||head.n_mons>FM_PLACES||head.n_items<0||head.n_items>GC_BOX_ITEMS)return false;
+    for(int i=0;i<head.n_mons;i++){
+        memset(&one,0,sizeof one);
+        one.m.custom_passive=one.m.custom_ability=one.m.fusion_custom_ability=-1;
+        if(get_block(&r,stored_fields,NF(stored_fields),&one,sizeof one,1,dropped)!=1||one.place>=FM_PLACES)return false;
+        const bool half=one.place>=GC_BOX_SLOTS;
+        gc_stored *to=half?&run->fm.half[one.place-GC_BOX_SLOTS]:&run->fm.box[one.place];
+        if(to->species||!stored_ok(&one.m,half)||get_block(&r,tm_fields,NF(tm_fields),one.m.used_tms,sizeof one.m.used_tms[0],PR_TM_HISTORY_CAPACITY,dropped)!=one.m.n_used_tms)return false;
+        if(!memchr(one.m.nickname,0,sizeof one.m.nickname)||!gc_nickname_valid(one.m.nickname)){memset(one.m.nickname,0,sizeof one.m.nickname);(*dropped)++;}
+        *to=one.m;
+    }
+    if(r.bad||r.pos!=r.n||!get_items(body,"fusion_mode_items",run->fm.items,head.n_items,dropped))return false;
+    run->fm.n_items=head.n_items;
+    run->fm.on=true;
+    return true;
+}
+
 /* Old generic acquisition both split constructor-only -1/0 aliases and let
  * stacks exceed native's two-lens cap. Repair those old port shapes only. */
 static void repair_legacy_multi_lenses(gc_run *run)
@@ -1422,6 +1494,8 @@ bool gc_run_load(gc_run *run, const void *buf, size_t len, const char **why)
         if(!ok_t){memset(run,0,sizeof *run);*why="the stored Tonio's meals are damaged";return false;}
         in->tonio.n=t.n;in->tonio.wave=t.wave;memcpy(in->tonio.id,t.id,sizeof in->tonio.id);
     }
+
+    if(!get_fusion_mode(&body,run,&dropped)){memset(run,0,sizeof *run);*why="the stored PC is damaged";return false;}
 
     reader multi_storage=section(&body,"multi_lens_storage");
     if(multi_storage.bad)repair_legacy_multi_lenses(run);

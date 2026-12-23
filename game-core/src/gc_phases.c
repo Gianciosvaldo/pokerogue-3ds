@@ -617,6 +617,7 @@ static void reward_screen(gc_run *run, int kind)
 /* SelectModifierPhase.start(): p->a = 1 the no-victory screen, 2 a mystery encounter's custom shop; p->b = a copy of the screen (copy()) */
 static bool select_modifier_start(gc_run *run, gc_rphase *p)
 {
+    if (p->c == 1) { run->screen = run->fm.held; return false; }   /* Classic (Fusion): the screen a fusion left for its moves */
     reward_screen(run, p->b ? GC_REWARD_COPY : p->a == 2 ? GC_REWARD_CUSTOM : p->a ? GC_REWARD_RESTRICTED : GC_REWARD_FIRST);
     return false;
 }
@@ -625,6 +626,13 @@ static bool select_modifier_choose(gc_run *run, gc_rphase *p, const gc_choice *c
 {
     gc_internal *in = gc_int(run);
     gc_screen *s = &run->screen;
+    bool moves = false;
+    if (gc_fm_choose(run, c, why, ok, &moves)) {
+        if (!*ok || !moves) return false;
+        run->fm.held = *s;
+        gc_rq_unshift(run, gc_rp(RP_SELECT_MODIFIER, p->a, p->b, 1));   /* after the moves */
+        return true;
+    }
     switch (c->kind) {
     case GC_CH_SKIP:
         *ok = true;
@@ -679,6 +687,7 @@ static bool select_modifier_choose(gc_run *run, gc_rphase *p, const gc_choice *c
         *ok = true;
         return false;
     case GC_CH_UNFUSE:
+        if (run->fm.on) { *why = "this mode gives both Pokemon back"; return false; }   /* GC_CH_SPLIT */
         /* the party screen's Unsplice, from the Splice and Check Team screens: the reward screen stays as it was */
         if (!gc_fusion_unfuse(run, c->a)) { *why = "not a fusion"; return false; }
         *ok = true;
@@ -934,8 +943,12 @@ bool gc_phase_start(gc_run *run, gc_rphase *p)
         run->biome = p->a;
         gc_event *ev = gc_ev_new(run, GC_EV_BIOME);
         if (ev) ev->a = p->a;
+        /* behind the heal, which waits in front of it at this level's end (set_next_biome: the heal is queued first) */
+        if (run->fm.on) gc_rq_unshift(run, gc_rp(RP_PC, 0, 0, 0));
         return true;
     }
+    case RP_PC:
+        return gc_fm_pc_start(run);
     case RP_PARTY_HEAL:
         party_heal(run);
         return true;
@@ -1157,6 +1170,8 @@ bool gc_phase_choose(gc_run *run, gc_rphase *p, const gc_choice *c, const char *
         return gc_jobin_stage_choose(run, p, c, why, ok);
     case RP_TONIO:
         return gc_tonio_stage_choose(run, p, c, why, ok);
+    case RP_PC:
+        return gc_fm_pc_choose(run, c, why, ok);
     case RP_CATCH:
         return gc_catch_choose(run, p, c, why, ok);
     default:

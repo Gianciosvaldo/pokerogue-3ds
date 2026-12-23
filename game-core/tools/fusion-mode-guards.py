@@ -1,0 +1,96 @@
+"""Planted faults for game-core's Classic (Fusion) test: each one is a one-line change to a source file, built and linked ahead of the library, and
+tests/fusion_mode_host_test.c must fail on every one (exit 1 with a 'fusion mode' line, or a crash), while the unchanged code passes it.
+Usage: python3 game-core/tools/fusion-mode-guards.py [OUT_DIR]   (from the repository root, after `make -C game-core build/libgc.a`)."""
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import os
+import subprocess
+import sys
+
+root = Path(__file__).resolve().parent.parent
+out = Path(sys.argv[1] if len(sys.argv) > 1 else root / "build" / "fusion-mode-guards").resolve()
+out.mkdir(parents=True, exist_ok=True)
+libs = [root / "build/libgc.a", root / "build/reward-core/libreward.a", root / "build/ai-core/libai.a", root / "build/run-core/librun.a",
+        root / "build/run-core/battle-core/libprcore.a"]
+flags = ["-I" + str(root / p) for p in ("include", "../run-core/include", "../ai-core/include", "../reward-core/include", "../reward-core/gen/out",
+                                      "../battle-core/include", "../battle-core/gen/out")]
+flags += ["-O2", "-g", "-std=c99", "-Wall", "-Wextra", "-Wno-unused-parameter", "-ffp-contract=off"]
+
+# (name, file, original, replacement)
+F = "gc_fusion_mode.c"
+faults = [
+    ("half-not-kept", F, "    to_stored(donor, h);\n", ""),
+    ("half-level-not-kept", F, "    h->host = host->b.id;\n    h->host_level = host->b.level;\n", "    h->host = host->b.id;\n"),
+    ("split-preview-moves-the-generator", F, "    gc_int(run)->stub_rng = rng;\n    split(run,", "    split(run,"),
+    ("reverse-keeps-the-form", F, "    SWAP(uint8_t, p->form, p->fusion_form);\n", ""),
+    ("reverse-keeps-the-ability", F, "    p->fusion_ability_index = (int8_t)own;\n", ""),
+    ("reverse-keeps-the-shine", F, "    SWAP(bool, p->shiny, m->fusion_shiny);\n", ""),
+    ("reverse-heals", F, "    set_ability(m);\n    gc_mon_recalc(run, m);\n    set_hp_share(m, share);\n", "    set_ability(m);\n    gc_mon_recalc(run, m);\n    set_hp_share(m, 1);\n"),
+    ("split-ignores-a-reverse", F, "    if (h->reversed) swap_halves(run, first, &other_passive);\n", ""),
+    ("split-second-keeps-its-old-level", F, "        s.level = h->level + gained < top ? h->level + gained : top;\n", ""),
+    ("split-second-level-uncapped", F, "s.level = h->level + gained < top ? h->level + gained : top;", "s.level = h->level + gained;"),
+    ("split-first-stays-fused", F, "    p->fusion_species = 0;\n", ""),
+    ("split-heals-the-second", F, "    set_hp_share(second, share);\n", ""),
+    ("split-cures-the-second", F, "    second->b.status = p->status;\n", ""),
+    ("split-outside-the-mode", F, "if (!run->fm.on || member < 0 ||", "if (member < 0 ||"),
+    ("split-into-a-full-party", F, "    if (b == GC_SPLIT_NOBODY && run->n_party >= 6) REFUSE(\"the party is full\");\n", ""),
+    ("split-into-a-full-box", F, "(slot < 0 || (b >= 0 && !box_takes_items(run, run->party[b].b.id)))", "false"),
+    ("split-leaves-its-half", F, "    drop_half(run, run->party[a].b.id);\n", ""),
+    ("split-release-leaves-its-items", F, "            gc_items_drop_held_of(run, gone.b.id);\n", ""),
+    ("split-refusal-moves-the-generator", F, "do { gc_int(run)->stub_rng = rng; *why = text;", "do { *why = text;"),
+    ("split-offers-no-moves", F, "        *moves = n > 0;\n", "        *moves = false;\n"),
+    ("reverse-not-remembered", F, "    h.reversed = !h.reversed;\n", ""),
+    ("fuse-outside-the-mode", F, "    if (!run->fm.on) { *why = \"not in this mode\"; return true; }\n", ""),
+    ("deposit-the-last-able", F, "        if (!able(run, c->a)) { *why = \"partyUiHandler:noEnergy\"; return false; }\n", ""),
+    ("deposit-over-another", F, "slot >= GC_BOX_SLOTS || box[slot].species)", "slot >= GC_BOX_SLOTS)"),
+    ("deposit-stays-in-the-party", F, "        remove_member(run, c->a);\n", ""),
+    ("deposit-leaves-the-items", F, "    items_to_box(run, m->b.id);\n", ""),
+    ("deposit-keeps-the-pp-used", F, "    memset(s->pp_used, 0, sizeof s->pp_used);\n", ""),
+    ("withdraw-into-a-full-party", F, "        if (run->n_party >= 6) { *why = \"the party is full\"; return false; }\n", ""),
+    ("withdraw-leaves-a-copy", F, "        memset(&box[c->a], 0, sizeof box[0]);\n        box_items_out(run, in.b.id, true);\n", "        box_items_out(run, in.b.id, true);\n"),
+    ("withdraw-loses-the-items", F, "        box_items_out(run, in.b.id, true);\n        put_in_party(run, &in, -1);\n", "        box_items_out(run, in.b.id, false);\n        put_in_party(run, &in, -1);\n"),
+    ("swap-loses-the-items", F, "        box_items_out(run, in.b.id, true);\n        put_in_party(run, &in, c->a);\n", "        box_items_out(run, in.b.id, false);\n        put_in_party(run, &in, c->a);\n"),
+    ("move-loses-the-other", F, "        box[c->b] = t;\n", ""),
+    ("release-keeps-the-items", F, "        box_items_out(run, out.b.id, false);\n", ""),
+    ("release-keeps-its-half", F, "        box_items_out(run, out.b.id, false);\n        drop_half(run, out.b.id);\n", "        box_items_out(run, out.b.id, false);\n"),
+    ("mode-on-any-run", F, "    if (run->run.mode != GAME_MODES_CLASSIC) { *why = \"not a Classic run\"; return false; }\n", ""),
+    ("enemies-never-fused", "gc_encounter.c", "    ec->enemy_fusion_chance = GC_FM_ENEMY_FUSION_CHANCE;", "    ;"),
+    ("enemies-half-of-them-fused", "gc_encounter.c", "    ec->enemy_fusion_chance = GC_FM_ENEMY_FUSION_CHANCE;", "    ec->enemy_fusion_chance = 0.5;"),
+]
+
+test = root / "tests/fusion_mode_host_test.c"
+exe = out / "baseline"
+cc = ["cc", *flags, str(test), *map(str, libs), "-lm", "-o", str(exe)]
+subprocess.run(cc, check=True)
+base = subprocess.run([str(exe)], capture_output=True, text=True, errors="replace")
+if base.returncode != 0:
+    sys.exit("the unchanged code fails its own test:\n" + base.stderr)
+print("baseline:", base.stdout.strip())
+
+def plant(fault):
+    name, file, a, b = fault
+    source = (root / "src" / file).read_text()
+    if source.count(a) != 1:
+        sys.exit(f"{name}: the original text is not in src/{file} exactly once")
+    mutant = out / f"mutant-{name}.c"
+    mutant.write_text(source.replace(a, b, 1))
+    obj = out / f"mutant-{name}.o"
+    # the mutant's object is linked ahead of the library, so the library's copy of the same file is not pulled in
+    subprocess.run(["cc", *flags, "-w", "-I" + str(root / "src"), "-c", str(mutant), "-o", str(obj)], check=True)
+    exe = out / f"mutant-{name}"
+    subprocess.run(["cc", *flags, str(test), str(obj), *map(str, libs), "-lm", "-o", str(exe)], check=True)
+    try:
+        r = subprocess.run([str(exe)], capture_output=True, text=True, errors="replace", timeout=120)
+        code, caught = r.returncode, r.returncode < 0 or (r.returncode == 1 and "fusion mode" in r.stderr)
+        why = r.stderr.strip().split("\n")[-1][:110] or "crash"
+    except subprocess.TimeoutExpired:
+        code, caught, why = "timeout", False, ""
+    print(("caught " if caught else "MISSED ") + name + (": " + why if caught else f"  (exit {code}) {why}"), flush=True)
+    return None if caught else name
+
+
+with ThreadPoolExecutor(os.cpu_count() or 2) as pool:
+    missed = [n for n in pool.map(plant, faults) if n]
+if missed:
+    sys.exit("planted faults not caught: " + ", ".join(missed))
+print(f"all {len(faults)} planted faults caught")

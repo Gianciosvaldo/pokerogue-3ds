@@ -379,6 +379,7 @@ bool rs_start(const rs_config* c) {
       if (!cr_begin(&RUN, c->entropy, c->bizarre)) return false;
     }
     const char* why = NULL;
+    if (c->fusion && !gc_run_set_fusion_mode(&RUN, &why)) exit(1);
     if (!gc_run_set_starters(&RUN, c->team, c->n_team, &why)) {
       printf("game-core refused the team: %s\n", why ? why : "?");
       exit(1);
@@ -1062,6 +1063,28 @@ int main(void) {
     CHECK(S_info[1].status == RSV_OK && S_info[1].custom && !S_info[1].bizarre, "Load Game lists it as a Classic run, not a Bizarre one");
     S.on_pick(1, S.arg);
     CHECK(CFG.custom && cr_active() && !cr_bizarre(), "it resumes as a Classic run: no JoJo trainers, no Pillar Men");
+    driver_end(GC_SCREEN_GAME_OVER);
+    R.on_done(R.arg);
+
+    /* Classic (Fusion): a Classic run in the custom file, with the free fusions and without the Bizarre content; it is still that after a reload */
+    rset_pick_mode = RSET_MODE_FUSION;
+    T.on_choose(TITLE_NEW_GAME, T.arg);
+    S.on_pick(1, S.arg);
+    sh_confirm(1);
+    CHECK(CFG.custom && CFG.fusion && !CFG.bizarre && CFG.mode == GAME_MODES_CLASSIC && CFG.slot == 1 && cr_active() && !cr_bizarre(), "a Classic (Fusion) run");
+    CHECK(RUN.fm.on && cr_inspect(1, &inf) == RSV_OK && inf.fusion && !inf.bizarre, "the run has the free fusions and is saved as one");
+    app_start(&plain);
+    T.on_choose(TITLE_LOAD_GAME, T.arg);
+    CHECK(S_info[1].status == RSV_OK && S_info[1].custom && S_info[1].fusion && !S_info[1].bizarre, "Load Game lists it as Classic (Fusion)");
+    S.on_pick(1, S.arg);
+    CHECK(CFG.custom && cr_active() && !cr_bizarre() && RUN.fm.on, "it resumes with the free fusions");
+    driver_end(GC_SCREEN_GAME_OVER);
+    R.on_done(R.arg);
+    rset_pick_mode = GAME_MODES_CLASSIC;
+    T.on_choose(TITLE_NEW_GAME, T.arg);
+    S.on_pick(1, S.arg);
+    sh_confirm(1);
+    CHECK(!CFG.fusion && !RUN.fm.on, "the next Classic run is an ordinary one again");
     driver_end(GC_SCREEN_GAME_OVER);
     R.on_done(R.arg);
 

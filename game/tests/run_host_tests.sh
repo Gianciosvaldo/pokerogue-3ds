@@ -12,9 +12,9 @@ HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cd "$HERE"
 # tests of their own, kept off the long TESTS lines below
 EXTRA_TESTS="summary_starter_test tween_test tod_widget_test candy_bar_test starter_colors_test bgm_bar_test field_panel_test snd_loop_test own_texts_test pending_phases_test game_settings_test settings_screen_test battle_options_test voucher_text_test vouchers_screen_test jobin_view_test achv_toast_test up_achv_text_test daily_clears_test play_time_test gamestats_screen_test gamestats_model_test egglist_screen_test egglist_model_test pokedex_screen_test pokedex_model_test type_icons_test text_style_abi_test ifpak_test img_retry_test fusion_preview_test icon_female_test"
-EXTRA_TESTS="$EXTRA_TESTS fusion_design_test"   # the fusion screens (a line of their own: no conflicts with other work on the line above)
-EXTRA_TESTS="$EXTRA_TESTS quit_chord_test"   # the START + SELECT exit (a line of its own, like the one above)
+EXTRA_TESTS="$EXTRA_TESTS fusion_design_test fusion_ui_test fusion_scene_test"   # the fusion screens (a line of their own: no conflicts with other work on the line above)
 JOBS=${JOBS:-$(nproc 2>/dev/null || echo 2)}
+EXTRA_TESTS="$EXTRA_TESTS quit_chord_test"   # the START + SELECT exit (a line of its own, away from the others)
 TESTS="event_store_test charge_visibility_test battle_feedback_test persistent_item_bar_test item_description_test tera_button_test bottom_view_test tera_icon_test tera_sprite_test tera_visual_test battle_stat_panels_test boss_panel_test dream_anim_test boss_shield_events_test final_boss_double_layout_test lone_player_layout_test lone_player_events_test enemy_switch_in_test final_boss_form_anim_test perfect_being_view_test perfect_being_events_test over_heaven_view_test nemesis_intro_view_test over_heaven_events_test doubles_layout_test anim_hide_test target_select_test final_boss_double_events_test final_boss_dialogue_events_test final_boss_dialogue_playback_test the_world_sound_test field_overlay_test egg_hatch_ui_test trainer_render_test party_item_test stat_banner_test fused_name_test form_anim_test transform_visual_test map_ui_test splicer_ui_test shop_ui_test summary_ui_test saves_test fusion_palette_test rrt_first_frame_test
        starter_data_test starter_ui_test challenge_model_test challenge_screen_test img_cache_test observer_test postmortem_test result_gains_test win_gains_test char_sprite_test msgbox_test confirm_stats_test foe_items_test store_test custom_run_test profile_tx_test gacha_host_test gacha_screen_test flowtest run_settings_test radar_test achv_screen_test achv_hooks_test me_screen_test capsule_test run_menu_test name_entry_test slot_screen_test run_history_test history_screen_test bgmtest events_host_test events_view_test title_events_test"
 make -j"$JOBS" $TESTS $EXTRA_TESTS runtest || { echo "game/tests: build failed" >&2; exit 1; }
@@ -94,6 +94,11 @@ echo "== runtest (Will you switch? with saves: every save point written, resumed
 RUNTEST_ASK_SWITCH=1 RUNTEST_SYS=1 RUNTEST_SAVE=resume build/runtest 600 0 || failed="$failed runtest-ask-switch-save"
 echo "== runtest (Will you switch? with Save and Quit from the in-run menu, continued from the slot) 500"
 RUNTEST_ASK_SWITCH=1 RUNTEST_SYS=1 RUNTEST_SAVE=quit build/runtest 500 0 || failed="$failed runtest-ask-switch-quit"
+# Classic (Fusion): free fusions on Check Team, the PC after each biome, catches with a full party
+echo "== runtest (Classic (Fusion)) 10000+300+80"
+RUNTEST_FUSION=1 build/runtest 10000 0 || failed="$failed runtest-fusion"
+RUNTEST_FUSION=1 RUNTEST_SYS=1 RUNTEST_SAVE=resume build/runtest 300 0 || failed="$failed runtest-fusion-save"
+RUNTEST_FUSION=1 RUNTEST_CUSTOM=strong RUNTEST_SAVE=resume build/runtest 80 0 || failed="$failed runtest-fusion-custom"
 # A Daily Run has no starter select (its three starters are the seed's: gc_run_start_daily) and no shop; its first wave never asks "Will you switch?".
 # The full-party floors are not checked in these (a Daily party is three and the bot's runs end within a few waves): the lines above hold them.
 echo "== runtest (Daily Runs: started from the seed, no starter select, saved and resumed from the slot) 400+300+400"
