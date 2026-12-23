@@ -85,6 +85,45 @@ static void take_status(pr_pokemon *to, const pr_pokemon *from)
     to->status_freeze_turns = from->status_freeze_turns;
 }
 
+/* The fusion as it would be, changing nothing (the preview the app shows before a fusion): the same pair reward-core accepts, the fusion half
+ * it makes, and what the fused Pokemon would have: getTypes(), getAbility() (the fusion half's, at the second member's ability index, as step 1
+ * of the scene sets it) and the passive (the first member's own: fuse() leaves it). False when the pair is not a fusion reward-core accepts */
+bool gc_fusion_preview(gc_run *run, int primary, int donor, gc_fusion_preview_t *out)
+{
+    int k1, k2;
+    if (!out || primary < 0 || primary >= run->n_party || donor < 0 || donor >= run->n_party || primary == donor
+        || (k1 = gc_battle_slot_of(run, primary)) < 0 || (k2 = gc_battle_slot_of(run, donor)) < 0)
+        return false;
+    if (!gc_fusion_pickable(run, primary) || !gc_fusion_pickable(run, donor)) return false;
+    pr_reward_ctx *c = fuse_in_core(run, k1, k2);
+    if (!c) return false;
+    const pr_reward_mon *r = &c->party[k1 > k2 ? k1 - 1 : k1];
+    pr_pokemon p = run->party[primary].b;   /* a copy: the run is not touched */
+    p.fusion_species = (uint16_t)r->fusion_species;
+    p.fusion_form = r->fusion_form;
+    p.fusion_gender = r->fusion_gender;
+    p.fusion_gender_known = true;
+    p.fusion_ability_index = r->fusion_ability_index;
+    p.fusion_custom_ability = run->party[donor].b.custom_ability;
+    memcpy(p.fusion_custom_types, run->party[donor].b.custom_types, sizeof p.fusion_custom_types);
+    const pr_form *ff = gc_form(p.fusion_species, p.fusion_form);
+    const int fi = p.fusion_ability_index;
+    p.base_ability = fi == 0 ? ff->ability1 : fi == 1 ? ff->ability2 : ff->ability_hidden;
+    if (p.ability_override <= 0) p.ability = p.base_ability;
+    pr_refresh_ability(&p);
+    int8_t types[PR_MAX_TYPES];
+    const int nt = pr_get_types(&p, types, 0);
+    memset(out, 0, sizeof *out);
+    out->fusion_species = p.fusion_species;
+    out->fusion_form = p.fusion_form;
+    out->types[0] = nt > 0 ? types[0] : 0;
+    out->types[1] = nt > 1 ? types[1] : -1;
+    out->ability = p.base_ability;
+    out->passive = p.passive;
+    out->has_passive = p.passive_flag || p.passive != 0;
+    return true;
+}
+
 int gc_fusion_scene_apply(gc_run *run, const gc_offer *o, int primary, int donor, const char **why)
 {
     (void)o;

@@ -624,6 +624,16 @@ bool gc_fusion_pickable(const gc_run *run, int party);
 /* PlayerPokemon.unfuse() (the party screen's Unsplice): the fusion half is dropped and nothing else comes back: the member that was
  * spliced in stays gone and the held items it brought stay with this one. False when `party` is not a fusion */
 bool gc_fusion_unfuse(gc_run *run, int party);
+/* What a fusion of party[primary] (stays) with party[donor] (goes) would give, before it is done; the run is not changed */
+typedef struct {
+    uint16_t fusion_species;
+    uint8_t fusion_form;
+    int8_t types[2];    /* getTypes(); types[1] = -1 when single-typed */
+    uint16_t ability;   /* getAbility(true): the fusion half's, at the second member's ability index */
+    uint16_t passive;
+    bool has_passive;
+} gc_fusion_preview_t;
+bool gc_fusion_preview(gc_run *run, int primary, int donor, gc_fusion_preview_t *out);
 int gc_starter_budget(int mode);                       /* the cost limit: 10 in Classic, 15 in Endless */
 int gc_starter_cost(int species);                      /* base speciesStarterCosts, -1 = not a starter */
 void gc_pokerus_starters(uint64_t unix_ms,uint16_t out[3]);
