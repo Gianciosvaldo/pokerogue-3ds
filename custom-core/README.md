@@ -17,7 +17,7 @@ The contract, its limits, the audit it rests on and every choice still open for 
 | `include/cc/model.h` | validators, record lifecycle, identifier allocators, ledger, checked size arithmetic |
 | `include/cc/reducer.h` | C02: the reducer (`cc_reduce`), its state and result, per-turn totals |
 | `src/` | the implementation; C99, no allocation, no I/O, no globals except the constant window table |
-| `include/cc/tevents.h`, `src/tevents.c`, `src/tevents_table.c` | timed events: the schedule model (daily / every N days / an hour a day on the console's local clock), the combination of overlapping events and the draft event table; nothing reads the effects yet |
+| `include/cc/tevents.h`, `src/tevents.c`, `src/tevents_table.c` | timed events: the schedule model (daily / every N days / an hour a day on the console's local clock), the combination of overlapping events and the draft event table; the app reads the effects (`cc_tevents_effects`, `game/source/events_host.c`) at each roll |
 | `tests/` | model, reducer, codec, scheduling, policy and timed-event checks; layout checks cover wire sizes, budgets and generated ID ceilings |
 | `tools/mutations.py` | the mutation check: each listed single change to the sources must make a test fail |
 
@@ -41,7 +41,7 @@ days, one hour a day), with effects taken from upstream's own events (shiny odds
 voucher upgrade). A second round adds lists and flags: items given after a Classic wave, luck-boosted species, bonus items of the Delibird-y
 encounter, boosted fusions, a COMMON Delibird-y and snow in Town (lists are joined without duplicates, flags are OR-ed). `include/cc/tevents.h` holds the model and the rules (time is always an argument, local wall-clock seconds; overlapping events
 take the strongest value of each field and never stack). `src/tevents_table.c` is a DRAFT list for lorenzo to cut. This module only decides:
-the game reads `cc_tevents_effects()` at the moment of each roll in later PRs.
+the game reads `cc_tevents_effects()` at the moment of each roll (`game/source/events_host.c`).
 
 ## Integration and boundaries
 

@@ -10,9 +10,8 @@ commands (and the player's command restrictions and trapping), and goes through 
 for the enemy movesets and the rewards. The reward screens are reward-core's (`src/gc_reward.c`, Task 59).
 Healing, revive, PP restore and PP Up rewards act on the run through reward-core (Task 60), and so do Rare Candy and
 Rarer Candy (Task 96). Bounded Nature Mint application and save compatibility are
-documented in [MINT-VALIDATION.md](MINT-VALIDATION.md). Until run-core's
-remaining movesets land and the other rewards act on the run, stand-ins in `src/gc_stubs.c` keep a run
-playable. Each stand-in is counted, so the soak runs show how much of a run is still standing in.
+documented in [MINT-VALIDATION.md](MINT-VALIDATION.md). Stand-ins in `src/gc_stubs.c` keep a run playable where something is not ported yet (the table
+below lists what is still standing in; it was pruned on 2026-12-23 against the code). Each stand-in is counted, so the soak runs show how much of a run is still standing in.
 
 Golden Punch loaded-inventory and double-wallet transport, ordered Amulet Coin
 dependencies and bounded command/save proof are documented in
@@ -185,21 +184,16 @@ Stand-ins (counted in `run->stubs`, named in `gc_stub_name`):
 |---|---|
 | Enemy moveset: unsupported constructors retain the counted last-four-level-moves fallback. Ordinary wild/boss owners and default ordinary Classic trainer level/TM/relearner pools have source-backed weighted generation; four reviewed plain Gym profiles also have native egg pools ([scope](GYM-EGG-CONSTRUCTOR-VALIDATION.md)); all ten grunt profiles use native constructors in default/female/double variants ([scope](GRUNT-CONSTRUCTOR-VALIDATION.md)); special callbacks and trainer contexts remain separate. See [the trainer validation](TRAINER-CONSTRUCTOR-VALIDATION.md) for exact bounds | run-core / game-core |
 | A reward taken that isn't a ball, Full Heal, Rare Candy, Rarer Candy (Task 96 / PR #136), held item or one of the healing, revive and PP items Task 60/96 ported (TMs, Memory Mushroom, Mints, money, evolution items) is added to the items and counted (`reward taken without its own effect`) | later reward tasks |
-| Double battles are played as singles (M1 rule) | doubles in battle-core |
-| Mystery encounters become wild battles of the wave's level when run-core can't make them; the six classic rivals (`enable_fixed_rivals`), the gym leaders of the boss trainer waves, the Elite Four and the Champion (`enable_gym_e4`), the Town Youngster, the evil team grunts (`enable_evil_grunts`), admins and bosses (`enable_evil_bosses`) are real fights | run-core, later the encounters |
+| The six classic rivals (`enable_fixed_rivals`), the gym leaders of the boss trainer waves, the Elite Four and the Champion (`enable_gym_e4`), the Town Youngster, the evil team grunts (`enable_evil_grunts`), admins and bosses (`enable_evil_bosses`) are real fights; a Mystery Encounter run-core can't make is played as a wild battle of the wave's level | run-core, the encounters |
 | A trainer's genAI pick is kept with the battle's party, not pushed into a shared config: upstream's `trainerAI.teraLogic` keeps every pick of every battle of that trainer for the rest of the session (a gym leader met twice Terastallizes two members the second time); a new battle here starts clean. A trainer's slot also stays as picked after a save and a load, where upstream rolls it again | deliberate, `tests/trainer_tera_test.c` |
 | A boss's battle score: `addFaintedEnemyScore` (and the catch's own copy of it) multiplies it by `sqrt(bossSegments)`; Task 93 sets `boss_segments` on Pokemon encounters and `gc_phases.c` calculates score using `boss_segments` | Task 93 (PR #122) |
 | In a wave whose number is a multiple of 10, once every enemy has fainted, upstream's CheckInterludePhase (`onInterlude`) drops the rest of that turn's weather, berry and status-effect phases and flags the TurnEndPhase; battle-core has it unported (`(phase CheckInterludePhase)` in the soak's unported list: 218 of 1000 runs), so those effects run | battle-core: CheckInterludePhase |
 | The biome's weather and terrain are set on the arena without the engine's phases: no start animation, and no PostWeatherChange abilities for a Daily Run's per-wave roll with a Pokémon already out; the weather text comes out as game-core's own messages before "A wild ... appeared"; timed-event pools are left out | `gc_arena_new_battle` |
-| Evolution conditions on items, held items or the dex aren't met | reward-core, the dex |
-| A catch doesn't count `gameStats`, validate achievements (hidden ability, shiny party, legendary...) or run `Pokemon.addToParty`'s form change trigger; the Limited Catch challenge (`POKEMON_ADD_TO_PARTY`) isn't ported | later cards |
 | The shake rolls are battle-core's, and by reading they differ from upstream's critical-capture chance (`getCriticalCaptureChance`): battle-core's multiplier is 2.5 in a Daily Run and 0 otherwise, where upstream's grows with the species caught (0 to 2.5) and with a Catching Charm, and battle-core gives any Challenge Mode run 0 where upstream does for the Fresh Start challenge only. Not checked by a differential: the upstream test harness skips the rolls. A caught boss's score has the missing multiplier (the row above) | battle-core |
 | A trainer's name in a message goes without its title ("Aaron would like to battle!" for "Ace Trainer Aaron would like to battle!") | battle-core: a message argument made of several locale keys |
 | Pickup, Honey Gather, Pay Day, lapsing items | reward-core |
 
-Not started: the dex and starter unlocks, eggs, Imprison and the
-restriction texts of their own (a restricted move answers `battle:moveCannotBeSelected` until
-battle-core's `pr_move_usable` lands), and the prevolution-move messages.
+Not started: the prevolution-move messages. (The dex, starter unlocks, eggs, Imprison, `pr_move_usable`, evolution conditions, `gameStats` and achievements on a catch and the Limited Catch challenge were listed here and are all ported.)
 
 ## Data
 
