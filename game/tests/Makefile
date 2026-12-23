@@ -1040,3 +1040,11 @@ $(SUMSTARTER_OUT): summary_starter_test.c $(SUMSTARTER_SRC) ../source/starter_co
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined summary_starter_test.c $(SUMSTARTER_SRC) ../source/starter_colors.c $(CORE_SRCS) -lm -o $@
 summary_starter_test: build/summary_starter_test
 .PHONY: summary_starter_test
+
+# text_style and mui_style are ints in every file: with the console's -fshort-enums an enum is 1 byte, and a struct holding one (optlist) was two
+# sizes in the files that included mui.h first. Built here with that flag and both include orders (the host's enums are int-sized and hid it).
+build/text_style_abi_test: text_style_abi_test.c text_style_abi_a.c text_style_abi_b.c
+	@mkdir -p build
+	$(CC) $(CFLAGS) -fshort-enums -D__3DS__ -I../include -I../menus -I../../assets-pipeline/app-src/include -I../../football-core/tests/stubs $^ -o $@
+text_style_abi_test: build/text_style_abi_test
+.PHONY: text_style_abi_test

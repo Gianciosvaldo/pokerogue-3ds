@@ -24,7 +24,7 @@ extern "C" {
 /* Upstream's TextStyle enum, same values (src/enums/text-style.ts). */
 #ifndef GM_TEXT_STYLE_ENUM
 #define GM_TEXT_STYLE_ENUM
-typedef enum {
+enum {
   TS_NONE = 0,
   TS_MESSAGE = 1,
   TS_WINDOW,
@@ -83,10 +83,10 @@ typedef enum {
   TS_ME_OPTION_SPECIAL,
   TS_SHADOW_TEXT,
   TS_COUNT_
-} text_style;
-#else
-typedef int text_style;
+};
 #endif
+/* an int in every file, never the enum (see mui.h): the enum is 1 byte under -fshort-enums, and a struct holding one differed in size between files */
+typedef int text_style;
 
 /* Upstream's getTextColor(style, shadow), default (non-legacy) theme. */
 rr_color text_color(text_style s, bool shadow);
