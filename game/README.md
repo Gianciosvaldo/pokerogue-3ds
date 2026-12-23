@@ -201,7 +201,7 @@ In the emulator rig ([`tools/azahar-libretro/`](../tools/azahar-libretro/)), put
 
 Controls: upstream's gamepad layout by button position. A = ACTION, B = CANCEL, START = MENU,
 SELECT = STATS, Y = CYCLE_NATURE, X = CYCLE_TERA, L = CYCLE_FORM, R = CYCLE_SHINY,
-ZL = CYCLE_GENDER, ZR = CYCLE_ABILITY. START + SELECT together quits.
+ZL = CYCLE_GENDER, ZR = CYCLE_ABILITY. START + SELECT held together for 1.5 seconds quits (a quick press of both does not: SELECT is held for the stat changes in battle and START opens the menu).
 
 On the battle screen (`battle_view.c`) X and Y are the port's own hotkeys (lorenzo, 2026-11-16), taken before the screen's other keys, in every mode:
 **X** changes what the bottom screen shows (the debug view, which is the screen as it was, with the strip and the debug rows; the standard one, the

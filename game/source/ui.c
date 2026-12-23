@@ -10,6 +10,7 @@
 #include "bgm.h"
 #include "bgm_bar.h"
 #include "candy_bar.h"
+#include "quit_chord.h"
 #include "screen_clip.h"
 #include "snd.h"
 #include "tween.h"
@@ -24,6 +25,7 @@ static ui_screen* g_stack[STACK_MAX];
 static int g_depth;
 static bool g_quit;
 static float g_now;
+static quit_chord g_quit_chord = {-1.0f};
 static float g_real;          /* ms since boot at 1x: input repeat, music */
 static float g_speed = 3;     /* the screens' clock over real time (run_settings.h: upstream's gameSpeed, Normal 3) */
 static uint32_t g_frame;
@@ -285,8 +287,9 @@ static void read_input(void) {
   u32 down = hidKeysDown(), held = hidKeysHeld(),up=hidKeysUp();
   for(int key=0;key<NKEYS;key++)if(up&KEYMAP[key].key)
     for(int i=0;i<g_depth;i++)if(g_stack[i]->release)g_stack[i]->release(g_stack[i],KEYMAP[key].b);
-  /* START + SELECT together quits (the app's own exit; HOME still works as usual) */
-  if ((held & (KEY_START | KEY_SELECT)) == (KEY_START | KEY_SELECT) && (down & (KEY_START | KEY_SELECT))) {
+  /* START + SELECT held together for QUIT_CHORD_MS quits (the app's own exit; HOME still works as usual). Both buttons are still delivered
+   * as usual: in battle SELECT is held for the stat changes and START opens the menu */
+  if (quit_chord_update(&g_quit_chord, (held & (KEY_START | KEY_SELECT)) == (KEY_START | KEY_SELECT), g_real)) {
     g_quit = true;
     return;
   }
