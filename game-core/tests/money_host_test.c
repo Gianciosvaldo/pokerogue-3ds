@@ -57,6 +57,17 @@ int main(void){const char *why;const char *keys[]={"NUGGET","BIG_NUGGET","RELIC_
   if(guard==10)run.n_party=7;
   CHECK(gc_reward_apply(&run,&o,-1,-1,&why)==GC_APPLY_UNHANDLED);CHECK(run.money==before);
  }
+ /* species and fusion_species are SpeciesId values, not table indexes: a party member of a regional or other form species (ids 2019 and up, far above
+  * PR_SPECIES_COUNT) used to make reward-core refuse the money item, and the Nugget was then added to the items with no money. Every table row, as species
+  * and as the fusion partner. */
+ for(int row=0;row<PR_SPECIES_COUNT;row++)for(int fused=0;fused<2;fused++){setup();const int id=pr_species_table[row].id;
+  if(fused)run.party[0].b.fusion_species=id;else run.party[0].b.species=id;
+  gc_offer nug=offer("NUGGET",0);double before=run.money;
+  CHECK(gc_port_apply_reward(&run,&nug,-1,-1,&why));CHECK(run.money>before&&run.stubs[GC_STUB_REWARD_APPLY]==0&&(id==SPECIES_ID_GIMMIGHOUL?run.n_items==1:run.n_items==0));
+ }
+ /* an id no row has is still refused (the shape of reward-core's own guard) */
+ {const int absent[]={PR_SPECIES_COUNT,1026,2000,100000};for(int k=0;k<4;k++){for(int fused=0;fused<2;fused++){setup();if(fused)run.party[0].b.fusion_species=absent[k];else run.party[0].b.species=absent[k];
+  double before=run.money;gc_offer nug=offer("NUGGET",0);CHECK(gc_reward_apply(&run,&nug,-1,-1,&why)==GC_APPLY_UNHANDLED&&run.money==before);}}}
  setup();gc_item_add(&run,"AMULET_COIN",0,0,5);double before=run.money;CHECK(gc_port_apply_reward(&run,&o,-1,-1,&why));CHECK(run.money-before==2*pr_run_get_wave_money_amount(run.wave,1));CHECK(run.n_items==1&&run.items[0].stack==5);
  printf("money host: %u checks passed\n",checks);return 0;
 }
