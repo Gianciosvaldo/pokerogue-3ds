@@ -6,6 +6,9 @@
  *   EXP Gains Speed  the same for the EXP bar (player-battle-info.ts doUpdateExpAnimation)
  *   Move Animations  On (default) or Off: a move's animation is not played (battle-anims.ts: enableMoveAnimations)
  *   Type Icons       On (default) or Off: the type icons on the battle info boxes (upstream always shows them: this switch is the port's own, lorenzo 2026-12-18)
+ *   Window Type      1 .. 5 (upstream's uiWindowStyle: 1 red, 2 teal, 3 white, 4 yellow, 5 grey), which window art every window, the message strip's background and the
+ *                    name box use. Upstream's default is 1; the port's is 5, the grey of the reference screenshots (lorenzo, 2026-10-12). gset_set tells the window hook
+ *                    at once, so the screen the player is on is redrawn in the new style the next frame
  *   Master / Music / Sound Effects Volume   0 (Mute) .. 10 (steps of 10%); the music plays at master x music, the effects at master x effects. All three default to 10:
  *                    the game's own loudness (upstream's own defaults are lower: this is a handheld with its own volume slider)
  *   Enable Audio     On (default) or Off: no music and no sound effect is started, and what plays is stopped (upstream's audio.enableAudio; upstream loads no
@@ -29,6 +32,9 @@ extern "C" {
 #endif
 
 #define GSET_VOLUME_MAX 10
+#define GSET_WINDOW_STYLE_MIN 1
+#define GSET_WINDOW_STYLE_MAX 5
+#define GSET_WINDOW_STYLE_DEFAULT 5   /* ui_widgets.h's GM_DEFAULT_WINDOW_STYLE (settings_screen.c checks they are the same) */
 
 enum { GSET_BATTLE_SWITCH = 0, GSET_BATTLE_SET = 1 };
 enum { GSET_BAR_NORMAL = 0, GSET_BAR_FAST = 1, GSET_BAR_FASTER = 2, GSET_BAR_SKIP = 3 };
@@ -39,6 +45,7 @@ typedef struct {
   int exp_speed;      /* GSET_BAR_* */
   bool move_anims;
   bool type_icons;          /* the type icons on the battle info boxes */
+  int window_style;         /* GSET_WINDOW_STYLE_MIN..MAX: upstream's uiWindowStyle */
   bool audio;               /* Enable Audio */
   bool uninterrupted_bgm;   /* Uninterrupted Music */
   int master, music, sound;   /* 0..GSET_VOLUME_MAX */
@@ -57,11 +64,14 @@ const gset_values* gset_get(void);
 void gset_set(const gset_values* v);
 /* The hook that makes the volumes heard (the app gives it snd_bgm_volume / snd_sfx_volume): called by gset_set with the music's and the effects' gain, 0..1. */
 void gset_set_sound_hook(void (*fn)(float music_gain, float sound_gain));
+/* The hook that puts the window style in force (the app gives it ui_set_window_style + mui_set_window_style): called by gset_set with the style, 1..5. */
+void gset_set_window_hook(void (*fn)(int style));
 
 /* What the game reads. */
 bool gset_ask_switch(void);            /* Battle Style is Switch */
 bool gset_move_anims(void);
 bool gset_type_icons(void);            /* Type Icons is On */
+int gset_window_style(void);           /* Window Type, 1..5 */
 bool gset_audio_enabled(void);         /* Enable Audio is On */
 bool gset_uninterrupted_bgm(void);     /* Uninterrupted Music is On */
 float gset_hp_ms(float ms);            /* the HP bar's tween of `ms` at the speed in force */

@@ -130,6 +130,12 @@ static void on_gain(float music, float sound) {
   snd_sfx_volume(sound);
 }
 
+/* Window Type (Settings): the one style every window, the message strip's background and the name box are drawn with, in both layers that draw them */
+static void on_window_style(int style) {
+  ui_set_window_style(style);
+  mui_set_window_style(style);
+}
+
 int main(void) {
   osSetSpeedupEnable(true); /* no-op on Old 3DS */
   if (!rr_init()) return 1;
@@ -145,6 +151,7 @@ int main(void) {
     gset_values gv;
     gset_load(&gv);
     gset_set_sound_hook(on_gain);
+    gset_set_window_hook(on_window_style);   /* before gset_set: the style on the card is in force from the first frame */
     gset_set(&gv);
     bv_set_options(gset_hp_ms, gset_exp_ms, gset_move_anims);
     bv_set_type_icons(gset_type_icons);
@@ -156,7 +163,6 @@ int main(void) {
   bv_set_field_view(fp_draw);
   ba_set_reclaim(mui_reclaim_images);   /* a move's background that will not load frees the menus' idle icon sheets and tries again (battle_anim.h) */
   ba_set_clip(field_clip, field_clip_off);   /* a move's background is mirrored out over the top screen's bands instead of repeating (battle_anim.h) */
-  mui_set_window_style(ui_window_style());
   ps_init();
   rs_config cfg;
   memset(&cfg, 0, sizeof cfg);
