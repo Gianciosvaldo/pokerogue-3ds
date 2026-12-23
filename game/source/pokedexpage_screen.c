@@ -1,0 +1,336 @@
+/* The species page screen (see pokedexpage_screen.h): the state is pokedexpage_model.c's, this file looks up the words and draws. */
+#include "pokedexpage_screen.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "egsummary_feed.h"
+#include "gm_enum_names.h"
+#include "i18n.h"
+#include "pokedex_assets.h"
+#include "pokedexpage_assets.h"
+#include "pokedexpage_model.h"
+#include "starter_colors.h"
+#include "ui.h"
+#include "ui_text.h"
+#include "ui_widgets.h"
+
+#define TOP_W 400
+#define TOP_H 240
+#define SPR_X 100.0f
+#define SPR_Y 104.0f
+#define SPR_MAX_H 128.0f
+#define SPR_DELAY_MS 120.0f
+#define INFO_X 214.0f
+#define MENU_X 40
+#define MENU_Y 6
+#define MENU_W 240
+#define ROW_H 20
+#define ROW_Y(i) (MENU_Y + 5 + (i) * ROW_H)
+#define NOTE_Y 205
+#define HINT_X 10
+#define HINT_Y 224
+#define BG_COLOR RR_RGBA(0x00, 0x68, 0x60, 255)
+
+static const char* const MENU_KEYS[PDP_MENU] = {
+    "pokedexUiHandler:menuBaseStats", "pokedexUiHandler:menuAbilities", "pokedexUiHandler:menuLevelMoves",
+    "pokedexUiHandler:menuEggMoves",  "pokedexUiHandler:menuTmMoves",   "pokedexUiHandler:menuBiomes",
+    "pokedexUiHandler:menuNatures",   "pokedexUiHandler:menuRibbons",   "pokedexUiHandler:menuEvolutions"};
+static const char* const GROWTH_KEYS[6] = {"growth:erratic", "growth:fast", "growth:mediumFast", "growth:mediumSlow", "growth:slow", "growth:fluctuating"};
+static const uint32_t VARIANT_TINT[3] = {0xf8c020, 0x20f8f0, 0xe81048}; /* getVariantTint */
+
+typedef enum { H_BACK, H_SHINY, H_FORM, H_GENDER, H_COUNT } hint_id;
+static const char* const HINT_TEXT[H_COUNT] = {"B: back", "R: shiny", "L: form", "ZL: gender"};
+
+static struct {
+  pokedexpage_args args;
+  pdp_state P;
+  bool left;
+  bool note; /* A on a lit entry: the line that says it is not in this version */
+  int spr_form, spr_female, spr_shiny, spr_variant; /* the sprite the loaded one was made for */
+  bool spr_tried, spr_ok;
+  float spr_wait, spr_t0;
+} S;
+
+/* ------------------------------------------------------------------ words */
+static bool loc_exists(void* ud, const char* key) {
+  (void)ud;
+  return i18n_exists(key);
+}
+static const char* loc_text(void* ud, const char* key) {
+  (void)ud;
+  const char* t = i18n_raw(key);
+  return t ? t : key;
+}
+static const esf_i18n LOCALE = {loc_exists, loc_text, NULL};
+
+static const char* raw_or(const char* key, const char* fallback) {
+  const char* t = i18n_raw(key);
+  return t ? t : fallback;
+}
+
+/* "pokemonCategory:<species>Category", or the page's special texts for some forms */
+static const char* category_text(int special) {
+  char key[96], name[64];
+  const uint16_t sp = S.P.species;
+  switch (special) {
+    case 1:
+      snprintf(key, sizeof key, "pokemonCategory:mega%sCategory", sp == 160 ? "Feraligatr" : sp == 491 ? "Darkrai" : sp == 678 ? "Meowstic" : "Drampa");
+      break;
+    case 2: snprintf(key, sizeof key, "pokemonCategory:hoopaUnboundCategory"); break;
+    case 3: snprintf(key, sizeof key, "pokemonCategory:calyrexRiderCategory"); break;
+    case 4: snprintf(key, sizeof key, "pokemonCategory:palafinHeroCategory"); break;
+    case 5: snprintf(key, sizeof key, "pokemonCategory:gimmighoulRoamingCategory"); break;
+    default: snprintf(key, sizeof key, "pokemonCategory:%sCategory", gm_enum_camel(GM_E_SPECIES_ID, sp, name, sizeof name)); break;
+  }
+  return raw_or(key, "");
+}
+
+/* ------------------------------------------------------------------ input */
+static void press(pdp_button b) {
+  if (pdp_input(&S.P, b)) ui_play_select();
+}
+
+static bool pp_input(ui_screen* s, ui_button b) {
+  (void)s;
+  if (S.left) return true;
+  switch (b) {
+    case BTN_UP:
+    case BTN_DOWN:
+      S.note = false;
+      press(b == BTN_UP ? PDP_UP : PDP_DOWN);
+      return true;
+    case BTN_CYCLE_SHINY: press(PDP_CYCLE_SHINY); return true;
+    case BTN_CYCLE_FORM: press(PDP_CYCLE_FORM); return true;
+    case BTN_CYCLE_GENDER: press(PDP_CYCLE_GENDER); return true;
+    case BTN_ACTION:
+      S.note = !S.P.v.menu_dark[S.P.v.menu_cursor];
+      ui_play_error();
+      return true;
+    case BTN_CANCEL:
+      ui_play_select();
+      S.left = true;
+      if (S.args.on_exit) S.args.on_exit(S.args.arg);
+      return true;
+    default: return false;
+  }
+}
+
+/* the hints that apply now, in order */
+static int hints(const char* out[H_COUNT], hint_id id[H_COUNT]) {
+  const bool on[H_COUNT] = {true, S.P.v.can_shiny, S.P.v.can_form, S.P.v.can_gender};
+  int n = 0;
+  for (int i = 0; i < H_COUNT; i++)
+    if (on[i]) {
+      out[n] = HINT_TEXT[i];
+      id[n++] = (hint_id)i;
+    }
+  return n;
+}
+
+/* a tap on the bottom screen (physical px): a hint presses its button, a menu row moves the cursor onto it */
+static bool pp_touch(ui_screen* s, float x, float y) {
+  if (S.left) return true;
+  if (y >= HINT_Y - 8) {
+    const char* text[H_COUNT];
+    hint_id id[H_COUNT];
+    const int n = hints(text, id);
+    const int h = hint_at(TS_INSTRUCTIONS_TEXT, HINT_X, text, n, x);
+    if (h < 0) return false;
+    static const ui_button B[H_COUNT] = {BTN_CANCEL, BTN_CYCLE_SHINY, BTN_CYCLE_FORM, BTN_CYCLE_GENDER};
+    return pp_input(s, B[id[h]]);
+  }
+  if (x < MENU_X || x >= MENU_X + MENU_W || y < ROW_Y(0) || y >= ROW_Y(PDP_MENU)) return false;
+  const int row = (int)((y - (float)ROW_Y(0)) / ROW_H);
+  if (row == S.P.v.menu_cursor) return false;
+  /* the model moves a step at a time, as the D-pad does */
+  S.note = false;
+  for (int i = 0; i < PDP_MENU && S.P.v.menu_cursor != row; i++) pdp_input(&S.P, row > S.P.v.menu_cursor ? PDP_DOWN : PDP_UP);
+  ui_play_select();
+  return true;
+}
+
+/* ------------------------------------------------------------------ the sprite */
+static void pp_update(ui_screen* s, float dt) {
+  (void)s;
+  if (S.left) return;
+  const pdp_view* v = &S.P.v;
+  const int form = v->sprite_form > 0 ? v->sprite_form : 0, female = v->sprite_female == 1, shiny = v->sprite_shiny == 1,
+            variant = v->sprite_variant > 0 ? v->sprite_variant : 0;
+  if (form != S.spr_form || female != S.spr_female || shiny != S.spr_shiny || variant != S.spr_variant) {
+    S.spr_form = form;
+    S.spr_female = female;
+    S.spr_shiny = shiny;
+    S.spr_variant = variant;
+    S.spr_tried = false;
+    S.spr_wait = 0;
+  }
+  if (S.spr_tried) return;
+  S.spr_wait += dt; /* a button held down does not read a sprite from the SD card at every step */
+  if (S.spr_wait < SPR_DELAY_MS) return;
+  S.spr_ok = ppa_sprite_load(S.P.species, form, female, shiny, variant);
+  S.spr_tried = true;
+  S.spr_t0 = ui_now();
+}
+
+static void pp_leave(ui_screen* s) {
+  (void)s;
+  ppa_sprite_free();
+  S.spr_ok = false;
+}
+
+/* ------------------------------------------------------------------ drawing */
+static rr_color rgb(uint32_t c) { return RR_RGBA((c >> 16) & 255, (c >> 8) & 255, c & 255, 255); }
+
+static void draw_left(void) {
+  const pdp_view* v = &S.P.v;
+  ui_window(8, 8, 184, 224, WIN_NORMAL);
+  const rr_color tint = v->sprite_tint == PDP_SPRITE_CLEAR ? RR_RGBA(255, 255, 255, 255)
+                        : v->sprite_tint == PDP_SPRITE_GREY ? RR_RGBA(0x80, 0x80, 0x80, 255)
+                                                            : RR_RGBA(0, 0, 0, 255);
+  /* the icon at twice its size while the sprite is not there (or the packs have none) */
+  if (!(S.spr_tried && S.spr_ok && ppa_sprite_draw(SPR_X, SPR_Y, (uint32_t)(ui_now() - S.spr_t0), SPR_MAX_H, tint)))
+    pxa_icon(S.P.species, SPR_X - 32, SPR_Y - 32, 2.0f, tint);
+
+  char t[64], dex[8];
+  snprintf(dex, sizeof dex, "%04d", v->dex_number);
+  i18n_t(t, sizeof t, "pokedexUiHandler:pokemonNumber", "dexNo", dex, NULL);
+  text_draw(v->number_gold ? TS_SUMMARY_DEX_NUM_GOLD : TS_SUMMARY_DEX_NUM, 18, 14, t, NULL);
+  if (v->category_shown) {
+    text_opts o = text_defaults();
+    o.origin_x = 1.0f;
+    text_draw(TS_WINDOW_ALT, 182, 30, category_text(v->category_special), &o);
+  }
+  text_opts c = text_defaults();
+  c.origin_x = 0.5f;
+  const char* name = v->name_shown ? i18n_species_name(S.P.species) : "???";
+  text_draw(TS_SUMMARY, SPR_X, 180, name ? name : "???", &c);
+  if (v->gender >= 0) {
+    text_opts g = text_defaults();
+    g.origin_x = 1.0f;
+    g.color = v->gender == 1 ? RR_RGBA(0xf8, 0x98, 0x90, 255) : RR_RGBA(0x40, 0xc8, 0xf8, 255);
+    g.shadow = v->gender == 1 ? RR_RGBA(0x98, 0x40, 0x38, 255) : RR_RGBA(0x00, 0x60, 0x90, 255);
+    text_draw(TS_SUMMARY, 184, 160, v->gender == 1 ? "\xE2\x99\x80" : "\xE2\x99\x82", &g);
+  }
+  if (v->type1 >= 0) {
+    const bool two = v->type2 >= 0;
+    pxa_type(v->type1, SPR_X - (two ? 36 : 16), 206);
+    if (two) pxa_type(v->type2, SPR_X + 4, 206);
+  }
+}
+
+/* a candy and its count, the part not yet earned towards the next one darkened from the top */
+static void draw_candy(float x, float y) {
+  const pdp_view* v = &S.P.v;
+  uint32_t candy = 0xffffff, overlay = 0xffffff;
+  starter_colors(S.P.starter_id, &candy, &overlay);
+  rr_draw_opts o = RR_DEFAULT_OPTS;
+  o.tint = rgb(candy);
+  img_draw_opts("images/items", "candy", x, y, &o);
+  o.tint = rgb(overlay);
+  img_draw_opts("images/items", "candy_overlay", x, y, &o);
+  const rr_frame* f = img_frame("images/items", "candy");
+  if (f && v->candy_crop > 0) {
+    rr_draw_opts d = RR_DEFAULT_OPTS;
+    d.tint = RR_RGBA(0, 0, 0, 128);
+    rr_draw_cropped(f, x, y, f->src_w, (int)(v->candy_crop * (float)f->src_h / 16.0f), &d);
+  }
+  char t[24];
+  snprintf(t, sizeof t, "\xC3\x97%d", v->candy);
+  text_draw(TS_WINDOW, x + 22, y + 2, t, NULL);
+}
+
+static void draw_right(void) {
+  const pdp_view* v = &S.P.v;
+  ui_window(200, 8, 192, 224, WIN_NORMAL);
+  char t[96];
+  float y = 18;
+  if (v->form_shown && !v->form_blank) {
+    char form[96];
+    esf_form_text(S.P.species, v->form_text_of, &LOCALE, form, sizeof form);
+    text_draw(TS_WINDOW, INFO_X, y, form, NULL);
+  }
+  y += 26;
+  if (v->growth >= 0 && v->growth < 6) {
+    text_draw(TS_WINDOW_ALT, INFO_X, y, raw_or("pokedexUiHandler:growthRate", "Growth Rate:"), NULL);
+    text_draw(TS_GROWTH_RATE_TYPE, INFO_X + 8, y + 16, raw_or(GROWTH_KEYS[v->growth], ""), NULL);
+  }
+  y += 38;
+  if (v->luck > 0) {
+    const char* label = raw_or("common:luckIndicator", "Luck:");
+    text_draw(TS_WINDOW_ALT, INFO_X, y, label, NULL);
+    text_opts o = text_defaults();
+    o.color = rgb(VARIANT_TINT[v->luck - 1]);
+    snprintf(t, sizeof t, "%d", v->luck);
+    text_draw(TS_LUCK_VALUE, INFO_X + text_width(TS_WINDOW_ALT, label, NULL) + 6, y, t, &o);
+  }
+  y += 26;
+  /* uncaught: the model hides everything below */
+  if (v->uncaught) text_draw(TS_WINDOW, INFO_X, y, raw_or("pokedexUiHandler:uncaught", "Uncaught"), NULL);
+  if (v->caught_count >= 0) {
+    img_draw("images/items", "pb", INFO_X, y, 0, 0);
+    snprintf(t, sizeof t, "%d", v->caught_count);
+    text_draw(TS_WINDOW, INFO_X + 26, y + 2, t, NULL);
+  }
+  if (v->hatched_icon >= 0) {
+    char frame[16];
+    if (v->hatched_icon == 4) snprintf(frame, sizeof frame, "manaphy");
+    else snprintf(frame, sizeof frame, "%d", v->hatched_icon);
+    img_draw("images/egg/egg_icons", frame, INFO_X + 90, y, 0, 0);
+    snprintf(t, sizeof t, "%d", v->hatched_count);
+    text_draw(TS_WINDOW, INFO_X + 120, y + 2, t, NULL);
+  }
+  y += 32;
+  if (v->candy >= 0) draw_candy(INFO_X + 2, y);
+  y += 30;
+  for (int i = 0; i < 3; i++) {
+    if (v->icons[i] == PDP_ICON_HIDDEN) continue;
+    char frame[16];
+    snprintf(frame, sizeof frame, "%d", i);
+    rr_draw_opts o = RR_DEFAULT_OPTS;
+    if (v->icons[i] == PDP_ICON_BLACK) o.tint = RR_RGBA(0, 0, 0, 255);
+    else if (v->icons[i] == PDP_ICON_GREY) o.tint = RR_RGBA(0x80, 0x80, 0x80, 255);
+    else o.tint = rgb(VARIANT_TINT[i]);
+    img_draw_opts("images/ui/shiny_icons", frame, INFO_X + 2 + 20.0f * (float)i, y, &o);
+  }
+}
+
+static void draw_bottom(void) {
+  rr_rect(0, 0, 320, 240, BG_COLOR);
+  ui_window(MENU_X, MENU_Y, MENU_W, PDP_MENU * ROW_H + 10, WIN_NORMAL);
+  for (int i = 0; i < PDP_MENU; i++)
+    text_draw(S.P.v.menu_dark[i] ? TS_SHADOW_TEXT : TS_WINDOW, MENU_X + 24, (float)ROW_Y(i) + 2, raw_or(MENU_KEYS[i], MENU_KEYS[i]), NULL);
+  ui_cursor(MENU_X + 14, (float)ROW_Y(S.P.v.menu_cursor) + ROW_H / 2);
+  if (S.note) {
+    text_opts o = text_defaults();
+    o.origin_x = 0.5f;
+    text_draw(TS_INSTRUCTIONS_TEXT, 160, NOTE_Y, "This page is not in this version yet.", &o);
+  }
+  const char* text[H_COUNT];
+  hint_id id[H_COUNT];
+  const int n = hints(text, id);
+  for (int i = 0; i < n; i++) text_draw(TS_INSTRUCTIONS_TEXT, hint_x(TS_INSTRUCTIONS_TEXT, HINT_X, text, i), HINT_Y, text[i], NULL);
+}
+
+static void pp_draw(ui_screen* s, rr_screen which) {
+  (void)s;
+  if (which == RR_TOP) {
+    if (!ui_space(UI_PHYS_TOP)) return;
+    rr_rect(0, 0, TOP_W, TOP_H, BG_COLOR);
+    draw_left();
+    draw_right();
+    return;
+  }
+  if (!ui_space(UI_PHYS_BOTTOM)) return;
+  draw_bottom();
+}
+
+static ui_screen g_screen = {"pokedex-page", UI_FADE, NULL, pp_leave, NULL, pp_input, pp_update, pp_draw, NULL, pp_touch};
+
+void pokedexpage_screen_open(const pokedexpage_args* a) {
+  memset(&S, 0, sizeof S);
+  S.args = *a;
+  pdp_open(&S.P, a->sys, a->species, a->prefs);
+  S.spr_form = -1; /* no sprite yet */
+  ui_push(&g_screen);
+}

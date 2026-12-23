@@ -10,6 +10,7 @@
 #include "pokedex_assets.h"
 #include "pokedex_filter_menu.h"
 #include "pokedex_model.h"
+#include "pokedexpage_screen.h"
 #include "radar_assets.h"
 #include "ui.h"
 #include "ui_text.h"
@@ -52,8 +53,8 @@
 
 #define BG_COLOR RR_RGBA(0x00, 0x68, 0x60, 255)
 
-static const char* const HINTS[3] = {"B: back", "D-pad: move", "START: filter"};
-#define N_HINTS 3
+static const char* const HINTS[4] = {"B: back", "D-pad: move", "START: filter", "A: open"};
+#define N_HINTS 4
 
 static struct {
   pokedex_args args;
@@ -94,6 +95,21 @@ static void follow_cursor(void) {
   if (row < S.view_row) S.view_row = row;
   if (row >= S.view_row + VIEW_ROWS) S.view_row = row - VIEW_ROWS + 1;
 }
+/* A: the species page over the list, which is left as it was */
+static void page_closed(void* arg) {
+  (void)arg;
+  ui_pop();
+}
+
+static bool open_page(void) {
+  const uint16_t sp = current_species();
+  if (!sp) return false; /* an empty cell (the filter left no species) */
+  ui_play_select();
+  const pokedexpage_args a = {S.args.sys, sp, NULL, page_closed, NULL};
+  pokedexpage_screen_open(&a);
+  return true;
+}
+
 static float cell_x(int i) { return (float)(GRID_X + (i % PDX_COLS) * CELL); }
 static float cell_y(int i) { return (float)(GRID_Y + (i / PDX_COLS - S.view_row) * CELL); }
 
@@ -120,6 +136,7 @@ static bool pd_input(ui_screen* s, ui_button b) {
       } else if (moved && mode == PDX_GRID) ui_play_select();
       return true;
     }
+    case BTN_ACTION: return open_page();
     case BTN_MENU:
       ui_play_select();
       open_filter();
@@ -133,13 +150,14 @@ static bool pd_input(ui_screen* s, ui_button b) {
   }
 }
 
-/* a tap on the bottom screen (physical px): a hint that names a button presses it, the Filter button opens the menu, an icon moves the cursor onto it */
+/* a tap on the bottom screen (physical px): a hint that names a button presses it, the Filter button opens the menu, an icon moves the cursor onto it and a
+ * tap on the icon under the cursor opens its page */
 static bool pd_touch(ui_screen* s, float x, float y) {
   (void)s;
   if (S.left) return true;
   if (y >= HINT_Y - 8) {
     const int h = hint_at(TS_INSTRUCTIONS_TEXT, HINT_X, HINTS, N_HINTS, x);
-    return h == 0 ? pd_input(s, BTN_CANCEL) : (h == 2 ? pd_input(s, BTN_MENU) : false); /* "D-pad: move" is only said */
+    return h == 0 ? pd_input(s, BTN_CANCEL) : h == 2 ? pd_input(s, BTN_MENU) : h == 3 ? pd_input(s, BTN_ACTION) : false; /* "D-pad: move" is only said */
   }
   if (x >= FILTER_X && x < FILTER_X + FILTER_W && y >= FILTER_Y && y < FILTER_Y + FILTER_H) {
     ui_play_select();
@@ -151,6 +169,7 @@ static bool pd_touch(ui_screen* s, float x, float y) {
   if (gx < 0 || gy < 0) return false;
   const int col = (int)(gx / CELL), row = S.view_row + (int)(gy / CELL);
   if (col >= PDX_COLS || row >= S.view_row + VIEW_ROWS) return false;
+  if (row * PDX_COLS + col == S.L.cursor) return open_page();
   if (!pdx_select_cell(&S.L, row * PDX_COLS + col)) return false;
   ui_play_select();
   return true;

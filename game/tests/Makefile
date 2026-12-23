@@ -1181,3 +1181,13 @@ $(PPM_EXE): pokedexpage_model_test.c $(PPM_MODEL) ../include/pokedexpage_model.h
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined pokedexpage_model_test.c $(PPM_MODEL) ../gen/gm_enum_names.c build/ptx_core.a -lm -o $@
 pokedexpage_model_test: build/pokedexpage_model_test
 .PHONY: pokedexpage_model_test
+
+# the Pokedex species page screen (source/pokedexpage_screen.c) over the real model and a fake drawing layer; make pokedexpage_screen_test && build/pokedexpage_screen_test
+PPS_SCREEN ?= ../source/pokedexpage_screen.c
+PPS_OUT ?= build/pokedexpage_screen_test
+PPS_DEPS := ../source/pokedexpage_model.c ../source/egsummary_feed.c ../gen/gm_enum_names.c
+$(PPS_OUT): pokedexpage_screen_test.c $(PPS_SCREEN) $(PPS_DEPS) ../include/pokedexpage_model.h ../include/pokedexpage_screen.h build/ptx_core.a
+	@mkdir -p $(dir $@)
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined pokedexpage_screen_test.c $(PPS_SCREEN) $(PPS_DEPS) build/ptx_core.a -lm -o $@
+pokedexpage_screen_test: build/pokedexpage_screen_test
+.PHONY: pokedexpage_screen_test
