@@ -25,9 +25,10 @@ typedef struct {
   int block_ms;             /* B is refused (the error sound) until this much time has passed */
   void (*on_exit)(void* arg);
   void* arg;
+  bool overlay;             /* put over the screen below (ui_push: the caller's on_exit pops it), not in its place (ui_set) */
 } egsummary_args;
 
-/* Makes the Egg Summary the screen (ui_set, with a fade). */
+/* Makes the Egg Summary the screen (ui_set, with a fade), or puts it over the current one (ui_push) when `overlay`. */
 void egsummary_screen_open(const egsummary_args* a);
 
 #ifdef __cplusplus

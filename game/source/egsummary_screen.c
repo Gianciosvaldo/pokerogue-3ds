@@ -481,5 +481,6 @@ void egsummary_screen_open(const egsummary_args* a) {
   S.want = S.loaded = -1;
   S.opened_ms = ui_now();
   ess_open(&S.G, n, S.animate);
-  ui_set(&g_screen);
+  if (a->overlay) ui_push(&g_screen);
+  else ui_set(&g_screen);
 }

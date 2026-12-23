@@ -81,6 +81,12 @@ echo "== runtest (external event storage, system data, save/resume) 300"
 RUNTEST_EVENT_STORE=1 RUNTEST_SYS=1 RUNTEST_SAVE=resume build/runtest 300 0 || failed="$failed runtest-event-store-save"
 echo "== runtest (external event storage, custom save/resume) 100"
 RUNTEST_EVENT_STORE=1 RUNTEST_CUSTOM=strong RUNTEST_SAVE=resume build/runtest 100 0 || failed="$failed runtest-event-store-custom"
+# Eggs that hatch on the first three waves of every run, under each Egg Skip setting: one egg plays its hatch; two or more on a wave ask, go to the Egg Summary,
+# or play each. 7 eggs make waves of three and two; 4 make waves of two and one. (egg_flow_plant.sh runs these over planted copies of run_screen.c.)
+echo "== runtest (eggs: the Egg Skip settings and the Egg Summary) 4 x 300"
+for eggs in "7 0" "7 1" "7 2" "4 1"; do
+  RUNTEST_SYS=1 RUNTEST_EGGS=${eggs% *} RUNTEST_EGG_SKIP=${eggs#* } build/runtest 300 0 || failed="$failed runtest-eggs-${eggs% *}-${eggs#* }"
+done
 # Keep the original first 100 cases and extend their deterministic sequence:
 # the smaller corpus can make every full-party choice Release, missing Cancel.
 # 400, not 300 (2026-12-16, lorenzo's OK): with upstream 1.12.3.0's moveset generator none of the first 300 runs catches with a full party, so the

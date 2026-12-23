@@ -76,7 +76,9 @@ static int n_select, n_error, n_exit, n_sprite_load, n_sprite_draw, n_tick;
 static int g_sprite_species = -1, g_sprite_form = -1, g_sprite_gender = -1, g_sprite_shiny = -1;
 static float g_now, g_oy;
 
+int g_pushed;
 void ui_set(ui_screen* s) { g_top = s; }
+void ui_push(ui_screen* s) { g_top = s; g_pushed++; }
 void ui_play_select(void) { n_select++; }
 void ui_play_error(void) { n_error++; }
 float ui_now(void) { return g_now; }
@@ -697,6 +699,16 @@ static void test_copy_and_empty(void) {
   egsummary_args a = {H, 0, 0, exited, &one};
   egsummary_screen_open(&a);
   CHECK(n_exit == 1 && g_top == NULL, "nothing to show: leaves at once, no screen");
+  /* overlay: pushed over the screen below, not set in its place */
+  n_exit = 0;
+  g_pushed = 0;
+  H[0] = mk(4, 0);
+  egsummary_args o = {H, 1, 0, exited, &one, true};
+  egsummary_screen_open(&o);
+  CHECK(g_pushed == 1 && g_top != NULL, "overlay: ui_push");
+  g_pushed = 0;
+  open(1, 0);
+  CHECK(g_pushed == 0 && g_top != NULL, "otherwise ui_set");
 }
 
 int main(void) {
