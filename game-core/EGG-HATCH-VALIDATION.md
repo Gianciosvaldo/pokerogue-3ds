@@ -35,6 +35,12 @@ natural GameManager startup and disable the framework's IV/nature overrides.
   caught. Controls cover the egg seed, hidden chance/override, IV boost, egg
   forms, old-zero recovery, egg reward classification and owning callback.
 
+Each hatch's GC_EV_EGG_HATCH event also carries what the profile held just before that hatch updated it (upstream's EggHatchData.setDex: the species'
+dex caught and nature bits, its root's starter ability bits and egg-move bits) and the hatched Pokemon's ability index. The Egg Summary (shown when two
+or more eggs hatch together) reads them to mark what is new. `egg-hatch-host-test` replays a batch of 2 and of 99 eggs and compares every event's
+before-state with the chain the earlier hatches of the batch left; five compiled faults (a before-state read after the update or left empty, a wrong ability
+index) are caught.
+
 Reproduce with Node 22:
 
 ```sh
