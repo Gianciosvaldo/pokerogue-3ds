@@ -86,6 +86,22 @@ trainerspecies, evolutions, pokemongen: its specialty table lives in `run_pokemo
 copies without the `rev-parse HEAD` line (`DIFF_MODE=gym` for the gym leaders and the Elite Four: `gymdiff.sh`'s producer has no post-process lines and so cannot see the
 closures that set `abilityIndex` after the constructor). `run-core/tools/trainerconfigplant.sh` plants the changed rules.
 
+## Balance code overlay (tenth patch)
+
+`balance-code-overlay-1.12.3.0.patch` goes on top of the rules-fixes tree (`git apply`; the offsets it needs are tolerated): the code hunks of v1.12.3.0 that move numbers the port
+reads from the dump. `move.ts`: Screech accuracy 85 to 100, Rock Slide accuracy 90 to 95 and flinch 30 to 20, Steel Wing 90 to 100, Metal Sound 85 to 100, Frost Breath 90 to 100,
+the second Substitute bypass in `hitsSubstitute` (`BypassSubstituteAbAttr`) and Curse reading the user's own types when its Tera type is Stellar
+(`returnOriginalTypesIfStellar`); `ab-attrs.ts` / `init-abilities.ts`: the new `BypassSubstituteAbAttr` (Stalwart has it, as the port's `PR_AC_BypassSubstituteAbAttr`) and Toxic Boost 1.5x to 2x.
+The evolution item weights of the same release are a separate patch in reward-core (`reward-core/tools/evolution-item-weights-overlay-1.12.3.0.patch`).
+Not in it on purpose: the Soothe Bell event weight (his timed events are his own).
+
+Rebuilding the tree the generated data comes from (`tools/redump.sh <tree>`, main reproduces byte for byte): the balance, egg-price, Ability Randomizer, Ability Randomizer follow-ups, Trace and
+rules-fixes overlays, then this one, plus the Battle Bond fusion hunk of upstream 74b0ca961 in `init-abilities.ts` (no overlay file carries it; without it closure `ability:210` differs).
+Leave the moveset-generator and trainer-config overlays OUT of that tree (`gen_tables.py` stops on `RequireTypeCondition`), and remove the two `SPECIAL_ORDER` lines
+(`ability-id.ts` and the empty builder in `init-abilities.ts`) because `gen_tables.py` asserts it is not in the dump's enum. Differentials (`tools/difftest.sh`, `doublesdiff.sh`) take the same stack with the Battle Bond hunk, SPECIAL_ORDER kept, and the
+moveset-generator and trainer-config overlays on top. The mystery-encounters overlay does not apply on top of that stack.
+`tests/fixtures/closure-identity.native.json.gz` is rebuilt from `gen/upstream/*.json` of the redump tree (same files, same producer; the `balance_overlay` field says what the tree held).
+
 ## Known producer settings (not in the producers' own comments)
 
 - `tests/mystery-weird.producer.test.ts`: `GC_W=42 GC_WD_N=120 GC_MYS_SEED=777`
