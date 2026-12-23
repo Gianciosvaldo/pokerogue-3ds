@@ -4,10 +4,10 @@
  * comments are its container offsets. The summary container sits at the
  * canvas bottom, so its y values are written Y(upstream y).
  *
- * Not ported: the hover tooltips (no pointer), the tera type icon (needs the
- * type_tera image tinted per type), the rainbow tint on a maxed candy count,
- * the held items' stack counts (the item-count bitmap font isn't in the packs
- * yet) and the fusion palette swap on the big sprite.
+ * Not ported: the hover tooltips (no pointer), the rainbow tint on a maxed
+ * candy count (a gold tint at 9999 is drawn) and the held items' stack counts
+ * (the item-count bitmap font isn't in the packs yet). The tera type icon is
+ * drawn and the fusion palette swap is in menus/sprite.c.
  */
 #include <math.h>
 #include <stdio.h>
