@@ -145,11 +145,11 @@ plant foes-width-two             's|  const float w = n == 1 ? WIN_W : (WIN_W - 
 plant foes-x-step                's|    const float x = WIN_X + k \* (w + FOE_GAP);|    const float x = WIN_X + k * w;|' $P $PV
 plant foes-window-variant        's|    ui_window(x, l->foe_y, w, l->foe_h, WIN_THIN);|    ui_window(x, l->foe_y, w, l->foe_h, WIN_NORMAL);|' $P $PV
 plant foes-window-height         's|    ui_window(x, l->foe_y, w, l->foe_h, WIN_THIN);|    ui_window(x, l->foe_y, w, l->foe_h - 1, WIN_THIN);|' $P $PV
-plant foes-name-style            's|    draw_fit(TS_BATTLE_INFO, x + w / 2, l->foe_y + FOE_NAME_Y, foe->name, HEAD_PX, 0.5f, w - 2 \* PAD);|    draw_fit(TS_MESSAGE, x + w / 2, l->foe_y + FOE_NAME_Y, foe->name, HEAD_PX, 0.5f, w - 2 * PAD);|' $P $PV
-plant foes-name-font             's|foe->name, HEAD_PX, 0.5f, w - 2 \* PAD);|foe->name, TEXT_PX, 0.5f, w - 2 * PAD);|' $P $PV
-plant foes-name-origin           's|foe->name, HEAD_PX, 0.5f, w - 2 \* PAD);|foe->name, HEAD_PX, 0.0f, w - 2 * PAD);|' $P $PV
-plant foes-name-pad              's|foe->name, HEAD_PX, 0.5f, w - 2 \* PAD);|foe->name, HEAD_PX, 0.5f, w - PAD);|' $P $PV
-plant foes-name-unfitted         's|foe->name, HEAD_PX, 0.5f, w - 2 \* PAD);|foe->name, HEAD_PX, 0.5f, 100000.0f);|' $P $PV
+plant foes-name-style            's|    draw_fit(TS_BATTLE_INFO, x + w / 2, l->foe_y + FOE_NAME_Y, name, HEAD_PX, 0.5f, w - 2 \* PAD);|    draw_fit(TS_MESSAGE, x + w / 2, l->foe_y + FOE_NAME_Y, name, HEAD_PX, 0.5f, w - 2 * PAD);|' $P $PV
+plant foes-name-font             's|name, HEAD_PX, 0.5f, w - 2 \* PAD);|name, TEXT_PX, 0.5f, w - 2 * PAD);|' $P $PV
+plant foes-name-origin           's|name, HEAD_PX, 0.5f, w - 2 \* PAD);|name, HEAD_PX, 0.0f, w - 2 * PAD);|' $P $PV
+plant foes-name-pad              's|name, HEAD_PX, 0.5f, w - 2 \* PAD);|name, HEAD_PX, 0.5f, w - PAD);|' $P $PV
+plant foes-name-unfitted         's|name, HEAD_PX, 0.5f, w - 2 \* PAD);|name, HEAD_PX, 0.5f, 100000.0f);|' $P $PV
 plant foes-name-centre           's|draw_fit(TS_BATTLE_INFO, x + w / 2, l->foe_y + FOE_NAME_Y|draw_fit(TS_BATTLE_INFO, x + w / 3, l->foe_y + FOE_NAME_Y|' $P $PV
 plant foes-single-mode           's|      if (n == 1)   /\* upstream|      if (n >= 1)   /* upstream|' $P $PV
 plant foes-cell-font             's|l->foe_y + FOE_ROW_Y + FOE_ROW_H \* (float)(c / 2), cells\[c\], TEXT_PX, 0.5f, w / 2 - 4);|l->foe_y + FOE_ROW_Y + FOE_ROW_H * (float)(c / 2), cells[c], HEAD_PX, 0.5f, w / 2 - 4);|' $P $PV
@@ -236,5 +236,15 @@ plant tod-before-the-windows     '/^  tod_draw(WIN_X + WIN_W \* 3 \/ 4, WIN_Y + 
 plant tod-after-the-headings     '/^  tod_draw(WIN_X + WIN_W \* 3 \/ 4, WIN_Y + HEAD_H \/ 2);/d
 /^  text_draw(TS_SUMMARY_BLUE, WIN_X + PAD, WIN_Y + COL_Y, t, &h);/a\  tod_draw(WIN_X + WIN_W * 3 / 4, WIN_Y + HEAD_H / 2);' $P $PV
 plant tod-twice                  's/^  tod_draw(WIN_X + WIN_W \* 3 \/ 4, WIN_Y + HEAD_H \/ 2);/  tod_draw(WIN_X + WIN_W * 3 \/ 4, WIN_Y + HEAD_H \/ 2); tod_draw(WIN_X + WIN_W * 3 \/ 4, WIN_Y + HEAD_H \/ 2);/' $P $PV
+# a fused foe's two halves
+plant tap-no-hint                's/foe->fusion_species > 0 ? "  (tap)" : ""/""/' $P $PV
+plant tap-on-any-foe             's/^    if (st->foes\[i\].fusion_species <= 0) return false;/    ;/' $P $PV
+plant tap-never-back             's/^    g_halves_id\[i\] = shows_halves(st, i) ? 0 : st->foes\[i\].id;/    g_halves_id[i] = st->foes[i].id;/' $P $PV
+plant tap-by-slot-only           's/ \&\& g_halves_id\[i\] == st->foes\[i\].id; }/ \&\& g_halves_id[i] != 0; }/' $P $PV
+plant tap-wrong-window           's/^    g_halves_id\[i\] = shows_halves(st, i)/    g_halves_id[0] = shows_halves(st, i)/' $P $PV
+plant tap-under-the-window       's/y >= l.foe_y + l.foe_h) return false;/y >= l.foe_y + l.foe_h + 9) return false;/' $P $PV
+plant halves-swapped             's/i18n_species_name(foe->fusion_species)/i18n_species_name(foe->species)/' $P $PV
+plant halves-over-the-moves      '/^      snprintf(half, sizeof half, "+ %s"/,/^      continue;/s/^      continue;/      ;/' $P $PV
+plant halves-not-kept            's/^  g_state.foes\[foe\].fusion_species = fusion_species;/  (void)fusion_species;/' $S $SV
 echo "$total planted, $fails not caught"
 [ "$fails" = 0 ]

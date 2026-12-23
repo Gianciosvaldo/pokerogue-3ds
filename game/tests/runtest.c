@@ -82,6 +82,7 @@
 #include "run_menu.h"
 #include "run_saves.h"
 #include "run_screen.h"
+#include "field_panel.h"
 #include "save.h"
 #include "snd_fake.h"
 #include "ui.h"
@@ -1146,7 +1147,7 @@ bool bv_playing(void) { return W.playing; }
 
 void bv_set_item_bars(const bv_item *foe,int nf,const bv_item *keys,int nk,int luck){(void)foe;(void)nf;(void)keys;(void)nk;(void)luck;}
 /* the bottom screen's HUD row (wave, biome, money): what the run last gave the view, checked at every command against the run itself */
-static int hud_wave, n_hud_commands;
+static int hud_wave, n_hud_commands, n_foe_halves;
 static char hud_biome[48], hud_money[32];
 void bv_set_hud(int wave, const char* biome, const char* money) {
   hud_wave = wave;
@@ -1217,6 +1218,14 @@ void bv_ask_command(const bv_command_opts* opts, void (*on_command)(bv_command, 
   /* the HUD row's words are the run's own at the moment the command is asked: the wave, a biome name, the money */
   if (hud_wave != (int)r->wave || !hud_biome[0] || !hud_money[0]) BAD("HUD row at a command: wave %d (the run's %d), biome \"%s\", money \"%s\"", hud_wave, (int)r->wave, hud_biome, hud_money);
   n_hud_commands++;
+  /* the Field view's panel: a fused foe's two halves (a tap on its window shows them); a disguise shows its disguise's */
+  for (int i = 0; i < 2; i++) {
+    const pr_pokemon* p = r->bt.field[2 + i];
+    const fp_foe* foe = &fp_current()->foes[i];
+    if (!foe->present || !p || W.mon[2 * i + 1].illusion) continue;
+    if (foe->fusion_species != p->fusion_species) BAD("the Field view says foe %d has fusion species %d, it has %d", i, foe->fusion_species, p->fusion_species);
+    n_foe_halves += foe->fusion_species > 0;
+  }
   /* the bottom screen's foe item bar: one icon per enemy item the item table can draw, each with its own stack, for the Pokemon on the field
    * and the tokens (a benched Pokemon's held items are not on the bar: upstream's isIconVisible) */
   {
@@ -3156,6 +3165,7 @@ int main(int argc, char** argv) {
   } else if (n_ops[0] || n_pcs) BAD("Classic (Fusion) in another mode");
   if (n_fuse_scenes != n_fusions + n_op_scenes) BAD("%d fusion scenes for %d fusions", n_fuse_scenes, n_fusions + n_op_scenes);
   printf("DNA Splicers: %d party screens, %d fusions (%d previews, %d answered B first), %d backed out; %d evolutions of a fused member's fusion half, %d of them shown on the field\n", n_fuse_opens, n_fusions, n_previews, n_preview_back, n_fuse_back, n_evo_fusion, n_evo_half_shown);
+  if (fusion_on && !n_foe_halves) BAD("no fused foe in the Field view");
   if (fusion_on && !custom_strong && runs >= 10000 && !n_evo_half_shown) BAD("no fusion whose second half evolved was shown as the new pair");
   if (scanner_fixture) {
     printf("IV scanner: %d accepted, %d declined, %d windows\n",n_scanner_yes,n_scanner_no,n_scanner_windows);

@@ -49,6 +49,12 @@ const char* i18n_t(char* out, int n, const char* key, ...) {
   return out;
 }
 
+const char* i18n_species_name(int id) {
+  static char name[16];
+  snprintf(name, sizeof name, "S%d", id);
+  return name;
+}
+
 typedef struct {
   char text[FP_LINE_CHARS];
   float x, y, origin_x;
@@ -658,6 +664,52 @@ int main(void) {
   n_text = n_win = 0;
   fp_draw();
   CHECK(T[5].font_px == 54 && T[6].font_px == 60 && T[7].font_px == 60 && T[8].font_px == 72, "in half a window: %d %d %d %d", T[5].font_px, T[6].font_px, T[7].font_px, T[8].font_px);
+
+  /* ---- a fused foe (lorenzo, 2026-12-23): "(tap)" after its name; a tap on its window shows its two halves for the moves, another one the moves again */
+  memset(&fs, 0, sizeof fs);
+  fs.foes[0].present = true;
+  fs.foes[0].id = 7;
+  snprintf(fs.foes[0].name, sizeof fs.foes[0].name, "Charmewtwo");
+  fp_set_state(&fs);
+  CHECK(!fp_touch(160, 110), "not a fusion: the tap is not the panel's");
+  fp_set_halves(0, 4, 150);
+  fp_set_halves(-1, 1, 1), fp_set_halves(2, 1, 1);
+  CHECK(fp_current()->foes[0].species == 4 && fp_current()->foes[0].fusion_species == 150 && fp_current()->foes[1].fusion_species == 0, "the halves");
+  n_text = n_win = 0;
+  fp_draw();
+  CHECK(n_text == 4 + 5 && !strcmp(T[4].text, "Charmewtwo  (tap)") && !strcmp(T[5].text, "???"), "a fused foe's moves: %s", T[4].text);
+  CHECK(!fp_touch(160, 91) && !fp_touch(160, W[2].y + W[2].h) && !fp_touch(5, 110) && !fp_touch(314, 110) && !fp_touch(160, 60), "beside the window");
+  CHECK(fp_touch(6, 92), "the window's corner");
+  n_text = n_win = 0;
+  fp_draw();
+  CHECK(n_win == 3 && n_text == 4 + 3 && !strcmp(T[5].text, "S4") && !strcmp(T[6].text, "+ S150"), "the halves: %d texts", n_text);
+  CHECK(T[5].x == 160 && T[5].y == 109 && T[6].x == 160 && T[6].y == 121 && T[5].origin_x == 0.5f && T[6].origin_x == 0.5f && T[5].font_px == 72, "their place");
+  /* it stays over a settle, and another Pokemon in the slot starts with its moves */
+  fp_set_state(&fs), fp_set_halves(0, 4, 150);
+  n_text = 0, fp_draw();
+  CHECK(n_text == 4 + 3, "kept over a settle");
+  fs.foes[0].id = 8;
+  fp_set_state(&fs), fp_set_halves(0, 4, 150);
+  n_text = 0, fp_draw();
+  CHECK(n_text == 4 + 5, "the next Pokemon's moves");
+  fs.foes[0].id = 7;
+  fp_set_state(&fs), fp_set_halves(0, 4, 150);
+  CHECK(fp_touch(313, 136), "the other corner");
+  n_text = 0, fp_draw();
+  CHECK(n_text == 4 + 5, "the moves again");
+  /* two foes: each window is its own */
+  fs.foes[1].present = true;
+  fs.foes[1].id = 9;
+  fp_set_state(&fs), fp_set_halves(0, 4, 150), fp_set_halves(1, 25, 1);
+  CHECK(!fp_touch(160, 110) && fp_touch(162, 160), "the gap, the second window");
+  n_text = 0, fp_draw();
+  CHECK(n_text == 4 + 5 + 3 && !strcmp(T[5].text, "???") && !strcmp(T[10].text, "S25") && T[10].x == 238 && !strcmp(T[11].text, "+ S1"), "the second's halves");
+  CHECK(fp_touch(157, 110) && fp_touch(162, 110), "the first on, the second off");
+  n_text = 0, fp_draw();
+  CHECK(n_text == 4 + 3 + 5 && !strcmp(T[5].text, "S4") && T[5].x == 82, "the first's halves");
+  fs.foes[0].present = fs.foes[1].present = false;
+  fp_set_state(&fs);
+  CHECK(!fp_touch(160, 110), "no foe");
 
   /* ---- the arena yields to the foes: a column with more lines than fit shows the ones that fit and "+N" for the rest, and the foes never end below 188 */
   short_keys = true;

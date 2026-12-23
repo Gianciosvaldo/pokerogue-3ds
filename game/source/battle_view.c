@@ -523,6 +523,7 @@ typedef enum { BV_VIEW_DEBUG, BV_VIEW_STANDARD, BV_VIEW_FIELD, BV_VIEW_COUNT } b
 static bottom_view g_view = BV_VIEW_DEBUG;
 /* the Field view's panel (field_panel.c, arena effects), drawn by the app's hook: none = the view shows nothing but the key labels */
 static void (*field_view_hook)(void);
+static bool (*field_touch_hook)(float x, float y);
 static bool g_view_held, g_speed_held;
 static const char* (*speed_hook)(bool step);
 static bool step_doubles(float dt) {
@@ -3988,6 +3989,11 @@ static void bv_draw(ui_screen* s, rr_screen which) {
 
 /* A tap on the bottom screen (physical px). The command and fight menus' cells act as their button does with the cursor on them; in
  * the fight menu a tap above the strip goes back, like B. The item bars are on the top screen: no touch there. */
+static bool field_touch(float px, float py) {
+  if (g_view != BV_VIEW_FIELD || !field_touch_hook || !field_touch_hook(px, py)) return false;
+  ui_play_select();
+  return true;
+}
 static bool bv_touch(ui_screen* s, float px, float py) {
   (void)s;
   const float x = px, y = ui_bottom_ui_y(py);
@@ -4008,13 +4014,14 @@ static bool bv_touch(ui_screen* s, float px, float py) {
       B.cmd_cursor = (x < 261 ? 0 : 1) + (y < -24 ? 0 : 2);
       return bv_input(NULL, BTN_ACTION);
     }
-    return false;
+    return field_touch(px, py);
   }
   if (B.mode == M_FIGHT) {
     if (x < 240 && y >= -48) {
       B.move_cursor = (x < 125 ? 0 : 1) + (y < -24 ? 0 : 2);
       return bv_input(NULL, BTN_ACTION);
     }
+    if (y < -48 && field_touch(px, py)) return true; /* the Field view's panel, before "back" */
     if (y < -48 && !B.duel.on) return bv_input(NULL, BTN_CANCEL);
   }
   return false;
@@ -4128,6 +4135,7 @@ void bv_set_item_bars(const bv_item *foe,int n_foe,const bv_item *keys,int n_key
 }
 
 void bv_set_field_view(void (*draw)(void)) { field_view_hook = draw; }
+void bv_set_field_touch(bool (*touch)(float x, float y)) { field_touch_hook = touch; }
 
 void bv_set_hud(int wave, const char* biome, const char* money) {
   B.hud.wave = wave;

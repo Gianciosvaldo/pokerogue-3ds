@@ -92,6 +92,12 @@ void fp_snapshot(const pr_battle* bt, const char* name2, const char* name3) {
   read_foe(bt->field[3], name3, &g_state.foes[1]);
 }
 
+void fp_set_halves(int foe, int species, int fusion_species) {
+  if (foe < 0 || foe >= FP_FOES) return;
+  g_state.foes[foe].species = species;
+  g_state.foes[foe].fusion_species = fusion_species;
+}
+
 void fp_new_battle(void) { g_n_track = 0; }   /* track_of clears a record when it takes it */
 
 const fp_state* fp_current(void) { return &g_state; }
