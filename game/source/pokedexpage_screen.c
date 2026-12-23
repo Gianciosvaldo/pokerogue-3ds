@@ -28,6 +28,12 @@
 #define ROW_H 20
 #define ROW_Y(i) (MENU_Y + 5 + (i) * ROW_H)
 #define NOTE_Y 205
+/* the panels */
+#define LIST_Y 4
+#define LIST_ROW_Y(i) (LIST_Y + 5 + (i) * ROW_H)
+#define DESC_Y 178
+#define BAR_X 150
+#define BAR_PX 0.6f /* a bar's width per point of a base stat (255 is the most) */
 #define HINT_X 10
 #define HINT_Y 224
 #define BG_COLOR RR_RGBA(0x00, 0x68, 0x60, 255)
@@ -38,6 +44,14 @@ static const char* const MENU_KEYS[PDP_MENU] = {
     "pokedexUiHandler:menuNatures",   "pokedexUiHandler:menuRibbons",   "pokedexUiHandler:menuEvolutions"};
 static const char* const GROWTH_KEYS[6] = {"growth:erratic", "growth:fast", "growth:mediumFast", "growth:mediumSlow", "growth:slow", "growth:fluctuating"};
 static const uint32_t VARIANT_TINT[3] = {0xf8c020, 0x20f8f0, 0xe81048}; /* getVariantTint */
+static const char* const STAT_KEYS[6] = {"pokemonInfo:stat.hpShortened",    "pokemonInfo:stat.atkShortened",   "pokemonInfo:stat.defShortened",
+                                         "pokemonInfo:stat.spatkShortened", "pokemonInfo:stat.spdefShortened", "pokemonInfo:stat.spdShortened"};
+/* the menu entries that open something in this version (upstream MenuOptions) */
+#define OPT_BASE_STATS 0
+#define OPT_ABILITIES 1
+#define OPT_NATURES 6
+
+typedef enum { PANEL_NONE, PANEL_STATS, PANEL_LIST } panel_kind;
 
 typedef enum { H_BACK, H_SHINY, H_FORM, H_GENDER, H_COUNT } hint_id;
 static const char* const HINT_TEXT[H_COUNT] = {"B: back", "R: shiny", "L: form", "ZL: gender"};
@@ -47,6 +61,10 @@ static struct {
   pdp_state P;
   bool left;
   bool note; /* A on a lit entry: the line that says it is not in this version */
+  panel_kind panel;
+  int stats[6], total;
+  pdp_entry entries[PDP_ENTRIES];
+  pdp_list list;
   int spr_form, spr_female, spr_shiny, spr_variant; /* the sprite the loaded one was made for */
   bool spr_tried, spr_ok;
   float spr_wait, spr_t0;
@@ -91,9 +109,60 @@ static void press(pdp_button b) {
   if (pdp_input(&S.P, b)) ui_play_select();
 }
 
-static bool pp_input(ui_screen* s, ui_button b) {
+/* A on the menu: the entry's panel, or the error sound where upstream refuses (or this version has nothing to open) */
+static void open_entry(void) {
+  const int at = S.P.v.menu_cursor;
+  if (at == OPT_BASE_STATS) {
+    if (pdp_base_stats(&S.P, S.stats, &S.total)) S.panel = PANEL_STATS;
+  } else if (at == OPT_ABILITIES || at == OPT_NATURES) {
+    const int n = at == OPT_ABILITIES ? pdp_abilities(&S.P, S.entries) : pdp_natures(&S.P, S.entries);
+    if (n > 0) {
+      pdp_list_open(&S.list, S.entries, n);
+      S.panel = PANEL_LIST;
+    }
+  } else {
+    S.note = !S.P.v.menu_dark[at];
+  }
+  if (S.panel == PANEL_NONE) ui_play_error();
+  else ui_play_select();
+}
+
+static void close_panel(void) {
+  S.panel = PANEL_NONE;
+  ui_play_select();
+}
+
+/* a button while a panel is up; the card's own buttons do nothing then */
+static bool panel_input(ui_screen* s, ui_button b) {
   (void)s;
+  if (S.panel == PANEL_STATS) {
+    if (b == BTN_ACTION || b == BTN_CANCEL) {
+      S.panel = PANEL_NONE;
+      return true; /* upstream makes no sound here */
+    }
+    if (b != BTN_UP && b != BTN_DOWN) return false;
+    S.panel = PANEL_NONE; /* Up / Down close it and move the menu */
+    press(b == BTN_UP ? PDP_UP : PDP_DOWN);
+    return true;
+  }
+  switch (b) {
+    case BTN_UP:
+    case BTN_DOWN:
+      pdp_list_move(&S.list, b == BTN_DOWN);
+      ui_play_select();
+      return true;
+    case BTN_ACTION:
+      if (S.entries[S.list.scroll + S.list.cursor].kind == PDE_CANCEL) close_panel();
+      else ui_play_error(); /* an ability or a nature is only looked at */
+      return true;
+    case BTN_CANCEL: close_panel(); return true;
+    default: return false;
+  }
+}
+
+static bool pp_input(ui_screen* s, ui_button b) {
   if (S.left) return true;
+  if (S.panel != PANEL_NONE) return panel_input(s, b);
   switch (b) {
     case BTN_UP:
     case BTN_DOWN:
@@ -103,10 +172,7 @@ static bool pp_input(ui_screen* s, ui_button b) {
     case BTN_CYCLE_SHINY: press(PDP_CYCLE_SHINY); return true;
     case BTN_CYCLE_FORM: press(PDP_CYCLE_FORM); return true;
     case BTN_CYCLE_GENDER: press(PDP_CYCLE_GENDER); return true;
-    case BTN_ACTION:
-      S.note = !S.P.v.menu_dark[S.P.v.menu_cursor];
-      ui_play_error();
-      return true;
+    case BTN_ACTION: open_entry(); return true;
     case BTN_CANCEL:
       ui_play_select();
       S.left = true;
@@ -118,7 +184,8 @@ static bool pp_input(ui_screen* s, ui_button b) {
 
 /* the hints that apply now, in order */
 static int hints(const char* out[H_COUNT], hint_id id[H_COUNT]) {
-  const bool on[H_COUNT] = {true, S.P.v.can_shiny, S.P.v.can_form, S.P.v.can_gender};
+  const bool card = S.panel == PANEL_NONE; /* a panel has only B */
+  const bool on[H_COUNT] = {true, card && S.P.v.can_shiny, card && S.P.v.can_form, card && S.P.v.can_gender};
   int n = 0;
   for (int i = 0; i < H_COUNT; i++)
     if (on[i]) {
@@ -139,6 +206,17 @@ static bool pp_touch(ui_screen* s, float x, float y) {
     if (h < 0) return false;
     static const ui_button B[H_COUNT] = {BTN_CANCEL, BTN_CYCLE_SHINY, BTN_CYCLE_FORM, BTN_CYCLE_GENDER};
     return pp_input(s, B[id[h]]);
+  }
+  if (S.panel == PANEL_STATS) return false;
+  if (S.panel == PANEL_LIST) {
+    /* a tap on a shown row puts the cursor there; one on the row under it chooses it, as A does */
+    if (x < MENU_X || x >= MENU_X + MENU_W || y < LIST_ROW_Y(0) || y >= LIST_ROW_Y(S.list.rows)) return false;
+    const int row = (int)((y - (float)LIST_ROW_Y(0)) / ROW_H);
+    if (S.list.header[S.list.scroll + row]) return false;
+    if (row == S.list.cursor) return panel_input(s, BTN_ACTION);
+    S.list.cursor = row;
+    ui_play_select();
+    return true;
   }
   if (x < MENU_X || x >= MENU_X + MENU_W || y < ROW_Y(0) || y >= ROW_Y(PDP_MENU)) return false;
   const int row = (int)((y - (float)ROW_Y(0)) / ROW_H);
@@ -295,8 +373,74 @@ static void draw_right(void) {
   }
 }
 
-static void draw_bottom(void) {
-  rr_rect(0, 0, 320, 240, BG_COLOR);
+/* "Adamant (+Atk/-SpAtk)", "Hardy (-)": getNatureName with its effects */
+static void nature_line(int nature, char* out, size_t n) {
+  char name[64], key[96];
+  snprintf(key, sizeof key, "nature:%s", gm_enum_camel(GM_E_NATURE, nature, name, sizeof name));
+  int up, down;
+  pdp_nature_effect(nature, &up, &down);
+  if (up < 0) snprintf(out, n, "%s (-)", raw_or(key, name));
+  else {
+    char shown[64]; /* raw_or's text can be the next call's buffer */
+    snprintf(shown, sizeof shown, "%s", raw_or(key, name));
+    char raised[64];
+    snprintf(raised, sizeof raised, "%s", raw_or(STAT_KEYS[up + 1], ""));
+    snprintf(out, n, "%s (+%s/-%s)", shown, raised, raw_or(STAT_KEYS[down + 1], ""));
+  }
+}
+
+static void draw_stats(void) {
+  ui_window(MENU_X, LIST_Y, MENU_W, 7 * ROW_H + 16, WIN_NORMAL);
+  for (int i = 0; i < 6; i++) {
+    const float y = (float)LIST_ROW_Y(i);
+    char t[48];
+    snprintf(t, sizeof t, "%s: %d", raw_or(STAT_KEYS[i], ""), S.stats[i]);
+    text_draw(TS_WINDOW, MENU_X + 14, y + 2, t, NULL);
+    rr_rect(BAR_X + 1, y + 8, (float)S.stats[i] * BAR_PX, 5, RR_RGBA(0x00, 0x68, 0x60, 255));
+    rr_rect(BAR_X, y + 7, (float)S.stats[i] * BAR_PX, 5, RR_RGBA(0x66, 0xaa, 0x99, 255));
+  }
+  char t[64];
+  snprintf(t, sizeof t, "%s: %d", raw_or("pokedexUiHandler:baseTotal", "Total"), S.total);
+  text_draw(TS_MONEY_WINDOW, MENU_X + 14, (float)LIST_ROW_Y(6) + 6, t, NULL);
+}
+
+static void draw_list(void) {
+  ui_window(MENU_X, LIST_Y, MENU_W, S.list.rows * ROW_H + 10, WIN_NORMAL);
+  for (int row = 0; row < S.list.rows; row++) {
+    const pdp_entry* e = &S.entries[S.list.scroll + row];
+    char t[200], name[64], key[96];
+    text_style st = TS_WINDOW;
+    t[0] = 0;
+    switch (e->kind) {
+      case PDE_ABILITY:
+        snprintf(t, sizeof t, "%s", i18n_ability_name(e->id));
+        st = e->lit ? TS_SETTINGS_VALUE : TS_SHADOW_TEXT;
+        break;
+      case PDE_HIDDEN_HEADER:
+        snprintf(t, sizeof t, "%s", raw_or("pokedexUiHandler:hidden", "Hidden:"));
+        st = TS_MONEY_WINDOW;
+        break;
+      case PDE_PASSIVE_HEADER:
+        snprintf(t, sizeof t, "%s", raw_or("pokedexUiHandler:passive", "Passive:"));
+        st = TS_MONEY_WINDOW;
+        break;
+      case PDE_NATURE: nature_line(e->id, t, sizeof t); break;
+      default: snprintf(t, sizeof t, "%s", raw_or("menu:cancel", "Cancel")); break;
+    }
+    text_draw(st, MENU_X + 24, (float)LIST_ROW_Y(row) + 2, t, NULL);
+    /* the description of the ability under the cursor, under the list */
+    if (row == S.list.cursor && e->kind == PDE_ABILITY) {
+      snprintf(key, sizeof key, "ability:%s.description", gm_enum_camel(GM_E_ABILITY_ID, e->id, name, sizeof name));
+      text_opts o = text_defaults();
+      o.wrap_w = 304;
+      o.max_lines = 3;
+      text_draw(TS_TOOLTIP_CONTENT, 8, DESC_Y, raw_or(key, ""), &o);
+    }
+  }
+  ui_cursor(MENU_X + 14, (float)LIST_ROW_Y(S.list.cursor) + ROW_H / 2);
+}
+
+static void draw_menu(void) {
   ui_window(MENU_X, MENU_Y, MENU_W, PDP_MENU * ROW_H + 10, WIN_NORMAL);
   for (int i = 0; i < PDP_MENU; i++)
     text_draw(S.P.v.menu_dark[i] ? TS_SHADOW_TEXT : TS_WINDOW, MENU_X + 24, (float)ROW_Y(i) + 2, raw_or(MENU_KEYS[i], MENU_KEYS[i]), NULL);
@@ -306,6 +450,13 @@ static void draw_bottom(void) {
     o.origin_x = 0.5f;
     text_draw(TS_INSTRUCTIONS_TEXT, 160, NOTE_Y, "This page is not in this version yet.", &o);
   }
+}
+
+static void draw_bottom(void) {
+  rr_rect(0, 0, 320, 240, BG_COLOR);
+  if (S.panel == PANEL_STATS) draw_stats();
+  else if (S.panel == PANEL_LIST) draw_list();
+  else draw_menu();
   const char* text[H_COUNT];
   hint_id id[H_COUNT];
   const int n = hints(text, id);

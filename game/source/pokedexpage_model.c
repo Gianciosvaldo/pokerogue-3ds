@@ -410,3 +410,75 @@ bool pdp_input(pdp_state* s, pdp_button b) {
   }
   return success;
 }
+
+bool pdp_base_stats(const pdp_state* s, int out[6], int* total) {
+  const pr_form* f = form_at(s->species, s->form_index);
+  if (!seen(s) || !f) return false;
+  for (int i = 0; i < 6; i++) out[i] = f->base_stats[i];
+  *total = f->base_total;
+  return true;
+}
+
+int pdp_abilities(const pdp_state* s, pdp_entry out[PDP_ENTRIES]) {
+  const pr_form* f = form_at(s->species, s->form_index);
+  if (!seen(s) || !f) return -1;
+  const gc_starter_entry* st = &s->sys->starters[s->starter_id];
+  int n = 0;
+  if (f->ability1) out[n++] = (pdp_entry){PDE_ABILITY, f->ability1, st->ability_attr & 1};
+  if (f->ability2 && f->ability2 != f->ability1) out[n++] = (pdp_entry){PDE_ABILITY, f->ability2, st->ability_attr & 2};
+  if (f->ability_hidden && f->ability_hidden != f->ability1) {
+    out[n++] = (pdp_entry){PDE_HIDDEN_HEADER, 0, true};
+    out[n++] = (pdp_entry){PDE_ABILITY, f->ability_hidden, st->ability_attr & 4};
+  }
+  if (f->passive) {
+    out[n++] = (pdp_entry){PDE_PASSIVE_HEADER, 0, true};
+    out[n++] = (pdp_entry){PDE_ABILITY, f->passive, st->passive_attr > 0};
+  }
+  out[n++] = (pdp_entry){PDE_CANCEL, 0, true};
+  return n;
+}
+
+int pdp_natures(const pdp_state* s, pdp_entry out[PDP_ENTRIES]) {
+  if (!caught_of(s, s->starter)) return -1;
+  const uint32_t attr = s->sys->dex[page_starter(s)].nature_attr;
+  int n = 0;
+  for (int i = 0; i < 25; i++)
+    if (attr & (1u << (i + 1))) out[n++] = (pdp_entry){PDE_NATURE, i, true};
+  out[n++] = (pdp_entry){PDE_CANCEL, 0, true};
+  return n;
+}
+
+void pdp_nature_effect(int nature, int* up, int* down) {
+  /* the natures go by five for each raised stat (Atk, Def, Spd, SpAtk, SpDef), the lowered one in the same order within the five */
+  static const int STAT[5] = {0, 1, 4, 2, 3};
+  *up = *down = -1;
+  if (nature < 0 || nature >= 25 || nature / 5 == nature % 5) return;
+  *up = STAT[nature / 5];
+  *down = STAT[nature % 5];
+}
+
+static void list_step(pdp_list* l, bool down) {
+  if (down) {
+    if (l->cursor < l->rows - 1) l->cursor++;
+    else if (l->scroll < l->n - l->rows) l->scroll++;
+    else l->cursor = l->scroll = 0;
+  } else {
+    if (l->cursor > 0) l->cursor--;
+    else if (l->scroll > 0) l->scroll--;
+    else l->cursor = l->rows - 1, l->scroll = l->n - l->rows;
+  }
+}
+
+void pdp_list_open(pdp_list* l, const pdp_entry* e, int n) {
+  memset(l, 0, sizeof *l);
+  l->n = n;
+  l->rows = n < PDP_VISIBLE ? n : PDP_VISIBLE;
+  for (int i = 0; i < n; i++) l->header[i] = e[i].kind == PDE_HIDDEN_HEADER || e[i].kind == PDE_PASSIVE_HEADER;
+  while (l->header[l->scroll + l->cursor]) list_step(l, true);
+}
+
+/* a list always ends with Cancel, so there is an entry to stop on */
+void pdp_list_move(pdp_list* l, bool down) {
+  do list_step(l, down);
+  while (l->header[l->scroll + l->cursor]);
+}

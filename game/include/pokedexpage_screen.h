@@ -4,10 +4,10 @@
  * This version has the main view only. The top screen shows the species: its sprite (grey when only seen, black when never seen), number (gold for a
  * shiny), category, name or "???", gender, types, form, growth rate, luck, how many were caught and hatched (or "uncaught"), candies with the friendship
  * shading and the shiny stars. The bottom screen lists upstream's nine entries (base stats, abilities, level / egg / TM moves, biomes, natures, ribbons,
- * evolutions), dimmed where upstream dims them. D-pad moves the menu; R, L and ZL cycle shiny, form and gender where upstream allows it (each also a tap
+ * evolutions), dimmed where upstream dims them. A on base stats, abilities or natures opens that panel in the menu's place (B closes it). D-pad moves the menu; R, L and ZL cycle shiny, form and gender where upstream allows it (each also a tap
  * on its hint, so a 3DS without ZL can use it); B goes back to the list, which is left as it was. What is shown is pokedexpage_model.h.
  *
- * Not ported yet (later tasks): what the nine entries open (A makes the error sound, and a lit entry says so), the stat toggle, buying passives, cost
+ * Not ported yet (later tasks): what the other six entries open (A makes the error sound, and a lit entry says so), the stat toggle, buying passives, cost
  * reductions and eggs with candies, LEFT / RIGHT to the next species, the cry. The split over the two screens is this port's own: upstream has one.
  */
 #ifndef GM_POKEDEXPAGE_SCREEN_H

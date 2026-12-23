@@ -79,6 +79,35 @@ typedef struct {
   pdp_view v;
 } pdp_state;
 
+/* ---- the panels the menu opens (ACTION): base stats, abilities, natures ---- */
+typedef enum { PDE_ABILITY, PDE_HIDDEN_HEADER, PDE_PASSIVE_HEADER, PDE_NATURE, PDE_CANCEL } pdp_entry_kind;
+typedef struct {
+  pdp_entry_kind kind; /* the headers cannot be chosen */
+  int id;              /* AbilityId or Nature */
+  bool lit;            /* an ability or passive the starter has unlocked; natures and Cancel are always lit */
+} pdp_entry;
+#define PDP_ENTRIES 27 /* 25 natures and Cancel */
+
+/* The form's base stats (HP, Atk, Def, SpAtk, SpDef, Spd) and their total; false where upstream refuses (never seen). */
+bool pdp_base_stats(const pdp_state* s, int out[6], int* total);
+/* The abilities list: the form's abilities (a repeated one once), "Hidden" and its ability, "Passive" and the passive, Cancel. -1: refused (never seen). */
+int pdp_abilities(const pdp_state* s, pdp_entry out[PDP_ENTRIES]);
+/* The natures the starter has been caught with, then Cancel. -1: refused (the starter not caught). */
+int pdp_natures(const pdp_state* s, pdp_entry out[PDP_ENTRIES]);
+/* The stat a nature raises and lowers: 0 Atk, 1 Def, 2 SpAtk, 3 SpDef, 4 Spd; both -1 for a neutral one. */
+void pdp_nature_effect(int nature, int* up, int* down);
+
+/* The cursor of such a list (upstream's option list): PDP_VISIBLE rows at a time, Up and Down wrap round the ends and pass over the headers. */
+#define PDP_VISIBLE 8
+typedef struct {
+  int n, rows;   /* entries, and how many are shown */
+  int cursor;    /* the row among those shown */
+  int scroll;    /* the first entry shown; the entry under the cursor is scroll + cursor */
+  bool header[PDP_ENTRIES];
+} pdp_list;
+void pdp_list_open(pdp_list* l, const pdp_entry* e, int n);
+void pdp_list_move(pdp_list* l, bool down);
+
 /* show() with the species and the list's preferences (NULL: upstream's default {shiny false, female true, variant 0}). */
 void pdp_open(pdp_state* s, const gc_system* sys, uint16_t species, const pdp_prefs* given);
 /* processInput for the buttons above; returns upstream's success (the select sound). */

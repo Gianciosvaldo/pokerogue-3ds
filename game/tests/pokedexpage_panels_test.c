@@ -1,0 +1,192 @@
+/* pokedexpage_panels_test: the species page's base stats, abilities and natures (source/pokedexpage_model.c) against upstream's real handler.
+ * The fixture is made by pokedex-panels.producer.test.ts (see it for the format).
+ *
+ *   make pokedexpage_panels_test && build/pokedexpage_panels_test [fixture]
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "gc/system.h"
+#include "pokedexpage_model.h"
+
+static int checks, failed, line_no, case_no;
+static void fail(const char* what, const char* got, const char* want) {
+  failed++;
+  if (failed <= 20) printf("FAIL case %d line %d, %s: model '%s', upstream '%s'\n", case_no, line_no, what, got, want);
+}
+static void eq_int(const char* what, long long got, long long want) {
+  checks++;
+  if (got == want) return;
+  char a[32], b[32];
+  snprintf(a, sizeof a, "%lld", got), snprintf(b, sizeof b, "%lld", want);
+  fail(what, a, b);
+}
+static void eq_str(const char* what, const char* got, const char* want) {
+  checks++;
+  if (strcmp(got, want)) fail(what, got, want);
+}
+
+#define NAB 700
+static char ab_name[NAB][48], nat_plain[25][24], nat_label[25][64], stat_name[5][16], hdr_hidden[32], hdr_passive[32], hdr_cancel[32];
+static int style_value, style_shadow, style_money;
+static gc_system sys;
+static pdp_state page;
+static bool opened;
+static int case_species, case_form;
+
+static void open_page(void) {
+  if (opened) return;
+  /* the producer's preferences: only a form, or upstream's defaults */
+  const pdp_prefs given = {PDP_UNSET, case_form, PDP_UNSET, PDP_UNSET};
+  pdp_open(&page, &sys, (uint16_t)case_species, case_form >= 0 ? &given : NULL);
+  opened = true;
+}
+
+/* one list's expected lines: the model's entries, then upstream's E lines are compared one by one */
+static pdp_entry list[PDP_ENTRIES];
+static int list_n, list_i;
+
+static void check_entry(char* f[], int nf) {
+  if (nf < 4) return;
+  if (list_i >= list_n) {
+    eq_int("an entry more than the model has", list_i, list_n - 1);
+    list_i++;
+    return;
+  }
+  const pdp_entry* e = &list[list_i++];
+  char label[96], color[16];
+  int selectable = 1;
+  strcpy(color, "-");
+  switch (e->kind) {
+    case PDE_ABILITY:
+      snprintf(label, sizeof label, "%s", e->id > 0 && e->id < NAB ? ab_name[e->id] : "?");
+      snprintf(color, sizeof color, "%d", e->lit ? style_value : style_shadow);
+      break;
+    case PDE_HIDDEN_HEADER:
+    case PDE_PASSIVE_HEADER:
+      snprintf(label, sizeof label, "%s", e->kind == PDE_HIDDEN_HEADER ? hdr_hidden : hdr_passive);
+      snprintf(color, sizeof color, "%d", style_money);
+      selectable = 0;
+      break;
+    case PDE_NATURE: {
+      int up, down;
+      pdp_nature_effect(e->id, &up, &down);
+      if (up < 0) snprintf(label, sizeof label, "%s (-)", nat_plain[e->id % 25]);
+      else snprintf(label, sizeof label, "%s (+%s/-%s)", nat_plain[e->id % 25], stat_name[up], stat_name[down]);
+      eq_str("the nature's label against getNatureName", label, nat_label[e->id % 25]);
+      break;
+    }
+    default: snprintf(label, sizeof label, "%s", hdr_cancel); break;
+  }
+  eq_str("entry label", label, f[1]);
+  eq_str("entry colour", color, f[2]);
+  eq_int("entry selectable", selectable, atoi(f[3]));
+}
+
+static void list_done(void) {
+  if (list_n >= 0 && list_i != list_n) eq_int("entries", list_n, list_i);
+  list_n = -1;
+  list_i = 0;
+}
+
+int main(int argc, char** argv) {
+  const char* path = argc > 1 ? argv[1] : "fixtures/pokedex-panels.native.txt.gz";
+  char cmd[1024];
+  snprintf(cmd, sizeof cmd, "gzip -dcf '%s'", path);
+  FILE* in = popen(cmd, "r");
+  if (!in) return 2;
+  static char line[4096];
+  int cases = 0, stats = 0, lists = 0, moved = 0;
+  list_n = -1;
+  while (fgets(line, sizeof line, in)) {
+    line_no++;
+    line[strcspn(line, "\n")] = 0;
+    char* f[48];
+    int nf = 0;
+    for (char* p = line; p && nf < 48; nf++) {
+      f[nf] = p;
+      p = strchr(p, '\t');
+      if (p) *p++ = 0;
+    }
+    if (!strcmp(f[0], "HDR") && nf >= 3) {
+      snprintf(!strcmp(f[1], "hidden") ? hdr_hidden : !strcmp(f[1], "passive") ? hdr_passive : hdr_cancel, 32, "%s", f[2]);
+    } else if (!strcmp(f[0], "STYLE") && nf >= 4) {
+      style_value = atoi(f[1]), style_shadow = atoi(f[2]), style_money = atoi(f[3]);
+    } else if (!strcmp(f[0], "NATNAME") && nf >= 4) {
+      snprintf(nat_plain[atoi(f[1]) % 25], 24, "%s", f[2]);
+      snprintf(nat_label[atoi(f[1]) % 25], 64, "%s", f[3]);
+    } else if (!strcmp(f[0], "STATNAME") && nf >= 3) {
+      snprintf(stat_name[atoi(f[1]) % 5], 16, "%s", f[2]);
+    } else if (!strcmp(f[0], "ABNAME") && nf >= 3) {
+      const int id = atoi(f[1]);
+      if (id > 0 && id < NAB) snprintf(ab_name[id], sizeof ab_name[id], "%s", f[2]);
+    } else if (!strcmp(f[0], "CASE") && nf >= 4) {
+      list_done();
+      memset(&sys, 0, sizeof sys);
+      case_no = atoi(f[1]), case_species = atoi(f[2]), case_form = atoi(f[3]);
+      opened = false;
+      cases++;
+    } else if (!strcmp(f[0], "DEX") && nf >= 5) {
+      gc_dex_entry* e = &sys.dex[atoi(f[1])];
+      e->seen_attr = strtoull(f[2], NULL, 10);
+      e->caught_attr = strtoull(f[3], NULL, 10);
+      e->nature_attr = (uint32_t)strtoul(f[4], NULL, 10);
+    } else if (!strcmp(f[0], "STARTER") && nf >= 4) {
+      gc_starter_entry* st = &sys.starters[atoi(f[1])];
+      st->ability_attr = (uint32_t)atoi(f[2]);
+      st->passive_attr = (uint32_t)atoi(f[3]);
+    } else if (!strcmp(f[0], "PRESS") && nf >= 2) {
+      open_page();
+      pdp_input(&page, !strcmp(f[1], "CYCLE_SHINY") ? PDP_CYCLE_SHINY : !strcmp(f[1], "CYCLE_FORM") ? PDP_CYCLE_FORM : PDP_CYCLE_GENDER);
+    } else if (!strcmp(f[0], "STATS") && nf >= 2) {
+      open_page();
+      list_done();
+      int v[6], total = 0;
+      const bool ok = pdp_base_stats(&page, v, &total);
+      eq_int("base stats allowed", ok, atoi(f[1]));
+      if (ok && atoi(f[1]) && nf >= 9) {
+        for (int i = 0; i < 6; i++) eq_int("base stat", v[i], atoi(f[2 + i]));
+        eq_int("base total", total, atoi(f[8]));
+        stats++;
+      }
+    } else if ((!strcmp(f[0], "ABIL") || !strcmp(f[0], "NATS")) && nf >= 2) {
+      open_page();
+      list_done();
+      list_n = !strcmp(f[0], "ABIL") ? pdp_abilities(&page, list) : pdp_natures(&page, list);
+      eq_int(!strcmp(f[0], "ABIL") ? "abilities" : "natures", list_n, atoi(f[1]));
+      if (atoi(f[1]) < 0) list_n = -1;
+      list_i = 0;
+      lists += list_n >= 0;
+    } else if (!strcmp(f[0], "E") && list_n >= 0) {
+      check_entry(f, nf);
+    } else if (!strcmp(f[0], "CUR") && list_n > 0 && nf >= 2) {
+      pdp_list l;
+      pdp_list_open(&l, list, list_n);
+      int at = 0, scroll = 0;
+      for (int i = 1; i < nf; i++) {
+        const char* s = f[i];
+        if (i > 1) pdp_list_move(&l, *s++ == 'D');
+        if (sscanf(s, "%d:%d", &at, &scroll) != 2) break;
+        eq_int("list cursor", l.scroll + l.cursor, at);
+        eq_int("list scroll", l.scroll, scroll);
+        moved++;
+      }
+    } else if (!strcmp(f[0], "CRASH")) {
+      failed++;
+      printf("FAIL the producer crashed: %s\n", nf > 1 ? f[1] : "");
+    }
+  }
+  list_done();
+  pclose(in);
+  if (!cases || !stats || !lists) {
+    printf("FAIL nothing compared (%d cases, %d stats, %d lists)\n", cases, stats, lists);
+    failed++;
+  }
+  if (!moved) {
+    printf("FAIL no list was walked\n");
+    failed++;
+  }
+  printf("pokedexpage_panels_test: %d cases, %d stat panels, %d lists, %d cursor places, %d checks, %d failed\n", cases, stats, lists, moved, checks, failed);
+  return failed ? 1 : 0;
+}

@@ -57,6 +57,8 @@ static struct { int species; float x, y, scale; rr_color tint; } g_icon;
 static int n_icons;
 static struct { float x, y, w, h; rr_color c; int screen; } g_rect0[2];
 static int n_rects[2];
+static struct { float x, y, w, h; rr_color c; } g_bars[32];
+static int n_bars;
 static struct { int w, h; float x, y; rr_color tint; } g_crop;
 static int n_crops;
 static float g_cur_x, g_cur_y;
@@ -76,6 +78,7 @@ float ui_now(void) { return g_now; }
 bool ui_space(ui_space_id sp) { return (sp == UI_PHYS_TOP) == (g_which == 0) && (sp == UI_PHYS_TOP || sp == UI_PHYS_BOTTOM); }
 const rr_draw_opts RR_DEFAULT_OPTS = {0, 0, 1, 1, 0, 0xffffffffu};
 void rr_rect(float x, float y, float w, float h, rr_color c) {
+  if (g_which == 1 && n_rects[1] && n_bars < 32) g_bars[n_bars].x = x, g_bars[n_bars].y = y, g_bars[n_bars].w = w, g_bars[n_bars].h = h, g_bars[n_bars].c = c, n_bars++;
   if (!n_rects[g_which]++) {
     g_rect0[g_which].x = x, g_rect0[g_which].y = y, g_rect0[g_which].w = w, g_rect0[g_which].h = h, g_rect0[g_which].c = c;
   }
@@ -156,6 +159,11 @@ const char* i18n_t(char* out, int n, const char* key, ...) {
   snprintf(out, (size_t)n, "<%s %s=%s>", key, name, value);
   return out;
 }
+const char* i18n_ability_name(int id) {
+  char* b = rot();
+  snprintf(b, 96, "Ability%d", id);
+  return b;
+}
 const char* i18n_species_name(int id) {
   char* b = rot();
   snprintf(b, 96, "Species%d", id);
@@ -188,7 +196,7 @@ static const esf_i18n LOCALE = {loc_exists, loc_text, NULL};
 static void draw(int which) {
   g_which = which;
   if (which == 0) n_types = 0, n_images = 0, n_crops = 0, n_sprite_draw = 0, n_icons = 0;
-  if (which == 1) n_cursors = 0;
+  if (which == 1) n_cursors = 0, n_bars = 0;
   n_drawn = 0;
   n_rects[which] = 0;
   g_top->draw(g_top, which == 0 ? RR_TOP : RR_BOTTOM);
@@ -364,6 +372,10 @@ static void fill_species(uint16_t sp) {
   st->candy_count = (int)rnd(1000);
   st->friendship = (int)rnd(40);
   st->classic_win_count = rnd(3) == 0 ? 2 : 0;
+  st->ability_attr = rnd(8);
+  st->passive_attr = rnd(3) == 0 ? 1 : 0;
+  const int nm = (int)rnd(3);
+  e->nature_attr = nm == 0 ? 0 : nm == 1 ? (1u << 26) - 2 : (rnd(1u << 24) << 2 | rnd(4));
 }
 
 static const uint16_t SPECIAL[] = {25, 172, 26, 160, 491, 678, 780, 720, 898, 964, 999, 490, 489, 3, 6, 94, 201, 351, 386, 479, 493, 550, 876, 902, 888, 2026, 8901};
@@ -385,6 +397,7 @@ int main(void) {
   const ui_button BUTTONS[5] = {BTN_UP, BTN_DOWN, BTN_CYCLE_SHINY, BTN_CYCLE_FORM, BTN_CYCLE_GENDER};
   const pdp_button MODEL[5] = {PDP_UP, PDP_DOWN, PDP_CYCLE_SHINY, PDP_CYCLE_FORM, PDP_CYCLE_GENDER};
   int seen_special[6] = {0}, seen_crop = 0, seen_uncaught = 0, seen_female = 0, seen_star = 0, seen_black = 0, seen_grey = 0;
+  int seen_stats = 0, seen_rows = 0, seen_scrolled = 0, cancels = 0, panels_closed_exits = 0;
   for (int trial = 0; trial < 1500; trial++) {
     uint16_t sp = pick_species(trial);
     if (!known(sp)) continue;
@@ -442,17 +455,150 @@ int main(void) {
       CHECK(!differs && (changed || n_load == loads2) && n_load <= loads2 + 1, "trial %d species %d: the sprite follows", trial, sp);
     }
 
-    /* A: always the error sound (nothing opens yet); a lit entry also says why; moving takes the line away */
-    {
-      const int err = n_error, sel = n_select;
-      press(BTN_ACTION);
-      CHECK(n_error == err + 1 && n_select == sel, "trial %d: A errs", trial);
-      draw(1);
-      CHECK(!!find("This page is not in this version yet.") == !m.v.menu_dark[m.v.menu_cursor], "trial %d species %d: the line", trial, sp);
-      pdp_input(&m, PDP_DOWN);
-      press(BTN_DOWN);
+    /* A on every entry: base stats, abilities and natures open a panel where upstream allows it; anything else makes the error sound */
+    for (int opt = 0; opt < PDP_MENU; opt++) {
+      while (m.v.menu_cursor != opt) {
+        pdp_input(&m, PDP_DOWN);
+        press(BTN_DOWN);
+      }
       draw(1);
       CHECK(!find("This page is not in this version yet."), "trial %d: moving clears the line", trial);
+      int stats[6], total = 0, n = -1;
+      pdp_entry e[PDP_ENTRIES];
+      int kind = 0;
+      if (opt == 0 && pdp_base_stats(&m, stats, &total)) kind = 1;
+      if (opt == 1 || opt == 6) {
+        n = opt == 1 ? pdp_abilities(&m, e) : pdp_natures(&m, e);
+        if (n > 0) kind = 2;
+      }
+      const int sel = n_select, err = n_error;
+      press(BTN_ACTION);
+      CHECK(n_select == sel + (kind ? 1 : 0) && n_error == err + (kind ? 0 : 1), "trial %d species %d entry %d: A", trial, sp, opt);
+      draw(1);
+      if (!kind) {
+        CHECK(!!find("This page is not in this version yet.") == (opt != 0 && opt != 1 && opt != 6 && !m.v.menu_dark[opt]), "trial %d species %d entry %d: the line", trial, sp, opt);
+        CHECK(find("<pokedexUiHandler:menuBaseStats>") != NULL, "trial %d: the menu stays", trial);
+        continue;
+      }
+      CHECK(!find("<pokedexUiHandler:menuBaseStats>") && !find("This page is not in this version yet."), "trial %d: the panel takes the menu's place", trial);
+      CHECK(find("B: back") && !find("R: shiny") && !find("L: form") && !find("ZL: gender"), "trial %d: only B in a panel", trial);
+      /* the card's buttons do nothing while a panel is up */
+      {
+        const int s0 = n_select, e0 = n_error;
+        CHECK(!g_top->input(g_top, BTN_CYCLE_SHINY) && !g_top->input(g_top, BTN_CYCLE_FORM) && !g_top->input(g_top, BTN_CYCLE_GENDER) && !g_top->input(g_top, BTN_MENU), "trial %d: ignored", trial);
+        CHECK(n_select == s0 && n_error == e0, "trial %d: silently", trial);
+        draw(1);
+        CHECK(!find("<pokedexUiHandler:menuBaseStats>"), "trial %d: still up", trial);
+      }
+      if (kind == 1) {
+        static const char* const ST[6] = {"hp", "atk", "def", "spatk", "spdef", "spd"};
+        char t[96];
+        for (int k = 0; k < 6; k++) {
+          snprintf(t, sizeof t, "<pokemonInfo:stat.%sShortened>: %d", ST[k], stats[k]);
+          const drawn_t* d = find(t);
+          CHECK(d && d->y == 11.0f + 20.0f * (float)k, "trial %d species %d: stat %d", trial, sp, k);
+          /* its bar: a shadow and the bar, the width the stat's */
+          int bars = 0;
+          for (int b = 0; b < n_bars; b++)
+            bars += g_bars[b].y == 16.0f + 20.0f * (float)k && g_bars[b].x == 150 && g_bars[b].w == (float)stats[k] * 0.6f && g_bars[b].h == 5 && g_bars[b].c == RR_RGBA(0x66, 0xaa, 0x99, 255);
+          CHECK(bars == 1, "trial %d species %d: bar %d", trial, sp, k);
+        }
+        snprintf(t, sizeof t, "<pokedexUiHandler:baseTotal>: %d", total);
+        CHECK(find(t) != NULL, "trial %d species %d: total", trial, sp);
+        seen_stats++;
+        CHECK(!g_top->touch(g_top, 100, 60), "trial %d: a tap on the stats does nothing", trial);
+        const int how = (int)rnd(4), s0 = n_select;
+        if (how == 0) press(BTN_ACTION);
+        else if (how == 1) press(BTN_CANCEL);
+        else {
+          pdp_input(&m, how == 2 ? PDP_UP : PDP_DOWN);
+          press(how == 2 ? BTN_UP : BTN_DOWN);
+        }
+        CHECK(n_select == s0 + (how >= 2 ? 1 : 0), "trial %d: closing the stats %d", trial, how);
+      } else {
+        pdp_list l;
+        pdp_list_open(&l, e, n);
+        for (int move = 0, down = 1; move < 14; move++) {
+          draw(1);
+          CHECK(n_cursors == 1 && g_cur_y == 9.0f + 20.0f * (float)l.cursor + 10.0f, "trial %d species %d: list cursor %f", trial, sp, (double)g_cur_y);
+          for (int row = 0; row < l.rows; row++) {
+            const pdp_entry* en = &e[l.scroll + row];
+            const drawn_t* d = NULL;
+            for (int q = 0; q < n_drawn; q++)
+              if (g_drawn[q].x == 64 && g_drawn[q].y == 11.0f + 20.0f * (float)row) d = &g_drawn[q];
+            char t[128], camel[64];
+            int st = TS_WINDOW;
+            if (en->kind == PDE_ABILITY) snprintf(t, sizeof t, "Ability%d", en->id), st = en->lit ? TS_SETTINGS_VALUE : TS_SHADOW_TEXT;
+            else if (en->kind == PDE_HIDDEN_HEADER) snprintf(t, sizeof t, "<pokedexUiHandler:hidden>"), st = TS_MONEY_WINDOW;
+            else if (en->kind == PDE_PASSIVE_HEADER) snprintf(t, sizeof t, "<pokedexUiHandler:passive>"), st = TS_MONEY_WINDOW;
+            else if (en->kind == PDE_CANCEL) snprintf(t, sizeof t, "<menu:cancel>");
+            else {
+              int up, down_stat;
+              pdp_nature_effect(en->id, &up, &down_stat);
+              static const char* const ST[5] = {"atk", "def", "spatk", "spdef", "spd"};
+              if (up < 0) snprintf(t, sizeof t, "<nature:%s> (-)", gm_enum_camel(GM_E_NATURE, en->id, camel, sizeof camel));
+              else snprintf(t, sizeof t, "<nature:%s> (+<pokemonInfo:stat.%sShortened>/-<pokemonInfo:stat.%sShortened>)", gm_enum_camel(GM_E_NATURE, en->id, camel, sizeof camel), ST[up], ST[down_stat]);
+            }
+            CHECK(d && !strcmp(d->text, t) && d->style == st, "trial %d species %d row %d: '%s' wanted '%s'", trial, sp, row, d ? d->text : "", t);
+          }
+          int rows_drawn = 0, descs = 0;
+          for (int q = 0; q < n_drawn; q++) rows_drawn += g_drawn[q].x == 64, descs += g_drawn[q].style == TS_TOOLTIP_CONTENT;
+          CHECK(rows_drawn == l.rows, "trial %d: %d rows for %d", trial, rows_drawn, l.rows);
+          const pdp_entry* at = &e[l.scroll + l.cursor];
+          CHECK(descs == (at->kind == PDE_ABILITY), "trial %d species %d: description", trial, sp);
+          if (at->kind == PDE_ABILITY) {
+            char t[128], camel[64];
+            snprintf(t, sizeof t, "<ability:%s.description>", gm_enum_camel(GM_E_ABILITY_ID, at->id, camel, sizeof camel));
+            CHECK(find(t) && find(t)->y == 178, "trial %d species %d: %s", trial, sp, t);
+          }
+          seen_rows += l.rows;
+          seen_scrolled += l.scroll > 0;
+          /* A on anything but Cancel is only the error sound */
+          if (at->kind != PDE_CANCEL) {
+            const int s0 = n_select, e0 = n_error;
+            press(BTN_ACTION);
+            CHECK(n_error == e0 + 1 && n_select == s0, "trial %d: looking only", trial);
+          }
+          if (rnd(5) == 0) down = !down;
+          const int s0 = n_select;
+          pdp_list_move(&l, down);
+          press(down ? BTN_DOWN : BTN_UP);
+          CHECK(n_select == s0 + 1, "trial %d: a move sounds", trial);
+        }
+        /* taps: a shown row takes the cursor, a header does not, a tap off the rows does nothing */
+        {
+          const int row = (int)rnd((uint32_t)l.rows), s0 = n_select, e0 = n_error;
+          const float y = 9.0f + 20.0f * (float)row + (float)rnd(20);
+          if (l.header[l.scroll + row]) {
+            CHECK(!g_top->touch(g_top, 100, y) && n_select == s0, "trial %d: a header is not chosen", trial);
+          } else if (row != l.cursor) {
+            CHECK(g_top->touch(g_top, 100, y) && n_select == s0 + 1 && n_error == e0, "trial %d: a tap moves the cursor", trial);
+            l.cursor = row;
+          }
+          draw(1);
+          CHECK(g_cur_y == 9.0f + 20.0f * (float)l.cursor + 10.0f, "trial %d: cursor after a tap", trial);
+          CHECK(!g_top->touch(g_top, 39, 30) && !g_top->touch(g_top, 281, 30) && !g_top->touch(g_top, 100, 8) && !g_top->touch(g_top, 100, 9 + 20 * (float)l.rows), "trial %d: off the list", trial);
+        }
+        /* and out: B, the B hint, or Cancel chosen by A or by a second tap */
+        const int how = (int)rnd(4), s0 = n_select;
+        if (how == 0) press(BTN_CANCEL);
+        else if (how == 1) CHECK(g_top->touch(g_top, 12, 224), "trial %d: the B hint", trial);
+        else {
+          while (e[l.scroll + l.cursor].kind != PDE_CANCEL) {
+            pdp_list_move(&l, false);
+            press(BTN_UP);
+          }
+          const int s1 = n_select;
+          if (how == 2) press(BTN_ACTION);
+          else CHECK(g_top->touch(g_top, 100, 9.0f + 20.0f * (float)l.cursor + 3), "trial %d: a tap on Cancel", trial);
+          CHECK(n_select == s1 + 1, "trial %d: Cancel sounds", trial);
+          cancels++;
+        }
+        if (how < 2) CHECK(n_select == s0 + 1, "trial %d: B closes with the sound", trial);
+      }
+      draw(1);
+      CHECK(find("<pokedexUiHandler:menuBaseStats>") != NULL, "trial %d species %d entry %d: back on the menu", trial, sp, opt);
+      check_page(&m, trial, "after a panel");
     }
     /* taps: a row moves the cursor there (with the sound), its own row does nothing */
     {
@@ -489,6 +635,8 @@ int main(void) {
       if (trial & 1) press(BTN_CANCEL);
       else CHECK(g_top->touch(g_top, 12, 224), "trial %d: the B hint", trial);
       CHECK(n_exit == ex + 1 && n_select == sel + 1, "trial %d: B leaves once", trial);
+      CHECK(panels_closed_exits == n_exit - 1, "trial %d: no panel button left the page (%d of %d)", trial, panels_closed_exits, n_exit);
+      panels_closed_exits = n_exit;
       press(BTN_CANCEL);
       press(BTN_DOWN);
       press(BTN_ACTION);
@@ -512,6 +660,7 @@ int main(void) {
   }
   /* the random trials reached what they are meant to */
   CHECK(seen_special[1] && seen_special[2] && seen_special[3] && seen_special[4] && seen_special[5], "categories %d %d %d %d %d", seen_special[1], seen_special[2], seen_special[3], seen_special[4], seen_special[5]);
+  CHECK(seen_stats > 200 && seen_rows > 2000 && seen_scrolled > 200 && cancels > 200, "panels %d %d %d %d", seen_stats, seen_rows, seen_scrolled, cancels);
   CHECK(seen_crop > 50 && seen_uncaught > 50 && seen_female > 50 && seen_star > 20 && seen_black > 20 && seen_grey > 20, "reach %d %d %d %d %d %d", seen_crop, seen_uncaught, seen_female, seen_star, seen_black, seen_grey);
   printf("pokedexpage_screen_test: %d checks, %d failed\n", checks, failed);
   return failed ? 1 : 0;
