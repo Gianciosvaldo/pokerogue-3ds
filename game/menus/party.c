@@ -816,16 +816,16 @@ static bool action_for_option(int option) {
     unpause_option();
     return true;
   }
-  if (option == PO_RENAME && P.ev.on_rename) {
-    rename_option();
-    return true;
-  }
   if (option == PO_DESIGN && P.ev.on_design) {
     design_option();
     return true;
   }
   if ((option == PO_FUSE || option == PO_UNFUSE || option == PO_REVERSE) && P.ev.on_fusion_op) {
     fusion_option(option);
+    return true;
+  }
+  if (option == PO_RENAME && P.ev.on_rename) {
+    rename_option();
     return true;
   }
   if (option == PO_UNSPLICE) {
