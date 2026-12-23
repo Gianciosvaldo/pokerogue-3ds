@@ -483,6 +483,9 @@ static opt_screen_data g_opt_data;
 static bool opt_input(ui_screen* s, ui_button b) {
   opt_screen_data* d = s->data;
   if (d->pass_stats && b == BTN_STATS) return ui_input_below(b);   /* the battle's stat changes, over "Will you switch?" and the like */
+  /* A held A repeats every 250 ms: the repeat that arrives after the box opened is the press that opened it, not an answer. The box opens
+   * on Yes, so holding A on "Delete Run" would have answered Yes. Directions still repeat to move the cursor. */
+  if (ui_input_repeating() && b == BTN_ACTION) return true;
   if (!optlist_input(&d->list, b)) return false;
   if (d->list.chosen != -1) {
     int idx = d->list.chosen;
