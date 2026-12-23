@@ -399,7 +399,8 @@ int main(void) {
   CHECK(n_quit == 0 && run_menu_is_open(), "it asks before quitting");
   type_out();
   CHECK(has_text(UNSAVED) && !has_text(WARNING), "the sentence is the SD card's, not the battle warning");
-  CHECK(has_text(UNSAVED_FULL) && strlen(UNSAVED_FULL) <= 70, "the whole sentence is shown, and it is no longer than upstream's warning (%zu)", strlen(UNSAVED_FULL));
+  CHECK(has_text(UNSAVED_FULL) && strlen(UNSAVED_FULL) <= 70 && !has_text("before? Proceed") && !has_text("last one that did"),
+        "the whole sentence is shown, and it is no longer than upstream's warning (%zu)", strlen(UNSAVED_FULL));
   CHECK(press(BTN_ACTION), "Yes");
   CHECK(n_quit == 1, "Yes quits");
   /* turn 4 and unsaved: still that sentence (the battle's warning would understate the loss) */
