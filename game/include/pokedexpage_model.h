@@ -127,6 +127,19 @@ int pdp_ribbons(const pdp_state* s, uint8_t out[PDP_RIBBONS]);
 /* The tray's cursor over its n icons after one direction (upstream's RibbonTray.processInput). */
 typedef enum { PDP_TRAY_UP, PDP_TRAY_DOWN, PDP_TRAY_LEFT, PDP_TRAY_RIGHT } pdp_tray_dir;
 int pdp_ribbon_move(int cursor, int n, pdp_tray_dir dir);
+/* The candy menu (upstream's STATS button on the page): what can be bought for the species' starter, then Cancel. A part that is used up is left out. */
+typedef enum { PDP_CANDY_PASSIVE, PDP_CANDY_REDUCTION, PDP_CANDY_EGG, PDP_CANDY_CANCEL } pdp_candy_kind;
+typedef struct {
+  uint8_t kind;
+  bool lit;     /* enough candies (upstream draws the row lit, else greyed) */
+  int cost;     /* candies */
+  double value; /* PDP_CANDY_REDUCTION: the starter's point cost after it */
+} pdp_candy;
+#define PDP_CANDIES 4
+/* The starter whose candies the menu spends (upstream's this.starterId: Pikachu's own forms are Pikachu's, the others Pichu's). */
+uint16_t pdp_candy_starter(const pdp_state* s);
+/* -1: refused (this species, in this form, not caught). */
+int pdp_candies(const pdp_state* s, pdp_candy out[PDP_CANDIES]);
 /* How a PDE_PREVO / PDE_EVO / PDE_FORM entry is named: the form to give getFormNameToDisplay, *append its second argument. -1: the species' own (expanded) name. */
 int pdp_entry_form_name(const pdp_entry* e, bool* append);
 /* A TM's number (upstream's getTmNumber) and tier (ModifierTier); false: the move is not a TM. */

@@ -3,14 +3,17 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 #include "egsummary_feed.h"
+#include "gc/gacha.h"
 #include "gm_enum_names.h"
 #include "i18n.h"
 #include "pokedex_assets.h"
 #include "pokedexpage_assets.h"
 #include "pokedexpage_model.h"
 #include "pokedexpage_text.h"
+#include "pr/run.h"
 #include "pr_data.h"
 #include "starter_colors.h"
 #include "ui.h"
@@ -73,11 +76,12 @@ static const char* const STAT_KEYS[6] = {"pokemonInfo:stat.hpShortened",    "pok
 #define OPT_RIBBONS 7
 #define OPT_EVOLUTIONS 8
 
-typedef enum { PANEL_NONE, PANEL_STATS, PANEL_LIST, PANEL_RIBBONS } panel_kind;
-enum { NOTE_NONE, NOTE_NO_EGG_MOVES, NOTE_NO_TMS, NOTE_NO_BIOMES, NOTE_NO_EVOLUTIONS, NOTE_NO_RIBBONS };
+typedef enum { PANEL_NONE, PANEL_STATS, PANEL_LIST, PANEL_RIBBONS, PANEL_CANDY } panel_kind;
+enum { NOTE_NONE, NOTE_NO_EGG_MOVES, NOTE_NO_TMS, NOTE_NO_BIOMES, NOTE_NO_EVOLUTIONS, NOTE_NO_RIBBONS, NOTE_EGGS_FULL, NOTE_NOT_SAVED };
 
-typedef enum { H_BACK, H_SHINY, H_FORM, H_GENDER, H_COUNT } hint_id;
-static const char* const HINT_TEXT[H_COUNT] = {"B: back", "R: shiny", "L: form", "ZL: gender"};
+typedef enum { H_BACK, H_SHINY, H_FORM, H_GENDER, H_CANDY, H_COUNT } hint_id;
+static const char* const HINT_TEXT[H_COUNT] = {"B: back", "R: shiny", "L: form", "ZL: gender", "SEL: candy"};
+#define HINT_GENDER_SHORT "ZL: sex" /* when all five show: they would leave the screen */
 
 enum { PAGES_BACK = 16 }; /* upstream has no limit; past this the oldest page is forgotten */
 
@@ -93,6 +97,8 @@ static struct {
   pdp_list list;
   uint8_t ribbons[PDP_RIBBONS];
   int n_ribbons, ribbon_at, ribbon_top; /* the tray's cursor, and the first row shown */
+  pdp_candy candy[PDP_CANDIES];
+  int n_candy, candy_at;
   int spr_form, spr_female, spr_shiny, spr_variant; /* the sprite the loaded one was made for */
   bool spr_tried, spr_ok;
   float spr_wait, spr_t0;
@@ -238,6 +244,105 @@ static bool tray_input(ui_button b) {
   return true;
 }
 
+/* SELECT: the candy menu, where upstream opens it */
+static void open_candy(void) {
+  const int n = S.args.buy ? pdp_candies(&S.P, S.candy) : -1;
+  S.note = NOTE_NONE;
+  if (n < 0) {
+    ui_play_error();
+    return;
+  }
+  S.n_candy = n;
+  S.candy_at = 0;
+  S.panel = PANEL_CANDY;
+  ui_play_select();
+}
+
+static void candy_refused(int note) {
+  S.note = note;
+  ui_play_error();
+}
+
+/* The purchase at the cursor, the profile written before and after it; one that cannot be written is undone. */
+static void candy_choose(void) {
+  const pdp_candy c = S.candy[S.candy_at];
+  S.note = NOTE_NONE;
+  if (c.kind == PDP_CANDY_CANCEL) {
+    close_panel();
+    return;
+  }
+  gc_system* sys = S.args.buy;
+  if (!c.lit) {
+    ui_play_error();
+    return;
+  }
+  if (c.kind == PDP_CANDY_EGG && sys->n_eggs >= 99) {
+    candy_refused(NOTE_EGGS_FULL);
+    return;
+  }
+  if (!S.args.save(S.args.arg)) { /* what was already waiting to be written goes first, so that the undo is only the purchase's */
+    candy_refused(NOTE_NOT_SAVED);
+    return;
+  }
+  const uint16_t st = pdp_candy_starter(&S.P);
+  const gc_starter_entry before = sys->starters[st];
+  const int eggs = sys->n_eggs;
+  gc_egg egg_before = {0};
+  if (eggs >= 0 && eggs < GC_MAX_EGGS) egg_before = sys->eggs[eggs];
+  uint8_t* pity = gc_system_starter_pity(sys, st);
+  uint8_t pity_before[2] = {0, 0};
+  if (pity) memcpy(pity_before, pity, sizeof pity_before);
+  bool ok;
+  if (c.kind == PDP_CANDY_PASSIVE) ok = gc_system_buy_starter_unlock(sys, st, false);
+  else if (c.kind == PDP_CANDY_REDUCTION) ok = gc_system_buy_starter_reduction(sys, st);
+  else {
+    gc_gacha_ctx ctx = {0};
+    pr_seedstr seed;
+    char key[80];
+    const time_t now = time(NULL);
+    snprintf(key, sizeof key, "species-egg-%u-%u-%u-%d", (unsigned)st, (unsigned)ui_frame(), (unsigned)now, eggs);
+    pr_seed_from_ascii(&seed, key);
+    pr_rng_sow(&ctx.entropy, &seed);
+    ctx.timestamp_ms = now > 0 ? (uint64_t)now * 1000 : 0;
+    ok = gc_system_buy_species_egg(sys, st, &ctx, NULL);
+  }
+  if (!ok) {
+    ui_play_error();
+    return;
+  }
+  if (!S.args.save(S.args.arg)) {
+    sys->starters[st] = before;
+    sys->n_eggs = eggs;
+    if (eggs >= 0 && eggs < GC_MAX_EGGS) sys->eggs[eggs] = egg_before;
+    if (pity) memcpy(pity, pity_before, sizeof pity_before);
+    candy_refused(NOTE_NOT_SAVED);
+    return;
+  }
+  /* the page again from the profile, the menu where it was */
+  const pdp_prefs kept = S.P.saved;
+  const int row = S.P.v.menu_cursor;
+  pdp_open(&S.P, S.args.sys, S.P.species, &kept);
+  while (S.P.v.menu_cursor != row) pdp_input(&S.P, PDP_DOWN);
+  close_panel();
+}
+
+static bool candy_input(ui_button b) {
+  switch (b) {
+    case BTN_UP:
+    case BTN_DOWN:
+      S.candy_at = (S.candy_at + (b == BTN_DOWN ? 1 : S.n_candy - 1)) % S.n_candy;
+      S.note = NOTE_NONE;
+      ui_play_select();
+      return true;
+    case BTN_ACTION: candy_choose(); return true;
+    case BTN_CANCEL:
+      S.note = NOTE_NONE;
+      close_panel();
+      return true;
+    default: return false;
+  }
+}
+
 /* a button while a panel is up; the card's own buttons do nothing then */
 static bool panel_input(ui_screen* s, ui_button b) {
   (void)s;
@@ -252,6 +357,7 @@ static bool panel_input(ui_screen* s, ui_button b) {
     return true;
   }
   if (S.panel == PANEL_RIBBONS) return tray_input(b);
+  if (S.panel == PANEL_CANDY) return candy_input(b);
   switch (b) {
     case BTN_UP:
     case BTN_DOWN:
@@ -287,6 +393,7 @@ static bool pp_input(ui_screen* s, ui_button b) {
     case BTN_CYCLE_FORM: press(PDP_CYCLE_FORM); return true;
     case BTN_CYCLE_GENDER: press(PDP_CYCLE_GENDER); return true;
     case BTN_ACTION: open_entry(); return true;
+    case BTN_STATS: open_candy(); return true;
     case BTN_CANCEL:
       ui_play_select();
       if (S.n_back) { /* back to the page the evolution list was left from */
@@ -304,11 +411,12 @@ static bool pp_input(ui_screen* s, ui_button b) {
 /* the hints that apply now, in order */
 static int hints(const char* out[H_COUNT], hint_id id[H_COUNT]) {
   const bool card = S.panel == PANEL_NONE; /* a panel has only B */
-  const bool on[H_COUNT] = {true, card && S.P.v.can_shiny, card && S.P.v.can_form, card && S.P.v.can_gender};
+  pdp_candy candy[PDP_CANDIES];
+  const bool on[H_COUNT] = {true, card && S.P.v.can_shiny, card && S.P.v.can_form, card && S.P.v.can_gender, card && S.args.buy && pdp_candies(&S.P, candy) >= 0};
   int n = 0;
   for (int i = 0; i < H_COUNT; i++)
     if (on[i]) {
-      out[n] = HINT_TEXT[i];
+      out[n] = i == H_GENDER && on[H_SHINY] && on[H_FORM] && on[H_CANDY] ? HINT_GENDER_SHORT : HINT_TEXT[i];
       id[n++] = (hint_id)i;
     }
   return n;
@@ -323,10 +431,20 @@ static bool pp_touch(ui_screen* s, float x, float y) {
     const int n = hints(text, id);
     const int h = hint_at(TS_INSTRUCTIONS_TEXT, HINT_X, text, n, x);
     if (h < 0) return false;
-    static const ui_button B[H_COUNT] = {BTN_CANCEL, BTN_CYCLE_SHINY, BTN_CYCLE_FORM, BTN_CYCLE_GENDER};
+    static const ui_button B[H_COUNT] = {BTN_CANCEL, BTN_CYCLE_SHINY, BTN_CYCLE_FORM, BTN_CYCLE_GENDER, BTN_STATS};
     return pp_input(s, B[id[h]]);
   }
   if (S.panel == PANEL_STATS) return false;
+  if (S.panel == PANEL_CANDY) {
+    /* a tap on a row puts the cursor there; one on the row under it chooses it */
+    if (x < MENU_X || x >= MENU_X + MENU_W || y < LIST_ROW_Y(0) || y >= LIST_ROW_Y(S.n_candy)) return false;
+    const int row = (int)((y - (float)LIST_ROW_Y(0)) / ROW_H);
+    if (row == S.candy_at) return candy_input(BTN_ACTION);
+    S.candy_at = row;
+    S.note = NOTE_NONE;
+    ui_play_select();
+    return true;
+  }
   if (S.panel == PANEL_RIBBONS) {
     /* a tap on a shown ribbon puts the cursor on it */
     const float cx = x - TRAY_CELL_X(0), cy = y - TRAY_CELL_Y(0);
@@ -736,6 +854,33 @@ static void draw_ribbons(void) {
   text_draw(TS_TOOLTIP_CONTENT, 8, DESC_Y, raw_or(key, pdt_ribbon_key(S.ribbons[S.ribbon_at])), &o);
 }
 
+/* upstream's option list: "×<candies> <what>", greyed when there are not enough */
+static void draw_candy_menu(void) {
+  ui_window(MENU_X, LIST_Y, MENU_W, S.n_candy * ROW_H + 10, WIN_NORMAL);
+  for (int i = 0; i < S.n_candy; i++) {
+    const pdp_candy* c = &S.candy[i];
+    char t[128], what[96], cost[16];
+    if (c->kind == PDP_CANDY_REDUCTION) {
+      snprintf(cost, sizeof cost, "%.3g", c->value);
+      i18n_t(what, sizeof what, "starterSelectUiHandler:reduceCost", "newCost", cost, NULL);
+    } else
+      snprintf(what, sizeof what, "%s",
+               c->kind == PDP_CANDY_PASSIVE ? raw_or("pokedexUiHandler:unlockPassive", "Unlock Passive")
+               : c->kind == PDP_CANDY_EGG   ? raw_or("pokedexUiHandler:sameSpeciesEgg", "Buy an Egg")
+                                            : raw_or("menu:cancel", "Cancel"));
+    if (c->kind == PDP_CANDY_CANCEL) snprintf(t, sizeof t, "%s", what);
+    else snprintf(t, sizeof t, "\xC3\x97%d %s", c->cost, what);
+    row_text(c->lit ? TS_WINDOW : TS_SHADOW_TEXT, MENU_X + 24, MENU_X + MENU_W - 8, (float)LIST_ROW_Y(i) + 2, t);
+  }
+  ui_cursor(MENU_X + 14, (float)LIST_ROW_Y(S.candy_at) + ROW_H / 2);
+  if (S.note) {
+    text_opts o = text_defaults();
+    o.origin_x = 0.5f;
+    text_draw(TS_INSTRUCTIONS_TEXT, 160, NOTE_Y,
+              S.note == NOTE_EGGS_FULL ? raw_or("egg:tooManyEggs", "You have too many Eggs!") : "The profile could not be saved. Nothing was changed.", &o);
+  }
+}
+
 static void draw_menu(void) {
   ui_window(MENU_X, MENU_Y, MENU_W, PDP_MENU * ROW_H + 10, WIN_NORMAL);
   for (int i = 0; i < PDP_MENU; i++)
@@ -759,6 +904,7 @@ static void draw_bottom(void) {
   if (S.panel == PANEL_STATS) draw_stats();
   else if (S.panel == PANEL_LIST) draw_list();
   else if (S.panel == PANEL_RIBBONS) draw_ribbons();
+  else if (S.panel == PANEL_CANDY) draw_candy_menu();
   else draw_menu();
   const char* text[H_COUNT];
   hint_id id[H_COUNT];

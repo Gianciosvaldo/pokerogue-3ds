@@ -8,8 +8,9 @@
  * there comes back. D-pad moves the menu; R, L and ZL cycle shiny, form and gender where upstream allows it (each also a tap on its hint, so a 3DS without
  * ZL can use it); B goes back to the list, which is left as it was. What is shown is pokedexpage_model.h.
  *
- * Not ported yet (later tasks): the stat toggle, buying passives, cost
- * reductions and eggs with candies, LEFT / RIGHT to the next species, the cry. The split over the two screens is this port's own: upstream has one. So is
+ * SELECT on a species caught in the form shown opens the candy menu (unlock the passive, reduce the cost, buy a species egg).
+ *
+ * Not ported yet (later tasks): the stat toggle, LEFT / RIGHT to the next species, the cry. The split over the two screens is this port's own: upstream has one. So is
  * one rule of the biome list: with more than 8 rows it scrolls (upstream's cannot reach the rows above the last 8, and Up crashes it).
  */
 #ifndef GM_POKEDEXPAGE_SCREEN_H
@@ -30,6 +31,8 @@ typedef struct {
   const pdp_prefs* prefs; /* what pdp_open takes; NULL (the list): upstream's defaults */
   void (*on_exit)(void* arg); /* B: the caller pops the page */
   void* arg;
+  gc_system* buy;          /* the same profile, written to by the candy purchases; NULL: no candy menu */
+  bool (*save)(void* arg); /* writes the profile (with `arg`); a purchase that cannot be written is undone */
 } pokedexpage_args;
 
 /* Puts the page over the current screen (ui_push, with a fade). */

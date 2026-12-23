@@ -9,6 +9,7 @@
 
 #include "gc/data.h"
 #include "gc/gacha.h"
+#include "gc/run.h" /* gc_starter_value */
 #include "gc/system.h"
 #include "gm_pokedex_forms.h"
 #include "pr/run.h"
@@ -747,6 +748,27 @@ int pdp_ribbon_move(int cursor, int n, pdp_tray_dir dir) {
     case PDP_TRAY_RIGHT: to = cursor == n - 1 ? 0 : cursor + 1; break;
   }
   return to < 0 ? 0 : to;
+}
+
+/* ---- candies ---- */
+uint16_t pdp_candy_starter(const pdp_state* s) { return page_starter(s); }
+int pdp_candies(const pdp_state* s, pdp_candy out[PDP_CANDIES]) {
+  if (!form_caught(s)) return -1; /* nothing of an uncaught species is a caught form */
+  const uint16_t st = page_starter(s); /* this.starterId */
+  const gc_starter_entry* e = &s->sys->starters[st];
+  const int have = (int)e->candy_count;
+  int n = 0;
+  const int passive = gc_system_starter_unlock_cost(st);
+  if (!(e->passive_attr & 1) && passive >= 0) out[n++] = (pdp_candy){PDP_CANDY_PASSIVE, have >= passive, passive, 0};
+  const int reduction = gc_system_starter_reduction_cost(s->sys, st);
+  if (reduction >= 0) {
+    const double now = gc_starter_value(s->sys, st);
+    out[n++] = (pdp_candy){PDP_CANDY_REDUCTION, have >= reduction, reduction, now > 1.0 ? now - 1.0 : now / 2.0};
+  }
+  const int egg = gc_system_species_egg_cost(s->sys, st);
+  if (egg >= 0) out[n++] = (pdp_candy){PDP_CANDY_EGG, have >= egg, egg, 0};
+  out[n++] = (pdp_candy){PDP_CANDY_CANCEL, true, 0, 0};
+  return n;
 }
 
 bool pdp_tm_info(int move, int* number, int* tier) {
