@@ -1667,6 +1667,10 @@ bool fusion_preview_open(gc_run* run, int keep, int donor, void (*on_done)(bool 
   return true;
 }
 
+/* no Infinite Fusion pack here: no design is ever asked for (fusion_design_test has the picker) */
+bool fdes_has_choice(const menu_mon* m) { (void)m; return false; }
+bool fusion_design_open(const menu_mon* m, void (*on_done)(bool, void*), void* arg) { (void)m, (void)on_done, (void)arg; BAD("the design picker was opened"); return false; }
+
 void ps_open_transfer(const void* run, void (*on_move)(int, int, int, void*), void (*on_done)(void*), void* arg) {
   (void)run;
   n_manage++;

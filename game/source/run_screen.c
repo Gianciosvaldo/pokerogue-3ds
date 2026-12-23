@@ -34,6 +34,8 @@
 #include "gm_item_ui.h"
 #include "i18n.h"
 #include "menus.h"
+#include "fusion_design.h"
+#include "fusion_design_screen.h"
 #include "fusion_preview.h"
 #include "party_screen.h"
 #include "pr_enums.h"
@@ -1663,6 +1665,21 @@ static void on_unsplice(int party, void* arg) {
 }
 
 static void open_fusion_pick(void);
+static void on_design_chosen(bool changed, void* arg) {
+  (void)changed, (void)arg;
+  pump(NULL);
+}
+/* Right after a fusion: the pair's Infinite Fusion picture is chosen when there are several (fusion_design.h) */
+static menu_mon look_of(const gc_mon* g) {
+  return (menu_mon){.species = g->b.species, .form = g->b.form, .gender = g->b.gender, .shiny = g->b.shiny, .variant = g->variant,
+                    .fusion = g->b.fusion_species != 0, .fusion_species = g->b.fusion_species, .fusion_form = g->b.fusion_form,
+                    .fusion_gender = g->b.fusion_gender, .fusion_shiny = g->fusion_shiny, .fusion_variant = g->fusion_variant};
+}
+static bool ask_fusion_design(int party) {
+  if (party < 0) return false;
+  const menu_mon m = look_of(&G.run.party[party]);
+  return fdes_has_choice(&m) && fusion_design_open(&m, on_design_chosen, NULL);
+}
 
 /* The preview's answer: A does the fusion, B asks for the two members again */
 static void on_fusion_previewed(bool go, void* arg) {
@@ -1672,13 +1689,13 @@ static void on_fusion_previewed(bool go, void* arg) {
     open_fusion_pick();
     return;
   }
-  const int lead = shown_id(G.shown), ally = shown_id(G.shown_ally);
+  const int lead = shown_id(G.shown), ally = shown_id(G.shown_ally), fused = shown_id(rc.b);
   if (!submit(&rc)) return; /* refused: told, and the reward screen comes back */
   G.shown = shown_index(lead);
   G.shown_ally = shown_index(ally);
   if (G.shown < 0) G.present[0] = false;
   if (G.shown_ally < 0) G.present[2] = false;
-  pump(NULL);
+  if (!ask_fusion_design(shown_index(fused))) pump(NULL);
 }
 
 static void on_fusion_picked(int keep, int donor, void* arg) {
