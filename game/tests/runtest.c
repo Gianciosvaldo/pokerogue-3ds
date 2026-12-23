@@ -208,6 +208,7 @@ static int n_jojo_intro, n_jojo_talk;   /* RUNTEST_CUSTOM: JoJo trainers' intros
 /* RUNTEST_CUSTOM: the rematch offer's intro shows the Nemesis asking (the screen's enemy is its species), and after the answer the screen shows
  * the run's enemy: the Nemesis stayed (accepted and built) or it went back and the wave's own came out (declined or refused) */
 static int n_offer_intros, n_offer_kept, n_offer_swapped;
+static uint32_t offer_results;    /* rematch results the roster had when the offer's intro played */
 static int offer_shown;          /* the species the offer's intro put on the enemy side until the first command after the answer (0 = none) */
 static bool offer_withdrawn;     /* ... and whether it went back to its ball in between */
 static int n_throw_ev, n_caught_ev, n_broke_ev, n_bv_farewell, n_real_releases, n_list_backs, n_rel_checked, n_decl_checked, n_rel_replaced;
@@ -823,6 +824,7 @@ void bv_play(const bv_event* ev, int n, void (*on_done)(void*), void* arg) {
           else if (W.mon[1].species != cr_offer_species()) BAD("the rematch offer's intro shows species %d, the Nemesis asking is %d", W.mon[1].species, cr_offer_species());
           offer_shown = W.mon[1].species;
           offer_withdrawn = false;
+          offer_results = cr_stats_get()->wins + cr_stats_get()->losses;
           n_offer_intros++;
         } else if (e->b == 4) BAD("a rematch intro with no offer on screen");
         if (custom_on && e->a == 1 && e->text && !strcmp(e->text, "A Bizarre Foe appears!")) {
@@ -1273,7 +1275,12 @@ void bv_ask_command(const bv_command_opts* opts, void (*on_command)(bv_command, 
      * and the wave's own enemy came out (the identity check above says the screen's enemy is the run's) */
     cr_view v;
     cr_view_get(&v);
-    if (v.rematch_enemy) {
+    if (cr_stats_get()->wins + cr_stats_get()->losses != offer_results) {
+      /* taken, and over before any command was asked: the player's move was already queued (a two-turn move charging since the wave
+       * before), so this command is a later wave's and its enemy is not the offer's */
+      if (offer_withdrawn) BAD("the Nemesis of an accepted rematch went back to its ball");
+      n_offer_kept++;
+    } else if (v.rematch_enemy) {
       if (offer_withdrawn) BAD("the Nemesis of an accepted rematch went back to its ball");
       if (r->enemy[0].b.species != offer_shown) BAD("the rematch enemy is species %d, the intro showed %d", r->enemy[0].b.species, offer_shown);
       n_offer_kept++;
