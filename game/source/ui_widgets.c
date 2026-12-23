@@ -17,9 +17,20 @@ typedef struct {
   bool missing;
   short* order; /* animation frame order, NULL = atlas order */
   int n_order;
+  unsigned fail_epoch; /* g_img_epoch when the last load failed */
+  unsigned since;      /* lookups since then */
+  unsigned tries;      /* loads that failed in a row */
 } img_entry;
 static img_entry g_img[IMG_MAX];
 static int g_nimg;
+
+/* A load that fails is not remembered for good. The 3DS has 32 MB of linear memory for every texture, so a load can fail for lack of room, which
+ * is not the pack lacking the key (menus/img_cache.c, the menus' own cache, has said so since #627). The same key is asked for again when
+ * something was freed since (img_drop and img_drop_prefix, which the run screen calls between waves, bump the epoch: that is when room appears),
+ * or after IMG_RETRY_LOOKUPS lookups (a screen asks once a frame; 30 is half a second), doubling up to 16 times for a key that keeps failing.
+ * A key the pack does not hold costs one failed hash lookup per try. */
+#define IMG_RETRY_LOOKUPS 30
+static unsigned g_img_epoch = 1;
 
 static void build_order(img_entry* e) {
   int n = rr_atlas_count(e->a);
@@ -51,16 +62,44 @@ static void build_order(img_entry* e) {
   }
 }
 
+static void entry_load(img_entry* e) {
+  e->a = rr_atlas_load_key(e->key);
+  e->missing = !e->a;
+  e->since = 0;
+  if (e->a) {
+    e->tries = 0;
+    build_order(e);
+  } else {
+    e->fail_epoch = g_img_epoch;
+    e->tries++;
+  }
+}
+
+static bool retry_due(img_entry* e) {
+  if (e->fail_epoch != g_img_epoch && e->tries < 5) return true; /* room was freed since; a key that failed 5 times in a row waits on lookups only */
+  return ++e->since >= (IMG_RETRY_LOOKUPS << (e->tries < 5 ? e->tries - 1 : 4));
+}
+
 static img_entry* img_entry_get(const char* key) {
   for (int i = 0; i < g_nimg; i++)
-    if (!strcmp(g_img[i].key, key)) return &g_img[i];
-  if (g_nimg >= IMG_MAX) return NULL;
-  img_entry* e = &g_img[g_nimg++];
+    if (!strcmp(g_img[i].key, key)) {
+      img_entry* e = &g_img[i];
+      if (!e->a && retry_due(e)) entry_load(e);
+      return e;
+    }
+  img_entry* e = NULL;
+  if (g_nimg < IMG_MAX) {
+    e = &g_img[g_nimg++];
+  } else {
+    /* the table is full: an entry that holds no image (a failed or absent key) is the cheapest to give up; nothing else is ever evicted here */
+    for (int i = 0; i < g_nimg && !e; i++)
+      if (!g_img[i].a) e = &g_img[i];
+    if (!e) return NULL;
+    free(e->order);
+  }
   memset(e, 0, sizeof *e);
   snprintf(e->key, sizeof e->key, "%s", key);
-  e->a = rr_atlas_load_key(key);
-  e->missing = !e->a;
-  if (e->a) build_order(e);
+  entry_load(e);
   return e;
 }
 
@@ -79,6 +118,7 @@ static void entry_free(img_entry* e) {
 void img_drop(const char* key) {
   for (int i = 0; i < g_nimg; i++) {
     if (!strcmp(g_img[i].key, key)) {
+      g_img_epoch++;
       entry_free(&g_img[i]);
       g_img[i] = g_img[--g_nimg];
       return;
@@ -90,6 +130,7 @@ void img_drop_prefix(const char* prefix) {
   size_t n = strlen(prefix);
   for (int i = 0; i < g_nimg;) {
     if (!strncmp(g_img[i].key, prefix, n)) {
+      g_img_epoch++;
       entry_free(&g_img[i]);
       g_img[i] = g_img[--g_nimg];
     } else {

@@ -1055,3 +1055,11 @@ build/text_style_abi_test: text_style_abi_test.c text_style_abi_a.c text_style_a
 	$(CC) $(CFLAGS) -fshort-enums -D__3DS__ -I../include -I../menus -I../../assets-pipeline/app-src/include -I../../football-core/tests/stubs $^ -o $@
 text_style_abi_test: build/text_style_abi_test
 .PHONY: text_style_abi_test
+
+# the image cache (img_get in source/ui_widgets.c): a failed load is asked for again after a drop or enough lookups, a full table gives up an entry with no image
+IR_SRCS := img_retry_test.c ../source/ui_widgets.c
+build/img_retry_test: $(IR_SRCS)
+	@mkdir -p build
+	$(CC) $(PM_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(IR_SRCS) -lm -o $@
+img_retry_test: build/img_retry_test
+.PHONY: img_retry_test
