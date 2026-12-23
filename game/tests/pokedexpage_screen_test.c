@@ -16,6 +16,7 @@
 #include "gm_enum_names.h"
 #include "pokedexpage_model.h"
 #include "pokedexpage_screen.h"
+#include "pokedexpage_text.h"
 #include "pr_data.h"
 #include "ui.h"
 #include "ui_text.h"
@@ -40,7 +41,8 @@ typedef struct {
   float x, y;
   int screen, style, align_x100;
   rr_color color;
-  char text[160];
+  int font_px;
+  char text[200];
 } drawn_t;
 static drawn_t g_drawn[128];
 static int n_drawn, g_which;
@@ -123,6 +125,7 @@ float text_draw(text_style st, float x, float y, const char* s, const text_opts*
     d->x = x, d->y = y, d->screen = g_which, d->style = (int)st;
     d->align_x100 = o ? (int)(o->origin_x * 100.0f) : 0;
     d->color = o ? o->color : 0;
+    d->font_px = o ? o->font_px : 0;
     snprintf(d->text, sizeof d->text, "%s", s);
   }
   return 6.0f * (float)strlen(s);
@@ -408,6 +411,7 @@ int main(void) {
   int seen_special[6] = {0}, seen_crop = 0, seen_uncaught = 0, seen_female = 0, seen_star = 0, seen_black = 0, seen_grey = 0;
   int seen_stats = 0, seen_rows = 0, seen_scrolled = 0, cancels = 0, panels_closed_exits = 0;
   int seen_tm_line = 0, seen_tm_icons = 0;
+  int seen_nobiome = 0, seen_noevo = 0, seen_biome_rows = 0, seen_species_rows = 0, seen_dim = 0, seen_small = 0, seen_scrolls_lists = 0;
   int seen_noegg = 0, seen_unlevelled = 0, seen_unlit = 0, seen_icons = 0, seen_box = 0, seen_no_box = 0, seen_dashes = 0, seen_note[5] = {0};
   /* every species with a category of its own, on each of its forms, all of it caught and seen: the random trials below meet them only by luck */
   {
@@ -520,10 +524,20 @@ int main(void) {
       pdp_entry e[PDP_ENTRIES];
       int kind = 0;
       if (opt == 0 && pdp_base_stats(&m, stats, &total)) kind = 1;
-      if (opt == 1 || opt == 6 || opt == 2 || opt == 3 || opt == 4) {
-        n = opt == 1 ? pdp_abilities(&m, e) : opt == 6 ? pdp_natures(&m, e) : opt == 2 ? pdp_level_moves(&m, e) : opt == 3 ? pdp_egg_moves(&m, e) : pdp_tm_moves(&m, i18n_move_name, e);
+      if (opt != 0 && opt != 7) {
+        n = opt == 1   ? pdp_abilities(&m, e)
+            : opt == 6 ? pdp_natures(&m, e)
+            : opt == 2 ? pdp_level_moves(&m, e)
+            : opt == 3 ? pdp_egg_moves(&m, e)
+            : opt == 4 ? pdp_tm_moves(&m, i18n_move_name, e)
+            : opt == 5 ? pdp_biomes(&m, e)
+                       : pdp_evolutions(&m, e);
         if (n > 0) kind = 2;
       }
+      const bool wide = opt == 5 || opt == 8;
+      const float name_x = wide ? 28 : 64;
+      const bool no_biomes = opt == 5 && n == 0;
+      const bool no_evos = opt == 8 && n == 0;
       const bool no_eggs = opt == 3 && n == 0;
       const bool no_tms = opt == 4 && n == 0;
       const int sel = n_select, err = n_error;
@@ -534,7 +548,9 @@ int main(void) {
         CHECK(!!find("<pokedexUiHandler:noEggMoves>") == no_eggs, "trial %d species %d entry %d: no egg moves", trial, sp, opt);
         seen_noegg += no_eggs;
         CHECK(!!find("<pokedexUiHandler:noTmMoves>") == no_tms, "trial %d species %d entry %d: no TMs", trial, sp, opt);
-        CHECK(!!find("This page is not in this version yet.") == (opt != 0 && opt != 1 && opt != 2 && opt != 3 && opt != 4 && opt != 6 && !m.v.menu_dark[opt]), "trial %d species %d entry %d: the line", trial, sp, opt);
+        CHECK(!!find("This page is not in this version yet.") == (opt == 7 && !m.v.menu_dark[opt]), "trial %d species %d entry %d: the line", trial, sp, opt);
+        CHECK(!!find("<pokedexUiHandler:noBiomes>") == no_biomes && !!find("<pokedexUiHandler:noEvolutions>") == no_evos, "trial %d species %d entry %d: nowhere / none", trial, sp, opt);
+        seen_nobiome += no_biomes, seen_noevo += no_evos;
         CHECK(find("<pokedexUiHandler:menuBaseStats>") != NULL, "trial %d: the menu stays", trial);
         continue;
       }
@@ -578,13 +594,16 @@ int main(void) {
         pdp_list_open(&l, e, n);
         for (int move = 0, down = 1; move < 14; move++) {
           draw(1);
-          CHECK(n_cursors == 1 && g_cur_y == 9.0f + 20.0f * (float)l.cursor + 10.0f, "trial %d species %d: list cursor %f", trial, sp, (double)g_cur_y);
+          /* a list that scrolls shows its cursor only on Cancel */
+          const bool cursor_shown = !l.scrolls || e[l.scroll + l.cursor].kind == PDE_CANCEL;
+          CHECK(cursor_shown ? n_cursors == 1 && g_cur_y == 9.0f + 20.0f * (float)l.cursor + 10.0f && g_cur_x == (wide ? 18 : 54) : n_cursors == 0,
+                "trial %d species %d: list cursor %f %f %d", trial, sp, (double)g_cur_x, (double)g_cur_y, n_cursors);
           for (int row = 0; row < l.rows; row++) {
             const pdp_entry* en = &e[l.scroll + row];
             const drawn_t* d = NULL;
             const bool level_row = opt == 2 && en->kind == PDE_MOVE;
             for (int q = 0; q < n_drawn; q++)
-              if (g_drawn[q].x == (level_row ? 94 : opt == 4 && en->kind == PDE_MOVE ? 84 : 64) && g_drawn[q].y == 11.0f + 20.0f * (float)row) d = &g_drawn[q];
+              if (g_drawn[q].x == (level_row ? 94 : opt == 4 && en->kind == PDE_MOVE ? 84 : name_x) && g_drawn[q].y == 11.0f + 20.0f * (float)row) d = &g_drawn[q];
             if (level_row) { /* its level, right-aligned before the name */
               const drawn_t* lv = NULL;
               for (int q = 0; q < n_drawn; q++)
@@ -602,6 +621,20 @@ int main(void) {
             else if (en->kind == PDE_CANCEL) snprintf(t, sizeof t, "<menu:cancel>");
             else if (en->kind == PDE_COMMON_HEADER) snprintf(t, sizeof t, "<pokedexUiHandler:common>"), st = TS_MONEY_WINDOW;
             else if (en->kind == PDE_RARE_HEADER) snprintf(t, sizeof t, "<pokedexUiHandler:rare>"), st = TS_MONEY_WINDOW;
+            else if (en->kind == PDE_BIOME) {
+              pdt_biome_label(en, &LOCALE, t, sizeof t);
+              CHECK(!strncmp(t, "<biome:", 7), "trial %d: a biome row '%s'", trial, t);
+              seen_biome_rows++;
+            }
+            else if (en->kind == PDE_PREVO_HEADER) snprintf(t, sizeof t, "<pokedexUiHandler:prevolutions>"), st = TS_MONEY_WINDOW;
+            else if (en->kind == PDE_EVO_HEADER) snprintf(t, sizeof t, "<pokedexUiHandler:evolutions>"), st = TS_MONEY_WINDOW;
+            else if (en->kind == PDE_FORMS_HEADER) snprintf(t, sizeof t, "<pokedexUiHandler:forms>"), st = TS_MONEY_WINDOW;
+            else if (en->kind == PDE_PREVO || en->kind == PDE_EVO || en->kind == PDE_FORM) {
+              pdt_species_label(en, &LOCALE, t, sizeof t);
+              st = en->lit ? TS_WINDOW : TS_SHADOW_TEXT;
+              seen_dim += !en->lit;
+              seen_species_rows++;
+            }
             else if (en->kind == PDE_MOVE) {
               snprintf(t, sizeof t, "Move%d", en->id);
               if (opt == 3) st = en->lit ? TS_SETTINGS_VALUE : TS_SHADOW_TEXT, seen_unlit += !en->lit;
@@ -614,13 +647,28 @@ int main(void) {
               else snprintf(t, sizeof t, "<nature:%s> (+<pokemonInfo:stat.%sShortened>/-<pokemonInfo:stat.%sShortened>)", gm_enum_camel(GM_E_NATURE, en->id, camel, sizeof camel), ST[up], ST[down_stat]);
             }
             CHECK(d && !strcmp(d->text, t) && d->style == st, "trial %d species %d row %d: '%s' wanted '%s'", trial, sp, row, d ? d->text : "", t);
+            if (wide && d) { /* a row that would leave the window is drawn smaller */
+              const float w = 6.0f * (float)strlen(t), room = 4 + 312 - 8 - 28;
+              CHECK(d->font_px == (w > room ? (int)(96 * room / w) : 0), "trial %d: font %d for a row %f wide", trial, d->font_px, (double)w);
+              seen_small += w > room;
+            }
           }
           int rows_drawn = 0, descs = 0;
           for (int q = 0; q < n_drawn; q++)
-            rows_drawn += (g_drawn[q].x == 64 || g_drawn[q].x == 84 || g_drawn[q].x == 94) && g_drawn[q].style != TS_TOOLTIP_CONTENT, descs += g_drawn[q].style == TS_TOOLTIP_CONTENT;
+            rows_drawn += (g_drawn[q].x == name_x || g_drawn[q].x == 84 || g_drawn[q].x == 94) && g_drawn[q].style != TS_TOOLTIP_CONTENT, descs += g_drawn[q].style == TS_TOOLTIP_CONTENT;
           CHECK(rows_drawn == l.rows, "trial %d: %d rows for %d", trial, rows_drawn, l.rows);
           const pdp_entry* at = &e[l.scroll + l.cursor];
-          CHECK(descs == (at->kind == PDE_ABILITY || opt == 2 || (opt == 4 && at->kind == PDE_MOVE)), "trial %d species %d: description", trial, sp);
+          const bool to_species = at->kind == PDE_PREVO || at->kind == PDE_EVO || at->kind == PDE_FORM;
+          CHECK(descs == (at->kind == PDE_ABILITY || opt == 2 || (opt == 4 && at->kind == PDE_MOVE) || to_species), "trial %d species %d: description", trial, sp);
+          if (to_species) { /* the condition under the list */
+            char t[400];
+            if (at->kind == PDE_FORM) pdt_form_text(at->ref, &LOCALE, t, sizeof t);
+            else pdt_evolution_text(at->ref, &LOCALE, t, sizeof t);
+            const drawn_t* d = NULL;
+            for (int q = 0; q < n_drawn; q++)
+              if (g_drawn[q].style == TS_TOOLTIP_CONTENT) d = &g_drawn[q];
+            CHECK(d && d->x == 8 && d->y == 178 && !strncmp(d->text, t, sizeof d->text - 1), "trial %d species %d: condition '%s' wanted '%s'", trial, sp, d ? d->text : "", t);
+          }
           if (opt == 4 && at->kind == PDE_MOVE) { /* the line under the TM moves */
             int number = 0, tier = 0;
             CHECK(pdp_tm_info(at->id, &number, &tier) && tier >= 0 && tier < 6, "trial %d: a TM", trial);
@@ -717,8 +765,8 @@ int main(void) {
             }
             draw(1);
           }
-          /* A on anything but Cancel is only the error sound */
-          if (at->kind != PDE_CANCEL) {
+          /* A on anything but Cancel is only the error sound (a species opens its page: below; a list that scrolls closes) */
+          if (at->kind != PDE_CANCEL && !to_species && !l.scrolls) {
             const int s0 = n_select, e0 = n_error;
             press(BTN_ACTION);
             CHECK(n_error == e0 + 1 && n_select == s0, "trial %d: looking only", trial);
@@ -736,17 +784,22 @@ int main(void) {
           if (l.header[l.scroll + row]) {
             CHECK(!g_top->touch(g_top, 100, y) && n_select == s0, "trial %d: a header is not chosen", trial);
           } else if (row != l.cursor) {
-            CHECK(g_top->touch(g_top, 100, y) && n_select == s0 + 1 && n_error == e0, "trial %d: a tap moves the cursor", trial);
+            CHECK(g_top->touch(g_top, wide ? 10 : 100, y) && n_select == s0 + 1 && n_error == e0, "trial %d: a tap moves the cursor", trial);
             l.cursor = row;
           }
           draw(1);
           CHECK(g_cur_y == 9.0f + 20.0f * (float)l.cursor + 10.0f, "trial %d: cursor after a tap", trial);
-          CHECK(!g_top->touch(g_top, 39, 30) && !g_top->touch(g_top, 281, 30) && !g_top->touch(g_top, 100, 8) && !g_top->touch(g_top, 100, 9 + 20 * (float)l.rows), "trial %d: off the list", trial);
+          CHECK(!g_top->touch(g_top, wide ? 3 : 39, 30) && !g_top->touch(g_top, wide ? 316 : 281, 30) && !g_top->touch(g_top, 100, 8) && !g_top->touch(g_top, 100, 9 + 20 * (float)l.rows), "trial %d: off the list", trial);
+          seen_scrolls_lists += l.scrolls;
         }
         /* and out: B, the B hint, or Cancel chosen by A or by a second tap */
         const int how = (int)rnd(4), s0 = n_select;
         if (how == 0) press(BTN_CANCEL);
         else if (how == 1) CHECK(g_top->touch(g_top, 12, 224), "trial %d: the B hint", trial);
+        else if (l.scrolls && how == 2) {
+          press(BTN_ACTION); /* nothing else to choose: A closes it from anywhere */
+          cancels++;
+        }
         else {
           while (e[l.scroll + l.cursor].kind != PDE_CANCEL) {
             pdp_list_move(&l, false);
@@ -822,6 +875,159 @@ int main(void) {
     CHECK(n_sprite_draw == 0 && n_icons == 1, "no sprite: the icon");
     g_has_sprite = true;
   }
+  /* the evolution list opens pages, and B comes back through them */
+  {
+    memset(&sys, 0, sizeof sys);
+    static const uint16_t LINE[] = {172, 25, 26, 2026}; /* Pichu, Pikachu, Raichu, Alolan Raichu */
+    for (int k = 0; k < 4; k++) {
+      sys.dex[LINE[k]].caught_attr = gc_species_full_unlocks_data(LINE[k]);
+      sys.dex[LINE[k]].seen_attr = 1;
+    }
+    const pokedexpage_args a = {&sys, 172, NULL, exit_cb, NULL};
+    pokedexpage_screen_open(&a);
+    pdp_state m[3];
+    pdp_open(&m[0], &sys, 172, NULL);
+    const int ex = n_exit;
+    for (int step = 0; step < 2; step++) {
+      g_top->update(g_top, 500);
+      const int loads = n_load;
+      press(BTN_UP); /* the menu wraps to Evolutions */
+      pdp_input(&m[step], PDP_UP);
+      press(BTN_ACTION);
+      pdp_entry e[PDP_ENTRIES];
+      const int n = pdp_evolutions(&m[step], e);
+      pdp_list l;
+      pdp_list_open(&l, e, n);
+      /* Pichu's list starts on Pikachu; Pikachu's on Pichu, so one row further is Raichu */
+      for (int k = 0; k < step; k++) pdp_list_move(&l, true), press(BTN_DOWN);
+      const pdp_entry* at = &e[l.scroll + l.cursor];
+      CHECK(at->kind == PDE_EVO && (step ? at->id == 26 || at->id == 2026 : at->id == 25), "step %d: the entry is %d %d", step, at->kind, at->id);
+      const int sel = n_select;
+      if (step) press(BTN_ACTION);
+      else CHECK(g_top->touch(g_top, 100, 9.0f + 20.0f * (float)l.cursor + 3), "a second tap opens it");
+      CHECK(n_select == sel + 1, "step %d: opening sounds", step);
+      pdp_prefs next = m[step].saved;
+      next.form = at->source;
+      pdp_open(&m[step + 1], &sys, (uint16_t)at->id, &next);
+      check_page(&m[step + 1], -100 - step, "a page opened from the list");
+      g_top->update(g_top, 500);
+      CHECK(n_load == loads + 1 && g_loaded.species == at->id, "step %d: its sprite is read (%d)", step, g_loaded.species);
+    }
+    for (int step = 1; step >= 0; step--) {
+      const int sel = n_select;
+      press(BTN_CANCEL);
+      CHECK(n_select == sel + 1 && n_exit == ex, "B goes back a page, not out");
+      const pdp_prefs kept = m[step].saved; /* pdp_open clears the state it is in */
+      pdp_open(&m[step], &sys, m[step].species, &kept);
+      check_page(&m[step], -110 - step, "back again");
+      g_top->update(g_top, 500);
+      CHECK(g_loaded.species == m[step].species, "its sprite is read again");
+    }
+    press(BTN_CANCEL);
+    CHECK(n_exit == ex + 1, "and B on the first page leaves");
+  }
+  /* a form of the list opens the page in that form; B comes back to the form it was left in */
+  {
+    memset(&sys, 0, sizeof sys);
+    for (uint16_t sp = 4; sp <= 6; sp++) {
+      sys.dex[sp].caught_attr = gc_species_full_unlocks_data(sp);
+      sys.dex[sp].seen_attr = 1;
+    }
+    const pokedexpage_args a = {&sys, 6, NULL, exit_cb, NULL};
+    pokedexpage_screen_open(&a);
+    pdp_state m, opened;
+    pdp_open(&m, &sys, 6, NULL);
+    g_top->update(g_top, 500);
+    press(BTN_UP);
+    pdp_input(&m, PDP_UP);
+    press(BTN_ACTION);
+    pdp_entry e[PDP_ENTRIES];
+    const int n = pdp_evolutions(&m, e);
+    pdp_list l;
+    pdp_list_open(&l, e, n);
+    for (int k = 0; k < n && e[l.scroll + l.cursor].kind != PDE_FORM; k++) pdp_list_move(&l, true), press(BTN_DOWN);
+    const pdp_entry* at = &e[l.scroll + l.cursor];
+    CHECK(at->kind == PDE_FORM && at->source != m.form_index, "Charizard has another form (%d %d)", at->kind, at->source);
+    press(BTN_ACTION);
+    pdp_prefs next = m.saved;
+    next.form = at->source;
+    pdp_open(&opened, &sys, 6, &next);
+    check_page(&opened, -120, "the form opened");
+    g_top->update(g_top, 500);
+    CHECK(opened.form_index == at->source && g_loaded.form == at->source, "its sprite: form %d", g_loaded.form);
+    press(BTN_CANCEL);
+    const pdp_prefs kept = m.saved;
+    pdp_open(&m, &sys, 6, &kept);
+    check_page(&m, -121, "back in the form it was left in");
+    g_top->update(g_top, 500);
+    CHECK(g_loaded.form == 0, "its sprite: form %d", g_loaded.form);
+    press(BTN_CANCEL);
+  }
+  /* past the pages it remembers the oldest is forgotten: 20 hops between Pichu and Pikachu, then 16 steps back and out */
+  {
+    memset(&sys, 0, sizeof sys);
+    for (uint16_t sp = 25; sp <= 172; sp += 147) { /* Pikachu and Pichu */
+      sys.dex[sp].caught_attr = gc_species_full_unlocks_data(sp);
+      sys.dex[sp].seen_attr = 1;
+    }
+    const pokedexpage_args a = {&sys, 172, NULL, exit_cb, NULL};
+    pokedexpage_screen_open(&a);
+    const int ex = n_exit;
+    for (int hop = 0; hop < 20; hop++) {
+      press(BTN_UP);
+      press(BTN_ACTION);
+      press(BTN_ACTION); /* Pichu's list starts on Pikachu, Pikachu's on Pichu */
+      draw(1);
+      CHECK(find("<pokedexUiHandler:menuBaseStats>") != NULL, "hop %d: a page", hop);
+    }
+    for (int back = 0; back < 16; back++) press(BTN_CANCEL);
+    CHECK(n_exit == ex, "16 pages back");
+    press(BTN_CANCEL);
+    CHECK(n_exit == ex + 1, "the 17th leaves");
+  }
+  /* a biome list longer than the window scrolls: the cursor shows only on Cancel, A closes it from anywhere */
+  {
+    memset(&sys, 0, sizeof sys);
+    pdp_state m;
+    pdp_entry e[PDP_ENTRIES];
+    int n = 0;
+    uint16_t sp = 0;
+    for (int i = 0; i < PR_SPECIES_COUNT && n <= 12; i++) {
+      sp = (uint16_t)pr_species_table[i].id;
+      sys.dex[sp].seen_attr = 1;
+      pdp_open(&m, &sys, sp, NULL);
+      n = pdp_biomes(&m, e);
+    }
+    CHECK(n > 12, "a species in many places");
+    const pokedexpage_args a = {&sys, sp, NULL, exit_cb, NULL};
+    pokedexpage_screen_open(&a);
+    for (int k = 0; k < 5; k++) press(BTN_DOWN);
+    press(BTN_ACTION);
+    for (int down = 0; down <= n - 8; down++) {
+      draw(1);
+      char t[200];
+      pdt_biome_label(&e[down], &LOCALE, t, sizeof t);
+      const drawn_t* first = NULL;
+      for (int q = 0; q < n_drawn; q++)
+        if (g_drawn[q].x == 28 && g_drawn[q].y == 11) first = &g_drawn[q];
+      CHECK(first && !strcmp(first->text, t), "%d rows down: the first row", down);
+      CHECK(n_cursors == (down == n - 8), "%d rows down: %d cursors", down, n_cursors);
+      CHECK(!g_top->touch(g_top, 100, 11), "a biome is not chosen");
+      if (down < n - 8) press(BTN_DOWN);
+    }
+    press(BTN_UP);
+    draw(1);
+    CHECK(n_cursors == 0, "up: the cursor leaves with Cancel");
+    const int sel = n_select;
+    press(BTN_ACTION);
+    draw(1);
+    CHECK(n_select == sel + 1 && find("<pokedexUiHandler:menuBaseStats>") != NULL, "A closes it");
+    press(BTN_ACTION);
+    for (int down = 0; down < n - 8; down++) press(BTN_DOWN);
+    CHECK(g_top->touch(g_top, 100, 9 + 20 * 7 + 3), "a tap on Cancel at the bottom");
+    draw(1);
+    CHECK(find("<pokedexUiHandler:menuBaseStats>") != NULL, "closed by the tap");
+  }
   /* the random trials reached what they are meant to */
   CHECK(seen_special[1] && seen_special[2] && seen_special[3] && seen_special[4] && seen_special[5], "categories %d %d %d %d %d", seen_special[1], seen_special[2], seen_special[3], seen_special[4], seen_special[5]);
   CHECK(seen_stats > 200 && seen_rows > 2000 && seen_scrolled > 200 && cancels > 200, "panels %d %d %d %d", seen_stats, seen_rows, seen_scrolled, cancels);
@@ -829,6 +1035,7 @@ int main(void) {
         seen_unlevelled, seen_unlit, seen_icons, seen_box, seen_no_box, seen_dashes);
   CHECK(seen_note[0] > 20 && seen_note[1] > 20 && seen_note[2] > 100 && seen_note[3] > 20 && seen_note[4] > 100, "notes %d %d %d %d %d", seen_note[0], seen_note[1], seen_note[2], seen_note[3], seen_note[4]);
   CHECK(seen_tm_line > 2000 && seen_tm_icons > 2000, "TM moves %d %d", seen_tm_line, seen_tm_icons);
+  CHECK(seen_nobiome > 5 && seen_noevo > 5 && seen_biome_rows > 500 && seen_species_rows > 500 && seen_dim > 100 && seen_scrolls_lists > 0, "lane E %d %d %d %d %d %d %d", seen_nobiome, seen_noevo, seen_biome_rows, seen_species_rows, seen_dim, seen_small, seen_scrolls_lists);
   CHECK(seen_crop > 50 && seen_uncaught > 50 && seen_female > 50 && seen_star > 20 && seen_black > 20 && seen_grey > 20, "reach %d %d %d %d %d %d", seen_crop, seen_uncaught, seen_female, seen_star, seen_black, seen_grey);
   printf("pokedexpage_screen_test: %d checks, %d failed\n", checks, failed);
   return failed ? 1 : 0;

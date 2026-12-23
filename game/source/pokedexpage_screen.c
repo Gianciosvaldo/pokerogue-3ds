@@ -10,6 +10,7 @@
 #include "pokedex_assets.h"
 #include "pokedexpage_assets.h"
 #include "pokedexpage_model.h"
+#include "pokedexpage_text.h"
 #include "pr_data.h"
 #include "starter_colors.h"
 #include "ui.h"
@@ -26,6 +27,9 @@
 #define MENU_X 40
 #define MENU_Y 6
 #define MENU_W 240
+#define WIDE_X 4             /* the biome and evolution lists */
+#define WIDE_W 312
+#define FONT_PX 96           /* TS_WINDOW and its shades, canvas px */
 #define ROW_H 20
 #define ROW_Y(i) (MENU_Y + 5 + (i) * ROW_H)
 #define NOTE_Y 205
@@ -55,13 +59,17 @@ static const char* const STAT_KEYS[6] = {"pokemonInfo:stat.hpShortened",    "pok
 #define OPT_LEVEL_MOVES 2
 #define OPT_EGG_MOVES 3
 #define OPT_TM_MOVES 4
+#define OPT_BIOMES 5
 #define OPT_NATURES 6
+#define OPT_EVOLUTIONS 8
 
 typedef enum { PANEL_NONE, PANEL_STATS, PANEL_LIST } panel_kind;
-enum { NOTE_NONE, NOTE_NOT_YET, NOTE_NO_EGG_MOVES, NOTE_NO_TMS };
+enum { NOTE_NONE, NOTE_NOT_YET, NOTE_NO_EGG_MOVES, NOTE_NO_TMS, NOTE_NO_BIOMES, NOTE_NO_EVOLUTIONS };
 
 typedef enum { H_BACK, H_SHINY, H_FORM, H_GENDER, H_COUNT } hint_id;
 static const char* const HINT_TEXT[H_COUNT] = {"B: back", "R: shiny", "L: form", "ZL: gender"};
+
+enum { PAGES_BACK = 16 }; /* upstream has no limit; past this the oldest page is forgotten */
 
 static struct {
   pokedexpage_args args;
@@ -76,6 +84,12 @@ static struct {
   int spr_form, spr_female, spr_shiny, spr_variant; /* the sprite the loaded one was made for */
   bool spr_tried, spr_ok;
   float spr_wait, spr_t0;
+  /* upstream's previousSpecies / previousStarterPreferences: the pages the evolution list was left from, B returns to them */
+  struct {
+    uint16_t species;
+    pdp_prefs prefs;
+  } back[PAGES_BACK];
+  int n_back;
 } S;
 
 /* ------------------------------------------------------------------ words */
@@ -139,11 +153,41 @@ static void open_entry(void) {
     } else if (at == OPT_TM_MOVES && n == 0) {
       S.note = NOTE_NO_TMS; /* upstream's line, with the error sound */
     }
+  } else if (at == OPT_BIOMES || at == OPT_EVOLUTIONS) {
+    const int n = at == OPT_BIOMES ? pdp_biomes(&S.P, S.entries) : pdp_evolutions(&S.P, S.entries);
+    if (n > 0) {
+      pdp_list_open(&S.list, S.entries, n);
+      S.list_from = at;
+      S.panel = PANEL_LIST;
+    } else if (n == 0) {
+      S.note = at == OPT_BIOMES ? NOTE_NO_BIOMES : NOTE_NO_EVOLUTIONS; /* upstream's line, with the error sound */
+    }
   } else if (!S.P.v.menu_dark[at]) {
     S.note = NOTE_NOT_YET;
   }
   if (S.panel == PANEL_NONE) ui_play_error();
   else ui_play_select();
+}
+
+/* show(): the page of a species with these preferences, in the place of the one that is up */
+static void show_page(uint16_t species, const pdp_prefs* prefs) {
+  const pdp_prefs given = *prefs; /* pdp_open clears the state the caller's preferences may be in */
+  S.panel = PANEL_NONE;
+  S.note = NOTE_NONE;
+  pdp_open(&S.P, S.args.sys, species, &given);
+  S.spr_tried = false; /* another species: its sprite is read, whatever its form */
+  S.spr_wait = 0;
+}
+
+/* An entry of the evolution list: the other species' page, in the form the entry says */
+static void open_species(const pdp_entry* e) {
+  if (S.n_back == PAGES_BACK) memmove(S.back, S.back + 1, sizeof S.back[0] * (size_t)--S.n_back);
+  S.back[S.n_back].species = S.P.species;
+  S.back[S.n_back++].prefs = S.P.saved;
+  pdp_prefs prefs = S.P.saved;
+  prefs.form = e->source;
+  show_page((uint16_t)e->id, &prefs);
+  ui_play_select();
 }
 
 static void close_panel(void) {
@@ -170,10 +214,17 @@ static bool panel_input(ui_screen* s, ui_button b) {
       pdp_list_move(&S.list, b == BTN_DOWN);
       ui_play_select();
       return true;
-    case BTN_ACTION:
-      if (S.entries[S.list.scroll + S.list.cursor].kind == PDE_CANCEL) close_panel();
-      else ui_play_error(); /* an ability or a nature is only looked at */
+    case BTN_ACTION: {
+      const pdp_entry* e = &S.entries[S.list.scroll + S.list.cursor];
+      if (e->kind == PDE_PREVO || e->kind == PDE_EVO || e->kind == PDE_FORM) {
+        const pdp_entry chosen = *e;
+        open_species(&chosen);
+      } else if (e->kind == PDE_CANCEL || S.list.scrolls) /* a list that scrolls has nothing else to choose */
+        close_panel();
+      else
+        ui_play_error(); /* an ability or a nature is only looked at */
       return true;
+    }
     case BTN_CANCEL: close_panel(); return true;
     default: return false;
   }
@@ -194,6 +245,11 @@ static bool pp_input(ui_screen* s, ui_button b) {
     case BTN_ACTION: open_entry(); return true;
     case BTN_CANCEL:
       ui_play_select();
+      if (S.n_back) { /* back to the page the evolution list was left from */
+        S.n_back--;
+        show_page(S.back[S.n_back].species, &S.back[S.n_back].prefs);
+        return true;
+      }
       S.left = true;
       if (S.args.on_exit) S.args.on_exit(S.args.arg);
       return true;
@@ -229,7 +285,8 @@ static bool pp_touch(ui_screen* s, float x, float y) {
   if (S.panel == PANEL_STATS) return false;
   if (S.panel == PANEL_LIST) {
     /* a tap on a shown row puts the cursor there; one on the row under it chooses it, as A does */
-    if (x < MENU_X || x >= MENU_X + MENU_W || y < LIST_ROW_Y(0) || y >= LIST_ROW_Y(S.list.rows)) return false;
+    const bool wide = S.list_from == OPT_BIOMES || S.list_from == OPT_EVOLUTIONS;
+    if (x < (wide ? WIDE_X : MENU_X) || x >= (wide ? WIDE_X + WIDE_W : MENU_X + MENU_W) || y < LIST_ROW_Y(0) || y >= LIST_ROW_Y(S.list.rows)) return false;
     const int row = (int)((y - (float)LIST_ROW_Y(0)) / ROW_H);
     if (S.list.header[S.list.scroll + row]) return false;
     if (row == S.list.cursor) return panel_input(s, BTN_ACTION);
@@ -482,8 +539,19 @@ static void draw_stats(void) {
   text_draw(TS_MONEY_WINDOW, MENU_X + 14, (float)LIST_ROW_Y(6) + 6, t, NULL);
 }
 
+/* A row's text, its font made smaller where it would leave the window */
+static void row_text(text_style st, float x, float right, float y, const char* t) {
+  text_opts o = text_defaults();
+  const float w = text_width(st, t, &o), room = right - x;
+  if (w > room) o.font_px = (int)(FONT_PX * room / w);
+  text_draw(st, x, y, t, &o);
+}
+
 static void draw_list(void) {
-  ui_window(MENU_X, LIST_Y, MENU_W, S.list.rows * ROW_H + 10, WIN_NORMAL);
+  /* the biome and evolution lists are wider: their rows are long */
+  const bool wide = S.list_from == OPT_BIOMES || S.list_from == OPT_EVOLUTIONS;
+  const float left = wide ? WIDE_X : MENU_X, width = wide ? WIDE_W : MENU_W;
+  ui_window(left, LIST_Y, width, S.list.rows * ROW_H + 10, WIN_NORMAL);
   for (int row = 0; row < S.list.rows; row++) {
     const pdp_entry* e = &S.entries[S.list.scroll + row];
     char t[200], name[64], key[96];
@@ -512,9 +580,25 @@ static void draw_list(void) {
         snprintf(t, sizeof t, "%s", i18n_move_name(e->id));
         if (S.list_from == OPT_EGG_MOVES) st = e->lit ? TS_SETTINGS_VALUE : TS_SHADOW_TEXT;
         break;
+      case PDE_BIOME: pdt_biome_label(e, &LOCALE, t, sizeof t); break;
+      case PDE_PREVO_HEADER:
+      case PDE_EVO_HEADER:
+      case PDE_FORMS_HEADER:
+        snprintf(t, sizeof t, "%s",
+                 e->kind == PDE_PREVO_HEADER ? raw_or("pokedexUiHandler:prevolutions", "Prevolutions:")
+                 : e->kind == PDE_EVO_HEADER ? raw_or("pokedexUiHandler:evolutions", "Evolutions:")
+                                             : raw_or("pokedexUiHandler:forms", "Forms:"));
+        st = TS_MONEY_WINDOW;
+        break;
+      case PDE_PREVO:
+      case PDE_EVO:
+      case PDE_FORM:
+        pdt_species_label(e, &LOCALE, t, sizeof t);
+        if (!e->lit) st = TS_SHADOW_TEXT;
+        break;
       default: snprintf(t, sizeof t, "%s", raw_or("menu:cancel", "Cancel")); break;
     }
-    float x = MENU_X + 24;
+    float x = left + 24;
     if (e->kind == PDE_MOVE && S.list_from == OPT_TM_MOVES && e->id < PR_MOVE_COUNT) {
       char type[24], frame[32];
       snprintf(frame, sizeof frame, "tm_%s", gm_enum_lower(GM_E_POKEMON_TYPE, pr_moves[e->id].type, type, sizeof type));
@@ -538,7 +622,18 @@ static void draw_list(void) {
         img_draw_opts("images/items", "big_mushroom", MENU_X + MENU_W - 24, (float)LIST_ROW_Y(row) + 2, &o);
       }
     }
-    text_draw(st, x, (float)LIST_ROW_Y(row) + 2, t, NULL);
+    if (wide) row_text(st, x, left + width - 8, (float)LIST_ROW_Y(row) + 2, t);
+    else text_draw(st, x, (float)LIST_ROW_Y(row) + 2, t, NULL);
+    /* the condition of the evolution or form change under the cursor, under the list */
+    if (row == S.list.cursor && (e->kind == PDE_PREVO || e->kind == PDE_EVO || e->kind == PDE_FORM)) {
+      char line[400];
+      if (e->kind == PDE_FORM) pdt_form_text(e->ref, &LOCALE, line, sizeof line);
+      else pdt_evolution_text(e->ref, &LOCALE, line, sizeof line);
+      text_opts o = text_defaults();
+      o.wrap_w = 304;
+      o.max_lines = 3;
+      text_draw(TS_TOOLTIP_CONTENT, 8, DESC_Y, line, &o);
+    }
     /* the description of the ability under the cursor, under the list */
     if (row == S.list.cursor && e->kind == PDE_ABILITY) {
       snprintf(key, sizeof key, "ability:%s.description", gm_enum_camel(GM_E_ABILITY_ID, e->id, name, sizeof name));
@@ -557,7 +652,8 @@ static void draw_list(void) {
       text_draw(TS_TOOLTIP_CONTENT, 8, DESC_Y, line, &o);
     }
   }
-  ui_cursor(MENU_X + 14, (float)LIST_ROW_Y(S.list.cursor) + ROW_H / 2);
+  /* a list that scrolls has a cursor only when Cancel is in its row */
+  if (!S.list.scrolls || S.entries[S.list.scroll + S.list.cursor].kind == PDE_CANCEL) ui_cursor(left + 14, (float)LIST_ROW_Y(S.list.cursor) + ROW_H / 2);
 }
 
 static void draw_menu(void) {
@@ -571,6 +667,8 @@ static void draw_menu(void) {
     text_draw(TS_INSTRUCTIONS_TEXT, 160, NOTE_Y,
               S.note == NOTE_NOT_YET     ? "This page is not in this version yet."
               : S.note == NOTE_NO_TMS    ? raw_or("pokedexUiHandler:noTmMoves", "This Pokemon can't learn any TM.")
+              : S.note == NOTE_NO_BIOMES ? raw_or("pokedexUiHandler:noBiomes", "This Pokemon is not in any biome.")
+              : S.note == NOTE_NO_EVOLUTIONS ? raw_or("pokedexUiHandler:noEvolutions", "This Pokemon has no evolutions.")
                                          : raw_or("pokedexUiHandler:noEggMoves", "This Pokemon has no egg moves."),
               &o);
   }
