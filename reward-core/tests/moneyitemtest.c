@@ -96,6 +96,23 @@ static void selftest(void)
     GUARD(party[0].species, 0); GUARD(party[0].species, PR_SPECIES_COUNT);
     GUARD(party[0].fusion_species, 0); GUARD(party[0].fusion_species, -2); GUARD(party[0].fusion_species, PR_SPECIES_COUNT);
 #undef GUARD
+    /* species and fusion_species are SpeciesId values: regional/other form species have ids far above PR_SPECIES_COUNT and used to be refused
+     * (a Nugget then gave no money in a run holding an Alolan or Galarian form). Every table row's id, as species and as fusion, must be admitted. */
+    for (int row = 0; row < PR_SPECIES_COUNT; row++) {
+        const int id = pr_species_table[row].id;
+        for (int as_fusion = 0; as_fusion < 2; as_fusion++) {
+            c = fixture(); if (as_fusion) c.party[0].fusion_species = id; else c.party[0].species = id;
+            double balance = 10; pr_reward_money_item_result added;
+            if (!pr_reward_apply_money_item(&c, PR_ITEM_NUGGET, &balance, &added) || balance <= 10) die("species id not admitted");
+            guards++;
+        }
+    }
+    /* retained: an id no row has stays refused (the old PR_SPECIES_COUNT guard, plus the gaps between the base and the form ids) */
+    { const int absent[] = {PR_SPECIES_COUNT, 1026, 2000, 2018, 8902, 100000};
+      for (size_t k = 0; k < sizeof absent / sizeof *absent; k++) {
+          c = fixture(); c.party[0].species = absent[k]; refusal(c, PR_ITEM_NUGGET, 10);
+          c = fixture(); c.party[0].fusion_species = absent[k]; refusal(c, PR_ITEM_NUGGET, 10);
+      } }
     /* Retain all four former Gimmighoul guard inputs as admitted additions. */
     for (int variant = 0; variant < 4; variant++) {
         c = fixture(); int owner = variant < 2 ? 0 : 1;

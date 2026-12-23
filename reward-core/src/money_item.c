@@ -5,6 +5,17 @@
 #include <math.h>
 
 #define MAX_SAFE_INTEGER 9007199254740991.0
+static const pr_species *species_row(int id)
+{
+    int lo = 0, hi = PR_SPECIES_COUNT - 1;
+    while (lo <= hi) {
+        int mid = (lo + hi) / 2;
+        if (pr_species_table[mid].id == id) return &pr_species_table[mid];
+        if (pr_species_table[mid].id < id) lo = mid + 1; else hi = mid - 1;
+    }
+    return NULL;
+}
+
 bool pr_reward_apply_money_item(const pr_reward_ctx *ctx, int item, double *money,
                                pr_reward_money_item_result *result)
 {
@@ -20,10 +31,13 @@ bool pr_reward_apply_money_item(const pr_reward_ctx *ctx, int item, double *mone
         || ctx->n_items < 0 || ctx->n_items > PR_REWARD_MAX_OWNED) return false;
     for (int j = 0; j < ctx->n_party; j++) {
         const pr_reward_mon *p = &ctx->party[j];
-        if (!p->species || p->species >= PR_SPECIES_COUNT || !pr_species_table[p->species].nforms
+        /* species and fusion_species are SpeciesId values, not table indexes: the regional and other form species (Alolan,
+         * Galarian, Hisuian, Paldean... ids 2019 and up) have ids far above PR_SPECIES_COUNT, and even a base id is one more
+         * than its row. Look them up by id. */
+        if (!species_row(p->species) || !species_row(p->species)->nforms
             || p->fusion_species < -1
-            || p->fusion_species == 0 || p->fusion_species >= PR_SPECIES_COUNT
-            || (p->fusion_species > 0 && !pr_species_table[p->fusion_species].nforms))
+            || p->fusion_species == 0
+            || (p->fusion_species > 0 && (!species_row(p->fusion_species) || !species_row(p->fusion_species)->nforms)))
             return false;
     }
     int stacks[PR_REWARD_MAX_OWNED], count = 0;

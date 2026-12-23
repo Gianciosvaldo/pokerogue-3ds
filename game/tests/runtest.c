@@ -209,7 +209,7 @@ static int n_jojo_intro, n_jojo_talk;   /* RUNTEST_CUSTOM: JoJo trainers' intros
 static int n_offer_intros, n_offer_kept, n_offer_swapped;
 static int offer_shown;          /* the species the offer's intro put on the enemy side until the first command after the answer (0 = none) */
 static bool offer_withdrawn;     /* ... and whether it went back to its ball in between */
-static int n_throw_ev, n_caught_ev, n_broke_ev, n_bv_farewell, n_real_releases, n_list_backs, n_rel_checked, n_decl_checked;
+static int n_throw_ev, n_caught_ev, n_broke_ev, n_bv_farewell, n_real_releases, n_list_backs, n_rel_checked, n_decl_checked, n_rel_replaced;
 static int n_rematch_cmds;   /* RUNTEST_CUSTOM: commands asked against a rematch enemy: the menu must not offer Run (it cannot be run from or caught) */
 
 /* A full-party catch: the party as the question "release one?" found it, and the Pokemon about to be caught */
@@ -1498,6 +1498,37 @@ static void rel_check(void) {
   } else {
     n_decl_checked++;
   }
+  /* The question is asked inside the turn that threw the ball, so a forced replacement of a lead that fainted earlier in that turn can
+   * still follow the answer: a switch swaps the two places in the party list. That is the only reorder let through: exactly two
+   * places exchanged, the one that held the fainted lead (HP 0, off the field) and the one that held the member now on the field. */
+  bool differs = false;
+  for (int i = 0; i < REL.n; i++) differs |= id[i] != want_id[i];
+  if (differs) {
+    int a = -1, b = -1, nd = 0;
+    for (int i = 0; i < REL.n; i++)
+      if (id[i] != want_id[i]) {
+        nd++;
+        if (a < 0) a = i; else b = i;
+      }
+    bool swapped = nd == 2 && id[a] == want_id[b] && id[b] == want_id[a];
+    if (swapped) {
+      const pr_pokemon *fainted = NULL, *entered = NULL;
+      for (int i = 0; i < r->n_party; i++) {
+        if (r->party[i].b.id == want_id[a]) fainted = &r->party[i].b;
+        if (r->party[i].b.id == want_id[b]) entered = &r->party[i].b;
+      }
+      swapped = fainted && entered && fainted->hp == 0 && !fainted->on_field && entered->hp > 0 && entered->on_field;
+    }
+    if (swapped) {
+      const uint32_t ti = want_id[a];
+      want_id[a] = want_id[b];
+      want_id[b] = ti;
+      const int ts = want_species[a];
+      want_species[a] = want_species[b];
+      want_species[b] = ts;
+      n_rel_replaced++;
+    }
+  }
   for (int i = 0; i < REL.n; i++)
     if (id[i] != want_id[i] || species[i] != want_species[i])
       BAD("party slot %d holds species %d (id %u) after the full-party catch, expected species %d (id %u)", i, species[i], id[i],
@@ -2759,9 +2790,9 @@ int main(int argc, char** argv) {
          n_scenes, n_ask, n_options, n_party_opens, n_balls, n_dialogs, st->bev);
   printf("catching: %d throws shown (%d held, %d broke free); full-party catches: %d release lists opened, %d members released through the party "
          "screen (%d farewells there, %d from game-core's events), %d let go, %d times backed out of the list; party checked after %d "
-         "releases and %d let go\n",
+         "releases and %d let go (%d of them followed by a forced replacement of a fainted lead)\n",
          n_throw_ev, n_caught_ev, n_broke_ev, n_party_full_swaps, n_real_releases, pf_farewells(), n_bv_farewell, st->kept_out, n_list_backs,
-         n_rel_checked, n_decl_checked);
+         n_rel_checked, n_decl_checked, n_rel_replaced);
   printf("trainer talks: %d before a fight (%d with a portrait in all), %d after a win, %d trainers slid back\n", n_talk_enc, n_talk_portrait,
          n_talk_win, n_trainer_show);
   if (n_talk_win != n_trainer_show) BAD("%d victory talks but %d trainers slid back", n_talk_win, n_trainer_show);
