@@ -73,6 +73,17 @@ void name_entry_open(const name_entry_args* a) {
 }
 void ui_play_error(void) { play_errors++; }
 
+/* the design picker (fusion_design_test has it): a pair with species DESIGN_SPECIES has a choice; the test ends the picker */
+static int design_species, design_opens, design_head, design_body;
+static void (*design_done_cb)(bool, void*);
+static void* design_arg;
+bool fdes_has_choice(const menu_mon* m) { return m->fusion && m->species == design_species; }
+bool fusion_design_open(const menu_mon* m, void (*on_done)(bool, void*), void* arg) {
+  const uint16_t head = m->species, body = m->fusion_species;
+  design_opens++, design_head = head, design_body = body, design_done_cb = on_done, design_arg = arg;
+  return true;
+}
+
 static void on_pick(int slot, int move, void* arg) {
   (void)arg;
   calls++;
@@ -589,6 +600,33 @@ static void fusion_cases(void) {
   assert(unspliced == 0 && run.party[0].b.fusion_species == 0 && pf_msg_count("Was reverted.") == 2 && depth == 2);
   ps_close();
 }
+/* Design (the port's own): after Rename, only for a fusion with several pictures; the picker gets the pair and the party works again afterwards */
+static void design_cases(void) {
+  run.party[0].b.fusion_species = SPECIES_ID_BULBASAUR;
+  design_species = run.party[0].b.species;
+  ps_open_check(&run, 0, form_pick, NULL, check_done, NULL);
+  input(BTN_ACTION);
+  pf_clear_text(); ui_top()->draw(ui_top(), RR_BOTTOM);
+  assert(pf_text_count("partyUiHandler:design") == 1);
+  assert(pf_text_index("partyUiHandler:rename") < pf_text_index("partyUiHandler:design"));
+  input(BTN_DOWN); input(BTN_DOWN); input(BTN_DOWN); input(BTN_ACTION);     /* Summary, Swap, Rename, Design */
+  assert(design_opens == 1 && design_head == design_species && design_body == SPECIES_ID_BULBASAUR);
+  assert(!ui_top()->input(ui_top(), BTN_ACTION));                             /* the party waits while the picker is open */
+  pf_clear_text(); ui_top()->draw(ui_top(), RR_BOTTOM);
+  assert(design_opens == 1 && pf_text_count("Summary") == 0);
+  design_done_cb(true, design_arg);
+  input(BTN_ACTION);
+  pf_clear_text(); ui_top()->draw(ui_top(), RR_BOTTOM);
+  assert(pf_text_count("partyUiHandler:design") == 1);
+  ps_close();
+  design_species = 0;                                                         /* one picture, or none: no option */
+  ps_open_check(&run, 0, form_pick, NULL, check_done, NULL);
+  input(BTN_ACTION);
+  pf_clear_text(); ui_top()->draw(ui_top(), RR_BOTTOM);
+  assert(pf_text_count("partyUiHandler:rename") == 1 && pf_text_count("partyUiHandler:design") == 0);
+  ps_close();
+  run.party[0].b.fusion_species = 0;
+}
 /* Rename (processRenameOption): the option is in the common options after Summary, the form starts with the name the Pokemon shows, the nickname
  * goes to the right member (the reward screens list the party order, the battle's switch screen battle-core's), an empty text clears it, cancelling
  * and a text the run does not keep leave it as it was, and the party works again afterwards. */
@@ -910,6 +948,7 @@ int main(void) {
   swap_cases();
   remember_reward_cases();
   fusion_cases();
+  design_cases();
   rename_cases();
   hardcore_cases();
   puts("party_item_test: TM labels, Teach/filter, B/touch cancellation, move-item reset, remembered moves, the DNA Splicers screen and Rename passed");

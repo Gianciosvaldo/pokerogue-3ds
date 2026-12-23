@@ -1160,10 +1160,11 @@ void pr_apply_move_effect(pr_battle *bt, pr_engine *e, int ph, int attr_index, p
         pr_add_tag(bt, e, user, BATTLER_TAG_TYPE_DESTINY_BOND, 0, move, (int64_t)user->id);
         return;
     case PR_AC_CurseAttr: {                              /* Curse: no canApply check */
-        /* a Ghost user (user.getTypes()) curses the target for half its own max HP (the attack
-         * fails on one already cursed); any other user: Attack and Defense +1, then Speed -1 */
+        /* a Ghost user (user.isOfType(GHOST, {returnOriginalTypesIfStellar: true}), 1.12.3.0: a Stellar Tera type does not
+         * count) curses the target for half its own max HP (the attack fails on one already cursed); any other user:
+         * Attack and Defense +1, then Speed -1 */
         int8_t ty[PR_MAX_TYPES];
-        int n = pr_get_types(user, ty, 0);
+        int n = pr_get_types(user, ty, PR_TYPES_ORIGINAL_IF_STELLAR);
         bool ghost = false;
         for (int i = 0; i < n; i++) ghost |= ty[i] == POKEMON_TYPE_GHOST;
         if (ghost) {

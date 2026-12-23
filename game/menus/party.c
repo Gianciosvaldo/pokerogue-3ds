@@ -153,7 +153,7 @@ static bool localized_option(int o) {
   switch (o) {
     case PO_SEND_OUT: case PO_SUMMARY: case PO_POKEDEX: case PO_CANCEL: case PO_APPLY: case PO_RELEASE:
     case PO_TEACH: case PO_SPLICE: case PO_UNSPLICE: case PO_REVIVE: case PO_TRANSFER: case PO_UNPAUSE_EVOLUTION:
-    case PO_PASS_BATON: case PO_RENAME: case PO_SELECT: case PO_SWITCH:
+    case PO_PASS_BATON: case PO_RENAME: case PO_SELECT: case PO_SWITCH: case PO_DESIGN:
       return true;
     default:
       return false;
@@ -179,6 +179,7 @@ static const char* option_key(int o) {
     case PO_SELECT: return "partyUiHandler:select";
     case PO_DISCARD: return "partyUiHandler:discard";
     case PO_SWITCH: return "partyUiHandler:switch";
+    case PO_DESIGN: return "partyUiHandler:design"; /* own_texts.h */
     default: return "";
   }
 }
@@ -239,6 +240,7 @@ static void add_common_options(const menu_mon* m) {
   if (P.ev.on_summary) P.options[P.nopt++] = PO_SUMMARY;
   /* PO_POKEDEX: not ported yet (see the file comment). Upstream's order is Summary, Pokedex, Rename */
   if (P.ev.on_rename) P.options[P.nopt++] = PO_RENAME;
+  if (P.ev.on_design && P.ev.can_design && P.ev.can_design(P.ev.ctx, P.cursor)) P.options[P.nopt++] = PO_DESIGN;
   if (m->has_evolutions) P.options[P.nopt++] = PO_UNPAUSE_EVOLUTION;
 }
 
@@ -514,6 +516,13 @@ static void rename_option(void) {
   P.ev.on_rename(P.ev.ctx, P.cursor);
 }
 
+static void design_option(void) {
+  play_select();
+  clear_options();
+  P.suspended = true;
+  P.ev.on_design(P.ev.ctx, P.cursor);
+}
+
 static void unpause_option(void) {
   menu_mon* m = &P.party[P.cursor];
   clear_options();
@@ -707,6 +716,10 @@ static bool modifier_transfer_input(void) {
     rename_option();
     return true;
   }
+  if (option == PO_DESIGN && P.ev.on_design) {
+    design_option();
+    return true;
+  }
   return false;
 }
 
@@ -785,6 +798,10 @@ static bool action_for_option(int option) {
   }
   if (option == PO_UNPAUSE_EVOLUTION) {
     unpause_option();
+    return true;
+  }
+  if (option == PO_DESIGN && P.ev.on_design) {
+    design_option();
     return true;
   }
   if (option == PO_RENAME && P.ev.on_rename) {

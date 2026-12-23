@@ -8,6 +8,8 @@
 
 #include "gm_item_ui.h"
 #include "fused_name.h"
+#include "fusion_design.h"
+#include "fusion_design_screen.h"
 #include "i18n.h"
 #include "menus.h"
 #include "name_entry.h"
@@ -355,6 +357,20 @@ static void on_rename(void* ctx, int slot) {
   name_entry_open(&a);
 }
 
+/* ---- Design (the port's own): which Infinite Fusion picture the pair is drawn with ---- */
+static bool can_design(void* ctx, int slot) {
+  (void)ctx;
+  return slot >= 0 && slot < S.n && fdes_has_choice(&S.party[slot]);
+}
+static void design_done(bool changed, void* arg) {
+  (void)changed, (void)arg;
+  party_resume();
+}
+static void on_design(void* ctx, int slot) {
+  (void)ctx;
+  if (slot < 0 || slot >= S.n || !fusion_design_open(&S.party[slot], design_done, NULL)) party_resume();
+}
+
 /* ---- the ui screen ---- */
 
 static bool ps_input(ui_screen* s, ui_button b) {
@@ -417,6 +433,8 @@ void ps_open(const pr_battle* bt, ps_mode pmode, void (*on_pick)(int, int, void*
   static party_events ev;
   ev = (party_events){on_select, NULL, NULL, NULL, NULL, on_summary, NULL};
   ev.on_rename = on_rename;
+  ev.can_design = can_design;
+  ev.on_design = on_design;
   g_reward_screen = a.in_reward_phase;
   party_open(&a, S.party, S.n, &ev);
   S.open = true;
@@ -528,6 +546,8 @@ static void open_item(const void* gc_run_ptr, int pmode, bool target_move, int t
   static party_events ev;
   ev = (party_events){on_item_select, NULL, NULL, NULL, NULL, on_summary, NULL};
   ev.on_rename = on_rename;
+  ev.can_design = can_design;
+  ev.on_design = on_design;
   g_reward_screen = a.in_reward_phase;
   party_open(&a, S.party, S.n, &ev);
   S.open = true;
@@ -627,6 +647,8 @@ void ps_open_fusion(const void* gc_run_ptr, void (*on_pick)(int keep, int donor,
   static party_events ev;
   ev = (party_events){on_fuse_select, NULL, NULL, NULL, NULL, on_summary, NULL};
   ev.on_rename = on_rename;
+  ev.can_design = can_design;
+  ev.on_design = on_design;
   g_reward_screen = a.in_reward_phase;
   party_open(&a, S.party, S.n, &ev);
   S.open = true;
@@ -689,6 +711,8 @@ void ps_open_transfer(const void* gc_run_ptr, void (*on_move)(int item_src, int 
   static party_events ev;
   ev = (party_events){on_transfer_select, on_transfer_pick, on_discard_pick, NULL, NULL, on_summary, NULL};
   ev.on_rename = on_rename;
+  ev.can_design = can_design;
+  ev.on_design = on_design;
   g_reward_screen = a.in_reward_phase;
   party_open(&a, S.party, S.n, &ev);
   S.open = true;
@@ -773,7 +797,7 @@ void ps_open_check(const void* gc_run_ptr, int cursor, void (*on_form)(int,int,v
   a.max_level=run->bt.max_exp_level;a.in_reward_phase=run->screen.kind==GC_SCREEN_REWARD;
   a.preserve_roster=true;a.allow_unsplice=Un.cb!=NULL;
   party_events ev={0};ev.on_select=check_select;ev.on_pause_evolution=check_pause;
-  ev.on_summary=on_summary;ev.on_form_item=check_form;ev.on_rename=on_rename;ev.can_swap=check_can_swap;ev.on_switch=check_switch;
+  ev.on_summary=on_summary;ev.on_form_item=check_form;ev.on_rename=on_rename;ev.can_design=can_design;ev.on_design=on_design;ev.can_swap=check_can_swap;ev.on_switch=check_switch;
   g_reward_screen=a.in_reward_phase;party_open(&a,S.party,S.n,&ev);S.open=true;ui_push(&g_screen);
 }
 

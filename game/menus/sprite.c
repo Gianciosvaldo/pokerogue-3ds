@@ -6,15 +6,14 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "fusion_design.h"
 #include "fusion_palette.h"
-#include "game_settings.h"
 #include "ifpak.h"
 #include "menus.h"
 #include "pak.h"
 #include "pr_data.h"
 
 const pr_species* menu_species(uint16_t id);
-const char* menu_form_key(uint16_t species, int form);
 
 /* images/pokemon/variant/_masterlist.json: which variants have colour maps (1)
  * or their own sprite sheet (2) */
@@ -204,15 +203,22 @@ static int fusion_pairs(const menu_mon* m, rr_recolor_pair out[FP_MAX_PAIRS]) {
 }
 
 /* Infinite Fusion's own picture of the pair, when the optional pack has it. It is one picture of the usual 96x96 size with no animation and
- * no back view (Infinite Fusion mirrors the front for that, and so does the app: menu_sprite.mirror), of the normal form and colours: a
- * shiny, or a form, keeps the recoloured fallback, which can show those */
+ * no back view (Infinite Fusion mirrors the front for that, and so does the app: menu_sprite.mirror), of the normal form. A
+ * shiny half gives it Infinite Fusion's own shiny colours; a form keeps the recoloured fallback, unless the player chose a design for the Mega or
+ * Gigantamax one */
 static bool load_infinite_fusion(menu_sprite* s, const menu_mon* m, bool back) {
-  if (!m->fusion || !m->fusion_species || m->form || m->fusion_form || m->shiny || m->fusion_shiny) return false;
-  if (!gset_fusion_sprites()) return false; /* Settings > Fusion Sprites Off */
-  if (!ifpak_open_default() || !ifpak_has(m->species, m->fusion_species)) return false;
+  const int design = fdes_applies(m) ? fdes_current(m) : FDES_OWN;
+  if (design == FDES_OWN || !menu_sprite_load_design(s, m, design)) return false;
+  s->mirror = back;
+  return true;
+}
+
+bool menu_sprite_load_design(menu_sprite* s, const menu_mon* m, int design) {
+  memset(s, 0, sizeof *s);
   size_t len;
-  void* rrt = ifpak_read(m->species, m->fusion_species, &len);
+  void* rrt = ifpak_read(m->species, m->fusion_species, design, &len);
   if (!rrt) return false;
+  if (m->shiny || m->fusion_shiny) ifpak_shine(m->species, m->fusion_species, m->shiny, m->fusion_shiny, rrt, len);
   s->atlas = rr_atlas_load_rrt(rrt, len, NULL, 0);
   free(rrt);
   if (!s->atlas || !rr_atlas_count(s->atlas)) {
@@ -221,13 +227,16 @@ static bool load_infinite_fusion(menu_sprite* s, const menu_mon* m, bool back) {
     return false;
   }
   s->frames[s->n++] = rr_atlas_frame(s->atlas, 0);
-  s->mirror = back;
   return true;
 }
 
 bool menu_sprite_load(menu_sprite* s, const menu_mon* m, bool back) {
   memset(s, 0, sizeof *s);
-  if (load_infinite_fusion(s, m, back)) return true;
+  return load_infinite_fusion(s, m, back) || menu_sprite_load_own(s, m, back);
+}
+
+bool menu_sprite_load_own(menu_sprite* s, const menu_mon* m, bool back) {
+  memset(s, 0, sizeof *s);
   const look l = {m->species, m->form, m->gender, m->shiny, m->variant};
   rr_recolor_pair fusion[FP_MAX_PAIRS];
   const int nfusion = m->fusion && m->fusion_species ? fusion_pairs(m, fusion) : 0;

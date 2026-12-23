@@ -59,20 +59,31 @@ def sheet(path, sprites):
 
 
 def read_pack(path):
+    """(n, species table, {(head, body): [(tag, texture)]})"""
     d = open(path, "rb").read()
-    magic, ver, n, npairs, map_off, bits_off, dir_off, _ = struct.unpack_from("<4sIIIIIII", d)
-    assert magic == b"IFP1" and ver == 1
+    magic, ver, n, npairs, map_off, bits_off, dir_off, art_off, shiny_off, zero = struct.unpack_from("<4sIIIIIIIII", d)
+    assert magic == b"IFP1" and ver == 2 and zero == 0
+    at = struct.unpack_from(f"<{n + 1}I", d, shiny_off)
+    rules = shiny_off + 4 * (n + 1)
+    shiny = {i: d[rules + 6 * at[i] : rules + 6 * at[i + 1]].hex() for i in range(n) if at[i + 1] > at[i]}
+    assert bits_off == rules + 6 * at[n]
     pr_of_if = struct.unpack_from(f"<{n}H", d, map_off)
+    first = struct.unpack_from(f"<{npairs + 1}I", d, dir_off)
+    assert first[0] == 0 and art_off == dir_off + 4 * (npairs + 1)
     pairs = {}
     k = 0
     for i in range(n * n):
         if d[bits_off + (i >> 3)] >> (i & 7) & 1:
-            off, stored, size = struct.unpack_from("<III", d, dir_off + 12 * k)
-            blob = d[off : off + stored]
-            pairs[(i // n, i % n)] = lz4.block.decompress(blob, uncompressed_size=size) if stored != size else blob
+            arts = []
+            for a in range(first[k], first[k + 1]):
+                off, stored, size, tag = struct.unpack_from("<IIII", d, art_off + 16 * a)
+                blob = d[off : off + stored]
+                arts.append((tag, lz4.block.decompress(blob, uncompressed_size=size) if stored != size else blob))
+            assert arts, "a pair with no design"
+            pairs[(i // n, i % n)] = arts
             k += 1
     assert k == npairs
-    return n, pr_of_if, pairs
+    return n, pr_of_if, pairs, shiny
 
 
 def main():
@@ -90,17 +101,30 @@ def main():
         base = os.path.join(if_dir, if_pack.SHEETS)
         sheet(os.path.join(base, "1", "1.png"), {1: (10, 20, 30, 40, (255, 0, 0)), 2: (0, 0, 96, 96, (0, 255, 0)), 5: (5, 5, 5, 5, (1, 2, 3))})
         sheet(os.path.join(base, "1", "1a.png"), {1: (0, 0, 8, 8, (0, 0, 255)), 3: (40, 40, 10, 12, (9, 9, 9))})
+        sheet(os.path.join(base, "1", "1b.png"), {1: (0, 0, 9, 7, (0, 200, 255))})
         sheet(os.path.join(base, "2", "2.png"), {1: (2, 2, 20, 20, (7, 7, 7)), 6: (1, 1, 2, 2, (4, 4, 4))})
         sheet(os.path.join(base, "6", "6.png"), {1: (2, 2, 20, 20, (7, 7, 7))})  # a head only Infinite Fusion has
 
+        # the shiny colours: in the file's order, a key given twice is its last value, what is not two colours is left out, and so is a species PokeRogue has not
+        os.makedirs(os.path.join(if_dir, "Data", "Scripts", "052", "S"))
+        open(os.path.join(if_dir, "Data", "Scripts", "052", "S", "SHINY_COLOR_OFFSETS.rb"), "w").write(
+            'SHINY_COLOR_OFFSETS = {\n  1 => { c1: "#FFFFFF.#fffffe", c2: "#010203.#040506", c1: "#0A0B0C.#0D0E0F" },\n\n'
+            '  3 => { c1: 120, c2: "#1.#2" },\n  6 => { c1: "#111111.#222222" },\n  7 => { c1: "#a0b0c0.#d0e0f0" }\n}\n')
+        want_shiny = {1: "0a0b0c0d0e0f" "010203040506", 7: "a0b0c0d0e0f0"}
+
         for jobs in (1, 2):
             stats = if_pack.build(if_dir, enum, out, jobs=jobs, log=lambda *_: None)
-            n, pr_of_if, pairs = read_pack(out)
+            n, pr_of_if, pairs, shiny = read_pack(out)
+            assert shiny == want_shiny and stats["shiny"] == len(want_shiny), shiny
             assert pr_of_if[:8] == (0, 1, 122, 29, 741, 0, 0, 133), pr_of_if[:8]  # the second Oricorio and the unknown one stay 0
             assert sorted(pairs) == [(1, 1), (1, 2), (1, 3), (2, 1)], sorted(pairs)  # bodies 5 and 6 are not in PokeRogue, head 6 neither
-            assert stats["pairs"] == 4 and stats["species"] == 5
-            # the main art wins over the alternative: pair 1.1 is the red 30x40 rectangle, at (10, 20) of a 96x96 cell
-            rrt = pairs[(1, 1)]
+            assert stats["pairs"] == 4 and stats["species"] == 5 and stats["designs"] == 6
+            # every design of a pair, the main art (tag 0) first, then the alternatives by their letters
+            a, b = ord("a"), ord("b")
+            assert {k: [t for t, _ in v] for k, v in pairs.items()} == {(1, 1): [0, a, b], (1, 2): [0], (1, 3): [a], (2, 1): [0]}
+            assert if_pack.tag_of("ab") == a | b << 8
+            # the main art comes first: pair 1.1's is the red 30x40 rectangle, at (10, 20) of a 96x96 cell
+            rrt = pairs[(1, 1)][0][1]
             assert rrt[:4] == b"RRT1"
             _, kind, gpu, npages, nframes, npal, w, h, names = struct.unpack_from("<4sBBHHHHHI", rrt)
             assert (nframes, w, h) == (1, 96, 96) and npal == 2, (nframes, w, h, npal)
@@ -109,7 +133,10 @@ def main():
             assert fr[3:9] == (30, 40, 10, 20, 96, 96), fr
             assert rrt[off + 20 : off + 20 + names].startswith(b"0001.png\0")
             # a pair only an alternative has still gets it
-            assert pairs[(1, 3)][:4] == b"RRT1"
+            assert pairs[(1, 3)][0][1][:4] == b"RRT1"
+            assert pairs[(1, 1)][1][1] != rrt and pairs[(1, 1)][2][1] != pairs[(1, 1)][1][1]
+        os.remove(os.path.join(if_dir, "Data", "Scripts", "052", "S", "SHINY_COLOR_OFFSETS.rb"))  # an install without the file: a pack without shiny colours
+        assert if_pack.build(if_dir, enum, out, jobs=1, log=lambda *_: None)["shiny"] == 0 and read_pack(out)[3] == {}
         print("if_pack_test: OK")
         _ = if_marshal
 

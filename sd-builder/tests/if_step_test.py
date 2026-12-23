@@ -79,6 +79,12 @@ def main():
         os.utime(os.path.join(d, if_pack.SHEETS, "1", "1.png"), (1, 2))
         b.infinite_fusion_items()
         assert os.stat(pak).st_mtime_ns != m1, "not made again after a sheet changed"
+        # the shiny colours changed: made again
+        m1 = os.stat(pak).st_mtime_ns
+        os.makedirs(os.path.join(d, "Data", "Scripts", "S"), exist_ok=True)
+        open(os.path.join(d, "Data", "Scripts", "S", "SHINY_COLOR_OFFSETS.rb"), "w").write('X = {\n  1 => { c1: "#FFFFFF.#000000" },\n}\n')
+        b.infinite_fusion_items()
+        assert os.stat(pak).st_mtime_ns != m1, "not made again after the shiny colours changed"
         # the answer no: nothing, and what was made stays
         ANSWER[0] = False
         assert b.infinite_fusion_items() == []
