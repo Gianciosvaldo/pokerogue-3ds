@@ -468,6 +468,40 @@ static void unsplice(void)
     }
 }
 
+/* the preview before a fusion says what the fusion then is: the same types, ability and passive; the run is not touched by asking */
+static void preview(void)
+{
+    const char *why = NULL;
+    static const int PAIRS[6][2] = {{0, 1}, {1, 0}, {0, 2}, {2, 1}, {1, 2}, {2, 0}};
+    for (int pair = 0; pair < 6; pair++) {
+        const int a = PAIRS[pair][0], b = PAIRS[pair][1];
+        setup(3, false);
+        gc_fusion_preview_t pv;
+        const gc_mon before = r.party[a];
+        const int n_before = r.n_party;
+        CHECK(gc_fusion_preview(&r, a, b, &pv));
+        const uint32_t keep_id = r.party[a].b.id;
+        CHECK(!memcmp(&before, &r.party[a], sizeof before) && r.n_party == n_before);   /* nothing changed by asking */
+        screen(splicers(-1), false);
+        CHECK(pick(a, b, &why));
+        const pr_pokemon *p = NULL;
+        for (int k = 0; k < r.n_party; k++) if (r.party[k].b.id == keep_id) p = &r.party[k].b;
+        CHECK(p);
+        int8_t types[PR_MAX_TYPES];
+        const int nt = pr_get_types(p, types, 0);
+        CHECK(pv.fusion_species == p->fusion_species && pv.fusion_form == p->fusion_form);
+        CHECK(pv.types[0] == types[0] && pv.types[1] == (nt > 1 ? types[1] : -1));
+        CHECK(pv.ability == p->base_ability && pv.passive == p->passive && pv.has_passive == (p->passive_flag || p->passive != 0));
+    }
+    /* not a pair reward-core accepts: refused, nothing written */
+    setup(3, false);
+    gc_fusion_preview_t pv = {.ability = 12345};
+    CHECK(!gc_fusion_preview(&r, 1, 1, &pv) && !gc_fusion_preview(&r, -1, 1, &pv) && !gc_fusion_preview(&r, 0, 9, &pv) && pv.ability == 12345);
+    screen(splicers(-1), false);
+    CHECK(pick(0, 1, &why));
+    CHECK(!gc_fusion_preview(&r, 0, 1, &pv));   /* the first is already fused */
+}
+
 int main(void)
 {
     purchase();
@@ -477,6 +511,7 @@ int main(void)
     held_items();
     luck_and_save();
     unsplice();
+    preview();
     printf("fusion host: %u checks passed\n", checks);
     return 0;
 }

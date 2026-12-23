@@ -45,6 +45,7 @@ typedef struct {
   int exp_speed;      /* GSET_BAR_* */
   bool move_anims;
   bool type_icons;          /* the type icons on the battle info boxes */
+  bool fusion_sprites;      /* Infinite Fusion's own fusion sprites where ifusion.pak has the pair (default On; lorenzo 2026-12-23) */
   int window_style;         /* GSET_WINDOW_STYLE_MIN..MAX: upstream's uiWindowStyle */
   bool audio;               /* Enable Audio */
   bool uninterrupted_bgm;   /* Uninterrupted Music */
@@ -70,6 +71,7 @@ void gset_set_window_hook(void (*fn)(int style));
 /* What the game reads. */
 bool gset_ask_switch(void);            /* Battle Style is Switch */
 bool gset_move_anims(void);
+bool gset_fusion_sprites(void);         /* Fusion Sprites is On */
 bool gset_type_icons(void);            /* Type Icons is On */
 int gset_window_style(void);           /* Window Type, 1..5 */
 bool gset_audio_enabled(void);         /* Enable Audio is On */
