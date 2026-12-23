@@ -301,6 +301,20 @@ int gc_level_moves(const gc_mon *m, int starting_level, bool evo, bool prevo, bo
     return n;
 }
 
+int gc_dex_level_moves(int species, int form, gc_learn_row *out, int cap)
+{
+    static gc_mon m;
+    memset(&m, 0, sizeof m);
+    m.b.species = species;
+    m.b.form = form;
+    m.b.level = 100;
+    const int value = rnd_ctx.value;
+    rnd_ctx.value = 0;   /* the Pokedex shows the real learnsets; the seed stays */
+    const int n = gc_level_moves(&m, 1, true, true, true, out, cap);
+    rnd_ctx.value = value;
+    return n;
+}
+
 /* postEvolve: getLevelMoves({startingLevel: lastLevel + 1, includeEvolutionMoves}) filtered to the evolution moves (level 0)
  * of the evolved form. The starting level does not matter to level-0 rows (the evolution moves are always allowed). */
 int gc_evolution_moves(const gc_mon *m, uint16_t *out, int max)

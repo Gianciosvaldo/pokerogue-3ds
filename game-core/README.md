@@ -334,6 +334,8 @@ empty and is counted (`reward screen reward-core could not roll`), as is an inpu
 `gen/out/gc_learnsets.c`, the form-specific level moves dumped by `gen/dump-learnsets.test.ts` through
 `tools/redump.sh` (67 lists, 307 moves; running `tools/redump.sh` again on the 8555c08 checkout leaves every
 generated file unchanged). Applying a reward was still the placeholder; Task 60 (below) replaced it for healing, revives and PP.
+`gc_dex_level_moves` (public, `gc/data.h`) gives the app's Pokedex species page the same list for a level-100 Pokemon outside a run, never the Moveset
+Randomizer's (`tests/dex_level_moves_test.c`: every species form, 1,500 lists, 26,854 rows).
 
 Exact commands from the repository root, with an upstream checkout from `battle-core/tools/setup-upstream.sh`:
 
