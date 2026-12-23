@@ -13,7 +13,7 @@
  *   - the title music (src/phases/title-phase.ts:42): winter_title in December and January 1-15, else title
  *
  * Not ported: the timed events' music replacements (timedEventManager.getEventBgmReplacement; timed events are not in the app),
- * the mystery encounters' own tracks (their encounters are stand-ins), the Classic final boss's second stage (not in game-core),
+ * the Classic final boss's second stage (not in game-core),
  * the Daily/Endless/Challenge modes. Loop points are not here: the track in bgm.pak carries upstream's.
  *
  * Species whose category starts with "Paradox" are the ones the pinned English data names so; upstream tests the localized
