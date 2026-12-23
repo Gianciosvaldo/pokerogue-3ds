@@ -45,6 +45,8 @@ def main():
         sys.path.insert(0, files)
         b = importlib.import_module("builder")
         home = os.path.join(t, "home")
+        import site
+        os.environ.setdefault("PYTHONUSERBASE", site.getuserbase())  # pip --user libraries stay found when HOME moves
         os.environ["HOME"] = os.environ["USERPROFILE"] = home
         os.makedirs(os.path.join(home, "Downloads"))
         b.say = lambda *a, **k: print("say:", *a)
