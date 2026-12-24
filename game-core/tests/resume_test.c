@@ -107,7 +107,8 @@ static int revealed_abilities(void)
 }
 
 /* An encounter wave is a new battle that is never double. One with no fight must not leave the battle scene at the width of the last fight:
- * the next wave's double-battle roll reads it, and a loaded save has it single. */
+ * the next wave's double-battle roll reads it, and a loaded save has it single. The second party member's Illuminate counts only in a
+ * double, so the wave after must be the same whether the scene was left wide or not. */
 static int encounter_width(void)
 {
     static gc_run run;
@@ -117,23 +118,36 @@ static int encounter_width(void)
     team[1].species = SPECIES_ID_CHARMANDER;
     team[2].species = SPECIES_ID_SQUIRTLE;
     for (int i = 0; i < 3; i++) { team[i].tera_type = -1; memset(team[i].ivs, 15, 6); }
-    gc_run_new(&run, GAME_MODES_CLASSIC, "resume-width", 3);
-    VERIFY(gc_run_set_starters(&run, team, 3, &why));
-    run.wave = 11;                                 /* the last fight was a double one */
-    run.double_battle = run.bt.double_battle = true;
-    gc_debug_force_mystery(GC_ME_DEPARTMENT_STORE_SALE, 1);
-    gc_new_battle(&run);
-    gc_debug_force_mystery(-1, 0);
-    VERIFY(run.wave == 12 && run.battle_type == BATTLE_TYPE_MYSTERY_ENCOUNTER);
-    VERIFY(!run.double_battle && !run.bt.double_battle);
+    for (int seed = 0; seed < 64; seed++) {
+        char name[32];
+        snprintf(name, sizeof name, "resume-width-%d", seed);
+        int doubled[2];
+        uint32_t roll[2];
+        for (int wide = 0; wide < 2; wide++) {
+            gc_run_new(&run, GAME_MODES_CLASSIC, name, 3);
+            VERIFY(gc_run_set_starters(&run, team, 3, &why));
+            run.party[1].b.ability = run.party[1].b.base_ability = ABILITY_ID_ILLUMINATE;
+            run.wave = 11;
+            gc_debug_force_mystery(GC_ME_DEPARTMENT_STORE_SALE, 1);
+            gc_new_battle(&run);
+            gc_debug_force_mystery(-1, 0);
+            VERIFY(run.wave == 12 && run.battle_type == BATTLE_TYPE_MYSTERY_ENCOUNTER && !run.double_battle);
+            run.bt.double_battle = wide;           /* left over from a double fight, or as a loaded save has it */
+            gc_new_battle(&run);
+            doubled[wide] = run.double_battle;
+            roll[wide] = pr_rng_seed_int(&run.run.rng, 1 << 20, 0);
+        }
+        VERIFY(doubled[0] == doubled[1] && roll[0] == roll[1]);
+    }
     return 0;
 }
 
-/* A reward that only acts once (a Mint the scene does not apply, on a Pokemon that holds a vitamin) is counted and kept, but never as an
- * item Thief or Covet can take: a loaded save could not rank it */
-static int consumables_are_not_held(void)
+/* A reward whose effect is not ported (a Mint the scene does not apply, on a Pokemon that holds a vitamin) is kept as an item with the
+ * reward's tier. Thief and Covet rank items by it, so a loaded save must have it */
+static int consumable_tier_is_saved(void)
 {
-    static gc_run run;
+    static gc_run run, loaded;
+    static uint8_t buf[GC_SAVE_MAX];
     const char *why = NULL;
     gc_starter team[1] = {0};
     team[0].species = SPECIES_ID_BULBASAUR;
@@ -155,12 +169,12 @@ static int consumables_are_not_held(void)
     o.tier = 2;
     o.target = GC_TARGET_POKEMON;
     VERIFY(gc_port_apply_reward(&run, &o, 0, -1, &why));
+    size_t len = gc_run_save(&run, buf, sizeof buf);
+    VERIFY(len > 0 && gc_run_load(&loaded, buf, len, &why) && !loaded.load_dropped);
     int kept = 0;
-    for (int i = 0; i < run.n_items; i++)
-        if (!strcmp(run.items[i].key, "MINT")) { kept++; VERIFY(run.items[i].non_transferable); }
+    for (int i = 0; i < loaded.n_items; i++)
+        if (!strcmp(loaded.items[i].key, "MINT")) { kept++; VERIFY(loaded.items[i].type_tier == 3); }
     VERIFY(kept == 1);
-    gc_items_to_battle(&run);
-    for (int i = 0; i < run.bt.n_mods[0]; i++) VERIFY(!run.bt.mods[0][i].is_transferable);
     return 0;
 }
 
@@ -204,7 +218,7 @@ static int completion_check(int index, bool saves, int *steps)
 int main(void)
 {
     if (fixtures()) return 1;
-    if (revealed_abilities() || encounter_width() || consumables_are_not_held()) return 1;
+    if (revealed_abilities() || encounter_width() || consumable_tier_is_saved()) return 1;
     const int seeds[] = {235, 431, 558, 849};
     for (size_t i = 0; i < sizeof seeds / sizeof seeds[0]; i++) {
         soak_result a = {0}, b = {0};

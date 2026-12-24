@@ -95,6 +95,16 @@ static uint16_t ai_revealed_mask(const gc_run *run)
     }
     return mask;
 }
+/* A kept consumable (a reward whose effect is not ported: a Mint) is never a held item upstream, so there is no upstream reload to match: the
+ * tier the reward gave it (read when Thief, Covet or a full stack rank items) is saved, or a loaded run ranks it differently. Held items keep
+ * ModifierData's behaviour (tier not saved). Its own section, one entry per item, written only when one has a tier: an older save has none */
+typedef struct { uint8_t tier; } sv_stub_tier;
+static const sfield stub_tier_fields[]={SF(sv_stub_tier,tier)};
+static bool is_consumable(const gc_item *it)
+{
+    const int idx = gc_reward_item_index(it->key);
+    return idx >= 0 && !(pr_items[idx].flags & PR_ITEMF_HELD);
+}
 /* the battle-core mirror of the run's RNG as the last battle left it (stale at an encounter's question, and read nowhere before the next sync, but it is part of the state a
  * run holds there: the stress diagnostic folds it, and a loaded question must equal the fresh one) */
 typedef struct { pr_rng rng; uint8_t live; } sv_me_btrng;
@@ -753,6 +763,17 @@ size_t gc_run_save(const gc_run *run, void *buf, size_t cap)
     for (int i = 0; i < run->n_enemy && i < 6; i++) ((gc_run *)run)->enemy[i].b.form = shown_form[i];
     put_items(&w, "items", run->items, run->n_items);
     put_items(&w, "enemy_items", run->enemy_items, run->n_enemy_items);
+    static sv_stub_tier tiers[GC_MAX_ITEMS];
+    bool any_tier = false;
+    for (int i = 0; i < run->n_items; i++) {
+        tiers[i].tier = is_consumable(&run->items[i]) ? run->items[i].type_tier : 0;
+        any_tier |= tiers[i].tier != 0;
+    }
+    if (any_tier) {
+        s = section_start(&w, "stub_tiers");
+        put_block(&w, stub_tier_fields, NF(stub_tier_fields), tiers, sizeof tiers[0], run->n_items);
+        section_end(&w, s);
+    }
     s = section_start(&w, "arena");
     put_block(&w, arena_tag_fields, NF(arena_tag_fields), bt->arena_tags, sizeof bt->arena_tags[0], bt->n_arena_tags);
     put_block(&w, pos_tag_fields, NF(pos_tag_fields), bt->pos_tags, sizeof bt->pos_tags[0], bt->n_pos_tags);
@@ -1463,6 +1484,12 @@ bool gc_run_load(gc_run *run, const void *buf, size_t len, const char **why)
         *why = "the save is damaged";
         return false;
     }
+    reader tier_reader = section(&body, "stub_tiers");
+    static sv_stub_tier tiers[GC_MAX_ITEMS];
+    memset(tiers, 0, sizeof tiers);
+    if (!tier_reader.bad && get_block(&tier_reader, stub_tier_fields, NF(stub_tier_fields), tiers, sizeof tiers[0], run->n_items, &dropped) == run->n_items)
+        for (int i = 0; i < run->n_items; i++)
+            if (tiers[i].tier <= 6 && is_consumable(&run->items[i])) run->items[i].type_tier = tiers[i].tier;
 
     /* D'Arby's chips: none in an older save */
     memset(&in->chips,0,sizeof in->chips);

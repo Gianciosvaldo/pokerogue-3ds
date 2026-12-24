@@ -836,6 +836,10 @@ void gc_new_battle(gc_run *run)
     gc_internal *in = gc_int(run);
     const int prev_wave = run->in_battle || run->wave ? run->wave : 0;
     const int wave = prev_wave + 1;
+    /* Leaving an encounter wave: the outgoing battle is the encounter's (getPlayerField, read by the cleanup and the double-battle roll below).
+     * One with no fight never set the battle scene up, so the scene still has the width of the fight before it, which a loaded save does not
+     * have. Done here and not when the encounter wave starts: the app is still drawing that earlier fight then */
+    if (prev_wave && run->battle_type == BATTLE_TYPE_MYSTERY_ENCOUNTER) run->bt.double_battle = run->double_battle;
     run->wave = wave;
     run->in_battle = true;
     run->n_enemy = 0;
@@ -926,10 +930,6 @@ void gc_new_battle(gc_run *run)
         nb.double_battle = false;
     }
     run->double_battle=nb.double_battle;
-    /* An encounter wave is a new battle that is never double (checkIsDouble), and the next wave's double-battle roll reads that width
-     * (getDoubleBattleChance -> getPlayerField). An encounter with no fight never sets the battle scene up, so without this the scene keeps
-     * the width of the battle before it, which a loaded save does not have */
-    if (nb.battle_type == BATTLE_TYPE_MYSTERY_ENCOUNTER) run->bt.double_battle = false;
     run->battle_type = nb.battle_type;
     run->trainer_type = nb.trainer_type;
     run->trainer_variant = nb.variant;

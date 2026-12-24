@@ -62,6 +62,11 @@ Neither is run by CI. Both were reported on 23 December; the second was confirme
   overlay, so the suites after it need running one by one.
 - `reward-core` `moneyitemtest --selftest` fails on a synthetic case (2048 Amulet Coins at wave 10000).
 
+Seen once on 24 December and not traced: the app harness (`runtest`, Jobin's duel forced, custom run) reported a lone
+Pokemon asked a command from its column instead of the centre of a double (run 15, wave 43), after Revival Blessing and
+a faint. It showed on a draft of this audit whose random player made different item transfers. The centring code is
+unchanged from `main`, and 600 runs of the same test on `main` did not hit it, so whether `main` has it is unknown.
+
 ## Battle
 
 | Feature | Implementation | Differential | Integration | Hardware | Evidence and notes |
@@ -108,7 +113,7 @@ Neither is run by CI. Both were reported on 23 December; the second was confirme
 The roadmap's gate, "the same run with and without saving ends in the same state", held on the old soak, which dies
 around wave 10. A deep soak (`gcplay --deep`, waves to 200) broke it in four places, fixed with this audit: a stale
 double-battle flag after an encounter without a fight, the trainer AI's memory of revealed abilities not being saved, a
-Training Session Pokemon able to teleport out of its own fight, and a Mint kept as an unrankable junk item.
+Training Session Pokemon able to teleport out of its own fight, and the tier of a kept Mint not being saved.
 
 One difference remains, inherited from upstream: the tier of a held item with no tier in the player's reward pool
 (a Lucky Egg) is a value cached while the game runs and not saved. After a reload, Clowning Around's item shuffle counts

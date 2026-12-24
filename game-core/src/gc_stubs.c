@@ -109,11 +109,6 @@ static bool apply_reward(gc_run *run, const gc_offer *o, int party, int move_slo
     if (idx < 0 || !(pr_items[idx].flags & PR_ITEMF_HELD) || idx == PR_ITEM_BASE_STAT_BOOSTER || idx == PR_ITEM_WIDE_LENS || idx == PR_ITEM_MULTI_LENS)
         gc_stub(run, GC_STUB_REWARD_APPLY); /* unsupported bounded persistent adapter path */
     if (!multi_added) gc_item_add(run, k, o->arg, b->id, 1);
-    /* A consumable (a Mint the scene could not apply) is never a held item upstream, so nothing may take it from the holder. Left
-     * transferable it could be picked by Thief or Covet, and a loaded save, which drops the cached tier, could not rank it */
-    if (idx >= 0 && !(pr_items[idx].flags & PR_ITEMF_HELD))
-        for (int i = 0; i < run->n_items; i++)
-            if (!strcmp(run->items[i].key, k) && run->items[i].arg == o->arg && run->items[i].pokemon_id == b->id) run->items[i].non_transferable = true;
     gc_event *ev = gc_ev_new(run, GC_EV_HP);
     if (ev) { ev->a = 0; ev->b = party; ev->c = b->hp; }
     return true;
