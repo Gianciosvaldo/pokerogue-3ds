@@ -9,6 +9,9 @@
 
 #include "gc/data.h"
 #include "gc/gacha.h"
+#include "gc/system.h"
+#include "gm_pokedex_forms.h"
+#include "pr/run.h"
 #include "pr/reward.h"
 #include "pr_data.h"
 #include "pr_enums.h"
@@ -441,17 +444,17 @@ int pdp_abilities(const pdp_state* s, pdp_entry out[PDP_ENTRIES]) {
   if (!seen(s) || !f) return -1;
   const gc_starter_entry* st = &s->sys->starters[s->starter_id];
   int n = 0;
-  if (f->ability1) out[n++] = (pdp_entry){PDE_ABILITY, f->ability1, st->ability_attr & 1, 0, 0};
-  if (f->ability2 && f->ability2 != f->ability1) out[n++] = (pdp_entry){PDE_ABILITY, f->ability2, st->ability_attr & 2, 0, 0};
+  if (f->ability1) out[n++] = (pdp_entry){PDE_ABILITY, f->ability1, st->ability_attr & 1, 0, 0, 0};
+  if (f->ability2 && f->ability2 != f->ability1) out[n++] = (pdp_entry){PDE_ABILITY, f->ability2, st->ability_attr & 2, 0, 0, 0};
   if (f->ability_hidden && f->ability_hidden != f->ability1) {
-    out[n++] = (pdp_entry){PDE_HIDDEN_HEADER, 0, true, 0, 0};
-    out[n++] = (pdp_entry){PDE_ABILITY, f->ability_hidden, st->ability_attr & 4, 0, 0};
+    out[n++] = (pdp_entry){PDE_HIDDEN_HEADER, 0, true, 0, 0, 0};
+    out[n++] = (pdp_entry){PDE_ABILITY, f->ability_hidden, st->ability_attr & 4, 0, 0, 0};
   }
   if (f->passive) {
-    out[n++] = (pdp_entry){PDE_PASSIVE_HEADER, 0, true, 0, 0};
-    out[n++] = (pdp_entry){PDE_ABILITY, f->passive, st->passive_attr > 0, 0, 0};
+    out[n++] = (pdp_entry){PDE_PASSIVE_HEADER, 0, true, 0, 0, 0};
+    out[n++] = (pdp_entry){PDE_ABILITY, f->passive, st->passive_attr > 0, 0, 0, 0};
   }
-  out[n++] = (pdp_entry){PDE_CANCEL, 0, true, 0, 0};
+  out[n++] = (pdp_entry){PDE_CANCEL, 0, true, 0, 0, 0};
   return n;
 }
 
@@ -460,8 +463,8 @@ int pdp_natures(const pdp_state* s, pdp_entry out[PDP_ENTRIES]) {
   const uint32_t attr = s->sys->dex[page_starter(s)].nature_attr;
   int n = 0;
   for (int i = 0; i < 25; i++)
-    if (attr & (1u << (i + 1))) out[n++] = (pdp_entry){PDE_NATURE, i, true, 0, 0};
-  out[n++] = (pdp_entry){PDE_CANCEL, 0, true, 0, 0};
+    if (attr & (1u << (i + 1))) out[n++] = (pdp_entry){PDE_NATURE, i, true, 0, 0, 0};
+  out[n++] = (pdp_entry){PDE_CANCEL, 0, true, 0, 0, 0};
   return n;
 }
 
@@ -470,8 +473,8 @@ int pdp_level_moves(const pdp_state* s, pdp_entry out[PDP_ENTRIES]) {
   if (!seen(s)) return -1;
   const int got = gc_dex_level_moves(s->species, s->form_index, rows, PDP_ENTRIES - 1);
   if (got <= 0) return -1;
-  for (int i = 0; i < got; i++) out[i] = (pdp_entry){PDE_MOVE, rows[i].move, true, rows[i].level, (uint8_t)rows[i].source};
-  out[got] = (pdp_entry){PDE_CANCEL, 0, true, 0, 0};
+  for (int i = 0; i < got; i++) out[i] = (pdp_entry){PDE_MOVE, rows[i].move, true, rows[i].level, (uint8_t)rows[i].source, 0};
+  out[got] = (pdp_entry){PDE_CANCEL, 0, true, 0, 0, 0};
   return got + 1;
 }
 
@@ -483,12 +486,12 @@ int pdp_egg_moves(const pdp_state* s, pdp_entry out[PDP_ENTRIES]) {
   if (!e || !e->egg_moves[0]) return 0; /* upstream's handler throws here (Pikachu's own forms); its "no egg moves" line is what it means to say */
   const unsigned unlocked = s->sys->starters[s->starter_id].egg_moves;
   int n = 0;
-  out[n++] = (pdp_entry){PDE_COMMON_HEADER, 0, true, 0, 0};
+  out[n++] = (pdp_entry){PDE_COMMON_HEADER, 0, true, 0, 0, 0};
   for (int i = 0; i < 4; i++) {
-    if (i == 3) out[n++] = (pdp_entry){PDE_RARE_HEADER, 0, true, 0, 0};
-    out[n++] = (pdp_entry){PDE_MOVE, e->egg_moves[i], (unlocked & (1u << i)) != 0, 0, 0};
+    if (i == 3) out[n++] = (pdp_entry){PDE_RARE_HEADER, 0, true, 0, 0, 0};
+    out[n++] = (pdp_entry){PDE_MOVE, e->egg_moves[i], (unlocked & (1u << i)) != 0, 0, 0, 0};
   }
-  out[n++] = (pdp_entry){PDE_CANCEL, 0, true, 0, 0};
+  out[n++] = (pdp_entry){PDE_CANCEL, 0, true, 0, 0, 0};
   return n;
 }
 
@@ -503,10 +506,186 @@ int pdp_tm_moves(const pdp_state* s, pdp_name_fn name, pdp_entry out[PDP_ENTRIES
     snprintf(own, sizeof own, "%s", name(move));
     int at = n++;
     for (; at > 0 && strcmp(name(out[at - 1].id), own) > 0; at--) out[at] = out[at - 1];
-    out[at] = (pdp_entry){PDE_MOVE, move, true, 0, 0};
+    out[at] = (pdp_entry){PDE_MOVE, move, true, 0, 0, 0};
   }
-  out[n++] = (pdp_entry){PDE_CANCEL, 0, true, 0, 0};
+  out[n++] = (pdp_entry){PDE_CANCEL, 0, true, 0, 0, 0};
   return n;
+}
+
+/* ---- biomes and evolutions ---- */
+
+enum { SP_BURMY = 412, SP_WORMADAM = 413, SP_ROTOM = 479, SP_LYCANROC = 745, LINE_MAX = 32 };
+
+static const gc_species_evo* evos_of(int species) {
+  int lo = 0, hi = gc_species_evo_count - 1;
+  while (lo <= hi) {
+    const int mid = (lo + hi) / 2;
+    if (gc_species_evos[mid].id == species) return &gc_species_evos[mid];
+    if (gc_species_evos[mid].id < species) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return NULL;
+}
+
+static void line_add(uint16_t line[LINE_MAX], int* n, uint16_t species) {
+  for (int i = 0; i < *n; i++)
+    if (line[i] == species) return;
+  if (*n < LINE_MAX) line[(*n)++] = species;
+}
+
+/* getEvolutionChain: depth first, in the evolutions' order */
+static void chain_add(uint16_t line[LINE_MAX], int* n, uint16_t species) {
+  const gc_species_evo* se = evos_of(species);
+  for (int i = 0; se && i < se->n; i++) {
+    const uint16_t to = gc_evo_data[se->start + i].species;
+    line_add(line, n, to);
+    chain_add(line, n, to);
+  }
+}
+
+/* filterBiomeFormIndexes: the forms that are found only in one kind of place */
+static bool biome_of_form(const pdp_state* s, int biome, unsigned tods) {
+  int form = 0;
+  if (s->species == SP_BURMY || s->species == SP_WORMADAM) {
+    form = biome == BIOME_ID_BEACH ? 1 : biome == BIOME_ID_SLUM ? 2 : 0;
+  } else if (s->species == SP_ROTOM) {
+    form = biome == BIOME_ID_VOLCANO ? 1 : biome == BIOME_ID_SEA ? 2 : biome == BIOME_ID_ICE_CAVE ? 3 : biome == BIOME_ID_MOUNTAIN ? 4 : biome == BIOME_ID_TALL_GRASS ? 5 : 0;
+  } else if (s->species == SP_LYCANROC) {
+    const unsigned first = tods & (~tods + 1u); /* timesOfDay[0] */
+    form = first == PDP_TOD_DUSK ? 2 : first == PDP_TOD_NIGHT ? 1 : 0;
+  } else {
+    return true;
+  }
+  return s->form_index == form;
+}
+
+int pdp_biomes(const pdp_state* s, pdp_entry out[PDP_ENTRIES]) {
+  if (!seen(s)) return -1;
+  uint16_t line[LINE_MAX];
+  int lines = 0, n = 0;
+  line_add(line, &lines, s->species);
+  for (int p = gc_species_prevolution(s->species); p > 0; p = gc_species_prevolution((uint16_t)p)) line_add(line, &lines, (uint16_t)p);
+  chain_add(line, &lines, s->species);
+  /* catchableSpecies[id]: by biome, then tier; the times of day DAWN, DAY, DUSK, NIGHT, ALL (stored at TimeOfDay + 1, ALL first) */
+  static const uint8_t TOD_SLOT[5] = {1, 2, 3, 4, 0};
+  for (int i = 0; i < lines; i++)
+    for (int b = 0; b < PR_BIOME_ID_LIMIT; b++) {
+      if (!pr_biomes[b].present) continue;
+      for (int tier = 0; tier < PR_BIOME_POOL_TIERS; tier++) {
+        unsigned tods = 0;
+        for (int t = 0; t < 5; t++) {
+          const pr_pool_slice* slice = &pr_biomes[b].species[tier][TOD_SLOT[t]];
+          for (int k = 0; k < slice->n; k++)
+            if (pr_biome_pool_data[slice->start + k] == line[i]) tods |= 1u << t;
+        }
+        if (tods && biome_of_form(s, b, tods) && n < PDP_ENTRIES - 1) out[n++] = (pdp_entry){PDE_BIOME, b, true, (int16_t)tier, (uint8_t)tods, 0};
+      }
+    }
+  if (!n) return 0;
+  out[n++] = (pdp_entry){PDE_CANCEL, 0, true, 0, 0, 0};
+  return n;
+}
+
+/* speciesData.forms[form]?.formKey: NULL without such a form */
+static int form_count(int species) {
+  const pr_species* d = species_data((uint16_t)species);
+  if (!d) return 0;
+  /* upstream's forms array is empty for a species without forms; battle-core's table gives it one, with the key "" */
+  const char* first = d->nforms == 1 ? pr_forms[d->form0].form_key : NULL;
+  return d->nforms == 1 && (!first || !*first) ? 0 : d->nforms;
+}
+
+static const char* form_key_of(int species, int form) {
+  if (form < 0 || form >= form_count(species)) return NULL;
+  const char* key = pr_forms[species_data((uint16_t)species)->form0 + form].form_key;
+  return key ? key : "";
+}
+
+/* forms.find(f => f.formKey === key)?.formIndex ?? 0 */
+static int form_of_key(int species, const char* key) {
+  for (int i = 0; i < form_count(species); i++)
+    if (!strcmp(form_key_of(species, i), key)) return i;
+  return 0;
+}
+
+/* A gc_evo form index as its key (NULL: null). A key that no form has is, in this data, always "" (-2, and -3 for a preFormKey). */
+static const char* evo_key(int species, int form) {
+  if (form == -1) return NULL;
+  return form >= 0 ? form_key_of(species, form) : "";
+}
+
+/* isFormCaught(species, form) */
+static bool other_form_caught(const pdp_state* s, int species, int form) {
+  const uint64_t a = caught_of(s, (uint16_t)species);
+  if (a && form_count(species) <= 1) return true;
+  return form >= 0 && form < 57 && (a & (A_FORM_0 << form));
+}
+
+static bool pre_evolution_of(const pdp_state* s, const gc_evo* e, int pre_species) {
+  const char* cur = form_key_of(s->species, s->form_index);
+  const char* evo = evo_key(e->species, e->evo_form);
+  if (!evo || !*evo) {
+    if (cur)
+      for (int i = 0; i < form_count(pre_species); i++)
+        if (!strcmp(form_key_of(pre_species, i), cur)) return true;
+    if (form_count(pre_species) > 0 && form_count(s->species) == 0) return true;
+    if (form_count(pre_species) == 0 && (form_count(s->species) == 0 || (cur && !*cur))) return true;
+  }
+  return evo && cur && !strcmp(evo, cur);
+}
+
+int pdp_evolutions(const pdp_state* s, pdp_entry out[PDP_ENTRIES]) {
+  if (!seen(s)) return -1;
+  int n = 0, found = 0;
+  const char* cur = form_key_of(s->species, s->form_index);
+  const int pre = gc_species_prevolution(s->species);
+  const gc_species_evo* se = pre > 0 ? evos_of(pre) : NULL;
+  for (int i = 0; se && i < se->n && n < PDP_ENTRIES - 4; i++) {
+    const gc_evo* e = &gc_evo_data[se->start + i];
+    if (e->species != s->species || !pre_evolution_of(s, e, pre)) continue;
+    if (!found++) out[n++] = (pdp_entry){PDE_PREVO_HEADER, 0, true, 0, 0, 0};
+    const char* key = evo_key(pre, e->pre_form);
+    const char* opens = key && *key ? key : cur ? cur : "";
+    out[n++] = (pdp_entry){PDE_PREVO, pre, true, 0, (uint8_t)form_of_key(pre, opens), (uint16_t)(se->start + i)};
+  }
+  se = evos_of(s->species);
+  bool header = false;
+  for (int i = 0; se && i < se->n && n < PDP_ENTRIES - 3; i++) {
+    const gc_evo* e = &gc_evo_data[se->start + i];
+    const char* from = evo_key(s->species, e->pre_form);
+    if (cur && from && strcmp(from, cur)) continue; /* a species with forms lists those of its form, and those of any */
+    if (!header) out[n++] = (pdp_entry){PDE_EVO_HEADER, 0, true, 0, 0, 0}, header = true;
+    found++;
+    const char* key = evo_key(e->species, e->evo_form);
+    const int form = form_of_key(e->species, key && *key ? key : cur ? cur : "");
+    const bool lit = caught_of(s, e->species) && other_form_caught(s, e->species, form);
+    out[n++] = (pdp_entry){PDE_EVO, e->species, lit, 0, (uint8_t)form, (uint16_t)(se->start + i)};
+  }
+  header = false;
+  for (int i = 0; cur && i < gm_pdf_change_count && n < PDP_ENTRIES - 2; i++) {
+    const gm_pdf_change* c = &gm_pdf_changes[i];
+    if (c->species != s->species) continue;
+    const char* from = form_key_of(s->species, c->pre_form);
+    if (!from || strcmp(from, cur)) continue;
+    if (!header) out[n++] = (pdp_entry){PDE_FORMS_HEADER, 0, true, 0, 0, 0}, header = true;
+    found++;
+    if (!c->n_parts) continue;
+    out[n++] = (pdp_entry){PDE_FORM, s->species, other_form_caught(s, s->species, c->form), 0, c->form, (uint16_t)i};
+  }
+  if (!found) return 0;
+  out[n++] = (pdp_entry){PDE_CANCEL, 0, true, 0, 0, 0};
+  return n;
+}
+
+int pdp_entry_form_name(const pdp_entry* e, bool* append) {
+  *append = false;
+  if (e->kind == PDE_FORM) return e->source;
+  const gc_evo* evo = &gc_evo_data[e->ref];
+  const int species = e->id;
+  const char* key = e->kind == PDE_PREVO ? evo_key(species, evo->pre_form) : evo_key(species, evo->evo_form);
+  if (!key || !*key) return -1;
+  *append = true;
+  return e->source; /* the form it opens is the first with that key */
 }
 
 bool pdp_tm_info(int move, int* number, int* tier) {
@@ -550,13 +729,26 @@ void pdp_list_open(pdp_list* l, const pdp_entry* e, int n) {
   memset(l, 0, sizeof *l);
   l->n = n;
   l->rows = n < PDP_VISIBLE ? n : PDP_VISIBLE;
-  for (int i = 0; i < n; i++)
-    l->header[i] = e[i].kind == PDE_HIDDEN_HEADER || e[i].kind == PDE_PASSIVE_HEADER || e[i].kind == PDE_COMMON_HEADER || e[i].kind == PDE_RARE_HEADER;
+  int headers = 0;
+  for (int i = 0; i < n; i++) {
+    l->header[i] = e[i].kind == PDE_HIDDEN_HEADER || e[i].kind == PDE_PASSIVE_HEADER || e[i].kind == PDE_COMMON_HEADER || e[i].kind == PDE_RARE_HEADER
+        || e[i].kind == PDE_BIOME || e[i].kind == PDE_PREVO_HEADER || e[i].kind == PDE_EVO_HEADER || e[i].kind == PDE_FORMS_HEADER;
+    headers += l->header[i];
+  }
+  l->scrolls = headers == n - 1 && n > l->rows;
+  if (l->scrolls) {
+    l->cursor = l->rows - 1; /* shown only when the row is Cancel, at the bottom */
+    return;
+  }
   while (l->header[l->scroll + l->cursor]) list_step(l, true);
 }
 
 /* a list always ends with Cancel, so there is an entry to stop on */
 void pdp_list_move(pdp_list* l, bool down) {
+  if (l->scrolls) {
+    l->scroll = down ? (l->scroll < l->n - l->rows ? l->scroll + 1 : 0) : (l->scroll > 0 ? l->scroll - 1 : l->n - l->rows);
+    return;
+  }
   do list_step(l, down);
   while (l->header[l->scroll + l->cursor]);
 }

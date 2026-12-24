@@ -81,14 +81,23 @@ typedef struct {
 } pdp_state;
 
 /* ---- the panels the menu opens (ACTION): base stats, abilities, natures, level moves, egg moves ---- */
-typedef enum { PDE_ABILITY, PDE_HIDDEN_HEADER, PDE_PASSIVE_HEADER, PDE_NATURE, PDE_CANCEL, PDE_MOVE, PDE_COMMON_HEADER, PDE_RARE_HEADER } pdp_entry_kind;
+typedef enum {
+  PDE_ABILITY, PDE_HIDDEN_HEADER, PDE_PASSIVE_HEADER, PDE_NATURE, PDE_CANCEL, PDE_MOVE, PDE_COMMON_HEADER, PDE_RARE_HEADER,
+  PDE_BIOME,                                             /* a line of the biome list; cannot be chosen */
+  PDE_PREVO_HEADER, PDE_EVO_HEADER, PDE_FORMS_HEADER,    /* "Prevolutions", "Evolutions", "Forms" */
+  PDE_PREVO, PDE_EVO, PDE_FORM,                          /* a species (or form) whose page can be opened */
+} pdp_entry_kind;
 typedef struct {
   pdp_entry_kind kind; /* the headers cannot be chosen */
   int id;              /* AbilityId, Nature or MoveId */
   bool lit;            /* an ability, passive or egg move the starter has unlocked; everything else is always lit */
   int16_t level;       /* a level move: its level, -1 the move relearner only, 0 on evolving */
   uint8_t source;      /* a level move: upstream's LearnableMoveSource (2 and up: from before evolving, or not by level) */
+  uint16_t ref;        /* PDE_PREVO / PDE_EVO: its index in gc_evo_data; PDE_FORM: in gm_pdf_changes */
 } pdp_entry;
+/* PDE_BIOME: id = BiomeId, level = BiomePoolTier, source = the times of day, a bit each: PDP_TOD_* (upstream's order).
+ * PDE_PREVO / PDE_EVO / PDE_FORM: id = the species whose page it opens, source = the form it opens in. */
+enum { PDP_TOD_DAWN = 1, PDP_TOD_DAY = 2, PDP_TOD_DUSK = 4, PDP_TOD_NIGHT = 8, PDP_TOD_ALL = 16 };
 #define PDP_ENTRIES 384 /* the longest TM list (Mew's, 320) and Cancel, with room; the natures and level moves are far shorter */
 
 /* The form's base stats (HP, Atk, Def, SpAtk, SpDef, Spd) and their total; false where upstream refuses (never seen). */
@@ -104,6 +113,13 @@ int pdp_egg_moves(const pdp_state* s, pdp_entry out[PDP_ENTRIES]);
 /* The TM moves of the page's species and form, in the order of their names, then Cancel. -1: refused (never seen); 0: it has none. name() gives a move's name. */
 typedef const char* (*pdp_name_fn)(int move);
 int pdp_tm_moves(const pdp_state* s, pdp_name_fn name, pdp_entry out[PDP_ENTRIES]);
+/* Where the species and the species of its line are found (run-core's biome pools), then Cancel. -1: refused (never seen); 0: nowhere. */
+int pdp_biomes(const pdp_state* s, pdp_entry out[PDP_ENTRIES]);
+/* "Prevolutions" and what it evolved from, "Evolutions" and what it evolves to, "Forms" and its form changes (a part without entries is left out, except that
+ * "Forms" stays when every change has no description), then Cancel. -1: refused (never seen); 0: it has none of the three. */
+int pdp_evolutions(const pdp_state* s, pdp_entry out[PDP_ENTRIES]);
+/* How a PDE_PREVO / PDE_EVO / PDE_FORM entry is named: the form to give getFormNameToDisplay, *append its second argument. -1: the species' own (expanded) name. */
+int pdp_entry_form_name(const pdp_entry* e, bool* append);
 /* A TM's number (upstream's getTmNumber) and tier (ModifierTier); false: the move is not a TM. */
 bool pdp_tm_info(int move, int* number, int* tier);
 /* The line under a level move: */
@@ -119,6 +135,7 @@ typedef struct {
   int cursor;    /* the row among those shown */
   int scroll;    /* the first entry shown; the entry under the cursor is scroll + cursor */
   bool header[PDP_ENTRIES];
+  bool scrolls;  /* nothing but Cancel can be chosen and it does not fit: Up and Down scroll, A is Cancel (upstream cannot reach the rows above) */
 } pdp_list;
 void pdp_list_open(pdp_list* l, const pdp_entry* e, int n);
 void pdp_list_move(pdp_list* l, bool down);
