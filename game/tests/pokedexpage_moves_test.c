@@ -1,5 +1,5 @@
-/* pokedexpage_moves_test: the species page's level moves and egg moves (source/pokedexpage_model.c), and the figures of the move box (battle-core's move
- * table), against upstream's real handler. The fixture is made by pokedex-moves.producer.test.ts (see it for the format).
+/* pokedexpage_moves_test: the species page's level moves, egg moves and TM moves (source/pokedexpage_model.c), and the figures of the move box (battle-core's
+ * move table), against upstream's real handler. The fixtures are made by pokedex-moves.producer.test.ts and pokedex-tm.producer.test.ts (see them for the format).
  *
  *   make pokedexpage_moves_test && build/pokedexpage_moves_test [fixture]
  */
@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "gc/system.h"
+#include "gm_enum_names.h"
 #include "pokedexpage_model.h"
 #include "pr_data.h"
 
@@ -33,6 +34,8 @@ static struct { int power, accuracy, pp, type, category; char name[40]; } mv[NMV
 static char hdr_common[32], hdr_rare[32], hdr_cancel[32];
 static char note_evo[96], note_recall[96], note_starter[96], note_level[96], note_cancel[96], note_prevo[128];
 static int style_value, style_shadow, style_money;
+static char note_no_tm[96], note_tm[128], tier_name[8][24];
+static const char* move_name(int id) { return id > 0 && id < NMV ? mv[id].name : ""; }
 static gc_system sys;
 static pdp_state page;
 static bool opened;
@@ -49,7 +52,7 @@ static void open_page(void) {
 /* one list's expected lines: the model's entries, then upstream's E lines are compared one by one */
 static pdp_entry list[PDP_ENTRIES];
 static int list_n, list_i;
-static bool list_is_egg;
+static bool list_is_egg, list_is_tm;
 
 static void check_move(int id) {
   if (id <= 0 || id >= NMV || id >= PR_MOVE_COUNT || !mv[id].name[0]) {
@@ -76,7 +79,21 @@ static void check_entry(char* f[], int nf) {
   strcpy(color, "-");
   strcpy(line, "-");
   strcpy(icon, "-");
-  if (e->kind == PDE_MOVE) {
+  if (e->kind == PDE_MOVE && list_is_tm) {
+    shown = e->id;
+    check_move(e->id);
+    snprintf(label, sizeof label, "  %s", move_name(e->id));
+    char type[24];
+    snprintf(icon, sizeof icon, "tm_%s", gm_enum_lower(GM_E_POKEMON_TYPE, pr_moves[e->id].type, type, sizeof type));
+    int number = 0, tier = 0;
+    eq_int("a TM", pdp_tm_info(e->id, &number, &tier), 1);
+    char num[12];
+    snprintf(num, sizeof num, "%03d", number);
+    const char* n = strstr(note_tm, "%N%");
+    const char* t = strstr(note_tm, "%T%");
+    if (!n || !t || t < n) eq_str("the TM line's places", note_tm, "%N% then %T%");
+    else snprintf(line, sizeof line, "%.*s%s%.*s%s%s", (int)(n - note_tm), note_tm, num, (int)(t - (n + 3)), n + 3, tier_name[tier & 7], t + 3);
+  } else if (e->kind == PDE_MOVE) {
     shown = e->id;
     check_move(e->id);
     const char* name = e->id > 0 && e->id < NMV ? mv[e->id].name : "?";
@@ -105,7 +122,7 @@ static void check_entry(char* f[], int nf) {
     selectable = 0;
   } else {
     snprintf(label, sizeof label, "%s", e->kind == PDE_CANCEL ? hdr_cancel : "?");
-    if (!list_is_egg) snprintf(line, sizeof line, "%s", note_cancel);
+    if (!list_is_egg && !list_is_tm) snprintf(line, sizeof line, "%s", note_cancel);
   }
   char a[16];
   snprintf(a, sizeof a, "%d", shown);
@@ -130,7 +147,7 @@ int main(int argc, char** argv) {
   FILE* in = popen(cmd, "r");
   if (!in) return 2;
   static char line[4096];
-  int cases = 0, levels = 0, eggs = 0, none = 0, moved = 0;
+  int cases = 0, levels = 0, eggs = 0, none = 0, moved = 0, tms = 0, no_tms = 0;
   list_n = -1;
   while (fgets(line, sizeof line, in)) {
     line_no++;
@@ -153,6 +170,10 @@ int main(int argc, char** argv) {
       else if (!strcmp(f[1], "byLevelUpMove")) snprintf(note_level, sizeof note_level, "%s", f[2]);
       else if (!strcmp(f[1], "showLevelMoves")) snprintf(note_cancel, sizeof note_cancel, "%s", f[2]);
       else if (!strcmp(f[1], "prevoRelearnMove")) snprintf(note_prevo, sizeof note_prevo, "%s", f[2]);
+      else if (!strcmp(f[1], "noTmMoves")) snprintf(note_no_tm, sizeof note_no_tm, "%s", f[2]);
+      else if (!strcmp(f[1], "tmMove")) snprintf(note_tm, sizeof note_tm, "%s", f[2]);
+    } else if (!strcmp(f[0], "TIER") && nf >= 3) {
+      snprintf(tier_name[atoi(f[1]) & 7], 24, "%s", f[2]);
     } else if (!strcmp(f[0], "MOVE") && nf >= 8) {
       const int id = atoi(f[1]);
       if (id > 0 && id < NMV) {
@@ -174,10 +195,27 @@ int main(int argc, char** argv) {
     } else if (!strcmp(f[0], "PRESS") && nf >= 2) {
       open_page();
       pdp_input(&page, !strcmp(f[1], "CYCLE_SHINY") ? PDP_CYCLE_SHINY : !strcmp(f[1], "CYCLE_FORM") ? PDP_CYCLE_FORM : PDP_CYCLE_GENDER);
+    } else if (!strcmp(f[0], "TM") && nf >= 2) {
+      open_page();
+      list_done();
+      list_is_egg = false, list_is_tm = true;
+      list_n = pdp_tm_moves(&page, move_name, list);
+      list_i = 0;
+      if (atoi(f[1]) < 0) {
+        /* refused: never seen (no line), or no TM to show (upstream's line) */
+        const bool said = nf > 2 && f[2][0];
+        eq_int("no TM list", list_n, said ? 0 : -1);
+        if (said) eq_str("upstream's line", f[2], note_no_tm), no_tms++;
+        list_n = -1;
+        continue;
+      }
+      eq_int("TM moves", list_n, atoi(f[1]));
+      if (list_n > 1 && nf >= 3) eq_int("the move shown first", list[0].id, atoi(f[2]));
+      tms += list_n > 0;
     } else if ((!strcmp(f[0], "LEVEL") || !strcmp(f[0], "EGG")) && nf >= 2) {
       open_page();
       list_done();
-      list_is_egg = f[0][0] == 'E';
+      list_is_egg = f[0][0] == 'E', list_is_tm = false;
       list_n = list_is_egg ? pdp_egg_moves(&page, list) : pdp_level_moves(&page, list);
       list_i = 0;
       if (!strcmp(f[1], "CRASH")) {
@@ -216,7 +254,7 @@ int main(int argc, char** argv) {
   }
   list_done();
   pclose(in);
-  if (!cases || !levels || !eggs || !none) {
+  if (!cases || (!(levels && eggs && none) && !(tms && no_tms))) {
     printf("FAIL nothing compared (%d cases, %d level lists, %d egg lists, %d without)\n", cases, levels, eggs, none);
     failed++;
   }
@@ -224,6 +262,7 @@ int main(int argc, char** argv) {
     printf("FAIL no list was walked\n");
     failed++;
   }
-  printf("pokedexpage_moves_test: %d cases, %d level lists, %d egg lists, %d without egg moves, %d cursor places, %d checks, %d failed\n", cases, levels, eggs, none, moved, checks, failed);
+  if (tms) printf("pokedexpage_moves_test: %d cases, %d TM lists, %d without a TM, %d cursor places, %d checks, %d failed\n", cases, tms, no_tms, moved, checks, failed);
+  else printf("pokedexpage_moves_test: %d cases, %d level lists, %d egg lists, %d without egg moves, %d cursor places, %d checks, %d failed\n", cases, levels, eggs, none, moved, checks, failed);
   return failed ? 1 : 0;
 }

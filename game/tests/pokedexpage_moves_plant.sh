@@ -1,10 +1,11 @@
 #!/bin/sh
-# The species page's level and egg moves: show pokedexpage_moves_test can fail. Each plant changes one line of a copy of source/pokedexpage_model.c, rebuilds the test
+# The species page's level, egg and TM moves: show pokedexpage_moves_test can fail. Each plant changes one line of a copy of source/pokedexpage_model.c, rebuilds the test
 # with it and runs it on the fixture; every copy must exit 1.
-# Usage: tests/pokedexpage_moves_plant.sh [fixture]   (from any folder; the fixture defaults to fixtures/pokedex-moves.native.txt.gz)
+# Usage: tests/pokedexpage_moves_plant.sh [fixture [tm-fixture]]   (from any folder; they default to fixtures/pokedex-moves and pokedex-tm.native.txt.gz)
 set -e
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 FIX=${1:-$HERE/fixtures/pokedex-moves.native.txt.gz}
+TMFIX=${2:-$HERE/fixtures/pokedex-tm.native.txt.gz}
 WORK=${WORK:-/tmp/pokedexpage-moves-plant}
 fails=0; total=0
 rm -rf "$WORK"; mkdir -p "$WORK"
@@ -41,5 +42,16 @@ plant note-recall-is-starter     's/if (e->level == -1) return PDP_NOTE_RECALL;/
 plant note-starter-below-five    's/if (e->level <= 5) return PDP_NOTE_STARTER;/if (e->level < 5) return PDP_NOTE_STARTER;/'
 plant note-prevo-never           's/return e->source > 1 ? PDP_NOTE_PREVO : PDP_NOTE_LEVEL_UP;/return PDP_NOTE_LEVEL_UP;/'
 plant list-stops-on-egg-headers  's/ || e\[i\].kind == PDE_COMMON_HEADER || e\[i\].kind == PDE_RARE_HEADER;/;/'
+# the TM moves, against their own fixture
+FIX=$TMFIX
+plant tm-moves-of-the-unseen     '/^int pdp_tm_moves/,/^}/s/if (!seen(s)) return -1;/;/'
+plant tm-moves-of-form-zero      's/tm_list(s->species, s->form_index)/tm_list(s->species, 0)/'
+plant tm-moves-of-the-starter    's/tm_list(s->species, s->form_index)/tm_list(s->starter_id, s->form_index)/'
+plant tm-none-is-refused         's/if (!l || !l->n) return 0;/if (!l || !l->n) return -1;/'
+plant tm-names-backwards         's/strcmp(name(out\[at - 1\].id), own) > 0/strcmp(name(out[at - 1].id), own) < 0/'
+plant tm-unsorted                's/strcmp(name(out\[at - 1\].id), own) > 0/strcmp(name(out[at - 1].id), own) > 0 \&\& !at/'
+plant tm-cancel-missing          '/^int pdp_tm_moves/,/^}/s/return n;$/return n - 1;/'
+plant tm-number-off              's/\*number = k;/*number = k - 1;/'
+plant tm-tier-off                's/\*tier = pr_tm_tier\[move\] \& 7;/*tier = (pr_tm_tier[move] \& 7) + 1;/'
 printf 'plants: %d run, %d not caught\n' "$total" "$fails"
 [ "$fails" = 0 ]
