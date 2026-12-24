@@ -6,10 +6,12 @@
  * minted stats come out of calculateStats() with them.
  * GC_MINT_N=2000 GC_MINT_SEED=777 GC_MINT_OUT=<trace>.
  */
+import { getGameMode } from "#app/game-mode";
 import { speciesDataRegistry } from "#app/globals/global-species-data-registry";
 import { modifierTypes } from "#data/data-lists";
 import { Status } from "#data/status-effect";
 import { AbilityId } from "#enums/ability-id";
+import { GameModes } from "#enums/game-modes";
 import { MoveId } from "#enums/move-id";
 import { SpeciesId } from "#enums/species-id";
 import { StatusEffect } from "#enums/status-effect";
@@ -46,13 +48,16 @@ it("bounded Mint application producer", async () => {
   const items = () => scene.modifiers.map((m: any) => [m.type.id, m.stackCount,
     m.pokemonId == null ? -1 : party.findIndex((p: any) => p.id === m.pokemonId), m.stat ?? m.statModifier ?? 0, 0, 1].join(" "));
   const rng = () => Phaser.Math.RND.state().replace(/^!rnd,/, "").split(",").map(Number).join(" ");
-  const lines: string[] = [`V 2 ${N}`], accepted = Array(25).fill(0), rejected = Array(25).fill(0);
+  const lines: string[] = [`V 3 ${N}`], accepted = Array(25).fill(0), rejected = Array(25).fill(0);
   let fused = 0, fainted = 0, custom = 0, forms = 0, wonder = 0;
+  let wide = 0, halved = 0;
   const held = Array(5).fill(0);   // targets holding a vitamin, Soul Dew, Shuckle Juice, Old Gateau, Macho Brace
   const STAT_ITEMS = ["BASE_STAT_BOOSTER", "SOUL_DEW", "MYSTERY_ENCOUNTER_SHUCKLE_JUICE", "MYSTERY_ENCOUNTER_OLD_GATEAU",
     "MYSTERY_ENCOUNTER_MACHO_BRACE"];
   for (let i = 0; i < N; i++) {
     party.length = 0; scene.modifiers.length = 0;
+    const spliced = i % 13 === 5;   // unfused Pokemon have halved base stats there
+    scene.gameMode = getGameMode(spliced ? GameModes.SPLICED_ENDLESS : GameModes.CLASSIC);
     const count = 1 + rnd(6), target = rnd(count), nature = i % 25;
     for (let j = 0; j < count; j++) {
       const p = pool[j]; p.resetSummonData(); p.resetBattleAndWaveData();
@@ -63,7 +68,7 @@ it("bounded Mint application producer", async () => {
       p.abilityIndex = 0; p.fusionAbilityIndex = 0; p.passive = rnd(2) === 0;
       p.shiny = rnd(2) === 0; p.fusionShiny = rnd(2) === 0; p.variant = 0; p.fusionVariant = 0;
       p.luck = rnd(4); p.fusionLuck = rnd(4); p.gender = rnd(3) - 1; p.fusionGender = rnd(3) - 1;
-      p.level = i % 7 === 0 ? 255 : 1 + rnd(100); p.exp = rnd(100000); p.ivs = Array.from({ length: 6 }, () => rnd(32));
+      p.level = i % 7 === 0 ? 255 : i % 11 === 3 ? 256 + rnd(3000) : 1 + rnd(100); p.exp = rnd(100000); p.ivs = Array.from({ length: 6 }, () => rnd(32));
       p.nature = rnd(25); p.customPokemonData.nature = rnd(2) === 0 ? rnd(25) : -1;
       if (j === target) {
         const before = i % 4 === 0 ? nature : (nature + 1 + rnd(24)) % 25;
@@ -106,7 +111,8 @@ it("bounded Mint application producer", async () => {
     scene.gameData.dexData[chain.at(-1)!].caughtAttr = i % 3 === 0 ? 0n : 1n;
     Phaser.Math.RND.sow([`mint-${SEED}-${i}`]);
     const battleRng = scene.currentBattle.rngState;
-    lines.push(`C ${i} ${count} ${target} ${nature}`, `R ${rng()}`);
+    wide += +(party[target].level > 255); halved += +(spliced && party[target].fusionSpecies == null);
+    lines.push(`C ${i} ${count} ${target} ${nature} ${+spliced}`, `R ${rng()}`);
     party.forEach((p: any) => {
       const values = mon(p); expect(values).toHaveLength(54);
       values.forEach(v => expect(Number.isFinite(v)).toBe(true)); lines.push(`P ${values.join(" ")}`);
@@ -136,7 +142,8 @@ it("bounded Mint application producer", async () => {
     (result ? accepted : rejected)[nature]++;
   }
   for (const counts of [accepted, rejected]) counts.forEach(n => expect(n).toBeGreaterThan(0));
-  for (const n of [fused, fainted, custom, forms, wonder, ...held]) expect(n).toBeGreaterThan(0);
+  for (const n of [fused, fainted, custom, forms, wonder, wide, halved, ...held]) expect(n).toBeGreaterThan(0);
+  scene.gameMode = getGameMode(GameModes.CLASSIC);
   lines.push(`Z ${N}`);
   fs.writeFileSync(process.env.GC_MINT_OUT ?? "/tmp/mint-state.txt", lines.join("\n") + "\n");
   console.log(`GC_MINT seed=${SEED} cases=${N} accepted=${accepted.join("/")} rejected=${rejected.join("/")} fusion=${fused} fainted=${fainted} custom=${custom} forms=${forms} wonder=${wonder} held=${held.join("/")} thrown=0 skipped=0`);

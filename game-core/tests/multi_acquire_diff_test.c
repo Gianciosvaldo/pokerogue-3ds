@@ -47,9 +47,11 @@ static gc_item item(char c,const double mons[6][FIELDS],int count) {
     double v[5];char *e;for(int j=0;j<5;j++){v[j]=strtod(s,&e);if(e==s||!isfinite(v[j]))bad("item number");s=e;}
     while(isspace((unsigned char)*s))s++;
     if(*s)bad("item fields");
-    const char *stable=!strcmp(key,"LEFTOVERS")?"LEFTOVERS":!strcmp(key,"HEALING_CHARM")?"HEALING_CHARM":!strcmp(key,"MULTI_LENS")?"MULTI_LENS":!strcmp(key,"WIDE_LENS")?"WIDE_LENS":NULL;
+    static const char *const keys[]={"LEFTOVERS","HEALING_CHARM","MULTI_LENS","WIDE_LENS","BASE_STAT_BOOSTER","SOUL_DEW",
+        "MYSTERY_ENCOUNTER_SHUCKLE_JUICE","MYSTERY_ENCOUNTER_OLD_GATEAU","MYSTERY_ENCOUNTER_MACHO_BRACE","EVOLUTION_TRACKER_GIMMIGHOUL","FORM_CHANGE_ITEM"};
+    const char *stable=NULL;for(unsigned j=0;j<sizeof keys/sizeof *keys;j++)if(!strcmp(key,keys[j]))stable=keys[j];
     if(!stable)bad("fixture item class");
-    int owner=integer(v[1],-1,count-1),stack=integer(v[0],1,31),arg=integer(v[2],0,5);
+    int owner=integer(v[1],-1,count-1),stack=integer(v[0],1,50),arg=integer(v[2],-15,400);
     if(v[3]!=0||v[4]!=0||(!strcmp(key,"MULTI_LENS")&&(arg!=0||stack>2)))bad("fixture inventory shape");
     return(gc_item){.key=stable,.arg=(int16_t)arg,.stack=stack,.pokemon_id=owner<0?0:(uint32_t)mons[owner][0]};
 }
@@ -61,18 +63,20 @@ static void reward_screen(gc_offer offer) {
 }
 int main(int argc,char **argv){
  if(argc!=2||!(fp=fopen(argv[1],"r")))return 2;
- int version,n,used;if(!fgets(line,sizeof line,fp)||sscanf(line,"MULTI_CALLER %d %d%n",&version,&n,&used)!=2||version!=1||n<120||n>100000||strcmp(line+used,"\n"))return 2;
- int changes=0,full=0,blocked=0,wild=0,duplicate=0,fainted=0,paid=0,count_changes=0,paths[2]={0},damage_changes=0;
+ int version,n,used;if(!fgets(line,sizeof line,fp)||sscanf(line,"MULTI_CALLER %d %d%n",&version,&n,&used)!=2||version!=2||n<120||n>100000||strcmp(line+used,"\n"))return 2;
+ int beside=0,fused=0,past255=0,halved=0,changes=0,full=0,blocked=0,wild=0,duplicate=0,fainted=0,paid=0,count_changes=0,paths[2]={0},damage_changes=0;
  for(int ci=0;ci<n;ci++){
-  double c[7],r[4],mons[6][FIELDS],out[6][FIELDS],nr,a[12],damage[7],after[4];vec('C',c,7);if(c[0]!=ci)bad("case order");int count=integer(c[1],2,6),target=integer(c[2],0,count-1),path=integer(c[3],0,1),tier=integer(c[5],0,4);double cost=c[4],money=c[6];if(cost< -1||cost!=floor(cost)||cost>1000000||money<0)bad("money");vec('R',r,4);
+  double c[8],r[4],mons[6][FIELDS],out[6][FIELDS],nr,a[12],damage[7],after[4];vec('C',c,8);const int spliced=integer(c[7],0,1);if(c[0]!=ci)bad("case order");int count=integer(c[1],2,6),target=integer(c[2],0,count-1),path=integer(c[3],0,1),tier=integer(c[5],0,4);double cost=c[4],money=c[6];if(cost< -1||cost!=floor(cost)||cost>1000000||money<0)bad("money");vec('R',r,4);
   for(int j=0;j<count;j++){vec('P',mons[j],FIELDS);for(int k=0;k<FIELDS;k++)if(mons[j][k]!=floor(mons[j][k])||mons[j][k]<-1||mons[j][k]>UINT32_MAX)bad("party integer");if(mons[j][0]<1)bad("party id");}
   vec('I',&nr,1);int ni=integer(nr,0,PR_MAX_MODIFIERS);gc_item input[GC_MAX_ITEMS]={0},output[GC_MAX_ITEMS]={0};for(int j=0;j<ni;j++)input[j]=item('H',mons,count);
   vec('A',a,12);vec('D',damage,7);for(int j=0;j<5;j++)integer(a[j],0,1);for(int j=0;j<count;j++)vec('T',out[j],FIELDS);
   vec('J',&nr,1);int no=integer(nr,0,PR_MAX_MODIFIERS);for(int j=0;j<no;j++)output[j]=item('K',mons,count);vec('S',after,4);double endid;vec('E',&endid,1);if(endid!=ci)bad("end order");
-  gc_run_new(&run,GAME_MODES_CLASSIC,"multi-caller",777);gc_system_init_defaults(&sys);before_sys=sys;run.sys=&sys;run.n_party=count;run.n_items=ni;run.run.rng=(pr_rng){.c=r[0],.s0=r[1],.s1=r[2],.s2=r[3]};int rotation=ci%count;
+  gc_run_new(&run,spliced?GAME_MODES_SPLICED_ENDLESS:GAME_MODES_CLASSIC,"multi-caller",777);run.bt.game_mode=(int8_t)run.run.mode;gc_system_init_defaults(&sys);before_sys=sys;run.sys=&sys;run.n_party=count;run.n_items=ni;run.run.rng=(pr_rng){.c=r[0],.s0=r[1],.s1=r[2],.s2=r[3]};int rotation=ci%count;
   for(int j=0;j<count;j++){int storage=(j+rotation)%count;run.party_order[j]=storage;read_mon(&run.party[storage],mons[j]);run.bt.party[0][j]=&run.party[storage].b;}
   run.bt.n_party[0]=count;run.bt.field[0]=run.bt.party[0][0];memcpy(run.items,input,ni*sizeof input[0]);for(int j=0;j<ni;j++)if((!strcmp(run.items[j].key,"MULTI_LENS")||!strcmp(run.items[j].key,"WIDE_LENS"))&&(ci+j)%2)run.items[j].arg=-1;
-  run.money=money;gc_items_to_battle(&run);int beforeWild=0,hasDuplicate=0;
+  run.money=money;gc_items_to_battle(&run);
+  for(int j=0;j<ni;j++)if(strcmp(input[j].key,"LEFTOVERS")&&strcmp(input[j].key,"HEALING_CHARM")&&strcmp(input[j].key,"MULTI_LENS")&&strcmp(input[j].key,"WIDE_LENS")){beside++;break;}
+  fused+=mons[target][3]>=0;past255+=mons[target][5]>255;halved+=spliced&&mons[target][3]<0;int beforeWild=0,hasDuplicate=0;
   for(int j=0;j<ni;j++)if(!strcmp(input[j].key,"MULTI_LENS")){beforeWild|=input[j].pokemon_id==0;for(int k=0;k<j;k++)if(!strcmp(input[k].key,"MULTI_LENS")&&input[k].pokemon_id==input[j].pokemon_id)hasDuplicate=1;}
   gc_item original[GC_MAX_ITEMS];memcpy(original,run.items,sizeof original);uint32_t balls[5];for(int j=0;j<5;j++)balls[j]=run.pokeballs[j];const char *why=NULL;
   int storage=run.party_order[target];gc_offer offer={.key="MULTI_LENS",.arg=ci%2?-1:0,.target=GC_TARGET_POKEMON,.tier=tier,.cost=cost,.is_purchase=cost>=0};bool got;
@@ -94,6 +98,8 @@ int main(int argc,char **argv){
  }
  double footer[7];vec('Z',footer,7);int stats[]={n,changes,full,blocked,wild,duplicate,fainted};for(int j=0;j<7;j++)if(footer[j]!=stats[j])bad("footer counts");if(fgetc(fp)!=EOF)bad("trailing record");fclose(fp);
  printf("Game Multi caller: cases%d exact%d failures%d, changes%d fullfallback%d blocked%d wild%d duplicate%d fainted%d paid%d paths%d/%d actualcountchanges%d damagechanges%d\n",n,n-failures,failures,changes,full,blocked,wild,duplicate,fainted,paid,paths[0],paths[1],count_changes,damage_changes);
+ printf("  beside stat or form items %d, fused target %d, level past 255 %d, spliced unfused %d\n",beside,fused,past255,halved);
+ if(!beside||!fused||!past255||!halved)bad("held, fusion and level coverage");
  if(!paid||!paths[0]||!paths[1]||!count_changes||!damage_changes)bad("coverage");
  return failures?1:0;
 }

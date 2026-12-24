@@ -33,6 +33,8 @@ static void refusal(void){for(int guard=0;guard<16;guard++){
  setup();const char *why;gc_offer o=offer(0,false);
  for(int stack=-1;stack<=0;stack++){setup();run.n_items=1;run.items[0]=(gc_item){.key="HEALING_CHARM",.arg=-1,.stack=stack};gc_run before=run;CHECK(gc_wide_scene_apply(&run,&o,0,&why,true)==GC_APPLY_UNHANDLED&&!memcmp(&run,&before,sizeof run));}
 CHECK(gc_reward_apply(&run,&o,-1,-1,&why)==GC_APPLY_REFUSED&&!strcmp(why,"pick a Pokemon"));
+ for(int k=0;k<2;k++){setup();if(k)run.party[0].b.fusion_species=SPECIES_ID_RATTATA;else run.items[run.n_items++]=(gc_item){.key="BASE_STAT_BOOSTER",.arg=STAT_ATK,.stack=1,.pokemon_id=run.party[0].b.id};
+  int other=run.n_items;CHECK(gc_reward_apply(&run,&o,0,-1,&why)==GC_APPLY_DONE);CHECK(run.n_items==other+1&&run.stubs[GC_STUB_REWARD_APPLY]==0&&!strcmp(run.items[other].key,"WIDE_LENS")&&run.items[other].pokemon_id==run.party[0].b.id);}
  setup();run.n_items=1;run.items[0]=(gc_item){.key="WIDE_LENS",.arg=-1,.stack=1,.pokemon_id=run.party[0].b.id,.virtual_stack=1};CHECK(gc_reward_apply(&run,&o,0,-1,&why)==GC_APPLY_UNHANDLED);CHECK(gc_port_apply_reward(&run,&o,0,-1,&why)&&run.stubs[GC_STUB_REWARD_APPLY]==1&&run.items[0].virtual_stack==1);
 }
 int main(void){acquisition();refusal();printf("Wide acquisition host: %d checks passed\n",checks);return 0;}

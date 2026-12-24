@@ -14,10 +14,17 @@ has `is_purchase`, set by SHOP, so price-zero purchases differ from free offers
 (whose cost is normally zero). Presentation of the error sound remains the
 caller's responsibility; frontend dialog/audio parity is not established here.
 
+Since 2026-12-24 the battle's modifiers go to reward-core
+(`pr_reward_ctx.stats_battle`), so Soul Dew, Shuckle Juice, Old Gateau, Macho
+Brace, the Gimmighoul tracker, a vitamin stack past its IV, levels past 255 and
+unfused Spliced Endless apply like anything else: four seeds, 2,000 cases each,
+16,000 direct/public comparisons, zero mismatches (the previous code gives 3,600
+mismatches on seed 777). The same day Wide Lens and Multi Lens stopped falling
+back beside stat items and fusions (`multiacquirediff.sh`, `wideacquirediff.sh`).
 Unsupported configurations retain generic storage and an explicit reward-apply
-stand-in count: challenges, Soul Dew/mystery stat items, unknown or unmapped
-inventory owners, invalid stock, unfused Spliced Endless and inventory exceeding
-the battle modifier boundary. At capacity, a new entry is guarded; an existing
+stand-in count: unplayed challenges, unknown or unmapped inventory owners,
+virtual stacks, invalid stock and inventory exceeding the battle modifier
+boundary. At capacity, a new entry is guarded; an existing
 representable entry can still stack. This does not complete Task 96. The earlier
 Mint adapter still guards target/wildcard vitamin inventory; vitamin-after-Mint
 preserves the original/custom nature, but Mint-after-vitamin is not unlocked.

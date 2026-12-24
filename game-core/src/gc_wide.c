@@ -38,13 +38,10 @@ int gc_wide_add(gc_run *run,int storage) {
  return status;
 }
 static bool recalc_supported(const gc_run *run) {
- /* Avoid claiming broad source stat/updateModifiers parity through opaque stock. */
- static const char *keys[]={"BASE_STAT_BOOSTER","SOUL_DEW","SPECIES_STAT_BOOSTER","RARE_SPECIES_STAT_BOOSTER","EVIOLITE","MYSTERY_ENCOUNTER_SHUCKLE_JUICE","MYSTERY_ENCOUNTER_OLD_GATEAU","MYSTERY_ENCOUNTER_MACHO_BRACE"};
+ /* The recalculation after the add is gc_mon_recalc's, which reads every stat item held and either half of a fusion. */
  if(run->n_party<1||run->n_party>PR_REWARD_MAX_PARTY||run->n_items<0||run->n_items>GC_MAX_ITEMS)return false;
- for(int j=0;j<run->n_items;j++)if(run->items[j].stack<=0)return false;
- for(int j=0;j<run->n_items;j++)for(unsigned k=0;k<sizeof keys/sizeof *keys;k++)if(!strcmp(run->items[j].key,keys[k]))return false;
+ for(int j=0;j<run->n_items;j++)if(!run->items[j].key||run->items[j].stack<=0)return false;
  for(int j=0;j<run->n_items;j++){int item=gc_reward_item_index(run->items[j].key);if(item>=0&&!run->items[j].pokemon_id&&(pr_items[item].flags&PR_ITEMF_HELD)&&item!=PR_ITEM_WIDE_LENS)return false;}
- for(int j=0;j<run->n_party;j++)if(run->party[j].b.fusion_species)return false;
  return true;
 }
 int gc_wide_scene_apply(gc_run *run,const gc_offer *o,int storage,const char **why,bool selection) {

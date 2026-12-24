@@ -63,10 +63,10 @@ static void dex(char c,gc_system *s) {
 }
 int main(int argc,char **argv) {
     int mutate=argc==3?atoi(argv[2]):0;if(argc<2||argc>3){fprintf(stderr,"usage: mint_diff_test trace [mutation1..3]\n");return 2;}
-    fp=fopen(argv[1],"r");if(!fp){perror(argv[1]);return 2;}double h[2];vec('V',h,2);if(h[0]!=2)bad("version");int n=integer(h[1],100,1000000);
-    int accepted[25]={0},refused[25]={0},locked=0,unlocked=0,high=0;
+    fp=fopen(argv[1],"r");if(!fp){perror(argv[1]);return 2;}double h[2];vec('V',h,2);if(h[0]!=3)bad("version");int n=integer(h[1],100,1000000);
+    int accepted[25]={0},refused[25]={0},locked=0,unlocked=0,high=0,wide=0,halved=0;
     for(int ci=0;ci<n;ci++) {
-        double c[4],rng[4],mons[6][FIELDS],out[6][FIELDS],nr;vec('C',c,4);
+        double c[5],rng[4],mons[6][FIELDS],out[6][FIELDS],nr;vec('C',c,5);const int spliced=integer(c[4],0,1);
         if(c[0]!=ci)bad("case order");
         int count=integer(c[1],1,6),target=integer(c[2],0,count-1),nature=integer(c[3],0,24);
         vec('R',rng,4);for(int j=0;j<count;j++)vec('P',mons[j],FIELDS);
@@ -79,10 +79,10 @@ int main(int argc,char **argv) {
         vec('J',&nr,1);int no=integer(nr,0,GC_MAX_ITEMS);for(int j=0;j<no;j++)output[j]=item('K',mons);
         double after_rng[4];vec('S',after_rng,4);char *empty=record('E');while(isspace((unsigned char)*empty))empty++;if(*empty)bad("end fields");
         vec('L',&nr,1);if(nr!=nd)bad("dex shape");memset(&expected_sys,0,sizeof expected_sys);for(int j=0;j<nd;j++)dex('U',&expected_sys);
-        (ok?accepted:refused)[nature]++;high+=mons[target][5]==255;
+        (ok?accepted:refused)[nature]++;high+=mons[target][5]==255;wide+=mons[target][5]>255;halved+=spliced&&mons[target][3]<0;
         uint16_t root=gc_species_root_id(mons[target][1]);if(before_sys.dex[root].caught_attr)unlocked++;else locked++;
         for(int purchase=0;purchase<2;purchase++) {
-            gc_run_new(&run,GAME_MODES_CLASSIC,"mint-diff",777);sys=before_sys;run.sys=&sys;run.n_party=count;run.n_items=ni;
+            gc_run_new(&run,spliced?GAME_MODES_SPLICED_ENDLESS:GAME_MODES_CLASSIC,"mint-diff",777);run.bt.game_mode=(int8_t)run.run.mode;sys=before_sys;run.sys=&sys;run.n_party=count;run.n_items=ni;
             run.run.rng=(pr_rng){.c=rng[0],.s0=rng[1],.s1=rng[2],.s2=rng[3]};int rotation=ci%count;
             for(int j=0;j<count;j++){int storage=(j+rotation)%count;run.party_order[j]=storage;read_mon(&run.party[storage],mons[j]);run.bt.party[0][j]=&run.party[storage].b;}
             run.bt.n_party[0]=count;run.bt.field[0]=run.bt.party[0][0];memcpy(run.items,input,sizeof(gc_item)*ni);
@@ -99,9 +99,9 @@ int main(int argc,char **argv) {
         }
     }
     double z;vec('Z',&z,1);if(z!=n||fgetc(fp)!=EOF)bad("completion");fclose(fp);
-    printf("game mint: %d cases, %d free/bought comparisons, %d mismatches; root locked%d unlocked%d level255=%d\n",n,2*n,failures,locked,unlocked,high);
+    printf("game mint: %d cases, %d free/bought comparisons, %d mismatches; root locked%d unlocked%d level255=%d past255=%d spliced-unfused=%d\n",n,2*n,failures,locked,unlocked,high,wide,halved);
     if(failures)return 1;
     for(int j=0;j<25;j++)if(!accepted[j]||!refused[j])bad("nature coverage");
-    if(!locked||!unlocked||!high)bad("boundary coverage");
+    if(!locked||!unlocked||!high||!wide||!halved)bad("boundary coverage");
     return 0;
 }

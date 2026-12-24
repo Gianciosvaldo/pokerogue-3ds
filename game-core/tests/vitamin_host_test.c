@@ -47,11 +47,22 @@ int main(void){const char *why;
  setup();gc_offer mint={.key="MINT",.arg=1,.cost=0,.target=GC_TARGET_POKEMON};CHECK(gc_port_apply_reward(&run,&mint,0,-1,&why));
  o=vitamin(STAT_ATK,0);CHECK(gc_port_apply_reward(&run,&o,0,-1,&why));CHECK(run.party[0].has_custom_nature&&run.party[0].base_nature==17&&run.party[0].b.nature==1);
  setup();o=vitamin(STAT_ATK,0);CHECK(!gc_port_apply_reward(&run,&o,-1,-1,&why));CHECK(!strcmp(why,"pick a Pokemon"));
- const char *unsupported[]={"SOUL_DEW","MYSTERY_ENCOUNTER_SHUCKLE_JUICE","MYSTERY_ENCOUNTER_OLD_GATEAU","MYSTERY_ENCOUNTER_MACHO_BRACE","UNSUPPORTED_TEST"};
- for(unsigned i=0;i<sizeof unsupported/sizeof *unsupported;i++){setup();gc_item_add(&run,unsupported[i],0,run.party[0].b.id,1);gc_mon old=run.party[0];
-  CHECK(gc_reward_apply(&run,&o,0,-1,&why)==GC_APPLY_UNHANDLED);CHECK(!memcmp(&old,&run.party[0],sizeof old));
-  CHECK(gc_port_apply_reward(&run,&o,0,-1,&why));CHECK(run.stubs[GC_STUB_REWARD_APPLY]==1&&run.n_items==2);
+ /* Stat items in the party are read by the recalculation, so the vitamin takes its own effect beside them. */
+ const char *held[]={"SOUL_DEW","MYSTERY_ENCOUNTER_SHUCKLE_JUICE","MYSTERY_ENCOUNTER_OLD_GATEAU","MYSTERY_ENCOUNTER_MACHO_BRACE"};
+ for(unsigned i=0;i<sizeof held/sizeof *held;i++){setup();run.party[0].b.level=50;gc_item_add(&run,held[i],0,run.party[0].b.id,1);gc_items_to_battle(&run);gc_mon_recalc(&run,&run.party[0]);gc_mon old=run.party[0];
+  CHECK(gc_reward_apply(&run,&o,0,-1,&why)==GC_APPLY_DONE);CHECK(run.n_items==2&&run.items[1].arg==STAT_ATK&&run.items[1].stack==1);
+  CHECK(run.stubs[GC_STUB_REWARD_APPLY]==0&&run.party[0].b.stats[STAT_ATK]>old.b.stats[STAT_ATK]);
+  int32_t stats[6];memcpy(stats,run.party[0].b.stats,sizeof stats);gc_mon_recalc(&run,&run.party[0]);CHECK(!memcmp(stats,run.party[0].b.stats,sizeof stats));
  }
+ setup();gc_item_add(&run,"UNSUPPORTED_TEST",0,run.party[0].b.id,1);{gc_mon old=run.party[0];
+  CHECK(gc_reward_apply(&run,&o,0,-1,&why)==GC_APPLY_UNHANDLED);CHECK(!memcmp(&old,&run.party[0],sizeof old));
+  CHECK(gc_port_apply_reward(&run,&o,0,-1,&why));CHECK(run.stubs[GC_STUB_REWARD_APPLY]==1&&run.n_items==2);}
+ /* A vitamin on a stat whose IV is 0 (an event's gift) does not block a different one. */
+ setup();run.party[0].b.ivs[STAT_DEF]=0;gc_item_add(&run,"BASE_STAT_BOOSTER",STAT_DEF,run.party[0].b.id,1);
+ CHECK(gc_reward_apply(&run,&o,0,-1,&why)==GC_APPLY_DONE);CHECK(run.n_items==2&&run.items[0].stack==1&&run.items[1].arg==STAT_ATK);
+ /* Past level 255, which Endless reaches. */
+ setup();run.party[0].b.level=300;gc_mon_recalc(&run,&run.party[0]);{int before_atk=run.party[0].b.stats[STAT_ATK];
+  CHECK(gc_reward_apply(&run,&o,0,-1,&why)==GC_APPLY_DONE);CHECK(run.party[0].b.stats[STAT_ATK]>before_atk);}
  setup();gc_item_add(&run,"LEFTOVERS",0,run.party[0].b.id+1,1);CHECK(gc_reward_apply(&run,&o,0,-1,&why)==GC_APPLY_UNHANDLED);
  setup();gc_item_add(&run,"BASE_STAT_BOOSTER",STAT_ATK,0,1);CHECK(gc_reward_apply(&run,&o,0,-1,&why)==GC_APPLY_UNHANDLED);
  setup();run.run.has_challenges=true;CHECK(gc_reward_apply(&run,&o,0,-1,&why)==GC_APPLY_UNHANDLED);

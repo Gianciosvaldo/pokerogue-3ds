@@ -34,35 +34,41 @@ static void refusal(void){for(int guard=0;guard<16;guard++){
  for(int stack=-1;stack<=0;stack++){setup();run.n_items=1;run.items[0]=(gc_item){.key="HEALING_CHARM",.arg=-1,.stack=stack};gc_run before=run;CHECK(gc_multi_scene_apply(&run,&o,0,&why,true)==GC_APPLY_UNHANDLED&&!memcmp(&run,&before,sizeof run));}
 CHECK(gc_reward_apply(&run,&o,-1,-1,&why)==GC_APPLY_REFUSED&&!strcmp(why,"pick a Pokemon"));
  const char *keys[]={"EVOLUTION_TRACKER_GIMMIGHOUL","FORM_CHANGE_ITEM","RARE_FORM_CHANGE_ITEM","BASE_STAT_BOOSTER","SOUL_DEW","SPECIES_STAT_BOOSTER","RARE_SPECIES_STAT_BOOSTER","EVIOLITE","MYSTERY_ENCOUNTER_SHUCKLE_JUICE","MYSTERY_ENCOUNTER_OLD_GATEAU","MYSTERY_ENCOUNTER_MACHO_BRACE",NULL};
- for(unsigned k=0;k<sizeof keys/sizeof *keys;k++){setup();run.n_items=1;run.items[0]=(gc_item){.key=keys[k],.arg=0,.stack=1,.pokemon_id=run.party[0].b.id};gc_run before=run;CHECK(gc_multi_scene_apply(&run,&o,0,&why,true)==GC_APPLY_UNHANDLED&&!memcmp(&run,&before,sizeof run));}
- setup();run.party[0].b.fusion_species=SPECIES_ID_RATTATA;gc_run before=run;CHECK(gc_multi_scene_apply(&run,&o,0,&why,true)==GC_APPLY_UNHANDLED&&!memcmp(&run,&before,sizeof run));
+ for(unsigned k=0;k<sizeof keys/sizeof *keys;k++){setup();run.n_items=1;run.items[0]=(gc_item){.key=keys[k],.arg=0,.stack=1,.pokemon_id=run.party[0].b.id};
+  if(!keys[k]){gc_run before=run;CHECK(gc_multi_scene_apply(&run,&o,0,&why,true)==GC_APPLY_UNHANDLED&&!memcmp(&run,&before,sizeof run));continue;}
+  CHECK(gc_multi_scene_apply(&run,&o,0,&why,true)==GC_APPLY_DONE);CHECK(run.n_items==2&&run.items[0].key==keys[k]&&run.items[0].stack==1);
+  CHECK(!strcmp(run.items[1].key,"MULTI_LENS")&&run.items[1].stack==1&&run.items[1].pokemon_id==run.party[0].b.id);}
+ setup();run.party[0].b.fusion_species=SPECIES_ID_RATTATA;CHECK(gc_multi_scene_apply(&run,&o,0,&why,true)==GC_APPLY_DONE);CHECK(run.n_items==1&&run.items[0].stack==1&&run.items[0].pokemon_id==run.party[0].b.id);
+ gc_run before;
  setup();run.n_items=1;run.items[0]=(gc_item){.key="LEFTOVERS",.stack=1};before=run;CHECK(gc_multi_scene_apply(&run,&o,0,&why,true)==GC_APPLY_UNHANDLED&&!memcmp(&run,&before,sizeof run));
  setup();run.n_items=1;run.items[0]=(gc_item){.key="MULTI_LENS",.arg=-1,.stack=1,.pokemon_id=run.party[0].b.id,.virtual_stack=1};CHECK(gc_reward_apply(&run,&o,0,-1,&why)==GC_APPLY_UNHANDLED);CHECK(gc_port_apply_reward(&run,&o,0,-1,&why)&&run.stubs[GC_STUB_REWARD_APPLY]==1&&run.items[0].virtual_stack==1);
 }
 #include "multi-fallback.native.inc"
 static void fallback_inventory(void){
  CHECK(sizeof fallback_native/sizeof *fallback_native==192);
- for(unsigned i=0;i<sizeof fallback_native/sizeof *fallback_native;i++){
+ /* Twice: the whole-Scene path, then the counted stand-in, which a held item without a holder still reaches. */
+ for(int standin=0;standin<2;standin++)for(unsigned i=0;i<sizeof fallback_native/sizeof *fallback_native;i++){
   setup();int target=fallback_native[i].storage;run.party_order[0]=target;run.party_order[1]=1-target;
   if(fallback_native[i].context==7)run.party[target].b.fusion_species=SPECIES_ID_RATTATA;
   else run.items[run.n_items++]=(gc_item){.key=fallback_native[i].context<6?"BASE_STAT_BOOSTER":"SOUL_DEW",.arg=fallback_native[i].context<6?fallback_native[i].context:0,.stack=1,.pokemon_id=run.party[target].b.id};
+  if(standin)run.items[run.n_items++]=(gc_item){.key="LEFTOVERS",.stack=1};
   int other=run.n_items;
   if(fallback_native[i].stack)run.items[run.n_items++]=(gc_item){.key="MULTI_LENS",.arg=fallback_native[i].old_arg,.stack=fallback_native[i].stack,.pokemon_id=run.party[target].b.id};
   gc_items_to_battle(&run);gc_item original=run.items[0];gc_system before=sys;pr_rng rng=run.run.rng;
   gc_offer o=offer(1,false);o.arg=fallback_native[i].incoming_arg;const char*why=NULL;
-  CHECK(gc_reward_apply(&run,&o,target,-1,&why)==GC_APPLY_UNHANDLED); /* keep the whole-Scene coverage guard */
+  if(standin)CHECK(gc_reward_apply(&run,&o,target,-1,&why)==GC_APPLY_UNHANDLED);
   bool result=gc_port_apply_reward(&run,&o,target,-1,&why);
   if(result!=fallback_native[i].ok||run.n_items!=other+fallback_native[i].n_lenses)fprintf(stderr,"fallback native case%u context%d stock%d oldArg%d incomingArg%d: result%d items%d\n",i,fallback_native[i].context,fallback_native[i].stack,fallback_native[i].old_arg,fallback_native[i].incoming_arg,result,run.n_items);
   CHECK(result==fallback_native[i].ok);CHECK(run.n_items==other+fallback_native[i].n_lenses);CHECK(run.items[other].stack==fallback_native[i].output_stack);
   if(other)CHECK(!memcmp(&original,&run.items[0],sizeof original));
-  CHECK(run.stubs[GC_STUB_REWARD_APPLY]==1&&!memcmp(&sys,&before,sizeof sys)&&!memcmp(&rng,&run.run.rng,sizeof rng));
+  CHECK((int)run.stubs[GC_STUB_REWARD_APPLY]==standin&&!memcmp(&sys,&before,sizeof sys)&&!memcmp(&rng,&run.run.rng,sizeof rng));
   gc_items_to_battle(&run);pr_pokemon*p=&run.party[target].b;int hits=1;pr_apply_multi_hit_count_modifiers(&run.bt,p,MOVE_ID_TACKLE,&hits);CHECK(hits==fallback_native[i].hits);
   for(int ordinal=0;ordinal<hits;ordinal++){p->hit_count=hits;p->hits_left=hits-ordinal;double d=1;pr_apply_multi_hit_damage_modifiers(&run.bt,p,MOVE_ID_TACKLE,&d);CHECK(d==fallback_native[i].factors[ordinal]);}
   CHECK(gc_run_can_save(&run));size_t size=gc_run_save(&run,saved,sizeof saved);CHECK(size&&gc_run_load(&loaded,saved,size,&why));
   int restored=1;pr_apply_multi_hit_count_modifiers(&loaded.bt,&loaded.party[target].b,MOVE_ID_TACKLE,&restored);CHECK(restored==hits);
   for(int ordinal=0;ordinal<hits;ordinal++){pr_pokemon*q=&loaded.party[target].b;q->hit_count=hits;q->hits_left=hits-ordinal;double d=1;pr_apply_multi_hit_damage_modifiers(&loaded.bt,q,MOVE_ID_TACKLE,&d);CHECK(d==fallback_native[i].factors[ordinal]);}
  }
- puts("Multi fallback: 192 native inventory/strike records and save round trips compared; Scene guards retained");
+ puts("Multi beside stat items and fusion: 192 native inventory/strike records and save round trips compared, directly and through the stand-in");
 }
 /* Remove only the optional extension to emulate an older tagged-field save.
  * Recompute its envelope checksum, leaving the inventory bytes untouched. */

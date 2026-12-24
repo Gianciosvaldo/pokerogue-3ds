@@ -6,9 +6,9 @@
 #include <math.h>
 #include <string.h>
 
-static bool stat_mon(const pr_reward_mon *m, pr_pokemon *p)
+static bool stat_mon(const pr_reward_mon *m, pr_pokemon *p, bool any_level)
 {
-    if (!m->level || m->level > UINT8_MAX || m->nature >= PR_NATURE_COUNT
+    if (m->level <= 0 || (!any_level && m->level > UINT8_MAX) || m->nature >= PR_NATURE_COUNT
         || m->fusion_species < -1 || m->ability >= PR_ABILITY_COUNT || m->passive >= PR_ABILITY_COUNT
         || m->max_hp < 1 || m->hp < 0 || m->hp > m->max_hp || m->stats[STAT_HP] != m->max_hp) return false;
     if (m->has_explicit_nature && (m->base_nature >= PR_NATURE_COUNT
@@ -34,11 +34,14 @@ enum pr_reward_vitamin_status pr_reward_apply_vitamin(pr_reward_ctx *ctx, int st
         || party_idx < 0 || party_idx >= ctx->n_party || stat < 0 || stat >= 6
         || !isfinite(cost) || (cost != -1 && cost < 0)
         || ctx->n_items < 0 || ctx->n_items > PR_REWARD_MAX_OWNED) return PR_REWARD_VITAMIN_UNSUPPORTED;
-    pr_pokemon party[PR_REWARD_MAX_PARTY] = {{0}}; pr_battle bt;
-    pr_reward_stats_battle(ctx, &bt);
+    /* With the caller's stats_battle (its stat items already there as modifiers) whatever calculateStats() handles can be
+     * recalculated. Without it only what ctx holds is known, so the stat items, wide levels and unfused Spliced Endless are refused */
+    const bool known = ctx->stats_battle != NULL;
+    pr_pokemon party[PR_REWARD_MAX_PARTY] = {{0}}; pr_battle local, *bt = ctx->stats_battle;
+    if (!bt) { pr_reward_stats_battle(ctx, &local); bt = &local; }
     for (int j = 0; j < ctx->n_party; j++) {
-        if (!stat_mon(&ctx->party[j], &party[j])
-            || (ctx->party[j].fusion_species < 0 && ctx->run && ctx->run->mode == GAME_MODES_SPLICED_ENDLESS))
+        if (!stat_mon(&ctx->party[j], &party[j], known)
+            || (!known && ctx->party[j].fusion_species < 0 && ctx->run && ctx->run->mode == GAME_MODES_SPLICED_ENDLESS))
             return PR_REWARD_VITAMIN_UNSUPPORTED;
         for (int k = 0; k < j; k++) if (party[k].id == party[j].id) return PR_REWARD_VITAMIN_UNSUPPORTED;
     }
@@ -49,44 +52,48 @@ enum pr_reward_vitamin_status pr_reward_apply_vitamin(pr_reward_ctx *ctx, int st
             /* Generated held types need not carry bit PERSISTENT: dummy construction
              * has no holder. HELD/FORM_CHANGE still identify persistent subclasses. */
             || !(pr_items[it->item].flags & (PR_ITEMF_PERSISTENT | PR_ITEMF_HELD | PR_ITEMF_FORM_CHANGE))
-            || it->item == PR_ITEM_EVOLUTION_TRACKER_GIMMIGHOUL
+            || (!known && it->item == PR_ITEM_EVOLUTION_TRACKER_GIMMIGHOUL)
             || (it->owner < 0 && (pr_items[it->item].flags & (PR_ITEMF_HELD | PR_ITEMF_FORM_CHANGE))))
             return PR_REWARD_VITAMIN_UNSUPPORTED;
         if (!(pr_items[it->item].flags & (PR_ITEMF_HELD | PR_ITEMF_FORM_CHANGE)) && it->owner != -1)
             return PR_REWARD_VITAMIN_UNSUPPORTED; /* globals have no Pokemon holder */
-        if (it->item == PR_ITEM_SOUL_DEW || it->item == PR_ITEM_MYSTERY_ENCOUNTER_SHUCKLE_JUICE
-            || it->item == PR_ITEM_MYSTERY_ENCOUNTER_OLD_GATEAU || it->item == PR_ITEM_MYSTERY_ENCOUNTER_MACHO_BRACE)
+        if (!known && (it->item == PR_ITEM_SOUL_DEW || it->item == PR_ITEM_MYSTERY_ENCOUNTER_SHUCKLE_JUICE
+            || it->item == PR_ITEM_MYSTERY_ENCOUNTER_OLD_GATEAU || it->item == PR_ITEM_MYSTERY_ENCOUNTER_MACHO_BRACE))
             return PR_REWARD_VITAMIN_UNSUPPORTED;
         if (it->item != PR_ITEM_BASE_STAT_BOOSTER) continue;
-        if (it->arg < 0 || it->arg >= 6 || it->owner < 0
-            || it->stack > ctx->party[it->owner].ivs[it->arg] || bt.n_mods[0] >= PR_MAX_MODIFIERS)
-            return PR_REWARD_VITAMIN_UNSUPPORTED;
+        if (it->arg < 0 || it->arg >= 6 || it->owner < 0) return PR_REWARD_VITAMIN_UNSUPPORTED;
         for (int k = 0; k < j; k++) if (ctx->items[k].item == it->item && ctx->items[k].arg == it->arg
             && ctx->items[k].owner == it->owner) return PR_REWARD_VITAMIN_UNSUPPORTED;
-        pr_modifier *mod = &bt.mods[0][bt.n_mods[0]++];
+        if (it->owner == party_idx && it->arg == stat) matching = j;
+        if (known) continue;   /* a stack past the IV (an encounter's gift to a 0 IV) counts as it stands */
+        if (it->stack > ctx->party[it->owner].ivs[it->arg] || bt->n_mods[0] >= PR_MAX_MODIFIERS)
+            return PR_REWARD_VITAMIN_UNSUPPORTED;
+        pr_modifier *mod = &bt->mods[0][bt->n_mods[0]++];
         mod->cls = PR_MOD_BASE_STAT; mod->pokemon_id = party[it->owner].id;
         mod->stat = it->arg; mod->stack_count = it->stack;
-        if (it->owner == party_idx && it->arg == stat) matching = j;
     }
     int cap = ctx->party[party_idx].ivs[stat];
     if (!cap) return PR_REWARD_VITAMIN_INOPERABLE;
-    if (matching >= 0 && ctx->items[matching].stack == cap) return PR_REWARD_VITAMIN_MAX_STACK;
-    if (matching < 0 && (ctx->n_items >= PR_REWARD_MAX_OWNED || bt.n_mods[0] >= PR_MAX_MODIFIERS))
+    if (matching >= 0 && ctx->items[matching].stack >= cap) return PR_REWARD_VITAMIN_MAX_STACK;
+    pr_modifier *held = NULL;
+    for (int j = 0; j < bt->n_mods[0]; j++) if (bt->mods[0][j].cls == PR_MOD_BASE_STAT
+        && bt->mods[0][j].pokemon_id == party[party_idx].id && bt->mods[0][j].stat == stat) { held = &bt->mods[0][j]; break; }
+    if (matching >= 0 ? !held : ctx->n_items >= PR_REWARD_MAX_OWNED || bt->n_mods[0] >= PR_MAX_MODIFIERS)
         return PR_REWARD_VITAMIN_UNSUPPORTED;
     /* All refusals precede mutation. One persistent vitamin is added or stacked. */
     if (matching >= 0) {
         ctx->items[matching].stack++;
-        for (int j = 0; j < bt.n_mods[0]; j++) if (bt.mods[0][j].pokemon_id == party[party_idx].id
-            && bt.mods[0][j].stat == stat) { bt.mods[0][j].stack_count++; break; }
+        held->stack_count++;
     } else {
         ctx->items[ctx->n_items++] = (pr_owned_item){.item = PR_ITEM_BASE_STAT_BOOSTER,
             .arg = stat, .owner = party_idx, .stack = 1, .active = true};
-        pr_modifier *mod = &bt.mods[0][bt.n_mods[0]++];
+        pr_modifier *mod = &bt->mods[0][bt->n_mods[0]++];
+        memset(mod, 0, sizeof *mod);
         mod->cls = PR_MOD_BASE_STAT; mod->pokemon_id = party[party_idx].id; mod->stat = stat; mod->stack_count = 1;
     }
     /* updateModifiers recalculates every party member, not only the new holder. */
     for (int j = 0; j < ctx->n_party; j++) {
-        pr_recalculate_stats(&bt, &party[j]);
+        pr_recalculate_stats(bt, &party[j]);
         ctx->party[j].hp = party[j].hp; ctx->party[j].max_hp = party[j].stats[STAT_HP];
         memcpy(ctx->party[j].stats, party[j].stats, sizeof ctx->party[j].stats);
     }
