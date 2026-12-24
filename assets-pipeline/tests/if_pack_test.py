@@ -86,6 +86,65 @@ def read_pack(path):
     return n, pr_of_if, pairs, shiny
 
 
+def picture(path, w, h, box=None, rgb=(200, 10, 10), scale=1):
+    img = np.zeros((h, w, 4), np.uint8)
+    x, y, bw, bh = box or (0, 0, 0, 0)
+    img[y : y + bh, x : x + bw] = (*rgb, 255)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    Image.fromarray(img.repeat(scale, axis=0).repeat(scale, axis=1)).save(path)
+
+
+def frame_of(rrt):
+    """(w, h, x, y) of the drawn part in the 96x96 picture"""
+    npages, npal = struct.unpack_from("<H", rrt, 6)[0], struct.unpack_from("<H", rrt, 10)[0]
+    fr = struct.unpack_from("<HHHHHhhHHH", rrt, 20 + 4 * npal + 4 * npages)
+    assert fr[7:9] == (96, 96), fr
+    return fr[3:7]
+
+
+def singles(if_dir, enum, out):
+    """The user's own pictures"""
+    todo, local = os.path.join(if_dir, if_pack.TO_IMPORT), os.path.join(if_dir, if_pack.LOCAL)
+    a, b = ord("a"), ord("b")
+    picture(os.path.join(todo, "2.2.png"), 96, 96, (3, 4, 50, 60))                 # a pair with no art
+    picture(os.path.join(todo, "2.2b.PNG"), 288, 288, (30, 60, 90, 120))     # 288x288, a second design with a big extension
+    picture(os.path.join(todo, "1.1a.png"), 96, 96, (1, 2, 33, 44))                # the name of a sheet's design: takes its place
+    picture(os.path.join(local, "1", "1.2.png"), 96, 96, (1, 1, 11, 11))           # imported: takes the main art's place ...
+    picture(os.path.join(local, "7", "7.7.png"), 96, 96, (1, 1, 12, 12))
+    picture(os.path.join(todo, "7.7.png"), 96, 96, (1, 1, 13, 13))                 # ... and the one still waiting wins over the imported one
+    picture(os.path.join(todo, "1.filler_5.png"), 96, 96, (1, 1, 14, 14))          # not in Infinite Fusion: by name
+    picture(os.path.join(todo, "Filler-5.Filler 9a.png"), 96, 96, (1, 1, 15, 15))  # both, any spelling, with a letter
+    picture(os.path.join(todo, "filler_5.mr_mime.png"), 96, 96, (1, 1, 16, 16))    # a name works for one Infinite Fusion has too
+    picture(os.path.join(todo, "7.1.png"), 96, 96, (0, 0, 96, 96))                 # no transparency: used, and said
+    bad = {"5.1.png": "ORICORIO_2", "99.1.png": "number 99", "1.5.png": "ORICORIO_2", "1.nosuch.png": "nosuch", "nosuch.1.png": "nosuch",
+           "1.png": "head.body", "1.2.3.png": "head.body", "1.4-.png": "4-", "1.é.png": "é"}
+    for name in bad:
+        picture(os.path.join(todo, name), 96, 96, (1, 1, 5, 5))
+    picture(os.path.join(todo, "2.1.png"), 100, 96, (1, 1, 5, 5)), bad.update({"2.1.png": "100x96"})
+    picture(os.path.join(todo, "2.3.png"), 96, 96), bad.update({"2.3.png": "empty"})
+    open(os.path.join(todo, "2.4.png"), "w").write("no picture"), bad.update({"2.4.png": "opened"})
+    open(os.path.join(todo, "notes.txt"), "w").write("not looked at")
+
+    said = []
+    stats = if_pack.build(if_dir, enum, out, jobs=1, log=said.append)
+    n, pr_of_if, pairs, _shiny = read_pack(out)
+    assert n == 10 and pr_of_if[:8] == (0, 1, 122, 29, 741, 0, 0, 133) and pr_of_if[8:] == (1005, 1009), pr_of_if
+    got = {k: [(t, frame_of(r)) for t, r in v] for k, v in pairs.items()}
+    assert sorted(got) == [(1, 1), (1, 2), (1, 3), (1, 8), (2, 1), (2, 2), (7, 1), (7, 7), (8, 2), (8, 9)], sorted(got)
+    assert got[(1, 1)] == [(0, (30, 40, 10, 20)), (a, (33, 44, 1, 2)), (b, (9, 7, 0, 0))], got[(1, 1)]
+    assert got[(1, 2)] == [(0, (11, 11, 1, 1))] and got[(7, 7)] == [(0, (13, 13, 1, 1))]
+    assert got[(2, 1)] == [(0, (20, 20, 2, 2))]  # the picture of the wrong size did not touch the sheet's
+    assert got[(2, 2)] == [(0, (50, 60, 3, 4)), (b, (30, 40, 10, 20))], got[(2, 2)]
+    assert got[(1, 8)] == [(0, (14, 14, 1, 1))] and got[(8, 9)] == [(a, (15, 15, 1, 1))] and got[(8, 2)] == [(0, (16, 16, 1, 1))]
+    assert stats["own"] == 9 and stats["designs"] == 13 and stats["species"] == 5, stats
+    notes = [s for s in said if s.startswith("NOTE: ")]
+    for name, why in bad.items():
+        assert any(s.startswith(f"NOTE: {name} is left out") and why in s for s in notes), (name, notes)
+    assert any("7.1.png is used, but it has no transparent" in s for s in notes) and "NOTE: 9 pictures of your own are in" in notes
+    assert len(notes) == len(bad) + 2, notes
+    assert "  1.filler_5.png: BULBASAUR + FILLER_5" in said
+
+
 def main():
     with tempfile.TemporaryDirectory() as t:
         if_dir, out = os.path.join(t, "if"), os.path.join(t, "ifusion.pak")
@@ -137,6 +196,7 @@ def main():
             assert pairs[(1, 1)][1][1] != rrt and pairs[(1, 1)][2][1] != pairs[(1, 1)][1][1]
         os.remove(os.path.join(if_dir, "Data", "Scripts", "052", "S", "SHINY_COLOR_OFFSETS.rb"))  # an install without the file: a pack without shiny colours
         assert if_pack.build(if_dir, enum, out, jobs=1, log=lambda *_: None)["shiny"] == 0 and read_pack(out)[3] == {}
+        singles(if_dir, enum, out)
         print("if_pack_test: OK")
         _ = if_marshal
 

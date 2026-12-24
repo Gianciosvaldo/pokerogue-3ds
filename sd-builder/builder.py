@@ -622,14 +622,15 @@ def find_infinite_fusion():
 
 
 def _if_sheets_signature(d):
-    """The sprite sheets' names, sizes and times: what a new sprite pack from Infinite Fusion changes"""
+    """The sprites' names, sizes and times: what a new sprite pack from Infinite Fusion, or a drawing of the user's own, changes"""
     h = hashlib.sha256()
-    root = os.path.join(d, "Graphics", "CustomBattlers", "spritesheets", "spritesheets_custom")
-    for dirpath, dirs, files in os.walk(root):
-        dirs.sort()
-        for f in sorted(files):
-            st = os.stat(os.path.join(dirpath, f))
-            h.update(f"{os.path.relpath(os.path.join(dirpath, f), root)} {st.st_size} {st.st_mtime_ns}".encode())
+    base = os.path.join(d, "Graphics", "CustomBattlers")
+    for root in (os.path.join(base, "spritesheets", "spritesheets_custom"), os.path.join(base, "local_sprites", "indexed"), os.path.join(base, "Sprites to import")):
+        for dirpath, dirs, files in os.walk(root):
+            dirs.sort()
+            for f in sorted(files):
+                st = os.stat(os.path.join(dirpath, f))
+                h.update(f"{os.path.relpath(os.path.join(dirpath, f), base)} {st.st_size} {st.st_mtime_ns}".encode())
     h.update(open(os.path.join(d, "Data", "species.dat"), "rb").read())
     for f in sorted(glob.glob(os.path.join(glob.escape(d), "Data", "Scripts", "**", "SHINY_COLOR_OFFSETS.rb"), recursive=True)):
         h.update(open(f, "rb").read())
@@ -689,6 +690,8 @@ def _if_convert(what, name, script, want, d, extra, sounds=False):
     p = subprocess.run(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
     for line in p.stdout.splitlines():
         log(f"  {name.replace('.pak', '')}| {line}")
+        if line.startswith("NOTE: "):  # about the user's own pictures
+            say("   " + line[6:])
     if p.returncode != 0:
         say(f"   {what} couldn't be converted, so the game is made without them. Last lines:")
         for line in p.stdout.splitlines()[-4:]:

@@ -11,8 +11,16 @@ What it reads (Infinite Fusion 6.x, a git checkout or the downloaded game):
                                                                 ...): a grid of 96x96 cells, cell number = body dex number (row * columns + column).
   Data/Scripts/**/SHINY_COLOR_OFFSETS.rb                        what a shiny half does to the colours: for each dex number a list of "#from.#to"
                                                                 colours (optional: without it a shiny fusion keeps PokeRogue's recolour)
+  Graphics/CustomBattlers/Sprites to import/<head>.<body><alt>.png and local_sprites/indexed/<head>/<head>.<body><alt>.png
+                                                                single pictures, the user's own drawings: Infinite Fusion's own names and folders
+                                                                (Scripts/999_Main sorts the first into the second when it starts). One with the
+                                                                name of a sheet's design takes its place, as it does there. 96x96, or three times
+                                                                that. Our addition: a Pokemon can be written by its name (150.sprigatito.png), the
+                                                                only way for one that Infinite Fusion does not have
 A cell with a visible pixel is the sprite of "head fused with body". PokeRogue's first species is the head (its fused name takes the head's
 first half, as Infinite Fusion's does), so the pair is (first species, fusion species).
+
+Pokemon that only single pictures name get numbers after Infinite Fusion's own in the pack.
 
 Dex numbers differ between the two games (Infinite Fusion's own order after the first generations), so species are matched by name:
 the internal id with everything but letters and digits dropped, against the species enum's names (species-id.ts). Those with several
@@ -62,6 +70,10 @@ OVERRIDES = {
     "SHELLOS_W": "SHELLOS",
     "GASTRODON_W": "GASTRODON",
 }
+
+
+TO_IMPORT = os.path.join("Graphics", "CustomBattlers", "Sprites to import")
+LOCAL = os.path.join("Graphics", "CustomBattlers", "local_sprites", "indexed")
 
 
 class PackError(Exception):
@@ -153,6 +165,87 @@ def sheet_files(if_dir):
     return sorted(out, key=lambda t: (t[0], len(t[1]), t[1]))
 
 
+def single_files(if_dir):
+    """The single pictures' paths, those waiting to be imported last: they are the newer ones, so they win over an imported one of the same name"""
+    def pngs(*parts):
+        found = glob.glob(os.path.join(glob.escape(if_dir), *parts, "*"))
+        return sorted(p for p in found if p.lower().endswith(".png") and os.path.isfile(p))
+
+    return pngs(LOCAL, "*") + pngs(TO_IMPORT)
+
+
+def parse_single(name, pr_of_if, idents, enum):
+    """(PokeRogue head, PokeRogue body, alt letters) of a file name like 150.4.png, 150.4a.png or 150.sprigatito.png; PackError says what is wrong"""
+    parts = name[:-4].split(".")
+    if len(parts) != 2 or not all(parts):
+        raise PackError("the name is not head.body.png, like 150.4.png")
+    by_norm = {norm(k): v for k, v in enum.items()}
+
+    def species(s):
+        s = s.strip()
+        if s.isdigit():
+            if int(s) in pr_of_if:
+                return pr_of_if[int(s)]
+            known = idents.get(int(s))
+            raise PackError(f"number {s} is {known}, a form PokeRogue has no separate Pokemon for" if known else f"Infinite Fusion has no Pokemon number {s}")
+        return by_norm.get(norm(s)) if norm(s) else None
+
+    head, body, alt = species(parts[0]), None, ""
+    if head is None:
+        raise PackError(f'"{parts[0]}" is not a Pokemon number or name')
+    m = re.fullmatch(r"(\d+)([a-z]{0,4})", parts[1].strip().lower())
+    if m:
+        body, alt = species(m.group(1)), m.group(2)
+    else:
+        body = species(parts[1])  # the whole name first: Porygon-Z is not a design "z" of Porygon
+        if body is None:
+            body, alt = species(parts[1].strip()[:-1]), parts[1].strip()[-1:].lower()
+    if body is None or (alt and not re.fullmatch("[a-z]+", alt)):
+        raise PackError(f'"{parts[1]}" is not a Pokemon number or name')
+    return head, body, alt
+
+
+def read_single(path):
+    """(96x96 RGBA picture, what to say about it or None); PackError when it can't be used"""
+    try:
+        rgba = gfx.load_rgba(path)
+    except Exception as e:  # noqa: BLE001 - a file of any kind can carry the name
+        raise PackError("it can't be opened as a picture") from e
+    h, w = rgba.shape[:2]
+    note = None
+    if (w, h) == (3 * CELL, 3 * CELL):
+        small = rgba[1::3, 1::3]
+        if not np.array_equal(small.repeat(3, axis=0).repeat(3, axis=1), rgba):
+            note = "it is not an exact 3x enlargement, so some pixels are lost"
+        rgba = small
+    elif (w, h) != (CELL, CELL):
+        raise PackError(f"it is {w}x{h}, not 96x96 (or 288x288)")
+    if not (rgba[..., 3] > 0).any():
+        raise PackError("it is empty")
+    if (rgba[..., 3] > 0).all():
+        note = "it has no transparent background"
+    return rgba, note
+
+
+def read_singles(if_dir, species, pr_of_if, enum, log):
+    """{(PokeRogue head, PokeRogue body, alt letters): 96x96 picture}. A picture that can't be used is said and left out"""
+    idents = dict(species)
+    names = {v: k for k, v in enum.items()}
+    out = {}
+    for path in single_files(if_dir):
+        name = os.path.basename(path)
+        try:
+            key = parse_single(name, pr_of_if, idents, enum)
+            out[key], note = read_single(path)
+        except PackError as e:
+            log(f"NOTE: {name} is left out: {e}")
+            continue
+        log(f"  {name}: {names[key[0]]} + {names[key[1]]}{' design ' + key[2] if key[2] else ''}")
+        if note:
+            log(f"NOTE: {name} is used, but {note}")
+    return out
+
+
 def tag_of(alt):
     """The design's tag in the pack: 0 for the main art, else its letters as ASCII, the first in the low byte"""
     return int.from_bytes(alt.encode("ascii"), "little")
@@ -180,28 +273,40 @@ def encode_cell(cell):
     return data
 
 
+def pack_cell(cell):
+    """(LZ4 of the cell's RRT texture, or the texture when that is no smaller, the texture's size)"""
+    raw = encode_cell(cell)
+    c = lz4.block.compress(raw, mode="high_compression", compression=12, store_size=False)
+    return (c if len(c) < len(raw) else raw), len(raw)
+
+
 def _job(arg):
     """One sheet -> [(body, LZ4 of the RRT texture, size)] for the bodies Infinite Fusion and PokeRogue share"""
     path, bodies = arg
     out = []
     for body, cell in cells(path):
         if body in bodies:
-            raw = encode_cell(cell)
-            c = lz4.block.compress(raw, mode="high_compression", compression=12, store_size=False)
-            out.append((body, c if len(c) < len(raw) else raw, len(raw)))
+            out.append((body, *pack_cell(cell)))
     return out
 
 
 def build(if_dir, enum_path, out_path, jobs=1, log=print):
     species = read_species(if_dir)
-    pr_of_if = match_species(species, read_enum(enum_path))
+    enum = read_enum(enum_path)
+    pr_of_if = match_species(species, enum)
     sheets = [s for s in sheet_files(if_dir) if s[0] in pr_of_if]
     if not sheets:
         raise PackError(f"no sprite sheets for the shared species under {os.path.join(if_dir, SHEETS)}")
+    bodies = frozenset(pr_of_if)
+    singles = read_singles(if_dir, species, pr_of_if, enum, log)
+    if_of_pr = {v: k for k, v in pr_of_if.items()}
+    for sid in sorted({s for key in singles for s in key[:2]} - set(if_of_pr)):  # Pokemon Infinite Fusion does not have
+        if_of_pr[sid] = max(pr_of_if) + 1
+        pr_of_if[if_of_pr[sid]] = sid
+    singles = {(if_of_pr[h], if_of_pr[b], tag_of(alt)): cell for (h, b, alt), cell in singles.items()}
     n = max(pr_of_if) + 1
     shiny = read_shiny(if_dir)
-    log(f"Infinite Fusion: {len(species)} species, {len(pr_of_if)} also in PokeRogue, {len(sheets)} sprite sheets")
-    bodies = frozenset(pr_of_if)
+    log(f"Infinite Fusion: {len(species)} species, {len(bodies)} also in PokeRogue, {len(sheets)} sprite sheets")
 
     tmp = out_path + ".data"
     designs = {}  # (head, body) -> [(offset in tmp, stored, size, tag)], main art first because the sheets come main first
@@ -217,6 +322,8 @@ def build(if_dir, enum_path, out_path, jobs=1, log=print):
             pool, results = None, map(_job, work)
         for k, ((head, alt, _p), sprites) in enumerate(zip(sheets, results), 1):
             for body, blob, size in sprites:
+                if (head, body, tag_of(alt)) in singles:
+                    continue  # the user's picture of that name takes its place
                 designs.setdefault((head, body), []).append((data.tell(), len(blob), size, tag_of(alt)))
                 data.write(blob)
                 data.write(b"\0" * (-len(blob) & 3))
@@ -226,6 +333,17 @@ def build(if_dir, enum_path, out_path, jobs=1, log=print):
         if pool:
             pool.close()
             pool.join()
+
+        for (head, body, tag), cell in singles.items():
+            blob, size = pack_cell(cell)
+            designs.setdefault((head, body), []).append((data.tell(), len(blob), size, tag))
+            data.write(blob)
+            data.write(b"\0" * (-len(blob) & 3))
+            nart += 1
+    for d in designs.values():
+        d.sort(key=lambda a: (a[3].bit_length() + 7 >> 3, a[3].to_bytes(4, "little")))  # main art, then the letters in Infinite Fusion's order
+    if singles:
+        log(f"NOTE: {len(singles)} pictures of your own are in")
 
     pairs = sorted(designs)
     bits = bytearray((n * n + 7) // 8)
@@ -270,7 +388,7 @@ def build(if_dir, enum_path, out_path, jobs=1, log=print):
     os.remove(tmp)
     size = os.path.getsize(out_path)
     log(f"ifusion.pak: {len(pairs)} fusions, {nart} designs, shiny colours for {sum(map(bool, rules))} species, {size / 1e6:.0f} MB")
-    return {"shiny": sum(map(bool, rules)), "pairs": len(pairs), "designs": nart, "bytes": size, "species": len(pr_of_if)}
+    return {"shiny": sum(map(bool, rules)), "pairs": len(pairs), "designs": nart, "bytes": size, "species": len(bodies), "own": len(singles)}
 
 
 def main():
