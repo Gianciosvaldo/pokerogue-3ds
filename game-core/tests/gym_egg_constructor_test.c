@@ -183,7 +183,7 @@ static void unsupported(void)
         case 10:m.b.n_tags=1;break;
         case 11:m.b.on_field=true;break;
         case 12:run.run.has_challenges=true;break;
-        case 13:run.run.mode=GAME_MODES_DAILY;break;
+        case 13:run.run.mode=GAME_MODES_CHALLENGE+1;break;   /* a mode the port does not know (a Daily Run is generated) */
         case 14:m.b.species=SPECIES_ID_KELDEO;break;
         case 15:run.battle_type=BATTLE_TYPE_WILD;break;
         case 16:gc_mon_set_move(&m,0,MOVE_ID_TACKLE);break;

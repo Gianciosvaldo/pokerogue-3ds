@@ -65,6 +65,9 @@ it("evil team producer", async () => {
   const SINGLE_GEN = process.env.DIFF_SINGLE_GEN === "1";
   const RANDOMIZER = process.env.DIFF_RANDOMIZER === "1";
   const RULES = process.env.DIFF_RULES === "1";
+  // DIFF_MODE=daily: a Daily Run's random trainers, at the floors Daily gives a trainer
+  const DAILY = process.env.DIFF_MODE === "daily";
+  const dailyWaves = [5, 15, 20, 25, 30, 35, 40, 45];
   const gymNormal = [20, 50, 80, 110, 140, 170];
   const gymOffset = [30, 60, 90, 120, 150, 180];
   const e4Waves = [182, 184, 186, 188, 190];
@@ -75,6 +78,7 @@ it("evil team producer", async () => {
   const battle = scene.currentBattle as any;
   const classicMode = scene.gameMode;
   const challengeMode: any = getGameMode(GameModes.CHALLENGE);
+  const dailyMode: any = DAILY ? getGameMode(GameModes.DAILY) : null;
 
   for (const [k, v] of [
     ["ENEMY_LEVEL_OVERRIDE", 0], ["ENEMY_SPECIES_OVERRIDE", null], ["ENEMY_FUSION_OVERRIDE", false],
@@ -141,10 +145,10 @@ it("evil team producer", async () => {
     scene.modifiers.length = 0;
     scene.enemyModifiers.length = 0;
 
-    const fixed = GYM ? rnd(2) !== 0 : true;
+    const fixed = DAILY ? false : GYM ? rnd(2) !== 0 : true;
     const offsetGym = rnd(2) !== 0;
     scene.offsetGym = offsetGym;
-    const wave = GYM ? (fixed ? e4Waves[rnd(e4Waves.length)] : (offsetGym ? gymOffset : gymNormal)[rnd(6)]) : WAVES[rnd(WAVES.length)];
+    const wave = DAILY ? dailyWaves[rnd(dailyWaves.length)] : GYM ? (fixed ? e4Waves[rnd(e4Waves.length)] : (offsetGym ? gymOffset : gymNormal)[rnd(6)]) : WAVES[rnd(WAVES.length)];
     const biome = biomeIds[rnd(biomeIds.length)];
     scene.arena.biomeId = biome;
     // The Arena constructor copies its biome's trainer pool; setting biomeId alone kept the starting
@@ -153,6 +157,10 @@ it("evil team producer", async () => {
     battle.waveIndex = wave - 1;
     battle.enemyParty = [];
 
+    if (DAILY) {
+      scene.gameMode = dailyMode;
+      lines.push(`G ${GameModes.DAILY} 0`);
+    }
     if (SINGLE_GEN || RANDOMIZER || RULES) {
       const challenge = rnd(3) !== 0;
       let gen = SINGLE_GEN && challenge && rnd(10) !== 0 ? 1 + rnd(9) : 0;

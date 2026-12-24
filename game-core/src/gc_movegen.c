@@ -825,7 +825,7 @@ static bool generate_moveset(gc_run *run, pr_rng *rng, gc_mon *m, const gc_mon *
     if (trainer && plain_grunt(run->trainer_type)
         && (run->trainer_variant < TRAINER_VARIANT_DEFAULT || run->trainer_variant > TRAINER_VARIANT_DOUBLE
             || run->double_battle != (run->trainer_variant == TRAINER_VARIANT_DOUBLE))) return false;
-    /* Classic trainer pools: ordinary trainers, and the egg-enabled ones (gym leaders, Elite Four, champions, evil team admins and bosses:
+    /* Classic and Daily Run trainer pools: ordinary trainers, and the egg-enabled ones (gym leaders, Elite Four, champions, evil team admins and bosses:
      * setBoss / setEggMovesAllowed). A trainer's Pokemon is a boss in its constructor only when a mystery encounter's config says so (run->me_battle; Clowning Around's
      * Mr. Mime and Blacephalon: addEnemyPokemon(.., TRAINER, isBoss), checked in its differential), or after a postProcess's setBoss(true, n) (stats_of). Instant Tera (the caller checks the
      * party slot), challenges, fusions and post-moveset form callbacks need separate owners. */
@@ -835,7 +835,7 @@ static bool generate_moveset(gc_run *run, pr_rng *rng, gc_mon *m, const gc_mon *
         || (plain_egg_gym(run->trainer_type) && run->double_battle && run->trainer_type != TRAINER_TYPE_TATE
             && run->trainer_type != TRAINER_TYPE_LIZA)
         || (m->b.fusion_species && !run->fm.on) || (m->b.is_boss && !stats_of && !run->me_battle) || m->b.passive_flag || m->b.terastallized
-        || m->b.n_tags || m->b.on_field || !gc_is_classic_mode(run->run.mode)
+        || m->b.n_tags || m->b.on_field || (!gc_is_classic_mode(run->run.mode) && run->run.mode != GAME_MODES_DAILY)
         || run->trainer_type <= 0 || run->trainer_type >= gc_mg_trainer_egg_count)) return false;
     const pr_species *sp = gc_species(m->b.species);
     /* A form change on learning a move (Keldeo's Secret Sword): upstream queues a QuietFormChangePhase after the generation, which this does not

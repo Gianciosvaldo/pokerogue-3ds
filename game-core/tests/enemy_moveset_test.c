@@ -157,7 +157,7 @@ static void unsupported_boundaries(void)
         case 0: m.b.has_trainer = true; break;
         case 1: m.trainer_slot = TRAINER_SLOT_TRAINER; break;
         case 2: run.battle_type = BATTLE_TYPE_MYSTERY_ENCOUNTER; break;
-        case 3: run.run.mode = GAME_MODES_DAILY; break;
+        case 3: run.run.mode = GAME_MODES_CHALLENGE + 1; break;   /* a mode the port does not know (a Daily Run is generated) */
         case 4: run.run.has_challenges = true; break;
         case 5: g.fusion_species = SPECIES_ID_DITTO; break;
         case 6: m.b.fusion_species = SPECIES_ID_DITTO; break;

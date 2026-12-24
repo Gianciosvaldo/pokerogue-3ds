@@ -8,9 +8,9 @@ static bool clean_enemy_moveset(gc_run *run, gc_mon *m, const pr_enemy_gen *g)
 {
     /* Wild dispatch cannot own a trainer member's executeWithSeedOffset stream.
      * The trainer continuation in gc_encounter.c handles its validated domain.
-     * Daily/custom and challenge constructors need their own validated boundary. */
+     * Custom and challenge constructors need their own validated boundary (a Daily Run's use the same generator: tools/movegendiff.sh and evildiff.sh). */
     if (m->b.has_trainer || m->trainer_slot || run->me_battle || run->battle_type != BATTLE_TYPE_WILD
-        || (!gc_is_classic_mode(run->run.mode) && run->run.mode != GAME_MODES_ENDLESS)
+        || (!gc_is_classic_mode(run->run.mode) && run->run.mode != GAME_MODES_ENDLESS && run->run.mode != GAME_MODES_DAILY)
         || gc_challenges_unplayed(run) || g->fusion_species >= 0 || m->b.fusion_species
         || gc_moveset_randomizer_value())   /* the clean factory reads the species' own level moves */
         return false;
@@ -64,7 +64,7 @@ bool gc_enemy_moveset(gc_run *run, gc_mon *m, const pr_enemy_gen *g)
     if (m->b.has_trainer || m->trainer_slot || run->me_battle
         || run->battle_type != BATTLE_TYPE_WILD || gc_challenges_unplayed(run)
         || (!gc_is_classic_mode(run->run.mode) && run->run.mode != GAME_MODES_ENDLESS
-            && run->run.mode != GAME_MODES_SPLICED_ENDLESS)
+            && run->run.mode != GAME_MODES_SPLICED_ENDLESS && run->run.mode != GAME_MODES_DAILY)
         || m->b.passive_flag) return false;
     const pr_species *sp = gc_species(m->b.species);
     if (!sp) return false;

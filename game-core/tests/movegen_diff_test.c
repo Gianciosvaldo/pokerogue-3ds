@@ -66,6 +66,7 @@ int main(int argc, char **argv)
     int cases = 0, unsupported = 0, moves_checked = 0, powers_checked = 0, e_cases = 0, sig = 0, four = 0;
     static int by_weather[10];
     int challenge_runs = 0, challenge_unsupported = 0, randomizer_runs[3] = {0, 0, 0};
+    bool daily = false;
     while (fscanf(f, " %c", &c) == 1) {
         if (c == 'Z') break;
         if (c == 'R') {
@@ -85,6 +86,17 @@ int main(int argc, char **argv)
             gc_challenge_sync(&run);
             randomizer_runs[randomizer]++;
             challenge_runs++;
+            continue;
+        }
+        if (c == 'D') {
+            char run_seed[64];
+            word(run_seed, sizeof run_seed);
+            memset(&run, 0, sizeof run);
+            gc_run_new(&run, GAME_MODES_DAILY, run_seed, 7);
+            gc_system_init_defaults(&sys);
+            run.sys = &sys;
+            run.wave = 45;
+            daily = true;
             continue;
         }
         if (c == 'M') {
@@ -225,6 +237,8 @@ int main(int argc, char **argv)
     for (int w = 0; w < 10; w++) printf(" %d", by_weather[w]);
     /* a Challenge run's case the generator declines is not a pass: a refusal that came back would otherwise compare nothing */
     CHECK(challenge_unsupported == 0, "%d cases in Challenge Mode runs were declined by the generator", challenge_unsupported);
+    CHECK(!daily || unsupported == 0, "%d Daily Run cases were declined by the generator", unsupported);
+    if (daily) printf("\nDaily Run cases");
     printf("\n%d Challenge Mode runs (Moveset Randomizer 0 / 1 / 2: %d / %d / %d)\n", challenge_runs, randomizer_runs[0], randomizer_runs[1], randomizer_runs[2]);
     printf("TOTAL %d\n", bad);
     return bad ? 1 : 0;

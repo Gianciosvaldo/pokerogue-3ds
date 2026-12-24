@@ -41,7 +41,7 @@ comparisons can run on: apply both rejected Training Session hunks by hand, then
 
 | # | Gap | Where | Evidence |
 |---|---|---|---|
-| 1 | Daily Run: every enemy has a stand-in moveset (its last four level moves) | `game-core/src/gc_movegen.c` (trainers only in Classic and Challenge), `gc_moveset.c` (wild path excludes Daily) | `gcplay --auto 100 --daily --deep`: 100 of 100 runs, 8157 uses |
+| 1 | **Fixed 2026-12-24:** Daily Run enemies get upstream's movesets (every one had its last four level moves) | `game-core/src/gc_movegen.c`, `gc_moveset.c` | `gcplay --auto 100 --daily --deep`: 8157 stand-in uses before, 0 after; `evildiff.sh` with `DIFF_MODE=daily` and `movegendiff.sh` with `GC_MG_DAILY=1` |
 | 2 | Ability Randomizer challenge: wild and boss enemies have the same stand-in | the challenge list in `gc_movegen.c` `generate_moveset` lacks Ability Randomizer | 40 of 40 first waves, against 0 of 40 under Hardcore |
 | 3 | Critical captures never happen in Classic, Endless or Challenge, and the Catching Charm does nothing | `battle-core/src/phases.c` `get_critical_capture_chance` | read against upstream `src/data/pokeball.ts` |
 | 4 | Healing Charm does not raise in-battle healing (it does raise shop healing) | `battle-core/src/phases.c` heal phase | Leftovers heal 4 HP with and without five charms |
@@ -92,7 +92,7 @@ unchanged from `main`, and 600 runs of the same test on `main` did not hit it, s
 |---|---|---|---|---|---|
 | Wild and boss encounters | Implemented | Differentially verified (23 Dec) | Integration verified | unknown | `run-core/README.md`, `ENDLESS-WAVE-SWEEP-VALIDATION.md` |
 | Enemy movesets, Classic and Challenge | Implemented | Differentially verified (CI, record) | Integration verified | unknown | `wild-movesets-host-test`, `wild-boss-movesets-host-test`, `movegendiff.sh` |
-| Enemy movesets, Daily Run | Stub | unknown | unknown | unknown | Gap 1 |
+| Enemy movesets, Daily Run | Implemented | Differentially verified (record) | Integration verified | unknown | `wild-movesets-host-test`, `trainer-constructor-test`, `movegendiff.sh`, `evildiff.sh` |
 | Enemy movesets, Ability Randomizer wild and boss | Stub | unknown | unknown | unknown | Gap 2 |
 | Rivals, gym leaders, Elite Four, champion, evil teams | Implemented | Differentially verified (record) | Integration verified | unknown | `evildiff.sh`, `gymdiff.sh`, `gym-e4-host-test` |
 | Enemy held items | Implemented | Differentially verified (record) | unknown | unknown | |
@@ -103,7 +103,7 @@ unchanged from `main`, and 600 runs of the same test on `main` did not hit it, s
 | Save and resume equivalence | Implemented | n/a (the port's own format) | Integration verified | unknown | `gcplay --save-test`, `resume_test`. One known difference, below |
 | Classic mode | Implemented | unknown for a whole run | Integration verified (to wave 200 by soak) | unknown | Gap 7 |
 | Endless and Spliced Endless | Implemented | Differentially verified (record), bounded | Integration verified | unknown | `endless-journey-host-test` |
-| Daily Run entry and starters | Implemented (enemy movesets: gap 1) | Differentially verified (record) | Integration verified | unknown | `daily-start-host-test`, `dailystartdiff.sh` |
+| Daily Run entry and starters | Implemented | Differentially verified (record) | Integration verified | unknown | `daily-start-host-test`, `dailystartdiff.sh` |
 | Challenge Mode, 11 selectable challenges | Implemented (gap 2 in one) | Differentially verified (record) | Integration verified | unknown | `challenge-host`, `game-core/CHALLENGE-VALIDATION.md` |
 | Mystery encounter selection rules | Implemented | Differentially verified (CI, rerun) | Integration verified | unknown | `rulesdiff.sh`: 31 encounters, 34 biomes, 1302 values, 0 mismatches |
 | Mystery encounters | Implemented (gap 6 in one) | See the table below | Integration verified | unknown | |
@@ -192,5 +192,5 @@ wild; no difference was observed.
 - Daily Run entry exists (#774, #775).
 - The species page is merged (#882 to #895).
 - All 31 encounters are ported, not only able to appear.
-- Enemy movesets are ported for Classic and Challenge, including trainers.
+- Enemy movesets are ported for Classic, Challenge and Daily Run, including trainers.
 - The core settings set exists (#778 and later).

@@ -35,6 +35,8 @@ import { expect, it } from "vitest";
 
 const NB = Number(process.env.GC_MG_B ?? 800);
 const RND = process.env.GC_MG_RND === "1";
+// GC_MG_DAILY=1: every case is a Daily Run one (a "D <seed>" record ahead of them)
+const DAILY = process.env.GC_MG_DAILY === "1";
 const N = Number(process.env.GC_MG_N ?? 1500), NE = Number(process.env.GC_MG_E ?? 60), SEED = Number(process.env.GC_MG_SEED ?? 777);
 let seed = SEED;
 const rnd = (n: number) => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) % n; };
@@ -158,6 +160,11 @@ it("movegen oracle", async () => {
     [Challenges.SINGLE_TYPE, 18], [Challenges.SINGLE_GENERATION, 9], [Challenges.INVERSE_BATTLE, 1], [Challenges.FLIP_STAT, 1], [Challenges.PASSIVES, 2]];
   /* the challenges are set before the case's Pokemon is made (Flip Stat changes its stats, Passives its passive); the record is written with the case */
   let pendingR = "", passivesAll = false;
+  if (DAILY) {
+    scene.gameMode = getGameMode(GameModes.DAILY);
+    scene.seed = word();
+    lines.push(`D ${scene.seed}`);
+  }
   const challengeCase = (inverse = false) => {
     pendingR = "";
     passivesAll = false;
