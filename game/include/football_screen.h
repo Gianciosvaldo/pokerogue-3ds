@@ -13,12 +13,7 @@ typedef struct {
     const char *profile_notice; /* Optional startup-only notice for an unreadable profile. */
 } football_screen_args;
 /* Live 22-player football, with its own 55-point draft and lineup screen.
- * Optional dedicated football checkpoints; no classic/custom save slot is touched. */
+ * Optional dedicated football checkpoints; no classic/custom save slot is touched.
+ * (The older six-player playoff is retired: its screen, save reader and menu entry are gone.) */
 bool football_screen_open(const football_screen_args *args);
-/* Explicit compatibility path for original six-player playoff saves. */
-bool football_legacy_screen_open(const football_screen_args *args);
-#ifdef FOOTBALL_SCREEN_TEST
-#include "football_mode.h"
-const FootballMode *football_screen_test_mode(void);
-#endif
 #endif

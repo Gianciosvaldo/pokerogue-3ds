@@ -54,7 +54,6 @@ static unsigned char checkpoint_bytes[FB_CAREER_SAVE_MAX];
 static ui_screen live_screen;
 /* Where the field map and the receiver buttons sit on the bottom screen during a live play (the touch handler reads the same numbers). */
 enum { MAP_X=10,MAP_Y=76,TARGET_X=4,TARGET_Y=68,TARGET_W=100,TARGET_H=62,TARGET_PITCH_X=106,TARGET_PITCH_Y=68 };
-bool football_legacy_screen_open(const football_screen_args *args);
 static const char *name(unsigned species)
 {
     for(unsigned i=0;i<PR_SPECIES_COUNT;++i)if(pr_species_table[i].id==species)return pr_species_table[i].name;
@@ -202,21 +201,15 @@ static void pause_done(int selected,void *arg)
         if(L.career.phase==FB_CAREER_END){leave_playoff();return;}
         if(football_career_save_ready(&L.career)){if(!save_checkpoint()){L.save_failed=true;return;}}exit_game();
     }
-    if(selected==2){football_screen_args args=L.args;/* Old six-player saves are preserved and remain explicitly accessible. */
-        crowd_stop_now();L.crowd_tried=false; /* the beds end with this screen's match; if it is left on the stack, they start again when it is back */
-        ui_set_game_speed(L.old_speed);
-        if(!football_legacy_screen_open(&args))L.save_failed=true;
-        ui_set_game_speed(1);
-    }
-    if(selected==3){static const char *const options[]={"Keep live playoff","Delete live playoff checkpoint"};ui_push_options(options,2,true,delete_done,NULL);}
-    if(selected==4){if(end_checkpoint_saved())clear_checkpoint();exit_game();} /* a finished playoff is not left behind to be resumed */
+    if(selected==2){static const char *const options[]={"Keep live playoff","Delete live playoff checkpoint"};ui_push_options(options,2,true,delete_done,NULL);}
+    if(selected==3){if(end_checkpoint_saved())clear_checkpoint();exit_game();} /* a finished playoff is not left behind to be resumed */
 }
 static void pause_menu(void)
 {
     L.pending=0;L.receiver=-1;
-    static const char *const options[]={"Resume live playoff","Return (save at safe checkpoint)","Open legacy six-player playoff","Delete live playoff save","Return without saving latest changes"};
+    static const char *const options[]={"Resume live playoff","Return (save at safe checkpoint)","Delete live playoff save","Return without saving latest changes"};
     sound(FB_SND_UI_PAUSE);
-    ui_push_options(options,5,true,pause_done,NULL);
+    ui_push_options(options,4,true,pause_done,NULL);
 }
 /* The slot the next pick fills. */
 static unsigned draft_slot(void){return L.career.roster.count<22?L.career.roster.count:21;}

@@ -93,8 +93,6 @@ plant score-against-roars    "$M" crowd-test 'case FB_SND_TOUCHDOWN_AGAINST:case
 plant stale-pack-still-starts "$S" live-screen-test 'for(unsigned i=0;i<FB_CROWD_LAYERS;++i)if(ui_sound_seconds(football_crowd_key(i))<=0)return;' ''
 plant half-a-crowd-stays      "$S" live-screen-test 'if(L.loop[i]<0){for(unsigned j=0;j<i;++j)ui_loop_stop(L.loop[j]);return;}' 'if(L.loop[i]<0){return;}'
 plant leaving-keeps-beds      "$S" live-screen-test '(void)s;crowd_stop_now();C3D_FrameSync();' '(void)s;C3D_FrameSync();'
-plant legacy-keeps-beds       "$S" live-screen-test 'crowd_stop_now();L.crowd_tried=false; /*' 'L.crowd_tried=false; /*'
-plant legacy-never-restarts   "$S" live-screen-test 'crowd_stop_now();L.crowd_tried=false; /*' 'crowd_stop_now(); /*'
 plant pause-not-distant       "$S" live-screen-test 'crowd_frame(dt,ui_top()!=&live_screen);return;}' 'crowd_frame(dt,false);return;}'
 plant pause-stops-the-crowd   "$S" live-screen-test 'crowd_frame(dt,ui_top()!=&live_screen);return;}' 'return;}'
 plant sounds-not-heard        "$S" live-screen-test 'if(L.crowd_on)football_crowd_hear(&L.crowd,heard[i]);' ''
