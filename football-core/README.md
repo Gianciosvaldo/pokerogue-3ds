@@ -4,14 +4,20 @@ The football architecture is split into attribute generation, playoff progressio
 playcalling, and a dual-screen renderer. See [SEASON.md](SEASON.md) for the real
 classic EXP/evolution adapter and [UI_RENDER.md](UI_RENDER.md) for input, front
 sprite reuse, GPU flipping and render-loop integration. These systems provide the
-requested engine-facing interfaces. [MATCH.md](MATCH.md) documents the match
-resolver, AI, rules and score-to-season bridge. [APP.md](APP.md) covers the
-Football Playoff title entry, complete screen flow and controls. [PLAYBOOK.md](PLAYBOOK.md) covers named calls, balance modifiers and bounded route
-presentation adapted from the supplied browser references. Mega selection is documented in [MEGA.md](MEGA.md). [SAVE.md](SAVE.md) documents dedicated football checkpoints and recovery. [CONTACT.md](CONTACT.md) documents bounded blocking,
-tackle and post-catch fumble contests adapted from `physics.js`.
-[DEFENSE.md](DEFENSE.md) covers player and opponent defensive playcalling;
-[PASSING.md](PASSING.md) explains route depth, separation, pressure and arm limits.
-[TACTICS.md](TACTICS.md) covers juke/power/dive choices and loose-ball recoveries.
+requested engine-facing interfaces. [LIVE.md](LIVE.md) covers the live mode, the
+only playable one: the title entry, screens, controls, rules, saves and checkpoints.
+[PLAYBOOK.md](PLAYBOOK.md) covers named calls, balance modifiers and bounded route
+presentation adapted from the supplied browser references. Mega selection is documented in [MEGA.md](MEGA.md).
+[DEFENSE.md](DEFENSE.md) covers the defensive playcalls.
+
+The older six-player mode was retired on 2026-12-23: its screen, save reader, match
+resolver, passing and contact models, checkpoint codec and balance audit are gone
+(`football_mode`, `football_match`, `football_pass`, `football_contact`,
+`football_save`, `football_playoff_match`), and so are their documents (MATCH, PASSING,
+CONTACT, TACTICS, SAVE, BALANCE, APP). Some pages that remain (SEASON, PLAYBOOK, DEFENSE,
+MEGA, UI_RENDER and the audits) still describe it in places; read those parts as history.
+`playoff_season.c`, `playcall_ui.c` and the play and defense catalogs stay: the live
+shop, the draw code and the live engine use their types and tables.
 
 `include/football_stats.h` consumes battle-core's generated `pr_form` directly.
 Initialize one `FootballDexMaxima` with
@@ -45,11 +51,6 @@ conversion, saturation, failure atomicity, dual-type scoring, and all 1,500
 existing form records. Host C99 build uses warnings as errors. GitHub CI also compiles the 3DS app and checks compiler stack reports. Device
 visuals and runtime performance still require hardware or emulator validation.
 
-See [BALANCE.md](BALANCE.md) for the reproducible playoff pacing audit and its
-limits, including the automated economy and termination checks.
-
 The Football entry uses the [live mode](LIVE.md): 22 players, a
 55-point draft, editable offense/defense lineups, live movement and passing,
-diagram play cards and a closer eased camera. The older six-player mode is retired
-(2026-12-23): its screen, save reader and menu entry were removed from the app; the
-engine modules below that only it used are removed in the follow-up.
+diagram play cards and a closer eased camera.
