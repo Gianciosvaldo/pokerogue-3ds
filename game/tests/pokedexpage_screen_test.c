@@ -78,6 +78,7 @@ void ui_push(ui_screen* s) { g_top = s, n_push++; }
 void ui_play_select(void) { n_select++; }
 void ui_play_error(void) { n_error++; }
 float ui_now(void) { return g_now; }
+uint32_t ui_frame(void) { return 7; }
 bool ui_space(ui_space_id sp) { return (sp == UI_PHYS_TOP) == (g_which == 0) && (sp == UI_PHYS_TOP || sp == UI_PHYS_BOTTOM); }
 const rr_draw_opts RR_DEFAULT_OPTS = {0, 0, 1, 1, 0, 0xffffffffu};
 void rr_rect(float x, float y, float w, float h, rr_color c) {
@@ -246,6 +247,7 @@ static const uint32_t TINT[3] = {0xf8c020, 0x20f8f0, 0xe81048};
 static const char* const MENU[PDP_MENU] = {"BaseStats", "Abilities", "LevelMoves", "EggMoves", "TmMoves", "Biomes", "Natures", "Ribbons", "Evolutions"};
 
 /* what the two screens draw, against the mirror model */
+static bool g_buy; /* the page was given a profile to write to: the candy hint */
 static void check_page(const pdp_state* m, int trial, const char* when) {
   const pdp_view* v = &m->v;
   const uint16_t sp = m->species;
@@ -351,12 +353,15 @@ static void check_page(const pdp_state* m, int trial, const char* when) {
     row_y[i] = d ? d->y : 0;
   }
   CHECK(n_cursors == 1 && g_cur_x < 64 && g_cur_y == row_y[v->menu_cursor] + 8, "trial %d %s species %d: cursor %f row %d", trial, when, sp, (double)g_cur_y, v->menu_cursor);
-  const char* hints[4];
+  pdp_candy shop[PDP_CANDIES];
+  const bool candies = g_buy && pdp_candies(m, shop) >= 0;
+  const char* hints[5];
   int n = 0;
   hints[n++] = "B: back";
   if (v->can_shiny) hints[n++] = "R: shiny";
   if (v->can_form) hints[n++] = "L: form";
-  if (v->can_gender) hints[n++] = "ZL: gender";
+  if (v->can_gender) hints[n++] = v->can_shiny && v->can_form && candies ? "ZL: sex" : "ZL: gender";
+  if (candies) hints[n++] = "SEL: candy";
   int at224 = 0;
   for (int i = 0; i < n_drawn; i++) at224 += g_drawn[i].y == 224;
   CHECK(at224 == n, "trial %d %s species %d: %d hints for %d", trial, when, sp, at224, n);
@@ -375,6 +380,42 @@ static uint32_t rnd(uint32_t n) {
   return ((g_seed >> 8) % n);
 }
 static void exit_cb(void* arg) { (void)arg; n_exit++; }
+static int n_saves, save_fails_at; /* the profile's writes so far, and the one that fails (0: none) */
+static bool save_cb(void* arg) { (void)arg; return ++n_saves != save_fails_at; }
+/* what a candy purchase may change */
+typedef struct {
+  gc_starter_entry starter;
+  int eggs;
+  gc_egg egg;
+  uint8_t pity[2];
+} bought_t;
+static bought_t bought_now(uint16_t st) {
+  bought_t b;
+  memset(&b, 0, sizeof b);
+  b.starter = sys.starters[st];
+  b.eggs = sys.n_eggs;
+  if (sys.n_eggs > 0 && sys.n_eggs <= GC_MAX_EGGS) b.egg = sys.eggs[sys.n_eggs - 1];
+  const uint8_t* pity = gc_system_starter_pity(&sys, st);
+  if (pity) memcpy(b.pity, pity, 2);
+  return b;
+}
+static void check_menu(const pdp_candy* c, int n, int at, int trial) {
+  draw(1);
+  CHECK(n_cursors == 1 && g_cur_x == 54 && g_cur_y == 19.0f + 20.0f * (float)at, "trial %d: the candy cursor on %d (%f %f)", trial, at, (double)g_cur_x, (double)g_cur_y);
+  for (int i = 0; i < n; i++) {
+    char t[200], cost[16];
+    if (c[i].kind == PDP_CANDY_CANCEL) snprintf(t, sizeof t, "<menu:cancel>");
+    else if (c[i].kind == PDP_CANDY_PASSIVE) snprintf(t, sizeof t, "\xC3\x97%d <pokedexUiHandler:unlockPassive>", c[i].cost);
+    else if (c[i].kind == PDP_CANDY_EGG) snprintf(t, sizeof t, "\xC3\x97%d <pokedexUiHandler:sameSpeciesEgg>", c[i].cost);
+    else {
+      snprintf(cost, sizeof cost, "%.3g", c[i].value);
+      snprintf(t, sizeof t, "\xC3\x97%d <starterSelectUiHandler:reduceCost newCost=%s>", c[i].cost, cost);
+    }
+    const drawn_t* d = find(t);
+    CHECK(d && d->x == 64 && d->y == 11.0f + 20.0f * (float)i && d->style == (c[i].lit ? TS_WINDOW : TS_SHADOW_TEXT), "trial %d: candy row %d '%s'", trial, i, t);
+  }
+  CHECK(!find("<pokedexUiHandler:menuBaseStats>") && !find("SEL: candy"), "trial %d: the candy menu takes the menu's place", trial);
+}
 
 static void fill_species(uint16_t sp) {
   const uint64_t full = gc_species_full_unlocks_data(sp);
@@ -1106,6 +1147,155 @@ int main(void) {
     snprintf(t, sizeof t, "1 / %d", n);
     CHECK(find(t) != NULL, "opened again on the first");
     press(BTN_CANCEL);
+    press(BTN_CANCEL);
+  }
+  /* the candy menu: SELECT, the rows, the purchases and their undoing when the profile cannot be written */
+  {
+    int seen_menu = 0, seen_refused = 0, seen_bought[4] = {0}, seen_short = 0, seen_full = 0, seen_unsaved[2] = {0}, seen_five = 0, seen_uncaught_line = 0;
+    for (int trial = 0; trial < 3000; trial++) {
+      memset(&sys, 0, sizeof sys);
+      const uint16_t sp = pick_species(trial);
+      const uint64_t full = gc_species_full_unlocks_data(sp);
+      sys.dex[sp].caught_attr = rnd(8) == 0 ? 0 : full;
+      sys.dex[sp].seen_attr = 1;
+      pdp_state m;
+      pdp_open(&m, &sys, sp, NULL);
+      const uint16_t st = pdp_candy_starter(&m);
+      if (rnd(8)) sys.dex[st].caught_attr = gc_species_full_unlocks_data(st);
+      pdp_open(&m, &sys, sp, NULL);
+      sys.starters[st].candy_count = rnd(3) == 0 ? rnd(12) : 40 + rnd(60);
+      sys.starters[st].passive_attr = rnd(3) == 0 ? 3 : 0;
+      sys.starters[st].value_reduction = (uint8_t)rnd(3);
+      sys.n_eggs = rnd(5) == 0 ? 99 : (int)rnd(3);
+      pdp_open(&m, &sys, sp, NULL);
+      const pokedexpage_args a = {&sys, sp, NULL, exit_cb, NULL, &sys, save_cb};
+      g_buy = true;
+      pokedexpage_screen_open(&a);
+      pdp_candy c[PDP_CANDIES];
+      int n = pdp_candies(&m, c);
+      draw(1);
+      CHECK(!!find("SEL: candy") == (n >= 0), "trial %d species %d: the candy hint", trial, sp);
+      const bool five = m.v.can_shiny && m.v.can_form && n >= 0;
+      CHECK(!!find("ZL: sex") == (five && m.v.can_gender) && !!find("ZL: gender") == (!five && m.v.can_gender), "trial %d: the gender hint", trial);
+      seen_five += five && m.v.can_gender;
+      /* the look the player chose must still be there after a purchase */
+      if (rnd(2)) pdp_input(&m, PDP_CYCLE_SHINY), press(BTN_CYCLE_SHINY);
+      if (rnd(2)) pdp_input(&m, PDP_CYCLE_FORM), press(BTN_CYCLE_FORM);
+      n = pdp_candies(&m, c);
+      const int row = (int)rnd(PDP_MENU);
+      for (int i = 0; i < row; i++) pdp_input(&m, PDP_DOWN), press(BTN_DOWN);
+      const int sel = n_select, err = n_error;
+      draw(1);
+      const drawn_t* hint = find("SEL: candy");
+      if (hint && rnd(2)) {
+        CHECK(g_top->touch(g_top, hint->x + 2, 228), "trial %d: a tap on the candy hint", trial);
+      } else
+        press(BTN_STATS);
+      if (n < 0) {
+        CHECK(n_error == err + 1 && n_select == sel, "trial %d: refused", trial);
+        draw(1);
+        CHECK(find("<pokedexUiHandler:menuBaseStats>") != NULL, "trial %d: the menu stays", trial);
+        seen_refused++;
+        press(BTN_CANCEL);
+        continue;
+      }
+      CHECK(n_select == sel + 1 && n_error == err, "trial %d: the candy menu opens", trial);
+      seen_menu++;
+      int at = 0;
+      check_menu(c, n, at, trial);
+      for (int k = (int)rnd(6); k > 0; k--) {
+        const bool down = rnd(2);
+        const int s0 = n_select;
+        press(down ? BTN_DOWN : BTN_UP);
+        at = (at + (down ? 1 : n - 1)) % n;
+        CHECK(n_select == s0 + 1, "trial %d: a move sounds", trial);
+        check_menu(c, n, at, trial);
+      }
+      /* the menu opens on its first row again after B */
+      if (at && rnd(3) == 0) {
+        press(BTN_CANCEL);
+        press(BTN_STATS);
+        at = 0;
+        check_menu(c, n, at, trial);
+      }
+      /* taps off the rows do nothing; a tap on another row takes the cursor, on the same row chooses */
+      CHECK(!g_top->touch(g_top, 39, 20) && !g_top->touch(g_top, 280, 20) && !g_top->touch(g_top, 100, 8) && !g_top->touch(g_top, 100, 9 + 20 * (float)n), "trial %d: off the candy menu", trial);
+      bool tapped = false;
+      if (rnd(2)) {
+        const int want = (int)rnd((uint32_t)n);
+        const float y = 9.0f + 20.0f * (float)want + (float)rnd(20);
+        if (want != at) {
+          CHECK(g_top->touch(g_top, 100, y), "trial %d: a tap moves the candy cursor", trial);
+          at = want;
+          check_menu(c, n, at, trial);
+        }
+        tapped = true;
+      }
+      const bought_t before = bought_now(st);
+      n_saves = 0;
+      save_fails_at = rnd(3) == 0 ? 1 + (int)rnd(2) : 0;
+      const int s0 = n_select, e0 = n_error;
+      if (tapped) g_top->touch(g_top, 100, 9.0f + 20.0f * (float)at + 3);
+      else press(BTN_ACTION);
+      const bought_t after = bought_now(st);
+      const bool same = !memcmp(&before, &after, sizeof before);
+      const pdp_candy* pick = &c[at];
+      draw(1);
+      if (pick->kind == PDP_CANDY_CANCEL) {
+        CHECK(same && n_saves == 0 && n_select == s0 + 1 && find("<pokedexUiHandler:menuBaseStats>"), "trial %d: Cancel", trial);
+      } else if (!pick->lit) {
+        CHECK(same && n_saves == 0 && n_error == e0 + 1 && !find("<pokedexUiHandler:menuBaseStats>"), "trial %d: not enough candies", trial);
+        seen_short++;
+      } else if (pick->kind == PDP_CANDY_EGG && before.eggs >= 99) {
+        CHECK(same && n_saves == 0 && n_error == e0 + 1 && find("<egg:tooManyEggs>") && find("<egg:tooManyEggs>")->y == 205, "trial %d: the egg list is full", trial);
+        press(BTN_UP);
+        draw(1);
+        CHECK(!find("<egg:tooManyEggs>"), "trial %d: moving clears the line", trial);
+        seen_full++;
+      } else if (!sys.dex[st].caught_attr && save_fails_at != 1) { /* no save the game makes is like this: game-core refuses the sale */
+        CHECK(same && n_saves == 1 && n_error == e0 + 1, "trial %d species %d: refused by game-core", trial, sp);
+        seen_uncaught_line++;
+      } else if (save_fails_at) {
+        CHECK(same && n_saves == save_fails_at && n_error == e0 + 1 && find("The profile could not be saved. Nothing was changed."), "trial %d species %d: not saved (%d), %d", trial, sp, save_fails_at, same);
+        seen_unsaved[save_fails_at - 1]++;
+      } else {
+        CHECK(n_saves == 2 && n_select == s0 + 1 && n_error == e0, "trial %d: bought", trial);
+        CHECK((int)after.starter.candy_count == (int)before.starter.candy_count - pick->cost, "trial %d: %d candies for %d", trial, (int)(before.starter.candy_count - after.starter.candy_count), pick->cost);
+        CHECK(after.starter.passive_attr == (pick->kind == PDP_CANDY_PASSIVE ? 3 : before.starter.passive_attr) &&
+                  after.starter.value_reduction == before.starter.value_reduction + (pick->kind == PDP_CANDY_REDUCTION) && after.eggs == before.eggs + (pick->kind == PDP_CANDY_EGG),
+              "trial %d species %d: what was bought (%d)", trial, sp, pick->kind);
+        CHECK(pick->kind != PDP_CANDY_EGG || (after.egg.species == st && after.egg.timestamp_ms > 0), "trial %d: the egg", trial);
+        /* the page is read again, the menu where it was */
+        pdp_state now;
+        const pdp_prefs kept = m.saved;
+        pdp_open(&now, &sys, sp, &kept);
+        for (int i = 0; i < row; i++) pdp_input(&now, PDP_DOWN);
+        check_page(&now, trial, "after a purchase");
+        seen_bought[pick->kind]++;
+      }
+      save_fails_at = 0;
+      const bool open = !find("<pokedexUiHandler:menuBaseStats>") && (draw(1), !find("<pokedexUiHandler:menuBaseStats>"));
+      if (open) {
+        const int s1 = n_select;
+        press(BTN_CANCEL);
+        draw(1);
+        CHECK(n_select == s1 + 1 && find("<pokedexUiHandler:menuBaseStats>"), "trial %d: B closes the candy menu", trial);
+      }
+      press(BTN_CANCEL);
+    }
+    CHECK(seen_menu > 1000 && seen_refused > 100 && seen_bought[0] > 50 && seen_bought[1] > 50 && seen_bought[2] > 50 && seen_short > 100 && seen_full > 20 && seen_unsaved[0] > 20 &&
+              seen_unsaved[1] > 20 && seen_five > 5 && seen_uncaught_line > 0,
+          "candies %d %d %d %d %d %d %d %d %d %d %d", seen_menu, seen_refused, seen_bought[0], seen_bought[1], seen_bought[2], seen_short, seen_full, seen_unsaved[0], seen_unsaved[1], seen_five,
+          seen_uncaught_line);
+    g_buy = false;
+    /* without somewhere to write to there is no candy menu */
+    const pokedexpage_args a = {&sys, 25, NULL, exit_cb, NULL, NULL, NULL};
+    sys.dex[25].caught_attr = gc_species_full_unlocks_data(25);
+    pokedexpage_screen_open(&a);
+    draw(1);
+    const int e0 = n_error;
+    press(BTN_STATS);
+    CHECK(!find("SEL: candy") && n_error == e0 + 1, "no candy menu without a profile to write");
     press(BTN_CANCEL);
   }
   /* a biome list longer than the window scrolls: the cursor shows only on Cancel, A closes it from anywhere */

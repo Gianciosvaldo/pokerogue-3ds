@@ -1238,3 +1238,11 @@ $(PPR_EXE): pokedexpage_ribbons_test.c $(PPR_MODEL) $(PPR_TEXT) ../include/poked
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined pokedexpage_ribbons_test.c $(PPR_MODEL) $(PPR_TEXT) ../source/egsummary_feed.c ../gen/gm_pokedex_forms.c ../gen/gm_enum_names.c build/ptx_core.a -lm -o $@
 pokedexpage_ribbons_test: build/pokedexpage_ribbons_test
 .PHONY: pokedexpage_ribbons_test
+PPC_MODEL ?= ../source/pokedexpage_model.c
+PPC_TEXT ?= ../source/pokedexpage_text.c
+PPC_EXE ?= build/pokedexpage_candy_test
+$(PPC_EXE): pokedexpage_candy_test.c $(PPC_MODEL) $(PPC_TEXT) ../include/pokedexpage_model.h ../include/pokedexpage_text.h ../gen/gm_pokedex_forms.c build/ptx_core.a
+	@mkdir -p $(dir $@)
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined pokedexpage_candy_test.c $(PPC_MODEL) $(PPC_TEXT) ../source/egsummary_feed.c ../gen/gm_pokedex_forms.c ../gen/gm_enum_names.c build/ptx_core.a -lm -o $@
+pokedexpage_candy_test: build/pokedexpage_candy_test
+.PHONY: pokedexpage_candy_test

@@ -568,8 +568,13 @@ static void on_pokedex_exit(void* arg) {
   show_title();
 }
 
+static bool save_from_pokedex(void* arg) {
+  (void)arg;
+  return sysd_save();
+}
+
 static void show_pokedex(void) {
-  const pokedex_args a = {sysd_get(), ss_has_pokerus, on_pokedex_exit, NULL};
+  const pokedex_args a = {sysd_get(), ss_has_pokerus, on_pokedex_exit, NULL, sysd_get(), save_from_pokedex};
   pokedex_screen_open(&a);
 }
 

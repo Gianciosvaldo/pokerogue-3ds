@@ -31,6 +31,8 @@ typedef struct {
   bool (*pokerus)(uint16_t species); /* has this starter Pokerus today (the Pokerus filter); NULL: none */
   void (*on_exit)(void* arg); /* B: back to where it came from */
   void* arg;
+  gc_system* buy;          /* the same profile, for the species page's candy purchases; NULL: none */
+  bool (*save)(void* arg); /* writes it */
 } pokedex_args;
 
 /* Makes the Pokedex the screen (ui_set, with a fade). */
