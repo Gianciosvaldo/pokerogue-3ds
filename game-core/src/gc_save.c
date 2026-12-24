@@ -1779,6 +1779,14 @@ static const sfield dex_fields[] = {
     SF(sv_dex_entry, entry.hatched_count), SF(sv_dex_entry, entry.ivs), SF(sv_dex_entry, entry.ribbon_flags),
 };
 
+/* Upstream saves the whole dex; the sparse form here leaves out only an entry with nothing in it. IVs and natures reach a prevolution nobody has seen
+ * (gc_system_update_species_dex_ivs, gc_system_unlock_species_nature), so seen and caught alone do not say whether there is something to keep. */
+static bool dex_entry_blank(const gc_dex_entry *e) {
+    for (int i = 0; i < 6; i++)
+        if (e->ivs[i]) return false;
+    return !e->seen_attr && !e->caught_attr && !e->nature_attr && !e->seen_count && !e->caught_count && !e->hatched_count && !e->ribbon_flags;
+}
+
 typedef struct { uint16_t species; gc_starter_entry entry; } sv_starter_entry;
 static const sfield starter_fields[] = {
     SF(sv_starter_entry, species), SF(sv_starter_entry, entry.ability_attr), SF(sv_starter_entry, entry.passive_attr),
@@ -1935,14 +1943,14 @@ size_t gc_system_save(const gc_system *sys, void *buf, size_t cap)
 
     int n_dex = 0;
     for (int i = 1; i <= GC_MAX_SPECIES_ID; i++) {
-        if (sys->dex[i].seen_attr || sys->dex[i].caught_attr || sys->dex[i].ribbon_flags) n_dex++;
+        if (!dex_entry_blank(&sys->dex[i])) n_dex++;
     }
     if (n_dex > 0) {
         sv_dex_entry *dex_buf = malloc(sizeof(sv_dex_entry) * n_dex);
         if (dex_buf) {
             int k = 0;
             for (int i = 1; i <= GC_MAX_SPECIES_ID; i++) {
-                if (sys->dex[i].seen_attr || sys->dex[i].caught_attr || sys->dex[i].ribbon_flags) {
+                if (!dex_entry_blank(&sys->dex[i])) {
                     dex_buf[k].species = (uint16_t)i;
                     dex_buf[k].entry = sys->dex[i];
                     k++;
