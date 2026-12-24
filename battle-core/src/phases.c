@@ -1005,6 +1005,14 @@ static void revival_heal(pr_pokemon *p)
     p->hp+=(int32_t)amount;
 }
 
+/* Pokemon.getFieldIndex(): the place in getPlayerField() / getEnemyField(), the first two of the party in a double, sent out or
+ * not. field[] holds nothing for one that was already fainted when the wave began */
+static int party_field_index(const pr_battle *bt, int side, const pr_pokemon *p)
+{
+    for (int k = 0; k < 2 && k < bt->n_party[side]; k++) if (bt->party[side][k] == p) return k;
+    return -1;
+}
+
 static void revival_switch(pr_battle *bt, pr_engine *e, int field, int slot, bool player)
 {
     int ph=pr_phase_new(e,PH_SWITCH_SUMMON,-1);
@@ -1037,7 +1045,7 @@ bool pr_revival_blessing(pr_battle *bt, pr_engine *e, pr_pokemon *user)
         pr_remove_switch_summon_field(bt,e,selected);
         pr_cancel_queued_move(e,p);
         /* Enemy field-position centering is presentation; the field index is unchanged. */
-        int field=pr_battler_index(bt,ally);revival_switch(bt,e,field<0?-1:field%2,selected,false);
+        revival_switch(bt,e,party_field_index(bt,1,ally),selected,false);
     }
     return true;
 }
@@ -1051,8 +1059,7 @@ void pr_finish_revival_choice(pr_battle *bt, pr_engine *e, pr_pokemon *user, int
     pr_queue_prompt_msg(bt,e,pr_msg1("moveTriggers:revivalBlessing",pr_arg_pokemon_plain_name(bt,"pokemonName",p)));
     const pr_pokemon *ally=pr_get_ally(bt,user);
     if(bt->double_battle&&bt->n_party[0]>1&&ally&&(selected<=1||ally->hp<=0)) {
-        int field=selected<=1?pr_battler_index(bt,p):pr_battler_index(bt,ally);
-        revival_switch(bt,e,field<0?-1:field%2,selected,true);
+        revival_switch(bt,e,party_field_index(bt,0,selected<=1?p:ally),selected,true);
         int ph=pr_phase_new(e,PH_TOGGLE_DOUBLE_POSITION,-1);
         if(ph<0){pr_note_unported(bt,PR_FEAT_ENGINE_LIMIT);e->overflow=true;return;}
         e->pool[ph].position_double=true;pr_phase_unshift(bt,e,ph);

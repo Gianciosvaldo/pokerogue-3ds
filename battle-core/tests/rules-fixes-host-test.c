@@ -229,6 +229,23 @@ int main(void)
         CHECK(left == 1 && ok && !bt.n_unported);                                                    /* the other has no holder any more */
     }
 
+    /* Revival Blessing with the ally already fainted when the wave began (never sent out: no field[] entry). getFieldIndex is its
+     * place in the party, so the revived one, or the one taking the ally's place, comes out at once */
+    for (int user = 0; user < 2; user++) for (int pick_reserve = 0; pick_reserve < 2; pick_reserve++) {
+        setup();
+        static pr_pokemon reserve;
+        reserve = mons[0]; reserve.id = 5; reserve.hp = 0; reserve.on_field = false;
+        bt.party[0][2] = &reserve; bt.n_party[0] = 3;
+        const int ally = 1 - user, slot = pick_reserve ? 2 : ally;
+        mons[ally].hp = 0; mons[ally].on_field = false; bt.field[ally] = NULL;
+        pr_finish_revival_choice(&bt, &e, &mons[user], slot);
+        int summons = 0;
+        for (int k = 0; k < PR_MAX_PHASES; k++)
+            if (e.used[k] && e.pool[k].type == PH_SWITCH_SUMMON)
+                summons += e.pool[k].sw_field_index == ally && e.pool[k].sw_slot == slot && e.pool[k].sw_player;
+        CHECK(summons == 1 && !bt.n_unported);
+    }
+
     printf("Rules fixes host: %d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
 }
