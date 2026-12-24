@@ -4248,6 +4248,16 @@ void pr_unshift_heal_at(pr_battle *bt, pr_engine *e, int battler, double hp, uns
     pr_unshift_heal_msg(bt, e, battler, hp, flags, m);
 }
 
+/* PokemonHealPhase.getHealAmount for a heal that is not a revival: the player side's Healing Charms (10% a stack), rounded down, no more than the maximum
+ * HP (one less with preventFullHeal). A negative amount (Liquid Ooze) is multiplied and rounded down the same way. */
+double pr_heal_amount(const pr_battle *bt, bool player, double hp, bool prevent_full, double max_hp)
+{
+    const double multiplier = player && bt->healing_charm_stacks ? 1.0 + (1.1 - 1.0) * bt->healing_charm_stacks : 1.0;
+    const double amount = floor(hp * multiplier);
+    const double cap = max_hp - (prevent_full ? 1 : 0);
+    return amount > cap ? cap : amount;
+}
+
 /* start() plays the HEALTH_UP animation (CommonAnimPhase) unless skipAnim or at full HP; either
  * way end() heals, then the phase ends */
 static void pokemon_heal_phase(pr_battle *bt, pr_engine *e, int ph)
@@ -4278,9 +4288,7 @@ static void pokemon_heal_phase(pr_battle *bt, pr_engine *e, int ph)
         } else {
             /* Healing Charm (HealingBoosterModifier) on the phase's side */
             turn_modifiers(bt, h->battler < 2, NULL);
-            amount = floor(h->heal_hp);
-            double cap = max_hp(p) - ((f & PR_HEAL_PREVENT_FULL) ? 1 : 0);
-            if (amount > cap) amount = cap;
+            amount = pr_heal_amount(bt, h->battler < 2, h->heal_hp, (f & PR_HEAL_PREVENT_FULL) != 0, max_hp(p));
         }
         if (amount < 0) {
             damage_and_update(bt, e, p, -amount, HIT_RESULT_INDIRECT, false, NULL, false);

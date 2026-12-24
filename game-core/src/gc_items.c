@@ -343,6 +343,7 @@ void gc_items_to_battle(gc_run *run)
 {
     pr_battle *bt = &run->bt;
     bt->n_mods[0] = bt->n_mods[1] = 0;
+    bt->healing_charm_stacks = 0;
     bt->form_item_dex_known = run->sys != NULL;
     bt->form_item_dex_mask = 0;
     if (run->sys) for (int i = 0; i < PR_ITEM_FORM_CAUGHT_COUNT; i++) {
@@ -355,6 +356,7 @@ void gc_items_to_battle(gc_run *run)
         ||run->n_party<0||run->n_party>6||run->n_enemy<0||run->n_enemy>6){
         pr_note_unported(bt,PR_FEAT_ENGINE_LIMIT);return;
     }
+    bt->healing_charm_stacks = (uint8_t)gc_item_stack(run, "HEALING_CHARM");
     const bool golden = golden_bridge(run);
     for (int side=0;side<2;side++) {
         const gc_item *items=side?run->enemy_items:run->items;
