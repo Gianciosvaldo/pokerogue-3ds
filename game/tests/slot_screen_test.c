@@ -374,6 +374,15 @@ int main(void) {
     CHECK(b && b->y == 8 + 47 && b->x > 2 + 8, "\"(backup)\" is on the money's line, after it");
   }
   make_info();
+  /* six level 100s 26 px apart: "Lv100" is wider than that, so only the number is drawn; below 100 it keeps "Lv" */
+  info[0].n_party = 2;
+  info[0].party[0].level = 99;
+  info[0].party[1].level = 100;
+  info[3].n_party = 0;
+  open_list(SLOTS_LOAD, true, 0);
+  draw_bottom();
+  CHECK(find("Lv99") && find("100") && !find("Lv100"), "level labels: \"Lv99\" and a bare \"100\"");
+  make_info();
   /* ---- touch: a tap on another slot moves the cursor there, a second tap on it is A; the gaps and the margins take nothing */
   open_list(SLOTS_LOAD, true, 1);
   CHECK(g_screen->touch != NULL, "the list takes taps");
