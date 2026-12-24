@@ -5,7 +5,7 @@
 # (the same comparator as tools/gymdiff.sh). Upstream rolls a grunt's gender and double variant with Math.random: the producer hands it known rolls and the
 # comparator pins the same ones in the run.
 # DIFF_SINGLE_GEN=1 makes two cases in three Challenge Mode with a Single Generation value, DIFF_RANDOMIZER=1 gives the Challenge ones the Moveset Randomizer too, DIFF_RULES=1 Inverse Battle, Flip Stat and Passives,
-# DIFF_MODE=gym compares the gym leaders and the Elite Four / Champion instead.
+# DIFF_MODE=gym compares the gym leaders and the Elite Four / Champion instead, DIFF_MODE=daily the random trainers of a Daily Run at its trainer floors.
 # usage: tools/evildiff.sh <upstream checkout> [N=3000] [seed=777]   (DIFF_WAVES=5,35,62,64,66,112,114,115,164,165 by default)
 set -eu
 UP=${1:?pinned upstream dir}; N=${2:-3000}; SEED=${3:-777}
