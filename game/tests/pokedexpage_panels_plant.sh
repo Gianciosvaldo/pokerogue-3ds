@@ -30,11 +30,11 @@ plant abilities-of-form-zero    '/^int pdp_abilities/,/^}/s/form_at(s->species, 
 plant abilities-of-the-unseen   's/if (!seen(s) || !f) return -1;/if (!f) return -1;/'
 plant species-starter-data      '/^int pdp_abilities/,/^}/s/s->sys->starters\[s->starter_id\]/s->sys->starters[s->species]/'
 plant second-ability-repeated   's/if (f->ability2 \&\& f->ability2 != f->ability1)/if (f->ability2)/'
-plant second-ability-lit-wrong  's/st->ability_attr \& 2}/st->ability_attr \& 1}/'
+plant second-ability-lit-wrong  's/st->ability_attr \& 2\([,}]\)/st->ability_attr \& 1\1/'
 plant hidden-repeated           's/if (f->ability_hidden \&\& f->ability_hidden != f->ability1) {/if (f->ability_hidden) {/'
-plant hidden-lit-wrong          's/st->ability_attr \& 4}/st->ability_attr \& 2}/'
-plant hidden-header-missing     's/out\[n++\] = (pdp_entry){PDE_HIDDEN_HEADER, 0, true};/;/'
-plant passive-always-lit        's/st->passive_attr > 0}/true}/'
+plant hidden-lit-wrong          's/st->ability_attr \& 4\([,}]\)/st->ability_attr \& 2\1/'
+plant hidden-header-missing     's/out\[n++\] = (pdp_entry){PDE_HIDDEN_HEADER, [^}]*};/;/'
+plant passive-always-lit        's/st->passive_attr > 0\([,}]\)/true\1/'
 plant passive-missing           's/if (f->passive) {/if (0) {/'
 plant natures-without-catch     's/if (!caught_of(s, s->starter)) return -1;/;/'
 plant natures-of-the-species    's/s->sys->dex\[page_starter(s)\].nature_attr/s->sys->dex[s->species].nature_attr/'
@@ -47,6 +47,6 @@ plant list-shows-fewer          's/#define PDP_VISIBLE 8/#define PDP_VISIBLE 7/;
 plant list-down-no-wrap         's/else l->cursor = l->scroll = 0;/else (void)0;/'
 plant list-up-wraps-to-top      's/else l->cursor = l->rows - 1, l->scroll = l->n - l->rows;/else l->cursor = l->scroll = 0;/'
 plant list-up-scrolls-late      's/else if (l->scroll > 0) l->scroll--;/else if (l->scroll > 1) l->scroll--;/'
-plant list-stops-on-headers     's/e\[i\].kind == PDE_HIDDEN_HEADER || e\[i\].kind == PDE_PASSIVE_HEADER;/e[i].kind == PDE_CANCEL \&\& false;/'
+plant list-stops-on-headers     's/e\[i\].kind == PDE_HIDDEN_HEADER || e\[i\].kind == PDE_PASSIVE_HEADER/e[i].kind == PDE_HIDDEN_HEADER \&\& e[i].kind == PDE_PASSIVE_HEADER/'
 echo "plants: $total run, $fails not caught"
 [ "$fails" = 0 ]

@@ -424,17 +424,17 @@ int pdp_abilities(const pdp_state* s, pdp_entry out[PDP_ENTRIES]) {
   if (!seen(s) || !f) return -1;
   const gc_starter_entry* st = &s->sys->starters[s->starter_id];
   int n = 0;
-  if (f->ability1) out[n++] = (pdp_entry){PDE_ABILITY, f->ability1, st->ability_attr & 1};
-  if (f->ability2 && f->ability2 != f->ability1) out[n++] = (pdp_entry){PDE_ABILITY, f->ability2, st->ability_attr & 2};
+  if (f->ability1) out[n++] = (pdp_entry){PDE_ABILITY, f->ability1, st->ability_attr & 1, 0, 0};
+  if (f->ability2 && f->ability2 != f->ability1) out[n++] = (pdp_entry){PDE_ABILITY, f->ability2, st->ability_attr & 2, 0, 0};
   if (f->ability_hidden && f->ability_hidden != f->ability1) {
-    out[n++] = (pdp_entry){PDE_HIDDEN_HEADER, 0, true};
-    out[n++] = (pdp_entry){PDE_ABILITY, f->ability_hidden, st->ability_attr & 4};
+    out[n++] = (pdp_entry){PDE_HIDDEN_HEADER, 0, true, 0, 0};
+    out[n++] = (pdp_entry){PDE_ABILITY, f->ability_hidden, st->ability_attr & 4, 0, 0};
   }
   if (f->passive) {
-    out[n++] = (pdp_entry){PDE_PASSIVE_HEADER, 0, true};
-    out[n++] = (pdp_entry){PDE_ABILITY, f->passive, st->passive_attr > 0};
+    out[n++] = (pdp_entry){PDE_PASSIVE_HEADER, 0, true, 0, 0};
+    out[n++] = (pdp_entry){PDE_ABILITY, f->passive, st->passive_attr > 0, 0, 0};
   }
-  out[n++] = (pdp_entry){PDE_CANCEL, 0, true};
+  out[n++] = (pdp_entry){PDE_CANCEL, 0, true, 0, 0};
   return n;
 }
 
@@ -443,9 +443,43 @@ int pdp_natures(const pdp_state* s, pdp_entry out[PDP_ENTRIES]) {
   const uint32_t attr = s->sys->dex[page_starter(s)].nature_attr;
   int n = 0;
   for (int i = 0; i < 25; i++)
-    if (attr & (1u << (i + 1))) out[n++] = (pdp_entry){PDE_NATURE, i, true};
-  out[n++] = (pdp_entry){PDE_CANCEL, 0, true};
+    if (attr & (1u << (i + 1))) out[n++] = (pdp_entry){PDE_NATURE, i, true, 0, 0};
+  out[n++] = (pdp_entry){PDE_CANCEL, 0, true, 0, 0};
   return n;
+}
+
+int pdp_level_moves(const pdp_state* s, pdp_entry out[PDP_ENTRIES]) {
+  static gc_learn_row rows[PDP_ENTRIES - 1];
+  if (!seen(s)) return -1;
+  const int got = gc_dex_level_moves(s->species, s->form_index, rows, PDP_ENTRIES - 1);
+  if (got <= 0) return -1;
+  for (int i = 0; i < got; i++) out[i] = (pdp_entry){PDE_MOVE, rows[i].move, true, rows[i].level, (uint8_t)rows[i].source};
+  out[got] = (pdp_entry){PDE_CANCEL, 0, true, 0, 0};
+  return got + 1;
+}
+
+int pdp_egg_moves(const pdp_state* s, pdp_entry out[PDP_ENTRIES]) {
+  if (!seen(s)) return -1;
+  const gc_starter_egg_moves* e = NULL;
+  for (int i = 0; i < gc_starter_egg_moves_count && !e; i++)
+    if (gc_starter_egg_moves_data[i].species == s->starter_id) e = &gc_starter_egg_moves_data[i];
+  if (!e || !e->egg_moves[0]) return 0; /* upstream's handler throws here (Pikachu's own forms); its "no egg moves" line is what it means to say */
+  const unsigned unlocked = s->sys->starters[s->starter_id].egg_moves;
+  int n = 0;
+  out[n++] = (pdp_entry){PDE_COMMON_HEADER, 0, true, 0, 0};
+  for (int i = 0; i < 4; i++) {
+    if (i == 3) out[n++] = (pdp_entry){PDE_RARE_HEADER, 0, true, 0, 0};
+    out[n++] = (pdp_entry){PDE_MOVE, e->egg_moves[i], (unlocked & (1u << i)) != 0, 0, 0};
+  }
+  out[n++] = (pdp_entry){PDE_CANCEL, 0, true, 0, 0};
+  return n;
+}
+
+pdp_note pdp_move_note(const pdp_entry* e) {
+  if (e->level == 0) return PDP_NOTE_EVOLUTION;
+  if (e->level == -1) return PDP_NOTE_RECALL;
+  if (e->level <= 5) return PDP_NOTE_STARTER;
+  return e->source > 1 ? PDP_NOTE_PREVO : PDP_NOTE_LEVEL_UP;
 }
 
 void pdp_nature_effect(int nature, int* up, int* down) {
@@ -473,7 +507,8 @@ void pdp_list_open(pdp_list* l, const pdp_entry* e, int n) {
   memset(l, 0, sizeof *l);
   l->n = n;
   l->rows = n < PDP_VISIBLE ? n : PDP_VISIBLE;
-  for (int i = 0; i < n; i++) l->header[i] = e[i].kind == PDE_HIDDEN_HEADER || e[i].kind == PDE_PASSIVE_HEADER;
+  for (int i = 0; i < n; i++)
+    l->header[i] = e[i].kind == PDE_HIDDEN_HEADER || e[i].kind == PDE_PASSIVE_HEADER || e[i].kind == PDE_COMMON_HEADER || e[i].kind == PDE_RARE_HEADER;
   while (l->header[l->scroll + l->cursor]) list_step(l, true);
 }
 

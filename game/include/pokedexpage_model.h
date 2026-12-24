@@ -13,6 +13,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "gc/data.h"
 #include "gc/system.h"
 
 #ifdef __cplusplus
@@ -79,14 +80,16 @@ typedef struct {
   pdp_view v;
 } pdp_state;
 
-/* ---- the panels the menu opens (ACTION): base stats, abilities, natures ---- */
-typedef enum { PDE_ABILITY, PDE_HIDDEN_HEADER, PDE_PASSIVE_HEADER, PDE_NATURE, PDE_CANCEL } pdp_entry_kind;
+/* ---- the panels the menu opens (ACTION): base stats, abilities, natures, level moves, egg moves ---- */
+typedef enum { PDE_ABILITY, PDE_HIDDEN_HEADER, PDE_PASSIVE_HEADER, PDE_NATURE, PDE_CANCEL, PDE_MOVE, PDE_COMMON_HEADER, PDE_RARE_HEADER } pdp_entry_kind;
 typedef struct {
   pdp_entry_kind kind; /* the headers cannot be chosen */
-  int id;              /* AbilityId or Nature */
-  bool lit;            /* an ability or passive the starter has unlocked; natures and Cancel are always lit */
+  int id;              /* AbilityId, Nature or MoveId */
+  bool lit;            /* an ability, passive or egg move the starter has unlocked; everything else is always lit */
+  int16_t level;       /* a level move: its level, -1 the move relearner only, 0 on evolving */
+  uint8_t source;      /* a level move: upstream's LearnableMoveSource (2 and up: from before evolving, or not by level) */
 } pdp_entry;
-#define PDP_ENTRIES 27 /* 25 natures and Cancel */
+#define PDP_ENTRIES 64 /* 25 natures and Cancel, or the longest level move list (36) and Cancel, with room */
 
 /* The form's base stats (HP, Atk, Def, SpAtk, SpDef, Spd) and their total; false where upstream refuses (never seen). */
 bool pdp_base_stats(const pdp_state* s, int out[6], int* total);
@@ -94,6 +97,13 @@ bool pdp_base_stats(const pdp_state* s, int out[6], int* total);
 int pdp_abilities(const pdp_state* s, pdp_entry out[PDP_ENTRIES]);
 /* The natures the starter has been caught with, then Cancel. -1: refused (the starter not caught). */
 int pdp_natures(const pdp_state* s, pdp_entry out[PDP_ENTRIES]);
+/* The level moves of the page's species and form, in upstream's order, then Cancel. -1: refused (never seen). */
+int pdp_level_moves(const pdp_state* s, pdp_entry out[PDP_ENTRIES]);
+/* "Common", three egg moves, "Rare", the fourth, Cancel. -1: refused (never seen); 0: the starter has no egg moves. */
+int pdp_egg_moves(const pdp_state* s, pdp_entry out[PDP_ENTRIES]);
+/* The line under a level move: */
+typedef enum { PDP_NOTE_EVOLUTION, PDP_NOTE_RECALL, PDP_NOTE_STARTER, PDP_NOTE_PREVO, PDP_NOTE_LEVEL_UP } pdp_note;
+pdp_note pdp_move_note(const pdp_entry* e);
 /* The stat a nature raises and lowers: 0 Atk, 1 Def, 2 SpAtk, 3 SpDef, 4 Spd; both -1 for a neutral one. */
 void pdp_nature_effect(int nature, int* up, int* down);
 

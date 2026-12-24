@@ -1211,3 +1211,12 @@ $(PPP_EXE): pokedexpage_panels_test.c $(PPP_MODEL) ../include/pokedexpage_model.
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined pokedexpage_panels_test.c $(PPP_MODEL) ../gen/gm_enum_names.c build/ptx_core.a -lm -o $@
 pokedexpage_panels_test: build/pokedexpage_panels_test
 .PHONY: pokedexpage_panels_test
+
+# its level moves and egg moves (pokedex-moves.producer.test.ts); make pokedexpage_moves_test && build/pokedexpage_moves_test [fixture]
+PPV_MODEL ?= ../source/pokedexpage_model.c
+PPV_EXE ?= build/pokedexpage_moves_test
+$(PPV_EXE): pokedexpage_moves_test.c $(PPV_MODEL) ../include/pokedexpage_model.h build/ptx_core.a
+	@mkdir -p $(dir $@)
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined pokedexpage_moves_test.c $(PPV_MODEL) build/ptx_core.a -lm -o $@
+pokedexpage_moves_test: build/pokedexpage_moves_test
+.PHONY: pokedexpage_moves_test

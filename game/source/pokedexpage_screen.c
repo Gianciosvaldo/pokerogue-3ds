@@ -10,6 +10,7 @@
 #include "pokedex_assets.h"
 #include "pokedexpage_assets.h"
 #include "pokedexpage_model.h"
+#include "pr_data.h"
 #include "starter_colors.h"
 #include "ui.h"
 #include "ui_text.h"
@@ -32,6 +33,8 @@
 #define LIST_Y 4
 #define LIST_ROW_Y(i) (LIST_Y + 5 + (i) * ROW_H)
 #define DESC_Y 178
+#define LEVEL_X (MENU_X + 46) /* the level's right edge in the level move list */
+#define BOX_X 200            /* the move's box: the top screen's right window */
 #define BAR_X 150
 #define BAR_PX 0.6f /* a bar's width per point of a base stat (255 is the most) */
 #define HINT_X 10
@@ -49,9 +52,12 @@ static const char* const STAT_KEYS[6] = {"pokemonInfo:stat.hpShortened",    "pok
 /* the menu entries that open something in this version (upstream MenuOptions) */
 #define OPT_BASE_STATS 0
 #define OPT_ABILITIES 1
+#define OPT_LEVEL_MOVES 2
+#define OPT_EGG_MOVES 3
 #define OPT_NATURES 6
 
 typedef enum { PANEL_NONE, PANEL_STATS, PANEL_LIST } panel_kind;
+enum { NOTE_NONE, NOTE_NOT_YET, NOTE_NO_EGG_MOVES };
 
 typedef enum { H_BACK, H_SHINY, H_FORM, H_GENDER, H_COUNT } hint_id;
 static const char* const HINT_TEXT[H_COUNT] = {"B: back", "R: shiny", "L: form", "ZL: gender"};
@@ -60,7 +66,8 @@ static struct {
   pokedexpage_args args;
   pdp_state P;
   bool left;
-  bool note; /* A on a lit entry: the line that says it is not in this version */
+  int note;      /* A on the menu: the line under it (NOTE_*) */
+  int list_from; /* the menu entry the list came from */
   panel_kind panel;
   int stats[6], total;
   pdp_entry entries[PDP_ENTRIES];
@@ -114,14 +121,22 @@ static void open_entry(void) {
   const int at = S.P.v.menu_cursor;
   if (at == OPT_BASE_STATS) {
     if (pdp_base_stats(&S.P, S.stats, &S.total)) S.panel = PANEL_STATS;
-  } else if (at == OPT_ABILITIES || at == OPT_NATURES) {
-    const int n = at == OPT_ABILITIES ? pdp_abilities(&S.P, S.entries) : pdp_natures(&S.P, S.entries);
+  } else if (at == OPT_ABILITIES || at == OPT_NATURES || at == OPT_LEVEL_MOVES || at == OPT_EGG_MOVES) {
+    const int n = at == OPT_ABILITIES     ? pdp_abilities(&S.P, S.entries)
+                  : at == OPT_NATURES     ? pdp_natures(&S.P, S.entries)
+                  : at == OPT_LEVEL_MOVES ? pdp_level_moves(&S.P, S.entries)
+                                          : pdp_egg_moves(&S.P, S.entries);
     if (n > 0) {
       pdp_list_open(&S.list, S.entries, n);
+      S.list_from = at;
       S.panel = PANEL_LIST;
+    } else if (at == OPT_EGG_MOVES && n == 0) {
+      S.note = NOTE_NO_EGG_MOVES;
+      ui_play_select(); /* upstream means to answer with its line */
+      return;
     }
-  } else {
-    S.note = !S.P.v.menu_dark[at];
+  } else if (!S.P.v.menu_dark[at]) {
+    S.note = NOTE_NOT_YET;
   }
   if (S.panel == PANEL_NONE) ui_play_error();
   else ui_play_select();
@@ -166,7 +181,7 @@ static bool pp_input(ui_screen* s, ui_button b) {
   switch (b) {
     case BTN_UP:
     case BTN_DOWN:
-      S.note = false;
+      S.note = NOTE_NONE;
       press(b == BTN_UP ? PDP_UP : PDP_DOWN);
       return true;
     case BTN_CYCLE_SHINY: press(PDP_CYCLE_SHINY); return true;
@@ -222,7 +237,7 @@ static bool pp_touch(ui_screen* s, float x, float y) {
   const int row = (int)((y - (float)ROW_Y(0)) / ROW_H);
   if (row == S.P.v.menu_cursor) return false;
   /* the model moves a step at a time, as the D-pad does */
-  S.note = false;
+  S.note = NOTE_NONE;
   for (int i = 0; i < PDP_MENU && S.P.v.menu_cursor != row; i++) pdp_input(&S.P, row > S.P.v.menu_cursor ? PDP_DOWN : PDP_UP);
   ui_play_select();
   return true;
@@ -373,6 +388,51 @@ static void draw_right(void) {
   }
 }
 
+/* the move under a move list's cursor, or NULL (Cancel, a header, another list) */
+static const pr_move* cursor_move(void) {
+  if (S.panel != PANEL_LIST) return NULL;
+  const pdp_entry* e = &S.entries[S.list.scroll + S.list.cursor];
+  if (e->kind != PDE_MOVE || e->id <= 0 || e->id >= PR_MOVE_COUNT) return NULL;
+  return &pr_moves[e->id];
+}
+
+/* upstream's MoveInfoOverlay: type and category, PP, power, accuracy and the effect */
+static void draw_move_box(const pr_move* m) {
+  ui_window(BOX_X, 8, 192, 224, WIN_NORMAL);
+  char key[96], name[64], t[400];
+  img_draw("images/types", gm_enum_lower(GM_E_POKEMON_TYPE, m->type, name, sizeof name), BOX_X + 36, 28, 0.5f, 0.5f);
+  img_draw("images/categories", gm_enum_lower(GM_E_MOVE_CATEGORY, m->category, name, sizeof name), BOX_X + 80, 28, 0.5f, 0.5f);
+  const int value[3] = {m->pp, m->power, m->accuracy};
+  static const char* const LABEL[3] = {"fightUiHandler:pp", "fightUiHandler:power", "fightUiHandler:accuracy"};
+  text_opts r = text_defaults();
+  r.origin_x = 1.0f;
+  for (int i = 0; i < 3; i++) {
+    const float y = 44.0f + 16.0f * (float)i;
+    text_draw(TS_WINDOW, BOX_X + 14, y, raw_or(LABEL[i], ""), NULL);
+    if (value[i] >= 0) snprintf(t, sizeof t, "%d", value[i]);
+    else snprintf(t, sizeof t, "---");
+    text_draw(TS_WINDOW, BOX_X + 178, y, t, &r);
+  }
+  snprintf(key, sizeof key, "move:%s.effect", gm_enum_camel(GM_E_MOVE_ID, m->id, name, sizeof name));
+  text_opts o = text_defaults();
+  o.wrap_w = 168;
+  o.max_lines = 9;
+  text_draw(TS_WINDOW, BOX_X + 12, 100, i18n_t(t, sizeof t, key, NULL), &o);
+}
+
+/* the line under a move list */
+static void level_note(const pdp_entry* e, char* out, size_t n) {
+  if (e->kind == PDE_CANCEL) {
+    snprintf(out, n, "%s", raw_or("pokedexUiHandler:showLevelMoves", ""));
+    return;
+  }
+  static const char* const KEY[5] = {"pokedexUiHandler:onlyEvolutionMove", "pokedexUiHandler:onlyRecallMove", "pokedexUiHandler:onStarterSelectMove",
+                                     "pokedexUiHandler:prevoRelearnMove", "pokedexUiHandler:byLevelUpMove"};
+  char level[12];
+  snprintf(level, sizeof level, "%d", e->level);
+  i18n_t(out, n, KEY[pdp_move_note(e)], "level", level, NULL);
+}
+
 /* "Adamant (+Atk/-SpAtk)", "Hardy (-)": getNatureName with its effects */
 static void nature_line(int nature, char* out, size_t n) {
   char name[64], key[96];
@@ -425,9 +485,34 @@ static void draw_list(void) {
         st = TS_MONEY_WINDOW;
         break;
       case PDE_NATURE: nature_line(e->id, t, sizeof t); break;
+      case PDE_COMMON_HEADER:
+      case PDE_RARE_HEADER:
+        snprintf(t, sizeof t, "%s", raw_or(e->kind == PDE_COMMON_HEADER ? "pokedexUiHandler:common" : "pokedexUiHandler:rare", ""));
+        st = TS_MONEY_WINDOW;
+        break;
+      case PDE_MOVE:
+        snprintf(t, sizeof t, "%s", i18n_move_name(e->id));
+        if (S.list_from == OPT_EGG_MOVES) st = e->lit ? TS_SETTINGS_VALUE : TS_SHADOW_TEXT;
+        break;
       default: snprintf(t, sizeof t, "%s", raw_or("menu:cancel", "Cancel")); break;
     }
-    text_draw(st, MENU_X + 24, (float)LIST_ROW_Y(row) + 2, t, NULL);
+    float x = MENU_X + 24;
+    if (e->kind == PDE_MOVE && S.list_from == OPT_LEVEL_MOVES) {
+      if (e->level > 0) {
+        char level[12];
+        snprintf(level, sizeof level, "%d", e->level);
+        text_opts r = text_defaults();
+        r.origin_x = 1.0f;
+        text_draw(st, LEVEL_X, (float)LIST_ROW_Y(row) + 2, level, &r);
+      }
+      x = LEVEL_X + 8;
+      if (e->source > 1) { /* from before evolving, or not by level */
+        rr_draw_opts o = RR_DEFAULT_OPTS;
+        o.scale_x = o.scale_y = 0.5f;
+        img_draw_opts("images/items", "big_mushroom", MENU_X + MENU_W - 24, (float)LIST_ROW_Y(row) + 2, &o);
+      }
+    }
+    text_draw(st, x, (float)LIST_ROW_Y(row) + 2, t, NULL);
     /* the description of the ability under the cursor, under the list */
     if (row == S.list.cursor && e->kind == PDE_ABILITY) {
       snprintf(key, sizeof key, "ability:%s.description", gm_enum_camel(GM_E_ABILITY_ID, e->id, name, sizeof name));
@@ -435,6 +520,14 @@ static void draw_list(void) {
       o.wrap_w = 304;
       o.max_lines = 3;
       text_draw(TS_TOOLTIP_CONTENT, 8, DESC_Y, raw_or(key, ""), &o);
+    }
+    if (row == S.list.cursor && S.list_from == OPT_LEVEL_MOVES) {
+      char line[200];
+      level_note(e, line, sizeof line);
+      text_opts o = text_defaults();
+      o.wrap_w = 304;
+      o.max_lines = 3;
+      text_draw(TS_TOOLTIP_CONTENT, 8, DESC_Y, line, &o);
     }
   }
   ui_cursor(MENU_X + 14, (float)LIST_ROW_Y(S.list.cursor) + ROW_H / 2);
@@ -448,7 +541,8 @@ static void draw_menu(void) {
   if (S.note) {
     text_opts o = text_defaults();
     o.origin_x = 0.5f;
-    text_draw(TS_INSTRUCTIONS_TEXT, 160, NOTE_Y, "This page is not in this version yet.", &o);
+    text_draw(TS_INSTRUCTIONS_TEXT, 160, NOTE_Y,
+              S.note == NOTE_NOT_YET ? "This page is not in this version yet." : raw_or("pokedexUiHandler:noEggMoves", "This Pokemon has no egg moves."), &o);
   }
 }
 
@@ -469,7 +563,9 @@ static void pp_draw(ui_screen* s, rr_screen which) {
     if (!ui_space(UI_PHYS_TOP)) return;
     rr_rect(0, 0, TOP_W, TOP_H, BG_COLOR);
     draw_left();
-    draw_right();
+    const pr_move* move = cursor_move();
+    if (move) draw_move_box(move);
+    else draw_right();
     return;
   }
   if (!ui_space(UI_PHYS_BOTTOM)) return;
