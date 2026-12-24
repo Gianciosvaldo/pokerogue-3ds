@@ -48,9 +48,11 @@ static gc_item item(char c,const double mons[6][FIELDS],int count) {
     double v[5];char *e;for(int j=0;j<5;j++){v[j]=strtod(s,&e);if(e==s||!isfinite(v[j]))bad("item number");s=e;}
     while(isspace((unsigned char)*s))s++;
     if(*s)bad("item fields");
-    const char *stable=!strcmp(key,"LEFTOVERS")?"LEFTOVERS":!strcmp(key,"HEALING_CHARM")?"HEALING_CHARM":!strcmp(key,"BASE_STAT_BOOSTER")?"BASE_STAT_BOOSTER":NULL;
+    static const char *const keys[]={"LEFTOVERS","HEALING_CHARM","BASE_STAT_BOOSTER","SOUL_DEW","MYSTERY_ENCOUNTER_SHUCKLE_JUICE",
+        "MYSTERY_ENCOUNTER_OLD_GATEAU","MYSTERY_ENCOUNTER_MACHO_BRACE","EVOLUTION_TRACKER_GIMMIGHOUL"};
+    const char *stable=NULL;for(unsigned j=0;j<sizeof keys/sizeof *keys;j++)if(!strcmp(key,keys[j]))stable=keys[j];
     if(!stable)bad("fixture item class");
-    int owner=integer(v[1],-1,count-1),stack=integer(v[0],1,31),arg=integer(v[2],0,5);
+    int owner=integer(v[1],-1,count-1),stack=integer(v[0],1,50),arg=integer(v[2],-15,10);
     if(v[3]!=0||v[4]!=1||(!strcmp(key,"BASE_STAT_BOOSTER")&&owner<0))bad("fixture inventory shape");
     return(gc_item){stable,(int16_t)arg,stack,owner<0?0:(uint32_t)mons[owner][0]};
 }
@@ -62,11 +64,11 @@ static void reward_screen(gc_offer offer) {
 }
 int main(int argc,char **argv) {
     if(argc!=2){fprintf(stderr,"usage: vitamin_diff_test trace\n");return 2;}
-    fp=fopen(argv[1],"r");if(!fp){perror(argv[1]);return 2;}double h[2];vec('V',h,2);if(h[0]!=2)bad("version");int n=integer(h[1],100,1000000);
-    int applied[6]={0},inoperable[6]={0},full[6]={0},bought[6]={0},free_pick[6]={0},zero_price=0,high=0;
+    fp=fopen(argv[1],"r");if(!fp){perror(argv[1]);return 2;}double h[2];vec('V',h,2);if(h[0]!=3)bad("version");int n=integer(h[1],100,1000000);
+    int applied[6]={0},inoperable[6]={0},full[6]={0},bought[6]={0},free_pick[6]={0},zero_price=0,high=0,wide=0,halved=0,held[5]={0};
     for(int ci=0;ci<n;ci++) {
-        double c[6],rng[4],mons[6][FIELDS],out[6][FIELDS],nr;vec('C',c,6);if(c[0]!=ci)bad("case order");
-        int count=integer(c[1],1,6),target=integer(c[2],0,count-1),stat=integer(c[3],0,5);double cost=c[4],money=c[5];
+        double c[7],rng[4],mons[6][FIELDS],out[6][FIELDS],nr;vec('C',c,7);if(c[0]!=ci)bad("case order");
+        int count=integer(c[1],1,6),target=integer(c[2],0,count-1),stat=integer(c[3],0,5);double cost=c[4],money=c[5];const int spliced=integer(c[6],0,1);
         if(cost < -1 || money<0)bad("cost/money");
         vec('R',rng,4);for(int j=0;j<count;j++)vec('P',mons[j],FIELDS);
         vec('I',&nr,1);int ni=integer(nr,0,GC_MAX_ITEMS);gc_item input[GC_MAX_ITEMS],output[GC_MAX_ITEMS];
@@ -77,9 +79,11 @@ int main(int argc,char **argv) {
         vec('J',&nr,1);int no=integer(nr,0,GC_MAX_ITEMS);for(int j=0;j<no;j++)output[j]=item('K',mons,count);
         double after_rng[4];vec('S',after_rng,4);char *empty=record('E');while(isspace((unsigned char)*empty))empty++;if(*empty)bad("end fields");
         (status==3?applied:status==1?inoperable:full)[stat]++;if(added)(cost>=0?bought:free_pick)[stat]++;
-        zero_price+=cost==0;high+=mons[target][5]==255;
+        zero_price+=cost==0;high+=mons[target][5]==255;wide+=mons[target][5]>255;halved+=spliced&&mons[target][3]<0;
+        for(int j=0;j<ni;j++)if(input[j].pokemon_id==(uint32_t)mons[target][0])for(int k=0;k<5;k++)
+            held[k]+=!strcmp(input[j].key,(const char*[]){"SOUL_DEW","MYSTERY_ENCOUNTER_SHUCKLE_JUICE","MYSTERY_ENCOUNTER_OLD_GATEAU","MYSTERY_ENCOUNTER_MACHO_BRACE","EVOLUTION_TRACKER_GIMMIGHOUL"}[k]);
         for(int path=0;path<2;path++) {
-            gc_run_new(&run,GAME_MODES_CLASSIC,"vitamin-diff",777);gc_system_init_defaults(&sys);before_sys=sys;run.sys=&sys;run.n_party=count;run.n_items=ni;
+            gc_run_new(&run,spliced?GAME_MODES_SPLICED_ENDLESS:GAME_MODES_CLASSIC,"vitamin-diff",777);gc_system_init_defaults(&sys);before_sys=sys;run.sys=&sys;run.n_party=count;run.n_items=ni;run.bt.game_mode=(int8_t)run.run.mode;   /* the wave's battle sets this before any reward screen */
             run.run.rng=(pr_rng){.c=rng[0],.s0=rng[1],.s1=rng[2],.s2=rng[3]};int rotation=ci%count;
             for(int j=0;j<count;j++) {
                 int storage=(j+rotation)%count;run.party_order[j]=storage;
@@ -95,7 +99,9 @@ int main(int argc,char **argv) {
             bool same=got==(bool)ended&&run.n_items==no&&run.stubs[GC_STUB_REWARD_APPLY]==0&&run.money==a[5];
             const char *reason=status==1?"modifierType:ModifierType.PokemonHeldItemModifierType.extra.inoperable":status==2?"modifierType:ModifierType.PokemonHeldItemModifierType.extra.tooMany":"";
             if(!got&&(!why||strcmp(why,reason)))same=false;
-            if(path==1&&run.screen.kind!=(ended?GC_SCREEN_COMMAND:GC_SCREEN_REWARD))same=false;
+            /* The stub queue holds only the next command, so a fainted lead empties it (game over) here; a real next wave sends out another. */
+            const int after=!ended?GC_SCREEN_REWARD:run.bt.field[0]->hp?GC_SCREEN_COMMAND:GC_SCREEN_GAME_OVER;
+            if(path==1&&run.screen.kind!=after)same=false;
             for(int j=0;j<count;j++){double v[FIELDS];mon_vec(&run.party[run.party_order[j]],v);for(int k=0;k<FIELDS;k++)if(v[k]!=out[j][k]){if(failures<4)fprintf(stderr,"vitamin field case%d mon%d field%d got%.17g wanted%.17g\n",ci,j,k,v[k],out[j][k]);same=false;}}
             for(int j=0;j<no&&j<run.n_items;j++)if(strcmp(run.items[j].key,output[j].key)||run.items[j].arg!=output[j].arg||run.items[j].stack!=output[j].stack||run.items[j].pokemon_id!=output[j].pokemon_id)same=false;
             if(memcmp(&sys,&before_sys,sizeof sys)||run.run.rng.c!=after_rng[0]||run.run.rng.s0!=after_rng[1]||run.run.rng.s1!=after_rng[2]||run.run.rng.s2!=after_rng[3])same=false;
@@ -103,9 +109,10 @@ int main(int argc,char **argv) {
         }
     }
     double z;vec('Z',&z,1);if(z!=n||fgetc(fp)!=EOF)bad("completion");fclose(fp);
-    printf("game vitamin: %d cases, %d direct/public comparisons, %d mismatches, zero-price=%d level255=%d\n",n,2*n,failures,zero_price,high);
+    printf("game vitamin: %d cases, %d direct/public comparisons, %d mismatches, zero-price=%d level255=%d past255=%d spliced-unfused=%d target-held=%d/%d/%d/%d/%d\n",n,2*n,failures,zero_price,high,wide,halved,held[0],held[1],held[2],held[3],held[4]);
     if(failures)return 1;
     for(int j=0;j<6;j++)if(!applied[j]||!inoperable[j]||!full[j]||!bought[j]||!free_pick[j])bad("stat/phase coverage");
-    if(!zero_price||!high)bad("boundary coverage");
+    if(!zero_price||!high||!wide||!halved)bad("boundary coverage");
+    for(int k=0;k<5;k++)if(!held[k])bad("held stat item coverage");
     return 0;
 }

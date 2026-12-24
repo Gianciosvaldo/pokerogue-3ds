@@ -45,14 +45,20 @@ comparisons can run on: apply both rejected Training Session hunks by hand, then
 | 2 | **Fixed 2026-12-24:** with the Ability Randomizer on, every battle was a lone wild Rattata with stand-in moves (first reported here as stand-in moves only) | `run-core/include/pr/run.h` (the challenge was not in the list run-core accepts), `game-core/src/gc_movegen.c` | waves 1 and 8 on six seeds before; `wildenemytest` 20,000 cases, `evildiff.sh` 6,000 and `movegendiff.sh` with the challenge on, 0 mismatches |
 | 3 | **Fixed 2026-12-24:** critical captures happen outside Daily Run and the Catching Charm works (both did nothing) | `battle-core/src/phases.c` `pr_critical_capture_chance`, `game-core/src/gc_battle.c` | `critcapturediff.sh`, 20,000 cases, 0 mismatches |
 | 4 | **Fixed 2026-12-24:** the Healing Charm raises healing in battle (it only raised shop healing) | `battle-core/src/phases.c` `pr_heal_amount`, `game-core/src/gc_items.c` | `healdiff.sh`, 20,000 cases, 0 mismatches |
-| 5 | **Fixed 2026-12-24:** a Mint works on a Pokemon with a vitamin, Soul Dew, Shuckle Juice, Old Gateau or Macho Brace (it was taken and did nothing). Still refused, read in code and not seen in the soak: a transient virtual stack in the inventory, a level over 255 (Endless) and an unfused Pokemon in Spliced Endless | `game-core/src/gc_reward.c` `apply_mint`, `reward-core/src/mint.c` | `mintdiff.sh` with stat items, 8,000 cases, 0 mismatches; `gcplay --auto 300 --deep`: 23 Mint stand-ins before, 0 after |
+| 5 | **Fixed 2026-12-24:** a Mint works on a Pokemon with a vitamin, Soul Dew, Shuckle Juice, Old Gateau or Macho Brace (it was taken and did nothing), past level 255 and in Spliced Endless. Still refused, read in code: a transient virtual stack in the inventory, which a wave's end clears | `game-core/src/gc_reward.c` `apply_mint`, `reward-core/src/mint.c` | `mintdiff.sh` with stat items, 8,000 cases, 0 mismatches; `gcplay --auto 300 --deep`: 23 Mint stand-ins before, 0 after |
 | 6 | A Pokemon bought from the Salesman has a stand-in moveset (being fixed in another thread) | `gc_moveset.c` | 179 uses in 500 deep Classic runs, all from this encounter |
 | 7 | No seeded complete-run comparison with upstream exists | `game-core/tools/` | none of the `*diff.sh` scripts plays a whole run |
 | 8 | A trainer's name goes without its title in messages | `gc_run.c` | counted in nearly every soak run |
 
-Smaller and not ranked: the "reward taken without its own effect" counter also counts Wide Lens, Multi Lens and
-vitamins (the item is added as held; whether the immediate stat update differs was not checked). The language and
-text-speed settings and the tutorials are absent.
+Smaller, **fixed 2026-12-24:** vitamins, Wide Lens and Multi Lens take their own effect beside stat items, fused
+Pokemon, levels past 255 and Spliced Endless (before, the item was only added as held and the stats were not
+recalculated). `vitamindiff.sh`, `multiacquirediff.sh` and `wideacquirediff.sh` with those cases, 8,000 cases each,
+0 mismatches. In `gcplay --auto 300 --deep` the "reward taken without its own effect" counter went from 939 to 800.
+
+Still open: the 800 are the Soothe Bell's friendship gain, which gives up (a holder then gains without the Bell) while
+a caught foe's item is still listed. The Soothe Bell and Toxic/Flame Orb rewards keep the same over-careful
+check for stat items and fusions, read in code and not counted by the soak. The language and text-speed settings and
+the tutorials are absent.
 
 ## Checks that do not run cleanly
 
@@ -93,7 +99,7 @@ Neither is run by CI. Both were reported on 23 December; the second was confirme
 | Enemy held items | Implemented | Differentially verified (record) | unknown | unknown | |
 | Biomes and the biome map | Implemented | Differentially verified (record) | Integration verified | unknown | `biome_test` |
 | Reward pools and shop | Implemented | Differentially verified (record) | Integration verified | unknown | `rewarddiff.sh`, `reward_test` |
-| Reward application | Implemented; vitamins and two lenses keep a counted fallback | Differentially verified (record), per family | Integration verified | unknown | `reward_apply_test`, `vitamin-host-test`, `mint-host-test` |
+| Reward application | Implemented; Soothe Bell and orbs keep a fallback in some parties | Differentially verified (record), per family | Integration verified | unknown | `reward_apply_test`, `vitamin-host-test`, `mint-host-test`, `multi-acquire-host`, `wide-acquire-host` |
 | Evolution | Implemented | Differentially verified (CI) | Integration verified | unknown | `level_evo_test`, `shedinja-host-test` |
 | Save and resume equivalence | Implemented | n/a (the port's own format) | Integration verified | unknown | `gcplay --save-test`, `resume_test`. One known difference, below |
 | Classic mode | Implemented | unknown for a whole run | Integration verified (to wave 200 by soak) | unknown | Gap 7 |
