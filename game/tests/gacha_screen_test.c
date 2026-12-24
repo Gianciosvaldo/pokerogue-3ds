@@ -471,6 +471,23 @@ static void test_species_rows(void) {
   close_capsule();
 }
 
+/* after a pull the menu is at the machine it was made from, not back at the first; opening it anew starts at the first */
+static void test_machine_stays(void) {
+  for (int m = 0; m < GH_MACHINES; m++) {
+    fresh_all(30, 3);
+    open_machine();
+    buy_by_buttons(m, 0);
+    settle_capsule();
+    close_capsule();
+    CHECK(on_screen("capsule-machine"), "back at the menu");
+    draw_both();
+    CHECK(g_v_machine == m, "still at machine %d: %d", m, g_v_machine);
+    open_machine();
+    draw_both();
+    CHECK(g_v_machine == 0, "opened anew it is at the first: %d", g_v_machine);
+  }
+}
+
 /* ------------------------------------------------------------------ held buttons, repeats, stale input */
 
 static void test_no_second_purchase(void) {
@@ -1141,6 +1158,7 @@ int main(int argc, char** argv) {
   test_menu_texts();
   test_buy_through_screen();
   test_species_rows();
+  test_machine_stays();
   test_no_second_purchase();
   test_refusal_rows();
   test_interrupted_purchase();

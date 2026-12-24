@@ -30,6 +30,8 @@ CS = "source/capsule_screen.c"
 
 # (list of (file under game/, old text, new text), what the mutation is)
 M = [
+    ([(GS, "  G.machine = machine;\n  G.slide = (float)machine;\n", "")],
+     "the menu is back at the first machine after a pull"),
     # ---- the table and the refusal order
     ([(GH, "  if (s->n_eggs < 0 || s->n_eggs + (int)r->pulls > H.capacity) return \"egg:tooManyEggs\";\n", "")],
      "the capacity refusal is dropped from the table"),

@@ -23,6 +23,7 @@ typedef enum {
 static struct {
   gachas_args a;           /* kept across the capsule screen: closing it comes back here */
   uint32_t reveal_txn;     /* the pull the capsule screen is showing */
+  int machine;             /* and the machine it came from */
 } K;
 
 static struct {
@@ -52,7 +53,12 @@ static void on_cap_settled(void* arg) {
 static void on_cap_exit(caps_exit how, void* arg) {
   (void)how;
   (void)arg;
+  const int machine = K.machine;
   gacha_screen_open(&K.a); /* which first gives a half-applied purchase another chance to reach the card */
+  /* stay at the machine that was used, as upstream's screen does: a second pull from it needs no walk back */
+  G.machine = machine;
+  G.slide = (float)machine;
+  refresh();
 }
 
 /* Shows a committed pull. False when the screen could not (the result is not a pull that can be drawn). */
@@ -67,6 +73,7 @@ static bool reveal(const ptx_result* r) {
   c.live = true;
   c.autoplay = true;
   c.machine = r->n && r->eggs[0].source_type < GH_MACHINES ? r->eggs[0].source_type : 0; /* the pull's own machine (EggSourceType) */
+  K.machine = c.machine;
   return capsule_screen_open(&c);
 }
 
