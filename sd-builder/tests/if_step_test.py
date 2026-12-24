@@ -90,6 +90,25 @@ def main():
         open(os.path.join(d, "Data", "Scripts", "S", "SHINY_COLOR_OFFSETS.rb"), "w").write('X = {\n  1 => { c1: "#FFFFFF.#000000" },\n}\n')
         b.infinite_fusion_items()
         assert os.stat(pak).st_mtime_ns != m1 and os.stat(ui).st_mtime_ns == u1, "not made again after the shiny colours changed"
+        # a drawing of the user's own: made again, what is wrong with one is said; taken away: made again
+        said = []
+        b.say = lambda *a, **k: said.append(" ".join(a))
+        own = os.path.join(d, if_pack.TO_IMPORT)
+        T.picture(os.path.join(own, "2.2.png"), 96, 96, (3, 3, 9, 9))
+        T.picture(os.path.join(own, "2.sprigatito.png"), 96, 96, (3, 3, 9, 9))
+        T.picture(os.path.join(own, "2.1.png"), 90, 96, (3, 3, 9, 9))
+        m1 = os.stat(pak).st_mtime_ns
+        b.infinite_fusion_items()
+        assert os.stat(pak).st_mtime_ns != m1 and os.stat(ui).st_mtime_ns == u1, "not made again after a drawing was added"
+        assert any("2.1.png is left out: it is 90x96" in s for s in said) and any("2 pictures of your own are in" in s for s in said), said
+        assert sorted(T.read_pack(pak)[2]) == [(1, 1), (1, 2), (2, 2), (2, 3)]
+        T.picture(os.path.join(d, if_pack.LOCAL, "2", "2.1.png"), 96, 96, (3, 3, 9, 9))
+        b.infinite_fusion_items()
+        assert (2, 1) in T.read_pack(pak)[2], "not made again after a drawing was imported"
+        shutil.rmtree(own)
+        b.infinite_fusion_items()
+        assert sorted(T.read_pack(pak)[2]) == [(1, 1), (1, 2), (2, 1)]
+        b.say = lambda *a, **k: print("say:", *a)
         # a picture of the PC changed: only the PC's pack is made again
         m1 = os.stat(pak).st_mtime_ns
         U.save(d, ("Pictures", "Storage", "bg.png"), U.flat(256, 192, (1, 1, 1)))
