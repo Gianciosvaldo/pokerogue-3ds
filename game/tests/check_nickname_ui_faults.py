@@ -30,7 +30,8 @@ PARTY = ['game/tests/party_item_test.c', 'game/tests/party_fake.c', 'game/menus/
 FUSED = ['game/tests/fused_name_test.c', 'game/tests/battle_setup.c', 'game/source/battle_events.c']
 ENTRY = ['game/tests/name_entry_test.c', 'game/source/name_entry.c']
 STARTER = ['game/tests/starter_ui_test.c', 'game/menus/starter.c', 'game/menus/starter_model.c', 'game/menus/menus_data.c', 'game/menus/menus_names.c',
-           'game/menus/move_names.c', 'game/source/starter_host.c', 'game/source/starter_filter.c', 'game/source/starter_data.c']
+           'game/menus/move_names.c', 'game/source/starter_host.c', 'game/source/starter_filter.c', 'game/source/starter_data.c',
+           'game/source/challenge_model.c']
 TESTS = {'party_item_test': (PARTY, True), 'fused_name_test': (FUSED, True), 'name_entry_test': (ENTRY, False), 'starter_ui_test': (STARTER, True)}
 
 PS, PM, BE, NE = 'game/source/party_screen.c', 'game/menus/party.c', 'game/source/battle_events.c', 'game/source/name_entry.c'
@@ -98,7 +99,7 @@ FAULTS = [
     ('starter-panel-cut-splits-a-character', 'starter_ui_test', SM, '    if (units <= 12) cut = (size_t)(p - (const unsigned char*)name);', '    if (units <= 12) cut = (size_t)units;'),
     ('starter-panel-never-cut', 'starter_ui_test', SM, '  if (units > 15) strcpy(name + cut, "...");', ''),
     ('starter-top-screen-cuts-the-name', 'starter_ui_test', SM,
-     '  snprintf(name, sizeof name, "%s", m->name);\n  mui_text(TS_SUMMARY, 6, MUI_H - 53, name);', '  snprintf(name, sizeof name, "%.40s", m->name);\n  mui_text(TS_SUMMARY, 6, MUI_H - 53, name);'),
+     '  snprintf(name, sizeof name, "%s", m->name);\n  draw_in_room(TS_SUMMARY,', '  snprintf(name, sizeof name, "%.40s", m->name);\n  draw_in_room(TS_SUMMARY,'),
 ]
 
 
