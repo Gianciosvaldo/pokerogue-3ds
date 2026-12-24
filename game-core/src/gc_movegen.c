@@ -819,7 +819,7 @@ static bool generate_moveset(gc_run *run, pr_rng *rng, gc_mon *m, const gc_mon *
     if (!trainer && !player && run->run.mode == GAME_MODES_CHALLENGE) {
         const uint32_t validated = (1u << CHALLENGES_FRESH_START) | (1u << CHALLENGES_LIMITED_CATCH) | (1u << CHALLENGES_LIMITED_SUPPORT) | (1u << CHALLENGES_HARDCORE)
                                    | (1u << CHALLENGES_SINGLE_TYPE) | (1u << CHALLENGES_SINGLE_GENERATION) | (1u << CHALLENGES_MOVESET_RANDOMIZER)
-                                   | (1u << CHALLENGES_INVERSE_BATTLE) | (1u << CHALLENGES_FLIP_STAT) | (1u << CHALLENGES_PASSIVES);
+                                   | (1u << CHALLENGES_INVERSE_BATTLE) | (1u << CHALLENGES_FLIP_STAT) | (1u << CHALLENGES_PASSIVES) | (1u << CHALLENGES_ABILITY_RANDOMIZER);
         if (run->run.has_challenges && (!run->run.challenge_flags || (run->run.challenge_flags & ~validated))) return false;
     }
     if (trainer && plain_grunt(run->trainer_type)

@@ -65,6 +65,8 @@ it("evil team producer", async () => {
   const SINGLE_GEN = process.env.DIFF_SINGLE_GEN === "1";
   const RANDOMIZER = process.env.DIFF_RANDOMIZER === "1";
   const RULES = process.env.DIFF_RULES === "1";
+  // DIFF_AR=1 (with DIFF_RULES=1): the Challenge cases also carry an Ability Randomizer value, the "G" line's last number
+  const AR = process.env.DIFF_AR === "1";
   // DIFF_MODE=daily: a Daily Run's random trainers, at the floors Daily gives a trainer
   const DAILY = process.env.DIFF_MODE === "daily";
   const dailyWaves = [5, 15, 20, 25, 30, 35, 40, 45];
@@ -175,8 +177,10 @@ it("evil team producer", async () => {
       challengeMode.setChallengeValue(Challenges.INVERSE_BATTLE, inv);
       challengeMode.setChallengeValue(Challenges.FLIP_STAT, flip);
       challengeMode.setChallengeValue(Challenges.PASSIVES, pas);
+      const ab = AR && challenge && rnd(5) !== 0 ? 1 + rnd(3) : 0;
+      challengeMode.setChallengeValue(Challenges.ABILITY_RANDOMIZER, ab);
       scene.gameMode = challenge ? challengeMode : classicMode;
-      lines.push(`G ${challenge ? GameModes.CHALLENGE : GameModes.CLASSIC} ${gen}${RANDOMIZER || RULES ? ` ${rv}` : ""}${RULES ? ` ${inv} ${flip} ${pas}` : ""}`);
+      lines.push(`G ${challenge ? GameModes.CHALLENGE : GameModes.CLASSIC} ${gen}${RANDOMIZER || RULES ? ` ${rv}` : ""}${RULES ? ` ${inv} ${flip} ${pas}` : ""}${AR ? ` ${ab}` : ""}`);
     }
 
     scene.resetSeed(wave);
