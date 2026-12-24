@@ -665,6 +665,9 @@ typedef struct pr_battle {
      * differential uses. A value above the non-event one (SHINY_CATCH_RATE_MULTIPLIER, 2) replaces it for a shiny target; one at or below it
      * changes nothing (an event here only gives). The host sets it before each battle step, from the clock, so it is read live. Not saved. */
     uint8_t event_shiny_catch_mult;
+    /* getCriticalCaptureChance: gameData.getSpeciesCount(caught) and the Catching Charm's stacks, from the run (0 and 0 outside one) */
+    int32_t caught_species_count;
+    uint8_t catching_charm_stacks;
     /* The World (PR_CUSTOM_PASSIVE_THE_WORLD): time stops so far this battle, and whether this turn is one */
     uint8_t the_world_uses;
     bool the_world_active;
@@ -1169,6 +1172,8 @@ double pr_calculate_boss_segment_damage(double damage, double current_hp, double
                                         int min_segment_index, int current_segment_index,
                                         int *cleared_index);
 bool pr_get_critical_hit_result(pr_battle *bt, const pr_pokemon *def, const pr_pokemon *src, int move);
+/* the chance out of 256 that a thrown ball is a critical capture (one shake check) */
+int pr_critical_capture_chance(const pr_battle *bt, int modified_catch_rate);
 
 #endif
 

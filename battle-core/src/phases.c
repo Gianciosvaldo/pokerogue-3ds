@@ -482,12 +482,15 @@ static double get_status_effect_catch_rate_multiplier(int status)
     }
 }
 
-static int get_critical_capture_chance(const pr_battle *bt, int modified_catch_rate)
+/* getCriticalCaptureChance (data/pokeball.ts) */
+int pr_critical_capture_chance(const pr_battle *bt, int modified_catch_rate)
 {
-    if (bt->game_mode == GAME_MODES_CHALLENGE) return 0;
-    double dex_multiplier = (bt->game_mode == GAME_MODES_DAILY) ? 2.5 : 0.0;
-    double charm_multiplier = 1.0;
-    int cap_rate = modified_catch_rate < 255 ? modified_catch_rate : 255;
+    if (bt->game_mode == GAME_MODES_CHALLENGE && (bt->challenge_flags & (1u << CHALLENGES_FRESH_START))) return 0;
+    const int dex = bt->caught_species_count;
+    const double dex_multiplier = bt->game_mode == GAME_MODES_DAILY || dex > 800 ? 2.5
+        : dex > 600 ? 2.0 : dex > 400 ? 1.5 : dex > 200 ? 1.0 : dex > 100 ? 0.5 : 0.0;
+    const double charm_multiplier = bt->catching_charm_stacks ? 1.5 + bt->catching_charm_stacks / 2.0 : 1.0;
+    const int cap_rate = modified_catch_rate < 255 ? modified_catch_rate : 255;
     return (int)floor((charm_multiplier * dex_multiplier * cap_rate) / 6.0);
 }
 
@@ -555,7 +558,7 @@ static void attempt_capture_phase(pr_battle *bt, pr_engine *e, int ph)
 
     int shake_probability = guaranteed_ball ? 0
         : (int)round(65536.0 / js_pow(255.0 / modified_catch_rate, 0.1875));
-    int critical_capture_chance = guaranteed_ball ? 0 : get_critical_capture_chance(bt, modified_catch_rate);
+    int critical_capture_chance = guaranteed_ball ? 0 : pr_critical_capture_chance(bt, modified_catch_rate);
 
     int crit_roll = pr_battle_rand_seed_int(bt, 256, 0);
     bool is_critical = crit_roll < critical_capture_chance;

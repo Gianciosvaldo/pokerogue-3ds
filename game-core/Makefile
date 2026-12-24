@@ -700,7 +700,7 @@ test: mint-host-test
 mint-host-test: $(BUILD)/mint_host_test
 	$(BUILD)/mint_host_test
 
-all: $(BUILD)/enemy_moveset_test $(BUILD)/reward_lifecycle_host_test $(BUILD)/reward_lifecycle_test $(BUILD)/resume_test $(BUILD)/itembridge_test $(BUILD)/libgc.a $(BUILD)/gcplay $(BUILD)/savetest $(BUILD)/system_save_test $(BUILD)/dextest $(BUILD)/dexupdatetest $(BUILD)/level_evo_test $(BUILD)/biome_test $(BUILD)/voucher_egg_test $(BUILD)/mystery_test $(BUILD)/mystery_diff_test $(BUILD)/reward_test $(BUILD)/reward_diff_test $(BUILD)/switch_prompt_test $(BUILD)/turn_tail_test $(BUILD)/custom_hooks_test $(BUILD)/custom_trainer_test $(BUILD)/boss_segments_test $(BUILD)/catch_test $(BUILD)/events_test $(BUILD)/catch_diff_test $(BUILD)/reward_apply_test $(BUILD)/reward_apply_diff_test $(BUILD)/flee_test $(BUILD)/lapse_test $(BUILD)/starter_unlock_test $(BUILD)/candy_hook_test
+all: $(BUILD)/enemy_moveset_test $(BUILD)/reward_lifecycle_host_test $(BUILD)/reward_lifecycle_test $(BUILD)/resume_test $(BUILD)/itembridge_test $(BUILD)/libgc.a $(BUILD)/gcplay $(BUILD)/savetest $(BUILD)/system_save_test $(BUILD)/dextest $(BUILD)/dexupdatetest $(BUILD)/level_evo_test $(BUILD)/biome_test $(BUILD)/voucher_egg_test $(BUILD)/mystery_test $(BUILD)/mystery_diff_test $(BUILD)/reward_test $(BUILD)/reward_diff_test $(BUILD)/switch_prompt_test $(BUILD)/turn_tail_test $(BUILD)/custom_hooks_test $(BUILD)/custom_trainer_test $(BUILD)/boss_segments_test $(BUILD)/catch_test $(BUILD)/critical_capture_test $(BUILD)/events_test $(BUILD)/catch_diff_test $(BUILD)/reward_apply_test $(BUILD)/reward_apply_diff_test $(BUILD)/flee_test $(BUILD)/lapse_test $(BUILD)/starter_unlock_test $(BUILD)/candy_hook_test
 
 $(BUILD)/%.o: %.c
 	@mkdir -p $(dir $@)
@@ -784,6 +784,8 @@ $(BUILD)/boss_segments_test: tests/boss_segments_test.c $(BUILD)/libgc.a $(REWAR
 
 $(BUILD)/catch_test: tests/catch_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -lm -o $@
+$(BUILD)/critical_capture_test: tests/critical_capture_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -lm -o $@
 
 $(BUILD)/events_test: tests/events_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -lm -o $@
@@ -846,6 +848,7 @@ test: all
 	$(BUILD)/custom_trainer_test
 	$(BUILD)/boss_segments_test
 	$(BUILD)/catch_test
+	$(BUILD)/critical_capture_test
 	$(BUILD)/events_test
 	$(BUILD)/flee_test
 	$(BUILD)/lapse_test
