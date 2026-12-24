@@ -161,6 +161,7 @@ static int consumable_tier_is_saved(void)
     it->arg = STAT_HP;
     it->pokemon_id = run.party[0].b.id;
     it->stack = 1;
+    it->virtual_stack = 1;   /* a Mint still keeps the counted stand-in here; a plain vitamin no longer does (mint_host_test) */
     gc_items_to_battle(&run);
     gc_offer o;
     memset(&o, 0, sizeof o);

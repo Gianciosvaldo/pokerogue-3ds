@@ -2,6 +2,8 @@
  * selection/addModifier/custom nature/stat calculation/dex unlocking run.
  * Transports all 54 modeled party fields, complete fixture inventory, exact
  * species/prevolution dex entries and RNG. No catches/skips/unexpected queues.
+ * The inventory holds the five stat items (on the target and on others), so the
+ * minted stats come out of calculateStats() with them.
  * GC_MINT_N=2000 GC_MINT_SEED=777 GC_MINT_OUT=<trace>.
  */
 import { speciesDataRegistry } from "#app/globals/global-species-data-registry";
@@ -42,10 +44,13 @@ it("bounded Mint application producer", async () => {
   const ancestors = (id: number) => { const a: number[]=[]; do { a.push(id); id=speciesDataRegistry.getPrevolution(id)!; } while(id!=null); return a; };
   const dex = (ids: number[]) => ids.map(id => {const d=scene.gameData.dexData[id];return [id,Number(d.seenAttr),Number(d.caughtAttr),d.natureAttr,d.seenCount,d.caughtCount,d.hatchedCount,...d.ivs].join(' ');});
   const items = () => scene.modifiers.map((m: any) => [m.type.id, m.stackCount,
-    m.pokemonId == null ? -1 : party.findIndex((p: any) => p.id === m.pokemonId), 0, 0, 1].join(" "));
+    m.pokemonId == null ? -1 : party.findIndex((p: any) => p.id === m.pokemonId), m.stat ?? m.statModifier ?? 0, 0, 1].join(" "));
   const rng = () => Phaser.Math.RND.state().replace(/^!rnd,/, "").split(",").map(Number).join(" ");
   const lines: string[] = [`V 2 ${N}`], accepted = Array(25).fill(0), rejected = Array(25).fill(0);
   let fused = 0, fainted = 0, custom = 0, forms = 0, wonder = 0;
+  const held = Array(5).fill(0);   // targets holding a vitamin, Soul Dew, Shuckle Juice, Old Gateau, Macho Brace
+  const STAT_ITEMS = ["BASE_STAT_BOOSTER", "SOUL_DEW", "MYSTERY_ENCOUNTER_SHUCKLE_JUICE", "MYSTERY_ENCOUNTER_OLD_GATEAU",
+    "MYSTERY_ENCOUNTER_MACHO_BRACE"];
   for (let i = 0; i < N; i++) {
     party.length = 0; scene.modifiers.length = 0;
     const count = 1 + rnd(6), target = rnd(count), nature = i % 25;
@@ -75,6 +80,26 @@ it("bounded Mint application producer", async () => {
       const m = owner < 0 ? t.newModifier() : t.newModifier(party[owner]); m.stackCount = 1; scene.modifiers.push(m);
     };
     add("HEALING_CHARM", -1); add("LEFTOVERS", rnd(count));
+    // Stat items: each kind at most once on a Pokemon, the target in two cases out of three
+    for (let j = 0; j < count; j++) {
+      if (j === target ? i % 3 === 0 : rnd(3) !== 0) continue;
+      for (let kind = 0; kind < 5; kind++) {
+        if (rnd(3) !== 0) continue;
+        const f = (modifierTypes as any)[STAT_ITEMS[kind]];
+        let t = f().withIdFromFunc(f), stack = 1;
+        if (kind === 0) {
+          const stat = rnd(6);
+          if (!party[j].ivs[stat]) continue;
+          t = t.generateType([], [stat]); stack = 1 + rnd(party[j].ivs[stat]);
+        } else if (kind === 1) stack = 1 + rnd(10);
+        else if (kind === 2) t = t.generateType([], [rnd(2) ? 10 : -15]);
+        else if (kind === 4) stack = rnd(4) === 0 ? 50 : 1 + rnd(50);
+        const m = t.newModifier(party[j]); m.stackCount = stack; scene.modifiers.push(m);
+        held[kind] += +(j === target);
+      }
+    }
+    // the holders' stats as the game would have them
+    for (const q of party) { q.calculateStats(); q.hp = rnd(q.getMaxHp() + 1); }
     const ids = [...new Set(party.flatMap((p: any) => ancestors(p.species.speciesId)))].sort((a,b) => Number(a)-Number(b)) as number[];
     for (const id of ids) Object.assign(scene.gameData.dexData[id], {seenAttr:3n,caughtAttr:0n,natureAttr:1 << (rnd(25)+1),seenCount:11,caughtCount:7,hatchedCount:4,ivs:[1,2,3,4,5,6]});
     const chain = ancestors(party[target].species.speciesId);
@@ -111,8 +136,8 @@ it("bounded Mint application producer", async () => {
     (result ? accepted : rejected)[nature]++;
   }
   for (const counts of [accepted, rejected]) counts.forEach(n => expect(n).toBeGreaterThan(0));
-  for (const n of [fused, fainted, custom, forms, wonder]) expect(n).toBeGreaterThan(0);
+  for (const n of [fused, fainted, custom, forms, wonder, ...held]) expect(n).toBeGreaterThan(0);
   lines.push(`Z ${N}`);
   fs.writeFileSync(process.env.GC_MINT_OUT ?? "/tmp/mint-state.txt", lines.join("\n") + "\n");
-  console.log(`GC_MINT seed=${SEED} cases=${N} accepted=${accepted.join("/")} rejected=${rejected.join("/")} fusion=${fused} fainted=${fainted} custom=${custom} forms=${forms} wonder=${wonder} thrown=0 skipped=0`);
+  console.log(`GC_MINT seed=${SEED} cases=${N} accepted=${accepted.join("/")} rejected=${rejected.join("/")} fusion=${fused} fainted=${fainted} custom=${custom} forms=${forms} wonder=${wonder} held=${held.join("/")} thrown=0 skipped=0`);
 }, 120000);

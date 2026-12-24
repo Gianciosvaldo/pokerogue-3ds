@@ -284,6 +284,11 @@ typedef struct {
      * Consume in recorded order and clear the count; capacity exhaustion refuses mutation. */
     struct { uint16_t species; uint8_t nature; } nature_unlock_events[PR_REWARD_MAX_NATURE_EVENTS];
     uint8_t n_nature_unlock_events;
+    /* Optional, read by Mint: the caller's battle with every stat item of `items` already a modifier (vitamins, Soul Dew, Shuckle Juice,
+     * Old Gateau, Macho Brace; holder = pr_reward_mon.id), and its game mode and challenges set. calculateStats() then applies them.
+     * NULL = only the challenges above are known, and Mint refuses a Pokemon with a stat item. A stat item with no holder is refused
+     * either way. */
+    struct pr_battle *stats_battle;
 } pr_reward_ctx;
 
 /* ---- the reward options ---- */

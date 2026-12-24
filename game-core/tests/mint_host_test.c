@@ -39,9 +39,18 @@ int main(int argc,char **argv){const char *why;setup();gc_offer o=mint(1,-1);gc_
  back=s;gc_system_unlock_species_nature(&s,0,1);gc_system_unlock_species_nature(&s,65535,1);gc_system_unlock_species_nature(&s,1,25);CHECK(!memcmp(&back,&s,sizeof s));
  setup();o=mint(17,-1);CHECK(!gc_port_apply_reward(&r,&o,0,-1,&why));CHECK(!strcmp(why,"partyUiHandler:anyEffect"));
  o.arg=1;CHECK(!gc_port_apply_reward(&r,&o,-1,-1,&why));CHECK(!strcmp(why,"pick a Pokemon"));
- const char *unsupported[]={"BASE_STAT_BOOSTER","SOUL_DEW","MYSTERY_ENCOUNTER_SHUCKLE_JUICE","MYSTERY_ENCOUNTER_OLD_GATEAU","MYSTERY_ENCOUNTER_MACHO_BRACE"};
- for(unsigned i=0;i<sizeof unsupported/sizeof *unsupported;i++)for(int wildcard=0;wildcard<2;wildcard++){
-  setup();o=mint(1,-1);gc_item_add(&r,unsupported[i],0,wildcard?0:r.party[0].b.id,1);gc_mon old=r.party[0];
+ /* The five stat items: the minted stats are calculateStats() with the item, for its holder. One with no holder is not a game's
+  * state and keeps the counted stand-in. */
+ static const struct{const char *key;int arg,stack;}stat_item[]={{"BASE_STAT_BOOSTER",STAT_ATK,5},{"SOUL_DEW",-1,10},
+  {"MYSTERY_ENCOUNTER_SHUCKLE_JUICE",10,1},{"MYSTERY_ENCOUNTER_OLD_GATEAU",0,1},{"MYSTERY_ENCOUNTER_MACHO_BRACE",0,50}};
+ for(unsigned i=0;i<sizeof stat_item/sizeof *stat_item;i++){
+  setup();o=mint(1,-1);gc_mon plain=r.party[0];plain.b.nature=1;gc_items_to_battle(&r);gc_mon_recalc(&r,&plain);
+  gc_item_add(&r,stat_item[i].key,stat_item[i].arg,r.party[0].b.id,stat_item[i].stack);gc_items_to_battle(&r);gc_mon_recalc(&r,&r.party[0]);
+  gc_mon want=r.party[0];want.b.nature=1;gc_mon_recalc(&r,&want);CHECK(memcmp(plain.b.stats,want.b.stats,sizeof want.b.stats));
+  r.bt.n_mods[0]=0; /* the Mint reads the inventory itself */
+  CHECK(gc_reward_apply(&r,&o,0,-1,&why)==GC_APPLY_DONE);CHECK(r.party[0].b.nature==1&&r.party[0].base_nature==17);
+  CHECK(!memcmp(r.party[0].b.stats,want.b.stats,sizeof want.b.stats));CHECK(r.party[0].b.hp==want.b.hp);CHECK(r.n_items==1);
+  setup();gc_item_add(&r,stat_item[i].key,stat_item[i].arg,0,stat_item[i].stack);gc_mon old=r.party[0];
   CHECK(gc_reward_apply(&r,&o,0,-1,&why)==GC_APPLY_UNHANDLED);CHECK(!memcmp(&old,&r.party[0],sizeof old));
   CHECK(gc_port_apply_reward(&r,&o,0,-1,&why));CHECK(r.stubs[GC_STUB_REWARD_APPLY]==1);CHECK(r.party[0].b.nature==17);
  }

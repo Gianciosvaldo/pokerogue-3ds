@@ -596,8 +596,8 @@ static void drop_tag(pr_pokemon *b, int type)
     }
 }
 
-/* Bounded Nature Mint adapter. Unsupported permanent-stat configurations keep
- * their existing counted stand-in path; they are never credited to this API. */
+/* Nature Mint adapter. setCustomNature() ends in calculateStats(), which applies the stat items: the battle's modifiers
+ * (the list level-ups recalculate from) go to reward-core. Anything it still refuses keeps the counted stand-in path. */
 static int apply_mint(gc_run *run, const gc_offer *o, int party, const char **why)
 {
     int k;
@@ -611,17 +611,12 @@ static int apply_mint(gc_run *run, const gc_offer *o, int party, const char **wh
         return GC_APPLY_REFUSED;
     }
     if (gc_challenges_unplayed(run)) return GC_APPLY_UNHANDLED;
-    static const char *const stat_items[] = {"BASE_STAT_BOOSTER", "SOUL_DEW",
-        "MYSTERY_ENCOUNTER_SHUCKLE_JUICE", "MYSTERY_ENCOUNTER_OLD_GATEAU",
-        "MYSTERY_ENCOUNTER_MACHO_BRACE"};
-    for (int i = 0; i < run->n_items; i++) {
-        const gc_item *it = &run->items[i];
-        if (it->virtual_stack) return GC_APPLY_UNHANDLED;
-        if (it->stack <= 0 || (it->pokemon_id && it->pokemon_id != m->b.id)) continue;
-        for (unsigned j = 0; j < sizeof stat_items / sizeof *stat_items; j++)
-            if (!strcmp(it->key, stat_items[j])) return GC_APPLY_UNHANDLED;
-    }
+    /* like the vitamin and money appliers: a transient virtual stack is never worked with */
+    for (int i = 0; i < run->n_items; i++)
+        if (run->items[i].virtual_stack) return GC_APPLY_UNHANDLED;
     pr_reward_ctx *c = ctx_base(run, false);
+    gc_items_to_battle(run);
+    c->stats_battle = &run->bt;
     if (!pr_reward_apply_mint(c, o->arg, k)) return GC_APPLY_UNHANDLED;
     const pr_reward_mon *r = &c->party[k];
     const int old_hp = m->b.hp;
