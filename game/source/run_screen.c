@@ -1292,9 +1292,10 @@ static void restyle_look(bv_mon *look, const bv_mon *shown, const bv_mon *live) 
   memcpy(look->name, live->name, sizeof look->name);
 }
 
-/* Classic (Fusion): a fusion, an unfusion or a reversal can leave the same species in front with another half, shine or form */
+/* Classic (Fusion): a fusion, an unfusion or a reversal can leave the same species in front with another half, shine or form.
+ * A disguised Pokemon too: after an unfusion its disguise can be the very species the fusion showed (make_mon draws the disguise) */
 static bool fused_look_stale(const gc_mon *m, const bv_mon *shown) {
-  if (!G.run.fm.on || m->b.illusion.active) return false;
+  if (!G.run.fm.on) return false;
   const bv_mon live = make_mon(m, true);
   return live.species != shown->species || live.fusion_species != shown->fusion_species || live.fusion_form != shown->fusion_form || live.form != shown->form || live.gender != shown->gender
          || live.shiny != shown->shiny || live.variant != shown->variant;

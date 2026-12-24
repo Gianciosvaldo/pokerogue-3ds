@@ -43,7 +43,7 @@ comparisons can run on: apply both rejected Training Session hunks by hand, then
 |---|---|---|---|
 | 1 | **Fixed 2026-12-24:** Daily Run enemies get upstream's movesets (every one had its last four level moves) | `game-core/src/gc_movegen.c`, `gc_moveset.c` | `gcplay --auto 100 --daily --deep`: 8157 stand-in uses before, 0 after; `evildiff.sh` with `DIFF_MODE=daily` and `movegendiff.sh` with `GC_MG_DAILY=1` |
 | 2 | **Fixed 2026-12-24:** with the Ability Randomizer on, every battle was a lone wild Rattata with stand-in moves (first reported here as stand-in moves only) | `run-core/include/pr/run.h` (the challenge was not in the list run-core accepts), `game-core/src/gc_movegen.c` | waves 1 and 8 on six seeds before; `wildenemytest` 20,000 cases, `evildiff.sh` 6,000 and `movegendiff.sh` with the challenge on, 0 mismatches |
-| 3 | Critical captures never happen in Classic, Endless or Challenge, and the Catching Charm does nothing | `battle-core/src/phases.c` `get_critical_capture_chance` | read against upstream `src/data/pokeball.ts` |
+| 3 | **Fixed 2026-12-24:** critical captures happen outside Daily Run and the Catching Charm works (both did nothing) | `battle-core/src/phases.c` `pr_critical_capture_chance`, `game-core/src/gc_battle.c` | `critcapturediff.sh`, 20,000 cases, 0 mismatches |
 | 4 | Healing Charm does not raise in-battle healing (it does raise shop healing) | `battle-core/src/phases.c` heal phase | Leftovers heal 4 HP with and without five charms |
 | 5 | A Mint is taken and does nothing when the Pokemon holds a vitamin, Soul Dew, Shuckle Juice, Old Gateau or Macho Brace, any virtual stack, or under a challenge the port does not play | `game-core/src/gc_reward.c` `apply_mint` | 23 cases in 300 deep runs |
 | 6 | A Pokemon bought from the Salesman has a stand-in moveset (being fixed in another thread) | `gc_moveset.c` | 179 uses in 500 deep Classic runs, all from this encounter |
@@ -81,7 +81,7 @@ unchanged from `main`, and 600 runs of the same test on `main` did not hit it, s
 | Fusion in battle | Implemented | Differentially verified (CI) | Integration verified | unknown | `fusion-replay`, `fusion-host-test` |
 | Tera, Mega and form changes | Implemented | Differentially verified (record) | Integration verified | unknown | `tera-host-test`, `form-lifecycle-host-test` |
 | Boss shields and segments | Implemented | Differentially verified (CI) | Integration verified | unknown | `boss_segments_test` |
-| Catching | Implemented; critical capture is a gap | Differentially verified (record) | Integration verified | unknown | Gap 3; `catch_test`, `catchdiff.sh` |
+| Catching | Implemented | Differentially verified (record) | Integration verified | unknown | `catch_test`, `catchdiff.sh`, `critical_capture_test`, `critcapturediff.sh` |
 | Experience, levels, friendship | Implemented | Differentially verified (CI, record) | Integration verified | unknown | `wide-exp-phase-host-test` |
 | Enemy commands (trainer AI) | Implemented | Differentially verified (23 Dec) | unknown | unknown | `ai-core/README.md`; soak counts a few unported AI cases (Illusion, a modifier subclass) |
 | Wide-level Endless arithmetic | Implemented | Differentially verified (record), bounded | unknown | unknown | Checklist box 5 open |

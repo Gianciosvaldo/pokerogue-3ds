@@ -26,6 +26,11 @@ static void balls_to_battle(gc_run *run)
 {
     run->bt.pokeball_counts_known=true;
     for(int i=0;i<8;i++)run->bt.pokeball_counts[i]=run->pokeballs[i];
+    /* what a throw's critical capture chance reads: the species caught so far and the Catching Charm */
+    int caught = 0;
+    if (run->sys) for (int i = 1; i <= GC_MAX_SPECIES_ID; i++) caught += run->sys->dex[i].caught_attr != 0;
+    run->bt.caught_species_count = caught;
+    run->bt.catching_charm_stacks = (uint8_t)gc_item_stack(run, "CATCHING_CHARM");
 }
 
 static void balls_from_battle(gc_run *run)
