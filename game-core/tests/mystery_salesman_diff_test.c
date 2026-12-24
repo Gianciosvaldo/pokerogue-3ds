@@ -5,8 +5,8 @@
  * through game-core's RP_MYSTERY screen, gc_mystery_execute, RP_CATCH and the heal-only shop it ends on.
  *
  * Per case, compared with what upstream did: the Pokemon on sale (its id, species, form, level, ability index, gender,
- * shininess, variant, nature, IVs, tera type, luck, friendship, experience, stats and HP; not its moveset, which game-core
- * has no port of for a player's Pokemon: the stand-in's) and its price; which options are enabled; the run RNG (nothing is
+ * shininess, variant, nature, IVs, tera type, luck, friendship, experience, stats, HP and moveset: generateAndPopulateMoveset
+ * of a PlayerPokemon, run by onInit) and its price; which options are enabled; the run RNG (nothing is
  * drawn); money; the messages in order; the party after (who is left, in what order, and the Pokemon bought with every
  * field above plus the ball and where it was met); the dex entries and candy of the species' chain; and that the experience
  * phase of the VictoryPhase is empty and the encounter leaves with the heal-only shop.
@@ -62,7 +62,7 @@ typedef struct {
     long long id;
     int species, form, level, hp, stats[6], ball, met_wave, met_level, met_biome, met_species, ivs[6], nature, ability, gender, shiny, variant, friendship, luck;
     double exp;
-    int tera, passive, pokerus;
+    int tera, passive, pokerus, n_moves, moves[4], pp_used[4], pp_up[4];
 } up_mon;
 static up_mon read_mon(void)
 {
@@ -73,6 +73,8 @@ static up_mon read_mon(void)
     for (int k = 0; k < 6; k++) u.ivs[k] = (int)integer();
     u.nature = (int)integer(); u.ability = (int)integer(); u.gender = (int)integer(); u.shiny = (int)integer(); u.variant = (int)integer();
     u.friendship = (int)integer(); u.luck = (int)integer(); u.exp = real(); u.tera = (int)integer(); u.passive = (int)integer(); u.pokerus = (int)integer();
+    u.n_moves = (int)integer();
+    for (int k = 0; k < 4; k++) { u.moves[k] = (int)integer(); u.pp_used[k] = (int)integer(); u.pp_up[k] = (int)integer(); }
     return u;
 }
 
@@ -92,7 +94,7 @@ static int bad, shown, case_no, case_option, case_wave;
 static int fields_checked;
 #define EQ(name, c_val, up_val) do { fields_checked++; CHECK((long long)(c_val) == (long long)(up_val), "%s is %lld, upstream %lld", name, (long long)(c_val), (long long)(up_val)); } while (0)
 
-/* every number of a Pokemon the trace has (never the moveset) */
+/* every number of a Pokemon the trace has, its moveset included */
 static void check_mon(const gc_mon *m, const up_mon *u, const char *what)
 {
     const pr_pokemon *p = &m->b;
@@ -109,6 +111,13 @@ static void check_mon(const gc_mon *m, const up_mon *u, const char *what)
     snprintf(name, sizeof name, "%s exp", what);
     fields_checked++;
     CHECK(m->exp == u->exp, "%s is %.17g, upstream %.17g", name, m->exp, u->exp);
+    F("moves", p->n_moves, u->n_moves);
+    for (int k = 0; k < 4; k++) {
+        char l[24];
+        snprintf(l, sizeof l, "move %d", k); F(l, k < p->n_moves ? p->moves[k] : 0, u->moves[k]);
+        snprintf(l, sizeof l, "pp used %d", k); F(l, k < p->n_moves ? p->pp_used[k] : 0, u->pp_used[k]);
+        snprintf(l, sizeof l, "pp up %d", k); F(l, k < p->n_moves ? p->pp_up[k] : 0, u->pp_up[k]);
+    }
 #undef F
 }
 
