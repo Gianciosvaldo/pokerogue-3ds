@@ -138,6 +138,7 @@ int main(int argc, char **argv)
                 CHECK(m.b.moves[k] == up_moves[k], "case %d: species %d form %d level %d ability %d weather %d: move %d is %d, upstream %d", idx, s.species, s.form, s.level, ability, weather, k, m.b.moves[k], up_moves[k]);
             }
             CHECK(e1 == d1 && e2 == d2, "case %d: species %d level %d: the RNG afterwards gives %d %d, upstream %d %d", idx, s.species, s.level, e1, e2, d1, d2);
+            pr_update_passive(&run.bt, &m.b);   /* as for the bosses below */
             pr_calculate_stats(&run.bt, &m.b);
             for (int k = 0; k < 6; k++) CHECK(m.b.stats[k] == stats[k], "case %d: stat %d is %d, upstream %d", idx, k, m.b.stats[k], stats[k]);
             if (n == 4) four++;
