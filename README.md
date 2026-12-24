@@ -12,7 +12,7 @@ The demo has become an integrated run app. Two complete change indexes record ev
 
 ### Since 2026-11-19
 
-Upstream 1.12.3.0 content was ported onto the 8555c08 code (balance data, trainer-config order, enemy moveset generation, egg shiny pity and the flat candy price, the Ability Randomizer as the 13th challenge, audio settings, Check Team Swap and Forget Move, and upstream’s nine partial moves). The title menu now also has Achievements (the custom list plus upstream’s 76, with a Vouchers page), Stats, Egg List, Pokedex (list and filters; the species page is not ported), Game Settings (11 rows) and Football Playoff, and Daily Run and Challenge Mode are in the Mode row. Football has weather and terrain with passives that summon them. PR numbers #688 to #846: see `git log` and `game/README.md`.
+Upstream 1.12.3.0 content was ported onto the 8555c08 code (balance data, trainer-config order, enemy moveset generation, egg shiny pity and the flat candy price, the Ability Randomizer as the 13th challenge, audio settings, Check Team Swap and Forget Move, and upstream’s nine partial moves). The title menu now also has Achievements (the custom list plus upstream’s 76, with a Vouchers page), Stats, Egg List, Pokedex (list, filters and the species page), Game Settings (11 rows) and Football Playoff, and Daily Run and Challenge Mode are in the Mode row. Football has weather and terrain with passives that summon them. PR numbers #688 to #846: see `git log` and `game/README.md`.
 
 ### Game modes
 

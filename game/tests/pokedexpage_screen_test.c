@@ -6,6 +6,7 @@
  * presses, and after each one everything drawn is checked against a second copy of the model driven the same way (texts, styles, icons, tints, the menu and
  * its cursor, the hints that apply), plus the sounds, the taps, the line A shows, the sprite asked for once the page has rested, and B. Exit 1 on a failed
  * check. */
+#include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -63,13 +64,17 @@ static int n_rects[2];
 static struct { float x, y, w, h; rr_color c; } g_bars[32];
 static int n_bars;
 static struct { int w, h; float x, y; rr_color tint; } g_crop;
+static struct { float x, y, w, h; rr_color c; } g_trect[1600]; /* the top screen's rects after the background: the IV chart's polygons and lines */
+static int n_trect;
 static int n_crops;
 static float g_cur_x, g_cur_y;
 static int n_cursors;
 
 static ui_screen* g_top;
 static int n_push, n_select, n_error, n_exit, n_load, n_free, n_sprite_draw;
-static struct { int species, form, female, shiny, variant; } g_loaded;
+static struct { int species, form, female, shiny, variant, back; } g_loaded;
+static char g_sound[48]; /* what ui_play_sound was last asked for, and how many times */
+static int n_sound;
 static rr_color g_sprite_tint;
 static bool g_has_sprite = true; /* the packs have the sprite */
 static float g_now;
@@ -77,11 +82,17 @@ static float g_now;
 void ui_push(ui_screen* s) { g_top = s, n_push++; }
 void ui_play_select(void) { n_select++; }
 void ui_play_error(void) { n_error++; }
+void ui_play_sound(const char* key) {
+  snprintf(g_sound, sizeof g_sound, "%s", key ? key : "(none)");
+  n_sound++;
+}
+rr_color text_color(text_style s, bool shadow) { return RR_RGBA(s == TS_SUMMARY_GOLD ? 0xf8 : 0x11, shadow ? 0x22 : 0x33, 0x44, 255); }
 float ui_now(void) { return g_now; }
 uint32_t ui_frame(void) { return 7; }
 bool ui_space(ui_space_id sp) { return (sp == UI_PHYS_TOP) == (g_which == 0) && (sp == UI_PHYS_TOP || sp == UI_PHYS_BOTTOM); }
 const rr_draw_opts RR_DEFAULT_OPTS = {0, 0, 1, 1, 0, 0xffffffffu};
 void rr_rect(float x, float y, float w, float h, rr_color c) {
+  if (g_which == 0 && n_rects[0] && n_trect < 1600) g_trect[n_trect].x = x, g_trect[n_trect].y = y, g_trect[n_trect].w = w, g_trect[n_trect].h = h, g_trect[n_trect].c = c, n_trect++;
   if (g_which == 1 && n_rects[1] && n_bars < 32) g_bars[n_bars].x = x, g_bars[n_bars].y = y, g_bars[n_bars].w = w, g_bars[n_bars].h = h, g_bars[n_bars].c = c, n_bars++;
   if (!n_rects[g_which]++) {
     g_rect0[g_which].x = x, g_rect0[g_which].y = y, g_rect0[g_which].w = w, g_rect0[g_which].h = h, g_rect0[g_which].c = c;
@@ -194,8 +205,9 @@ void pxa_type(int type, float x, float y) {
   if (n_types < 8) g_types[n_types].type = type, g_types[n_types].x = x, g_types[n_types].y = y, n_types++;
 }
 void pxa_tick(float dt) { (void)dt; }
-bool ppa_sprite_load(int species, int form, bool female, bool shiny, int variant) {
-  g_loaded.species = species, g_loaded.form = form, g_loaded.female = female, g_loaded.shiny = shiny, g_loaded.variant = variant;
+void ppa_cry_key(int species, int form, char* out, size_t n) { snprintf(out, n, "cry/%d-%d", species, form); }
+bool ppa_sprite_load(int species, int form, bool female, bool shiny, int variant, bool back) {
+  g_loaded.species = species, g_loaded.form = form, g_loaded.female = female, g_loaded.shiny = shiny, g_loaded.variant = variant, g_loaded.back = back;
   n_load++;
   return g_has_sprite;
 }
@@ -209,13 +221,15 @@ bool ppa_sprite_draw(float x, float y, uint32_t ms, float max_h, rr_color tint) 
 void starter_colors(int species_id, uint32_t* candy, uint32_t* overlay) { *candy = 0x100000u + (uint32_t)species_id, *overlay = 0x200000u + (uint32_t)species_id; }
 
 /* ------------------------------------------------------------------ helpers */
+static gc_system sys; /* the profile the page reads */
+static const pdp_nav* g_nav; /* the mirror of the page's moves between pages, where the test follows them: its list (if any) says whether Left and Right walk */
 static bool loc_exists(void* ud, const char* key) { (void)ud; return i18n_exists(key); }
 static const char* loc_text(void* ud, const char* key) { (void)ud; return i18n_raw(key); }
 static const esf_i18n LOCALE = {loc_exists, loc_text, NULL};
 
 static void draw(int which) {
   g_which = which;
-  if (which == 0) n_types = 0, n_images = 0, n_crops = 0, n_sprite_draw = 0, n_icons = 0;
+  if (which == 0) n_types = 0, n_images = 0, n_crops = 0, n_sprite_draw = 0, n_icons = 0, n_trect = 0;
   if (which == 1) n_cursors = 0, n_bars = 0;
   n_drawn = 0;
   n_rects[which] = 0;
@@ -246,8 +260,103 @@ static const uint32_t TINT[3] = {0xf8c020, 0x20f8f0, 0xe81048};
 
 static const char* const MENU[PDP_MENU] = {"BaseStats", "Abilities", "LevelMoves", "EggMoves", "TmMoves", "Biomes", "Natures", "Ribbons", "Evolutions"};
 
+/* the second row of hints the mirror says there are, and the button each stands for (0 X, 1 ZR, 2 Left, 3 Right) */
+static int expect_hints2(const pdp_state* m, const char* out[4], int which[4]) {
+  int n = 0;
+  if (sys.dex[m->starter].caught_attr & gc_species_full_unlocks_data(m->starter)) which[n] = 0, out[n++] = m->stats_mode ? "X: sprite" : "X: IVs";
+  which[n] = 1, out[n++] = "ZR: flip";
+  if (!(g_nav && g_nav->order && g_nav->n_order <= 1)) which[n] = 2, out[n++] = "Left: prev", which[n] = 3, out[n++] = "Right: next";
+  return n;
+}
+/* the cry the mirror says was played since `snd` sounds ago: one, the last of its cries, none when it has none */
+static void check_cry(const pdp_state* m, int snd, const char* when) {
+  char key[48];
+  const int n = m->n_cries;
+  snprintf(key, sizeof key, "cry/%d-%d", n > 0 ? m->cries[n - 1].species : 0, n > 0 ? m->cries[n - 1].form : 0);
+  CHECK(n_sound == snd + (n > 0 ? 1 : 0) && (n == 0 || !strcmp(g_sound, key)), "%s: species %d, %d cries, %d sounds (last '%s', wanted '%s')", when, m->species, n, n_sound - snd, g_sound, n > 0 ? key : "none");
+}
 /* what the two screens draw, against the mirror model */
 static bool g_buy; /* the page was given a profile to write to: the candy hint */
+static int seen_chart, seen_chart_gold, seen_chart_hidden;
+#define CH_CX 100.0f
+#define CH_CY 104.0f
+#define CH_R 40.0f
+/* the stats view: the sprite and its icon are gone, the IV chart is there when the view says so and its corners are where the IVs put them */
+static void check_chart(const pdp_state* m, int trial, const char* when) {
+  const pdp_view* v = &m->v;
+  const rr_color bg = RR_RGBA(0xd8, 0xe0, 0xf0, 159), green = RR_RGBA(0x98, 0xd8, 0xa0, 191), gold = RR_RGBA(0xf8, 0xd0, 0x38, 191);
+  int n_bg = 0, n_green = 0, n_gold = 0;
+  for (int i = 0; i < n_trect; i++) {
+    n_bg += g_trect[i].c == bg;
+    if (g_trect[i].c == green || g_trect[i].c == gold) {
+      n_green += g_trect[i].c == green, n_gold += g_trect[i].c == gold;
+    }
+  }
+  CHECK(!v->chart_shown || !v->sprite_shown, "trial %d %s species %d: the chart and the sprite together", trial, when, m->species);
+  CHECK(v->sprite_shown || (n_sprite_draw == 0 && n_icons == 0), "trial %d %s species %d: a sprite in the stats view", trial, when, m->species);
+  CHECK((n_bg > 0) == v->chart_shown, "trial %d %s species %d: the chart %d, shown %d", trial, when, m->species, n_bg, v->chart_shown);
+  if (!v->chart_shown) {
+    CHECK(n_green == 0 && n_gold == 0 && count_prefix("<pokemonInfo:stat.") == 0, "trial %d %s species %d: a chart without the view", trial, when, m->species);
+    seen_chart_hidden += !v->sprite_shown;
+    return;
+  }
+  seen_chart++;
+  const bool all31 = v->chart_ivs[0] == 31 && v->chart_ivs[1] == 31 && v->chart_ivs[2] == 31 && v->chart_ivs[3] == 31 && v->chart_ivs[4] == 31 && v->chart_ivs[5] == 31;
+  seen_chart_gold += all31;
+  /* its corners: HP up, Attack and Defence right, Special Attack and Special Defence left, Speed down, each as far out as its IV is of 31; the shape is every pixel
+   * whose centre is inside the six corners (even-odd, so a corner at the middle leaves its notch empty), and nothing else */
+  static const float PX[6] = {0, 0.825f, 0.825f, 0, -0.825f, -0.825f}, PY[6] = {-1, -0.5f, 0.5f, 1, 0.5f, -0.5f}; /* HP, Atk, Def, Spd, SpDef, SpAtk: the drawing order */
+  static const int PS[6] = {0, 1, 2, 5, 4, 3};
+  float cx[6], cy[6];
+  for (int i = 0; i < 6; i++) {
+    const float f = (float)v->chart_ivs[PS[i]] / 31.0f;
+    cx[i] = CH_CX + CH_R * PX[i] * f;
+    cy[i] = CH_CY + CH_R * PY[i] * f;
+  }
+  static unsigned char painted[96][96];
+  memset(painted, 0, sizeof painted);
+  const int ox = (int)CH_CX - 48, oy = (int)CH_CY - 48;
+  for (int i = 0; i < n_trect; i++) {
+    if (g_trect[i].c != green && g_trect[i].c != gold) continue;
+    const int y = (int)g_trect[i].y - oy;
+    if (y < 0 || y >= 96) continue;
+    for (int px = (int)ceilf(g_trect[i].x - 0.5f); (float)px + 0.5f < g_trect[i].x + g_trect[i].w; px++)
+      if (px - ox >= 0 && px - ox < 96) painted[y][px - ox]++;
+  }
+  int wrong = 0, inside_n = 0;
+  for (int y = 0; y < 96; y++)
+    for (int x = 0; x < 96; x++) {
+      const float qx = (float)(x + ox) + 0.5f, qy = (float)(y + oy) + 0.5f;
+      bool inside = false;
+      for (int i = 0, j = 5; i < 6; j = i++)
+        if ((cy[i] > qy) != (cy[j] > qy) && qx < (cx[j] - cx[i]) * (qy - cy[i]) / (cy[j] - cy[i]) + cx[i]) inside = !inside;
+      inside_n += inside;
+      wrong += (painted[y][x] != 0) != inside || painted[y][x] > 1;
+    }
+  CHECK(wrong <= 2, "trial %d %s species %d: %d pixels of the shape are wrong (%d inside)", trial, when, m->species, wrong, inside_n);
+  if (inside_n >= 30) CHECK(all31 ? n_gold > 0 && n_green == 0 : n_green > 0 && n_gold == 0, "trial %d %s species %d: the colour of the shape (%d green, %d gold)", trial, when, m->species, n_green, n_gold);
+  else CHECK(n_gold + n_green == (inside_n ? n_gold + n_green : 0), "trial %d %s species %d: a shape with no area", trial, when, m->species);
+  /* the names round it and the values under them (gold at 31) */
+  static const float MX[6] = {0, 0.825f, 0.825f, -0.825f, -0.825f, 0}, MY[6] = {-1, -0.5f, 0.5f, -0.5f, 0.5f, 1};
+  static const float OX[6] = {0, 1, -1, 1, -1, -3}, OY[6] = {0, 5, 0, 5, 0, 0};
+  static const char* const ST[6] = {"hp", "atk", "def", "spatk", "spdef", "spd"};
+  for (int st = 0; st < 6; st++) {
+    char name[64], val[8];
+    snprintf(name, sizeof name, "<pokemonInfo:stat.%sShortened>", ST[st]);
+    snprintf(val, sizeof val, "%d", v->chart_ivs[st]);
+    const float lx = CH_CX + CH_R * MX[st] * 1.325f, ly = CH_CY + CH_R * MY[st] * 1.325f - 4.0f;
+    const drawn_t* label = NULL;
+    const drawn_t* value = NULL;
+    for (int i = 0; i < n_drawn; i++) {
+      if (g_drawn[i].style != TS_STATS_HEXAGON) continue;
+      if (!strcmp(g_drawn[i].text, name)) label = &g_drawn[i];
+      if (!strcmp(g_drawn[i].text, val) && fabsf(g_drawn[i].x - lx) < 0.01f && fabsf(g_drawn[i].y - (ly + OY[st] + 8.0f)) < 0.01f) value = &g_drawn[i];
+    }
+    CHECK(label && fabsf(label->x - (lx + OX[st])) < 0.01f && fabsf(label->y - (ly + OY[st])) < 0.01f && label->align_x100 == 50,
+          "trial %d %s species %d: the name of stat %d at %.2f %.2f", trial, when, m->species, st, label ? (double)label->x : 0.0, label ? (double)label->y : 0.0);
+    CHECK(value && (v->chart_ivs[st] == 31) == (value->color == text_color(TS_SUMMARY_GOLD, false)), "trial %d %s species %d: the value of stat %d (%s)", trial, when, m->species, st, val);
+  }
+}
 static void check_page(const pdp_state* m, int trial, const char* when) {
   const pdp_view* v = &m->v;
   const uint16_t sp = m->species;
@@ -342,6 +451,7 @@ static void check_page(const pdp_state* m, int trial, const char* when) {
       CHECK(im->tint == (v->icons[i] == PDP_ICON_BLACK ? RR_RGBA(0, 0, 0, 255) : v->icons[i] == PDP_ICON_GREY ? RR_RGBA(0x80, 0x80, 0x80, 255) : rgb(TINT[i])), "trial %d %s species %d: star %d", trial, when, sp, i);
   }
   CHECK(images_of("images/ui/shiny_icons") == want_icons, WHO);
+  check_chart(m, trial, when);
   /* ---- bottom */
   draw(1);
   CHECK(n_rects[1] > 0 && g_rect0[1].x == 0 && g_rect0[1].y == 0 && g_rect0[1].w == 320 && g_rect0[1].h == 240, WHO);
@@ -369,11 +479,21 @@ static void check_page(const pdp_state* m, int trial, const char* when) {
     d = find(hints[i]);
     CHECK(d && d->y == 224 && d->x == hint_x(TS_INSTRUCTIONS_TEXT, 10, hints, i), "trial %d %s species %d: hint %s", trial, when, sp, hints[i]);
   }
+  /* the second row: the stats view while the starter is caught, the back sprite, the neighbours while the list has any */
+  const char* hints2[4];
+  int which2[4];
+  const int n2 = expect_hints2(m, hints2, which2);
+  int at213 = 0;
+  for (int i = 0; i < n_drawn; i++) at213 += g_drawn[i].y == 213;
+  CHECK(at213 == n2, "trial %d %s species %d: %d hints on the second row for %d", trial, when, sp, at213, n2);
+  for (int i = 0; i < n2; i++) {
+    d = find(hints2[i]);
+    CHECK(d && d->y == 213 && d->x == hint_x(TS_INSTRUCTIONS_TEXT, 10, hints2, i), "trial %d %s species %d: hint %s", trial, when, sp, hints2[i]);
+  }
 #undef WHO
 }
 
 /* ------------------------------------------------------------------ the data */
-static gc_system sys;
 static uint32_t g_seed = 12345;
 static uint32_t rnd(uint32_t n) {
   g_seed = g_seed * 1103515245u + 12345u;
@@ -428,6 +548,15 @@ static void fill_species(uint16_t sp) {
   e->seen_attr = rnd(3) == 0 ? 1 : 0;
   e->caught_count = rnd(100);
   e->hatched_count = rnd(100);
+  const int ivm = (int)rnd(5); /* all 31, all 0, one IV, or anything */
+  for (int k = 0; k < 6; k++) e->ivs[k] = (uint8_t)(ivm == 0 ? 31 : ivm == 1 ? 0 : ivm == 2 ? (k == (int)rnd(6) ? 31 : 0) : rnd(32));
+  /* the draws are as they were; some of "anything" are made the cases a fuzzy rule gets wrong: all 31 but one 30 (not perfect), all 30 or 31 */
+  if (ivm >= 3 && e->ivs[0] % 8 == 0) {
+    for (int k = 0; k < 6; k++) e->ivs[k] = 31;
+    e->ivs[e->ivs[1] % 6] = 30;
+  } else if (ivm >= 3 && e->ivs[0] % 8 == 1) {
+    for (int k = 0; k < 6; k++) e->ivs[k] = (uint8_t)(30 + (e->ivs[k] & 1));
+  }
   /* RibbonData: none, a few or nearly all of its 39 bits */
   const uint64_t ribbons = ((uint64_t)rnd(1u << 20) << 20 | rnd(1u << 20)) & ((UINT64_C(1) << 39) - 1);
   const int rm = (int)rnd(5);
@@ -465,7 +594,7 @@ int main(void) {
   int seen_stats = 0, seen_rows = 0, seen_scrolled = 0, cancels = 0, panels_closed_exits = 0;
   int seen_tm_line = 0, seen_tm_icons = 0;
   int seen_tray = 0, seen_tray_icons = 0, seen_tray_empty = 0, seen_tray_down = 0, seen_no_ribbons = 0;
-  int seen_nobiome = 0, seen_noevo = 0, seen_biome_rows = 0, seen_species_rows = 0, seen_dim = 0, seen_small = 0, seen_scrolls_lists = 0;
+  int seen_note_y = 0, seen_nobiome = 0, seen_noevo = 0, seen_biome_rows = 0, seen_species_rows = 0, seen_dim = 0, seen_small = 0, seen_scrolls_lists = 0;
   int seen_noegg = 0, seen_unlevelled = 0, seen_unlit = 0, seen_icons = 0, seen_box = 0, seen_no_box = 0, seen_dashes = 0, seen_note[5] = {0};
   /* every species with a category of its own, on each of its forms, all of it caught and seen: the random trials below meet them only by luck */
   {
@@ -524,9 +653,10 @@ int main(void) {
     pdp_state m;
     pdp_open(&m, &sys, sp, with ? &given : NULL);
     g_top = NULL;
-    const int push = n_push, sel0 = n_select;
+    const int push = n_push, sel0 = n_select, snd0 = n_sound;
     const pokedexpage_args a = {&sys, sp, with ? &given : NULL, exit_cb, NULL};
     pokedexpage_screen_open(&a);
+    check_cry(&m, snd0, "a page opened from the list");
     CHECK(n_push == push + 1 && g_top && (g_top->flags & UI_FADE) && !(g_top->flags & UI_OVERLAY) && n_select == sel0, "trial %d: pushed over the list with a fade", trial);
     check_page(&m, trial, "open");
     /* the sprite: nothing until the page has rested, then the one the model asks for, tinted as it says */
@@ -550,9 +680,10 @@ int main(void) {
       const int i = (int)rnd(5);
       const pdp_view before = m.v;
       const bool ok = pdp_input(&m, MODEL[i]);
-      const int sel = n_select, err = n_error, loads2 = n_load;
+      const int sel = n_select, err = n_error, loads2 = n_load, snd = n_sound;
       CHECK(g_top->input(g_top, BUTTONS[i]), "trial %d: the press is taken", trial);
       CHECK(n_select == sel + (ok ? 1 : 0) && n_error == err, "trial %d species %d button %d: sound", trial, sp, i);
+      check_cry(&m, snd, "a press");
       check_page(&m, trial, "after a press");
       seen_special[m.v.category_shown ? m.v.category_special : 0]++;
       seen_crop += !m.v.uncaught && m.v.candy >= 0 && m.v.candy_crop >= 1;
@@ -613,11 +744,20 @@ int main(void) {
         seen_no_ribbons += no_ribbons;
         CHECK(!!find("<pokedexUiHandler:noBiomes>") == no_biomes && !!find("<pokedexUiHandler:noEvolutions>") == no_evos, "trial %d species %d entry %d: nowhere / none", trial, sp, opt);
         seen_nobiome += no_biomes, seen_noevo += no_evos;
+        {   /* a note stands on its own line, above the second row of hints (y 213) */
+          static const char* const NOTES[5] = {"<pokedexUiHandler:noEggMoves>", "<pokedexUiHandler:noTmMoves>", "<pokedexUiHandler:noRibbons>",
+                                               "<pokedexUiHandler:noBiomes>", "<pokedexUiHandler:noEvolutions>"};
+          for (int q = 0; q < 5; q++) {
+            const drawn_t* nd = find(NOTES[q]);
+            if (nd) { CHECK(nd->y == 201.0f, "trial %d species %d entry %d: the note's line is at y %.0f", trial, sp, opt, (double)nd->y); seen_note_y++; }
+          }
+        }
         CHECK(find("<pokedexUiHandler:menuBaseStats>") != NULL, "trial %d: the menu stays", trial);
         continue;
       }
       CHECK(!find("<pokedexUiHandler:menuBaseStats>"), "trial %d: the panel takes the menu's place", trial);
-      CHECK(find("B: back") && !find("R: shiny") && !find("L: form") && !find("ZL: gender"), "trial %d: only B in a panel", trial);
+      CHECK(find("B: back") && !find("R: shiny") && !find("L: form") && !find("ZL: gender") && !find("ZR: flip") && !find("X: IVs") && !find("X: sprite") && !find("Left: prev") && !find("Right: next"),
+            "trial %d: only B in a panel", trial);
       /* the card's buttons do nothing while a panel is up */
       {
         const int s0 = n_select, e0 = n_error;
@@ -912,7 +1052,9 @@ int main(void) {
             l.cursor = row;
           }
           draw(1);
-          CHECK(g_cur_y == 9.0f + 20.0f * (float)l.cursor + 10.0f, "trial %d: cursor after a tap", trial);
+          /* a list that scrolls shows its cursor only on Cancel */
+          const bool cursor_on = !l.scrolls || e[l.scroll + l.cursor].kind == PDE_CANCEL;
+          CHECK(cursor_on ? g_cur_y == 9.0f + 20.0f * (float)l.cursor + 10.0f : n_cursors == 0, "trial %d: cursor after a tap", trial);
           CHECK(!g_top->touch(g_top, wide ? 3 : 39, 30) && !g_top->touch(g_top, wide ? 316 : 281, 30) && !g_top->touch(g_top, 100, 8) && !g_top->touch(g_top, 100, 9 + 20 * (float)l.rows), "trial %d: off the list", trial);
           seen_scrolls_lists += l.scrolls;
         }
@@ -1009,43 +1151,43 @@ int main(void) {
     }
     const pokedexpage_args a = {&sys, 172, NULL, exit_cb, NULL};
     pokedexpage_screen_open(&a);
-    pdp_state m[3];
-    pdp_open(&m[0], &sys, 172, NULL);
+    pdp_state m;
+    pdp_nav nav;
+    pdp_nav_open(&nav, NULL, 0);
+    pdp_open(&m, &sys, 172, NULL);
     const int ex = n_exit;
     for (int step = 0; step < 2; step++) {
       g_top->update(g_top, 500);
       const int loads = n_load;
       press(BTN_UP); /* the menu wraps to Evolutions */
-      pdp_input(&m[step], PDP_UP);
+      pdp_input(&m, PDP_UP);
       press(BTN_ACTION);
       pdp_entry e[PDP_ENTRIES];
-      const int n = pdp_evolutions(&m[step], e);
+      const int n = pdp_evolutions(&m, e);
       pdp_list l;
       pdp_list_open(&l, e, n);
       /* Pichu's list starts on Pikachu; Pikachu's on Pichu, so one row further is Raichu */
       for (int k = 0; k < step; k++) pdp_list_move(&l, true), press(BTN_DOWN);
       const pdp_entry* at = &e[l.scroll + l.cursor];
       CHECK(at->kind == PDE_EVO && (step ? at->id == 26 || at->id == 2026 : at->id == 25), "step %d: the entry is %d %d", step, at->kind, at->id);
-      const int sel = n_select;
+      const int sel = n_select, snd = n_sound;
       if (step) press(BTN_ACTION);
       else CHECK(g_top->touch(g_top, 100, 9.0f + 20.0f * (float)l.cursor + 3), "a second tap opens it");
       CHECK(n_select == sel + 1, "step %d: opening sounds", step);
-      pdp_prefs next = m[step].saved;
-      next.form = at->source;
-      pdp_open(&m[step + 1], &sys, (uint16_t)at->id, &next);
-      check_page(&m[step + 1], -100 - step, "a page opened from the list");
+      pdp_nav_enter(&nav, &m, (uint16_t)at->id, at->source, at->kind == PDE_FORM);
+      check_page(&m, -100 - step, "a page opened from the list");
+      check_cry(&m, snd, "a page opened from the list");
       g_top->update(g_top, 500);
       CHECK(n_load == loads + 1 && g_loaded.species == at->id, "step %d: its sprite is read (%d)", step, g_loaded.species);
     }
     for (int step = 1; step >= 0; step--) {
-      const int sel = n_select;
+      const int sel = n_select, err = n_error;
       press(BTN_CANCEL);
-      CHECK(n_select == sel + 1 && n_exit == ex, "B goes back a page, not out");
-      const pdp_prefs kept = m[step].saved; /* pdp_open clears the state it is in */
-      pdp_open(&m[step], &sys, m[step].species, &kept);
-      check_page(&m[step], -110 - step, "back again");
+      CHECK(n_select == sel && n_error == err && n_exit == ex, "B goes back a page, not out, and makes no sound");
+      pdp_nav_cancel(&nav, &m);
+      check_page(&m, -110 - step, "back again");
       g_top->update(g_top, 500);
-      CHECK(g_loaded.species == m[step].species, "its sprite is read again");
+      CHECK(g_loaded.species == m.species, "its sprite is read again");
     }
     press(BTN_CANCEL);
     CHECK(n_exit == ex + 1, "and B on the first page leaves");
@@ -1059,7 +1201,9 @@ int main(void) {
     }
     const pokedexpage_args a = {&sys, 6, NULL, exit_cb, NULL};
     pokedexpage_screen_open(&a);
-    pdp_state m, opened;
+    pdp_state m;
+    pdp_nav nav;
+    pdp_nav_open(&nav, NULL, 0);
     pdp_open(&m, &sys, 6, NULL);
     g_top->update(g_top, 500);
     press(BTN_UP);
@@ -1073,15 +1217,13 @@ int main(void) {
     const pdp_entry* at = &e[l.scroll + l.cursor];
     CHECK(at->kind == PDE_FORM && at->source != m.form_index, "Charizard has another form (%d %d)", at->kind, at->source);
     press(BTN_ACTION);
-    pdp_prefs next = m.saved;
-    next.form = at->source;
-    pdp_open(&opened, &sys, 6, &next);
-    check_page(&opened, -120, "the form opened");
+    const int form = at->source;
+    pdp_nav_enter(&nav, &m, 6, form, true);
+    check_page(&m, -120, "the form opened");
     g_top->update(g_top, 500);
-    CHECK(opened.form_index == at->source && g_loaded.form == at->source, "its sprite: form %d", g_loaded.form);
+    CHECK(m.form_index == form && g_loaded.form == form, "its sprite: form %d", g_loaded.form);
     press(BTN_CANCEL);
-    const pdp_prefs kept = m.saved;
-    pdp_open(&m, &sys, 6, &kept);
+    pdp_nav_cancel(&nav, &m);
     check_page(&m, -121, "back in the form it was left in");
     g_top->update(g_top, 500);
     CHECK(g_loaded.form == 0, "its sprite: form %d", g_loaded.form);
@@ -1108,6 +1250,167 @@ int main(void) {
     CHECK(n_exit == ex, "16 pages back");
     press(BTN_CANCEL);
     CHECK(n_exit == ex + 1, "the 17th leaves");
+  }
+  /* LEFT and RIGHT, X, ZR and B, in random order, over lists and over all species: the screen against the model's own moves between pages */
+  {
+    enum { K_LEFT, K_RIGHT, K_B, K_X, K_ZR, K_SHINY, K_FORM, K_GENDER, K_TAP, K_EVO };
+    int noevo = 0, entered = 0, entered_form = 0;
+    int steps = 0, refused = 0, walked = 0, popped = 0, left_page = 0, x_on = 0, x_off = 0, x_refused = 0, flipped = 0, cried = 0, taps = 0, charts = 0, lists_of_one = 0, in_stats_moved = 0;
+    for (int trial = 0; trial < 600; trial++) {
+      memset(&sys, 0, sizeof sys);
+      const int base = 10 + (int)rnd(PR_SPECIES_COUNT - 21);
+      for (int d = -10; d <= 10; d++) {
+        const pr_species* row = &pr_species_table[base + d];
+        fill_species(row->id);
+        if (row->starter > 0 && row->starter != row->id) fill_species((uint16_t)row->starter);
+        if (rnd(2)) sys.dex[row->id].caught_attr = gc_species_full_unlocks_data(row->id); /* more caught pages: the chart is only for those */
+      }
+      const int kind = (int)rnd(4); /* 0, 1: all species; 2: a list; 3: a list of one */
+      uint16_t order[9];
+      int n_order = 0;
+      uint16_t start = pr_species_table[base].id;
+      if (kind >= 2) {
+        n_order = kind == 3 ? 1 : 2 + (int)rnd(8);
+        for (int i = 0; i < n_order;) {
+          const uint16_t id = pr_species_table[base + (int)rnd(21) - 10].id;
+          bool dup = false;
+          for (int j = 0; j < i; j++) dup = dup || order[j] == id;
+          if (!dup) order[i++] = id;
+        }
+        start = order[rnd((uint32_t)n_order)];
+        lists_of_one += kind == 3;
+      }
+      const pokedexpage_args a = {&sys, start, NULL, exit_cb, NULL, NULL, NULL, kind >= 2 ? order : NULL, n_order};
+      pdp_state m;
+      pdp_nav nav;
+      pdp_nav_open(&nav, a.order, a.n_order);
+      g_nav = &nav;
+      pdp_open(&m, &sys, start, NULL);
+      const int snd0 = n_sound;
+      pokedexpage_screen_open(&a);
+      check_cry(&m, snd0, "the first page");
+      check_page(&m, trial, "walk: open");
+      const int ex0 = n_exit;
+      for (int step = 0; step < 18; step++) {
+        const int pick = (int)rnd(24);
+        const int k = pick < 4 ? K_LEFT : pick < 8 ? K_RIGHT : pick < 10 ? K_B : pick < 13 ? K_X : pick < 15 ? K_ZR : pick < 16 ? K_SHINY : pick < 17 ? K_FORM : pick < 18 ? K_GENDER : pick < 20 ? K_TAP : K_EVO;
+        int sel = n_select, err = n_error, snd = n_sound;
+        const int loads = n_load;
+        int want_sel = 0, want_err = 0, want_exit = 0, evo_n = 1;
+        int what = k;
+        if (k == K_EVO) { /* the menu down to Evolutions, A, and a species or a form of the list chosen with A */
+          while (m.v.menu_cursor != 8) pdp_input(&m, PDP_DOWN), press(BTN_DOWN);
+          pdp_entry e[PDP_ENTRIES];
+          const int n = pdp_evolutions(&m, e);
+          evo_n = n;
+          sel = n_select, err = n_error;
+          press(BTN_ACTION);
+          m.n_cries = 0; /* A on a menu entry sounds no cry (the mirror's last one is from the button before) */
+          if (n <= 0) {
+            want_err = 1;
+            noevo++;
+          } else {
+            int at = -1, first = (int)rnd(8);
+            for (int i = 0; i < n; i++)
+              if ((e[i].kind == PDE_PREVO || e[i].kind == PDE_EVO || e[i].kind == PDE_FORM) && (at < 0 || first-- > 0)) at = i;
+            pdp_list l;
+            pdp_list_open(&l, e, n);
+            CHECK(n_select == sel + 1 && at >= 0, "trial %d: the list opens (%d entries, %d)", trial, n, at);
+            for (int guard = 0; at >= 0 && l.scroll + l.cursor != at && guard < PDP_ENTRIES; guard++) pdp_list_move(&l, true), press(BTN_DOWN);
+            sel = n_select, snd = n_sound;
+            press(at >= 0 ? BTN_ACTION : BTN_CANCEL);
+            if (at >= 0) {
+              pdp_nav_enter(&nav, &m, (uint16_t)e[at].id, e[at].source, e[at].kind == PDE_FORM);
+              entered++;
+              entered_form += e[at].kind == PDE_FORM;
+            }
+            want_sel = 1;
+          }
+        } else if (k == K_TAP) { /* a tap on a hint of the second row */
+          const char* h2[4];
+          int which[4];
+          const int n2 = expect_hints2(&m, h2, which);
+          const int h = (int)rnd((uint32_t)n2);
+          const float y = 210.0f + (float)rnd(12); /* the band of the second row: 209 to 222 */
+          CHECK(g_top->touch(g_top, hint_x(TS_INSTRUCTIONS_TEXT, 10, h2, h) + 3, y), "trial %d: a tap on '%s'", trial, h2[h]);
+          what = which[h] == 0 ? K_X : which[h] == 1 ? K_ZR : which[h] == 2 ? K_LEFT : K_RIGHT;
+          taps++;
+        } else {
+          static const ui_button B[8] = {BTN_LEFT, BTN_RIGHT, BTN_CANCEL, BTN_CYCLE_TERA, BTN_CYCLE_ABILITY, BTN_CYCLE_SHINY, BTN_CYCLE_FORM, BTN_CYCLE_GENDER};
+          CHECK(g_top->input(g_top, B[k]) || k >= K_SHINY, "trial %d: the press is taken", trial);
+        }
+        const bool was_stats = m.stats_mode;
+        const uint16_t was_species = m.species;
+        if (what == K_LEFT || what == K_RIGHT) {
+          const pdp_nav_result r = pdp_nav_step(&nav, &m, what == K_RIGHT);
+          want_err = r == PDP_NAV_ERROR;
+          walked += r == PDP_NAV_NOTHING;
+          refused += want_err;
+          in_stats_moved += r == PDP_NAV_NOTHING && was_stats;
+        } else if (what == K_B) {
+          const int back = nav.n_back;
+          const pdp_nav_result r = pdp_nav_cancel(&nav, &m);
+          want_sel = r == PDP_NAV_SELECT || r == PDP_NAV_EXIT;
+          want_exit = r == PDP_NAV_EXIT;
+          popped += r == PDP_NAV_NOTHING && back > 0;
+          x_off += r == PDP_NAV_SELECT;
+          left_page += want_exit;
+        } else if (what == K_X) {
+          const bool ok = pdp_input(&m, PDP_TOGGLE_STATS);
+          want_err = m.error;
+          want_sel = ok && !m.error;
+          x_refused += m.error;
+          x_on += ok && m.stats_mode;
+          x_off += ok && !m.stats_mode;
+        } else if (what == K_ZR) {
+          want_sel = pdp_input(&m, PDP_TOGGLE_BACK);
+          flipped++;
+        } else if (what != K_EVO) { /* (the list's entry was entered above) */
+          static const pdp_button M[3] = {PDP_CYCLE_SHINY, PDP_CYCLE_FORM, PDP_CYCLE_GENDER};
+          want_sel = pdp_input(&m, M[what - K_SHINY]);
+        }
+        CHECK(n_select == sel + want_sel && n_error == err + want_err && n_exit == ex0 + want_exit,
+              "trial %d step %d (button %d, species %d -> %d): %d selects for %d, %d errors for %d, %d exits for %d", trial, step, what, was_species, m.species, n_select - sel, want_sel,
+              n_error - err, want_err, n_exit - ex0, want_exit);
+        steps++;
+        if (want_exit) {
+          const int s1 = n_select, e1 = n_error;
+          press(BTN_LEFT);
+          press(BTN_RIGHT);
+          press(BTN_CANCEL);
+          press(BTN_CYCLE_TERA);
+          CHECK(n_select == s1 && n_error == e1 && n_exit == ex0 + 1, "trial %d: nothing after leaving", trial);
+          break;
+        }
+        check_cry(&m, snd, "a button");
+        cried += m.n_cries > 0;
+        check_page(&m, trial, "walk");
+        /* a new page has no line from the last one under its menu (the line of "no evolutions" stays only on the page it was said on) */
+        const bool moved = (what == K_LEFT || what == K_RIGHT) ? !want_err : what == K_B ? m.species != was_species : what == K_EVO ? !want_err : false;
+        if (moved) CHECK(!find("<pokedexUiHandler:noEvolutions>") && !find("<pokedexUiHandler:noTmMoves>") && !find("<pokedexUiHandler:noEggMoves>"), "trial %d: a line stays on the new page", trial);
+        if (what == K_EVO && want_err) CHECK(!!find("<pokedexUiHandler:noEvolutions>") == (evo_n == 0), "trial %d: no evolutions, and it says so", trial);
+        charts += m.v.chart_shown;
+        g_top->update(g_top, 200);
+        if (m.v.sprite_shown) {
+          CHECK(g_loaded.species == m.species && g_loaded.form == (m.v.sprite_form > 0 ? m.v.sprite_form : 0) && g_loaded.female == (m.v.sprite_female == 1) && g_loaded.shiny == (m.v.sprite_shiny == 1) &&
+                    g_loaded.variant == (m.v.sprite_variant > 0 ? m.v.sprite_variant : 0) && g_loaded.back == m.back_sprite && n_load <= loads + 1,
+                "trial %d species %d: the sprite asked for (%d %d%s)", trial, m.species, g_loaded.species, g_loaded.form, g_loaded.back ? " back" : "");
+        } else {
+          CHECK(n_load == loads, "trial %d species %d: no sprite is read while the chart is up", trial, m.species);
+        }
+        CHECK(n_free <= n_free, "never");
+      }
+      /* leave through the second row's last resort: B until out */
+      if (n_exit == ex0) {
+        for (int i = 0; i < 20 && n_exit == ex0; i++) press(BTN_CANCEL);
+        CHECK(n_exit == ex0 + 1, "trial %d: B comes out in the end", trial);
+      }
+    }
+    g_nav = NULL;
+    CHECK(steps > 8000 && refused > 300 && walked > 2500 && popped > 250 && left_page > 100 && x_on > 500 && x_off > 400 && x_refused > 200 && flipped > 800 && cried > 3000 && taps > 600 &&
+              charts > 1500 && lists_of_one > 100 && in_stats_moved > 500 && entered > 300 && entered_form > 30 && noevo > 30,
+          "walks: %d steps, %d refused, %d moved, %d popped, %d left, %d X on, %d X off, %d X refused, %d flips, %d cries, %d taps, %d charts, %d lists of one, %d moves in the stats view, %d evolution entries (%d forms), %d without",
+          steps, refused, walked, popped, left_page, x_on, x_off, x_refused, flipped, cried, taps, charts, lists_of_one, in_stats_moved, entered, entered_form, noevo);
   }
   /* a tray with more than four rows (Eevee's line, every ribbon): the rows follow the cursor, and a tap counts from the first row shown */
   {
@@ -1151,7 +1454,7 @@ int main(void) {
   }
   /* the candy menu: SELECT, the rows, the purchases and their undoing when the profile cannot be written */
   {
-    int seen_menu = 0, seen_refused = 0, seen_bought[4] = {0}, seen_short = 0, seen_full = 0, seen_unsaved[2] = {0}, seen_five = 0, seen_uncaught_line = 0;
+    int seen_menu = 0, seen_refused = 0, seen_bought[4] = {0}, seen_short = 0, seen_full = 0, seen_unsaved[2] = {0}, seen_five = 0, seen_uncaught_line = 0, seen_kept = 0;
     for (int trial = 0; trial < 3000; trial++) {
       memset(&sys, 0, sizeof sys);
       const uint16_t sp = pick_species(trial);
@@ -1181,6 +1484,8 @@ int main(void) {
       /* the look the player chose must still be there after a purchase */
       if (rnd(2)) pdp_input(&m, PDP_CYCLE_SHINY), press(BTN_CYCLE_SHINY);
       if (rnd(2)) pdp_input(&m, PDP_CYCLE_FORM), press(BTN_CYCLE_FORM);
+      if (rnd(3) == 0) pdp_input(&m, PDP_TOGGLE_STATS), press(BTN_CYCLE_TERA); /* the stats view and the back sprite stay through a purchase */
+      if (rnd(3) == 0) pdp_input(&m, PDP_TOGGLE_BACK), press(BTN_CYCLE_ABILITY);
       n = pdp_candies(&m, c);
       const int row = (int)rnd(PDP_MENU);
       for (int i = 0; i < row; i++) pdp_input(&m, PDP_DOWN), press(BTN_DOWN);
@@ -1234,7 +1539,7 @@ int main(void) {
       const bought_t before = bought_now(st);
       n_saves = 0;
       save_fails_at = rnd(3) == 0 ? 1 + (int)rnd(2) : 0;
-      const int s0 = n_select, e0 = n_error;
+      const int s0 = n_select, e0 = n_error, snd_buy = n_sound;
       if (tapped) g_top->touch(g_top, 100, 9.0f + 20.0f * (float)at + 3);
       else press(BTN_ACTION);
       const bought_t after = bought_now(st);
@@ -1268,9 +1573,13 @@ int main(void) {
         /* the page is read again, the menu where it was */
         pdp_state now;
         const pdp_prefs kept = m.saved;
-        pdp_open(&now, &sys, sp, &kept);
+        pdp_carry carry;
+        pdp_carry_of(&m, &carry);
+        pdp_open_carry(&now, &sys, sp, &kept, &carry);
         for (int i = 0; i < row; i++) pdp_input(&now, PDP_DOWN);
         check_page(&now, trial, "after a purchase");
+        check_cry(&now, snd_buy, "after a purchase"); /* setSpeciesDetails: the page's cry again */
+        seen_kept += now.stats_mode || now.back_sprite;
         seen_bought[pick->kind]++;
       }
       save_fails_at = 0;
@@ -1284,7 +1593,7 @@ int main(void) {
       press(BTN_CANCEL);
     }
     CHECK(seen_menu > 1000 && seen_refused > 100 && seen_bought[0] > 50 && seen_bought[1] > 50 && seen_bought[2] > 50 && seen_short > 100 && seen_full > 20 && seen_unsaved[0] > 20 &&
-              seen_unsaved[1] > 20 && seen_five > 5 && seen_uncaught_line > 0,
+              seen_unsaved[1] > 20 && seen_five > 5 && seen_uncaught_line > 0 && seen_kept > 50,
           "candies %d %d %d %d %d %d %d %d %d %d %d", seen_menu, seen_refused, seen_bought[0], seen_bought[1], seen_bought[2], seen_short, seen_full, seen_unsaved[0], seen_unsaved[1], seen_five,
           seen_uncaught_line);
     g_buy = false;
@@ -1348,7 +1657,7 @@ int main(void) {
         seen_unlevelled, seen_unlit, seen_icons, seen_box, seen_no_box, seen_dashes);
   CHECK(seen_note[0] > 20 && seen_note[1] > 20 && seen_note[2] > 100 && seen_note[3] > 20 && seen_note[4] > 100, "notes %d %d %d %d %d", seen_note[0], seen_note[1], seen_note[2], seen_note[3], seen_note[4]);
   CHECK(seen_tm_line > 2000 && seen_tm_icons > 2000, "TM moves %d %d", seen_tm_line, seen_tm_icons);
-  CHECK(seen_nobiome > 5 && seen_noevo > 5 && seen_biome_rows > 500 && seen_species_rows > 500 && seen_dim > 100 && seen_scrolls_lists > 0, "lane E %d %d %d %d %d %d %d", seen_nobiome, seen_noevo, seen_biome_rows, seen_species_rows, seen_dim, seen_small, seen_scrolls_lists);
+  CHECK(seen_note_y > 20 && seen_nobiome > 5 && seen_noevo > 5 && seen_biome_rows > 500 && seen_species_rows > 500 && seen_dim > 100 && seen_scrolls_lists > 0, "lane E %d %d %d %d %d %d %d", seen_nobiome, seen_noevo, seen_biome_rows, seen_species_rows, seen_dim, seen_small, seen_scrolls_lists);
   CHECK(seen_tray > 200 && seen_tray_icons > 3000 && seen_tray_down > 5 && seen_no_ribbons > 20, "ribbons %d %d %d %d %d", seen_tray, seen_tray_icons, seen_tray_down, seen_no_ribbons, seen_tray_empty);
   CHECK(seen_crop > 50 && seen_uncaught > 50 && seen_female > 50 && seen_star > 20 && seen_black > 20 && seen_grey > 20, "reach %d %d %d %d %d %d", seen_crop, seen_uncaught, seen_female, seen_star, seen_black, seen_grey);
   printf("pokedexpage_screen_test: %d checks, %d failed\n", checks, failed);

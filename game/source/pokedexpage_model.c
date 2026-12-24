@@ -30,6 +30,8 @@
 #define SP_MANAPHY 490
 #define SP_PHIONE 489
 
+static int form_count(int species);
+
 /* normalForm (data/pokemon-species.ts): species whose form 0 has no name on the form line */
 static const uint16_t NORMAL_FORM[] = {25, 26, 133, 135, 136, 134, 196, 197, 470, 471, 700, 172, 479, 483, 484, 646, 649, 2658, 744, 800, 801, 802, 845, 893, 898};
 /* the species with no TM move in any form (the differential checks the list over every species) */
@@ -174,8 +176,8 @@ static void init_prefs(pdp_state* s) {
   s->prefs = s->saved;
   const uint64_t a = caught_of(s, s->species);
   /* show() calls this before it takes the species' dex entry, so upstream's isSeen reads the entry of the page shown before (none on a first open): only the
-   * starter's catch counts here, never the species' own seen attributes */
-  if (!caught_of(s, s->starter)) {
+   * starter's catch counts here, never the species' own seen attributes; when another page was up, its seen attribute counts (prev_seen) */
+  if (!s->prev_seen && !caught_of(s, s->starter)) {
     s->prefs = (pdp_prefs){PDP_UNSET, PDP_UNSET, PDP_UNSET, PDP_UNSET};
     return;
   }
@@ -244,6 +246,15 @@ static void set_details(pdp_state* s, pdp_prefs o) {
   if (!a) o = s->prefs; /* (undefined stays undefined) */
 
   const bool fc = form_caught(s), fs = seen(s);
+  if (fc && s->n_cries < 4) {
+    /* "Setting tint of the sprite": a caught form cries each time the details are set, with the crier forms[formIndex] (a species with no forms: itself) */
+    const int nf = form_count(s->species);
+    if (nf == 0 || (o.form >= 0 && o.form < nf)) {
+      s->cries[s->n_cries].species = s->species;
+      s->cries[s->n_cries].form = nf == 0 ? 0 : o.form;
+      s->n_cries++;
+    }
+  }
   v->shiny_overlay = o.shiny == 1;
   v->number_gold = o.shiny == 1;
   v->sprite_female = o.female == 1;
@@ -320,9 +331,38 @@ static void set_details(pdp_state* s, pdp_prefs o) {
   v->form_index = s->form_index;
 }
 
+/* showStats: the chart with the IVs of the dex entry of getStarterSpeciesId */
+static void show_chart(pdp_state* s) {
+  s->v.chart_shown = true;
+  s->v.chart_set = true;
+  memcpy(s->v.chart_ivs, s->sys->dex[page_starter(s)].ivs, sizeof s->v.chart_ivs);
+}
+
+/* toggleStatsMode */
+static void toggle_stats(pdp_state* s, bool on) {
+  if (on) {
+    show_chart(s);
+    s->stats_mode = true;
+    s->v.sprite_shown = false;
+    return;
+  }
+  s->stats_mode = false;
+  s->v.chart_shown = false;
+  s->v.chart_set = false;
+  s->v.sprite_shown = true;
+}
+
 static void set_species(pdp_state* s) {
   pdp_view* v = &s->v;
   v->dex_number = s->species % 2000;
+  if (s->stats_mode) {
+    if (caught_of(s, s->species)) { /* isCaught() */
+      show_chart(s);
+    } else {
+      v->chart_shown = false;
+      v->chart_set = false;
+    }
+  }
   const bool caught = caught_of(s, s->species) != 0;
   if (seen(s) || caught) {
     if (caught) {
@@ -345,8 +385,23 @@ static void set_species(pdp_state* s) {
 /* what lights the Ribbons entry and lets A open it: a ribbon of its own, or a classic win */
 static bool has_ribbons(const pdp_state* s) { return s->sys->dex[s->species].ribbon_flags || s->sys->starters[s->species].classic_win_count; }
 
-void pdp_open(pdp_state* s, const gc_system* sys, uint16_t species, const pdp_prefs* given) {
+void pdp_open(pdp_state* s, const gc_system* sys, uint16_t species, const pdp_prefs* given) { pdp_open_carry(s, sys, species, given, NULL); }
+
+void pdp_carry_of(const pdp_state* s, pdp_carry* c) {
+  c->stats_mode = s->stats_mode;
+  c->back_sprite = s->back_sprite;
+  c->prev_seen = s->sys->dex[s->species].seen_attr != 0;
+  memcpy(c->unlocked_variants, s->unlocked_variants, sizeof c->unlocked_variants);
+}
+
+void pdp_open_carry(pdp_state* s, const gc_system* sys, uint16_t species, const pdp_prefs* given, const pdp_carry* carry) {
   memset(s, 0, sizeof *s);
+  if (carry) {
+    s->stats_mode = carry->stats_mode;
+    s->back_sprite = carry->back_sprite;
+    s->prev_seen = carry->prev_seen;
+    memcpy(s->unlocked_variants, carry->unlocked_variants, sizeof s->unlocked_variants);
+  }
   s->sys = sys;
   s->species = species;
   s->starter = starter_cost(species) >= 0 ? species : data_starter(species);
@@ -364,12 +419,30 @@ void pdp_open(pdp_state* s, const gc_system* sys, uint16_t species, const pdp_pr
     s->v.menu_dark[i] = s->dark[i];
   }
   s->v.menu_cursor = s->cursor = 0;
+  s->v.sprite_shown = !s->stats_mode;
 }
+
+bool pdp_can_stats(const pdp_state* s) { return caught_of(s, s->starter) != 0; }
 
 bool pdp_input(pdp_state* s, pdp_button b) {
   const pdp_prefs props = attr_props(current_props(s));
   bool success = false;
+  s->error = false;
+  s->n_cries = 0;
   switch (b) {
+    case PDP_TOGGLE_STATS:
+      if (!pdp_can_stats(s)) { /* isStarterCaught */
+        s->error = true;
+        break;
+      }
+      toggle_stats(s, !s->stats_mode);
+      success = true;
+      break;
+    case PDP_TOGGLE_BACK:
+      s->back_sprite = !s->back_sprite;
+      set_details(s, (pdp_prefs){PDP_UNSET, PDP_UNSET, PDP_UNSET, PDP_UNSET}); /* setSpeciesDetails(species, {}, true) */
+      success = true;
+      break;
     case PDP_UP:
     case PDP_DOWN:
       s->cursor = b == PDP_UP ? (s->cursor ? s->cursor - 1 : PDP_MENU - 1) : (s->cursor + 1 < PDP_MENU ? s->cursor + 1 : 0);
@@ -834,4 +907,76 @@ void pdp_list_move(pdp_list* l, bool down) {
   }
   do list_step(l, down);
   while (l->header[l->scroll + l->cursor]);
+}
+
+/* ---- from page to page ---- */
+void pdp_nav_open(pdp_nav* nav, const uint16_t* order, int n_order) {
+  memset(nav, 0, sizeof *nav);
+  nav->order = order;
+  nav->n_order = order ? n_order : 0;
+}
+
+static void nav_remember(pdp_nav* nav, const pdp_state* s) {
+  if (nav->n_back == PDP_BACK) memmove(nav->back, nav->back + 1, sizeof nav->back[0] * (size_t)--nav->n_back);
+  nav->back[nav->n_back].species = s->species;
+  nav->back[nav->n_back++].prefs = s->saved;
+}
+
+/* show() on the page that is up: another species, the preferences it was given, what the handler keeps */
+static void nav_show(pdp_state* s, uint16_t species, const pdp_prefs* prefs) {
+  pdp_carry c;
+  pdp_carry_of(s, &c);
+  pdp_open_carry(s, s->sys, species, prefs, &c);
+}
+
+pdp_nav_result pdp_nav_step(pdp_nav* nav, pdp_state* s, bool right) {
+  s->error = false;
+  s->n_cries = 0;
+  if (nav->order && nav->n_order <= 1) {
+    s->error = true;
+    return PDP_NAV_ERROR;
+  }
+  if (nav->n_back == 0) nav_remember(nav, s); /* "always go back to first selection after scrolling around" */
+  const int len = nav->order ? nav->n_order : PR_SPECIES_COUNT;
+  int at = -1; /* indexOf / findIndex: -1 when the species is not there */
+  for (int i = 0; i < len && at < 0; i++)
+    if ((nav->order ? nav->order[i] : pr_species_table[i].id) == s->species) at = i;
+  const int to = right ? (at >= len - 1 ? 0 : at + 1) : (at <= 0 ? len - 1 : at - 1);
+  const uint16_t species = nav->order ? nav->order[to] : pr_species_table[to].id;
+  /* the form with the same key as the one shown, else the first form */
+  const char* key = form_key_of(s->species, s->form_index);
+  const int form = key ? form_of_key(species, key) : 0;
+  pdp_prefs prefs = s->saved;
+  prefs.form = form; /* the matching form */
+  nav_show(s, species, &prefs);
+  return PDP_NAV_NOTHING;
+}
+
+pdp_nav_result pdp_nav_cancel(pdp_nav* nav, pdp_state* s) {
+  s->error = false;
+  s->n_cries = 0;
+  if (s->stats_mode) { /* B leaves the stats view first */
+    toggle_stats(s, false);
+    return PDP_NAV_SELECT;
+  }
+  if (nav->n_back > 0) {
+    nav->n_back--;
+    const pdp_visit v = nav->back[nav->n_back];
+    nav->order = NULL; /* the pop passes no list */
+    nav->n_order = 0;
+    nav_show(s, v.species, &v.prefs);
+    return PDP_NAV_NOTHING; /* the pop is silent */
+  }
+  return PDP_NAV_EXIT;
+}
+
+void pdp_nav_enter(pdp_nav* nav, pdp_state* s, uint16_t species, int form, bool keep_order) {
+  nav_remember(nav, s); /* always */
+  if (!keep_order) {
+    nav->order = NULL;
+    nav->n_order = 0;
+  }
+  pdp_prefs prefs = s->saved;
+  prefs.form = form; /* the entry's form */
+  nav_show(s, species, &prefs);
 }

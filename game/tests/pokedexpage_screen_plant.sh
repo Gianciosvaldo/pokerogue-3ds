@@ -1,15 +1,18 @@
 #!/bin/sh
 # The species page screen: show pokedexpage_screen_test can fail. Each plant changes one line of a copy of source/pokedexpage_screen.c, rebuilds the test
 # with it and runs it; every copy must exit non-zero.
-# Usage: tests/pokedexpage_screen_plant.sh   (from any folder)
+# Usage: tests/pokedexpage_screen_plant.sh   (from any folder; about 25 s a plant)
 set -e
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 WORK=${WORK:-/tmp/pokedexpage-screen-plant}
 fails=0; total=0
 rm -rf "$WORK"; mkdir -p "$WORK"
-# plant <name> <sed expression>
+# plant <name> <sed expression>; PLANTS=a-b runs only the plants numbered a to b (to share the ~240 over several runs, each with its own WORK)
+seq=0
 plant() {
   NAME=$1; EXPR=$2
+  seq=$((seq + 1))
+  if [ -n "${PLANTS:-}" ] && { [ "$seq" -lt "${PLANTS%-*}" ] || [ "$seq" -gt "${PLANTS#*-}" ]; }; then return 0; fi
   cp "$HERE/../source/pokedexpage_screen.c" "$WORK/pokedexpage_screen.c"
   sed -i "$EXPR" "$WORK/pokedexpage_screen.c"
   n=$(diff "$HERE/../source/pokedexpage_screen.c" "$WORK/pokedexpage_screen.c" | grep -c '^>' || true)
@@ -60,10 +63,10 @@ plant black-star-grey            's/if (v->icons\[i\] == PDP_ICON_BLACK) o.tint 
 plant star-colour-first          's/else o.tint = rgb(VARIANT_TINT\[i\]);/else o.tint = rgb(VARIANT_TINT[0]);/'
 # the sprite
 plant sprite-at-once             's/if (S.spr_wait < SPR_DELAY_MS) return;/;/'
-plant sprite-every-frame         's/^  if (S.spr_tried) return;/;/'
+plant sprite-every-frame         's/^  if (S.spr_tried || !v->sprite_shown) return;.*/  if (!v->sprite_shown) return;/'
 plant sprite-form-ignored        's/form != S.spr_form || female != S.spr_female/female != S.spr_female/'
 plant sprite-shiny-ignored       's/|| shiny != S.spr_shiny ||/||/'
-plant sprite-never-shiny         's/S.spr_ok = ppa_sprite_load(S.P.species, form, female, shiny, variant);/S.spr_ok = ppa_sprite_load(S.P.species, form, female, false, variant);/'
+plant sprite-never-shiny         's/S.spr_ok = ppa_sprite_load(S.P.species, form, female, shiny, variant, back);/S.spr_ok = ppa_sprite_load(S.P.species, form, female, false, variant, back);/'
 plant sprite-tint-lost           's/ppa_sprite_draw(SPR_X, SPR_Y, (uint32_t)(ui_now() - S.spr_t0), SPR_MAX_H, tint)/ppa_sprite_draw(SPR_X, SPR_Y, (uint32_t)(ui_now() - S.spr_t0), SPR_MAX_H, RR_RGBA(255, 255, 255, 255))/'
 plant grey-is-black              's/v->sprite_tint == PDP_SPRITE_GREY ? RR_RGBA(0x80, 0x80, 0x80, 255)/v->sprite_tint == PDP_SPRITE_GREY ? RR_RGBA(0, 0, 0, 255)/'
 plant sprite-not-freed           's/^  ppa_sprite_free();$/  ;/'
@@ -76,7 +79,7 @@ plant up-goes-down               '/^static bool pp_input/,/case BTN_CYCLE_SHINY/
 plant shiny-button-dead          's/case BTN_CYCLE_SHINY: press(PDP_CYCLE_SHINY); return true;/case BTN_CYCLE_SHINY: return true;/'
 plant form-button-gender         's/case BTN_CYCLE_FORM: press(PDP_CYCLE_FORM); return true;/case BTN_CYCLE_FORM: press(PDP_CYCLE_GENDER); return true;/'
 plant gender-button-dead         's/case BTN_CYCLE_GENDER: press(PDP_CYCLE_GENDER); return true;/case BTN_CYCLE_GENDER: return true;/'
-plant sound-always               's/if (pdp_input(\&S.P, b)) ui_play_select();/pdp_input(\&S.P, b), ui_play_select();/'
+plant sound-always               's/^  else if (ok) ui_play_select();/  else ui_play_select();/'
 plant a-silent                   's/^  if (S.panel == PANEL_NONE) ui_play_error();$/  if (S.panel == PANEL_NONE) (void)0;/'
 plant a-line-stays-on-move       '/case BTN_DOWN:/{n;s/S.note = NOTE_NONE;/;/}'
 # the panels
@@ -142,15 +145,15 @@ plant tm-tier-next               's/raw_or(TIER\[tier\], NAME\[tier\])/raw_or(TI
 # the hints and taps
 plant every-hint-always          's/const bool on\[H_COUNT\] = {true, card \&\& S.P.v.can_shiny, card \&\& S.P.v.can_form, card \&\& S.P.v.can_gender,/const bool on[H_COUNT] = {true, card, card, card,/'
 plant form-hint-from-shiny       's/card \&\& S.P.v.can_form, card/card \&\& S.P.v.can_shiny, card/'
-plant hint-tap-wrong-button      's/return pp_input(s, B\[id\[h\]\]);/return pp_input(s, B[h]);/'
-plant hint-past-the-end          's/if (h < 0) return false;/if (h < 0) return pp_input(s, BTN_CANCEL);/'
+plant hint-tap-wrong-button      '/B\[H_COUNT\]/{n;s/B\[id\[h\]\]/B[h]/}'
+plant hint-past-the-end          '/const int n = hints(text, id);/{n;n;s/if (h < 0) return false;/if (h < 0) return pp_input(s, BTN_CANCEL);/}'
 plant row-tap-off-by-one         's/const int row = (int)((y - (float)ROW_Y(0)) \/ ROW_H);/const int row = (int)((y - (float)ROW_Y(0) + 6) \/ ROW_H);/'
 plant row-tap-same-row-sounds    's/if (row == S.P.v.menu_cursor) return false;/;/'
 plant rows-wider                 '/ROW_Y(PDP_MENU)/s/x >= MENU_X + MENU_W ||/x >= MENU_X + MENU_W + 8 ||/'
 plant list-rows-wider            '/LIST_ROW_Y(S.list.rows)/s/: MENU_X + MENU_W) ||/: MENU_X + MENU_W + 8) ||/'
 # leaving
-plant leave-repeats              's/^      S.left = true;/      S.left = false;/'
-plant leave-silent               '/case BTN_CANCEL:/{n;s/ui_play_select();/;/}'
+plant leave-repeats              's/^        S.left = true;/        S.left = false;/'
+plant leave-silent               '/^      else {$/{n;s/ui_play_select();/;/}'
 plant no-push                    's/^  ui_push(\&g_screen);/  ;/'
 plant no-fade                    's/"pokedex-page", UI_FADE,/"pokedex-page", 0,/'
 plant given-prefs-lost           's/pdp_open(\&S.P, a->sys, a->species, a->prefs);/pdp_open(\&S.P, a->sys, a->species, NULL);/'
@@ -158,13 +161,13 @@ plant given-prefs-lost           's/pdp_open(\&S.P, a->sys, a->species, a->prefs
 plant biomes-entry-not-opened     's/} else if (at == OPT_BIOMES || at == OPT_EVOLUTIONS) {/} else if (at == OPT_EVOLUTIONS) {/'
 plant lists-swapped               's/const int n = at == OPT_BIOMES ? pdp_biomes(\&S.P, S.entries) : pdp_evolutions(\&S.P, S.entries);/const int n = at == OPT_BIOMES ? pdp_evolutions(\&S.P, S.entries) : pdp_biomes(\&S.P, S.entries);/'
 plant nowhere-lines-swapped       's/S.note = at == OPT_BIOMES ? NOTE_NO_BIOMES : NOTE_NO_EVOLUTIONS;/S.note = at == OPT_BIOMES ? NOTE_NO_EVOLUTIONS : NOTE_NO_BIOMES;/'
-plant opened-page-not-remembered  's/S.back\[S.n_back++\].prefs = S.P.saved;/S.back[S.n_back].prefs = S.P.saved;/'
-plant opened-form-lost            's/^  prefs.form = e->source;/  ;/'
+plant open-species-form-lost     's/pdp_nav_enter(&S.nav, &S.P, (uint16_t)e->id, e->source, e->kind == PDE_FORM);/pdp_nav_enter(\&S.nav, \&S.P, (uint16_t)e->id, 0, e->kind == PDE_FORM);/'
+plant open-species-list-kept     's/pdp_nav_enter(&S.nav, &S.P, (uint16_t)e->id, e->source, e->kind == PDE_FORM);/pdp_nav_enter(\&S.nav, \&S.P, (uint16_t)e->id, e->source, true);/'
 plant opening-silent              '/^static void open_species/,/^}/s/ui_play_select();/;/'
-plant back-leaves                 's/if (S.n_back) { \/\* back to the page/if (0) { \/* back to the page/'
-plant back-with-these-prefs       's/show_page(S.back\[S.n_back\].species, \&S.back\[S.n_back\].prefs);/show_page(S.back[S.n_back].species, \&S.P.saved);/'
+plant back-pop-sounds              's/else if (r == PDP_NAV_NOTHING) page_changed(); \/\* a page popped: upstream makes no sound \*\//else if (r == PDP_NAV_NOTHING) page_changed(), ui_play_select();/'
+plant back-pop-forgets-the-page   's/else if (r == PDP_NAV_NOTHING) page_changed(); \/\* a page popped: upstream makes no sound \*\//else if (r == PDP_NAV_NOTHING) ; \/* a page popped *\//'
 plant sprite-kept-across-species  's/  S.spr_tried = false; \/\* another species.*/  ;/'
-plant history-stops-when-full     's/if (S.n_back == PAGES_BACK) memmove.*/if (S.n_back == PAGES_BACK) return;/'
+plant open-species-list-dropped    's/pdp_nav_enter(&S.nav, &S.P, (uint16_t)e->id, e->source, e->kind == PDE_FORM);/pdp_nav_enter(\&S.nav, \&S.P, (uint16_t)e->id, e->source, false);/'
 plant wide-lists-narrow           's/const float left = wide ? WIDE_X : MENU_X, width = wide ? WIDE_W : MENU_W;/const float left = MENU_X, width = MENU_W;/'
 plant long-rows-never-shrink      's/if (w > room) o.font_px = (int)(FONT_PX \* room \/ w);/(void)w, (void)room;/'
 plant evolution-rows-all-lit      's/        if (!e->lit) st = TS_SHADOW_TEXT;/        ;/'
@@ -210,7 +213,7 @@ plant candy-undo-keeps-the-egg   's/^    sys->n_eggs = eggs;/;/'
 plant candy-undo-keeps-pity      's/if (pity) memcpy(pity, pity_before, sizeof pity_before);/;/'
 plant candy-passive-buys-hidden  's/gc_system_buy_starter_unlock(sys, st, false)/gc_system_buy_starter_unlock(sys, st, true)/'
 plant candy-reduction-buys-passive 's/ok = gc_system_buy_starter_reduction(sys, st);/ok = gc_system_buy_starter_unlock(sys, st, false);/'
-plant candy-look-forgotten       's/pdp_open(\&S.P, S.args.sys, S.P.species, \&kept);/pdp_open(\&S.P, S.args.sys, S.P.species, NULL);/'
+plant candy-look-forgotten       's/pdp_open_carry(&S.P, S.args.sys, S.P.species, &kept, &carry);/pdp_open_carry(\&S.P, S.args.sys, S.P.species, NULL, \&carry);/'
 plant candy-menu-row-forgotten   's/while (S.P.v.menu_cursor != row) pdp_input(\&S.P, PDP_DOWN);/;/'
 plant candy-menu-stays-open      '/^static void candy_choose/,/^}/s/^  close_panel();$/  ;/'
 plant candy-hint-missing         's/card \&\& S.args.buy \&\& pdp_candies(\&S.P, candy) >= 0};/0};/'
@@ -223,5 +226,59 @@ plant candy-nothing-greyed       's/row_text(c->lit ? TS_WINDOW : TS_SHADOW_TEXT
 plant candy-cost-unsaid          's/else snprintf(t, sizeof t, "\\xC3\\x97%d %s", c->cost, what);/else snprintf(t, sizeof t, "%s", what);/'
 plant candy-new-cost-is-the-price 's/snprintf(cost, sizeof cost, "%.3g", c->value);/snprintf(cost, sizeof cost, "%d", c->cost);/'
 plant candy-refusal-unsaid       's/^  S.note = note;/;/'
+plant candy-toggles-forgotten    's/pdp_open_carry(&S.P, S.args.sys, S.P.species, &kept, &carry);/pdp_open_carry(\&S.P, S.args.sys, S.P.species, \&kept, NULL);/'
+plant candy-silent-cry           '/^static void candy_choose/,/^}/s/^  play_cry();/;/'
+plant leave-stats-silent         's/if (r == PDP_NAV_SELECT) ui_play_select();/if (r == PDP_NAV_SELECT) ;/'
+plant leave-pop-keeps-panel      '/^static void page_changed/,/^}/s/S.panel = PANEL_NONE;/;/'
+plant page-change-keeps-note     '/^static void page_changed/,/^}/s/S.note = NOTE_NONE;/;/'
+plant page-change-keeps-sprite   '/^static void page_changed/,/^}/s/S.spr_tried = false;.*/;/'
+plant page-change-silent         '/^static void page_changed/,/^}/s/^  play_cry();/;/'
+plant open-species-silent        '/^static void open_species/,/^}/s/ui_play_select();/;/'
+plant list-not-passed            's/pdp_nav_open(&S.nav, a->order, a->n_order);/pdp_nav_open(\&S.nav, NULL, 0);/'
+plant left-walks-right           's/case BTN_LEFT: step_species(false);/case BTN_LEFT: step_species(true);/'
+plant right-walks-left           's/case BTN_RIGHT: step_species(true);/case BTN_RIGHT: step_species(false);/'
+plant step-refusal-silent        '/^static void step_species/,/^}/s/ui_play_error();/;/'
+plant step-refusal-sounds-select '/^static void step_species/,/^}/s/ui_play_error();/ui_play_select();/'
+plant x-is-zr                    's/case BTN_CYCLE_TERA: press(PDP_TOGGLE_STATS);/case BTN_CYCLE_TERA: press(PDP_TOGGLE_BACK);/'
+plant zr-is-x                    's/case BTN_CYCLE_ABILITY: press(PDP_TOGGLE_BACK);/case BTN_CYCLE_ABILITY: press(PDP_TOGGLE_STATS);/'
+plant x-refusal-silent           's/^  if (S.P.error) ui_play_error();/  if (0) ui_play_error();/'
+# Not planted, equivalent: the cry of the first of a press's cries instead of the last (the fixture's 58 multi-cry presses all repeat one key), the species
+# of the page instead of the species recorded with the cry (the model records s->species), and a tap on the second row's band while a panel is open (no
+# panel has a tap region below y 209, and hints2() is empty there).
+plant cry-silent                 's/^  ui_play_sound(key);/  ;/'
+plant cry-form-lost              's/S.P.cries\[S.P.n_cries - 1\].form, key/0, key/'
+plant cry-not-on-open            '/^void pokedexpage_screen_open/,/^}/s/play_cry();/;/'
+plant cry-never                  '/^static void play_cry/,/^}/s/if (S.P.n_cries <= 0) return;/return;/'
+plant sprite-back-ignored        's/S.spr_ok = ppa_sprite_load(S.P.species, form, female, shiny, variant, back);/S.spr_ok = ppa_sprite_load(S.P.species, form, female, shiny, variant, false);/'
+plant back-change-no-reload      's/ || back != S.spr_back) {/) {/'
+plant chart-sprite-read          's/if (S.spr_tried || !v->sprite_shown) return;/if (S.spr_tried) return;/'
+plant chart-sprite-kept          's/else if (v->sprite_shown \&\& !(S.spr_tried/else if (!(S.spr_tried/'
+plant chart-never-drawn          's/if (v->chart_shown) draw_chart();/if (0) draw_chart();/'
+plant chart-always-drawn         's/if (v->chart_shown) draw_chart();/if (1) draw_chart();/'
+plant chart-corner-order         's/static const int ORDER\[6\] = {0, 1, 2, 5, 4, 3};/static const int ORDER[6] = {0, 1, 2, 3, 4, 5};/'
+plant chart-radius               's/#define CHART_R 40.0f/#define CHART_R 36.0f/'
+plant chart-centre               's/#define CHART_CX SPR_X/#define CHART_CX (SPR_X + 4)/'
+plant chart-never-gold           's/all31 ? RR_RGBA(0xf8, 0xd0, 0x38, 191) : RR_RGBA(0x98, 0xd8, 0xa0, 191)/RR_RGBA(0x98, 0xd8, 0xa0, 191)/'
+plant chart-gold-too-soon        's/if (iv\[k\] != 31) all31 = false;/if (iv[k] < 30) all31 = false;/'
+plant chart-value-never-gold     's/if (iv\[st\] == 31) { \/\* a perfect IV/if (0) { \/* a perfect IV/'
+plant chart-labels-level         's/static const float LABEL_X\[6\] = {0, 1, -1, 1, -1, -3}, LABEL_Y\[6\] = {0, 5, 0, 5, 0, 0};/static const float LABEL_X[6] = {0, 0, 0, 0, 0, 0}, LABEL_Y[6] = {0, 5, 0, 5, 0, 0};/'
+plant chart-labels-flat          's/static const float LABEL_X\[6\] = {0, 1, -1, 1, -1, -3}, LABEL_Y\[6\] = {0, 5, 0, 5, 0, 0};/static const float LABEL_X[6] = {0, 1, -1, 1, -1, -3}, LABEL_Y[6] = {0, 0, 0, 0, 0, 0};/'
+plant chart-notch-filled         's/for (int i = 0; i + 1 < k; i += 2)/for (int i = 0; i + 1 < k; i += k)/'
+plant chart-fills-too-high       's/for (int y = (int)y_min; (float)y < y_max; y++) {/for (int y = (int)y_min + 1; (float)y < y_max; y++) {/'
+plant chart-bg-colour            's/RR_RGBA(0xd8, 0xe0, 0xf0, 159)); \/\* 0xd8e0f0 at 0.625 \*\//RR_RGBA(0xd8, 0xe0, 0xf0, 160)); \/* 0xd8e0f0 at 0.625 *\//'
+plant chart-names-wrong-stat     's/text_draw(TS_STATS_HEXAGON, x + LABEL_X\[st\], y + LABEL_Y\[st\], raw_or(STAT_KEYS\[st\], ""), \&o);/text_draw(TS_STATS_HEXAGON, x + LABEL_X[st], y + LABEL_Y[st], raw_or(STAT_KEYS[5 - st], ""), \&o);/'
+plant chart-value-wrong-stat     's/snprintf(val, sizeof val, "%d", iv\[st\]);/snprintf(val, sizeof val, "%d", iv[5 - st]);/'
+plant hint2-row-moved            's/#define HINT2_Y 213/#define HINT2_Y 214/'
+plant hint2-stats-always         's/const bool on\[H2_COUNT\] = {pdp_can_stats(&S.P), true, walks, walks};/const bool on[H2_COUNT] = {true, true, walks, walks};/'
+plant hint2-stats-never          's/const bool on\[H2_COUNT\] = {pdp_can_stats(&S.P), true, walks, walks};/const bool on[H2_COUNT] = {false, true, walks, walks};/'
+plant hint2-flip-missing         's/const bool on\[H2_COUNT\] = {pdp_can_stats(&S.P), true, walks, walks};/const bool on[H2_COUNT] = {pdp_can_stats(\&S.P), false, walks, walks};/'
+plant hint2-walks-always         's/const bool walks = !(S.nav.order \&\& S.nav.n_order <= 1);/const bool walks = true;/'
+plant hint2-walks-of-one         's/const bool walks = !(S.nav.order \&\& S.nav.n_order <= 1);/const bool walks = !(S.nav.order \&\& S.nav.n_order < 1);/'
+plant hint2-stats-label          's/out\[n\] = i == H2_STATS \&\& S.P.stats_mode ? "X: sprite" : TEXT\[i\];/out[n] = TEXT[i];/'
+plant hint2-on-panels            's/^  if (S.panel != PANEL_NONE) return 0;/  ;/'
+plant hint2-tap-wrong-button     's/static const ui_button B\[H2_COUNT\] = {BTN_CYCLE_TERA, BTN_CYCLE_ABILITY, BTN_LEFT, BTN_RIGHT};/static const ui_button B[H2_COUNT] = {BTN_CYCLE_ABILITY, BTN_CYCLE_TERA, BTN_LEFT, BTN_RIGHT};/'
+plant hint2-tap-band-low         's/if (y >= HINT2_Y - 4 \&\& y < HINT_SPLIT/if (y >= HINT2_Y + 4 \&\& y < HINT_SPLIT/'
+plant hint2-tap-band-short       's/#define HINT_SPLIT 222/#define HINT_SPLIT 214/'
+plant note-over-the-hints        's/#define CARD_NOTE_Y 201/#define CARD_NOTE_Y 211/'
 echo "plants: $total run, $fails not caught"
 [ "$fails" = 0 ]

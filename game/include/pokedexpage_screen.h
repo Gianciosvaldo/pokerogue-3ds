@@ -10,8 +10,11 @@
  *
  * SELECT on a species caught in the form shown opens the candy menu (unlock the passive, reduce the cost, buy a species egg).
  *
- * Not ported yet (later tasks): the stat toggle, LEFT / RIGHT to the next species, the cry. The split over the two screens is this port's own: upstream has one. So is
- * one rule of the biome list: with more than 8 rows it scrolls (upstream's cannot reach the rows above the last 8, and Up crashes it).
+ * LEFT / RIGHT open the page of the species before / after this one in the list it came from (all species by number when it came from none; a list of one
+ * species refuses with the error sound), in the same form where it has one by that name; B comes back to the page it was first opened on, then leaves. X turns the
+ * sprite into the IV chart of the starter's dex entry (a starter not yet caught refuses); ZR turns it to its back. A cry sounds when a page shows a caught form.
+ * Hints for these are a second row (each also a tap). The split over the two screens is this port's own: upstream has one. So is one rule of the biome list: with
+ * more than 8 rows it scrolls (upstream's cannot reach the rows above the last 8, and Up crashes it).
  */
 #ifndef GM_POKEDEXPAGE_SCREEN_H
 #define GM_POKEDEXPAGE_SCREEN_H
@@ -33,6 +36,8 @@ typedef struct {
   void* arg;
   gc_system* buy;          /* the same profile, written to by the candy purchases; NULL: no candy menu */
   bool (*save)(void* arg); /* writes the profile (with `arg`); a purchase that cannot be written is undone */
+  const uint16_t* order;   /* the species of the list the page was opened from, in its order (filteredIndices): Left / Right walk it; NULL: all species by number. Read while the page is up */
+  int n_order;
 } pokedexpage_args;
 
 /* Puts the page over the current screen (ui_push, with a fade). */

@@ -1246,3 +1246,12 @@ $(PPC_EXE): pokedexpage_candy_test.c $(PPC_MODEL) $(PPC_TEXT) ../include/pokedex
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined pokedexpage_candy_test.c $(PPC_MODEL) $(PPC_TEXT) ../source/egsummary_feed.c ../gen/gm_pokedex_forms.c ../gen/gm_enum_names.c build/ptx_core.a -lm -o $@
 pokedexpage_candy_test: build/pokedexpage_candy_test
 .PHONY: pokedexpage_candy_test
+# the species page's moves between pages and view toggles (pdp_nav_*, the IV chart, the back sprite, the cries) against upstream's own PokedexPageUiHandler
+# (fixtures/pokedex-nav.native.txt.gz, made by pokedex-nav.producer.test.ts); the cry keys are menu_cry_key's; make pokedexpage_nav_test && build/pokedexpage_nav_test [fixture]
+PPN_MODEL ?= ../source/pokedexpage_model.c
+PPN_EXE ?= build/pokedexpage_nav_test
+$(PPN_EXE): pokedexpage_nav_test.c $(PPN_MODEL) ../include/pokedexpage_model.h ../menus/menus_data.c ../gen/gm_pokedex_forms.c build/ptx_core.a
+	@mkdir -p $(dir $@)
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined pokedexpage_nav_test.c $(PPN_MODEL) ../menus/menus_data.c ../gen/gm_pokedex_forms.c ../gen/gm_enum_names.c build/ptx_core.a -lm -o $@
+pokedexpage_nav_test: build/pokedexpage_nav_test
+.PHONY: pokedexpage_nav_test
