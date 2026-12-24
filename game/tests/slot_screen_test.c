@@ -364,6 +364,16 @@ int main(void) {
   for (int i = 0; i < n_drawn; i++)
     if (!strcmp(g_drawn[i].text, "Town")) biome_lines++;
   CHECK(biome_lines == 1, "only the unnamed run draws a biome line (%d)", biome_lines);
+  /* a run read from its backup says so beside the money, not at the end of the mode line, which ran under the party's icons */
+  info[0].from_backup = true;
+  open_list(SLOTS_LOAD, true, 0);
+  draw_bottom();
+  {
+    const drawn_t *m = find("Classic - Wave 12"), *b = find("(backup)");
+    CHECK(m != NULL, "the mode line has no suffix");
+    CHECK(b && b->y == 8 + 47 && b->x > 2 + 8, "\"(backup)\" is on the money's line, after it");
+  }
+  make_info();
   /* ---- touch: a tap on another slot moves the cursor there, a second tap on it is A; the gaps and the margins take nothing */
   open_list(SLOTS_LOAD, true, 1);
   CHECK(g_screen->touch != NULL, "the list takes taps");

@@ -253,7 +253,7 @@ static void draw_slot(float x, float y, const rsv_info* in, bool selected) {
   else
     rt_mode_name(in->mode, a, sizeof a);
   i18n_t(lvl, sizeof lvl, "saveSlotSelectUiHandler:wave", NULL);
-  snprintf(buf, sizeof buf, "%s - %s %d%s", a, lvl, in->wave, in->from_backup ? " (backup)" : "");
+  snprintf(buf, sizeof buf, "%s - %s %d", a, lvl, in->wave);
   /* upstream's window: the run's name first, then mode and wave. The 4 lines the window has room for are then name, mode and wave, score,
    * money: the biome (the top screen's background shows it) is the one that goes. A run nobody named keeps its four lines. */
   if (in->name[0]) {
@@ -266,7 +266,9 @@ static void draw_slot(float x, float y, const rsv_info* in, bool selected) {
   i18n_t(lvl, sizeof lvl, "menu:score", NULL);
   snprintf(buf, sizeof buf, "%s %s", lvl, rt_number(in->score, b, sizeof b));
   text_draw(TS_WINDOW, x + 8, y + 33, buf, NULL);
-  text_draw(TS_MONEY, x + 8, y + 47, rt_money(in->money, a, sizeof a), NULL);
+  const float mw = text_draw(TS_MONEY, x + 8, y + 47, rt_money(in->money, a, sizeof a), NULL);
+  /* beside the money: after "Classic (Bizarre) - Wave 195" it ran under the party's icons */
+  if (in->from_backup) text_draw(TS_WINDOW, x + 8 + mw + 8, y + 47, "(backup)", NULL);
   /* the party: icons at 0.75 in a row, from (144, 16), 26 px apart, with their levels (pokemonIconsContainer) */
   for (int i = 0; i < in->n_party; i++) {
     const float ix = x + 144 + 26 * i;

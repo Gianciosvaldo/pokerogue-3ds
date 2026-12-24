@@ -228,7 +228,7 @@ starter_data_test: build/starter_data_test
 
 # the starter select screen itself (menus/starter.c, the host and the data) with a fake drawing layer, over real game-core;
 # make starter_ui_test && build/starter_ui_test [fuzz sessions]
-SUI_SRCS := starter_ui_test.c ../menus/starter.c ../menus/starter_model.c ../menus/menus_data.c ../menus/menus_names.c ../menus/move_names.c ../source/starter_host.c ../source/starter_filter.c ../source/starter_data.c $(CORE_SRCS)
+SUI_SRCS := starter_ui_test.c ../menus/starter.c ../menus/starter_model.c ../menus/menus_data.c ../menus/menus_names.c ../menus/move_names.c ../source/starter_host.c ../source/starter_filter.c ../source/starter_data.c ../source/challenge_model.c $(CORE_SRCS)
 build/starter_ui_test: $(SUI_SRCS)
 	@mkdir -p build
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined $(SUI_SRCS) -lm -o $@

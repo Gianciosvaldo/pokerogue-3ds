@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "challenge_select.h" /* chm_desc_scroll */
 #include "menus.h"
 #include "luck_meter.h"
 #include "pr_data.h"
@@ -683,6 +684,22 @@ static void draw_options_menu(void) {
 #define FILTER_Y 2
 #define FILTER_W 80
 #define FILTER_H 16
+/* A word wider than the room it has (a move name in its 69 px column: 81 of the moves a starter can have; a very wide nickname before the
+ * profile panel) scrolls inside that room and back, as the long descriptions on the challenge and species screens do, instead of running
+ * under its neighbour or off the screen. */
+#define MOVE_NAME_W 69
+#define PANEL_NAME_W 98
+static void draw_in_room(mui_style st, float x, float y, float room, const char* s) {
+  const float over = (float)mui_text_width(st, s) - room;
+  if (over <= 0) {
+    mui_text(st, x, y, s);
+    return;
+  }
+  mui_clip(x, y, room, 18);
+  mui_text(st, x - chm_desc_scroll(over, S.now - S.sprite_t0), y, s);
+  mui_clip_off();
+}
+
 static void draw_filter_button(void) {
   if (!S.ev.filter) return;
   mui_window(FILTER_X, FILTER_Y, FILTER_W, FILTER_H);
@@ -799,7 +816,7 @@ void starter_draw_top(void) {
   }
   char name[MENU_NAME_BYTES];
   snprintf(name, sizeof name, "%s", m->name);
-  mui_text(TS_SUMMARY, 6, MUI_H - 53, name);
+  draw_in_room(TS_SUMMARY, 6, MUI_H - 53, PANEL_NAME_W, name); /* shown whole: the panel starts at 106 */
 
   /* the panel: type, ability, passive, nature and growth rate, then the moves two by two */
   char buf[96];
@@ -860,6 +877,6 @@ void starter_draw_top(void) {
     const float mx = px + 7 + (i % 2) * 104, my = py + 115 + (i / 2) * 20;
     const char* tf = mv < PR_MOVE_COUNT ? type_frame(pr_moves[mv].type) : NULL;
     if (tf) mui_image("types", tf, mx, my + 2, 0, 0);
-    mui_text(TS_SUMMARY_ALT, mx + 34, my, menu_move_name(mv));
+    draw_in_room(TS_SUMMARY_ALT, mx + 34, my, MOVE_NAME_W, menu_move_name(mv));
   }
 }
