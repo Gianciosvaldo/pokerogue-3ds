@@ -17,7 +17,9 @@ Evidence recorded before production edits:
 
 Planned adapter is read-only Bell inventory projection and a +3 battle-only
 call. Fused/event/challenge/unrepresentable contexts retain the legacy gain,
-with a counted fallback. No changes to shared friendship API, Rare Candy,
+with a counted fallback. Since 2026-12-24 an item whose holder is not in the party
+(a caught foe's, listed until the battle's end) no longer counts as such a context,
+and fusions are part of the projection: 8,000 cases with both, zero mismatches. No changes to shared friendship API, Rare Candy,
 reward-core, generated data, ribbons or achievements. The final source and host results below replace the initial pending status.
 
 ## Executed proof
@@ -48,6 +50,7 @@ existing Orb/Wide/Multi2000×4 all replay unchanged with0 differences. Retained
 source traces are explicitly reused, not newly generated in those regressions.
 33 new host guards pass; fused/challenge, detached/virtual/malformed, orphan
 holder, duplicate IDs/order refuse before mutation. No-Bell +3 unchanged.
+(2026-12-24: the fused and orphan-holder guards now expect the applied gain, as above.)
 
 42 malformed traces refuse2 after intact positive control0. Two actual rebuilt
 runtime mutations, duplicate gain and candy progress from capped delta, both

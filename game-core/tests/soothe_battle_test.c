@@ -51,15 +51,21 @@ static void mon_vec(const gc_mon *m,double *v) {
 
 int main(int argc,char **argv){
  if(argc!=2||!(fp=fopen(argv[1],"r")))return 2;
- int version,n,used;if(!fgets(line,sizeof line,fp)||sscanf(line,"SOOTHE_BATTLE %d %d%n",&version,&n,&used)!=2||version!=1||n<120||n>100000||strcmp(line+used,"\n"))return 2;
- int changes=0,classic=0,endless=0;
+ int version,n,used;if(!fgets(line,sizeof line,fp)||sscanf(line,"SOOTHE_BATTLE %d %d%n",&version,&n,&used)!=2||version!=2||n<120||n>100000||strcmp(line+used,"\n"))return 2;
+ int changes=0,classic=0,endless=0,orphaned=0,beside=0;
  for(int ci=0;ci<n;ci++){
   double c[6],r[4],mons[6][FIELDS],out[6][FIELDS],participant[6],a[2],after[4],nr;
   vec('C',c,6);if(c[0]!=ci)bad("case order");int count=integer(c[1],1,6),mode=integer(c[2],0,1);integer(c[3],0,100000);integer(c[4],0,9999);if(c[5]<0)bad("wallet");vec('R',r,4);integer(r[0],0,2147483647);for(int j=1;j<4;j++)if(r[j]<0||r[j]>=1)bad("RNG range");
   for(int j=0;j<count;j++){double full[FIELDS+1];vec('P',full,FIELDS+1);memcpy(mons[j],full,sizeof mons[j]);participant[j]=integer(full[FIELDS],0,1);validate_mon(mons[j]);integer(mons[j][15],0,255);}
   for(int j=0;j<count;j++)for(int k=0;k<j;k++)if(mons[j][0]==mons[k][0])bad("duplicate Pokemon ID");
   vec('I',&nr,1);int ni=integer(nr,0,PR_MAX_MODIFIERS);gc_item input[PR_MAX_MODIFIERS]={0};
-  for(int j=0;j<ni;j++){double h[2];vec('H',h,2);int owner=integer(h[0],-1,count-1),stack=integer(h[1],1,3);input[j]=(gc_item){.key="SOOTHE_BELL",.arg=j%2?-1:0,.stack=stack,.pokemon_id=owner<0?0:(uint32_t)mons[owner][0]};}
+  int orphan_here=0,beside_here=0;
+  for(int j=0;j<ni;j++){double h[4];vec('H',h,4);static const char *const keys[]={"SOOTHE_BELL","BASE_STAT_BOOSTER","SOUL_DEW","BERRY"};
+   int kind=integer(h[0],0,3),owner=integer(h[1],-2,count-1),stack=integer(h[2],1,10),arg=integer(h[3],0,11);
+   if(!kind&&stack>3)bad("bell shape");
+   if(owner==-2)orphan_here=1;else if(kind)beside_here=1;
+   input[j]=(gc_item){.key=keys[kind],.arg=kind?arg:(j%2?-1:0),.stack=stack,.pokemon_id=owner==-1?0:owner==-2?0x7ffffff1u:(uint32_t)mons[owner][0]};}
+  orphaned+=orphan_here;beside+=beside_here;
   for(int j=0;j<count;j++){vec('T',out[j],FIELDS);validate_mon(out[j]);integer(out[j][15],0,255);}
   vec('A',a,2);integer(a[0],0,100000);integer(a[1],0,9999);vec('S',after,4);integer(after[0],0,2147483647);for(int j=1;j<4;j++)if(after[j]<0||after[j]>=1)bad("RNG range");double end;vec('E',&end,1);if(end!=ci)bad("end order");
   gc_run_new(&run,mode?GAME_MODES_ENDLESS:GAME_MODES_CLASSIC,"soothe-battle",777);gc_system_init_defaults(&sys);run.sys=&sys;
@@ -69,7 +75,7 @@ int main(int argc,char **argv){
   memcpy(run.items,input,sizeof input);gc_items_to_battle(&run);pr_rng gb=run.bt.rng,bb=run.bt.battle_rng;gc_rq_reset(&gc_int(&run)->rq);
   run.n_enemy=1;run.enemy[0].b.species=129;run.enemy[0].b.level=5;gc_rphase phase=gc_rp(RP_VICTORY,0,0,0);gc_phase_start(&run,&phase);
   bool same=run.money==c[5]&&!memcmp(run.items,input,sizeof input)&&run.n_items==ni&&sys.starters[root].friendship==a[0]&&sys.starters[root].candy_count==a[1];
-  before_sys.starters[root].friendship=sys.starters[root].friendship;before_sys.starters[root].candy_count=sys.starters[root].candy_count;if(memcmp(&before_sys,&sys,sizeof sys)||memcmp(&gb,&run.bt.rng,sizeof gb)||memcmp(&bb,&run.bt.battle_rng,sizeof bb)||run.run.rng.c!=after[0]||run.run.rng.s0!=after[1]||run.run.rng.s1!=after[2]||run.run.rng.s2!=after[3])same=false;
+  before_sys.starters[root].friendship=sys.starters[root].friendship;before_sys.starters[root].candy_count=sys.starters[root].candy_count;memcpy(before_sys.achievement_flags,sys.achievement_flags,sizeof sys.achievement_flags); /* the port's VictoryPhase validates the level achievements; the source stubs validateAchv */before_sys.gstats=sys.gstats; /* and counts the win in the game stats */if(memcmp(&before_sys,&sys,sizeof sys)||memcmp(&gb,&run.bt.rng,sizeof gb)||memcmp(&bb,&run.bt.battle_rng,sizeof bb)||run.run.rng.c!=after[0]||run.run.rng.s0!=after[1]||run.run.rng.s1!=after[2]||run.run.rng.s2!=after[3])same=false;
   for(int j=0;j<count;j++){double values[FIELDS];mon_vec(&run.party[run.party_order[j]],values);for(int k=0;k<FIELDS;k++)if(values[k]!=out[j][k]){same=false;if(ci<2)fprintf(stderr,"MON%d field%d actual%g expected%g\n",j,k,values[k],out[j][k]);}changes+=values[15]!=mons[j][15];}
   gc_rqueue *q=&gc_int(&run)->rq;int continuations=0;for(int j=0;j<q->n_levels;j++)for(int k=0;k<q->n[j];k++){if(q->q[j][k].type!=RP_CONTINUE)same=false;else continuations++;}if(continuations!=1)same=false;
   gc_event ev;while(gc_run_next_event(&run,&ev)){same=false;if(ci<2)fprintf(stderr,"unexpected event%d\n",ev.kind);}
@@ -81,5 +87,6 @@ int main(int argc,char **argv){
   mode?endless++:classic++;
  }
  double footer;vec('Z',&footer,1);if(footer!=n||fgetc(fp)!=EOF)bad("footer/trailing");fclose(fp);
- printf("Soothe battle cases%d exact%d failures%d changedPokemon%d Classic%d Endless%d\n",n,n-failures,failures,changes,classic,endless);return failures?1:0;
+ printf("Soothe battle cases%d exact%d failures%d changedPokemon%d Classic%d Endless%d orphanCases%d besideStatItems%d\n",n,n-failures,failures,changes,classic,endless,orphaned,beside);
+ if(!orphaned||!beside)bad("coverage");return failures?1:0;
 }

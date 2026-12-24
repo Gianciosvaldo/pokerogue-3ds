@@ -7,6 +7,10 @@ static void setup(void){gc_run_new(&run,GAME_MODES_CLASSIC,"orb-acquisition",777
 
 static const char *keys[]={"TOXIC_ORB","FLAME_ORB"};
 int main(void){const char *why=NULL;
+ /* Stat items and a fused Pokemon no longer send the reward to the stand-in. */
+ for(int k=0;k<2;k++){setup();if(k)run.party[0].b.fusion_species=SPECIES_ID_RATTATA;else run.items[run.n_items++]=(gc_item){.key="BASE_STAT_BOOSTER",.arg=STAT_ATK,.stack=1,.pokemon_id=run.party[0].b.id};
+  const gc_offer add={.key="TOXIC_ORB",.arg=-1,.target=GC_TARGET_POKEMON,.cost=-1};const char *no=NULL;const int other=run.n_items;
+  CHECK(gc_reward_apply(&run,&add,0,-1,&no)==GC_APPLY_DONE);CHECK(run.n_items==other+1&&run.stubs[GC_STUB_REWARD_APPLY]==0&&!strcmp(run.items[other].key,"TOXIC_ORB")&&run.items[other].pokemon_id==run.party[0].b.id);}
  for(int family=0;family<2;family++)for(int owner=0;owner<2;owner++)for(int existing=0;existing<3;existing++)for(int wildcard=0;wildcard<2;wildcard++)for(int paid=0;paid<2;paid++){
   setup();run.money=1000.25;int n=0;
   if(wildcard)run.items[n++]=(gc_item){.key=keys[1-family],.arg=-1,.stack=1};

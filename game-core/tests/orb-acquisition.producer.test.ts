@@ -1,7 +1,13 @@
 /* Actual held-item selection and Scene update boundary, pinned8555c08/Node22.
- * Party UI choices, graphical refresh/audio and phase-end are headless inputs. */
+ * Party UI choices, graphical refresh/audio and phase-end are headless inputs.
+ * The party holds the stat items and a form change item, and includes fusions, levels past 255 and Spliced Endless. */
 import { audioManager } from "#app/global-audio-manager";
+import { getGameMode } from "#app/game-mode";
+import { speciesDataRegistry } from "#app/globals/global-species-data-registry";
 import { modifierTypes } from "#data/data-lists";
+import { FormChangeItem } from "#enums/form-change-item";
+import { GameModes } from "#enums/game-modes";
+import { BaseStatBoosterModifierType, FormChangeItemModifierType } from "#modifiers/modifier-type";
 import { AbilityId } from "#enums/ability-id";
 import { MoveId } from "#enums/move-id";
 import { SpeciesId } from "#enums/species-id";
@@ -31,7 +37,7 @@ it("canonical status Orb actual caller",async()=>{
  const type=(name:string)=>{const f=(modifierTypes as any)[name];return f().withIdFromFunc(f);};
  const rng=()=>Phaser.Math.RND.state().replace(/^!rnd,/,"").split(",").map(Number);
  const orb=(name:string)=>name==="TOXIC_ORB"||name==="FLAME_ORB";
- const lines=[`ORBACQ_CALLER 1 ${N}`];let messages=0,errors=0,ended=0,result=false,filter="";
+ const lines=[`ORBACQ_CALLER 2 ${N}`];let messages=0,errors=0,ended=0,result=false,filter="";
  vi.spyOn(scene.phaseManager,"queueMessage").mockImplementation((message:any)=>{expect(String(message)).toMatch(/The stack for (Toxic|Flame) Orb is full\./);messages++;});
  vi.spyOn(scene.ui,"playError").mockImplementation(()=>{errors++;});vi.spyOn(scene.phaseManager,"shiftPhase").mockImplementation(()=>{ended++;});
  const actualAdd=scene.addModifier;scene.addModifier=function(...args:any[]){result=actualAdd.apply(this,args);return result;};
@@ -43,13 +49,21 @@ it("canonical status Orb actual caller",async()=>{
     p.teraType, p.getMoveset().length,
     ...Array.from({length:4}, (_,j) => {const m=p.getMoveset()[j];return m?[m.moveId,m.ppUsed,m.ppUp,m.getMovePp()]:[0,0,0,0];}).flat(),
     ...p.ivs, ...p.stats];
- const emit=(tag:string)=>{lines.push(`${tag} ${scene.modifiers.length}`);for(const m of scene.modifiers){const owner=m.pokemonId==null||m.pokemonId===-1?-1:party.findIndex((p:any)=>p.id===m.pokemonId);expect(owner>=-1).toBe(true);expect(m.virtualStackCount).toBe(0);lines.push(`${tag==="I"?"H":"K"} ${m.type.id} ${m.stackCount} ${owner} 0 0 0`);}};
+ const emit=(tag:string)=>{lines.push(`${tag} ${scene.modifiers.length}`);for(const m of scene.modifiers){const owner=m.pokemonId==null||m.pokemonId===-1?-1:party.findIndex((p:any)=>p.id===m.pokemonId);expect(owner>=-1).toBe(true);expect(m.virtualStackCount).toBe(0);lines.push(`${tag==="I"?"H":"K"} ${m.type.id} ${m.stackCount} ${owner} ${m.stat??m.statModifier??m.formChangeItem??0} 0 0`);}};
+ const SPECIES=[SpeciesId.BULBASAUR,SpeciesId.IVYSAUR,SpeciesId.PIKACHU,SpeciesId.SHEDINJA,SpeciesId.DEOXYS,SpeciesId.CHARIZARD,SpeciesId.LATIAS,SpeciesId.LATIOS,SpeciesId.SHUCKLE,SpeciesId.GIMMIGHOUL];
+ const STAT_ITEMS=["SOUL_DEW","MYSTERY_ENCOUNTER_SHUCKLE_JUICE","MYSTERY_ENCOUNTER_OLD_GATEAU","MYSTERY_ENCOUNTER_MACHO_BRACE","EVOLUTION_TRACKER_GIMMIGHOUL"];
+ const held=Array(STAT_ITEMS.length+2).fill(0);let fused=0,wide255=0,halved=0;
  let changes=0,full=0,blocked=0,wild=0,duplicate=0,fainted=0;
  for(let ci=0;ci<N;ci++){
   const family=ci%2?"FLAME_ORB":"TOXIC_ORB",other=ci%2?"TOXIC_ORB":"FLAME_ORB";
   const count=1+rnd(6),target=rnd(count),mode=Math.floor(ci/2)%5,path=Math.floor(ci/10)%2,cost=Math.floor(ci/2)%3===0?-1:ci%7===0?0:50+rnd(500),tier=rnd(5);
   party.length=0;scene.modifiers.length=0;messages=errors=ended=0;result=false;filter="";
   for(let j=0;j<count;j++){const p=pool[(j+ci%2)%6];p.resetSummonData();p.resetBattleAndWaveData();p.passive=false;p.pauseEvolutions=false;p.fusionSpecies=null;p.fusionFormIndex=0;p.fusionAbilityIndex=0;p.abilityIndex=0;p.level=1+rnd(100);p.exp=rnd(100000);p.ivs=Array.from({length:6},()=>rnd(32));p.nature=rnd(25);p.customPokemonData.nature=-1;p.moveset=[new PokemonMove(MoveId.TACKLE,rnd(4),rnd(4)),new PokemonMove(MoveId.GROWL,rnd(4),rnd(4))];party.push(p);}
+  const spliced=ci%13===5;scene.gameMode=getGameMode(spliced?GameModes.SPLICED_ENDLESS:GameModes.CLASSIC);
+  for(const p of party){p.species=speciesDataRegistry.getSpecies(SPECIES[rnd(SPECIES.length)]);p.formIndex=rnd(Math.max(p.species.forms.length,1));
+   p.fusionSpecies=rnd(4)===0?speciesDataRegistry.getSpecies(SPECIES[rnd(SPECIES.length)]):null;p.fusionFormIndex=p.fusionSpecies?rnd(Math.max(p.fusionSpecies.forms.length,1)):0;
+   if(ci%11===3)p.level=256+rnd(3000);}
+  fused+=+(party[target].fusionSpecies!=null);wide255+=+(party[target].level>255);halved+=+(spliced&&party[target].fusionSpecies==null);
   const append=(name:string,owner=-1,stack=1)=>{const t=type(name),m=owner<0&&orb(name)?t.newModifier(party[0]):owner<0?t.newModifier():t.newModifier(party[owner]);if(orb(name)&&owner<0)m.pokemonId=-1;m.stackCount=stack;scene.modifiers.push(m);};
   if(ci%100!==0){
   append("HEALING_CHARM");append("LEFTOVERS",(target+1)%count);
@@ -58,13 +72,24 @@ it("canonical status Orb actual caller",async()=>{
   if(mode===3||mode===4){append(mode===3?family:other,target);duplicate++;}
   if(count>1)append(other,(target+1)%count,1);
   if(ci%4===0)append("MULTI_LENS",(target+1)%count,1+rnd(2));
+  party.forEach((p:any,j:number)=>{
+   const hold=(t:any,stack:number,kind:number)=>{const m=t.newModifier(p);m.stackCount=stack;scene.modifiers.push(m);held[kind]+=+(j===target);return m;};
+   const s=rnd(6);if(rnd(3)===0){const t=new BaseStatBoosterModifierType(s);t.id="BASE_STAT_BOOSTER";hold(t,1+rnd(31),STAT_ITEMS.length);}
+   for(let kind=0;kind<STAT_ITEMS.length;kind++){
+    if(rnd(8)!==0||(kind===4&&p.species.speciesId!==SpeciesId.GIMMIGHOUL))continue;
+    const f=(modifierTypes as any)[STAT_ITEMS[kind]];let t=f().withIdFromFunc(f),stack=1;
+    if(kind===0)stack=1+rnd(10);else if(kind===1)t=t.generateType([],[rnd(2)?10:-15]);else if(kind===3)stack=1+rnd(50);else if(kind===4)stack=1+rnd(9);
+    hold(t,stack,kind);
+   }
+   if(rnd(10)===0){const t=new FormChangeItemModifierType(FormChangeItem.CHARIZARDITE_X);t.id="FORM_CHANGE_ITEM";hold(t,1,STAT_ITEMS.length+1).active=false;}
+  });
   if(ci%50<4){const boundary=ci%50<2?95:96;while(scene.modifiers.length<boundary)append("HEALING_CHARM");}
   }
   party.forEach((p:any)=>{p.calculateStats();p.hp=rnd(2)?p.getMaxHp():0;});fainted+=+(party[target].hp===0);
   for(let j=0;j<5;j++)scene.pokeballCounts[j]=j?0:5;
   scene.money=10000.25+ci;Phaser.Math.RND.sow([`orb-acquisition-${SEED}-${ci}`]);const r=rng(),battleRng=scene.currentBattle.rngState;
   const profile=JSON.stringify([scene.gameData.achvUnlocks,scene.gameData.gameStats]),partyBefore=JSON.stringify(party.map((p:any)=>new PokemonData(p)));
-  lines.push(`C ${ci} ${count} ${target} ${path} ${cost} ${tier} ${scene.money} ${ci%2}`,`R ${r.join(" ")}`);
+  lines.push(`C ${ci} ${count} ${target} ${path} ${cost} ${tier} ${scene.money} ${ci%2} ${+spliced}`,`R ${r.join(" ")}`);
   party.forEach((p:any)=>{const v=mon(p);expect(v.length).toBe(54);v.forEach((n:number)=>expect(Number.isFinite(n)).toBe(true));lines.push(`P ${v.join(" ")}`);});emit("I");
   const before=JSON.stringify(scene.modifiers.map((m:any)=>[m.type.id,m.pokemonId,m.stackCount])),balls=Array.from({length:5},(_,j)=>scene.pokeballCounts[j]);
   const t=type(family);t.tier=tier;
@@ -80,6 +105,8 @@ it("canonical status Orb actual caller",async()=>{
   changes+=+(before!==JSON.stringify(scene.modifiers.map((m:any)=>[m.type.id,m.pokemonId,m.stackCount])));full+=messages;blocked+=+!!filter;
  }
  expect(changes&&full&&blocked&&wild&&duplicate&&fainted).toBeGreaterThan(0);
+ for(const n of [fused,wide255,halved,...held])expect(n).toBeGreaterThan(0);
+ scene.gameMode=getGameMode(GameModes.CLASSIC);
  lines.push(`Z ${N} ${changes} ${full} ${blocked} ${wild} ${duplicate} ${fainted}`);fs.writeFileSync(process.env.GC_ORBACQ_OUT??"/tmp/game-orb-acquisition.txt",lines.join("\n")+"\n");
  console.log(`Wide actual acquisition changes=${changes} fullfallback=${full} selectionblocked=${blocked} wildcard=${wild} duplicate=${duplicate} fainted=${fainted}`);
 },240000);
