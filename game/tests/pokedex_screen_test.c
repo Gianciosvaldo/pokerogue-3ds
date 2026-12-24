@@ -605,7 +605,7 @@ int main(void) {
     m.pokerus = pokerus_fake;
     pokedex_screen_open(&a);
     draw(1);
-    CHECK(find_at(12, 9) && !strcmp(find_at(12, 9)->text, "Filter"), "the filter button says Filter");
+    CHECK(find_at(12, 8) && !strcmp(find_at(12, 8)->text, "Filter"), "the filter button says Filter");
     int menus = n_menus;
     press(BTN_LEFT); /* LEFT at the first cell enters the text filters upstream: not ported, nothing opens */
     CHECK(n_menus == menus, "LEFT at the edge opens nothing");
@@ -631,7 +631,7 @@ int main(void) {
     CHECK(m.n < 1084 && m.n > 0, "the seen species are %d", m.n);
     check_all(&m, 0, "seen only");
     draw(1);
-    CHECK(find_at(12, 9) && !strcmp(find_at(12, 9)->text, "Filter (1)"), "the button counts the active column");
+    CHECK(find_at(12, 8) && !strcmp(find_at(12, 8)->text, "Filter (1)"), "the button counts the active column");
     /* the cursor goes to the first species of a list, even when it was elsewhere */
     g_opt_done(8, NULL); /* Seen: No */
     want.seen = PDF_EXCLUDE;

@@ -36,9 +36,9 @@
 
 /* the filter button and the counts, in the band above the list */
 #define FILTER_X 6
-#define FILTER_Y 7
+#define FILTER_Y 6
 #define FILTER_W 80
-#define FILTER_H 16
+#define FILTER_H 20 /* room for its 16 px word inside the border (lorenzo 2026-12-24) */
 #define COUNTS_RIGHT 314
 #define COUNTS_Y 11
 #define DIAG_Y 212 /* the image-failure line, in the band below the list */
