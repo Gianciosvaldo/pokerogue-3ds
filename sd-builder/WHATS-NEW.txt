@@ -55,6 +55,7 @@ New since the October 27 builder
     - Optional Infinite Fusion sprites: if you have the fan game installed, the builder can add its community fusion
       sprites and your own drawings (it asks before it uses a folder it finds itself, and `sd-builder/README.md` says
       how to point it at one). Without them nothing changes. The party menu's Design picks a design for a pair.
+      Your own drawings can name regional forms (`alola_ninetales.galar_articuno.png`).
   Battle
     - Rivals fight with upstream's movesets, levels and IVs; seven trainers that held nothing now hold their items.
       Gyms, the Elite Four, champions and the evil teams are back.
@@ -78,6 +79,9 @@ New since the October 27 builder
     - The species page's second and third shiny stars show; the Nemesis Radar's Pokemon icons show.
     - Name entry: holding B erases without leaving the screen. The capsule machine stays at the machine you used.
       The Pokedex and starter select filter menus keep the cursor where it was.
+    - With the Ability Randomizer on, every battle was a lone wild Rattata. A Training Session Pokemon could leave
+      its own fight with Teleport or Wimp Out and be lost. Saving and reloading no longer changes what enemy
+      trainers know, what Thief can take from a kept Mint, or the battle layout after an encounter with no fight.
     - Type icons are back on the battle info boxes (the art the builder fetches had moved).
   Not checked on a real 3DS (as far as the project's notes say)
     - The Pokedex list and species page, the Nemesis Radar, the Egg Summary, the events list, the window styles, the football crowd's sounds, the font baseline
