@@ -2,7 +2,8 @@
  * Upstream half of the species page differential, lane C (level moves, egg moves): the real PokedexPageUiHandler, headless, over random dex and starter
  * data. Per case: a species, the player's data, the page opened as the list opens it (now and then on a stored form), a few presses, then ACTION on each
  * of the two menu entries: the options the list is built from, what resting on each shows (the move's box and the line of text), and the list's cursor.
- * Run from the checkout's root on the pin with battle-core/tools/balance-overlay-1.12.3.0.patch applied, with GC_PC_OUT=... GC_PC_N=... GC_PC_SEED=...
+ * Run from the checkout's root on the pin with battle-core/tools/ balance-overlay, egg-price-overlay and balance-code-overlay (1.12.3.0, in that order: the last
+ * one holds the move accuracies) applied, with GC_PC_OUT=... GC_PC_N=800 GC_PC_SEED=...
  *
  * Copy into an upstream checkout as test/tests/zz-dump/gc-pokedex-moves.producer.test.ts.
  */
