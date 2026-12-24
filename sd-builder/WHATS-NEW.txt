@@ -34,10 +34,10 @@ New since the October 27 builder
       abilities, level, egg and TM moves, biomes, natures, ribbons, evolutions, and SELECT for the candy menu (unlock
       the passive, reduce the cost, buy a species egg). Left and Right go to the next Pokemon in the list, X shows its
       IVs as a chart, ZR turns it round, and its cry plays.
-    - Egg List, Egg Summary (hatching two or more eggs offers to skip to a summary; the hatched Pokemon's details,
-      IVs and egg moves are on the top screen, the grid of eggs below), Game Stats, and the Vouchers
-      page (A on the achievements list). The Achievements list has the custom ones plus all 76 of upstream's; locked
-      ones are black shapes.
+    - Egg List, Egg Summary (hatching two or more eggs offers to skip to a summary: the hatched Pokemon under the
+      cursor is on the top screen with its IVs and egg moves, the icons of all of them on the bottom one), Game Stats,
+      and the Vouchers page (A on the achievements list). The Achievements list has the custom ones plus all 76 of
+      upstream's; locked ones are black shapes.
     - Game Settings on the title menu (the list scrolls): game speed, battle style, HP bar and EXP speeds, move
       animations, type icons, Fusion Sprites, window style (upstream's five), audio on or off and three volumes,
       uninterrupted music, egg skip.
