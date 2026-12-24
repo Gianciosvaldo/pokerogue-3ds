@@ -7,10 +7,92 @@ build-log.txt. Quote it in a bug report.
 Converted files: the pictures, sounds and text come from upstream's 1.12.3.0 assets now (they were the September 23
 ones), so the first run after extracting this zip over an old folder converts all five packs again (about 20
 minutes, the music is most of it). New: about 130 Pokemon with redrawn or re-exported sprites, 92 Pokemon and forms with shiny colour sets
-(they had none), new item pictures, translated type icons and the Halloween title music. The game logic still follows the
-September source.
+(they had none), new item pictures, translated type icons and the Halloween title music. The game logic follows the September
+source plus the 1.12.3.0 changes listed below.
 
-New since the October 26 builder
+New since the October 27 builder
+  Modes and runs
+    - Daily Run (the Mode row on the title menu): no starter select, the seed comes from the console's date.
+    - Challenge Mode: 13 challenges, the Ability Randomizer among them. Endless and Endless (Spliced) are in the Mode row
+      too, and Bizarre, Challenge and Endless unlock by winning Classic.
+    - Classic (Fusion): free fuse, unfuse and reverse between waves, a PC after each new biome (one box of 30,
+      it heals, keeps items, and one able Pokemon always stays out); a quarter of wild and trainer Pokemon arrive
+      fused.
+    - Classic (Bizarre): JoJo challengers take the place of random trainers and gym waves (dozens of characters now,
+      each with a team and achievements), Exp Shares at waves 10, 20, 40 and 100, DIO Over Heaven at wave 195; new
+      Bizarre-only encounters: D'Arby's card game (chips and a rematch), Tonio's Trattoria, the Jobin beetle duel;
+      Stand fights such as Made in Heaven, The World and Perfect Being.
+    - Mystery encounters that were simplified stand-ins are ported one by one with upstream's rules: Teleporting
+      Hijinks, Fiery Fallout, Uncommon Breed, Dancing Lessons, Delibird-y, The Winstrate Challenge, A
+      Trainer's Test, Clowning Around, Weird Dream, Safari Zone, Part-Timer, Fun and Games, the GTS and others. A
+      run saved on a mystery encounter's first question comes back to it, also in Challenge Mode.
+    - The old six-player football playoff (the "Open legacy six-player playoff" entry of the football pause menu) is
+      gone; the live 22-player Football Playoff on the title menu is as it was. An old football.sav on your card is
+      left alone and never read, so a six-player run in progress cannot be resumed.
+  Screens
+    - Pokedex: the list takes the whole top screen, and A on a Pokemon opens its species page: base stats,
+      abilities, level, egg and TM moves, biomes, natures, ribbons, evolutions, and SELECT for the candy menu (unlock
+      the passive, reduce the cost, buy a species egg). Left and Right go to the next Pokemon in the list, X shows its
+      IVs as a chart, ZR turns it round, and its cry plays.
+    - Egg List, Egg Summary (hatching two or more eggs offers to skip to a summary: the hatched Pokemon under the
+      cursor is on the top screen with its IVs and egg moves, the icons of all of them on the bottom one), Game Stats,
+      and the Vouchers page (A on the achievements list). The Achievements list has the custom ones plus all 76 of
+      upstream's; locked ones are black shapes.
+    - Game Settings on the title menu (the list scrolls): game speed, battle style, HP bar and EXP speeds, move
+      animations, type icons, Fusion Sprites, window style (upstream's five), audio on or off and three volumes,
+      uninterrupted music, egg skip.
+    - In battle: the biome and wave, your money and your luck on the bottom screen's top line; X cycles the bottom
+      screen between the debug line, the usual one and a Field view (weather, terrain and the moves each foe has
+      shown; tap a fused foe's box to see its two Pokemon); a music bar, a candy bar and a time-of-day widget.
+    - Pokemon can be renamed in the party and in starter select; a starter's name stays across runs.
+    - The title screen's timed events: all 13 in three groups on the bottom screen, the picked event's card on the top
+      screen, Left/Right or L/R or a tap to pick.
+    - The Pokedex list, the species page and the Nemesis Radar: the Pokemon stands on a platform, the list's and the
+      page's right boxes are striped rows like the Egg Summary's, and text that was too small to read is full size (a
+      long description scrolls). Greyed entries are readable on every screen.
+  Fusion
+    - DNA Splicers fusions show the types, ability and passive before you commit.
+    - Optional Infinite Fusion sprites: if you have the fan game installed, the builder can add its community fusion
+      sprites and your own drawings (it asks before it uses a folder it finds itself, and `sd-builder/README.md` says
+      how to point it at one). Without them nothing changes. The party menu's Design picks a design for a pair.
+      Your own drawings can name regional forms (`alola_ninetales.galar_articuno.png`).
+  Battle
+    - Rivals fight with upstream's movesets, levels and IVs; seven trainers that held nothing now hold their items.
+      Gyms, the Elite Four, champions and the evil teams are back.
+    - Moves that were partly done now work (nine of them), among them Rollout and Ice Ball, Uproar, Dragon Darts,
+      Pursuit, Sky Drop and Shell Side Arm's contact; abilities: Pickpocket, Magician, Stench, Liquid Ooze, Wind Rider,
+      Present.
+    - Upstream 1.12.3.0 content: its balance data, the trainer order, enemy moveset generation, the egg shiny pity,
+      the flat candy price, audio settings, Check Team Swap, Forget Move (a move order that stays) and the Ability
+      Randomizer. Not everything of 1.12.3.0 is in: the project's notes say which parts were left out.
+    - Daily Run enemies and the Pokemon Salesman's Pokemon get upstream's generated movesets.
+  Football Playoff
+    - Weather and terrain on the field with their own rules and drawings, a defence that adapts to the plays you
+      keep calling, a draft grid with filter and sort, the game's own windows and fonts on the scoreboard and menus,
+      and 25 new sounds (horn, whistle, a crowd that reacts).
+  Fixes
+    - START + SELECT quits only when held together for 1.5 seconds.
+    - A held A no longer answers a Yes/No box the moment it opens. A Challenge's starter select could stop taking
+      buttons after Exit. Nugget, Big Nugget and Relic Gold paid nothing with a regional form in the party. Items a
+      catch carried over from a foe's partner stayed in the bag as ghosts. The Save and Quit warning about the SD card
+      was cut off.
+    - The species page's second and third shiny stars show; the Nemesis Radar's Pokemon icons show.
+    - Name entry: holding B erases without leaving the screen. The capsule machine stays at the machine you used.
+      The Pokedex and starter select filter menus keep the cursor where it was.
+    - With the Ability Randomizer on, every battle was a lone wild Rattata. A Training Session Pokemon could leave
+      its own fight with Teleport or Wimp Out and be lost. Saving and reloading no longer changes what enemy
+      trainers know, what Thief can take from a kept Mint, or the battle layout after an encounter with no fight.
+    - Type icons are back on the battle info boxes (the art the builder fetches had moved).
+  Not checked on a real 3DS (as far as the project's notes say)
+    - The Pokedex list and species page, the Nemesis Radar, the Egg Summary, the events list, the window styles, the
+      football crowd's sounds, the font baseline fix and the removal of the six-player football. The Infinite Fusion
+      pieces were played once on a console (the second round of fixes after that was not); the builder has not been
+      run on Windows with a drawing of yours.
+
+The sections below are kept as they were written. Where one says something is "still a stand-in", "not in yet" or "not
+checked", the part above is newer and wins.
+
+New in the October 27 builder (still in this one)
   Mystery encounters (each one checked against the upstream game's own numbers)
     - Ported properly: Fight or Flight, Slumbering Snorlax, Dark Deal, Training Session and Berries Abound. The
       other kinds are still simplified stand-ins.
