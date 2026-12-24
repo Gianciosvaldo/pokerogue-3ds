@@ -32,7 +32,7 @@ fault('eager-enemy-status','pr_reset_status_phase(bt,e,p,true);','clear_status(b
 fault('missing-player-turn-reset','pr_reset_turn_data(p);clear_status','clear_status')
 fault('deferred-player-status','clear_status(bt,e,p,false);revival_heal','pr_reset_status_phase(bt,e,p,true);revival_heal')
 fault('enemy-plain-name','pr_arg_pokemon(bt,"pokemonName",p)','pr_arg_pokemon_name(bt,"pokemonName",p)')
-fault('player-wrong-recipient','pr_arg_pokemon_name(bt,"pokemonName",p)','pr_arg_pokemon_name(bt,"pokemonName",user)')
+fault('player-wrong-recipient','pr_arg_pokemon_plain_name(bt,"pokemonName",p)','pr_arg_pokemon_plain_name(bt,"pokemonName",user)')
 fault('wrong-switch-removal-field','pr_remove_switch_summon_field(bt,e,selected);','pr_remove_switch_summon_field(bt,e,1);')
 fault('missing-switch-removal','pr_remove_switch_summon_field(bt,e,selected);','/* omitted */')
 fault('missing-cancel','pr_cancel_queued_move(e,p);','/* omitted */')

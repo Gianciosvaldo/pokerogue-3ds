@@ -62,11 +62,6 @@ Neither is run by CI. Both were reported on 23 December; the second was confirme
   overlay, so the suites after it need running one by one.
 - `reward-core` `moneyitemtest --selftest` fails on a synthetic case (2048 Amulet Coins at wave 10000).
 
-Seen once on 24 December and not traced: the app harness (`runtest`, Jobin's duel forced, custom run) reported a lone
-Pokemon asked a command from its column instead of the centre of a double (run 15, wave 43), after Revival Blessing and
-a faint. It showed on a draft of this audit whose random player made different item transfers. The centring code is
-unchanged from `main`, and 600 runs of the same test on `main` did not hit it, so whether `main` has it is unknown.
-
 ## Battle
 
 | Feature | Implementation | Differential | Integration | Hardware | Evidence and notes |
@@ -76,7 +71,7 @@ unchanged from `main`, and 600 runs of the same test on `main` did not hit it, s
 | Abilities (321) and passives | Implemented | Differentially verified (23 Dec), sample | unknown | unknown | Source inventory, checklist box 1 open |
 | Held items in battle | Implemented | Differentially verified (record) | unknown | unknown | `battle-core/HELD-ITEM-INVENTORY.md`, `healing_charm_test`, `healdiff.sh` |
 | Weather, terrain, arena tags | Implemented | Differentially verified (record) | unknown | unknown | |
-| Doubles | Implemented | Differentially verified (CI, record) | Integration verified | unknown | `doubles-host-test`, `multi-host-test`; checklist box 3 open |
+| Doubles | Implemented | Differentially verified (CI, record) | Integration verified | unknown | `doubles-host-test`, `multi-host-test`; checklist box 3 open. Fixed 24 Dec: Revival Blessing on a partner already fainted when the wave began now sends it out (it stayed on the bench; this was the app harness report of a lone Pokemon asked from its column, run 15, wave 43). `revival-blessing-diff.sh` covers the empty field slot |
 | Switching, fleeing, forced switches | Implemented | Differentially verified (record) | Integration verified | unknown | `battle-end-flee-host-test`; Training Session flee bug fixed with this audit |
 | Fusion in battle | Implemented | Differentially verified (CI) | Integration verified | unknown | `fusion-replay`, `fusion-host-test` |
 | Tera, Mega and form changes | Implemented | Differentially verified (record) | Integration verified | unknown | `tera-host-test`, `form-lifecycle-host-test` |

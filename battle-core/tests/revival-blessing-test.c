@@ -100,13 +100,15 @@ static bool details(pr_pokemon *p,int k,bool set)
 }
 int main(int argc,char **argv)
 {
- if(argc!=2||!getenv("TURNTEST_LOCALES")||!(input=fopen(argv[1],"r")))return 2;pr_closures_init();double h[3];read_vector("REVIVAL ",h,3);integer(h[0],1,4);int n=integer(h[1],h[0]==4?8704:h[0]==3?8448:8192,100000);integer(h[2],0,INT32_MAX);int failures=0,enemy=0,players=0,choices=0,denied=0;
+ if(argc!=2||!getenv("TURNTEST_LOCALES")||!(input=fopen(argv[1],"r")))return 2;pr_closures_init();double h[3];read_vector("REVIVAL ",h,3);integer(h[0],1,4);int n=integer(h[1],h[0]==4?8704:h[0]==3?8448:8192,100000);integer(h[2],0,INT32_MAX);int failures=0,enemy=0,players=0,choices=0,denied=0,unsent=0;
  for(int i=0;i<n;i++){
   memset(&bt,0,sizeof bt);memset(&eng,0,sizeof eng);bt.engine=&eng;bt.double_battle=true;bt.game_mode=GAME_MODES_ENDLESS;bt.wave_index=201;bt.turn=1;bt.ignoring_effect_source=-1;eng.n_levels=1;eng.current=-1;
   double c[4];read_vector("C ",c,4);if(c[0]!=i)bad();int mode=integer(c[1],0,1),u=integer(c[2],0,3),selected=integer(c[3],-1,5);if(mode&&u>1)bad();bool ok=true;
   char seed[512],extra;if(sscanf(line_read("W "),"%511s %c",seed,&extra)!=1)bad();pr_seed_from_ascii(&bt.wave_seed,seed);rng_read("R ",&bt.rng);rng_read("B ",&bt.battle_rng);bt.rng_live=bt.battle_rng_live=true;
   for(int k=0;k<8;k++){double v[WIDTH+1];read_vector("I ",v,WIDTH+1);if(v[0]!=k)bad();int b=k<4?k:k<6?0:2;load(&mon[k],v+1,b);ok&=compare(&mon[k],v+1,i,b,'I');ok&=details(&mon[k],k,true);}
   int slots[2][4]={{0,1,4,5},{2,3,6,7}};for(int side=0;side<2;side++){bt.n_party[side]=4;for(int k=0;k<4;k++)bt.party[side][k]=&mon[slots[side][k]];}for(int k=0;k<4;k++)bt.field[k]=&mon[k];
+  /* every other block of choices: a fainted ally that was never sent out this wave has no field[] entry (upstream's getFieldIndex is its party place either way) */
+  if(mode&&(i/16)%2)for(int k=0;k<2;k++)if(k!=u&&mon[k].hp<=0){bt.field[k]=NULL;unsent++;}
   ok&=queues(true);int cur=pr_phase_new(&eng,mode?PH_REVIVAL_BLESSING:PH_MOVE_EFFECT,mode?-1:u);eng.current=cur;eng.pool[cur].pokemon=&mon[u];eng.pool[cur].move_id=MOVE_ID_REVIVAL_BLESSING;
   double cond[1];read_vector("COND ",cond,1);ok&=integer(cond[0],0,1)==pr_move_apply_conditions(&bt,MOVE_ID_REVIVAL_BLESSING,&mon[u],&mon[u],4);
   double ui[5];read_vector("UI ",ui,5);if(mode){ok&=integer(ui[0],0,1)==u;for(int k=0;k<4;k++)ok&=integer(ui[k+1],0,1)==(bt.party[0][k]->hp<=0);}else{if(ui[0]!=-9)bad();for(int k=1;k<5;k++)if(ui[k])bad();}
@@ -119,5 +121,5 @@ int main(int argc,char **argv)
   ok&=queues(false);pr_rng want;rng_read("RO ",&want);ok&=rng_equal(want,bt.rng);rng_read("BO ",&want);ok&=rng_equal(want,bt.battle_rng);if(strcmp(line_read("E"),"\n"))bad();if(bt.n_unported||bt.n_deferred||eng.overflow)ok=false;
   if(!ok){if(failures<20)fprintf(stderr,"revival case%d mode%d user%d pick%d unported%d failed\n",i,mode,u,selected,bt.n_unported);failures++;}
  }
- double foot[1];read_vector("REVIVAL_COMPLETE ",foot,1);if(foot[0]!=n||fgetc(input)!=EOF)bad();if(!failures&&(enemy<100||players<100||denied<100||choices<100))bad();printf("Revival: %d complete, %d exact, %d failures; enemy=%d player=%d denied=%d choices=%d\n",n,n-failures,failures,enemy,players,denied,choices);return failures?1:0;
+ double foot[1];read_vector("REVIVAL_COMPLETE ",foot,1);if(foot[0]!=n||fgetc(input)!=EOF)bad();if(!failures&&(enemy<100||players<100||denied<100||choices<100||unsent<100))bad();printf("Revival: %d complete, %d exact, %d failures; enemy=%d player=%d denied=%d choices=%d unsent=%d\n",n,n-failures,failures,enemy,players,denied,choices,unsent);return failures?1:0;
 }
