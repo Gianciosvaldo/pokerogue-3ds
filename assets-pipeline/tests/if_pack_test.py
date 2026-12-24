@@ -145,6 +145,20 @@ def singles(if_dir, enum, out):
     assert "  1.filler_5.png: BULBASAUR + FILLER_5" in said
 
 
+def regional():
+    """The shipped species list names the regional forms, so a drawing of one can be written by name"""
+    path = os.path.join(os.path.dirname(os.path.abspath(if_pack.__file__)), "species-ids.txt")
+    enum = if_pack.read_enum(path)
+    assert len({if_pack.norm(k) for k in enum}) == len(enum) and len(set(enum.values())) == len(enum), "a name or an id twice"
+    pr_of_if, idents = {38: enum["NINETALES"]}, {38: "NINETALES"}
+    for name, want in (("alola_ninetales.galar_articuno.png", ("ALOLA_NINETALES", "GALAR_ARTICUNO")),
+                       ("Alola Marowak.38a.png", ("ALOLA_MAROWAK", "NINETALES")),
+                       ("hisui_zoroark.paldea_wooper.png", ("HISUI_ZOROARK", "PALDEA_WOOPER"))):
+        head, body, _alt = if_pack.parse_single(name, pr_of_if, idents, enum)
+        assert (head, body) == (enum[want[0]], enum[want[1]]), (name, head, body)
+    assert max(enum.values()) < 0x10000  # the pack's map holds 16-bit ids
+
+
 def main():
     with tempfile.TemporaryDirectory() as t:
         if_dir, out = os.path.join(t, "if"), os.path.join(t, "ifusion.pak")
@@ -197,6 +211,7 @@ def main():
         os.remove(os.path.join(if_dir, "Data", "Scripts", "052", "S", "SHINY_COLOR_OFFSETS.rb"))  # an install without the file: a pack without shiny colours
         assert if_pack.build(if_dir, enum, out, jobs=1, log=lambda *_: None)["shiny"] == 0 and read_pack(out)[3] == {}
         singles(if_dir, enum, out)
+        regional()
         print("if_pack_test: OK")
         _ = if_marshal
 
