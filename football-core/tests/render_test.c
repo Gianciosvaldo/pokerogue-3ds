@@ -13,7 +13,6 @@ static FootballRenderer renderer;
 static C2D_DrawParams last;
 static Tex3DS_SubTexture uv;
 static unsigned images, rectangles, begins,ends,targets,loads;
-static bool saw_ninjask,saw_shedinja,saw_cancel;
 static size_t atlas_bytes=1024*1024;
 static bool compact_mode;static unsigned freed_compact;
 static rr_frame compact_source={.tex=(rr_tex*)&renderer,.w=64,.h=64,.src_w=64,.src_h=64};
@@ -22,9 +21,6 @@ void C2D_TextBufDelete(C2D_TextBuf b) { (void)b; }
 void C2D_TextBufClear(C2D_TextBuf b) { (void)b; }
 void C2D_TextParse(C2D_Text *t,C2D_TextBuf b,const char *s) {
     (void)t;(void)b;assert(s);
-    saw_ninjask|=strcmp(s,"Ninjask")==0;
-    saw_shedinja|=strcmp(s,"Shedinja")==0;
-    saw_cancel|=strcmp(s,"Cancel evolution")==0;
 }
 void C2D_TextOptimize(C2D_Text *t) { (void)t; }
 void C2D_DrawText(const C2D_Text *t,unsigned f,float x,float y,float z,float sx,float sy,u32 c)
@@ -79,10 +75,6 @@ int main(void)
     assert(!football_render_load_front(&renderer,4,&mon));
     assert(renderer.total_sprite_bytes==FB_RENDER_TEXTURE_BUDGET && !renderer.sprites[4].atlas);
     assert(!football_render_load_front(&renderer,FB_RENDER_ACTOR_CAP,&mon));
-    unsigned prior_loads=loads;
-    FootballRenderScene scene={0};
-    scene.actor_count=100; /* Renderer clamps untrusted count to its fixed array. */
-    scene.actors[0]=(FootballRenderActor){.front_frame=&f,.x_yards=60,.y_yards=20,.away=true};
     FootballPlaycall ui;
     football_playcall_reset(&ui);
     keys_down=KEY_A;
@@ -97,25 +89,9 @@ int main(void)
     keys_down=KEY_TOUCH; touch.py=60;
     football_playcall_poll(&ui);
     assert(ui.state==FB_CALL_PLAY);
-    football_render_bottom(&renderer,&ui);
     football_playcall_poll(&ui);
     PlayInfo play;
     assert(football_playcall_take(&ui,&play) && play.id==FB_RUN_DIVE);
-    scene.football_visible=true;scene.football_x_yards=60;scene.football_y_yards=20;scene.football_height=.5f;
-    unsigned prior_images=images;
-    football_render_frame(&renderer,&scene,&ui);
-    assert(begins==1 && ends==1 && targets==2 && rectangles>30);
-    assert(images==prior_images+1 && uv.left==1 && loads==prior_loads);
-    scene.actors[0].movement_x=1;
-    football_render_frame(&renderer,&scene,&ui);
-    assert(uv.left==0); /* Movement overrides away-team default. */
-    FootballDefenseMenu defense={.selected=FB_DEF_BLITZ};
-    football_render_defense_bottom(&renderer,&defense);
-    FootballEvolutionMenu evolution;
-    const uint16_t options[]={SPECIES_ID_NINJASK,SPECIES_ID_SHEDINJA};
-    assert(football_evolution_open(&evolution,options,2));
-    football_render_evolution_bottom(&renderer,&evolution);
-    assert(saw_ninjask && saw_shedinja && saw_cancel && !evolution.ready);
     football_render_clear_sprites(&renderer);compact_mode=true;atlas_bytes=8192;
     for(unsigned i=0;i<22;++i){assert(football_render_load_compact(&renderer,i,&mon));assert(football_render_front_frame(&renderer,i,0));}
     assert(renderer.total_sprite_bytes==22*8192 && freed_compact==0);
@@ -123,5 +99,5 @@ int main(void)
     football_render_free(&renderer);
     assert(renderer.total_sprite_bytes==0 && !renderer.text);
     football_render_free(&renderer);
-    puts("football rendering: signed-X flip, trim pivot, budget, front assets and dual-screen submission passed");
+    puts("football rendering: signed-X flip, trim pivot, budget, front assets and the playcall touch/key poll passed");
 }

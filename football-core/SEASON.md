@@ -4,8 +4,7 @@
 Seven consecutive wins clear the run; a loss eliminates it. A match starts only
 when the previous EXP prompts and shop are complete. `FootballMatchSpec` supplies
 the engine with a deterministic seed and difficulty from 1x to 1.375x. The football
-match engine and exactly-once result bridge are documented in `MATCH.md`; use
-`football_playoff_match_begin/tick` for real games rather than supplying a
+match engine and exactly-once result bridge (`football_playoff_match_*`) were those of the retired six-player mode and are gone (2026-12-23); the live career reports its own results. The rest of this page is history of the six-player season; use the live career for real games rather than supplying a
 win/loss flag from the screen.
 
 Use one dedicated `gc_run` kept static or allocated once outside the frame loop.
@@ -14,8 +13,7 @@ The six-slot roster matches the current port's party capacity; eleven-player
 rosters would require a separate roster/evolution extension. Costs, profile
 unlocks, discounts and budget use the same classic starter functions. This run
 must not also be passed to classic battle setup, `gc_run_set_starters`,
-`gc_run_choose`, or classic save/load. The main-menu entry and app screen are described in `APP.md`; football save
-serialization is not implemented.
+`gc_run_choose`, or classic save/load. The six-player app screen and its save (`APP.md`, `SAVE.md`) are retired; the live mode is described in `LIVE.md`.
 
 The narrow `game-core/src/gc_football.c` adapter reuses the existing EXP, level-up,
 move-learning and evolution phases without starting a classic battle. Drain

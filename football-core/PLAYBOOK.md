@@ -63,7 +63,7 @@ The other supplied files suggest later work: `camera.js` for a readable tracking
 view, `art-stadium.js` for cached stadium decoration, and `audio-crowd.js` for
 event-driven excitement. `audio-unlock.js` deals with browser autoplay policies
 and does not apply to libctru audio. None of those browser APIs are linked into
-this native change. Mega selection is documented in `MEGA.md`. Dedicated checkpoint persistence is documented in `SAVE.md`.
+this native change. Mega selection is documented in `MEGA.md`. Checkpoints of the live mode are documented in `LIVE.md`.
 
 ## Validation
 

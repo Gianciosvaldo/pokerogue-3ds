@@ -33,18 +33,10 @@ test: playcall-test
 .PHONY: render-test
 render-test: $(BUILD)/render_test
 	$(BUILD)/render_test
-$(BUILD)/render_test: tests/render_test.c ../game/source/football_render.c ../game/include/football_render.h tests/stubs/citro2d.h src/football_defense.c src/playcall_ui.c src/football_playbook.c src/evolution_ui.c include/football_playbook.h
+$(BUILD)/render_test: tests/render_test.c ../game/source/football_render.c ../game/include/football_render.h tests/stubs/citro2d.h src/playcall_ui.c src/football_playbook.c include/football_playbook.h
 	mkdir -p $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -D__3DS__ -Itests/stubs -I../game/include -I../game/menus -I../assets-pipeline/app-src/include tests/render_test.c ../game/source/football_render.c src/football_defense.c src/playcall_ui.c src/football_playbook.c src/evolution_ui.c ../battle-core/gen/out/pr_data.c -lm -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) -D__3DS__ -Itests/stubs -I../game/include -I../game/menus -I../assets-pipeline/app-src/include tests/render_test.c ../game/source/football_render.c src/playcall_ui.c src/football_playbook.c ../battle-core/gen/out/pr_data.c -lm -o $@
 test: render-test
-
-.PHONY: evolution-ui-test
-evolution-ui-test: $(BUILD)/evolution_ui_test
-	$(BUILD)/evolution_ui_test
-$(BUILD)/evolution_ui_test: tests/evolution_ui_test.c src/evolution_ui.c include/evolution_ui.h
-	mkdir -p $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/evolution_ui_test.c src/evolution_ui.c -o $@
-test: evolution-ui-test
 
 .PHONY: shop-ui-test
 shop-ui-test: core-libs
@@ -60,94 +52,29 @@ shop-render-test: core-libs
 	$(BUILD)/shop_render_test
 test: shop-render-test
 
-MATCH_SRCS = src/football_rules.c src/football_match.c src/football_playbook.c src/football_contact.c src/football_defense.c src/football_pass.c
-.PHONY: rules-test match-test
+.PHONY: rules-test
 rules-test: $(BUILD)/rules_test
 	$(BUILD)/rules_test
 $(BUILD)/rules_test: tests/rules_test.c src/football_rules.c include/football_rules.h
 	mkdir -p $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/rules_test.c src/football_rules.c -o $@
-match-test: $(BUILD)/match_test
-	$(BUILD)/match_test
-$(BUILD)/match_test: tests/match_test.c $(MATCH_SRCS) src/football_stats.c include/football_match.h include/football_rules.h include/football_playbook.h
-	mkdir -p $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/match_test.c $(MATCH_SRCS) src/football_stats.c ../battle-core/gen/out/pr_data.c -lm -o $@
-test: rules-test match-test
+test: rules-test
 
-.PHONY: playoff-match-test
-playoff-match-test: core-libs
+# The Mega Stone catalog the live shop and the live career read (game-core's gc_football_mega_*): which stone fits whom, what it turns the holder into, no repeat.
+.PHONY: mega-catalog-test
+mega-catalog-test: core-libs
 	mkdir -p $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/playoff_match_test.c $(MATCH_SRCS) src/football_stats.c src/playoff_season.c src/football_playoff_match.c $(CORE_LIBS) -lm -o $(BUILD)/playoff_match_test
-	$(BUILD)/playoff_match_test
-test: playoff-match-test
-
-MODE_SRCS = src/football_save.c src/football_mode.c src/football_playoff_match.c src/playoff_season.c src/football_stats.c $(MATCH_SRCS) src/playcall_ui.c src/evolution_ui.c src/football_shop_ui.c
-.PHONY: mode-test
-mode-test: core-libs
-	mkdir -p $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/mode_test.c $(MODE_SRCS) $(CORE_LIBS) -lm -o $(BUILD)/mode_test
-	$(BUILD)/mode_test
-test: mode-test
-
-.PHONY: mega-test
-mega-test: core-libs
-	mkdir -p $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/mega_test.c $(MODE_SRCS) $(CORE_LIBS) -lm -o $(BUILD)/mega_test
-	$(BUILD)/mega_test
-test: mega-test
-
-.PHONY: contact-test
-contact-test: $(BUILD)/contact_test
-	$(BUILD)/contact_test
-$(BUILD)/contact_test: tests/contact_test.c src/football_contact.c include/football_contact.h include/football_stats.h
-	mkdir -p $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/contact_test.c src/football_contact.c -o $@
-test: contact-test
-
-.PHONY: save-test
-save-test: core-libs
-	mkdir -p $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/save_test.c $(MODE_SRCS) $(CORE_LIBS) -lm -o $(BUILD)/save_test
-	$(BUILD)/save_test
-test: save-test
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/mega_catalog_test.c $(CORE_LIBS) -lm -o $(BUILD)/mega_catalog_test
+	$(BUILD)/mega_catalog_test
+test: mega-catalog-test
 
 .PHONY: defense-test
 defense-test: $(BUILD)/defense_test
 	$(BUILD)/defense_test
-$(BUILD)/defense_test: tests/defense_test.c $(MATCH_SRCS) src/football_stats.c include/football_defense.h
+$(BUILD)/defense_test: tests/defense_test.c src/football_defense.c include/football_defense.h
 	mkdir -p $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/defense_test.c $(MATCH_SRCS) src/football_stats.c ../battle-core/gen/out/pr_data.c -lm -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/defense_test.c src/football_defense.c -o $@
 test: defense-test
-
-.PHONY: pass-test
-pass-test: $(BUILD)/pass_test
-	$(BUILD)/pass_test
-$(BUILD)/pass_test: tests/pass_test.c src/football_pass.c src/football_playbook.c src/football_defense.c include/football_pass.h
-	mkdir -p $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/pass_test.c src/football_pass.c src/football_playbook.c src/football_defense.c -o $@
-test: pass-test
-
-.PHONY: tactics-test
-tactics-test: $(BUILD)/tactics_test
-	$(BUILD)/tactics_test
-$(BUILD)/tactics_test: tests/tactics_test.c $(MATCH_SRCS) src/football_stats.c include/football_contact.h
-	mkdir -p $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/tactics_test.c $(MATCH_SRCS) src/football_stats.c ../battle-core/gen/out/pr_data.c -lm -o $@
-test: tactics-test
-
-.PHONY: balance-report
-balance-report: core-libs
-	mkdir -p $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) tools/balance_report.c $(MODE_SRCS) $(CORE_LIBS) -lm -o $(BUILD)/balance_report
-
-.PHONY: balance-baseline-report balance-test
-balance-baseline-report: core-libs
-	mkdir -p $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -I../reward-core/include -I../reward-core/gen/out -I../ai-core/include -DFB_DIFFICULTY_STEP_Q8=64 -DGC_FOOTBALL_EXP_FACTOR=500 tools/balance_report.c ../game-core/src/gc_football.c $(MODE_SRCS) $(CORE_LIBS) -lm -o $(BUILD)/balance_baseline
-balance-test: balance-report
-	$(BUILD)/balance_report 512 > $(BUILD)/balance-report.json
-	python3 tools/check_balance_report.py $(BUILD)/balance-report.json
-test: balance-test
 
 .PHONY: live-test
 live-test: core-libs
