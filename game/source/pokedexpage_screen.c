@@ -35,7 +35,8 @@
 #define FONT_PX 96           /* TS_WINDOW and its shades, canvas px */
 #define ROW_H 20
 #define ROW_Y(i) (MENU_Y + 5 + (i) * ROW_H)
-#define NOTE_Y 205
+#define NOTE_Y 205      /* the line under a panel */
+#define CARD_NOTE_Y 201 /* under the menu: above the second row of hints */
 /* the panels */
 #define LIST_Y 4
 #define LIST_ROW_Y(i) (LIST_Y + 5 + (i) * ROW_H)
@@ -55,6 +56,12 @@
 #define BAR_PX 0.6f /* a bar's width per point of a base stat (255 is the most) */
 #define HINT_X 10
 #define HINT_Y 224
+#define HINT2_Y 213 /* the second row: the page's own buttons */
+#define HINT_SPLIT 222 /* a tap above this (and below the note) is on the second row, from here down on the first */
+/* the IV chart (upstream's StatsContainer, in the sprite's place): its corners are R from the centre, as upstream's scaled to this window */
+#define CHART_CX SPR_X
+#define CHART_CY SPR_Y
+#define CHART_R 40.0f
 #define BG_COLOR RR_RGBA(0x00, 0x68, 0x60, 255)
 
 static const char* const MENU_KEYS[PDP_MENU] = {
@@ -82,8 +89,8 @@ enum { NOTE_NONE, NOTE_NO_EGG_MOVES, NOTE_NO_TMS, NOTE_NO_BIOMES, NOTE_NO_EVOLUT
 typedef enum { H_BACK, H_SHINY, H_FORM, H_GENDER, H_CANDY, H_COUNT } hint_id;
 static const char* const HINT_TEXT[H_COUNT] = {"B: back", "R: shiny", "L: form", "ZL: gender", "SEL: candy"};
 #define HINT_GENDER_SHORT "ZL: sex" /* when all five show: they would leave the screen */
-
-enum { PAGES_BACK = 16 }; /* upstream has no limit; past this the oldest page is forgotten */
+/* the second row: the stat toggle, the back sprite and the neighbours (a card only) */
+typedef enum { H2_STATS, H2_FLIP, H2_PREV, H2_NEXT, H2_COUNT } hint2_id;
 
 static struct {
   pokedexpage_args args;
@@ -102,12 +109,8 @@ static struct {
   int spr_form, spr_female, spr_shiny, spr_variant; /* the sprite the loaded one was made for */
   bool spr_tried, spr_ok;
   float spr_wait, spr_t0;
-  /* upstream's previousSpecies / previousStarterPreferences: the pages the evolution list was left from, B returns to them */
-  struct {
-    uint16_t species;
-    pdp_prefs prefs;
-  } back[PAGES_BACK];
-  int n_back;
+  pdp_nav nav; /* upstream's previousSpecies / previousStarterPreferences and filteredIndices: B returns to the pages left, Left / Right walk the list */
+  bool spr_back; /* the sprite loaded is the back one */
 } S;
 
 /* ------------------------------------------------------------------ words */
@@ -145,8 +148,38 @@ static const char* category_text(int special) {
 }
 
 /* ------------------------------------------------------------------ input */
+/* the cry setSpeciesDetails played during the last input or show(): one, the last (they would only sound over each other) */
+static void play_cry(void) {
+  if (S.P.n_cries <= 0) return;
+  char key[48];
+  ppa_cry_key(S.P.cries[S.P.n_cries - 1].species, S.P.cries[S.P.n_cries - 1].form, key, sizeof key);
+  ui_play_sound(key);
+}
+
 static void press(pdp_button b) {
-  if (pdp_input(&S.P, b)) ui_play_select();
+  const bool ok = pdp_input(&S.P, b);
+  if (S.P.error) ui_play_error();
+  else if (ok) ui_play_select();
+  play_cry();
+}
+
+/* another page is up (the model has shown it): nothing of the last one stays but what the handler keeps */
+static void page_changed(void) {
+  S.panel = PANEL_NONE;
+  S.note = NOTE_NONE;
+  S.spr_tried = false; /* another species: its sprite is read, whatever its form */
+  S.spr_wait = 0;
+  play_cry();
+}
+
+/* LEFT and RIGHT: the species before or after this one in the list the page came from */
+static void step_species(bool right) {
+  const pdp_nav_result r = pdp_nav_step(&S.nav, &S.P, right);
+  if (r == PDP_NAV_ERROR) {
+    ui_play_error();
+    return;
+  }
+  page_changed();
 }
 
 /* A on the menu: the entry's panel, or the error sound where upstream refuses (or this version has nothing to open) */
@@ -194,24 +227,10 @@ static void open_entry(void) {
   else ui_play_select();
 }
 
-/* show(): the page of a species with these preferences, in the place of the one that is up */
-static void show_page(uint16_t species, const pdp_prefs* prefs) {
-  const pdp_prefs given = *prefs; /* pdp_open clears the state the caller's preferences may be in */
-  S.panel = PANEL_NONE;
-  S.note = NOTE_NONE;
-  pdp_open(&S.P, S.args.sys, species, &given);
-  S.spr_tried = false; /* another species: its sprite is read, whatever its form */
-  S.spr_wait = 0;
-}
-
-/* An entry of the evolution list: the other species' page, in the form the entry says */
+/* An entry of the evolution list: the other species' page, in the form the entry says (a form of the same species keeps the list, a species loses it) */
 static void open_species(const pdp_entry* e) {
-  if (S.n_back == PAGES_BACK) memmove(S.back, S.back + 1, sizeof S.back[0] * (size_t)--S.n_back);
-  S.back[S.n_back].species = S.P.species;
-  S.back[S.n_back++].prefs = S.P.saved;
-  pdp_prefs prefs = S.P.saved;
-  prefs.form = e->source;
-  show_page((uint16_t)e->id, &prefs);
+  pdp_nav_enter(&S.nav, &S.P, (uint16_t)e->id, e->source, e->kind == PDE_FORM);
+  page_changed();
   ui_play_select();
 }
 
@@ -318,11 +337,14 @@ static void candy_choose(void) {
     candy_refused(NOTE_NOT_SAVED);
     return;
   }
-  /* the page again from the profile, the menu where it was */
+  /* the page again from the profile (setSpeciesDetails: the stats view and the back sprite stay), the menu where it was */
   const pdp_prefs kept = S.P.saved;
   const int row = S.P.v.menu_cursor;
-  pdp_open(&S.P, S.args.sys, S.P.species, &kept);
+  pdp_carry carry;
+  pdp_carry_of(&S.P, &carry);
+  pdp_open_carry(&S.P, S.args.sys, S.P.species, &kept, &carry);
   while (S.P.v.menu_cursor != row) pdp_input(&S.P, PDP_DOWN);
+  play_cry();
   close_panel();
 }
 
@@ -392,18 +414,24 @@ static bool pp_input(ui_screen* s, ui_button b) {
     case BTN_CYCLE_SHINY: press(PDP_CYCLE_SHINY); return true;
     case BTN_CYCLE_FORM: press(PDP_CYCLE_FORM); return true;
     case BTN_CYCLE_GENDER: press(PDP_CYCLE_GENDER); return true;
+    case BTN_CYCLE_TERA: press(PDP_TOGGLE_STATS); return true; /* X: the IV chart in the sprite's place */
+    case BTN_CYCLE_ABILITY: press(PDP_TOGGLE_BACK); return true; /* ZR: the back sprite */
+    case BTN_LEFT: step_species(false); return true;
+    case BTN_RIGHT: step_species(true); return true;
     case BTN_ACTION: open_entry(); return true;
     case BTN_STATS: open_candy(); return true;
-    case BTN_CANCEL:
-      ui_play_select();
-      if (S.n_back) { /* back to the page the evolution list was left from */
-        S.n_back--;
-        show_page(S.back[S.n_back].species, &S.back[S.n_back].prefs);
-        return true;
+    case BTN_CANCEL: {
+      /* the stats view first; then the page the evolution list or Left / Right left; then the list */
+      const pdp_nav_result r = pdp_nav_cancel(&S.nav, &S.P);
+      if (r == PDP_NAV_SELECT) ui_play_select();
+      else if (r == PDP_NAV_NOTHING) page_changed(); /* a page popped: upstream makes no sound */
+      else {
+        ui_play_select();
+        S.left = true;
+        if (S.args.on_exit) S.args.on_exit(S.args.arg);
       }
-      S.left = true;
-      if (S.args.on_exit) S.args.on_exit(S.args.arg);
       return true;
+    }
     default: return false;
   }
 }
@@ -422,10 +450,34 @@ static int hints(const char* out[H_COUNT], hint_id id[H_COUNT]) {
   return n;
 }
 
+/* the second row, on the card only: the stats view while the starter is caught, the back sprite, and the neighbours while the list has any */
+static int hints2(const char* out[H2_COUNT], hint2_id id[H2_COUNT]) {
+  int n = 0;
+  if (S.panel != PANEL_NONE) return 0;
+  const bool walks = !(S.nav.order && S.nav.n_order <= 1);
+  const bool on[H2_COUNT] = {pdp_can_stats(&S.P), true, walks, walks};
+  static const char* const TEXT[H2_COUNT] = {"X: IVs", "ZR: flip", "Left: prev", "Right: next"};
+  for (int i = 0; i < H2_COUNT; i++)
+    if (on[i]) {
+      out[n] = i == H2_STATS && S.P.stats_mode ? "X: sprite" : TEXT[i];
+      id[n++] = (hint2_id)i;
+    }
+  return n;
+}
+
 /* a tap on the bottom screen (physical px): a hint presses its button, a menu row moves the cursor onto it */
 static bool pp_touch(ui_screen* s, float x, float y) {
   if (S.left) return true;
-  if (y >= HINT_Y - 8) {
+  if (y >= HINT2_Y - 4 && y < HINT_SPLIT && S.panel == PANEL_NONE) { /* the second row */
+    const char* text[H2_COUNT];
+    hint2_id id[H2_COUNT];
+    const int n = hints2(text, id);
+    const int h = hint_at(TS_INSTRUCTIONS_TEXT, HINT_X, text, n, x);
+    if (h < 0) return false;
+    static const ui_button B[H2_COUNT] = {BTN_CYCLE_TERA, BTN_CYCLE_ABILITY, BTN_LEFT, BTN_RIGHT};
+    return pp_input(s, B[id[h]]);
+  }
+  if (y >= HINT_SPLIT) {
     const char* text[H_COUNT];
     hint_id id[H_COUNT];
     const int n = hints(text, id);
@@ -483,18 +535,20 @@ static void pp_update(ui_screen* s, float dt) {
   const pdp_view* v = &S.P.v;
   const int form = v->sprite_form > 0 ? v->sprite_form : 0, female = v->sprite_female == 1, shiny = v->sprite_shiny == 1,
             variant = v->sprite_variant > 0 ? v->sprite_variant : 0;
-  if (form != S.spr_form || female != S.spr_female || shiny != S.spr_shiny || variant != S.spr_variant) {
+  const bool back = S.P.back_sprite;
+  if (form != S.spr_form || female != S.spr_female || shiny != S.spr_shiny || variant != S.spr_variant || back != S.spr_back) {
     S.spr_form = form;
     S.spr_female = female;
     S.spr_shiny = shiny;
     S.spr_variant = variant;
+    S.spr_back = back;
     S.spr_tried = false;
     S.spr_wait = 0;
   }
-  if (S.spr_tried) return;
+  if (S.spr_tried || !v->sprite_shown) return; /* the IV chart is up: no sprite is wanted */
   S.spr_wait += dt; /* a button held down does not read a sprite from the SD card at every step */
   if (S.spr_wait < SPR_DELAY_MS) return;
-  S.spr_ok = ppa_sprite_load(S.P.species, form, female, shiny, variant);
+  S.spr_ok = ppa_sprite_load(S.P.species, form, female, shiny, variant, back);
   S.spr_tried = true;
   S.spr_t0 = ui_now();
 }
@@ -508,14 +562,92 @@ static void pp_leave(ui_screen* s) {
 /* ------------------------------------------------------------------ drawing */
 static rr_color rgb(uint32_t c) { return RR_RGBA((c >> 16) & 255, (c >> 8) & 255, c & 255, 255); }
 
+/* a filled polygon, a row of pixels at a time (the app has no polygon primitive): each row is filled between the pairs of edges it crosses, so a corner pulled to
+ * the middle leaves its notch empty as it does upstream */
+static void fill_polygon(const float* px, const float* py, int n, rr_color c) {
+  float y_min = py[0], y_max = py[0];
+  for (int i = 1; i < n; i++) {
+    if (py[i] < y_min) y_min = py[i];
+    if (py[i] > y_max) y_max = py[i];
+  }
+  for (int y = (int)y_min; (float)y < y_max; y++) {
+    const float yc = (float)y + 0.5f;
+    float xs[8]; /* where the edges cross this row, in order */
+    int k = 0;
+    for (int i = 0; i < n && k < 8; i++) {
+      const int j = (i + 1) % n;
+      if ((py[i] <= yc && py[j] > yc) || (py[j] <= yc && py[i] > yc)) {
+        const float x = px[i] + (yc - py[i]) * (px[j] - px[i]) / (py[j] - py[i]);
+        int at = k++;
+        while (at > 0 && xs[at - 1] > x) xs[at] = xs[at - 1], at--;
+        xs[at] = x;
+      }
+    }
+    for (int i = 0; i + 1 < k; i += 2)
+      if (xs[i + 1] > xs[i]) rr_rect(xs[i], (float)y, xs[i + 1] - xs[i], 1, c);
+  }
+}
+
+static void line(float x0, float y0, float x1, float y1, rr_color c) {
+  const float dx = x1 - x0, dy = y1 - y0;
+  const float len = (dx < 0 ? -dx : dx) > (dy < 0 ? -dy : dy) ? (dx < 0 ? -dx : dx) : (dy < 0 ? -dy : dy);
+  const int steps = (int)len + 1;
+  for (int i = 0; i <= steps; i++) {
+    const float t = (float)i / (float)steps;
+    rr_rect(x0 + dx * t, y0 + dy * t, 1, 1, c);
+  }
+}
+
+/* upstream's StatsContainer: the six IVs as a hexagon (each corner at its IV / 31 of the way out), the stat names round it with the values under them; not
+ * animated (upstream grows the shape over a second) */
+static void draw_chart(void) {
+  static const float MULT[6][2] = {{0, -1}, {0.825f, -0.5f}, {0.825f, 0.5f}, {-0.825f, -0.5f}, {-0.825f, 0.5f}, {0, 1}};
+  static const int ORDER[6] = {0, 1, 2, 5, 4, 3}; /* the vertices in drawing order: special attack and speed swapped */
+  static const float LABEL_X[6] = {0, 1, -1, 1, -1, -3}, LABEL_Y[6] = {0, 5, 0, 5, 0, 0}; /* upstream's offsets, so that the labels do not meet */
+  const uint8_t* iv = S.P.v.chart_ivs;
+  float bx[6], by[6], vx[6], vy[6];
+  bool all31 = true;
+  for (int i = 0; i < 6; i++) {
+    const int k = ORDER[i];
+    bx[i] = CHART_CX + CHART_R * MULT[k][0];
+    by[i] = CHART_CY + CHART_R * MULT[k][1];
+    const float f = S.P.v.chart_set ? (float)iv[k] / 31.0f : 0.0f;
+    vx[i] = CHART_CX + CHART_R * MULT[k][0] * f;
+    vy[i] = CHART_CY + CHART_R * MULT[k][1] * f;
+    if (iv[k] != 31) all31 = false;
+  }
+  fill_polygon(bx, by, 6, RR_RGBA(0xd8, 0xe0, 0xf0, 159)); /* 0xd8e0f0 at 0.625 */
+  line(CHART_CX, CHART_CY - CHART_R, CHART_CX, CHART_CY + CHART_R, RR_RGBA(255, 255, 255, 255));
+  line(CHART_CX - 0.825f * CHART_R, CHART_CY - 0.5f * CHART_R, CHART_CX + 0.825f * CHART_R, CHART_CY + 0.5f * CHART_R, RR_RGBA(255, 255, 255, 255));
+  line(CHART_CX + 0.825f * CHART_R, CHART_CY - 0.5f * CHART_R, CHART_CX - 0.825f * CHART_R, CHART_CY + 0.5f * CHART_R, RR_RGBA(255, 255, 255, 255));
+  fill_polygon(vx, vy, 6, all31 ? RR_RGBA(0xf8, 0xd0, 0x38, 191) : RR_RGBA(0x98, 0xd8, 0xa0, 191)); /* 0.75 */
+  for (int i = 0; i < 6; i++) line(bx[i], by[i], bx[(i + 1) % 6], by[(i + 1) % 6], RR_RGBA(0x48, 0x40, 0x50, 255));
+  for (int st = 0; st < 6; st++) {
+    const float x = CHART_CX + CHART_R * MULT[st][0] * 1.325f, y = CHART_CY + CHART_R * MULT[st][1] * 1.325f - 4.0f;
+    text_opts o = text_defaults();
+    o.origin_x = o.origin_y = 0.5f;
+    /* the pkmnems face, not upstream's hexagon style: at that size the emerald digits of "15" read as "LS" on the 3DS's screen (seen in Azahar) */
+    text_draw(TS_INSTRUCTIONS_TEXT, x + LABEL_X[st], y + LABEL_Y[st], raw_or(STAT_KEYS[st], ""), &o);
+    char val[8];
+    snprintf(val, sizeof val, "%d", iv[st]);
+    text_opts v = o;
+    if (iv[st] == 31) { /* a perfect IV, in the summary's gold */
+      v.color = text_color(TS_SUMMARY_GOLD, false);
+      v.shadow = text_color(TS_SUMMARY_GOLD, true);
+    }
+    text_draw(TS_INSTRUCTIONS_TEXT, x, y + LABEL_Y[st] + 8.0f, val, &v);
+  }
+}
+
 static void draw_left(void) {
   const pdp_view* v = &S.P.v;
   ui_window(8, 8, 184, 224, WIN_NORMAL);
   const rr_color tint = v->sprite_tint == PDP_SPRITE_CLEAR ? RR_RGBA(255, 255, 255, 255)
                         : v->sprite_tint == PDP_SPRITE_GREY ? RR_RGBA(0x80, 0x80, 0x80, 255)
                                                             : RR_RGBA(0, 0, 0, 255);
-  /* the icon at twice its size while the sprite is not there (or the packs have none) */
-  if (!(S.spr_tried && S.spr_ok && ppa_sprite_draw(SPR_X, SPR_Y, (uint32_t)(ui_now() - S.spr_t0), SPR_MAX_H, tint)))
+  if (v->chart_shown) draw_chart();
+  /* the icon at twice its size while the sprite is not there (or the packs have none); with the stats view up, neither */
+  else if (v->sprite_shown && !(S.spr_tried && S.spr_ok && ppa_sprite_draw(SPR_X, SPR_Y, (uint32_t)(ui_now() - S.spr_t0), SPR_MAX_H, tint)))
     pxa_icon(S.P.species, SPR_X - 32, SPR_Y - 32, 2.0f, tint);
 
   char t[64], dex[8];
@@ -889,7 +1021,7 @@ static void draw_menu(void) {
   if (S.note) {
     text_opts o = text_defaults();
     o.origin_x = 0.5f;
-    text_draw(TS_INSTRUCTIONS_TEXT, 160, NOTE_Y,
+    text_draw(TS_INSTRUCTIONS_TEXT, 160, CARD_NOTE_Y,
               S.note == NOTE_NO_TMS      ? raw_or("pokedexUiHandler:noTmMoves", "This Pokemon can't learn any TM.")
               : S.note == NOTE_NO_RIBBONS ? raw_or("pokedexUiHandler:noRibbons", "This Pokemon doesn't have any ribbons.")
               : S.note == NOTE_NO_BIOMES ? raw_or("pokedexUiHandler:noBiomes", "This Pokemon is not in any biome.")
@@ -910,6 +1042,10 @@ static void draw_bottom(void) {
   hint_id id[H_COUNT];
   const int n = hints(text, id);
   for (int i = 0; i < n; i++) text_draw(TS_INSTRUCTIONS_TEXT, hint_x(TS_INSTRUCTIONS_TEXT, HINT_X, text, i), HINT_Y, text[i], NULL);
+  const char* text2[H2_COUNT];
+  hint2_id id2[H2_COUNT];
+  const int n2 = hints2(text2, id2);
+  for (int i = 0; i < n2; i++) text_draw(TS_INSTRUCTIONS_TEXT, hint_x(TS_INSTRUCTIONS_TEXT, HINT_X, text2, i), HINT2_Y, text2[i], NULL);
 }
 
 static void pp_draw(ui_screen* s, rr_screen which) {
@@ -932,7 +1068,9 @@ static ui_screen g_screen = {"pokedex-page", UI_FADE, NULL, pp_leave, NULL, pp_i
 void pokedexpage_screen_open(const pokedexpage_args* a) {
   memset(&S, 0, sizeof S);
   S.args = *a;
+  pdp_nav_open(&S.nav, a->order, a->n_order);
   pdp_open(&S.P, a->sys, a->species, a->prefs);
   S.spr_form = -1; /* no sprite yet */
+  play_cry();
   ui_push(&g_screen);
 }

@@ -105,7 +105,7 @@ static bool open_page(void) {
   const uint16_t sp = current_species();
   if (!sp) return false; /* an empty cell (the filter left no species) */
   ui_play_select();
-  const pokedexpage_args a = {S.args.sys, sp, NULL, page_closed, S.args.arg, S.args.buy, S.args.save};
+  const pokedexpage_args a = {S.args.sys, sp, NULL, page_closed, S.args.arg, S.args.buy, S.args.save, S.L.ids, S.L.n};
   pokedexpage_screen_open(&a);
   return true;
 }

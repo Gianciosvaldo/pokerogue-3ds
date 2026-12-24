@@ -2,7 +2,7 @@
  * pokedexpage_model: upstream's Pokedex species page (src/ui/handlers/pokedex-page-ui-handler.ts), the main view, as data: what show() and the buttons UP / DOWN
  * / cycle shiny / cycle form / cycle gender leave on the page. No drawing and no i18n: the screen looks the names up.
  *
- * What is not here: the stat toggle, candy purchases, LEFT / RIGHT to the previous or next species, B.
+ * What is not here: the panels' own handling (the screen's), B out of the page.
  *
  * Upstream's starter preferences are what the Pokedex list passes (the starter select's stored ones); they can be partly set, so every field is a tri-state.
  */
@@ -26,7 +26,11 @@ typedef struct {
   int shiny, form, female, variant; /* PDP_UNSET (-1) when not set; shiny / female: 0 or 1 */
 } pdp_prefs;
 
-typedef enum { PDP_UP, PDP_DOWN, PDP_CYCLE_SHINY, PDP_CYCLE_FORM, PDP_CYCLE_GENDER } pdp_button;
+typedef enum {
+  PDP_UP, PDP_DOWN, PDP_CYCLE_SHINY, PDP_CYCLE_FORM, PDP_CYCLE_GENDER,
+  PDP_TOGGLE_STATS, /* upstream's Button.CYCLE_TERA: the IV chart in place of the sprite (refused unless the starter is caught) */
+  PDP_TOGGLE_BACK   /* Button.CYCLE_ABILITY: the back sprite in place of the front one */
+} pdp_button;
 
 /* The shiny stars: one per variant the species can have (1, or 3 when it has variants). */
 typedef enum { PDP_ICON_HIDDEN, PDP_ICON_BLACK, PDP_ICON_GREY, PDP_ICON_TINT } pdp_icon; /* TINT: the variant's colour */
@@ -62,6 +66,9 @@ typedef struct {
   int menu_cursor;
   bool can_shiny, can_form, can_gender;
   int form_index;      /* upstream's this.formIndex */
+  /* the stats view: the sprite is hidden and the container with the IV chart shown (statsContainer); chart_set: updateIvs was last given the IVs, not null */
+  bool sprite_shown, chart_shown, chart_set;
+  uint8_t chart_ivs[6]; /* HP, Atk, Def, SpAtk, SpDef, Spd of the dex entry of getStarterSpeciesId */
 } pdp_view;
 
 typedef struct {
@@ -76,6 +83,17 @@ typedef struct {
   bool unlocked_variants[3];
   bool dark[PDP_MENU];    /* the menu as show() painted it */
   int cursor;
+  /* what the handler keeps from page to page (see pdp_carry); a fresh page starts with none of it */
+  bool stats_mode;        /* statsMode: the IV chart */
+  bool back_sprite;       /* showBackSprite */
+  bool prev_seen;         /* the page shown before had a seen attribute of its own: show() reads that entry's seenAttr (isSeen) before it takes its own */
+  /* the last press: upstream's `error` (the error sound; the return is `success`), and the cries setSpeciesDetails played during it or during show() */
+  bool error;
+  int n_cries;
+  struct {
+    uint16_t species;
+    int form; /* the crier's formIndex (the form's, or 0 for a species with no forms) */
+  } cries[4];
   pdp_view v;
 } pdp_state;
 
@@ -162,10 +180,50 @@ typedef struct {
 void pdp_list_open(pdp_list* l, const pdp_entry* e, int n);
 void pdp_list_move(pdp_list* l, bool down);
 
-/* show() with the species and the list's preferences (NULL: upstream's default {shiny false, female true, variant 0}). */
+/* show() with the species and the list's preferences (NULL: upstream's default {shiny false, female true, variant 0}), on a handler that has shown no page. */
 void pdp_open(pdp_state* s, const gc_system* sys, uint16_t species, const pdp_prefs* given);
-/* processInput for the buttons above; returns upstream's success (the select sound). */
+/* What upstream's one handler keeps when show() runs again for another species (its fields are not reset: only clear(), on leaving the page, does that). */
+typedef struct {
+  bool stats_mode, back_sprite, prev_seen;
+  bool unlocked_variants[3]; /* initStarterPrefs leaves them as they were when it finds the species not seen */
+} pdp_carry;
+void pdp_carry_of(const pdp_state* s, pdp_carry* c);
+/* show() again on a page that is up: the same, with `carry` (NULL: none). */
+void pdp_open_carry(pdp_state* s, const gc_system* sys, uint16_t species, const pdp_prefs* given, const pdp_carry* carry);
+/* processInput for the buttons above; returns upstream's success (the select sound); s->error says it made the error sound instead. */
 bool pdp_input(pdp_state* s, pdp_button b);
+/* Can the stats view be turned on? (upstream: the starter is caught; else the button makes the error sound) */
+bool pdp_can_stats(const pdp_state* s);
+
+/* ---- from page to page: LEFT / RIGHT, B and the evolution list's entries ----
+ * upstream's previousSpecies / previousStarterPreferences and filteredIndices. The list the page was opened from (the list screen's species, in its order) is
+ * only looked at, not copied: the caller keeps it while the page is up. */
+#define PDP_BACK 16 /* upstream has no limit; past this the oldest page is forgotten */
+typedef struct {
+  uint16_t species;
+  pdp_prefs prefs;
+} pdp_visit;
+typedef struct {
+  const uint16_t* order; /* filteredIndices; NULL: none, LEFT and RIGHT walk all species by number */
+  int n_order;
+  pdp_visit back[PDP_BACK];
+  int n_back;
+} pdp_nav;
+typedef enum {
+  PDP_NAV_NOTHING, /* upstream makes no sound */
+  PDP_NAV_SELECT,  /* the select sound */
+  PDP_NAV_ERROR,   /* the error sound */
+  PDP_NAV_EXIT     /* the select sound, and the page is left (upstream's revertMode): the caller closes it */
+} pdp_nav_result;
+void pdp_nav_open(pdp_nav* nav, const uint16_t* order, int n_order);
+/* LEFT (right false) and RIGHT: the page of the species before or after this one in the list (or in all species), on the same form key (else form 0); the page
+ * left is remembered only when no page is, so B comes back to the first one. */
+pdp_nav_result pdp_nav_step(pdp_nav* nav, pdp_state* s, bool right);
+/* B: leaves the stats view when it is on; else returns to the last page remembered (with no list: upstream's pop passes none); else leaves. */
+pdp_nav_result pdp_nav_cancel(pdp_nav* nav, pdp_state* s);
+/* A on an entry of the evolution list: remember this page and show the other species in the form given. keep_order: a form change of the same species keeps the
+ * list, a prevolution or evolution loses it (upstream passes it for the first only). */
+void pdp_nav_enter(pdp_nav* nav, pdp_state* s, uint16_t species, int form, bool keep_order);
 /* Does the species have any TM move? (the TM Moves entry is dim without one) */
 bool pdp_has_tms(uint16_t species, int form);
 
