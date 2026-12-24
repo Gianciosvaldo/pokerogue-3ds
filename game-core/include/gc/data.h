@@ -77,6 +77,12 @@ typedef struct { uint16_t species; const char *form_key; const gc_level_move *v;
 extern const gc_form_level_moves gc_form_level_moves_data[];
 extern const int gc_form_level_moves_count;
 
+/* One row of a level move list (src/gc_learnset.c): its level (-1 RELEARN_MOVE, 0 EVOLVE_MOVE), the move and its LearnableMoveSource (PR_LEARN_SOURCE_*) */
+typedef struct { int16_t level; uint16_t move; int8_t source; } gc_learn_row;
+/* The level moves the Pokedex's species page lists: getLevelMoves at level 100 from level 1, with the evolution, prevolution and relearner moves, as outside a run
+ * (the Moveset Randomizer is not applied). Returns the number of rows, or -1 when they don't fit in `cap`. */
+int gc_dex_level_moves(int species, int form, gc_learn_row *out, int cap);
+
 /* A run of locale keys in gc_trainer_dialogue_keys (gen/out/gc_trainers.c) */
 typedef struct { uint16_t first; uint8_t n; } gc_dialogue_list;
 

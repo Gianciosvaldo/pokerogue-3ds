@@ -309,9 +309,7 @@ bool gc_mon_fainted(const gc_mon *m);
 bool gc_mon_allowed(const gc_run *run, const gc_mon *m);              /* isAllowedInBattle: not fainted, allowed by the challenges */
 
 /* ---- learnsets (src/gc_learnset.c): field/learnsets.ts getLevelMoves, as the reward screen reads it ---- */
-/* One row of PlayerPokemon.getLevelMoves: its level (-1 RELEARN_MOVE, 0 EVOLVE_MOVE), the move and its
- * LearnableMoveSource (PR_LEARN_SOURCE_*) */
-typedef struct { int16_t level; uint16_t move; int8_t source; } gc_learn_row;
+/* rows are gc_learn_row (gc/data.h) */
 /* Pokemon.getLevelMoves({startingLevel, includeEvolutionMoves, includePrevolutionMoves, includeRelearnerMoves}):
  * the rows, or -1 when they don't fit in `cap` */
 int gc_level_moves(const gc_mon *m, int starting_level, bool evo, bool prevo, bool relearn, gc_learn_row *out, int cap);

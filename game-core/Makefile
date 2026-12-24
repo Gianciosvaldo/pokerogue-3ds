@@ -2124,3 +2124,10 @@ test: daily-start-host-test
 daily-start-host-test: $(BUILD)/daily_start_host_test
 	$(BUILD)/daily_start_host_test
 .PHONY: daily-start-host-test
+all: $(BUILD)/dex_level_moves_test
+$(BUILD)/dex_level_moves_test: tests/dex_level_moves_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -lm -o $@
+test: dex-level-moves-host-test
+dex-level-moves-host-test: $(BUILD)/dex_level_moves_test
+	$(BUILD)/dex_level_moves_test
+.PHONY: dex-level-moves-host-test
