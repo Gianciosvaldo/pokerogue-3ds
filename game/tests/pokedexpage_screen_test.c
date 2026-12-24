@@ -377,7 +377,8 @@ static void check_page(const pdp_state* m, int trial, const char* when) {
     if (v->category_special == 0) snprintf(t, sizeof t, "<pokemonCategory:%sCategory>", gm_enum_camel(GM_E_SPECIES_ID, sp, camel, sizeof camel));
     else if (v->category_special == 1) snprintf(t, sizeof t, "<pokemonCategory:mega%sCategory>", sp == 160 ? "Feraligatr" : sp == 491 ? "Darkrai" : sp == 678 ? "Meowstic" : "Drampa");
     else snprintf(t, sizeof t, "<pokemonCategory:%sCategory>", SPECIAL[v->category_special]);
-    CHECK(find(t) != NULL, "trial %d %s species %d: %s", trial, when, sp, t);
+    d = find(t);
+    CHECK(d != NULL && d->style == TS_SUMMARY_GRAY, "trial %d %s species %d: %s", trial, when, sp, t);
   }
   const drawn_t* male = find("\xE2\x99\x82");
   const drawn_t* female = find("\xE2\x99\x80");
@@ -400,7 +401,12 @@ static void check_page(const pdp_state* m, int trial, const char* when) {
   }
   static const char* const GROWTH[6] = {"<growth:erratic>", "<growth:fast>", "<growth:mediumFast>", "<growth:mediumSlow>", "<growth:slow>", "<growth:fluctuating>"};
   CHECK(count_prefix("<growth:") == (v->growth >= 0 ? 1 : 0) && !!find("<pokedexUiHandler:growthRate>") == (v->growth >= 0), WHO);
-  if (v->growth >= 0) CHECK(find(GROWTH[v->growth]) != NULL, WHO);
+  if (v->growth >= 0) { /* in faces that can be read on this dark window */
+    d = find(GROWTH[v->growth]);
+    CHECK(d != NULL && d->style == TS_SUMMARY, WHO);
+    d = find("<pokedexUiHandler:growthRate>");
+    CHECK(d != NULL && d->style == TS_SUMMARY_GRAY, WHO);
+  }
   d = find("<common:luckIndicator>");
   CHECK(!!d == (v->luck > 0), WHO);
   if (v->luck > 0) {

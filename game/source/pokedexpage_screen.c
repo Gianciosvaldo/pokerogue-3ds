@@ -657,7 +657,7 @@ static void draw_left(void) {
   if (v->category_shown) {
     text_opts o = text_defaults();
     o.origin_x = 1.0f;
-    text_draw(TS_WINDOW_ALT, 182, 30, category_text(v->category_special), &o);
+    text_draw(TS_SUMMARY_GRAY, 182, 30, category_text(v->category_special), &o);
   }
   text_opts c = text_defaults();
   c.origin_x = 0.5f;
@@ -710,17 +710,19 @@ static void draw_right(void) {
   }
   y += 26;
   if (v->growth >= 0 && v->growth < 6) {
-    text_draw(TS_WINDOW_ALT, INFO_X, y, raw_or("pokedexUiHandler:growthRate", "Growth Rate:"), NULL);
-    text_draw(TS_GROWTH_RATE_TYPE, INFO_X + 8, y + 16, raw_or(GROWTH_KEYS[v->growth], ""), NULL);
+    /* grey and white, not upstream's dark-on-light styles and its 66 px growth line: on this dark window the one was only its shadow and the other could not
+     * be read (seen in Azahar) */
+    text_draw(TS_SUMMARY_GRAY, INFO_X, y, raw_or("pokedexUiHandler:growthRate", "Growth Rate:"), NULL);
+    text_draw(TS_SUMMARY, INFO_X + 8, y + 16, raw_or(GROWTH_KEYS[v->growth], ""), NULL);
   }
   y += 38;
   if (v->luck > 0) {
     const char* label = raw_or("common:luckIndicator", "Luck:");
-    text_draw(TS_WINDOW_ALT, INFO_X, y, label, NULL);
+    text_draw(TS_SUMMARY_GRAY, INFO_X, y, label, NULL);
     text_opts o = text_defaults();
     o.color = rgb(VARIANT_TINT[v->luck - 1]);
     snprintf(t, sizeof t, "%d", v->luck);
-    text_draw(TS_LUCK_VALUE, INFO_X + text_width(TS_WINDOW_ALT, label, NULL) + 6, y, t, &o);
+    text_draw(TS_LUCK_VALUE, INFO_X + text_width(TS_SUMMARY_GRAY, label, NULL) + 6, y, t, &o);
   }
   y += 26;
   /* uncaught: the model hides everything below */
