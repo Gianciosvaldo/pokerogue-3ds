@@ -333,7 +333,7 @@ int gc_mon_compatible_tms(const gc_mon *m, uint16_t *out, int cap);   /* getComp
 int gc_root_species(int species);   /* PokemonSpeciesForm.getRootSpeciesId(): the first stage of the species' evolution line */
 void gc_party_remove(gc_run *run, int idx);   /* removePokemonFromPlayerParty: storage index; the storage behind it moves down */
 int gc_offer_terms(const gc_run *run, double *price);   /* An Offer You Can't Refuse: the strongest Pokemon (storage index) and what it is worth */
-bool gc_salesman_offer(gc_run *run, gc_mon *mon, double *price);   /* The Pokemon Salesman: what he sells (an enemy-shaped level 5 Pokemon, no moveset) and its price; false = a species not ported */
+bool gc_salesman_offer(gc_run *run, gc_mon *mon, double *price);   /* The Pokemon Salesman: what he sells (an enemy-shaped level 5 Pokemon with the moveset generateAndPopulateMoveset gives it) and its price; false = a species not ported */
 double gc_part_timer_multiplier(const gc_mon *m, int option);   /* Part Timer's money multiplier for a Pokemon: option 0 by Speed, 1 by HP/Attack/Defense, 2 fixed */
 bool gc_can_learn_move(const gc_mon *m, int move);   /* CanLearnMoveRequirement: level (now), TM or egg move */
 void gc_exp_party_build(gc_run *run, pr_exp_party *pp, const uint32_t *participants, int n_participants);

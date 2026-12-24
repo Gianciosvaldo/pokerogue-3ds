@@ -145,6 +145,11 @@ static void test_mystery_actions_and_options(void)
     assert(run.n_party == n_party_before + 1);
     assert(run.party[run.party_order[n_party_before]].b.species == on_sale.b.species);
     assert(run.party[run.party_order[n_party_before]].b.id == on_sale.b.id);
+    {   /* the moveset the offer showed (generateAndPopulateMoveset, run by onInit) is the one he sold */
+        const gc_mon *bought = &run.party[run.party_order[n_party_before]];
+        assert(on_sale.b.n_moves >= 1 && on_sale.b.n_moves <= 4 && bought->b.n_moves == on_sale.b.n_moves);
+        for (int k = 0; k < on_sale.b.n_moves; k++) assert(bought->b.moves[k] == on_sale.b.moves[k] && bought->b.moves[k] != 0);
+    }
     puts("ok");
 }
 

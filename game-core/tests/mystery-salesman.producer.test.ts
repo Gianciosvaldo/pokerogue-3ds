@@ -7,8 +7,8 @@ import { BattleScene } from "#app/battle-scene";
  * (executeWithSeedOffset(.., getSeedOffset() * 500)) with catchPokemon really run: the dex, the party, the messages, the
  * party-full prompt answered through the real UI handlers, the VictoryPhase it unshifts really started. Nothing is mocked
  * but the dialogue texts, the intro visuals' transition and leaveEncounterWithoutBattle (its argument is recorded).
- * Timed events are switched off (the C port keeps them out). The moveset (generateAndPopulateMoveset) is not recorded:
- * game-core has no port of it for a player's Pokemon yet. A third of the cases are made shiny by choosing the trainer id
+ * Timed events are switched off (the C port keeps them out). The moveset (generateAndPopulateMoveset, run by onInit) is recorded
+ * with the Pokemon on sale and with the one bought. A third of the cases are made shiny by choosing the trainer id
  * once the Pokemon's own id is known, since shininess draws nothing.
  * GC_MYS_N=400 GC_MYS_SEED=777 GC_MYS_OUT=/abs/mystery.txt, Node22. */
 import { timedEventManager } from "#app/global-event-manager";
@@ -50,10 +50,11 @@ const configs: SpeciesId[][] = [
 const lines: string[] = [];
 const cover = { options: [0, 0], disabled: 0, magikarp: 0, shiny: 0, shinyVariant: 0, hidden: 0, full: [0, 0, 0], started: 0, newCaught: 0, priceMax: 0, species: new Set<number>(), forms: 0, exp: 0 };
 
-/* the numbers game-core compares of a Pokemon (never its moveset) */
+/* the numbers game-core compares of a Pokemon, its moveset last: how many moves, then each of the four's id, PP used and PP ups (0 0 0 past the end) */
 const monTokens = (p: any): string =>
   [p.id, p.species.speciesId, p.formIndex, p.level, p.hp, ...p.stats, p.pokeball, p.metWave, p.metLevel, p.metBiome, p.metSpecies, ...p.ivs, p.nature, p.abilityIndex,
-    p.gender, +p.shiny, p.variant, p.friendship, p.luck, p.exp, p.teraType, +!!p.passive, +!!p.pokerus].join(" ");
+    p.gender, +p.shiny, p.variant, p.friendship, p.luck, p.exp, p.teraType, +!!p.passive, +!!p.pokerus, p.moveset.length,
+    ...[0, 1, 2, 3].flatMap(k => (p.moveset[k] ? [p.moveset[k].moveId, p.moveset[k].ppUsed, p.moveset[k].ppUp] : [0, 0, 0]))].join(" ");
 const dexTokens = (gameData: any, id: number): string => {
   const d = gameData.dexData[id], sd = gameData.starterData[id];
   return `${id} ${d.caughtAttr} ${d.natureAttr} ${d.caughtCount} ${d.ivs.join(" ")} ${sd?.candyCount ?? -1} ${sd?.abilityAttr ?? -1} ${d.seenAttr} ${d.seenCount}`;

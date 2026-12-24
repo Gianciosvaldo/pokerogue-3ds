@@ -1044,7 +1044,7 @@ and a wallet around the requirement (`4 x` the wave's money: one under, exactly,
 `onInit` is rerun on the case's seeds (`executeWithSeedOffset(.., waveIndex)`), the option runs in `onOptionPhase` with a polling
 bot that answers the real party UI: room (nothing asked), "No" (a full party), or Release of each of the six slots. `VictoryPhase` of the
 bought Pokemon really runs. Compared: whether each option is enabled, the offer (every field of the Pokemon: id, stats, IVs, nature,
-gender, shiny and variant, tera type, ability index, ball, met-*, exp, friendship, luck) and its price, money (clamped), the run RNG
+gender, shiny and variant, tera type, ability index, ball, met-*, exp, friendship, luck, and the moveset: the count, then each move's id, PP used and PP ups) and its price, money (clamped), the run RNG
 (never moved by the option; the heal shop's draws are checked against a bare heal-only shop), the queued phases (no experience), the
 messages in order (obtained, addedAsAStarter, the release farewell), the party order and slots after a release, the bought Pokemon, and
 the dex entry, candy and ability attribute of every species in the chain.
@@ -1061,8 +1061,14 @@ Upstream behaviours reproduced on purpose:
   (`addedAsAStarter` when it unlocks a starter), then a free slot or the prompt. The `VictoryPhase` queued in front changes nothing
   visible (no participants, no experience). Both options end in the heal-only shop.
 
-Not covered, on purpose: the bought Pokemon's moveset (upstream's `generateAndPopulateMoveset` is not ported for a player's Pokemon;
-`gc_port_enemy_moveset` stands in and the moves are left out of the comparison), the timed-event species branch (events are out and
+The moveset is upstream's `pokemon.generateAndPopulateMoveset()` of a `PlayerPokemon` (run by `onInit`, on the wave seed, right after the
+constructor's rolls and before a shiny's ability flips back to 0): `gc_generate_moveset_player` (the trainer's pools, no egg moves, no Tera), as for
+Weird Dream's Pokemon. Before 2026-12-24 `gc_port_enemy_moveset` (the last four level moves) stood in at the purchase and was the one cause of the stock
+soak's "enemy moveset" stand-in (5 of 1000 runs). The producer needs the scratch upstream with the whole overlay stack up to `moveset-generator`
+(balance, balance-code, egg-price, ability-randomizer, its follow-ups, trace-passive, rules-fixes), not the plain pin and balance only.
+`tools/salesmanplant.sh <trace>` (5 planted faults, each must exit 1) shows the moveset comparison can fail.
+
+Not covered, on purpose: the timed-event species branch (events are out and
 mocked off), achievements and `gameStats.pokemonDefeated` (not tracked in C), and the reroll count of the hidden-ability search (the five rerolls and the Magikarp that follows when all six draws lack one need
 about six species in a row without a hidden ability: never hit in 8000 offers, so a loop that stops one early is not caught; the
 shiny Magikarps compared all come from the roll of 0). The app now presents the actual offer and price, including the shiny variant, and the existing catch/party-replacement screens handle the purchase.

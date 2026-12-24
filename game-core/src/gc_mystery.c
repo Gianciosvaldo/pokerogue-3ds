@@ -1393,6 +1393,10 @@ bool gc_salesman_offer(gc_run *run, gc_mon *mon, double *price)
         shiny = 1;
     }
     if (!gc_mon_roll_player(run, &r, mon, species, 5, 2, form, shiny)) return false;
+    /* pokemon.generateAndPopulateMoveset(): the offer's own moveset, on the same offset RNG, before a shiny's ability flips back (the generator
+     * reads it) and before calculateStats (the constructor's stats are the ones it reads, as in Weird Dream). A player's Pokemon: the pools of a
+     * trainer's, no egg moves, no Tera. The old stand-in (the last four level moves) stays only for what the generator refuses. */
+    if (!gc_generate_moveset_player(run, &r, mon, NULL)) gc_port_enemy_moveset(run, mon);
 
     const int tier = gc_starter_cost(species);
     double multiplier = 4.0 * (fmax(tier, 2.5) / 5);
@@ -1414,7 +1418,6 @@ static void the_pokemon_salesman(gc_run *run, int option)
         return;
     }
     run->money = fmin(fmax(run->money - price, 0.0), 9007199254740991.0);
-    gc_port_enemy_moveset(run, &mon);
     /* data.player = false; data.toPokemon(): the Pokemon as an enemy, which catchPokemon then adds to the party */
     run->enemy[0] = mon;
     run->n_enemy = 1;
