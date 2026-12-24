@@ -222,6 +222,13 @@ void ui_cursor(float x, float y) {
   }
 }
 
+void ui_platform(const char* biome, float x, float y) {
+  char key[96];
+  snprintf(key, sizeof key, "images/arenas/%s_b", biome);
+  /* the picture is the whole 320 x 132 field layer: its oval's middle is at (216, 72) */
+  if (img_has(key)) img_draw(key, NULL, x - 216.0f, y - 72.0f, 0, 0);
+}
+
 /* ------------------------------------------------------------------ message box */
 
 void msgbox_init(msgbox* m, text_style style, float wrap_w, int max_lines) {

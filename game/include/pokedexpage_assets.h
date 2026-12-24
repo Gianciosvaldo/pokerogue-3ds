@@ -19,8 +19,9 @@ extern "C" {
 /* Loads the front sprite, or the back one (the previous one is dropped). False: no sprite for it in the packs. */
 bool ppa_sprite_load(int species, int form, bool female, bool shiny, int variant, bool back);
 void ppa_sprite_free(void);
-/* The loaded sprite's frame `ms` into its animation, centred on (x, y), shrunk to fit a box `max_h` px tall when it is taller, the colour multiplied in. */
-bool ppa_sprite_draw(float x, float y, uint32_t ms, float max_h, rr_color tint);
+/* The loaded sprite's frame `ms` into its animation, standing on (x, feet): the lowest row its animation draws is there (as in battle), at its own size,
+ * shrunk to fit a box `max_h` px tall when it is taller, the colour multiplied in. */
+bool ppa_sprite_draw(float x, float feet, uint32_t ms, float max_h, rr_color tint);
 
 /* The sound key of the cry of a species in a form (PokemonSpecies.getCryKey): "cry/25", "cry/6-mega-x". */
 void ppa_cry_key(int species, int form, char* out, size_t n);

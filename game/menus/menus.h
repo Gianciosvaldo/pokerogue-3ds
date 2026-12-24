@@ -336,6 +336,9 @@ bool menu_sprite_load_own(menu_sprite* s, const menu_mon* m, bool back);
 void menu_sprite_free(menu_sprite* s);
 /* The frame `ms` into the animation (upstream: 10 frames a second, looping). */
 const rr_frame* menu_sprite_frame(const menu_sprite* s, uint32_t ms);
+/* That frame standing on (x, feet): the lowest row the whole animation draws is there, as in battle. At its own size, made smaller only when its picture is
+ * taller than max_h; the colour multiplied in. False with no frame. */
+bool menu_sprite_stand(const menu_sprite* s, uint32_t ms, float x, float feet, float max_h, rr_color tint);
 
 /* ------------------------------------------------------------ names */
 

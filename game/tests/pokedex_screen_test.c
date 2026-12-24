@@ -44,6 +44,7 @@ typedef struct {
   float x, y;
   int screen, style;
   char text[200];
+  int align; /* the x origin, in hundredths */
 } drawn_t;
 #define DRAWN_MAX 256
 static drawn_t g_drawn[DRAWN_MAX];
@@ -97,7 +98,10 @@ bool ui_space(ui_space_id sp) {
   const bool top = sp == UI_FIELD || sp == UI_FIELD_UI || sp == UI_TOP_CANVAS || sp == UI_TOP_CANVAS_UI || sp == UI_PHYS_TOP;
   return top == (g_which == 0);
 }
+static rect_t g_top_rects[64];
+static int n_top_rects, n_pattern;
 void rr_rect(float x, float y, float w, float h, rr_color c) {
+  if (g_which == 0 && n_top_rects < 64) g_top_rects[n_top_rects++] = (rect_t){x, y, w, h, c};
   if (g_which == 1) {
     n_rects++;
     if (n_recs < 64) g_rects[n_recs++] = (rect_t){x, y, w, h, c};
@@ -142,16 +146,24 @@ int hint_at(text_style st, float x0, const char* const* texts, int n, float x) {
   return -1;
 }
 float text_draw(text_style st, float x, float y, const char* s, const text_opts* o) {
-  (void)o;
   if (n_drawn < DRAWN_MAX) {
     drawn_t* d = &g_drawn[n_drawn++];
     d->x = x;
     d->y = y;
     d->screen = g_which;
     d->style = (int)st;
+    d->align = o ? (int)(o->origin_x * 100.0f) : 0;
     snprintf(d->text, sizeof d->text, "%s", s);
   }
   return 6.0f * (float)strlen(s);
+}
+/* the pieces of the egg summary's dotted box behind the right window's rows */
+const rr_draw_opts RR_DEFAULT_OPTS = {0, 0, 1, 1, 0, 0xffffffffu};
+void rr_draw(const rr_frame* f, float x, float y, const rr_draw_opts* o) {
+  (void)o;
+  if (g_which != 0) return;
+  CHECK(x == 204 && f->w == 184 && (y == 12 ? f->h == 165 : y == 177 && f->h == 51), "a piece of the dotted box at %f %f, %d x %d", (double)x, (double)y, f->w, f->h);
+  n_pattern++;
 }
 void pxa_icon(int species, float x, float y, float scale, rr_color tint) {
   if (n_icons < 200) g_icons[n_icons++] = (icon_t){species, x, y, scale, tint};
@@ -186,7 +198,14 @@ bool ra_sprite_load(int species, int form, int gender, bool shiny) {
   return g_sprite_exists;
 }
 void ra_sprite_free(void) { n_sprite_frees++; }
-bool ra_sprite_draw_tinted(float x, float y, uint32_t ms, float max_h, rr_color tint) {
+static struct { char biome[16]; float x, y; int after_sprites; } g_platform;
+static int n_platforms;
+void ui_platform(const char* biome, float x, float y) {
+  snprintf(g_platform.biome, sizeof g_platform.biome, "%s", biome);
+  g_platform.x = x, g_platform.y = y, g_platform.after_sprites = n_sprite_draws + n_big_icons;
+  n_platforms++;
+}
+bool ra_sprite_stand(float x, float y, uint32_t ms, float max_h, rr_color tint) {
   g_sprite_draw = (sprite_draw_t){x, y, max_h, ms, tint};
   n_sprite_draws++;
   return true;
@@ -245,7 +264,7 @@ static const char* name_fake(uint16_t id) { return i18n_species_name(id); }
 static void exited(void* arg) { n_exit += *(int*)arg; }
 
 static void draw(int which) {
-  n_drawn = n_images = n_rects = n_nine = n_icons = n_labels = n_recs = n_sprite_draws = n_big_icons = n_windows = 0;
+  n_drawn = n_images = n_rects = n_nine = n_icons = n_labels = n_recs = n_sprite_draws = n_big_icons = n_windows = n_platforms = n_top_rects = n_pattern = 0;
   g_which = which;
   g_top->draw(g_top, which ? RR_BOTTOM : RR_TOP);
 }
@@ -253,6 +272,37 @@ static const drawn_t* find_at(float x, float y) {
   for (int i = 0; i < n_drawn; i++)
     if (g_drawn[i].screen == 1 && g_drawn[i].x == x && g_drawn[i].y == y) return &g_drawn[i];
   return NULL;
+}
+static const drawn_t* top_at(const char* text, float x, float y, int align) {
+  for (int i = 0; i < n_drawn; i++)
+    if (g_drawn[i].screen == 0 && g_drawn[i].x == x && g_drawn[i].y == y && g_drawn[i].align == align && !strcmp(g_drawn[i].text, text)) return &g_drawn[i];
+  return NULL;
+}
+static bool top_rect(float x, float y, float w, float h, rr_color c) {
+  for (int i = 0; i < n_top_rects; i++)
+    if (g_top_rects[i].x == x && g_top_rects[i].y == y && g_top_rects[i].w == w && g_top_rects[i].h == h && g_top_rects[i].c == c) return true;
+  return false;
+}
+static int g_caught_now, g_seen_now, g_total_now; /* the dex counts the screen should say */
+/* the right window: two title bars and three grey rows, each with its bullet and the band under it */
+static void check_right(const char* status, bool caught, const char* types) {
+  CHECK(n_pattern == 2, "the dotted box behind (%d pieces)", n_pattern);
+  static const int BAR[2] = {12, 76}, ROW[3] = {32, 96, 140};
+  for (int i = 0; i < 2; i++)
+    CHECK(top_rect(204, (float)BAR[i] + 1, 184, 18, RR_RGBA(0x49, 0x49, 0x49, 255)) && top_rect(209, (float)BAR[i] + 8, 4, 4, RR_RGBA(0x61, 0xe3, 0xf3, 255)), "title bar %d", i);
+  for (int i = 0; i < 3; i++)
+    CHECK(top_rect(204, (float)ROW[i], 184, 40, RR_RGBA(0x7b, 0x7b, 0x7b, 255)) && top_rect(209, (float)ROW[i] + 18, 4, 4, RR_RGBA(0xa8, 0x9d, 0x9d, 255)) &&
+              top_rect(204, (float)ROW[i] + 40, 184, 4, RR_RGBA(0x9b, 0x9b, 0x9b, 255)),
+          "row %d", i);
+  const drawn_t* st = top_at(status, 218, 14, 0);
+  CHECK(st && st->style == (caught ? TS_SUMMARY_GOLD : TS_WINDOW), "the species' status in the first bar: %s", status);
+  CHECK(top_at("Pok\xC3\xA9" "dex", 218, 78, 0), "the second bar");
+  CHECK(top_at("Type", 218, 44, 0) && !!top_at("Unknown", 376, 44, 100) == !strcmp(types, "?"), "the type row (%s)", types);
+  char t[32];
+  snprintf(t, sizeof t, "%d / %d", g_caught_now, g_total_now);
+  CHECK(top_at("Caught", 218, 108, 0) && top_at(t, 376, 108, 100), "the caught row: %s", t);
+  snprintf(t, sizeof t, "%d / %d", g_seen_now, g_total_now);
+  CHECK(top_at("Seen", 218, 152, 0) && top_at(t, 376, 152, 100), "the seen row: %s", t);
 }
 static const icon_t* icon_at(float x, float y) {
   for (int i = 0; i < n_icons; i++)
@@ -686,6 +736,11 @@ int main(void) {
       int frame_rects = 0;
       for (int i = 0; i < n_recs; i++) frame_rects += g_rects[i].w == 34 || g_rects[i].h == 34;
       CHECK(n_icons == 0 && frame_rects == 0 && n_labels == 0, "an empty list draws no icon, cursor frame or type label");
+      draw(0);
+      int nothing = 0;
+      for (int i = 0; i < n_drawn; i++) nothing += g_drawn[i].screen == 0 && !strcmp(g_drawn[i].text, "Nothing here.");
+      CHECK(nothing == 1 && n_pattern == 2, "an empty list says so in the right window's first bar (%d)", nothing);
+      draw(1);
     }
     {
       int msg = 0;
@@ -780,6 +835,8 @@ int main(void) {
     g_now = 100;
     draw(0);
     CHECK(n_sprite_draws == 1 && n_big_icons == 0 && g_sprite_draw.max_h == 140 && g_sprite_draw.tint == tint_of('c'), "the sprite is drawn instead of the icon, in colour");
+    CHECK(g_sprite_draw.x == 100 && g_sprite_draw.y == 158, "the sprite's feet on the platform: %f %f", (double)g_sprite_draw.x, (double)g_sprite_draw.y);
+    CHECK(n_platforms == 1 && !strcmp(g_platform.biome, "plains") && g_platform.x == 100 && g_platform.y == 154 && g_platform.after_sprites == 0, "one platform, under the sprite (%d at %f %f)", n_platforms, (double)g_platform.x, (double)g_platform.y);
     /* a held button: the cursor moving each frame loads no sprite */
     for (int k = 0; k < 6; k++) {
       press(BTN_RIGHT);
@@ -797,6 +854,7 @@ int main(void) {
     for (int k = 0; k < 3; k++) g_top->update(g_top, 50.0f);
     draw(0);
     CHECK(n_sprite_draws == 0 && n_big_icons == 1 && g_big_icon.species == 8, "a missing sprite leaves the doubled icon");
+    CHECK(g_big_icon.x == 100 && g_big_icon.y == 128 && n_platforms == 1, "which stands where the sprite would, over the same platform: %f %f", (double)g_big_icon.x, (double)g_big_icon.y);
     g_sprite_exists = true;
     /* the screen frees the sprite on leaving */
     const int fr = n_sprite_frees;
@@ -814,10 +872,17 @@ int main(void) {
       if (g_drawn[i].screen != 0) continue;
       name += !strcmp(g_drawn[i].text, "Species1");
       num += !strcmp(g_drawn[i].text, "No. 0001");
-      caught += !strncmp(g_drawn[i].text, "Caught ", 7);
+      caught += !strcmp(g_drawn[i].text, "Caught");
     }
-    CHECK(name == 1 && num == 1 && caught == 1, "name %d, number %d, caught line %d on the top screen", name, num, caught);
-    CHECK(n_labels == 2 || n_labels == 1, "Bulbasaur's types are on the top screen (%d)", n_labels);
+    CHECK(name == 1 && num == 1 && caught == 2, "name %d, number %d, caught %d on the top screen", name, num, caught);
+    CHECK(n_labels == 2 && g_labels[0].x == 304 && g_labels[1].x == 344 && g_labels[0].y == 45 && g_labels[1].y == 45, "Bulbasaur's two types end its type row (%d)", n_labels);
+    g_total_now = m.n, g_caught_now = g_seen_now = 0;
+    for (int i = 0; i < m.n; i++) {
+      g_caught_now += pdx_caught_attr(&sys, m.ids[i]) != 0;
+      g_seen_now += pdx_is_seen(&sys, m.ids[i]);
+    }
+    CHECK(g_total_now > 1000 && g_caught_now > 0 && g_seen_now >= g_caught_now, "counts %d %d of %d", g_caught_now, g_seen_now, g_total_now);
+    check_right("Caught", true, "two");
     /* an unseen species is ??? and shows no type */
     for (int k = 0; k < 6; k++) press(BTN_RIGHT);
     draw(0);
@@ -825,6 +890,7 @@ int main(void) {
     for (int i = 0; i < n_drawn; i++)
       if (g_drawn[i].screen == 0 && !strcmp(g_drawn[i].text, "???")) q++;
     CHECK(q == 1 && n_labels == 0, "an unseen species is ??? with no types on the top screen (%d, %d labels)", q, n_labels);
+    check_right("Not seen yet", false, "?");
     /* an empty list: nothing to show */
     pokedex_screen_open(&a);
   }

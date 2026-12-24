@@ -59,6 +59,9 @@ int ui_window_style(void);
 void ui_set_window_style(int style);
 /* The cursor arrow (images/ui/cursor) with upstream's image origin (0.5, 0.5). */
 void ui_cursor(float x, float y);
+/* PokeRogue's battle platform of a biome (the foe's, images/arenas/<biome>_b), the middle of its oval at (x, y): what a Pokemon stands on outside battle
+ * (lorenzo, 2026-12-24). Nothing when the pictures have none. */
+void ui_platform(const char* biome, float x, float y);
 
 /* ---- message box ----
  * The text part of MessageUiHandler.showText: characters appear one every `delay` ms

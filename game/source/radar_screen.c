@@ -449,6 +449,8 @@ static rr_color type_tint(int type) {
   return RR_RGBA(rgb[type][0], rgb[type][1], rgb[type][2], 70);
 }
 
+#define FEET_Y 120 /* the detail view: where the Nemesis stands, between its name and the lines under it */
+
 static void draw_top_background(int biome) {
   if (ui_space(UI_PHYS_TOP)) rr_rect(0, 0, 400, 240, RR_RGBA(0, 0, 0, 255));
   if (!ui_space(UI_FIELD)) return;
@@ -500,10 +502,15 @@ static void draw_top(void) {
   fit(t, sizeof t, TS_SUMMARY, 300);
   centred(160, 8, t, TS_SUMMARY, 0);
 
-  if (R.sprite_ok && R.sprite_id == n->record_id && ra_sprite_draw(160, 84, (uint32_t)(ui_now() - R.sprite_t0), 96)) {
+  { /* on the platform of the biome it beat you in, over the dimming so it is not darkened */
+    char biome[48];
+    gm_enum_lower(GM_E_BIOME_ID, n->source_biome, biome, sizeof biome);
+    if (biome[0]) ui_platform(biome, 160, FEET_Y - 4);
+  }
+  if (R.sprite_ok && R.sprite_id == n->record_id && ra_sprite_stand(160, FEET_Y, (uint32_t)(ui_now() - R.sprite_t0), 96, RR_RGBA(255, 255, 255, 255))) {
     /* drawn */
   } else {
-    ra_icon(n->species, n->form, n->gender, n->shiny, 160, 84, 2.0f, 0);
+    ra_icon(n->species, n->form, n->gender, n->shiny, 160, FEET_Y - 30, 2.0f, RR_RGBA(255, 255, 255, 255));
   }
 
   snprintf(t, sizeof t, "Ended a run at wave %u", (unsigned)n->source_wave);
@@ -529,7 +536,7 @@ static void draw_row(int list_index, float y) {
   if (!n) return;
   const bool sel = list_index == R.sel;
   if (sel) rr_rect(4, y - 2, 312, ROW_H - 2, RR_RGBA(255, 255, 255, 30));
-  ra_icon(n->species, n->form, n->gender, n->shiny, 28, y + 12, 0.75f, 0);
+  ra_icon(n->species, n->form, n->gender, n->shiny, 28, y + 12, 0.75f, RR_RGBA(255, 255, 255, 255)); /* a tint of 0 is invisible */
   if (sel) ui_cursor(11, y + 12);
   char t[LINE_LEN], a[64];
   snprintf(t, sizeof t, "%s  Lv. %u", i18n_species_name(n->species), (unsigned)n->orig_level);

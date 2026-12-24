@@ -47,7 +47,7 @@
 #define TOP_W 400
 #define TOP_H 240
 #define SPR_X 100
-#define SPR_Y 100
+#define FEET_Y 158     /* where the Pokemon stands on its platform, the species page's height too */
 #define SPR_MAX_H 140
 #define SPR_DELAY_MS 140.0f /* the cursor has to rest this long before a sprite is read from the SD card */
 
@@ -266,6 +266,85 @@ static void draw_bottom(void) {
   for (int i = 0; i < N_HINTS; i++) text_draw(TS_INSTRUCTIONS_TEXT, hint_x(TS_INSTRUCTIONS_TEXT, HINT_X, HINTS, i), HINT_Y, HINTS[i], NULL);
 }
 
+/* The right window, in upstream's egg summary box as on the species page: a title bar over grey rows with a bullet each, over its dotted background. One
+ * part is the species under the cursor, one the whole Pokedex; each thing has its place whatever the species. */
+#define R_X 204
+#define R_Y 12
+#define R_W 184
+#define R_H 216
+#define R_BAR_H 20
+#define R_ROW_H 40
+#define R_BAND_H 4
+#define R_END_X (R_X + R_W - 12)
+#define ART_EDGE RR_RGBA(0x18, 0x18, 0x18, 255)
+#define ART_BAR RR_RGBA(0x49, 0x49, 0x49, 255)
+#define ART_BAR_EDGE RR_RGBA(0x38, 0x38, 0x38, 255)
+#define ART_ROWS RR_RGBA(0x7b, 0x7b, 0x7b, 255)
+#define ART_BAND RR_RGBA(0x9b, 0x9b, 0x9b, 255)
+#define ART_BULLET RR_RGBA(0xa8, 0x9d, 0x9d, 255)
+#define ART_DOT RR_RGBA(0x61, 0xe3, 0xf3, 255)
+
+/* the darker pattern of upstream's box, repeated; plain where the picture is missing */
+static void box_pattern(void) {
+  const rr_frame* bg = img_frame("images/ui/egg_summary_bg", NULL);
+  if (!bg) {
+    rr_rect(R_X, R_Y, R_W, R_H, RR_RGBA(0x76, 0x74, 0x74, 255));
+    return;
+  }
+  for (int dy = 0; dy < R_H; dy += 165) {
+    rr_frame f = *bg;
+    f.x = (int16_t)(bg->x + 108);
+    f.y = (int16_t)(bg->y + 8);
+    f.w = f.src_w = R_W;
+    f.h = f.src_h = (int16_t)(R_H - dy < 165 ? R_H - dy : 165);
+    f.off_x = f.off_y = 0;
+    rr_draw(&f, R_X, (float)(R_Y + dy), &RR_DEFAULT_OPTS);
+  }
+}
+
+static void box_bar(int y, const char* title, text_style st) {
+  rr_rect(R_X, (float)y, R_W, 1, ART_EDGE);
+  rr_rect(R_X, (float)y + 1, R_W, R_BAR_H - 2, ART_BAR);
+  rr_rect(R_X, (float)y + R_BAR_H - 1, R_W, 1, ART_BAR_EDGE);
+  rr_rect(R_X + 5, (float)y + 8, 4, 4, ART_DOT);
+  text_draw(st, R_X + 14, (float)y + 2, title, NULL);
+}
+
+/* a row: its label on the left, its value (if it is words) on the right */
+static void box_row(int y, const char* label, const char* value) {
+  rr_rect(R_X, (float)y, R_W, R_ROW_H, ART_ROWS);
+  rr_rect(R_X + 5, (float)y + R_ROW_H / 2 - 2, 4, 4, ART_BULLET);
+  rr_rect(R_X, (float)y + R_ROW_H, R_W, R_BAND_H, ART_BAND);
+  text_draw(TS_WINDOW, R_X + 14, (float)y + R_ROW_H / 2 - 8, label, NULL);
+  if (!value) return;
+  text_opts o = text_defaults();
+  o.origin_x = 1.0f;
+  text_draw(TS_WINDOW, R_END_X, (float)y + R_ROW_H / 2 - 8, value, &o);
+}
+
+/* the species under the cursor (none: an empty list), then how far the whole dex is */
+static void draw_right(const pdx_panel* p, char tc) {
+  box_pattern();
+  int y = R_Y;
+  box_bar(y, !p ? "Nothing here." : tc == 'c' ? "Caught" : tc == 'g' ? "Seen" : "Not seen yet", p && tc == 'c' ? TS_SUMMARY_GOLD : TS_WINDOW);
+  y += R_BAR_H;
+  box_row(y, "Type", p && p->type1 >= 0 ? NULL : "Unknown");
+  if (p && p->type1 >= 0) {
+    const float ty = (float)y + R_ROW_H / 2 - 7, second = R_END_X - 32;
+    pxa_type(p->type1, p->type2 >= 0 ? second - 40 : second, ty);
+    if (p->type2 >= 0) pxa_type(p->type2, second, ty);
+  }
+  y += R_ROW_H + R_BAND_H;
+  box_bar(y, "Pok\xC3\xA9" "dex", TS_WINDOW);
+  y += R_BAR_H;
+  char t[32];
+  snprintf(t, sizeof t, "%d / %d", S.dex_caught, S.dex_total);
+  box_row(y, "Caught", t);
+  y += R_ROW_H + R_BAND_H;
+  snprintf(t, sizeof t, "%d / %d", S.dex_seen, S.dex_total);
+  box_row(y, "Seen", t);
+}
+
 /* The top screen: the species under the cursor, the sprite and the words at the screen's own sizes. A species not seen is a black shape and "???". */
 static void draw_top(void) {
   rr_rect(0, 0, TOP_W, TOP_H, BG_COLOR);
@@ -273,15 +352,16 @@ static void draw_top(void) {
   ui_window(8, 8, 184, 224, WIN_NORMAL);
   ui_window(200, 8, 192, 224, WIN_NORMAL);
   if (!sp) {
-    text_draw(TS_WINDOW, 216, 20, "Nothing here.", NULL);
+    draw_right(NULL, 0);
     return;
   }
   pdx_panel p;
   pdx_panel_of(&S.L, &p);
   const char tc = pdx_cell_tint(&S.L, S.L.cursor);
   const rr_color tint = tc == 'c' ? RR_RGBA(255, 255, 255, 255) : tc == 'g' ? RR_RGBA(0x80, 0x80, 0x80, 255) : RR_RGBA(0, 0, 0, 255);
-  if (!(S.sprite_ok && S.sprite_species == sp && ra_sprite_draw_tinted(SPR_X, SPR_Y, (uint32_t)(ui_now() - S.sprite_t0), SPR_MAX_H, tint)))
-    ra_icon(sp, 0, 0, false, SPR_X, SPR_Y, 2.0f, tint); /* the icon at twice its size while the sprite is not there (or has none) */
+  ui_platform("plains", SPR_X, FEET_Y - 4);
+  if (!(S.sprite_ok && S.sprite_species == sp && ra_sprite_stand(SPR_X, FEET_Y, (uint32_t)(ui_now() - S.sprite_t0), SPR_MAX_H, tint)))
+    ra_icon(sp, 0, 0, false, SPR_X, FEET_Y - 30, 2.0f, tint); /* the icon at twice its size while the sprite is not there (or has none) */
 
   text_opts c = text_defaults();
   c.origin_x = 0.5f;
@@ -292,18 +372,7 @@ static void draw_top(void) {
   text_draw(TS_SUMMARY, SPR_X, 176, name ? name : "???", &c);
   text_draw(TS_SUMMARY_GRAY, SPR_X, 200, number, &c);
 
-  /* the right window: how well the species is known, its types, how far the whole dex is */
-  text_draw(tc == 'c' ? TS_SUMMARY_GOLD : TS_SUMMARY_GRAY, 214, 22, tc == 'c' ? "Caught" : tc == 'g' ? "Seen" : "Not seen yet", NULL);
-  if (p.type1 >= 0) {
-    text_draw(TS_SUMMARY_GRAY, 214, 58, "Type", NULL);
-    pxa_type(p.type1, 214, 82);
-    if (p.type2 >= 0) pxa_type(p.type2, 214 + 40, 82);
-  }
-  char t[64];
-  snprintf(t, sizeof t, "Caught %d / %d", S.dex_caught, S.dex_total);
-  text_draw(TS_WINDOW, 214, 150, t, NULL);
-  snprintf(t, sizeof t, "Seen %d / %d", S.dex_seen, S.dex_total);
-  text_draw(TS_WINDOW, 214, 176, t, NULL);
+  draw_right(&p, tc);
 }
 
 static void pd_draw(ui_screen* s, rr_screen which) {

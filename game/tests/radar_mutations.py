@@ -70,6 +70,11 @@ M = [
     (R, "  R.sprite_wait = 0;\n  ui_play_select();", "  ui_play_select();", RT, "the rest timer is not restarted when the cursor moves"),
     (R, "  R.sprite_id = n->record_id;\n", "", RT, "a record without a sprite is looked for again every frame"),
     (R, "  ra_sprite_free();\n  R.sprite_ok = false;\n}", "  R.sprite_ok = false;\n}", RT, "leaving does not free the sprite"),
+    # ---- the platform (2026-12-24)
+    (R, "28, y + 12, 0.75f, RR_RGBA(255, 255, 255, 255));", "28, y + 12, 0.75f, 0);", RT, "the list's icons are invisible"),
+    (R, "    if (biome[0]) ui_platform(biome, 160, FEET_Y - 4);", "", RT, "no platform under the Nemesis"),
+    (R, "ui_platform(biome, 160, FEET_Y - 4)", "ui_platform(\"plains\", 160, FEET_Y - 4)", RT, "every Nemesis stands on the plains"),
+    (R, "#define FEET_Y 120", "#define FEET_Y 128", RT, "the Nemesis does not stand where the other test says"),
     # ---- the copies and what is refused
     (R, "  if (a->meta && cc_roster_validate(&a->meta->roster) != CC_OK) return false;\n", "", RT, "a roster that does not validate is shown"),
     (R, "  if (a->schedule && cc_schedule_validate(a->schedule) != CC_OK) return false;\n", "", RT, "a schedule that does not validate is shown"),
