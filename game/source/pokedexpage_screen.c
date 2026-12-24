@@ -603,7 +603,6 @@ static void line(float x0, float y0, float x1, float y1, rr_color c) {
 static void draw_chart(void) {
   static const float MULT[6][2] = {{0, -1}, {0.825f, -0.5f}, {0.825f, 0.5f}, {-0.825f, -0.5f}, {-0.825f, 0.5f}, {0, 1}};
   static const int ORDER[6] = {0, 1, 2, 5, 4, 3}; /* the vertices in drawing order: special attack and speed swapped */
-  static const float LABEL_X[6] = {0, 1, -1, 1, -1, -3}, LABEL_Y[6] = {0, 5, 0, 5, 0, 0}; /* upstream's offsets, so that the labels do not meet */
   const uint8_t* iv = S.P.v.chart_ivs;
   float bx[6], by[6], vx[6], vy[6];
   bool all31 = true;
@@ -622,20 +621,31 @@ static void draw_chart(void) {
   line(CHART_CX + 0.825f * CHART_R, CHART_CY - 0.5f * CHART_R, CHART_CX - 0.825f * CHART_R, CHART_CY + 0.5f * CHART_R, RR_RGBA(255, 255, 255, 255));
   fill_polygon(vx, vy, 6, all31 ? RR_RGBA(0xf8, 0xd0, 0x38, 191) : RR_RGBA(0x98, 0xd8, 0xa0, 191)); /* 0.75 */
   for (int i = 0; i < 6; i++) line(bx[i], by[i], bx[(i + 1) % 6], by[(i + 1) % 6], RR_RGBA(0x48, 0x40, 0x50, 255));
+  /* the names and IVs in the window face (16 px, readable, as on the Egg Summary), not upstream's small hexagon style: on one line above the top
+   * corner and below the bottom one, on two lines starting right of the right corners and ending left of the left ones, so no number lies on the shape */
   for (int st = 0; st < 6; st++) {
-    const float x = CHART_CX + CHART_R * MULT[st][0] * 1.325f, y = CHART_CY + CHART_R * MULT[st][1] * 1.325f - 4.0f;
-    text_opts o = text_defaults();
-    o.origin_x = o.origin_y = 0.5f;
-    /* the pkmnems face, not upstream's hexagon style: at that size the emerald digits of "15" read as "LS" on the 3DS's screen (seen in Azahar) */
-    text_draw(TS_INSTRUCTIONS_TEXT, x + LABEL_X[st], y + LABEL_Y[st], raw_or(STAT_KEYS[st], ""), &o);
+    const float side = MULT[st][0] > 0 ? 1.0f : MULT[st][0] < 0 ? -1.0f : 0.0f;
+    const char* name = raw_or(STAT_KEYS[st], "");
     char val[8];
     snprintf(val, sizeof val, "%d", iv[st]);
+    text_opts o = text_defaults();
     text_opts v = o;
     if (iv[st] == 31) { /* a perfect IV, in the summary's gold */
       v.color = text_color(TS_SUMMARY_GOLD, false);
       v.shadow = text_color(TS_SUMMARY_GOLD, true);
     }
-    text_draw(TS_INSTRUCTIONS_TEXT, x, y + LABEL_Y[st] + 8.0f, val, &v);
+    float x = CHART_CX + CHART_R * MULT[st][0] + 4.0f * side, y = CHART_CY + CHART_R * MULT[st][1];
+    if (side != 0) {
+      o.origin_x = v.origin_x = side > 0 ? 0.0f : 1.0f;
+      text_draw(TS_WINDOW, x, y - 16.0f, name, &o);
+      text_draw(TS_WINDOW, x, y, val, &v);
+    } else {
+      const float gap = 4.0f, wn = text_width(TS_WINDOW, name, &o), wv = text_width(TS_WINDOW, val, &v);
+      x -= (wn + gap + wv) / 2.0f;
+      y += MULT[st][1] < 0 ? -18.0f : 2.0f;
+      text_draw(TS_WINDOW, x, y, name, &o);
+      text_draw(TS_WINDOW, x + wn + gap, y, val, &v);
+    }
   }
 }
 

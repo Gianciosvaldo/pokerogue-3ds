@@ -336,25 +336,35 @@ static void check_chart(const pdp_state* m, int trial, const char* when) {
   CHECK(wrong <= 2, "trial %d %s species %d: %d pixels of the shape are wrong (%d inside)", trial, when, m->species, wrong, inside_n);
   if (inside_n >= 30) CHECK(all31 ? n_gold > 0 && n_green == 0 : n_green > 0 && n_gold == 0, "trial %d %s species %d: the colour of the shape (%d green, %d gold)", trial, when, m->species, n_green, n_gold);
   else CHECK(n_gold + n_green == (inside_n ? n_gold + n_green : 0), "trial %d %s species %d: a shape with no area", trial, when, m->species);
-  /* the names round it and the values under them (gold at 31) */
+  /* the names and values round it, in the window face (gold at 31): one line centred above the top corner and below the bottom one (4 px between name and value),
+   * two lines starting 4 px right of the right corners and ending 4 px left of the left ones */
   static const float MX[6] = {0, 0.825f, 0.825f, -0.825f, -0.825f, 0}, MY[6] = {-1, -0.5f, 0.5f, -0.5f, 0.5f, 1};
-  static const float OX[6] = {0, 1, -1, 1, -1, -3}, OY[6] = {0, 5, 0, 5, 0, 0};
   static const char* const ST[6] = {"hp", "atk", "def", "spatk", "spdef", "spd"};
   for (int st = 0; st < 6; st++) {
     char name[64], val[8];
     snprintf(name, sizeof name, "<pokemonInfo:stat.%sShortened>", ST[st]);
     snprintf(val, sizeof val, "%d", v->chart_ivs[st]);
-    const float lx = CH_CX + CH_R * MX[st] * 1.325f, ly = CH_CY + CH_R * MY[st] * 1.325f - 4.0f;
+    const float side = MX[st] > 0 ? 1.0f : MX[st] < 0 ? -1.0f : 0.0f;
+    float lx = CH_CX + CH_R * MX[st] + 4.0f * side, ly = CH_CY + CH_R * MY[st], vx = lx, vy = ly;
+    int align = side > 0 ? 0 : 100;
+    if (side != 0) ly -= 16.0f;
+    else {
+      const float wn = 6.0f * (float)strlen(name), wv = 6.0f * (float)strlen(val);
+      lx -= (wn + 4.0f + wv) / 2.0f;
+      vx = lx + wn + 4.0f;
+      ly = vy = ly + (MY[st] < 0 ? -18.0f : 2.0f);
+      align = 0;
+    }
     const drawn_t* label = NULL;
     const drawn_t* value = NULL;
     for (int i = 0; i < n_drawn; i++) {
-      if (g_drawn[i].style != TS_INSTRUCTIONS_TEXT) continue; /* a face that can be read at this size */
+      if (g_drawn[i].style != TS_WINDOW) continue; /* a face that can be read */
       if (!strcmp(g_drawn[i].text, name)) label = &g_drawn[i];
-      if (!strcmp(g_drawn[i].text, val) && fabsf(g_drawn[i].x - lx) < 0.01f && fabsf(g_drawn[i].y - (ly + OY[st] + 8.0f)) < 0.01f) value = &g_drawn[i];
+      if (!strcmp(g_drawn[i].text, val) && fabsf(g_drawn[i].x - vx) < 0.01f && fabsf(g_drawn[i].y - vy) < 0.01f) value = &g_drawn[i];
     }
-    CHECK(label && fabsf(label->x - (lx + OX[st])) < 0.01f && fabsf(label->y - (ly + OY[st])) < 0.01f && label->align_x100 == 50,
+    CHECK(label && fabsf(label->x - lx) < 0.01f && fabsf(label->y - ly) < 0.01f && label->align_x100 == align,
           "trial %d %s species %d: the name of stat %d at %.2f %.2f", trial, when, m->species, st, label ? (double)label->x : 0.0, label ? (double)label->y : 0.0);
-    CHECK(value && (v->chart_ivs[st] == 31) == (value->color == text_color(TS_SUMMARY_GOLD, false)), "trial %d %s species %d: the value of stat %d (%s)", trial, when, m->species, st, val);
+    CHECK(value && value->align_x100 == align && (v->chart_ivs[st] == 31) == (value->color == text_color(TS_SUMMARY_GOLD, false)), "trial %d %s species %d: the value of stat %d (%s)", trial, when, m->species, st, val);
   }
 }
 static void check_page(const pdp_state* m, int trial, const char* when) {
