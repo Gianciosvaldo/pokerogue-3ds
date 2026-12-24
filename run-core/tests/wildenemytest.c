@@ -40,6 +40,10 @@ int main(int argc, char **argv)
         memset(&run, 0, sizeof run);
         memset(&ctx, 0, sizeof ctx);
         run.mode = (int)num(&save);
+        if (getenv("DIFF_AR") && run.mode == GAME_MODES_CHALLENGE) {   /* the Ability Randomizer's flag, as game-core sets it */
+            run.has_challenges = true;
+            run.challenge_flags = PR_CHALLENGE_ABILITY_RANDOMIZER;
+        }
         pr_seed_from_ascii(&run.seed, tok(&save));
         pr_seed_from_ascii(&run.wave_seed, tok(&save));
         ctx.enemy.wave = (int)num(&save);

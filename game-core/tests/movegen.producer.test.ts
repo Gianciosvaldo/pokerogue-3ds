@@ -157,7 +157,7 @@ it("movegen oracle", async () => {
   /* GC_MG_RND: the case's game mode, run seed and challenges (written before the case; none of it draws from the RNG under test) */
   const challengeMode: any = getGameMode(GameModes.CHALLENGE);
   const neutral: [number, number][] = [[Challenges.FRESH_START, 2], [Challenges.LIMITED_CATCH, 1], [Challenges.LIMITED_SUPPORT, 3], [Challenges.HARDCORE, 1],
-    [Challenges.SINGLE_TYPE, 18], [Challenges.SINGLE_GENERATION, 9], [Challenges.INVERSE_BATTLE, 1], [Challenges.FLIP_STAT, 1], [Challenges.PASSIVES, 2]];
+    [Challenges.SINGLE_TYPE, 18], [Challenges.SINGLE_GENERATION, 9], [Challenges.INVERSE_BATTLE, 1], [Challenges.FLIP_STAT, 1], [Challenges.PASSIVES, 2], [Challenges.ABILITY_RANDOMIZER, 3]];
   /* the challenges are set before the case's Pokemon is made (Flip Stat changes its stats, Passives its passive); the record is written with the case */
   let pendingR = "", passivesAll = false;
   if (DAILY) {

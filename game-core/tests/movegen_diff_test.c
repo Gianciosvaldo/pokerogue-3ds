@@ -73,15 +73,15 @@ int main(int argc, char **argv)
             char run_seed[64];
             word(run_seed, sizeof run_seed);
             const int randomizer = (int)integer();
-            static const int ids[9] = {CHALLENGES_FRESH_START, CHALLENGES_LIMITED_CATCH, CHALLENGES_LIMITED_SUPPORT, CHALLENGES_HARDCORE, CHALLENGES_SINGLE_TYPE,
-                                       CHALLENGES_SINGLE_GENERATION, CHALLENGES_INVERSE_BATTLE, CHALLENGES_FLIP_STAT, CHALLENGES_PASSIVES};
+            static const int ids[10] = {CHALLENGES_FRESH_START, CHALLENGES_LIMITED_CATCH, CHALLENGES_LIMITED_SUPPORT, CHALLENGES_HARDCORE, CHALLENGES_SINGLE_TYPE,
+                                       CHALLENGES_SINGLE_GENERATION, CHALLENGES_INVERSE_BATTLE, CHALLENGES_FLIP_STAT, CHALLENGES_PASSIVES, CHALLENGES_ABILITY_RANDOMIZER};
             memset(&run, 0, sizeof run);
             gc_run_new(&run, GAME_MODES_CHALLENGE, run_seed, 7);
             gc_system_init_defaults(&sys);
             run.sys = &sys;
             run.wave = 45;
             memset(&run.challenges, 0, sizeof run.challenges);
-            for (int k = 0; k < 9; k++) run.challenges.value[ids[k]] = (uint8_t)integer();
+            for (int k = 0; k < 10; k++) run.challenges.value[ids[k]] = (uint8_t)integer();
             run.challenges.value[CHALLENGES_MOVESET_RANDOMIZER] = (uint8_t)randomizer;
             gc_challenge_sync(&run);
             randomizer_runs[randomizer]++;
@@ -138,6 +138,7 @@ int main(int argc, char **argv)
                 CHECK(m.b.moves[k] == up_moves[k], "case %d: species %d form %d level %d ability %d weather %d: move %d is %d, upstream %d", idx, s.species, s.form, s.level, ability, weather, k, m.b.moves[k], up_moves[k]);
             }
             CHECK(e1 == d1 && e2 == d2, "case %d: species %d level %d: the RNG afterwards gives %d %d, upstream %d %d", idx, s.species, s.level, e1, e2, d1, d2);
+            pr_update_passive(&run.bt, &m.b);   /* as for the bosses below */
             pr_calculate_stats(&run.bt, &m.b);
             for (int k = 0; k < 6; k++) CHECK(m.b.stats[k] == stats[k], "case %d: stat %d is %d, upstream %d", idx, k, m.b.stats[k], stats[k]);
             if (n == 4) four++;
@@ -189,6 +190,7 @@ int main(int argc, char **argv)
                 CHECK(m.b.moves[k] == up_moves[k], "boss %d: species %d form %d level %d ability %d passive %d weather %d double %d: move %d is %d, upstream %d", idx, s.species, s.form, s.level, ability, passive, weather, dbl, k, m.b.moves[k], up_moves[k]);
             }
             CHECK(e1 == d1 && e2 == d2, "boss %d: species %d level %d: the RNG afterwards gives %d %d, upstream %d %d", idx, s.species, s.level, e1, e2, d1, d2);
+            pr_update_passive(&bt, &m.b);   /* a passive the Ability Randomizer makes Wonder Guard sets the HP to 1 */
             pr_calculate_stats(&run.bt, &m.b);
             for (int k = 0; k < 6; k++) CHECK(m.b.stats[k] == stats[k], "boss %d: stat %d is %d, upstream %d", idx, k, m.b.stats[k], stats[k]);
             run.double_battle = false;

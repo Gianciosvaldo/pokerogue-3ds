@@ -74,10 +74,15 @@ it("wildenemy producer", async () => {
     ].join(" ");
   };
 
+  // DIFF_AR=1: every case is a Challenge Mode one with the Ability Randomizer on (tests/wildenemytest.c sets the same flag when it is given DIFF_AR=1)
+  const AR = process.env.DIFF_AR === "1";
   const lines: string[] = [];
   let thrown = 0;
   for (let i = 0; i < N; i++) {
-    const gm = getGameMode(modes[rnd(modes.length)]);
+    const gm = getGameMode(AR ? GameModes.CHALLENGE : modes[rnd(modes.length)]);
+    if (AR) {
+      gm.setChallengeValue(Challenges.ABILITY_RANDOMIZER, 1 + rnd(3));
+    }
     scene.gameMode = gm;
     battle.gameMode = gm;
     battle.battleType = BattleType.WILD;

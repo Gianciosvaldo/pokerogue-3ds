@@ -24,17 +24,15 @@ static gc_challenge_set randomizer_set(int value)
     return s;
 }
 
-/* a Challenge Mode run (the randomizer at `value`, 0 = Limited Catch only) with a party of `n` of `species` at `level`, the way the per-encounter tests make theirs */
-static void start_run(const char *seed, int value, int wave, int biome, const int *species, int n, int level)
+/* a Challenge Mode run with the challenges `set` and a party of `n` of `species` at `level`, the way the per-encounter tests make theirs */
+static void start_challenge(const char *seed, gc_challenge_set set, int wave, int biome, const int *species, int n, int level)
 {
     memset(&run, 0, sizeof run);
     gc_run_new(&run, GAME_MODES_CHALLENGE, seed, 7);
     gc_system_init_defaults(&sys);
     run.sys = &sys;
-    const gc_challenge_set set = randomizer_set(value);
     const char *why = NULL;
     CHECK(gc_run_set_challenges(&run, &set, &why));
-    CHECK(gc_moveset_randomizer_value() == value);
     run.wave = wave;
     run.biome = biome;
     run.money = 100000;
@@ -55,6 +53,13 @@ static void start_run(const char *seed, int value, int wave, int biome, const in
     gc_items_to_battle(&run);
     run.battle_type = BATTLE_TYPE_WILD;
     run.ask_switch = false;
+}
+
+/* the same with the Moveset Randomizer at `value`, 0 = Limited Catch only */
+static void start_run(const char *seed, int value, int wave, int biome, const int *species, int n, int level)
+{
+    start_challenge(seed, randomizer_set(value), wave, biome, species, n, level);
+    CHECK(gc_moveset_randomizer_value() == value);
 }
 
 static void open_encounter(int type, int tier)
@@ -242,6 +247,39 @@ static void wild_fights(void)
     }
 }
 
+/* A run with the Ability Randomizer gets its enemies like any other: run-core did not list the challenge, so every battle was a stand-in (a lone wild Rattata),
+ * and the generator did not list it either, so wild movesets were the stand-in's. The changed abilities are what the generator weighs moves by
+ * (tools/movegendiff.sh with GC_MG_RND=1, tools/evildiff.sh with DIFF_AR=1 and run-core's wildenemy differential with DIFF_AR=1 compare all three) */
+static void ability_randomizer_wilds(void)
+{
+    static const int party[1] = {SPECIES_ID_PIKACHU};
+    for (int value = 1; value <= 3; value++) {
+        int battles = 0;
+        for (int n = 0; n < 30; n++) {
+            char seed[32];
+            snprintf(seed, sizeof seed, "ar-wild-%d", n);
+            gc_challenge_set set;
+            memset(&set, 0, sizeof set);
+            set.value[CHALLENGES_ABILITY_RANDOMIZER] = (uint8_t)value;
+            start_challenge(seed, set, 20 + n, BIOME_ID_PLAINS, party, 1, 30);
+            gc_new_battle(&run);
+            if (run.battle_type != BATTLE_TYPE_WILD) continue;
+            battles++;
+            CHECK(run.n_enemy >= 1 && run.enemy[0].b.n_moves > 0);
+            CHECK(run.stubs[GC_STUB_UNPORTED_ENEMY] == 0 && run.stubs[GC_STUB_ENEMY_MOVESET] == 0);
+        }
+        CHECK(battles > 15);
+        /* the rival's fight at wave 8 is still a trainer's */
+        gc_challenge_set set;
+        memset(&set, 0, sizeof set);
+        set.value[CHALLENGES_ABILITY_RANDOMIZER] = (uint8_t)value;
+        start_challenge("ar-rival", set, 7, BIOME_ID_PLAINS, party, 1, 30);
+        gc_new_battle(&run);
+        CHECK(run.wave == 8 && run.battle_type == BATTLE_TYPE_TRAINER && run.n_enemy >= 1);
+        CHECK(run.stubs[GC_STUB_UNPORTED_ENEMY] == 0 && run.stubs[GC_STUB_ENEMY_MOVESET] == 0);
+    }
+}
+
 /* ChallengeType.MOVESET_MODIFY (applyMovesetModify, the last step of EnemyPokemon's constructor): the wave 200 enemy Eternatus has four Metronomes. Played through the
  * real NewBattlePhase + EncounterPhase (gc_new_battle), not run-core's generated record: that one had them already and the battle did not */
 static void final_boss(void)
@@ -393,6 +431,7 @@ static void final_boss_pp(void)
 int main(void)
 {
     wild_fights();
+    ability_randomizer_wilds();
     final_boss();
     clean_factory_and_the_rules();
     final_boss_pp();

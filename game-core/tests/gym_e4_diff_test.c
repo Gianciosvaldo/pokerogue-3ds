@@ -26,7 +26,7 @@
 static gc_run run;
 static gc_system sys;
 static int roll_gender, roll_double;
-static int case_mode = GAME_MODES_CLASSIC, case_gen, case_rnd, case_inverse, case_flip, case_passives, probe_expected = -1, challenge_cases, randomizer_cases, inverse_cases, flip_cases, passive_cases, probes_checked;
+static int case_mode = GAME_MODES_CLASSIC, case_gen, case_rnd, case_inverse, case_flip, case_passives, case_ability, ability_cases, probe_expected = -1, challenge_cases, randomizer_cases, inverse_cases, flip_cases, passive_cases, probes_checked;
 static bool case_ok = true, case_admin_or_boss;
 static int mismatches, members, school_forms, sun_forms, post_checked, declined, closure_cases, closure_items;
 
@@ -51,6 +51,7 @@ static void start(const char *seed, int wave, int biome, bool offset_gym, int wa
         run.challenges.value[CHALLENGES_INVERSE_BATTLE] = (uint8_t)case_inverse;
         run.challenges.value[CHALLENGES_FLIP_STAT] = (uint8_t)case_flip;
         run.challenges.value[CHALLENGES_PASSIVES] = (uint8_t)case_passives;
+        run.challenges.value[CHALLENGES_ABILITY_RANDOMIZER] = (uint8_t)case_ability;
         gc_challenge_sync(&run);
     }
     pr_seed_from_ascii(&run.run.seed, seed);
@@ -137,8 +138,11 @@ int main(int argc, char **argv)
             case_rnd = rnd_tok ? atoi(rnd_tok) : 0;
             /* a trace made with DIFF_RULES=1 then gives Inverse Battle, Flip Stat and Passives */
             const char *inv_tok = strtok_r(NULL, " \n", &save);
-            case_inverse = case_flip = case_passives = 0;
+            case_inverse = case_flip = case_passives = case_ability = 0;
             if (inv_tok) { case_inverse = atoi(inv_tok); case_flip = (int)num(&save); case_passives = (int)num(&save); }
+            /* and with DIFF_AR=1 as well, the Ability Randomizer's value (0..3) */
+            const char *ab_tok = inv_tok ? strtok_r(NULL, " \n", &save) : NULL;
+            if (ab_tok) case_ability = atoi(ab_tok);
         } else if (!strcmp(t, "S")) {
             probe_expected = (int)num(&save);
         } else if (!strcmp(t, "R")) {
@@ -175,7 +179,7 @@ int main(int argc, char **argv)
             for (int i = 0; i < nlevels && i < PR_MAX_PARTY_TEMPLATE; i++) exp_levels[i] = (int)num(&save);
 
             start(seed, wave, biome, offset_gym, wave_cycle_offset, trainer_id, secret_id);
-            if (case_mode == GAME_MODES_CHALLENGE) { challenge_cases++; randomizer_cases += case_rnd != 0; inverse_cases += case_inverse != 0; flip_cases += case_flip != 0; passive_cases += case_passives != 0; }
+            if (case_mode == GAME_MODES_CHALLENGE) { challenge_cases++; randomizer_cases += case_rnd != 0; inverse_cases += case_inverse != 0; flip_cases += case_flip != 0; passive_cases += case_passives != 0; ability_cases += case_ability != 0; }
             bool probe_ok = true;
             if (probe_expected >= 0) {
                 /* newBattle up to the trainer, on a copy: the scene's RNG then gives the producer's draw */
@@ -346,6 +350,7 @@ int main(int argc, char **argv)
     printf("%d members compared after their postProcess (ability slot, gender, form, boss segments, friendship, moves)\n", post_checked);
     printf("%d cases in Challenge Mode (Single Generation), %d of them with the Moveset Randomizer on, %d with Inverse Battle, %d with Flip Stat, %d with Passives; %d RNG draws after newBattle compared\n",
            challenge_cases, randomizer_cases, inverse_cases, flip_cases, passive_cases, probes_checked);
+    printf("%d cases with the Ability Randomizer on\n", ability_cases);
     printf("TOTAL %d cases, %d mismatches\n", cases, mismatches);
     return mismatches || !cases ? 1 : 0;
 }
