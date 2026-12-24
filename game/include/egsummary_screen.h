@@ -1,14 +1,15 @@
 /*
  * egsummary_screen: upstream's Egg Summary (src/ui/handlers/egg-summary-ui-handler.ts), shown after two or more eggs hatched at once.
  *
- * The bottom screen is upstream's layout (320 x 180, centred on the 320 x 240 screen, the buttons below it): the grid of 9 x 11 icons on the right (the hatches
- * by egg tier, then species; each icon with its marks: a small star for a shiny, a capsule for a hidden ability, a ball for a new catch or form, a marker for
- * a new egg move), the panel of the hatch under the cursor on the left (its sprite, name and number, egg tier, candy, gender, form, ability, nature, shiny,
- * the six IVs in a hexagon with how much each grew, the four egg moves). What is shown comes from egsummary_model.h (compared with upstream's own handler); this file only draws it.
- * D-pad moves the cursor (scrolling a row at a time past nine rows), B leaves once `block_ms` has passed (upstream: 1 s, 2 s when Egg Skip is Always; B
- * before that makes the error sound). A tap on an icon moves the cursor there (the app's own). The top screen has only the background.
- * Not drawn as upstream does: the IV hexagon's fill is not eased between hatches (it changes at once), upstream's fanfare is not played, the panel's sprite
- * is the battle sprite at its own size or shrunk to 77 px (upstream scales it to 0.8). Nothing here has been seen on a console.
+ * NOT UPSTREAM'S LAYOUT: upstream draws one 320 x 180 screen with a small info panel left of the grid, which cannot be read at the 3DS's size (seen in Azahar). Here
+ * the top screen is that panel: the sprite, number, name, egg tier, candy, gender, form, ability, nature and shiny of the hatch under the cursor in one window,
+ * the six IVs in a hexagon with how much each grew and the four egg moves in another. The bottom screen is the grid of 9 x 11 icons (the hatches by egg tier,
+ * then species; each icon with its marks: a small star for a shiny, a capsule for a hidden ability, a ball for a new catch or form, a marker for a new egg
+ * move), upstream's cells, centred, with the buttons below. What is shown comes from egsummary_model.h (compared with upstream's own handler); this file only
+ * draws it. D-pad moves the cursor (scrolling a row at a time past nine rows), B leaves once `block_ms` has passed (upstream: 1 s, 2 s when Egg Skip is Always;
+ * B before that makes the error sound). A tap on an icon moves the cursor there (the app's own).
+ * Also not as upstream: the IV hexagon's fill is not eased between hatches (it changes at once), upstream's fanfare is not played, the sprite is the battle
+ * sprite at its own size or shrunk to 84 px. Nothing here has been seen on a console.
  */
 #ifndef GM_EGSUMMARY_SCREEN_H
 #define GM_EGSUMMARY_SCREEN_H

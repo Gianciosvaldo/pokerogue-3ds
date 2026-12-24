@@ -1,5 +1,6 @@
-/* The Egg Summary screen (see egsummary_screen.h). Geometry is upstream's (a 320 x 180 canvas, centred on the bottom screen; the info panel is upstream's
- * PokemonHatchInfoContainer at (115 - 104, 9) in its egg summary layout), the rest of the 320 x 240 is the screen's own colour with the buttons below. */
+/* The Egg Summary screen (see egsummary_screen.h). Upstream's handler has one 320 x 180 layout: a small info panel left of the 9 x 11 grid. At the 3DS's size
+ * that panel cannot be read (seen in Azahar), so here the panel is the top screen, at the size of the port's other screens, and the grid (upstream's cells)
+ * is alone on the bottom screen, centred, with the buttons below it. */
 #include "egsummary_screen.h"
 
 #include <stdio.h>
@@ -21,26 +22,34 @@
 #define CANVAS_H 180
 #define CANVAS_Y 30 /* UI_BOTTOM_CANVAS: the canvas starts this far down the bottom screen */
 #define BG_COLOR RR_RGBA(0x00, 0x68, 0x60, 255)
-#define ICON_X0 112 /* iconContainerX / Y */
-#define ICON_Y0 9
 #define CELL 18
+#define ICON_X0 ((CANVAS_W - ESS_COLS * CELL) / 2) /* the grid, centred */
+#define ICON_Y0 9
 #define SCROLL_X (ICON_X0 + ESS_COLS * CELL) /* the scroll bar: 4 wide, 160 high, 3 below the icons' top */
 #define SCROLL_Y (ICON_Y0 + 3)
 #define SCROLL_W 4
 #define SCROLL_H (CANVAS_H - 20)
-#define PX 11 /* the info container: initialX 115 - infoWindowWidth 104 */
-#define PY 9
 #define HINT_X 10
 #define HINT_Y 224
-#define SPR_X 54.0f /* the hatched Pokemon's sprite (scale 0.8 upstream) */
-#define SPR_Y 80.0f
-#define SPR_MAX_H 77.0f
+/* the top screen: two windows, the Pokemon on the left, its IVs and egg moves on the right */
+#define SPR_X 100.0f /* the hatched Pokemon's sprite, its centre */
+#define SPR_Y 78.0f
+#define SPR_MAX_H 84.0f
 #define SPR_DELAY_MS 120.0f
-/* the IV hexagon: the stats container at (41, 6), scale 0.7; its chart is centred at (48, 44) inside it with a radius of 24 */
-#define CHART_SCALE 0.7f
-#define CHART_CX (41.0f + 48.0f * CHART_SCALE)
-#define CHART_CY (6.0f + 44.0f * CHART_SCALE)
-#define CHART_R (24.0f * CHART_SCALE)
+#define NAME_Y 126.0f
+#define FORM_Y 146.0f
+#define ABILITY_Y 166.0f
+#define NATURE_Y 186.0f
+#define LABEL_X 70.0f /* a label ends here, its text starts 4 px on */
+#define CHART_CX 296.0f /* the IV hexagon */
+#define CHART_CY 70.0f
+#define CHART_R 40.0f
+#define MOVES_Y 136.0f /* "Egg Moves", and the four bars under it */
+#define BAR_X 212.0f
+#define BAR_Y 154.0f
+#define BAR_W 168.0f
+#define BAR_H 17.0f
+#define BAR_STEP 18.0f
 
 static const char* const HINTS[2] = {"B: back", "D-pad: move"};
 
@@ -56,7 +65,7 @@ static struct {
   esm_names names;
   esm_info info;
   int info_for; /* the hatch `info` was made for, -1: none */
-  char label_form[32], label_ability[32], label_nature[32];
+  char label_form[32], label_ability[32], label_nature[32], label_moves[32];
   float opened_ms;
   bool left;
   int want, loaded; /* the sprite wanted (hatch index) and the one loaded */
@@ -227,6 +236,8 @@ static void line(float x0, float y0, float x1, float y1, rr_color c) {
   }
 }
 
+/* the six IVs: each corner IV / 31 of the way out, the stat's name and the IV with how much it grew beside its corner: centred above the top one and below the
+ * bottom one, starting right of the right ones and ending left of the left ones, so that no number lies on the shape */
 static void draw_hexagon(void) {
   const esm_info* I = &S.info;
   float bx[6], by[6], vx[6], vy[6];
@@ -246,78 +257,83 @@ static void draw_hexagon(void) {
   line(CHART_CX + 0.825f * CHART_R, CHART_CY - 0.5f * CHART_R, CHART_CX - 0.825f * CHART_R, CHART_CY + 0.5f * CHART_R, RR_RGBA(255, 255, 255, 255));
   fill_polygon(vx, vy, 6, all31 ? rgb(0xf8d038, 191) : rgb(0x98d8a0, 191)); /* 0.75 */
   for (int i = 0; i < 6; i++) line(bx[i], by[i], bx[(i + 1) % 6], by[(i + 1) % 6], rgb(0x484050, 255));
-  /* the stat names and the IVs with how much they grew, centred on a point a third further out than the corner */
   for (int s = 0; s < 6; s++) {
-    const float lx = CHART_CX + CHART_R * MULT[s][0] * 1.325f;
-    const float ly = CHART_CY + CHART_R * MULT[s][1] * 1.325f - 4.0f * CHART_SCALE;
+    const float side = MULT[s][0] > 0 ? 1.0f : MULT[s][0] < 0 ? -1.0f : 0.0f;
+    const float x = CHART_CX + CHART_R * MULT[s][0] + 4.0f * side;
+    const float y = CHART_CY + CHART_R * MULT[s][1] + (side != 0 ? -8.0f : MULT[s][1] < 0 ? -18.0f : 3.0f);
+    const float align = side > 0 ? 0.0f : side < 0 ? 1.0f : 0.5f;
     text_opts o = text_defaults();
-    o.font_px = (int)(64 * CHART_SCALE);
-    o.origin_x = o.origin_y = 0.5f;
-    text_draw(TS_STATS_HEXAGON, lx, ly, n_stat(NULL, s), &o);
+    o.origin_x = align;
+    text_draw(TS_INSTRUCTIONS_TEXT, x, y, n_stat(NULL, s), &o);
     /* the value, then " (+N)" or " (-)" */
     char val[8], diff[16];
     snprintf(val, sizeof val, "%d", I->iv[s].value);
     diff[0] = 0;
     if (I->iv[s].diff > 0) snprintf(diff, sizeof diff, " (+%d)", I->iv[s].diff);
     else if (I->iv[s].diff == -1) snprintf(diff, sizeof diff, " (-)");
-    text_opts v = o;
-    v.origin_x = 0;
-    const float w_val = text_width(TS_STATS_HEXAGON, val, &v), w_diff = diff[0] ? text_width(TS_STATS_HEXAGON, diff, &v) : 0.0f;
-    const float x0 = lx - (w_val + w_diff) / 2.0f, y0 = ly + 8.0f * CHART_SCALE - 4.0f;
+    text_opts v = text_defaults();
+    const float w_val = text_width(TS_INSTRUCTIONS_TEXT, val, &v), w_diff = diff[0] ? text_width(TS_INSTRUCTIONS_TEXT, diff, &v) : 0.0f;
+    const float x0 = x - (w_val + w_diff) * align;
     if (I->iv[s].perfect) {
       v.color = text_color(TS_SUMMARY_GOLD, false);
       v.shadow = text_color(TS_SUMMARY_GOLD, true);
     }
-    text_draw(TS_STATS_HEXAGON, x0, y0, val, &v);
+    text_draw(TS_INSTRUCTIONS_TEXT, x0, y + 8.0f, val, &v);
     if (diff[0]) {
-      text_opts d = o;
-      d.origin_x = 0;
+      text_opts d = text_defaults();
       if (I->iv[s].diff > 0) {
         d.color = text_color(TS_SUMMARY_BLUE, false);
         d.shadow = text_color(TS_SUMMARY_BLUE, true);
       }
-      text_draw(TS_STATS_HEXAGON, x0 + w_val, y0, diff, &d);
+      text_draw(TS_INSTRUCTIONS_TEXT, x0 + w_val, y + 8.0f, diff, &d);
     }
   }
 }
 
 static void draw_egg_moves(void) {
   const esm_info* I = &S.info;
+  text_opts h = text_defaults();
+  h.origin_x = 0.5f;
+  text_draw(TS_WINDOW, BAR_X + BAR_W / 2, MOVES_Y, S.label_moves, &h);
   for (int m = 0; m < 4; m++) {
     char name[24];
     if (I->egg_move[m].type >= 0) gm_enum_lower(GM_E_POKEMON_TYPE, I->egg_move[m].type, name, sizeof name);
     else snprintf(name, sizeof name, "unknown");
-    const float x = (float)PX + (70.0f - 92.0f) * 0.44f, y = (float)PY + 6.0f * (float)m, w = 92.0f * 0.44f, h = 14.0f * 0.44f;
+    const float y = BAR_Y + BAR_STEP * (float)m;
     const rr_frame* f = img_frame("images/ui/type_bgs", name);
-    if (f) rr_nineslice(f, x, y, w, h, 1);
-    else rr_rect(x, y, w, h, RR_RGBA(0x70, 0x70, 0x70, 255));
+    if (f) rr_nineslice(f, BAR_X, y, BAR_W, BAR_H, 1);
+    else rr_rect(BAR_X, y, BAR_W, BAR_H, RR_RGBA(0x70, 0x70, 0x70, 255));
     text_opts o = text_defaults();
-    o.font_px = (int)(48 * 0.44f);
     o.origin_x = 0.5f;
-    text_draw(TS_MOVE_LABEL, (float)PX + (70.0f - 46.0f) * 0.44f, y, I->egg_move[m].label, &o);
+    text_draw(TS_MOVE_LABEL, BAR_X + BAR_W / 2, y + 4.0f, I->egg_move[m].label, &o);
   }
 }
 
+static text_opts blue_text(void) {
+  text_opts o = text_defaults();
+  o.color = text_color(TS_SUMMARY_BLUE, false);
+  o.shadow = text_color(TS_SUMMARY_BLUE, true);
+  return o;
+}
+
 static void draw_labelled(float y, const char* label, bool blue, const char* text, bool money, float line_spacing) {
-  text_opts l = text_defaults();
+  text_opts l = blue ? blue_text() : text_defaults();
   l.origin_x = 1.0f;
-  if (blue) {
-    l.color = text_color(TS_SUMMARY_BLUE, false);
-    l.shadow = text_color(TS_SUMMARY_BLUE, true);
-  }
-  text_draw(TS_WINDOW, (float)PX + 23.0f, y, label, &l);
+  text_draw(TS_WINDOW, LABEL_X, y, label, &l);
   text_opts t = text_defaults();
   if (line_spacing > 0) t.line_spacing = line_spacing;
   if (money) {
     t.color = text_color(TS_MONEY, false);
     t.shadow = text_color(TS_MONEY, true);
   }
-  text_draw(TS_WINDOW, (float)PX + 25.0f, y, text, &t);
+  text_draw(TS_WINDOW, LABEL_X + 4.0f, y, text, &t);
 }
 
-static void draw_panel(void) {
+static void draw_details(void) {
   const esm_info* I = &S.info;
   const esm_hatch* h = &S.H[S.G.detail];
+  ui_window(8, 8, 184, 224, WIN_NORMAL);
+  ui_window(200, 8, 192, 224, WIN_NORMAL);
   /* the Pokemon */
   if (S.loaded == S.G.detail && S.sprite_ok) ra_sprite_draw(SPR_X, SPR_Y, (uint32_t)(ui_now() - S.sprite_t0), SPR_MAX_H);
   draw_egg_moves();
@@ -330,48 +346,44 @@ static void draw_panel(void) {
     rr_draw_opts o = RR_DEFAULT_OPTS;
     o.origin_y = 0.2f;
     o.scale_x = o.scale_y = 0.8f;
-    img_draw_opts("images/egg/egg_icons", frame, -5.0f, 90.0f, &o);
+    img_draw_opts("images/egg/egg_icons", frame, 16.0f, 100.0f, &o);
     uint32_t candy = 0xffffff, overlay = 0xffffff;
     starter_colors(h->species, &candy, &overlay);
     rr_draw_opts c = RR_DEFAULT_OPTS;
     c.scale_x = c.scale_y = 0.5f;
     c.tint = rgb(candy, 255);
-    img_draw_opts("images/items", "candy", 4.5f, 40.0f, &c);
+    img_draw_opts("images/items", "candy", 16.0f, 42.0f, &c);
     c.tint = rgb(overlay, 255);
-    img_draw_opts("images/items", "candy_overlay", 4.5f, 40.0f, &c);
+    img_draw_opts("images/items", "candy_overlay", 16.0f, 42.0f, &c);
     char count[24];
     snprintf(count, sizeof count, "\xC3\x97%d", I->candy);
     text_opts t = text_defaults();
-    t.font_px = 56;
     if (I->rainbow) { /* upstream tints the digits in rainbow colours: the gold here */
       t.color = text_color(TS_SUMMARY_GOLD, false);
       t.shadow = text_color(TS_SUMMARY_GOLD, true);
     }
-    text_draw(TS_SUMMARY, 14.0f, 40.0f, count, &t);
+    text_draw(TS_SUMMARY, 30.0f, 40.0f, count, &t);
   }
   /* number and name */
   {
     char num[8];
     snprintf(num, sizeof num, "%04d", I->dex_number);
     text_opts t = text_defaults();
-    t.font_px = 78;
-    text_draw(TS_EGG_SUMMARY_DEX, 84.0f, 107.0f, num, &t);
+    text_draw(TS_EGG_SUMMARY_DEX, 18.0f, 14.0f, num, &t);
     text_opts n = text_defaults();
-    n.font_px = 64;
-    text_draw(TS_EGG_SUMMARY_NAME, 7.0f, 109.0f, I->name, &n);
+    n.origin_x = 0.5f;
+    text_draw(TS_EGG_SUMMARY_NAME, SPR_X, NAME_Y, I->name, &n);
   }
-  /* gender and the shiny star, each with its "(+)" */
+  /* gender and the shiny star, each with its "(+)" left of it */
   if (I->gender_visible) {
     text_opts g = text_defaults();
     g.color = I->gender == 1 ? RR_RGBA(0xf8, 0x98, 0x90, 255) : RR_RGBA(0x40, 0xc8, 0xf8, 255);
     g.shadow = I->gender == 1 ? RR_RGBA(0x98, 0x40, 0x38, 255) : RR_RGBA(0x00, 0x60, 0x90, 255);
-    text_draw(TS_WINDOW, (float)PX + 89.0f, (float)PY - 2.0f, I->gender == 1 ? "\xE2\x99\x80" : "\xE2\x99\x82", &g);
+    text_draw(TS_WINDOW, 172.0f, 14.0f, I->gender == 1 ? "\xE2\x99\x80" : "\xE2\x99\x82", &g);
     if (I->gender_new) {
-      text_opts n = text_defaults();
-      n.font_px = 64;
-      n.color = text_color(TS_SUMMARY_BLUE, false);
-      n.shadow = text_color(TS_SUMMARY_BLUE, true);
-      text_draw(TS_WINDOW, (float)PX + 79.0f, (float)PY - 2.0f, "(+)", &n);
+      text_opts n = blue_text();
+      n.origin_x = 1.0f;
+      text_draw(TS_WINDOW, 170.0f, 14.0f, "(+)", &n);
     }
   }
   if (I->shiny) {
@@ -379,19 +391,17 @@ static void draw_panel(void) {
     rr_draw_opts o = RR_DEFAULT_OPTS;
     o.scale_x = o.scale_y = 0.75f;
     o.tint = rgb(VARIANT_TINT[h->variant >= 0 && h->variant < 3 ? h->variant : 0], 255);
-    img_draw_opts("images/ui/shiny", NULL, (float)PX + 82.0f, (float)PY + 87.0f, &o);
+    img_draw_opts("images/ui/shiny", NULL, 172.0f, 36.0f, &o);
     if (I->shiny_new) {
-      text_opts n = text_defaults();
-      n.font_px = 64;
-      n.color = text_color(TS_SUMMARY_BLUE, false);
-      n.shadow = text_color(TS_SUMMARY_BLUE, true);
-      text_draw(TS_WINDOW, (float)PX + 72.0f, (float)PY + 87.0f, "(+)", &n);
+      text_opts n = blue_text();
+      n.origin_x = 1.0f;
+      text_draw(TS_WINDOW, 170.0f, 34.0f, "(+)", &n);
     }
   }
   /* form, ability and nature */
-  if (I->form_visible) draw_labelled((float)PY + 153.0f, S.label_form, I->form_label_blue, I->form, false, 0);
-  draw_labelled((float)PY + 111.0f, S.label_ability, I->ability_label_blue, I->ability, I->ability_money, 0);
-  draw_labelled((float)PY + 126.0f, S.label_nature, I->nature_label_blue, I->nature, false, 3.0f * 6.0f);
+  if (I->form_visible) draw_labelled(FORM_Y, S.label_form, I->form_label_blue, I->form, false, 0);
+  draw_labelled(ABILITY_Y, S.label_ability, I->ability_label_blue, I->ability, I->ability_money, 0);
+  draw_labelled(NATURE_Y, S.label_nature, I->nature_label_blue, I->nature, false, 3.0f * 6.0f);
 }
 
 static void draw_scroll_bar(void) {
@@ -438,9 +448,7 @@ static void draw_icons(void) {
 
 static void draw_canvas(void) {
   rr_rect(0, 0, CANVAS_W, CANVAS_H, BG_COLOR);
-  img_draw("images/ui/egg_summary_bg", NULL, 0, 0, 0, 0);
-  refresh_info();
-  draw_panel();
+  ui_window(ICON_X0 - 6, ICON_Y0 - 6, ESS_COLS * CELL + 16, ESS_ROWS * CELL + 12, WIN_NORMAL);
   draw_icons();
   draw_scroll_bar();
 }
@@ -448,7 +456,10 @@ static void draw_canvas(void) {
 static void es_draw(ui_screen* s, rr_screen which) {
   (void)s;
   if (which == RR_TOP) {
-    if (ui_space(UI_PHYS_TOP)) rr_rect(0, 0, 400, 240, RR_RGBA(0x10, 0x10, 0x18, 255));
+    if (!ui_space(UI_PHYS_TOP)) return;
+    rr_rect(0, 0, 400, 240, BG_COLOR);
+    refresh_info();
+    draw_details();
     return;
   }
   if (!ui_space(UI_PHYS_BOTTOM)) return;
@@ -480,6 +491,7 @@ void egsummary_screen_open(const egsummary_args* a) {
   copy_text(S.label_form, sizeof S.label_form, "pokemonInfoContainer:form");
   copy_text(S.label_ability, sizeof S.label_ability, "pokemonInfoContainer:ability");
   copy_text(S.label_nature, sizeof S.label_nature, "pokemonInfoContainer:nature");
+  copy_text(S.label_moves, sizeof S.label_moves, "pokedexUiHandler:menuEggMoves");
   S.info_for = -1;
   S.want = S.loaded = -1;
   S.opened_ms = ui_now();
