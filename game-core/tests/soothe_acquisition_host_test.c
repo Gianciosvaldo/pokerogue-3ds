@@ -34,4 +34,10 @@ static void refusal(void){for(int guard=0;guard<16;guard++){
 CHECK(gc_reward_apply(&run,&o,-1,-1,&why)==GC_APPLY_REFUSED&&!strcmp(why,"pick a Pokemon"));
  setup();run.n_items=1;run.items[0]=(gc_item){.key="SOOTHE_BELL",.arg=-1,.stack=1,.pokemon_id=run.party[0].b.id,.virtual_stack=1};CHECK(gc_reward_apply(&run,&o,0,-1,&why)==GC_APPLY_UNHANDLED);CHECK(gc_port_apply_reward(&run,&o,0,-1,&why)&&run.stubs[GC_STUB_REWARD_APPLY]==0&&run.items[0].virtual_stack==1);
 }
-int main(void){acquisition();refusal();printf("Soothe acquisition host: %d checks passed\n",checks);return 0;}
+static void beside(void){
+ /* Stat items and a fused Pokemon no longer send the reward to the stand-in. */
+ for(int k=0;k<2;k++){setup();if(k)run.party[0].b.fusion_species=SPECIES_ID_RATTATA;else run.items[run.n_items++]=(gc_item){.key="BASE_STAT_BOOSTER",.arg=STAT_ATK,.stack=1,.pokemon_id=run.party[0].b.id};
+  const gc_offer add={.key="SOOTHE_BELL",.arg=-1,.target=GC_TARGET_POKEMON,.cost=-1};const char *no=NULL;const int other=run.n_items;
+  CHECK(gc_reward_apply(&run,&add,0,-1,&no)==GC_APPLY_DONE);CHECK(run.n_items==other+1&&run.stubs[GC_STUB_REWARD_APPLY]==0&&!strcmp(run.items[other].key,"SOOTHE_BELL")&&run.items[other].pokemon_id==run.party[0].b.id);}
+}
+int main(void){acquisition();refusal();beside();printf("Soothe acquisition host: %d checks passed\n",checks);return 0;}

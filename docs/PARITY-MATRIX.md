@@ -55,10 +55,12 @@ Pokemon, levels past 255 and Spliced Endless (before, the item was only added as
 recalculated). `vitamindiff.sh`, `multiacquirediff.sh` and `wideacquirediff.sh` with those cases, 8,000 cases each,
 0 mismatches. In `gcplay --auto 300 --deep` the "reward taken without its own effect" counter went from 939 to 800.
 
-Still open: the 800 are the Soothe Bell's friendship gain, which gives up (a holder then gains without the Bell) while
-a caught foe's item is still listed. The Soothe Bell and Toxic/Flame Orb rewards keep the same over-careful
-check for stat items and fusions, read in code and not counted by the soak. The language and text-speed settings and
-the tutorials are absent.
+**Fixed 2026-12-24, second pass:** the other 800 were the Soothe Bell's friendship gain, which gave up (the holder then
+gained without the Bell) while a caught foe's item was still listed. Taking a Soothe Bell, Toxic Orb or Flame Orb also
+works beside stat items and fusions now. `soothe-battle-diff.sh`, `soothe-acquisition-diff.sh` and
+`orb-acquisition-diff.sh`, 8,000 cases each, 0 mismatches. `gcplay --auto 300 --deep`: the counter is at 0.
+
+The language and text-speed settings and the tutorials are absent.
 
 ## Checks that do not run cleanly
 
@@ -99,7 +101,7 @@ Neither is run by CI. Both were reported on 23 December; the second was confirme
 | Enemy held items | Implemented | Differentially verified (record) | unknown | unknown | |
 | Biomes and the biome map | Implemented | Differentially verified (record) | Integration verified | unknown | `biome_test` |
 | Reward pools and shop | Implemented | Differentially verified (record) | Integration verified | unknown | `rewarddiff.sh`, `reward_test` |
-| Reward application | Implemented; Soothe Bell and orbs keep a fallback in some parties | Differentially verified (record), per family | Integration verified | unknown | `reward_apply_test`, `vitamin-host-test`, `mint-host-test`, `multi-acquire-host`, `wide-acquire-host` |
+| Reward application | Implemented | Differentially verified (record), per family | Integration verified | unknown | `reward_apply_test`, `vitamin-host-test`, `mint-host-test`, `multi-acquire-host`, `wide-acquire-host` |
 | Evolution | Implemented | Differentially verified (CI) | Integration verified | unknown | `level_evo_test`, `shedinja-host-test` |
 | Save and resume equivalence | Implemented | n/a (the port's own format) | Integration verified | unknown | `gcplay --save-test`, `resume_test`. One known difference, below |
 | Classic mode | Implemented | unknown for a whole run | Integration verified (to wave 200 by soak) | unknown | Gap 7 |
