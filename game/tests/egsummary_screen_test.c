@@ -523,6 +523,32 @@ static void test_panel2(void) {
   int bgrows = 0;
   for (int i = 0; i < n_rects; i++) bgrows += g_rects[i].c == RR_RGBA(0xd8, 0xe0, 0xf0, 159);
   CHECK(goldfill == bgrows, "at 31 of 31 the fill is the whole hexagon: %d rows against %d", goldfill, bgrows);
+  /* 31 and 8 in turn around the drawing order (vertices 0, 1, 2, 5, 4, 3): a three-pointed star. Upstream's polygon leaves the notches empty, so the rows
+   * below the lower notch have two runs of fill; the shape is about 8 / 31 of the hexagon */
+  {
+    static const int STAR[6] = {31, 8, 31, 8, 31, 8};
+    for (int i = 0; i < 6; i++) H[0].ivs[i] = (uint8_t)STAR[i];
+    open(2, 0);
+    draw(1);
+    int rows = 0, split = 0;
+    float area = 0, hexagon = 0;
+    for (int i = 0; i < n_rects; i++) {
+      if (g_rects[i].screen != 1 || g_rects[i].h != 1) continue;
+      if (g_rects[i].c == RR_RGBA(0xd8, 0xe0, 0xf0, 159)) hexagon += g_rects[i].w;
+      if (g_rects[i].c != RR_RGBA(0x98, 0xd8, 0xa0, 191)) continue;
+      area += g_rects[i].w;
+      int first = 1, again = 0;
+      for (int k = 0; k < n_rects; k++) {
+        if (k == i || g_rects[k].screen != 1 || g_rects[k].h != 1 || g_rects[k].c != g_rects[i].c || g_rects[k].y != g_rects[i].y) continue;
+        if (k < i) first = 0;
+        else again = 1;
+      }
+      rows += first;
+      split += first && again;
+    }
+    CHECK(rows > 10 && split >= 3, "a notched shape has rows with two runs: %d of %d", split, rows);
+    CHECK(area > 0.18f * hexagon && area < 0.34f * hexagon, "the notches are not filled: %g of %g px", (double)area, (double)hexagon);
+  }
   press(BTN_RIGHT);
   draw(1);
   CHECK(image_at("images/egg/egg_icons", -5, 90) && !strcmp(image_at("images/egg/egg_icons", -5, 90)->frame, "manaphy"), "Manaphy's own egg icon");

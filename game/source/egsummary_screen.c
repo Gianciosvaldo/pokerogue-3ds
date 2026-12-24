@@ -201,16 +201,19 @@ static void fill_polygon(const float* px, const float* py, int n, rr_color c) {
   }
   for (int y = (int)y_min; (float)y < y_max; y++) {
     const float yc = (float)y + 0.5f;
-    float x_lo = 1e9f, x_hi = -1e9f;
-    for (int i = 0; i < n; i++) {
+    float xs[8]; /* where the edges cross this row, in order: a low IV cuts a notch that stays empty */
+    int k = 0;
+    for (int i = 0; i < n && k < 8; i++) {
       const int j = (i + 1) % n;
       if ((py[i] <= yc && py[j] > yc) || (py[j] <= yc && py[i] > yc)) {
         const float x = px[i] + (yc - py[i]) * (px[j] - px[i]) / (py[j] - py[i]);
-        if (x < x_lo) x_lo = x;
-        if (x > x_hi) x_hi = x;
+        int at = k++;
+        while (at > 0 && xs[at - 1] > x) xs[at] = xs[at - 1], at--;
+        xs[at] = x;
       }
     }
-    if (x_hi > x_lo) rr_rect(x_lo, (float)y, x_hi - x_lo, 1, c);
+    for (int i = 0; i + 1 < k; i += 2)
+      if (xs[i + 1] > xs[i]) rr_rect(xs[i], (float)y, xs[i + 1] - xs[i], 1, c);
   }
 }
 
