@@ -2,13 +2,14 @@
  *
  *   make egsummary_screen_test && build/egsummary_screen_test
  *
- * Checks: the listing order, each cell's icon at upstream's place in the centred grid (the icon's top left 2 px left of and below the cell, scale 0.5) with
- * its marks (star, capsule, ball, egg-move marker) at upstream's offsets and the star's variant tint, the cursor, the bob (the active icon 2 px, a new one
- * 1 px, every 200 ms), on the top screen the details of the hatch under the cursor (number, name, candy, tier icon, gender and "(+)", shiny, form, ability,
- * nature with their labels and colours, the six stats and IVs beside the hexagon, the four egg-move bars), D-pad moves with the sound only when something
- * moved, the details following the cursor, scrolling past nine rows with the scroll bar (only over 99 hatches), a tap on an icon, B refused with the error
- * sound until the block has passed and leaving once after it, the sprite loaded only after the cursor has rested, the hatches are copied, no details on the
- * bottom screen and no icons on the top one, both screens filled whole, the bottom canvas 30 px down. Exit 1 on a failed check. */
+ * Checks: the listing order, each cell's icon at its own size in the 28 x 24 grid with its marks (star, capsule, ball, egg-move marker) and the star's variant
+ * tint, the cursor, the bob (the active icon 2 px, a new one 1 px, every 200 ms), on the top screen the two panels built from parts of upstream's
+ * egg_summary_bg (which parts, where, and plain colours without it), the details of the hatch under the cursor (name bar, candy, tier icon, gender and "(+)",
+ * shiny, ability, nature and form each in its row, the six stats and IVs beside the hexagon, the four egg-move bars), D-pad moves with the sound only when
+ * something moved, the details following the cursor, scrolling past nine rows with the scroll bar (only over 99 hatches), a tap on an icon, B refused with the
+ * error sound until the block has passed and leaving once after it, the sprite loaded only after the cursor has rested, the hatches are copied, no details on
+ * the bottom screen and no icons on the top one, both screens filled whole. The fake font is 6 px a letter: whether the words can be READ and FIT the real
+ * font is not checked here (only a picture of the real build shows that). Exit 1 on a failed check. */
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -71,8 +72,10 @@ static float g_nine_x[16], g_nine_y[16], g_nine_w[16], g_nine_h[16];
 static char g_nine_key[16][64];
 static int n_nine;
 
-static struct { float x, y, w, h; int screen; } g_wins[8];
-static int n_wins;
+typedef struct { int sx, sy, sw, sh; float x, y; int screen; } tile_t; /* a part of egg_summary_bg drawn: its source rectangle and where */
+static tile_t g_tiles[1024];
+static int n_tiles;
+static bool g_no_art; /* egg_summary_bg is missing */
 
 static ui_screen* g_top;
 static int n_select, n_error, n_exit, n_sprite_load, n_sprite_draw, n_tick;
@@ -103,6 +106,7 @@ static struct {
 static int n_frames;
 const rr_frame* img_frame(const char* key, const char* frame) {
   const char* fr = frame ? frame : "";
+  if (g_no_art && !strcmp(key, "images/ui/egg_summary_bg")) return NULL;
   for (int i = 0; i < n_frames; i++)
     if (!strcmp(g_frames[i].key, key) && !strcmp(g_frames[i].frame, fr)) return &g_frames[i].f;
   if (n_frames >= 64) return NULL;
@@ -122,11 +126,10 @@ void rr_nineslice(const rr_frame* f, float x, float y, float w, float h, int e) 
   g_nine_h[n_nine] = h;
   n_nine++;
 }
-void ui_window(float x, float y, float w, float h, win_variant v) {
-  (void)v;
-  if (n_wins >= 8) return;
-  g_wins[n_wins].x = x, g_wins[n_wins].y = y, g_wins[n_wins].w = w, g_wins[n_wins].h = h, g_wins[n_wins].screen = g_which;
-  n_wins++;
+void rr_draw(const rr_frame* f, float x, float y, const rr_draw_opts* o) {
+  (void)o;
+  if (n_tiles < 1024) g_tiles[n_tiles] = (tile_t){f->x, f->y, f->w, f->h, x, y + g_oy, g_which};
+  n_tiles++;
 }
 static void record(const char* key, const char* frame, float x, float y, float scale, rr_color tint) {
   if (n_images >= IMAGES_MAX) return;
@@ -250,7 +253,7 @@ static int one = 1;
 static void exited(void* arg) { n_exit += *(int*)arg; }
 
 static void draw(int which) {
-  n_drawn = n_images = n_rects = n_nine = n_icons = n_sprite_draw = n_wins = 0;
+  n_drawn = n_images = n_rects = n_nine = n_icons = n_sprite_draw = n_tiles = 0;
   g_oy = 0;
   g_which = which;
   g_top->draw(g_top, which ? RR_BOTTOM : RR_TOP);
@@ -317,31 +320,70 @@ static void open(int n, int block_ms) {
 }
 
 static bool near(float a, float b) { return a - b < 0.01f && b - a < 0.01f; }
-static bool window_at(float x, float y, float w, float h) {
-  for (int i = 0; i < n_wins; i++)
-    if (near(g_wins[i].x, x) && near(g_wins[i].y, y) && near(g_wins[i].w, w) && near(g_wins[i].h, h)) return true;
+static const drawn_t* text_near(float x, float y) {
+  for (int i = 0; i < n_drawn; i++)
+    if (near(g_drawn[i].x, x) && near(g_drawn[i].y, y)) return &g_drawn[i];
+  return NULL;
+}
+static bool rect_at(float x, float y, float w, float h, rr_color c) {
+  for (int i = 0; i < n_rects && i < 4096; i++)
+    if (near(g_rects[i].x, x) && near(g_rects[i].y, y) && near(g_rects[i].w, w) && near(g_rects[i].h, h) && g_rects[i].c == c) return true;
   return false;
 }
-/* the grid's left edge: 11 cells of 18 px, centred on the 320 px screen */
-#define GX 61
-/* the six names and values beside the hexagon (centre 296, 70, radius 40): centred above the top corner and below the bottom one, starting 4 px right of the
- * right corners, ending 4 px left of the left ones; the value and its "(+N)" one line under the name */
+/* the pieces that start at (sx, sy) of the picture, none larger than sw x sh, cover (x, y, w, h) once each: all inside it, their areas adding up to it */
+static bool pattern_covers(int sx, int sy, int sw, int sh, int x, int y, int w, int h) {
+  long area = 0;
+  for (int i = 0; i < n_tiles && i < 1024; i++) {
+    const tile_t* t = &g_tiles[i];
+    if (t->sx != sx || t->sy != sy) continue;
+    if (t->x < (float)x || t->y < (float)y || t->x + (float)t->sw > (float)(x + w) || t->y + (float)t->sh > (float)(y + h)) return false;
+    if (t->sw > sw || t->sh > sh || t->sw <= 0 || t->sh <= 0) return false;
+    if (((int)t->x - x) % sw || ((int)t->y - y) % sh) return false; /* on the tiling's own grid, so none lies over another */
+    area += (long)t->sw * t->sh;
+  }
+  return area == (long)w * h;
+}
+/* the colours of the picture, as the screen repeats them */
+#define BAR_DARK RR_RGBA(0x49, 0x49, 0x49, 255)
+#define ROWS_GREY RR_RGBA(0x7b, 0x7b, 0x7b, 255)
+#define BAND_GREY RR_RGBA(0x9b, 0x9b, 0x9b, 255)
+#define BULLET RR_RGBA(0xa8, 0x9d, 0x9d, 255)
+#define SQUARE RR_RGBA(0x61, 0xe3, 0xf3, 255)
+#define FRAME_GREY RR_RGBA(0xba, 0xba, 0xba, 255)
+#define EDGE_DARK RR_RGBA(0x18, 0x18, 0x18, 255)
+#define LIGHT_PLAIN RR_RGBA(0x8d, 0x8d, 0x8d, 255)
+#define DARK_PLAIN RR_RGBA(0x76, 0x74, 0x74, 255)
+/* the grid's left edge: 11 cells of 28 px, centred on the 320 px screen */
+#define GX 6
+/* the six names and values beside the hexagon (centre 298, 64, radius 32), in the window face: on one line above the top corner and below the bottom one,
+ * centred; on two lines starting 4 px right of the right corners and ending 4 px left of the left ones */
 static void check_stats(const int iv[6], const char* const diff[6], const char* when) {
   static const char* const NAMES[6] = {"HP", "Atk", "Def", "SpAtk", "SpDef", "Spd"};
-  static const float X[6] = {296, 333, 333, 259, 259, 296}, Y[6] = {12, 42, 82, 42, 82, 113};
-  static const int ALIGN[6] = {50, 0, 0, 100, 100, 50};
+  static const float X[6] = {298.0f, 328.4f, 328.4f, 267.6f, 267.6f, 298.0f}, Y[6] = {14, 48, 80, 48, 80, 98};
+  static const int SIDE[6] = {0, 1, 1, -1, -1, 0};
   for (int s = 0; s < 6; s++) {
-    const drawn_t* t = text_is(NAMES[s]);
-    CHECK(t && t->style == TS_INSTRUCTIONS_TEXT && t->font_px == 0 && near(t->x, X[s]) && near(t->y, Y[s]) && t->align_x100 == ALIGN[s], "%s: the name of stat %s: %g,%g", when,
-          NAMES[s], t ? (double)t->x : 0.0, t ? (double)t->y : 0.0);
-    char v[16];
+    char v[16], name[16];
     snprintf(v, sizeof v, "%d", iv[s]);
     const float wv = 6.0f * (float)strlen(v), wd = diff[s] ? 6.0f * (float)strlen(diff[s]) : 0.0f;
-    const float x0 = X[s] - (wv + wd) * (float)ALIGN[s] / 100.0f;
-    const drawn_t* val = text_at(x0, Y[s] + 8);
-    CHECK(val && !strcmp(val->text, v) && val->style == TS_INSTRUCTIONS_TEXT && val->align_x100 == 0, "%s: the value of stat %s at %g: %s", when, NAMES[s], (double)x0, val ? val->text : "none");
-    const drawn_t* d = text_at(x0 + wv, Y[s] + 8);
-    if (diff[s]) CHECK(d && !strcmp(d->text, diff[s]) && d->style == TS_INSTRUCTIONS_TEXT, "%s: the growth of stat %s: %s", when, NAMES[s], d ? d->text : "none");
+    float vx, vy;
+    if (SIDE[s]) {
+      const float al = SIDE[s] > 0 ? 0.0f : 1.0f;
+      const drawn_t* t = text_near(X[s] - 6.0f * (float)strlen(NAMES[s]) * al, Y[s] - 16.0f);
+      CHECK(t && !strcmp(t->text, NAMES[s]) && t->style == TS_WINDOW && t->font_px == 0, "%s: the name of stat %s: %s", when, NAMES[s], t ? t->text : "none");
+      vx = X[s] - (wv + wd) * al;
+      vy = Y[s];
+    } else {
+      snprintf(name, sizeof name, "%s ", NAMES[s]);
+      const float wn = 6.0f * (float)strlen(name), x0 = X[s] - (wn + wv + wd) * 0.5f;
+      const drawn_t* t = text_near(x0, Y[s]);
+      CHECK(t && !strcmp(t->text, name) && t->style == TS_WINDOW && t->font_px == 0, "%s: the line of stat %s: %s", when, NAMES[s], t ? t->text : "none");
+      vx = x0 + wn;
+      vy = Y[s];
+    }
+    const drawn_t* val = text_near(vx, vy);
+    CHECK(val && !strcmp(val->text, v) && val->style == TS_WINDOW && val->align_x100 == 0, "%s: the value of stat %s at %g,%g: %s", when, NAMES[s], (double)vx, (double)vy, val ? val->text : "none");
+    const drawn_t* d = text_near(vx + wv, vy);
+    if (diff[s]) CHECK(d && !strcmp(d->text, diff[s]) && d->style == TS_WINDOW, "%s: the growth of stat %s: %s", when, NAMES[s], d ? d->text : "none");
     else CHECK(!d, "%s: no growth for stat %s", when, NAMES[s]);
   }
 }
@@ -376,11 +418,11 @@ static void test_layout(void) {
   const icon_t* i9 = icon_of(9);
   CHECK(i4 && i9 && n_icons == 4, "four icons: %d", n_icons);
   if (i4 && i9) {
-    /* cell 0 of the grid: its container at (112, 9), the icon's top left 2 px left and 2 px below, 32 px at 0.5: the centre 6 px right and 10 px below */
+    /* cell 0 of the grid is (6, 3) .. 28 x 24: the icon's centre in the middle across and 11 px down */
     const int bob = ((int)(g_now / 200.0f)) & 1;
-    CHECK(i4->x == GX - 2 + 8 && i4->y == 9 + 2 + 8 - 2 * bob, "species 4 first, under the cursor (bobs 2 px): %g,%g", i4->x, i4->y);
-    CHECK(i4->scale == 0.5f && i4->tint == RR_RGBA(255, 255, 255, 255), "icon scale %g and no tint", i4->scale);
-    CHECK(i9->x == GX + 3 * 18 - 2 + 8, "species 9 in cell 3 (x %g)", i9->x);
+    CHECK(i4->x == GX + 14 && i4->y == 3 + 11 - 2 * bob, "species 4 first, under the cursor (bobs 2 px): %g,%g", i4->x, i4->y);
+    CHECK(i4->scale == 1.0f && i4->tint == RR_RGBA(255, 255, 255, 255), "icon scale %g and no tint", i4->scale);
+    CHECK(i9->x == GX + 3 * 28 + 14, "species 9 in cell 3 (x %g)", i9->x);
   }
   /* cells 1 and 2 are Pikachu: the first one a new catch (bobs 1 px, female, shiny), the second a known one (still) */
   int found25 = 0;
@@ -388,53 +430,64 @@ static void test_layout(void) {
   for (int i = 0; i < n_icons; i++)
     if (g_icons[i].species == 25) {
       found25++;
-      const bool first = g_icons[i].x == GX + 18 - 2 + 8;
-      CHECK(first || g_icons[i].x == GX + 36 - 2 + 8, "Pikachu in cell 1 or 2: x %g", g_icons[i].x);
-      CHECK(g_icons[i].y == 9 + 2 + 8 - (first ? bob : 0), "Pikachu y %g (first %d)", g_icons[i].y, first);
+      const bool first = g_icons[i].x == GX + 28 + 14;
+      CHECK(first || g_icons[i].x == GX + 56 + 14, "Pikachu in cell 1 or 2: x %g", g_icons[i].x);
+      CHECK(g_icons[i].y == 3 + 11 - (first ? bob : 0), "Pikachu y %g (first %d)", g_icons[i].y, first);
       CHECK(g_icons[i].gender == (first ? 1 : 0) && g_icons[i].shiny == first, "gender %d shiny %d", g_icons[i].gender, g_icons[i].shiny);
     }
   CHECK(found25 == 2, "two Pikachu icons: %d", found25);
-  /* marks of cell 1 (x 79, y 9): the shiny star tinted by variant 1, the hidden-ability capsule, the owned ball and the egg-move marker */
-  const image_t* star = image_at("images/ui/shiny_small", 79 + 12, 9 + 2);
-  CHECK(star && star->scale == 0.5f && star->tint == RR_RGBA(0x20, 0xf8, 0xf0, 255), "star: %p", (const void*)star);
-  CHECK(image_at("images/ui/ha_capsule", 79 + 12, 9 + 8), "capsule");
-  CHECK(image_at("images/ui/icon_owned", 79 + 12, 9 + 14), "owned ball");
-  CHECK(image_at("images/ui/icon_egg_move", 79, 9 + 2), "egg move marker");
+  /* marks of cell 1 (x 34, y 3): the shiny star tinted by variant 1, the hidden-ability capsule, the owned ball and the egg-move marker, at their own size */
+  const image_t* star = image_at("images/ui/shiny_small", 34 + 20, 3);
+  CHECK(star && star->scale == 1.0f && star->tint == RR_RGBA(0x20, 0xf8, 0xf0, 255), "star: %p", (const void*)star);
+  CHECK(image_at("images/ui/ha_capsule", 34 + 20, 3 + 8), "capsule");
+  CHECK(image_at("images/ui/icon_owned", 34 + 20, 3 + 16), "owned ball");
+  CHECK(image_at("images/ui/icon_egg_move", 34, 3), "egg move marker");
   CHECK(count_images("images/ui/shiny_small") == 1 && count_images("images/ui/ha_capsule") == 1 && count_images("images/ui/icon_owned") == 1 &&
             count_images("images/ui/icon_egg_move") == 1,
         "the other icons have no marks");
-  CHECK(image_at("images/ui/select_cursor", GX - 1, 9 + 1), "the cursor on cell 0");
-  CHECK(n_wins == 1 && window_at(GX - 6, 3, 214, 174), "one window, round the grid");
-  CHECK(!count_images("images/ui/egg_summary_bg"), "upstream's one-screen background is not drawn");
+  CHECK(n_nine == 1 && !strcmp(g_nine_key[0], "images/ui/select_cursor/") && g_nine_x[0] == GX && g_nine_y[0] == 3 && g_nine_w[0] == 28 && g_nine_h[0] == 24,
+        "the cursor round cell 0: %g,%g %gx%g", g_nine_x[0], g_nine_y[0], g_nine_w[0], g_nine_h[0]);
+  /* the box: the darker pattern across the whole width down to the hints, with its edges */
+  CHECK(pattern_covers(108, 8, 192, 165, 0, 0, 320, 222), "the box's pattern fills the screen above the hints");
+  CHECK(rect_at(0, 221, 320, 1, RR_RGBA(0x10, 0x10, 0x10, 255)) && rect_at(0, 0, 2, 222, EDGE_DARK) && rect_at(318, 0, 2, 222, EDGE_DARK), "its edges");
 }
 
 static void test_panel(void) {
   /* the details of species 4 (cell 0), on the top screen */
   draw(0);
-  CHECK(n_wins == 2 && window_at(8, 8, 184, 224) && window_at(200, 8, 192, 224), "two windows");
-  const drawn_t* d = text_at(18, 14);
-  CHECK(d && !strcmp(d->text, "0004") && d->style == TS_EGG_SUMMARY_DEX && d->font_px == 0, "number: %s", d ? d->text : "none");
-  d = text_at(100, 126);
-  CHECK(d && !strcmp(d->text, "Species4") && d->style == TS_EGG_SUMMARY_NAME && d->font_px == 0 && d->align_x100 == 50, "name: %s", d ? d->text : "none");
-  d = text_at(30, 40);
+  /* left: the picture in its light frame, the name bar, the rows and their bands and bullets */
+  CHECK(rect_at(4, 4, 192, 126, FRAME_GREY) && pattern_covers(14, 40, 81, 60, 9, 9, 182, 116), "the picture's frame and the light pattern in it");
+  CHECK(rect_at(4, 131, 192, 18, BAR_DARK) && rect_at(9, 135, 4, 4, SQUARE), "the name bar and its square");
+  CHECK(rect_at(4, 150, 192, 86, ROWS_GREY) && rect_at(4, 171, 192, 4, BAND_GREY) && rect_at(4, 213, 192, 4, BAND_GREY), "the rows and the two bands");
+  CHECK(rect_at(9, 159, 4, 4, BULLET) && rect_at(9, 183, 4, 4, BULLET) && !rect_at(9, 225, 4, 4, BULLET), "bullets beside the ability and the nature, none beside an empty row");
+  CHECK(rect_at(4, 4, 2, 232, EDGE_DARK) && rect_at(194, 4, 2, 232, EDGE_DARK) && rect_at(4, 4, 192, 2, EDGE_DARK) && rect_at(4, 234, 192, 2, EDGE_DARK), "the left panel's edge");
+  /* right: the darker pattern behind the hexagon, the title bar, the rows under it */
+  CHECK(pattern_covers(108, 8, 192, 165, 200, 4, 196, 122), "the darker pattern behind the hexagon");
+  CHECK(rect_at(200, 127, 196, 18, BAR_DARK) && rect_at(200, 146, 196, 90, ROWS_GREY), "the egg moves' bar and rows");
+  CHECK(rect_at(200, 4, 2, 232, EDGE_DARK) && rect_at(394, 4, 2, 232, EDGE_DARK), "the right panel's edge");
+  const drawn_t* d = text_at(188, 132);
+  CHECK(d && !strcmp(d->text, "0004") && d->style == TS_EGG_SUMMARY_DEX && d->font_px == 0 && d->align_x100 == 100, "number at the bar's right: %s", d ? d->text : "none");
+  d = text_at(18, 132);
+  CHECK(d && !strcmp(d->text, "Species4") && d->style == TS_EGG_SUMMARY_NAME && d->font_px == 0 && d->align_x100 == 0, "name in the bar: %s", d ? d->text : "none");
+  d = text_at(36, 14);
   CHECK(d && !strcmp(d->text, "\xC3\x97" "17") && d->style == TS_SUMMARY && d->font_px == 0 && d->color == 0, "candy: %s", d ? d->text : "none");
-  const image_t* egg = image_at("images/egg/egg_icons", 16, 100);
-  CHECK(egg && egg->scale == 0.8f && !strcmp(egg->frame, "0"), "tier icon");
-  const image_t* candy = frame_at("images/items", "candy", 16, 42);
-  const image_t* overlay = frame_at("images/items", "candy_overlay", 16, 42);
-  CHECK(candy && candy->scale == 0.5f && candy->tint == RR_RGBA(0x10, 0x00, 0x04, 255), "candy icon, tinted with the species' colour");
-  CHECK(overlay && overlay->scale == 0.5f && overlay->tint == RR_RGBA(0x20, 0x00, 0x04, 255), "candy overlay, tinted with the other colour");
-  /* labels end at x 70, texts start at x 74: ability y 166, nature y 186 (form hidden: the species has no form text) */
-  d = text_at(70, 166);
+  const image_t* egg = image_at("images/egg/egg_icons", 26, 108);
+  CHECK(egg && egg->scale == 2.0f && !strcmp(egg->frame, "0"), "tier icon");
+  const image_t* candy = frame_at("images/items", "candy", 6, 6);
+  const image_t* overlay = frame_at("images/items", "candy_overlay", 6, 6);
+  CHECK(candy && candy->scale == 1.0f && candy->tint == RR_RGBA(0x10, 0x00, 0x04, 255), "candy icon, tinted with the species' colour");
+  CHECK(overlay && overlay->scale == 1.0f && overlay->tint == RR_RGBA(0x20, 0x00, 0x04, 255), "candy overlay, tinted with the other colour");
+  /* labels end at x 78, texts start at x 82: ability in the first row, nature in the second (form hidden: the species has no form text) */
+  d = text_at(78, 153);
   CHECK(d && !strcmp(d->text, "Ability") && d->align_x100 == 100 && d->style == TS_WINDOW, "ability label");
-  d = text_at(74, 166);
+  d = text_at(82, 153);
   CHECK(d && !strcmp(d->text, "Ability65"), "ability text");
-  d = text_at(70, 186);
+  d = text_at(78, 177);
   CHECK(d && !strcmp(d->text, "Nature"), "nature label");
-  d = text_at(74, 186);
+  d = text_at(82, 177);
   CHECK(d && strstr(d->text, "Nature3"), "nature text: %s", d ? d->text : "none");
-  CHECK(!text_at(70, 146), "no form label");
-  CHECK(!text_at(172, 14) && !image_at("images/ui/shiny", 172, 36), "genderless, not shiny: no gender, no star");
+  CHECK(!text_at(78, 219), "no form label");
+  CHECK(!text_at(176, 10) && !image_at("images/ui/shiny", 176, 31), "genderless, not shiny: no gender, no star");
   /* the six stat names and values beside the hexagon: a new species, so no growth */
   static const int IV[6] = {10, 11, 12, 13, 14, 15};
   static const char* diff[6];
@@ -444,25 +497,20 @@ static void test_panel(void) {
     diff[s] = b[s];
   }
   check_stats(IV, diff, "species 4");
-  /* four egg-move bars under their title: 168 x 17 at x 212, every 18 px from y 154, the type frame "unknown" (no egg moves) */
-  d = text_at(296, 136);
-  CHECK(d && !strcmp(d->text, "Egg Moves") && d->align_x100 == 50, "the egg moves' title");
+  /* four egg-move bars under their title: 172 x 20 at x 212, every 22 px from y 147, the type frame "unknown" (no egg moves) */
+  d = text_at(298, 128);
+  CHECK(d && !strcmp(d->text, "Egg Moves") && d->align_x100 == 50 && d->style == TS_WINDOW, "the egg moves' title in its bar");
   int bars = 0;
   for (int i = 0; i < n_nine; i++)
     if (!strncmp(g_nine_key[i], "images/ui/type_bgs", 18)) {
-      CHECK(near(g_nine_x[i], 212) && near(g_nine_y[i], 154 + 18 * bars) && near(g_nine_w[i], 168) && near(g_nine_h[i], 17), "bar %d: %g,%g %gx%g", bars, g_nine_x[i], g_nine_y[i], g_nine_w[i], g_nine_h[i]);
+      CHECK(!strcmp(g_nine_key[i], "images/ui/type_bgs/unknown"), "no type: %s", g_nine_key[i]);
+      CHECK(near(g_nine_x[i], 212) && near(g_nine_y[i], 147 + 22 * bars) && near(g_nine_w[i], 172) && near(g_nine_h[i], 20), "bar %d: %g,%g %gx%g", bars, g_nine_x[i], g_nine_y[i], g_nine_w[i], g_nine_h[i]);
       bars++;
     }
   CHECK(bars == 4, "four bars: %d", bars);
   CHECK(n_icons == 0, "no icons on the top screen");
   draw(1);
   CHECK(!text_is("0004") && !text_is("Species4") && !text_is("HP") && !text_is("Egg Moves"), "no details on the bottom screen");
-}
-
-static const drawn_t* text_near(float x, float y) {
-  for (int i = 0; i < n_drawn; i++)
-    if (near(g_drawn[i].x, x) && near(g_drawn[i].y, y)) return &g_drawn[i];
-  return NULL;
 }
 
 /* the form row, a male, the IV differences, all 31 (the gold chart), Manaphy's tier icon, the hexagon's rows and the type bars */
@@ -485,14 +533,15 @@ static void test_panel2(void) {
   open(2, 0);
   draw(0);
   /* order: the same tier, species 25 first */
-  const drawn_t* d = text_at(70, 146);
+  const drawn_t* d = text_at(78, 219);
   CHECK(d && !strcmp(d->text, "Form") && d->color == text_color(TS_SUMMARY_BLUE, false), "the form label, blue: a form not owned");
-  d = text_at(74, 146);
+  CHECK(rect_at(9, 225, 4, 4, BULLET), "its bullet");
+  d = text_at(82, 219);
   CHECK(d && !strcmp(d->text, "Partner"), "the form text: %s", d ? d->text : "none");
-  d = text_at(172, 14);
+  d = text_at(176, 10);
   CHECK(d && !strcmp(d->text, "\xE2\x99\x82") && d->color == RR_RGBA(0x40, 0xc8, 0xf8, 255), "male sign in its blue");
-  CHECK(text_near(170, 14) == NULL, "no gender (+): the male was caught");
-  CHECK(image_at("images/ui/shiny", 172, 36) == NULL, "not shiny");
+  CHECK(text_near(174, 10) == NULL, "no gender (+): the male was caught");
+  CHECK(image_at("images/ui/shiny", 176, 31) == NULL, "not shiny");
   draw(1);
   {
     const icon_t* pi = icon_of(25);
@@ -505,14 +554,14 @@ static void test_panel2(void) {
   CHECK(text_is(" (+1)") != NULL, "an IV that grew by 1 (25 against 24)");
   CHECK(text_is(" (+6)") != NULL, "an IV that grew by 6 (26 against 20)");
   int gold = 0;
-  for (int i = 0; i < n_drawn; i++) gold += g_drawn[i].style == TS_INSTRUCTIONS_TEXT && g_drawn[i].color == text_color(TS_SUMMARY_GOLD, false);
+  for (int i = 0; i < n_drawn; i++) gold += g_drawn[i].style == TS_WINDOW && g_drawn[i].color == text_color(TS_SUMMARY_GOLD, false);
   CHECK(gold == 4, "four IVs of 31 are gold: %d", gold);
   {
     static const int IV[6] = {31, 31, 25, 26, 31, 31};
     static const char* const DIFF[6] = {" (-)", " (-)", " (+1)", " (+6)", " (+11)", " (+11)"};
     check_stats(IV, DIFF, "grown");
   }
-  /* the hexagon: rows of the background polygon (alpha 159, 0xd8e0f0) between y 20 and 54, the fill (alpha 191) smaller; the fill is gold only when all six are 31 */
+  /* the hexagon: rows of the background polygon (alpha 159, 0xd8e0f0) between y 32 and 96, the fill (alpha 191) smaller; the fill is gold only when all six are 31 */
   int bg_rows = 0, green = 0, goldfill = 0;
   float y_lo = 999, y_hi = -999, x_lo = 999, x_hi = -999;
   for (int i = 0; i < n_rects; i++) {
@@ -527,8 +576,8 @@ static void test_panel2(void) {
     green += g_rects[i].c == RR_RGBA(0x98, 0xd8, 0xa0, 191);
     goldfill += g_rects[i].c == RR_RGBA(0xf8, 0xd0, 0x38, 191);
   }
-  const float cx = 296, cy = 70, r = 40;
-  CHECK(bg_rows >= 76 && bg_rows <= 82, "the hexagon's background has about 2 x 40 rows: %d", bg_rows);
+  const float cx = 298, cy = 64, r = 32;
+  CHECK(bg_rows >= 60 && bg_rows <= 66, "the hexagon's background has about 2 x 32 rows: %d", bg_rows);
   CHECK(y_lo >= cy - r - 1 && y_hi <= cy + r + 1 && x_lo >= cx - 0.825f * r - 1 && x_hi <= cx + 0.825f * r + 1, "inside its box: y %g..%g x %g..%g", y_lo, y_hi, x_lo, x_hi);
   CHECK(green > 0 && goldfill == 0, "not all 31: the green fill");
   /* the shape: the rows near the top are narrower than the widest, which is 1.65 R; at 0.25 R below the top corner the width is 0.825 R */
@@ -540,12 +589,12 @@ static void test_panel2(void) {
     }
   CHECK(widest > 1.65f * r - 1.5f && widest < 1.65f * r + 1.5f, "the widest row is 1.65 R: %g (R %g)", widest, r);
   CHECK(at_quarter > 0.825f * r - 2 && at_quarter < 0.825f * r + 2, "a quarter of the way down it is 0.825 R wide: %g", at_quarter);
-  /* the egg-move bar: the move's type frame, its label centred at x 21.56 */
+  /* the egg-move bar: the move's type frame, its label centred on it */
   int normal = 0;
   for (int i = 0; i < n_nine; i++) normal += !strcmp(g_nine_key[i], "images/ui/type_bgs/normal");
   CHECK(normal == 1, "the unlocked egg move's bar has its type's frame");
-  d = text_near(296, 158);
-  CHECK(d && !strcmp(d->text, "(+) Move33") && d->style == TS_MOVE_LABEL && d->font_px == 0 && d->align_x100 == 50, "the egg move label centred on its bar");
+  d = text_near(298, 149);
+  CHECK(d && !strcmp(d->text, "(+) Move33") && d->style == TS_WINDOW && d->font_px == 0 && d->align_x100 == 50, "the egg move label centred on its bar");
   /* five 31 and a 30: still the green fill */
   for (int i = 0; i < 6; i++) H[0].ivs[i] = 31;
   H[0].ivs[4] = 30;
@@ -598,7 +647,7 @@ static void test_panel2(void) {
   }
   press(BTN_RIGHT);
   draw(0);
-  CHECK(image_at("images/egg/egg_icons", 16, 100) && !strcmp(image_at("images/egg/egg_icons", 16, 100)->frame, "manaphy"), "Manaphy's own egg icon");
+  CHECK(image_at("images/egg/egg_icons", 26, 108) && !strcmp(image_at("images/egg/egg_icons", 26, 108)->frame, "manaphy"), "Manaphy's own egg icon");
 }
 
 static void test_cursor_panel(void) {
@@ -608,18 +657,18 @@ static void test_cursor_panel(void) {
   CHECK(n_select == s0 + 1, "the sound");
   draw(0);
   CHECK(text_is("0025") != NULL && text_is("Species25") != NULL, "Pikachu's number and name");
-  CHECK(text_at(172, 14) && !strcmp(text_at(172, 14)->text, "\xE2\x99\x80"), "female sign at (172, 14)");
-  const drawn_t* c = text_at(30, 40);
+  CHECK(text_at(176, 10) && !strcmp(text_at(176, 10)->text, "\xE2\x99\x80"), "female sign at (176, 10)");
+  const drawn_t* c = text_at(36, 14);
   CHECK(c && !strcmp(c->text, "\xC3\x97" "9999") && c->color == text_color(TS_SUMMARY_GOLD, false), "the candy count at the cap is gold");
-  const drawn_t* ab = text_at(74, 166);
+  const drawn_t* ab = text_at(82, 153);
   CHECK(ab && !strcmp(ab->text, "Ability34") && ab->color == text_color(TS_MONEY, false), "the hidden ability in the money colour");
-  const image_t* pstar = image_at("images/ui/shiny", 172, 36);
-  CHECK(pstar != NULL && pstar->scale == 0.75f && pstar->tint == RR_RGBA(0x20, 0xf8, 0xf0, 255), "the shiny star at (172, 36), the variant's tint");
-  const drawn_t* nw = text_at(170, 14);
+  const image_t* pstar = image_at("images/ui/shiny", 176, 31);
+  CHECK(pstar != NULL && pstar->scale == 1.0f && pstar->tint == RR_RGBA(0x20, 0xf8, 0xf0, 255), "the shiny star at (176, 31), the variant's tint");
+  const drawn_t* nw = text_at(174, 10);
   CHECK(nw && !strcmp(nw->text, "(+)") && nw->align_x100 == 100, "gender (+) ending left of the sign");
-  const drawn_t* snew = text_at(170, 34);
+  const drawn_t* snew = text_at(174, 30);
   CHECK(snew && !strcmp(snew->text, "(+)") && snew->align_x100 == 100, "shiny (+) ending left of the star");
-  const drawn_t* ln = text_at(70, 166);
+  const drawn_t* ln = text_at(78, 153);
   CHECK(ln && ln->color == text_color(TS_SUMMARY_BLUE, false), "the ability label is blue: not owned");
   /* the egg moves' labels */
   CHECK(text_is("(+) Move33") != NULL, "the unlocked egg move");
@@ -693,7 +742,7 @@ static void test_sprite_and_tick(void) {
   tick(500);
   CHECK(n_sprite_load == 1, "loaded once");
   draw(0);
-  CHECK(n_sprite_draw == 1 && g_spr_x == 100 && g_spr_y == 78 && g_spr_h == 84, "and drawn at (100, 78), at most 84 px tall: %g,%g %g", g_spr_x, g_spr_y, g_spr_h);
+  CHECK(n_sprite_draw == 1 && g_spr_x == 108 && g_spr_y == 67 && g_spr_h == 122, "and drawn at (108, 67), at most 122 px tall: %g,%g %g", g_spr_x, g_spr_y, g_spr_h);
   press(BTN_RIGHT);
   tick(100);
   press(BTN_RIGHT);
@@ -707,13 +756,20 @@ static void test_top_and_bottom(void) {
   open(4, 0);
   draw(0);
   CHECK(g_rects[0].x == 0 && g_rects[0].y == 0 && g_rects[0].w == 400 && g_rects[0].h == 240 && g_rects[0].screen == 0, "the top screen filled");
-  CHECK(n_drawn > 0 && n_wins == 2 && n_icons == 0 && !text_is("B: back"), "details on top, no grid, no hints");
+  CHECK(n_drawn > 0 && n_tiles > 0 && n_icons == 0 && !text_is("B: back"), "details on top, no grid, no hints");
   draw(1);
   CHECK(g_rects[0].x == 0 && g_rects[0].y == 0 && g_rects[0].w == 320 && g_rects[0].h == 240, "the bottom screen filled");
-  CHECK(g_rects[1].w == 320 && g_rects[1].h == 180 && g_rects[1].y == 30, "the canvas is centred: 30 px down");
   const drawn_t* h = text_is("B: back");
-  CHECK(h && h->y == 224 && h->x == 10, "the hint");
-  CHECK(text_is("D-pad: move") != NULL, "the other hint");
+  CHECK(h && h->y == 222 && h->x == 10 && h->style == TS_WINDOW, "the hint, in the window face under the box");
+  const drawn_t* m = text_is("D-pad: move");
+  CHECK(m && m->y == 222 && m->style == TS_WINDOW, "the other hint");
+  /* without the picture both screens have plain colours where its patterns lie */
+  g_no_art = true;
+  draw(0);
+  CHECK(n_tiles == 0 && rect_at(9, 9, 182, 116, LIGHT_PLAIN) && rect_at(200, 4, 196, 122, DARK_PLAIN), "plain colours on top");
+  draw(1);
+  CHECK(n_tiles == 0 && rect_at(0, 0, 320, 222, DARK_PLAIN), "plain colour in the box");
+  g_no_art = false;
 }
 
 static void test_scroll(void) {
@@ -729,11 +785,11 @@ static void test_scroll(void) {
   draw(1);
   CHECK(n_icons == 100 - 11, "one row down: 89 hatches left to show (%d)", n_icons);
   for (int i = 0; i < n_nine; i++)
-    if (!strcmp(g_nine_key[i], "images/ui/scroll_bar/")) CHECK(g_nine_x[i] == GX + 11 * 18 && g_nine_y[i] == 12 && g_nine_w[i] == 4 && g_nine_h[i] == 160, "the bar right of the grid, 4 x 160: %g,%g %gx%g", g_nine_x[i], g_nine_y[i], g_nine_w[i], g_nine_h[i]);
+    if (!strcmp(g_nine_key[i], "images/ui/scroll_bar/")) CHECK(g_nine_x[i] == GX + 11 * 28 && g_nine_y[i] == 6 && g_nine_w[i] == 4 && g_nine_h[i] == 210, "the bar right of the grid, 4 x 210: %g,%g %gx%g", g_nine_x[i], g_nine_y[i], g_nine_w[i], g_nine_h[i]);
   /* a tap on the column where the scroll bar is does not pick a hatch, and one on the bottom row of icons does (it is below the hint band's top) */
-  g_top = g_top;
-  CHECK(!g_top->touch(g_top, GX + 11 * 18 + 2, 30 + 9 + 5), "a tap right of the last column");
-  CHECK(g_top->touch(g_top, GX + 5, 30 + 9 + 8 * 18 + 5), "a tap on the bottom row of icons");
+  CHECK(!g_top->touch(g_top, GX + 11 * 28 + 2, 3 + 5), "a tap right of the last column");
+  n_exit = 0;
+  CHECK(g_top->touch(g_top, GX + 5, 3 + 8 * 24 + 22) && n_exit == 0, "a tap near the foot of the bottom row of icons picks it, and is not the B hint under it");
   open(99, 0);
   draw(1);
   bar = 0;
@@ -751,12 +807,12 @@ static void test_touch(void) {
   g_now = 100000;
   open(4, 0);
   n_select = 0;
-  /* a tap on cell 2 (x 97..115, y 9..27 of the canvas, 30 px down): the cursor goes there */
-  CHECK(g_top->touch(g_top, GX + 2 * 18 + 5, 30 + 9 + 5), "tap on an icon");
+  /* a tap on cell 2 (x 62..90, y 3..27): the cursor goes there */
+  CHECK(g_top->touch(g_top, GX + 2 * 28 + 5, 3 + 5), "tap on an icon");
   CHECK(n_select == 1, "its sound");
   draw(0);
   CHECK(text_is("Species3") != NULL, "the panel is Species3's");
-  CHECK(!g_top->touch(g_top, GX + 8 * 18 + 5, 30 + 9 + 5), "an empty cell is not a tap");
+  CHECK(!g_top->touch(g_top, GX + 8 * 28 + 5, 3 + 5), "an empty cell is not a tap");
   n_exit = 0;
   CHECK(g_top->touch(g_top, 12, 226), "tap on the B hint");
   CHECK(n_exit == 1, "leaves");
