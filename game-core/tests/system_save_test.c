@@ -158,6 +158,42 @@ int main(void) {
     sys1.unlocks.spliced_endless_mode = true;
     CHECK(!gc_system_bizarre_unlocked(&sys1), "Spliced Endless alone does not");
 
+    /* Upstream saves the whole dex, and hatching or catching raises IVs and unlocks natures down the prevolutions whether or not anyone has seen them:
+     * what an unseen species holds must come back. Raichu 26, Pikachu 25, Pichu 172; none is seen on a new profile. */
+    static const uint8_t ivs[6] = {31, 7, 0, 22, 13, 5};
+    gc_system_init_defaults(&sys1);
+    gc_system_update_species_dex_ivs(&sys1, 26, ivs);
+    CHECK(!sys1.dex[25].seen_attr && !sys1.dex[25].caught_attr && !memcmp(sys1.dex[25].ivs, ivs, 6), "a hatch raises an unseen prevolution's IVs");
+    len = gc_system_save(&sys1, save_buf, sizeof save_buf);
+    CHECK(gc_system_load(&sys2, save_buf, len, &why), "a save with unseen IVs loads");
+    CHECK(!memcmp(sys2.dex[26].ivs, ivs, 6) && !memcmp(sys2.dex[25].ivs, ivs, 6) && !memcmp(sys2.dex[172].ivs, ivs, 6), "reloaded IVs of the unseen line");
+    CHECK(!sys2.dex[25].seen_attr && !sys2.dex[25].caught_attr, "and it is still unseen");
+
+    gc_system_init_defaults(&sys1);
+    sys1.dex[172].caught_attr = 157;
+    gc_system_unlock_species_nature(&sys1, 26, 3);
+    CHECK(sys1.dex[25].nature_attr && !sys1.dex[25].caught_attr, "a nature reaches an uncaught species above a caught root");
+    len = gc_system_save(&sys1, save_buf, sizeof save_buf);
+    CHECK(gc_system_load(&sys2, save_buf, len, &why), "a save with an unseen nature loads");
+    CHECK(sys2.dex[25].nature_attr == 1u << 4 && sys2.dex[26].nature_attr == 1u << 4, "reloaded natures of the uncaught");
+
+    /* any one thing an entry holds keeps it: each alone, on a species of its own */
+    gc_system_init_defaults(&sys1);
+    sys1.dex[25].ivs[5] = 1;
+    sys1.dex[26].nature_attr = 2;
+    sys1.dex[172].seen_count = 3;
+    sys1.dex[10].caught_count = 4;
+    sys1.dex[11].hatched_count = 5;
+    sys1.dex[12].ribbon_flags = 6;
+    sys1.dex[13].seen_attr = 7;
+    sys1.dex[14].caught_attr = 8;
+    len = gc_system_save(&sys1, save_buf, sizeof save_buf);
+    CHECK(gc_system_load(&sys2, save_buf, len, &why), "a save with lone values loads");
+    CHECK(sys2.dex[25].ivs[5] == 1 && sys2.dex[26].nature_attr == 2, "a lone IV and a lone nature come back");
+    CHECK(sys2.dex[172].seen_count == 3 && sys2.dex[10].caught_count == 4 && sys2.dex[11].hatched_count == 5, "lone counts come back");
+    CHECK(sys2.dex[12].ribbon_flags == 6, "a lone ribbon comes back");
+    CHECK(sys2.dex[13].seen_attr == 7 && sys2.dex[14].caught_attr == 8, "a lone seen or caught mark comes back");
+
     printf("All system save tests passed successfully!\n");
     return 0;
 }
