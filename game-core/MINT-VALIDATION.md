@@ -13,10 +13,19 @@ Named save fields preserve both nature values. Older format-2 saves without the
 new fields load with `has_custom_nature=false`, using their existing nature.
 Invalid minted nature values are rejected. No format version change is needed.
 
-Challenges and stat-altering inventory on the target (or wildcard ownership)
-remain counted unsupported paths: vitamins, Soul Dew and the three mystery stat
-items. The adapter does not claim full Task 96, full run parity, constructor stat
-parity, or unsupported reward applications.
+Since 2026-12-24 a holder's stat items count: the battle's modifiers go to
+reward-core (`pr_reward_ctx.stats_battle`), as `calculateStats` applies them
+upstream. Refused, and counted as a stand-in: unknown challenge flags, a stat
+item with no holder, a transient virtual stack, a level over 255, and an unfused
+Pokemon in Spliced Endless (the last three read in code, not seen in the soak). The adapter does not claim full Task 96,
+full run parity, constructor stat parity, or unsupported reward applications.
+
+The differential's inventory holds all five stat items (2026-12-24): four seeds,
+2,000 cases each, 16,000 free/bought comparisons, zero mismatches; each kind is
+on the target in 406 to 461 cases a seed. Without the item sync it gives 1,712
+mismatches at seed 777, with the old refusal 1,740. Host Mint test: 115 checks.
+`gcplay --auto 300 --deep`: Mint stand-ins 23 before, 0 after. The results
+below are the original adapter's.
 
 ## Reproduce
 

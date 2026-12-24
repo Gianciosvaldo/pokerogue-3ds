@@ -23,19 +23,20 @@ bool pr_reward_apply_mint(pr_reward_ctx *ctx, int nature, int party_idx)
         || (m->fusion_species < 0 && ctx->run && ctx->run->mode == GAME_MODES_SPLICED_ENDLESS)) return false;
     for (int s = 0; s < 6; s++) if (m->ivs[s] > 31) return false;
     /* These inventories alter calculateStats, not just in-battle effective stats.
-     * Their translation belongs to the later stat-item prerequisite. Reject even
-     * inactive entries: upstream's applyModifiers does not generally filter active. */
+     * Without the caller's stats_battle they are not known here: reject even
+     * inactive entries, since upstream's applyModifiers does not generally filter active. */
     for (int j = 0; j < ctx->n_items; j++) {
         const pr_owned_item *it = &ctx->items[j];
         if (it->item >= PR_ITEM_COUNT_ || it->owner < -1 || it->owner >= ctx->n_party || it->stack < 0) return false;
         if (it->stack <= 0 || (it->owner != party_idx && it->owner != -1)) continue;
-        if (it->item == PR_ITEM_BASE_STAT_BOOSTER || it->item == PR_ITEM_SOUL_DEW
+        if ((!ctx->stats_battle || it->owner == -1) && (it->item == PR_ITEM_BASE_STAT_BOOSTER || it->item == PR_ITEM_SOUL_DEW
             || it->item == PR_ITEM_MYSTERY_ENCOUNTER_SHUCKLE_JUICE
             || it->item == PR_ITEM_MYSTERY_ENCOUNTER_OLD_GATEAU
-            || it->item == PR_ITEM_MYSTERY_ENCOUNTER_MACHO_BRACE) return false;
+            || it->item == PR_ITEM_MYSTERY_ENCOUNTER_MACHO_BRACE)) return false;
     }
-    pr_pokemon p = {0}; pr_battle bt;
-    pr_reward_stats_battle(ctx, &bt);
+    pr_pokemon p = {0}; pr_battle local;
+    pr_battle *bt = ctx->stats_battle;
+    if (!bt) { pr_reward_stats_battle(ctx, &local); bt = &local; }
     p.species = m->species; p.form = m->form;
     p.fusion_species = m->fusion_species < 0 ? 0 : m->fusion_species;
     p.fusion_form = m->fusion_form;
@@ -47,7 +48,7 @@ bool pr_reward_apply_mint(pr_reward_ctx *ctx, int nature, int party_idx)
     p.is_player = true; p.id = m->id; p.hp = m->hp;
     memcpy(p.ivs, m->ivs, sizeof p.ivs);
     memcpy(p.stats, m->stats, sizeof p.stats);
-    pr_recalculate_stats(&bt, &p);
+    pr_recalculate_stats(bt, &p);
     m->custom_nature = nature; m->nature = nature; /* base_nature is deliberately unchanged */
     memcpy(m->stats, p.stats, sizeof m->stats);
     m->max_hp = p.stats[STAT_HP]; m->hp = p.hp;

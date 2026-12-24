@@ -20,7 +20,7 @@ PY
 CC=${CC:-cc}
 CFLAGS=${CFLAGS:--O2 -g -std=c99 -Wall -Wextra -Wno-unused-parameter -ffp-contract=off}
 # Resolve the mutant symbol before the normal archive; the normal Mint object is not pulled.
-"$CC" $CFLAGS -I"$HERE/include" -I"$HERE/gen/out" -I"$ROOT/run-core/include" \
+"$CC" $CFLAGS -I"$HERE/include" -I"$HERE/src" -I"$HERE/gen/out" -I"$ROOT/run-core/include" \
   -I"$ROOT/battle-core/include" -I"$ROOT/battle-core/gen/out" \
   "$HERE/tests/minttest.c" "$WORK/mint.c" "$BUILD/libreward.a" \
   "$BUILD/run-core/librun.a" "$BUILD/battle-core/libprcore.a" -lm -o "$WORK/minttest"

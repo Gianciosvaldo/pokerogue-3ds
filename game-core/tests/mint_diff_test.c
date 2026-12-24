@@ -48,7 +48,9 @@ static gc_item item(char c,const double mons[6][FIELDS]) {
     double v[5];char *e;for(int j=0;j<5;j++){v[j]=strtod(s,&e);if(e==s||!isfinite(v[j]))bad("item number");s=e;}
     while(isspace((unsigned char)*s))s++;
     if(*s)bad("item fields");
-    const char *stable=!strcmp(key,"LEFTOVERS")?"LEFTOVERS":!strcmp(key,"HEALING_CHARM")?"HEALING_CHARM":NULL;
+    static const char *const keys[]={"LEFTOVERS","HEALING_CHARM","BASE_STAT_BOOSTER","SOUL_DEW","MYSTERY_ENCOUNTER_SHUCKLE_JUICE",
+        "MYSTERY_ENCOUNTER_OLD_GATEAU","MYSTERY_ENCOUNTER_MACHO_BRACE"};
+    const char *stable=NULL;for(unsigned j=0;j<sizeof keys/sizeof *keys;j++)if(!strcmp(key,keys[j]))stable=keys[j];
     if(!stable)bad("fixture item class");
     int owner=integer(v[1],-1,5);
     if(v[3]!=0||v[4]!=1)bad("fixture lifecycle input");
