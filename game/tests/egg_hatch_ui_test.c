@@ -59,6 +59,12 @@ int main(void){
   top->update(top,500);top->input(top,BTN_ACTION);assert(!top);
  }
  assert(done_count==3&&pops==3&&frees==3);
- puts("Egg hatch UI: egg/cracks/reveal, exact appearance, skip/dwell and continuation passed");
+ /* by touch alone: a tap reveals, a second one is refused during the dwell, a third continues */
+ gc_event t={.kind=GC_EV_EGG_HATCH,.a=25,.egg_tier=2,.egg_nature=3};
+ egg_hatch_open(&t,done,&done_count);assert(top->touch);
+ top->touch(top,1,1);assert(E.revealed);
+ top->touch(top,160,210);assert(top);
+ top->update(top,500);top->touch(top,319,239);assert(!top&&done_count==4&&pops==4&&frees==4);
+ puts("Egg hatch UI: egg/cracks/reveal, exact appearance, skip/dwell, continuation and taps passed");
  return 0;
 }

@@ -31,6 +31,8 @@ static bool input(ui_screen *s,ui_button b){
   E.closed=true;void (*done)(void *)=E.done;void *arg=E.arg;
   ui_pop();if(done)done(arg);return true;
 }
+/* The screen has one action, so a tap anywhere on the bottom screen is A, as on the other message screens. */
+static bool touch(ui_screen *s,float x,float y){(void)x;(void)y;return input(s,BTN_ACTION);}
 static void update(ui_screen *s,float dt){
   (void)s;float before=E.time;E.time+=dt;
   if(!E.revealed){
@@ -113,7 +115,7 @@ static void draw(ui_screen *s,rr_screen which){
     if(E.time<250)rr_rect(-40,-30,400,240,RR_RGBA(255,255,255,(int)(255*(1-E.time/250))));
   }
 }
-static ui_screen screen={.name="egg-hatch",.input=input,.update=update,.draw=draw,.leave=leave};
+static ui_screen screen={.name="egg-hatch",.input=input,.touch=touch,.update=update,.draw=draw,.leave=leave};
 void egg_hatch_open(const gc_event *e,void (*done)(void *),void *arg){
   memset(&E,0,sizeof E);E.mon.species=e->a;E.mon.form=e->b;E.mon.gender=e->c;
   E.mon.nature=e->egg_nature;memcpy(E.mon.ivs,e->egg_ivs,6);memcpy(E.previous_ivs,e->egg_previous_ivs,6);
