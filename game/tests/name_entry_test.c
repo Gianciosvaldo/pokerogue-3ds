@@ -49,6 +49,8 @@ void ui_push(ui_screen* s) {
 void ui_pop(void) { n_pop++; }
 void ui_play_select(void) { n_select++; }
 void ui_play_error(void) { n_error++; }
+static bool g_repeating; /* the press being given is a held button's repeat */
+bool ui_input_repeating(void) { return g_repeating; }
 
 static int g_which; /* 0 top, 1 bottom */
 bool ui_space(ui_space_id sp) {
@@ -365,6 +367,18 @@ int main(void) {
   home();
   press(BTN_CANCEL);
   CHECK(n_done == 1 && !got_text && !strcmp(result, "<cancelled>"), "B with nothing typed cancels");
+
+  home();
+  type_text("ab");
+  press(BTN_CANCEL);
+  g_repeating = true;
+  press(BTN_CANCEL);
+  press(BTN_CANCEL);
+  press(BTN_CANCEL);
+  g_repeating = false;
+  CHECK(n_done == 0, "a held B erases the name and stays on the empty one: %d answers", n_done);
+  press(BTN_CANCEL);
+  CHECK(n_done == 1 && !got_text, "the next press of B leaves");
 
   home();
   type_text("xy");
