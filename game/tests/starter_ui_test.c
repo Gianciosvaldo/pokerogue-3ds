@@ -301,6 +301,9 @@ void ui_push_options(const char* const* labels,int n,bool cancel,void(*done)(int
   (void)cancel;g_option_cb=done;g_option_arg=arg;g_option_count=n;g_option_cursor=0;
   for(int i=0;i<n;i++)snprintf(g_option_labels[i],128,"%s",labels[i]);
 }
+void ui_options_select(int index) {
+  if(index>=0&&index<g_option_count)g_option_cursor=index;
+}
 static void option_answer(int value) {
   void (*cb)(int,void*)=g_option_cb;void* arg=g_option_arg;g_option_cb=NULL;
   if(cb)cb(value,arg);
@@ -1461,12 +1464,14 @@ static void test_filter_menu(void) {
   press(MB_STATS);
   CHECK(g_option_cb!=NULL,"SELECT opens the filter menu");
   choose_option("Type");
-  CHECK(g_option_cb!=NULL,"the type list");
+  CHECK(g_option_cb!=NULL&&g_option_cursor==0,"the type list, the cursor on its first row");
   for(int t=0;t<18;t++)if(t!=POKEMON_TYPE_FIRE) {
     char name[24];snprintf(name,sizeof name,"] Type%d",t);
     choose_option(name);
+    CHECK(g_option_cursor==t,"the list is shown again with the cursor on the toggled type: %d for %d",g_option_cursor,t);
   }
   choose_option("Back");
+  CHECK(g_option_cursor==1,"back at the Type row of the top list: %d",g_option_cursor);
   CHECK(starter_model()->n>0&&starter_model()->n<all,"fire only: %d of %d",starter_model()->n,all);
   for(int i=0;i<starter_model()->n;i++){
     const pr_form* f=&pr_forms[menu_species(starter_model()->entries[i].species)->form0];
@@ -1492,7 +1497,9 @@ static void test_filter_menu(void) {
   for(int i=0;i<starter_model()->n;i++)if(starter_model()->entries[i].species==member)listed=true;
   CHECK(!listed,"the filter hides the team member from the list");
   CHECK(starter_model()->n_party==1&&sm_value(starter_model())==cost&&sm_find(starter_model(),member),"but the team and its cost stay");
-  press(MB_STATS);choose_option("Sort by");choose_option("Sort by");
+  press(MB_STATS);choose_option("Sort by");
+  CHECK(strstr(g_option_labels[g_option_cursor],"Sort by")!=NULL,"the cursor stays on Sort by: %d",g_option_cursor);
+  choose_option("Sort by");
   CHECK(starter_model()->n_party==1,"a sort keeps the team");
   choose_option("Done");
   CHECK(g_option_cb==NULL,"Done closes the menu");

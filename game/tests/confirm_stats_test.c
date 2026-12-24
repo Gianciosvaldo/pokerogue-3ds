@@ -53,6 +53,7 @@ int text_utf8_len(const char* s) {
 float text_width(text_style st, const char* s, const text_opts* o) { (void)st, (void)o; return 6.0f * (float)text_utf8_len(s); }
 float text_line_width(text_style st, int font_px, const char* s, int nbytes) { (void)st, (void)font_px; return 6.0f * (float)(nbytes < 0 ? text_utf8_len(s) : nbytes); }
 static char g_drawn[512];
+static char g_first[64]; /* the first row label "rN" drawn: the list's scroll */
 float text_draw(text_style st, float x, float y, const char* s, const text_opts* o) {
   (void)st, (void)x, (void)y;
   /* the first o->chars characters of s */
@@ -60,6 +61,7 @@ float text_draw(text_style st, float x, float y, const char* s, const text_opts*
   for (; s[bytes] && n > 0; bytes++)
     if (((unsigned char)s[bytes + 1] & 0xC0) != 0x80) n--;
   snprintf(g_drawn, sizeof g_drawn, "%.*s", bytes, s);
+  if (!g_first[0] && s[0] == 'r') snprintf(g_first, sizeof g_first, "%.60s", g_drawn);
   return 0;
 }
 void text_wrap(text_style st, const char* s, const text_opts* o, char* out, int n) { (void)st, (void)o; snprintf(out, (size_t)n, "%s", s); }
@@ -93,6 +95,51 @@ static void chose(int idx, void* arg) { (void)arg; picked = idx; }
 
 static const ui_button ALL[] = {BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT, BTN_ACTION, BTN_CANCEL, BTN_MENU, BTN_SUBMIT, BTN_STATS,
                                 BTN_CYCLE_SHINY, BTN_CYCLE_FORM, BTN_CYCLE_GENDER, BTN_CYCLE_ABILITY, BTN_CYCLE_NATURE, BTN_CYCLE_TERA};
+
+/* the first row the list on the stack shows */
+static int first_row(void) {
+  g_first[0] = 0;
+  g_pushed->draw(g_pushed, RR_BOTTOM);
+  return g_first[0] ? atoi(g_first + 1) : -1;
+}
+
+/* a menu rebuilt after each choice (the filter menus): the cursor goes back to the entry, and the scroll of the list before is kept where the entry is in view */
+static void test_options_select(void) {
+  static char many[17][16];
+  static const char* rows[17];
+  for (int i = 0; i < 17; i++) {
+    snprintf(many[i], sizeof many[i], "r%d", i);
+    rows[i] = many[i];
+  }
+  static const struct { int at, first; } STEPS[] = {{12, 3}, {8, 3}, {1, 1}, {16, 7}, {7, 7}, {0, 0}};
+  ui_push_options(rows, 17, true, chose, NULL); /* a fresh list: scrolled to the top */
+  for (size_t i = 0; i < sizeof STEPS / sizeof *STEPS; i++) {
+    ui_push_options(rows, 17, true, chose, NULL);
+    ui_options_select(STEPS[i].at);
+    CHECK(first_row() == STEPS[i].first, "row %d: the list shows from %d, not %d", STEPS[i].at, first_row(), STEPS[i].first);
+    picked = -1;
+    g_pushed->input(g_pushed, BTN_ACTION);
+    CHECK(picked == STEPS[i].at, "A picks row %d: %d", STEPS[i].at, picked);
+  }
+  /* after a long list scrolled down, a short one is not scrolled; an index outside changes nothing */
+  ui_push_options(rows, 17, true, chose, NULL);
+  ui_options_select(16);
+  static const char* const two[] = {"r0", "r1"};
+  ui_push_options(two, 2, true, chose, NULL);
+  ui_options_select(1);
+  picked = -1;
+  CHECK(first_row() == 0, "two rows show from the first");
+  g_pushed->input(g_pushed, BTN_ACTION);
+  CHECK(picked == 1, "and the second is picked: %d", picked);
+  static const int outside[] = {-1, 2, 99};
+  for (size_t i = 0; i < sizeof outside / sizeof *outside; i++) {
+    ui_push_options(two, 2, true, chose, NULL);
+    ui_options_select(outside[i]);
+    picked = -1;
+    g_pushed->input(g_pushed, BTN_ACTION);
+    CHECK(picked == 0, "index %d is not in the list: %d", outside[i], picked);
+  }
+}
 
 int main(void) {
   /* a Yes / No box over a screen that takes SELECT */
@@ -151,6 +198,8 @@ int main(void) {
   g_repeating = false;
   g_pushed->input(g_pushed, BTN_ACTION);
   CHECK(picked == 0, "and takes the fresh press (%d)", picked);
+
+  test_options_select();
 
   printf("confirm_stats_test: %d checks, %d failed\n", checks, failed);
   return failed ? 1 : 0;

@@ -142,6 +142,9 @@ int hint_at(text_style st, float x0, const char* const* texts, int n, float x);
  * when cancelled) after it pops itself. */
 void ui_push_options(const char* const* labels, int n, bool can_cancel, void (*on_done)(int idx, void* arg),
                      void* arg);
+/* Right after ui_push_options, for a menu that is rebuilt after each choice: the cursor goes to entry `index`, keeping the scroll of the list before this one
+ * where the entry is in view from there. An index outside the list changes nothing. */
+void ui_options_select(int index);
 /* Upstream's ConfirmUiHandler: Yes / No over the bottom-right corner. on_done(1) for yes,
  * 0 for no or cancel. */
 void ui_push_confirm(void (*on_done)(int yes, void* arg), void* arg);

@@ -234,6 +234,8 @@ static const char* g_opt_labels[40];
 static char g_opt_text[40][64];
 static int g_opt_n, n_menus;
 static void (*g_opt_done)(int, void*);
+static int g_opt_at = -1; /* where the cursor of the menu shown last was put; -1: not moved from the top */
+void ui_options_select(int index) { g_opt_at = index; }
 void ui_push_options(const char* const* labels, int n, bool can_cancel, void (*on_done)(int idx, void* arg), void* arg) {
   (void)can_cancel, (void)arg;
   g_opt_n = n > 40 ? 40 : n;
@@ -242,6 +244,7 @@ void ui_push_options(const char* const* labels, int n, bool can_cancel, void (*o
     g_opt_labels[i] = g_opt_text[i];
   }
   g_opt_done = on_done;
+  g_opt_at = -1;
   n_menus++;
 }
 const char* i18n_type_name(int type) {
@@ -620,6 +623,7 @@ int main(void) {
               !strcmp(g_opt_labels[5], "Starter: Any") && !strcmp(g_opt_labels[8], "Seen: Any") && !strcmp(g_opt_labels[12], "Sort by: Number") &&
               !strcmp(g_opt_labels[14], "Reset") && !strcmp(g_opt_labels[15], "Done"),
           "the top menu: %d rows, first '%s'", g_opt_n, g_opt_labels[0]);
+    CHECK(g_opt_at == -1, "it opens on its first row");
     /* Seen: Yes -> the list of seen species, the cursor on its first */
     pdf_filter want;
     pdf_reset(&want);
@@ -628,6 +632,7 @@ int main(void) {
     pdx_apply_filter(&m, &want);
     m.cursor = 0;
     CHECK(n_menus == menus + 2 && !strcmp(g_opt_labels[8], "Seen: Yes"), "a tri-state steps and the menu is shown again (%s)", g_opt_labels[8]);
+    CHECK(g_opt_at == 8, "with the cursor where it was: %d", g_opt_at);
     CHECK(m.n < 1084 && m.n > 0, "the seen species are %d", m.n);
     check_all(&m, 0, "seen only");
     draw(1);
@@ -645,7 +650,11 @@ int main(void) {
     /* Generation: a check box list, the last generation cannot be cleared */
     g_opt_done(0, NULL);
     CHECK(g_opt_n == 10 && !strcmp(g_opt_labels[0], "[x] Gen 1") && !strcmp(g_opt_labels[9], "Back"), "the generation list");
-    for (int g = 1; g < 9; g++) g_opt_done(g, NULL); /* off: 2..9 */
+    CHECK(g_opt_at == -1, "a column opens on its first box");
+    for (int g = 1; g < 9; g++) {
+      g_opt_done(g, NULL); /* off: 2..9 */
+      CHECK(g_opt_at == g, "the cursor stays on box %d: %d", g, g_opt_at);
+    }
     CHECK(!strcmp(g_opt_labels[0], "[x] Gen 1") && !strcmp(g_opt_labels[1], "[ ] Gen 2"), "generations 2 to 9 are off");
     g_opt_done(0, NULL); /* the last one stays on */
     CHECK(!strcmp(g_opt_labels[0], "[x] Gen 1"), "the last generation stays on");
@@ -656,6 +665,7 @@ int main(void) {
     CHECK(m.n == 151 + 0 || m.n > 100, "generation 1 has %d species", m.n);
     g_opt_done(9, NULL); /* Back */
     CHECK(!strcmp(g_opt_labels[0], "Generation: 1 of 9"), "back to the top menu (%s)", g_opt_labels[0]);
+    CHECK(g_opt_at == 0, "on the row that led to the column: %d", g_opt_at);
     /* Passive and Cost reduction step through the states they offer */
     {
       const char* const p[4] = {"Passive: Unlocked", "Passive: Can unlock now", "Passive: Locked", "Passive: Any"};
@@ -678,6 +688,10 @@ int main(void) {
     for (int k = 0; k < 4; k++) g_opt_done(k, NULL);
     CHECK(!strcmp(g_opt_labels[3], "[x] Normal"), "the others come back on");
     g_opt_done(5, NULL);
+    CHECK(g_opt_at == 2, "Back from the caught list: its row again (%d)", g_opt_at);
+    g_opt_done(2, NULL);
+    g_opt_done(-2, NULL); /* B in a column */
+    CHECK(g_opt_n == 16 && g_opt_at == 2, "B from a column: the top list on the row that led there (%d rows, %d)", g_opt_n, g_opt_at);
     /* Sort and order step; Reset clears everything */
     g_opt_done(12, NULL);
     want.sort = PDF_SORT_COST;
