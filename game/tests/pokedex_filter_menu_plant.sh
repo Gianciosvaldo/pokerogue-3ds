@@ -34,5 +34,9 @@ plant order-not-flipped         's/case FR_ORDER: f->descending = !f->descending
 plant sort-stops-early          's/f->sort = (uint8_t)((f->sort + 1) % PDF_SORT_COUNT);/f->sort = (uint8_t)((f->sort + 1) % (PDF_SORT_COUNT - 1));/'
 plant caught-list-without-uncaught 's/{PDF_C_NORMAL, "Normal"}, {PDF_C_UNCAUGHT, "Not caught"}};/{PDF_C_NORMAL, "Normal"}, {PDF_C_NORMAL, "Not caught"}};/'
 plant button-counts-nothing     's/const int k = pdf_active(f);/const int k = 0;/'
+plant top-cursor-lost           's/^    ui_options_select(row);$/    ;/'
+plant column-cursor-lost        's/^  ui_options_select(row);$/  ;/'
+plant back-to-the-first-row     's/ui_options_select(M.top_row);/ui_options_select(0);/'
+plant column-row-forgotten      's/case FR_CAUGHT: M.top_row = row; show(FM_CAUGHT); return;/case FR_CAUGHT: show(FM_CAUGHT); return;/'
 echo "plants: $total run, $fails not caught"
 [ "$fails" = 0 ]

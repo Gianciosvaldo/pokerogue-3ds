@@ -567,13 +567,28 @@ static bool opt_touch(ui_screen* s, float x, float y) {
 
 static ui_screen g_opt_screen = {"option-select", UI_OVERLAY, NULL, NULL, NULL, opt_input, NULL, opt_draw, &g_opt_data, opt_touch};
 
+static int g_opt_last_scroll; /* where the list before this one was scrolled to */
+
 void ui_push_options(const char* const* labels, int n, bool can_cancel, void (*on_done)(int, void*), void* arg) {
+  g_opt_last_scroll = g_opt_data.list.scroll;
   optlist_init(&g_opt_data.list, labels, n);
   g_opt_data.list.no_cancel = !can_cancel;
   g_opt_data.pass_stats = false;
   g_opt_data.on_done = on_done;
   g_opt_data.arg = arg;
   ui_push(&g_opt_screen);
+}
+
+void ui_options_select(int index) {
+  optlist* l = &g_opt_data.list;
+  const int vis = rows(l);
+  if (index < 0 || index >= l->n) return;
+  int top = g_opt_last_scroll;
+  if (top > l->n - vis) top = l->n - vis;
+  if (index < top) top = index;
+  if (index >= top + vis) top = index - vis + 1;
+  l->scroll = top;
+  l->cursor = index - top;
 }
 
 typedef struct {

@@ -26,7 +26,7 @@ static struct {
   sm_entry entries[SS_MAX_ENTRIES]; /* what the screen shows: `all` less the filter, in the sort's order */
   int n, n_all;
   ssf filter;
-  int fmode, fpage;
+  int fmode, fpage, ftop_row;
   uint32_t rng;uint64_t pokerus_bucket;
   uint16_t editing;
   int mode, slot, page, count;
@@ -341,20 +341,25 @@ static void filter_add(int value,const char* label) {
   H.options[i]=H.labels[i];H.values[i]=value;
 }
 
+/* out of a multiple-choice column: the top list again, the cursor on the row that led there */
+static void filter_back(void) {
+  filter_show(FM_TOP);
+  ui_options_select(H.ftop_row);
+}
 static void filter_done(int row,void* arg) {
   (void)arg;
   const int mode=H.fmode;
-  if(row<0||row>=H.count){if(mode==FM_TOP)return;filter_show(FM_TOP);return;}
+  if(row<0||row>=H.count){if(mode==FM_TOP)return;filter_back();return;}
   const int v=H.values[row];
   static const uint8_t yes_no[]={SSF_OFF,SSF_ON,SSF_EXCLUDE};
   static const uint8_t passive[]={SSF_OFF,SSF_ON,SSF_UNLOCKABLE,SSF_EXCLUDE};
   static const uint8_t reduction[]={SSF_OFF,SSF_ON,SSF_ONE,SSF_TWO,SSF_UNLOCKABLE,SSF_EXCLUDE};
   if(mode==FM_TOP) {
     switch(v) {
-      case FR_GEN: filter_show(FM_GEN);return;
-      case FR_TYPE: filter_show(FM_TYPE);return;
-      case FR_CAUGHT: filter_show(FM_CAUGHT);return;
-      case FR_RARITY: filter_show(FM_RARITY);return;
+      case FR_GEN: H.ftop_row=row;filter_show(FM_GEN);return;
+      case FR_TYPE: H.ftop_row=row;filter_show(FM_TYPE);return;
+      case FR_CAUGHT: H.ftop_row=row;filter_show(FM_CAUGHT);return;
+      case FR_RARITY: H.ftop_row=row;filter_show(FM_RARITY);return;
       case FR_PASSIVE: H.filter.passive=step_state(H.filter.passive,passive,4);break;
       case FR_REDUCTION: H.filter.reduction=step_state(H.filter.reduction,reduction,6);break;
       case FR_WIN: H.filter.win=step_state(H.filter.win,yes_no,3);break;
@@ -369,9 +374,10 @@ static void filter_done(int row,void* arg) {
     ui_play_select();
     filter_apply();
     filter_show(FM_TOP);
+    ui_options_select(row);
     return;
   }
-  if(v<0) {filter_show(FM_TOP);return;} /* Back */
+  if(v<0) {filter_back();return;} /* Back */
   /* a toggle in a multiple-choice column; an empty column would hide everything, so the last one stays on */
   if(mode==FM_GEN){uint16_t m=(uint16_t)(H.filter.gens^(1u<<v));if(m)H.filter.gens=m;}
   else if(mode==FM_TYPE){uint32_t m=H.filter.types^(1u<<v);if(m)H.filter.types=m;}
@@ -380,6 +386,7 @@ static void filter_done(int row,void* arg) {
   ui_play_select();
   filter_apply();
   filter_show(mode);
+  ui_options_select(row);
 }
 
 static void filter_show(int mode) {

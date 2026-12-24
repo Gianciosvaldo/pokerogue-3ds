@@ -30,6 +30,8 @@ CS = "source/capsule_screen.c"
 
 # (list of (file under game/, old text, new text), what the mutation is)
 M = [
+    ([(GS, "  G.machine = machine;\n  G.slide = (float)machine;\n", "")],
+     "the menu is back at the first machine after a pull"),
     # ---- the table and the refusal order
     ([(GH, "  if (s->n_eggs < 0 || s->n_eggs + (int)r->pulls > H.capacity) return \"egg:tooManyEggs\";\n", "")],
      "the capacity refusal is dropped from the table"),
@@ -95,9 +97,9 @@ M = [
      "the question cannot go back to No"),
     ([(GS, "  if (ui_input_repeating() && !(nav && G.mode == GS_MENU)) return true; /* a held button does its action once */\n", "")],
      "a held button repeats its action"),
-    ([(GS, "  if (!G.open || G.left) return true;", "  if (G.left) return true;")],
+    ([(GS, "  if (!G.open || G.left) return true;\n  const bool nav", "  if (G.left) return true;\n  const bool nav")],
      "a screen that was left still takes input"),
-    ([(GS, "  if (!G.open || G.left) return true;", "  if (G.left) return true;"),
+    ([(GS, "  if (!G.open || G.left) return true;\n  const bool nav", "  if (G.left) return true;\n  const bool nav"),
      (GH, "    if (ptx_pending() || gh_unrevealed(NULL)) break;   /* GH_BUSY: the one before it is not done */\n", "")],
      "a left screen takes input AND a second purchase may start (a real double pull)"),
     ([(GS, "        if (G.view.opt[G.sel].can_buy) {", "        if (true) {")],

@@ -259,7 +259,8 @@ static bool ne_input(ui_screen* s, ui_button b) {
       press(&E.cells[E.cur]);
       return true;
     case BTN_CANCEL:
-      if (!erase()) {
+      /* a held B erases, and stops at the empty name: only a new press leaves */
+      if (!erase() && !ui_input_repeating()) {
         ui_play_select();
         finish(false);
       }

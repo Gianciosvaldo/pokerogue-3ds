@@ -24,6 +24,7 @@ static struct {
   char labels[MAX_ROWS][64];
   const char* options[MAX_ROWS];
   int values[MAX_ROWS];
+  int top_row; /* the top list's row that led into the column being toggled */
 } M;
 
 const char* pfm_button_label(const pdf_filter* f, char* out, unsigned n) {
@@ -50,12 +51,18 @@ static uint8_t step(uint8_t cur, const uint8_t* offered, int n) {
 
 static void show(int mode);
 
+/* out of a multiple-choice column: the top list again, the cursor on the row that led there */
+static void back(void) {
+  show(FM_TOP);
+  ui_options_select(M.top_row);
+}
+
 static void done(int row, void* arg) {
   (void)arg;
   const int mode = M.mode;
   if (row < 0 || row >= M.count) {
     if (mode == FM_TOP) return; /* cancelled: the menu is closed */
-    show(FM_TOP);
+    back();
     return;
   }
   pdf_filter* f = M.a.filter;
@@ -65,9 +72,9 @@ static void done(int row, void* arg) {
   static const uint8_t reduction[] = {PDF_OFF, PDF_ON, PDF_ONE, PDF_TWO, PDF_UNLOCKABLE, PDF_EXCLUDE};
   if (mode == FM_TOP) {
     switch (v) {
-      case FR_GEN: show(FM_GEN); return;
-      case FR_TYPE: show(FM_TYPE); return;
-      case FR_CAUGHT: show(FM_CAUGHT); return;
+      case FR_GEN: M.top_row = row; show(FM_GEN); return;
+      case FR_TYPE: M.top_row = row; show(FM_TYPE); return;
+      case FR_CAUGHT: M.top_row = row; show(FM_CAUGHT); return;
       case FR_PASSIVE: f->passive = step(f->passive, passive, 4); break;
       case FR_REDUCTION: f->reduction = step(f->reduction, reduction, 6); break;
       case FR_STARTER: f->starter = step(f->starter, yes_no, 3); break;
@@ -90,10 +97,11 @@ static void done(int row, void* arg) {
     ui_play_select();
     if (M.a.on_change) M.a.on_change(M.a.arg);
     show(FM_TOP);
+    ui_options_select(row);
     return;
   }
   if (v < 0) {
-    show(FM_TOP); /* Back */
+    back(); /* Back */
     return;
   }
   /* a toggle in a multiple-choice column; an empty column would hide everything, so the last one stays on */
@@ -110,6 +118,7 @@ static void done(int row, void* arg) {
   ui_play_select();
   if (M.a.on_change) M.a.on_change(M.a.arg);
   show(mode);
+  ui_options_select(row);
 }
 
 static void show(int mode) {
