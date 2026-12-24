@@ -3,6 +3,7 @@
  *   gcplay [--seed S] [--starters BULBASAUR,CHARMANDER,...]     play a run by typing the choices
  *   gcplay --auto N [--first K] [--jobs J] [--verbose]           N seeded soak runs with random choices
  *   --save-test     soak runs: at each save point, save, wipe the run and load it back (the digest must not change)
+ *   --deep          soak runs: heal the party and leave the foes 1 HP before each command, to reach the late waves
  *   --ask-switch    the SWITCH battle style: a wild battle's start asks "Will you switch Pokemon?" (run->ask_switch)
  *   --locales DIR   upstream's locales/en folder: messages as English text instead of keys
  *
@@ -509,6 +510,9 @@ static int save_test;
 static bool ask_switch;
 /* --daily: every soak run is a Daily Run (its own start: the three starters come from the seed) */
 static bool daily;
+/* --deep: before every command the party is healed and the foes are left with 1 HP, so that soak runs reach the late waves. The chooser is the
+ * same. It is for the save check: the ordinary soak's runs nearly all end before wave 40 */
+static bool deep;
 
 static void soak_one(int index, int verbose, soak_result *r)
 {
@@ -572,6 +576,10 @@ static void soak_one(int index, int verbose, soak_result *r)
         }
         const gc_screen *s = gc_run_screen(&run);
         if (s->kind == GC_SCREEN_GAME_OVER || s->kind == GC_SCREEN_CLEAR) { r->clear = s->kind == GC_SCREEN_CLEAR; break; }
+        if (deep && s->kind == GC_SCREEN_COMMAND) {
+            for (int i = 0; i < run.n_party; i++) run.party[i].b.hp = run.party[i].b.stats[0];
+            for (int i = 0; i < run.n_enemy; i++) if (run.enemy[i].b.hp > 1) run.enemy[i].b.hp = 1;
+        }
         if (verbose) print_screen(&run);
         if (!auto_choose(&run)) { r->status = 1; r->stuck_screen = (char)('0' + s->kind); break; }
     }
@@ -823,9 +831,10 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--save-test")) save_test = 1;
         else if (!strcmp(argv[i], "--ask-switch")) ask_switch = true;
         else if (!strcmp(argv[i], "--daily")) daily = true;
+        else if (!strcmp(argv[i], "--deep")) deep = true;
         else if (!strcmp(argv[i], "--force-mystery") && i + 1 < argc) gc_debug_force_mystery(atoi(argv[++i]), 3);
         else if (!strcmp(argv[i], "--locales") && i + 1 < argc) locales = argv[++i];
-        else { fprintf(stderr, "usage: %s [--seed S] [--starters A,B,C] | --auto N [--first K] [--jobs J] [--verbose] [--save-test] [--ask-switch] [--daily] [--force-mystery TYPE] [--locales DIR]\n", argv[0]); return 2; }
+        else { fprintf(stderr, "usage: %s [--seed S] [--starters A,B,C] | --auto N [--first K] [--jobs J] [--verbose] [--save-test] [--ask-switch] [--daily] [--deep] [--force-mystery TYPE] [--locales DIR]\n", argv[0]); return 2; }
     }
     if (autos > 0) return soak(autos, first, jobs < 1 ? 1 : jobs, verbose, timeout);
     return play(seed, starters);

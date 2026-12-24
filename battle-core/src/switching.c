@@ -145,7 +145,7 @@ bool pr_switch_out_condition(pr_battle *bt, bool self_switch, int switch_type, c
         if (blocked) return false;
     }
 
-    if (!player && bt->battle_type == BATTLE_TYPE_WILD) {
+    if (!player && bt->battle_type == BATTLE_TYPE_WILD && !bt->me_fight) {
         /* no Baton Pass for a wild Pokemon, no fleeing on a wave that is a multiple of 10, and
          * U-turn and co. don't take a wild Pokemon away */
         return switch_type != SWITCH_TYPE_BATON_PASS && bt->wave_index % 10 != 0
@@ -252,7 +252,7 @@ void pr_force_switch_out(pr_battle *bt, pr_engine *e, bool self_switch, int swit
         }
         return;
     }
-    if (bt->battle_type != BATTLE_TYPE_WILD) {
+    if (bt->battle_type != BATTLE_TYPE_WILD || bt->me_fight) {
         /* an enemy trainer's Pokemon: another one of theirs comes in, a random one when dragged
          * out, else the trainer's pick; it stays on the field until then */
         if (bt->battle_type == BATTLE_TYPE_MYSTERY_ENCOUNTER) { pr_note_unported(bt, PR_FEAT_TRAINER); return; }
@@ -305,7 +305,7 @@ static bool helper_switch_out_condition(pr_battle *bt, const pr_pokemon *p, cons
     if (bt->battle_type == BATTLE_TYPE_WILD && bt->wave_index == 0) return false;
     if (bt->me_no_flee) return false;
     if (bt->battle_type == BATTLE_TYPE_MYSTERY_ENCOUNTER) { pr_note_unported(bt, PR_FEAT_TRAINER); return true; }
-    if (bt->battle_type == BATTLE_TYPE_WILD) return true;
+    if (bt->battle_type == BATTLE_TYPE_WILD && !bt->me_fight) return true;
     int res[PR_MAX_PARTY];
     if (!bt->n_party[1]) { pr_note_unported(bt, PR_FEAT_PARTY); return true; }
     return enemy_reserves(bt, p, true, res) > 0;                            /* the trainer's own Pokemon */
@@ -366,7 +366,7 @@ void pr_wimp_out_apply(pr_battle *bt, pr_engine *e, pr_pokemon *p)
         if (p->hp > 0) defer_switch_phase(bt, e, SWITCH_TYPE_SWITCH, field_index(bt, p), true, true);
         return;
     }
-    if (bt->battle_type != BATTLE_TYPE_WILD) {
+    if (bt->battle_type != BATTLE_TYPE_WILD || bt->me_fight) {
         /* an enemy trainer's Pokemon: the trainer's pick comes in (any of its party's reserves
          * will do for the check, whoever's they are) */
         if (bt->battle_type == BATTLE_TYPE_MYSTERY_ENCOUNTER) { pr_note_unported(bt, PR_FEAT_TRAINER); return; }

@@ -70,6 +70,114 @@ static int fixtures(void)
     return 0;
 }
 
+/* What a battle's start revealed to the enemy AI (waveData.abilityRevealed) must survive a load, which does not run the start again. A save
+ * with nothing revealed has no such section and loads with none. */
+static int revealed_abilities(void)
+{
+    static gc_run original, loaded;
+    static uint8_t buf[GC_SAVE_MAX];
+    const char *why = NULL;
+    gc_starter team[3] = {0};
+    team[0].species = SPECIES_ID_BULBASAUR;
+    team[1].species = SPECIES_ID_CHARMANDER;
+    team[2].species = SPECIES_ID_SQUIRTLE;
+    for (int i = 0; i < 3; i++) { team[i].tera_type = -1; memset(team[i].ivs, 15, 6); }
+    for (int which = 0; which < 4; which++) {      /* none, a party member, a foe, both */
+        gc_run_new(&original, GAME_MODES_CLASSIC, "resume-revealed", 3);
+        VERIFY(gc_run_set_starters(&original, team, 3, &why));
+        gc_battle_setup_field(&original, true);
+        gc_ai_reset(&original);
+        gc_ai_enemy_party(&original);
+        if (which & 1) pr_ai_mon_of(&gc_int(&original)->ai, &original.party[1].b)->ability_revealed = true;
+        if (which & 2) pr_ai_mon_of(&gc_int(&original)->ai, &original.enemy[0].b)->ability_revealed = true;
+        size_t len = gc_run_save(&original, buf, sizeof buf);
+        VERIFY(len > 0);
+        memset(&loaded, 0xA5, sizeof loaded);
+        VERIFY(gc_run_load(&loaded, buf, len, &why) && !loaded.load_dropped);
+        const pr_pokemon *mon[4] = {&loaded.party[0].b, &loaded.party[1].b, &loaded.enemy[0].b, NULL};
+        const bool want[3] = {false, (which & 1) != 0, (which & 2) != 0};
+        for (int i = 0; mon[i]; i++) {
+            bool got = false;
+            const pr_ai *ai = &gc_int(&loaded)->ai;
+            for (int k = 0; k < ai->n_mons; k++) if (ai->mons[k].id == mon[i]->id) got = ai->mons[k].ability_revealed;
+            VERIFY(got == want[i]);
+        }
+    }
+    return 0;
+}
+
+/* An encounter wave is a new battle that is never double. One with no fight must not leave the battle scene at the width of the last fight:
+ * the next wave's double-battle roll reads it, and a loaded save has it single. The second party member's Illuminate counts only in a
+ * double, so the wave after must be the same whether the scene was left wide or not. */
+static int encounter_width(void)
+{
+    static gc_run run;
+    const char *why = NULL;
+    gc_starter team[3] = {0};
+    team[0].species = SPECIES_ID_BULBASAUR;
+    team[1].species = SPECIES_ID_CHARMANDER;
+    team[2].species = SPECIES_ID_SQUIRTLE;
+    for (int i = 0; i < 3; i++) { team[i].tera_type = -1; memset(team[i].ivs, 15, 6); }
+    for (int seed = 0; seed < 64; seed++) {
+        char name[32];
+        snprintf(name, sizeof name, "resume-width-%d", seed);
+        int doubled[2];
+        uint32_t roll[2];
+        for (int wide = 0; wide < 2; wide++) {
+            gc_run_new(&run, GAME_MODES_CLASSIC, name, 3);
+            VERIFY(gc_run_set_starters(&run, team, 3, &why));
+            run.party[1].b.ability = run.party[1].b.base_ability = ABILITY_ID_ILLUMINATE;
+            run.wave = 11;
+            gc_debug_force_mystery(GC_ME_DEPARTMENT_STORE_SALE, 1);
+            gc_new_battle(&run);
+            gc_debug_force_mystery(-1, 0);
+            VERIFY(run.wave == 12 && run.battle_type == BATTLE_TYPE_MYSTERY_ENCOUNTER && !run.double_battle);
+            run.bt.double_battle = wide;           /* left over from a double fight, or as a loaded save has it */
+            gc_new_battle(&run);
+            doubled[wide] = run.double_battle;
+            roll[wide] = pr_rng_seed_int(&run.run.rng, 1 << 20, 0);
+        }
+        VERIFY(doubled[0] == doubled[1] && roll[0] == roll[1]);
+    }
+    return 0;
+}
+
+/* A reward whose effect is not ported (a Mint the scene does not apply, on a Pokemon that holds a vitamin) is kept as an item with the
+ * reward's tier. Thief and Covet rank items by it, so a loaded save must have it */
+static int consumable_tier_is_saved(void)
+{
+    static gc_run run, loaded;
+    static uint8_t buf[GC_SAVE_MAX];
+    const char *why = NULL;
+    gc_starter team[1] = {0};
+    team[0].species = SPECIES_ID_BULBASAUR;
+    team[0].tera_type = -1;
+    memset(team[0].ivs, 15, 6);
+    gc_run_new(&run, GAME_MODES_CLASSIC, "resume-consumable", 3);
+    VERIFY(gc_run_set_starters(&run, team, 1, &why));
+    gc_item *it = &run.items[run.n_items++];
+    memset(it, 0, sizeof *it);
+    it->key = pr_item_keys[PR_ITEM_BASE_STAT_BOOSTER];
+    it->arg = STAT_HP;
+    it->pokemon_id = run.party[0].b.id;
+    it->stack = 1;
+    gc_items_to_battle(&run);
+    gc_offer o;
+    memset(&o, 0, sizeof o);
+    o.key = pr_item_keys[PR_ITEM_MINT];
+    o.arg = run.party[0].b.nature == NATURE_TIMID ? NATURE_BOLD : NATURE_TIMID;
+    o.tier = 2;
+    o.target = GC_TARGET_POKEMON;
+    VERIFY(gc_port_apply_reward(&run, &o, 0, -1, &why));
+    size_t len = gc_run_save(&run, buf, sizeof buf);
+    VERIFY(len > 0 && gc_run_load(&loaded, buf, len, &why) && !loaded.load_dropped);
+    int kept = 0;
+    for (int i = 0; i < loaded.n_items; i++)
+        if (!strcmp(loaded.items[i].key, "MINT")) { kept++; VERIFY(loaded.items[i].type_tier == 3); }
+    VERIFY(kept == 1);
+    return 0;
+}
+
 /* Unlike soak_one's legacy result, this check requires an observed terminal screen.
  * Keep the same chooser, seeds and 200000-step budget; never credit budget exhaustion. */
 static int completion_check(int index, bool saves, int *steps)
@@ -110,6 +218,7 @@ static int completion_check(int index, bool saves, int *steps)
 int main(void)
 {
     if (fixtures()) return 1;
+    if (revealed_abilities() || encounter_width() || consumable_tier_is_saved()) return 1;
     const int seeds[] = {235, 431, 558, 849};
     for (size_t i = 0; i < sizeof seeds / sizeof seeds[0]; i++) {
         soak_result a = {0}, b = {0};
