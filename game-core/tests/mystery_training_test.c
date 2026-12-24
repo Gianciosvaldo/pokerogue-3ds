@@ -121,6 +121,39 @@ static void test_moderate_and_heavy_training(void)
     puts("ok");
 }
 
+/* upstream's battle stays a MYSTERY_ENCOUNTER one, so the clone cannot leave: a Teleport or a Wimp Out that took it away would end the
+ * fight with no rewards phase, and the trained Pokemon would never come back */
+static void test_the_clone_cannot_flee(void)
+{
+    puts("test_training_the_clone_cannot_flee...");
+    for (int wimp = 0; wimp < 2; wimp++) {
+        start("trn-flee", 60, 3);
+        const uint32_t id = run.party[0].b.id;
+        if (!wimp) { run.party[0].b.moves[0] = MOVE_ID_TELEPORT; run.party[0].b.n_moves = 1; }
+        const char *why;
+        gc_choice ch = {GC_CH_MYSTERY, 0, 0, 0};
+        assert(gc_run_choose(&run, &ch, &why));
+        assert(run.screen.kind == GC_SCREEN_COMMAND);
+        if (wimp) {
+            /* Wimp Out on the clone, one hit above half; without the boss bar, whose segments would cap that hit. Training forbids fleeing
+             * outright, so that is lifted too: an encounter that allows the player to run still cannot lose its only foe this way */
+            run.bt.me_no_flee = false;
+            run.enemy[0].b.ability = run.enemy[0].b.base_ability = ABILITY_ID_WIMP_OUT;
+            run.enemy[0].b.is_boss = false;
+            run.enemy[0].b.hp = run.enemy[0].b.stats[STAT_HP] / 2 + 1;
+        }
+        gc_choice fight = {GC_CH_FIGHT, 0, -1, 0};
+        assert(gc_run_choose(&run, &fight, &why));
+        /* still the same fight */
+        assert(run.screen.kind == GC_SCREEN_COMMAND && run.in_battle && run.n_party == 2);
+        assert(run.enemy[0].b.on_field && run.enemy[0].b.hp > 0);
+        if (wimp) assert(run.enemy[0].b.hp < run.enemy[0].b.stats[STAT_HP] / 2);
+        win_the_fight();
+        assert(run.screen.kind == GC_SCREEN_REWARD && run.n_party == 3 && run.party[run.party_order[2]].b.id == id);
+    }
+    puts("ok");
+}
+
 static void test_nobody_left_to_fight(void)
 {
     puts("test_training_nobody_left_to_fight...");
@@ -158,6 +191,7 @@ int main(void)
 {
     test_light_training_returns_the_pokemon();
     test_moderate_and_heavy_training();
+    test_the_clone_cannot_flee();
     test_nobody_left_to_fight();
     test_fusions_are_not_trained();
     puts("all training host tests passed");

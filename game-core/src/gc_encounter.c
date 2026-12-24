@@ -926,6 +926,10 @@ void gc_new_battle(gc_run *run)
         nb.double_battle = false;
     }
     run->double_battle=nb.double_battle;
+    /* An encounter wave is a new battle that is never double (checkIsDouble), and the next wave's double-battle roll reads that width
+     * (getDoubleBattleChance -> getPlayerField). An encounter with no fight never sets the battle scene up, so without this the scene keeps
+     * the width of the battle before it, which a loaded save does not have */
+    if (nb.battle_type == BATTLE_TYPE_MYSTERY_ENCOUNTER) run->bt.double_battle = false;
     run->battle_type = nb.battle_type;
     run->trainer_type = nb.trainer_type;
     run->trainer_variant = nb.variant;

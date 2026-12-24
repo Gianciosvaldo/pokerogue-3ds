@@ -80,6 +80,21 @@ typedef struct {
 } sv_run;
 typedef struct { uint8_t double_battle; } sv_encounter;
 static const sfield encounter_fields[]={SF(sv_encounter,double_battle)};
+/* The enemy AI's waveData.abilityRevealed (bit i: party[i], bit 6+i: enemy[i]). A battle's start can reveal abilities (Forewarn, Intimidate...)
+ * before the save point, and a load does not run the start again. Its own section, written only when a bit is set: an older save has none */
+typedef struct { uint16_t mask; } sv_ai_revealed;
+static const sfield ai_revealed_fields[]={SF(sv_ai_revealed,mask)};
+static uint16_t ai_revealed_mask(const gc_run *run)
+{
+    const pr_ai *ai = &gc_int((gc_run *)run)->ai;
+    uint16_t mask = 0;
+    for (int k = 0; k < ai->n_mons; k++) {
+        if (!ai->mons[k].ability_revealed) continue;
+        for (int i = 0; i < run->n_party && i < 6; i++) if (run->party[i].b.id == ai->mons[k].id) mask |= (uint16_t)(1u << i);
+        for (int i = 0; i < run->n_enemy && i < 6; i++) if (run->enemy[i].b.id == ai->mons[k].id) mask |= (uint16_t)(1u << (6 + i));
+    }
+    return mask;
+}
 /* the battle-core mirror of the run's RNG as the last battle left it (stale at an encounter's question, and read nowhere before the next sync, but it is part of the state a
  * run holds there: the stress diagnostic folds it, and a loaded question must equal the fresh one) */
 typedef struct { pr_rng rng; uint8_t live; } sv_me_btrng;
@@ -696,6 +711,12 @@ size_t gc_run_save(const gc_run *run, void *buf, size_t cap)
     sv_encounter encounter={run->double_battle};
     put_block(&w,encounter_fields,NF(encounter_fields),&encounter,sizeof encounter,1);
     section_end(&w,s);
+    sv_ai_revealed revealed={ai_revealed_mask(run)};
+    if (revealed.mask) {
+        s=section_start(&w,"ai_revealed");
+        put_block(&w,ai_revealed_fields,NF(ai_revealed_fields),&revealed,sizeof revealed,1);
+        section_end(&w,s);
+    }
     s=section_start(&w,"illusions");
     put_block(&w,illusion_fields,NF(illusion_fields),&run->party[0].b.illusion,sizeof(gc_mon),run->n_party);
     put_block(&w,illusion_fields,NF(illusion_fields),&run->enemy[0].b.illusion,sizeof(gc_mon),run->n_enemy);
@@ -1696,6 +1717,13 @@ bool gc_run_load(gc_run *run, const void *buf, size_t len, const char **why)
     }
     gc_ai_reset(run);
     gc_ai_enemy_party(run);
+    sv_ai_revealed revealed={0};reader revealed_reader=section(&body,"ai_revealed");
+    if(!revealed_reader.bad) get_block(&revealed_reader,ai_revealed_fields,NF(ai_revealed_fields),&revealed,sizeof revealed,1,&dropped);
+    for (int i = 0; i < 12; i++) {
+        if (!(revealed.mask & (1u << i)) || (i < 6 ? i >= run->n_party : i - 6 >= run->n_enemy)) continue;
+        pr_ai_mon *m = pr_ai_mon_of(&in->ai, i < 6 ? &run->party[i].b : &run->enemy[i - 6].b);
+        if (m) m->ability_revealed = true;
+    }
     /* the species and forms the enemy party began with (the save point is before the first turn: they are the current ones) */
     for (int i = 0; i < run->n_enemy && i < 6; i++) {
         in->enemy_start_species[i] = run->enemy[i].b.species;

@@ -826,7 +826,7 @@ $(BUILD)/enemy_moveset_test: tests/enemy_moveset_test.c tests/fixtures/wild-move
 	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB) -lm -o $@
 
 # the save checks, level/evo tests, biome tests, voucher/egg tests, then 200 soak runs twice: with a save/load round trip at every save point, the runs'
-# digest must come out the same
+# digest must come out the same; then 300 runs that reach the late waves (--deep: the party healed and the foes at 1 HP), the same way
 test: all
 	$(BUILD)/enemy_moveset_test
 	$(BUILD)/reward_lifecycle_host_test
@@ -854,6 +854,8 @@ test: all
 	$(BUILD)/candy_hook_test
 	@a=$$($(BUILD)/gcplay --auto 200 --jobs 8 | grep digest); b=$$($(BUILD)/gcplay --auto 200 --jobs 8 --save-test | grep digest); \
 	echo "without saves: $$a"; echo "with saves:    $$b"; [ "$$a" = "$$b" ]
+	@a=$$($(BUILD)/gcplay --auto 300 --jobs 8 --deep --ask-switch | grep digest); b=$$($(BUILD)/gcplay --auto 300 --jobs 8 --deep --ask-switch --save-test | grep digest); \
+	echo "deep, without saves: $$a"; echo "deep, with saves:    $$b"; [ -n "$$a" ] && [ "$$a" = "$$b" ]
 
 clean:
 	rm -rf $(BUILD)

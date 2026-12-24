@@ -330,6 +330,7 @@ static bool setup_field(gc_run *run, bool reset_arena, bool restoring)
     gc_challenge_to_battle(run, bt);
     bt->battle_type = (uint8_t)run->battle_type;
     bt->me_no_flee = gc_int(run)->me_no_flee;
+    bt->me_fight = run->me_battle;
     if (!restoring) {
         bt->n_me_start = gc_int(run)->n_me_start;
         for (int k = 0; k < bt->n_me_start; k++) {

@@ -593,6 +593,8 @@ typedef struct pr_battle {
     uint8_t n_me_start;
     bool catch_not_added;      /* applyChallenges(POKEMON_ADD_TO_PARTY) refuses a catch (Limited Catch): AttemptCapturePhase says battle:pokemonCaughtButChallenge */
     bool me_no_flee;           /* currentBattle.mysteryEncounter.fleeAllowed === false (an encounter's fight run as a wild battle): no running, no forcing the wild enemy out, no switching out of its own accord */
+    bool me_fight;             /* an encounter's fight: upstream's battleType stays MYSTERY_ENCOUNTER even when it runs as a wild one here, so a foe
+                                * never flees; it leaves the field only for a reserve */
     uint16_t last_move;        /* currentBattle.lastMove, 0 = none */
     int8_t last_player_involved, last_enemy_involved;  /* -1 = undefined */
     uint32_t participants[PR_MAX_PARTY];               /* playerParticipantIds, sorted */
