@@ -3,7 +3,8 @@
  * a species, the player's data, the page opened as the list opens it (now and then on a stored form), a few presses, then ACTION on the Biomes and the
  * Evolutions entries: the options of each list, the text that resting on an option shows, the page an option opens and the list's cursor. First, the
  * locale's namespaces the labels and texts are built from, so the comparator builds the port's from the same strings.
- * Run from the checkout's root on the pin with battle-core/tools/balance-overlay-1.12.3.0.patch applied, with GC_PB_OUT=... GC_PB_N=... GC_PB_SEED=...
+ * Run from the checkout's root on the pin with battle-core/tools/balance-overlay-1.12.3.0.patch applied, with GC_PB_OUT=... GC_PB_N=600 GC_PB_SEED=... (N=600 gives
+ * the fixture's 660 cases; main's two later overlays change nothing in it)
  *
  * Copy into an upstream checkout as test/tests/zz-dump/gc-pokedex-biomes.producer.test.ts.
  */

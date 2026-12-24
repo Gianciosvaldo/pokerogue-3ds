@@ -8,7 +8,7 @@
  * there comes back. D-pad moves the menu; R, L and ZL cycle shiny, form and gender where upstream allows it (each also a tap on its hint, so a 3DS without
  * ZL can use it); B goes back to the list, which is left as it was. What is shown is pokedexpage_model.h.
  *
- * Not ported yet (later tasks): what the Ribbons entry opens (A makes the error sound, and a lit entry says so), the stat toggle, buying passives, cost
+ * Not ported yet (later tasks): the stat toggle, buying passives, cost
  * reductions and eggs with candies, LEFT / RIGHT to the next species, the cry. The split over the two screens is this port's own: upstream has one. So is
  * one rule of the biome list: with more than 8 rows it scrolls (upstream's cannot reach the rows above the last 8, and Up crashes it).
  */

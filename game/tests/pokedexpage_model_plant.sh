@@ -55,7 +55,7 @@ plant evolved-keeps-hatched     's/v->hatched_icon = -1;\n      v->form_y = 36;/
 plant types-of-form-zero        's/const pr_form\* form = form_at(s->species, f);/const pr_form* form = form_at(s->species, 0);/'
 plant seen-form-line-y          's/if (!fc) v->form_y = 18;/if (!fc) v->form_y = 42;/'
 plant dark-natures-not          's/(!starter_caught \&\& (i == 6 || i == 7))/(!starter_caught \&\& i == 7)/'
-plant dark-ribbons-never        's/(i == 7 \&\& !sys->starters\[species\].classic_win_count)/(i == 9)/'
+plant dark-ribbons-never        's/(i == 7 \&\& !has_ribbons(s));/(i == 9);/'
 plant cursor-up-stops           's/(s->cursor ? s->cursor - 1 : PDP_MENU - 1)/(s->cursor ? s->cursor - 1 : 0)/'
 plant shiny-next-variant-two    's/nv = (nv + 1) % 3;/nv = (nv + 2) % 3;/'
 plant shiny-back-to-plain       's/\&\& nv <= props.variant) {/\&\& nv < props.variant) {/'

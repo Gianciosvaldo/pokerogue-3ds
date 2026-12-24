@@ -50,6 +50,7 @@ typedef struct {
   char key[48], frame[24];
   float x, y;
   rr_color tint;
+  float scale;
 } image_t;
 static image_t g_images[64];
 static int n_images;
@@ -100,13 +101,20 @@ static void record(const char* key, const char* frame, float x, float y, rr_colo
   image_t* im = &g_images[n_images++];
   snprintf(im->key, sizeof im->key, "%s", key);
   snprintf(im->frame, sizeof im->frame, "%s", frame ? frame : "");
-  im->x = x, im->y = y, im->tint = tint;
+  im->x = x, im->y = y, im->tint = tint, im->scale = 1;
 }
 void img_draw(const char* key, const char* frame, float x, float y, float ox, float oy) {
   (void)ox, (void)oy;
   record(key, frame, x, y, 0xffffffffu);
 }
-void img_draw_opts(const char* key, const char* frame, float x, float y, const rr_draw_opts* o) { record(key, frame, x, y, o->tint); }
+void img_draw_opts(const char* key, const char* frame, float x, float y, const rr_draw_opts* o) {
+  const int before = n_images;
+  record(key, frame, x, y, o->tint);
+  if (n_images > before) g_images[before].scale = o->scale_x;
+}
+/* a frame wider than it is tall: what is fitted to a box is its longer side */
+int img_w(const char* key, const char* frame) { (void)key, (void)frame; return 20; }
+int img_h(const char* key, const char* frame) { (void)key, (void)frame; return 16; }
 void ui_window(float x, float y, float w, float h, win_variant v) { (void)x, (void)y, (void)w, (void)h, (void)v; }
 void ui_cursor(float x, float y) { g_cur_x = x, g_cur_y = y, n_cursors++; }
 text_opts text_defaults(void) {
@@ -379,6 +387,10 @@ static void fill_species(uint16_t sp) {
   e->seen_attr = rnd(3) == 0 ? 1 : 0;
   e->caught_count = rnd(100);
   e->hatched_count = rnd(100);
+  /* RibbonData: none, a few or nearly all of its 39 bits */
+  const uint64_t ribbons = ((uint64_t)rnd(1u << 20) << 20 | rnd(1u << 20)) & ((UINT64_C(1) << 39) - 1);
+  const int rm = (int)rnd(5);
+  e->ribbon_flags = rm == 0 ? 0 : rm == 1 ? ribbons & (ribbons >> 7) & (ribbons >> 13) : rm == 4 ? (UINT64_C(1) << 39) - 1 : ribbons;
   gc_starter_entry* st = &sys.starters[sp];
   st->candy_count = (int)rnd(1000);
   st->friendship = (int)rnd(40);
@@ -411,6 +423,7 @@ int main(void) {
   int seen_special[6] = {0}, seen_crop = 0, seen_uncaught = 0, seen_female = 0, seen_star = 0, seen_black = 0, seen_grey = 0;
   int seen_stats = 0, seen_rows = 0, seen_scrolled = 0, cancels = 0, panels_closed_exits = 0;
   int seen_tm_line = 0, seen_tm_icons = 0;
+  int seen_tray = 0, seen_tray_icons = 0, seen_tray_empty = 0, seen_tray_down = 0, seen_no_ribbons = 0;
   int seen_nobiome = 0, seen_noevo = 0, seen_biome_rows = 0, seen_species_rows = 0, seen_dim = 0, seen_small = 0, seen_scrolls_lists = 0;
   int seen_noegg = 0, seen_unlevelled = 0, seen_unlit = 0, seen_icons = 0, seen_box = 0, seen_no_box = 0, seen_dashes = 0, seen_note[5] = {0};
   /* every species with a category of its own, on each of its forms, all of it caught and seen: the random trials below meet them only by luck */
@@ -519,7 +532,7 @@ int main(void) {
         press(BTN_DOWN);
       }
       draw(1);
-      CHECK(!find("This page is not in this version yet.") && !find("<pokedexUiHandler:noEggMoves>") && !find("<pokedexUiHandler:noTmMoves>"), "trial %d: moving clears the line", trial);
+      CHECK(!find("<pokedexUiHandler:noRibbons>") && !find("<pokedexUiHandler:noEggMoves>") && !find("<pokedexUiHandler:noTmMoves>"), "trial %d: moving clears the line", trial);
       int stats[6], total = 0, n = -1;
       pdp_entry e[PDP_ENTRIES];
       int kind = 0;
@@ -534,6 +547,13 @@ int main(void) {
                        : pdp_evolutions(&m, e);
         if (n > 0) kind = 2;
       }
+      uint8_t rib[PDP_RIBBONS];
+      int n_rib = -1;
+      if (opt == 7) {
+        n_rib = pdp_ribbons(&m, rib);
+        if (n_rib >= 0) kind = 3;
+      }
+      const bool no_ribbons = n_rib == PDP_NO_RIBBONS;
       const bool wide = opt == 5 || opt == 8;
       const float name_x = wide ? 28 : 64;
       const bool no_biomes = opt == 5 && n == 0;
@@ -548,13 +568,14 @@ int main(void) {
         CHECK(!!find("<pokedexUiHandler:noEggMoves>") == no_eggs, "trial %d species %d entry %d: no egg moves", trial, sp, opt);
         seen_noegg += no_eggs;
         CHECK(!!find("<pokedexUiHandler:noTmMoves>") == no_tms, "trial %d species %d entry %d: no TMs", trial, sp, opt);
-        CHECK(!!find("This page is not in this version yet.") == (opt == 7 && !m.v.menu_dark[opt]), "trial %d species %d entry %d: the line", trial, sp, opt);
+        CHECK(!!find("<pokedexUiHandler:noRibbons>") == no_ribbons, "trial %d species %d entry %d: no ribbons", trial, sp, opt);
+        seen_no_ribbons += no_ribbons;
         CHECK(!!find("<pokedexUiHandler:noBiomes>") == no_biomes && !!find("<pokedexUiHandler:noEvolutions>") == no_evos, "trial %d species %d entry %d: nowhere / none", trial, sp, opt);
         seen_nobiome += no_biomes, seen_noevo += no_evos;
         CHECK(find("<pokedexUiHandler:menuBaseStats>") != NULL, "trial %d: the menu stays", trial);
         continue;
       }
-      CHECK(!find("<pokedexUiHandler:menuBaseStats>") && !find("This page is not in this version yet."), "trial %d: the panel takes the menu's place", trial);
+      CHECK(!find("<pokedexUiHandler:menuBaseStats>"), "trial %d: the panel takes the menu's place", trial);
       CHECK(find("B: back") && !find("R: shiny") && !find("L: form") && !find("ZL: gender"), "trial %d: only B in a panel", trial);
       /* the card's buttons do nothing while a panel is up */
       {
@@ -564,7 +585,69 @@ int main(void) {
         draw(1);
         CHECK(!find("<pokedexUiHandler:menuBaseStats>"), "trial %d: still up", trial);
       }
-      if (kind == 1) {
+      if (kind == 3) {
+        int at = 0, top = 0;
+        for (int move = 0; move < 24; move++) {
+          n_images = 0;
+          draw(1);
+          int shown = 0;
+          for (int i = top * 6; i < n_rib && i < (top + 4) * 6; i++, shown++) {
+            const image_t* im = shown < n_images ? &g_images[shown] : NULL;
+            CHECK(im && !strcmp(im->key, "images/items") && !strcmp(im->frame, pdt_ribbon_icon(rib[i])) && im->x == 54.0f + 36.0f * (float)(i % 6) && im->y == 12.0f + 34.0f * (float)(i / 6 - top) &&
+                      im->scale == 32.0f / 20.0f,
+                  "trial %d species %d: ribbon %d, %s %s %f %f %f %d %d", trial, sp, i, im ? im->frame : "none", pdt_ribbon_icon(rib[i]), im ? (double)im->x : 0.0, im ? (double)im->y : 0.0, im ? (double)im->scale : 0.0, n_images, shown);
+          }
+          CHECK(n_images == shown && n_cursors == 0, "trial %d species %d: %d icons for %d", trial, sp, n_images, shown);
+          int marks = 0;
+          for (int b = 0; b < n_bars; b++)
+            marks += g_bars[b].c == RR_RGBA(0x66, 0xaa, 0x99, 255) && g_bars[b].x == 52.0f + 36.0f * (float)(at % 6) && g_bars[b].y == 11.0f + 34.0f * (float)(at / 6 - top) && g_bars[b].w == 34 &&
+                     g_bars[b].h == 32;
+          CHECK(marks == (n_rib ? 1 : 0) && n_bars == marks, "trial %d species %d: the mark on %d (%d %d)", trial, sp, at, marks, n_bars);
+          if (n_rib) {
+            char t[96];
+            snprintf(t, sizeof t, "%d / %d", at + 1, n_rib);
+            const drawn_t* c = find(t);
+            CHECK(c && c->x == 160 && c->y == 160 && c->align_x100 == 50, "trial %d species %d: the count '%s'", trial, sp, t);
+            snprintf(t, sizeof t, "<ribbons:achieved.%s>", pdt_ribbon_key(rib[at]));
+            const drawn_t* d = find(t);
+            CHECK(d && d->x == 8 && d->y == 178 && d->style == TS_TOOLTIP_CONTENT, "trial %d species %d: '%s'", trial, sp, t);
+          } else {
+            int tips = 0;
+            for (int q = 0; q < n_drawn; q++) tips += g_drawn[q].style == TS_TOOLTIP_CONTENT;
+            CHECK(tips == 0 && n_drawn == 1, "trial %d species %d: an empty tray says nothing (%d)", trial, sp, n_drawn);
+          }
+          seen_tray_icons += shown;
+          seen_tray_down += top > 0;
+          static const ui_button TB[4] = {BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT};
+          static const pdp_tray_dir TD[4] = {PDP_TRAY_UP, PDP_TRAY_DOWN, PDP_TRAY_LEFT, PDP_TRAY_RIGHT};
+          const int d = (int)rnd(4), s0 = n_select, e0 = n_error;
+          press(TB[d]);
+          at = pdp_ribbon_move(at, n_rib, TD[d]);
+          if (at / 6 < top) top = at / 6;
+          else if (at / 6 > top + 3) top = at / 6 - 3;
+          press(BTN_ACTION); /* A does nothing */
+          CHECK(n_select == s0 && n_error == e0, "trial %d species %d: the tray is silent", trial, sp);
+        }
+        /* taps: a shown ribbon takes the cursor; the one under it, an empty cell and the outside do nothing */
+        for (int tap = 0; tap < 6; tap++) {
+          const int col = (int)rnd(6), row = (int)rnd(4), i = (top + row) * 6 + col, s0 = n_select;
+          const float x = 52.0f + 36.0f * (float)col + (float)rnd(36), y = 11.0f + 34.0f * (float)row + (float)rnd(34);
+          const bool takes = i < n_rib && i != at;
+          CHECK(g_top->touch(g_top, x, y) == takes && n_select == s0 + (takes ? 1 : 0), "trial %d species %d: a tap on %d of %d (%d)", trial, sp, i, n_rib, at);
+          if (takes) at = i;
+          draw(1);
+          char t[96];
+          snprintf(t, sizeof t, "%d / %d", at + 1, n_rib);
+          CHECK(!n_rib || find(t) != NULL, "trial %d species %d: after a tap '%s'", trial, sp, t);
+        }
+        CHECK(!g_top->touch(g_top, 51, 30) && !g_top->touch(g_top, 268, 30) && !g_top->touch(g_top, 100, 10) && !g_top->touch(g_top, 100, 147), "trial %d: off the tray", trial);
+        seen_tray++;
+        seen_tray_empty += n_rib == 0;
+        const int s0 = n_select;
+        if (rnd(2)) press(BTN_CANCEL);
+        else CHECK(g_top->touch(g_top, 12, 224), "trial %d: the B hint", trial);
+        CHECK(n_select == s0 + 1, "trial %d: B sounds", trial);
+      } else if (kind == 1) {
         static const char* const ST[6] = {"hp", "atk", "def", "spatk", "spdef", "spd"};
         char t[96];
         for (int k = 0; k < 6; k++) {
@@ -985,6 +1068,46 @@ int main(void) {
     press(BTN_CANCEL);
     CHECK(n_exit == ex + 1, "the 17th leaves");
   }
+  /* a tray with more than four rows (Eevee's line, every ribbon): the rows follow the cursor, and a tap counts from the first row shown */
+  {
+    memset(&sys, 0, sizeof sys);
+    sys.dex[133].caught_attr = gc_species_full_unlocks_data(133);
+    sys.dex[133].seen_attr = 1;
+    sys.dex[133].ribbon_flags = (UINT64_C(1) << 39) - 1;
+    pdp_state m;
+    pdp_open(&m, &sys, 133, NULL);
+    uint8_t rib[PDP_RIBBONS];
+    const int n = pdp_ribbons(&m, rib);
+    CHECK(n > 24 && n <= 30, "Eevee shows %d ribbons", n);
+    const pokedexpage_args a = {&sys, 133, NULL, exit_cb, NULL};
+    pokedexpage_screen_open(&a);
+    g_top->update(g_top, 500);
+    for (int down = 0; down < 7; down++) press(BTN_DOWN);
+    press(BTN_ACTION);
+    press(BTN_LEFT); /* round to the last */
+    n_images = 0;
+    draw(1);
+    char t[32];
+    snprintf(t, sizeof t, "%d / %d", n, n);
+    CHECK(find(t) != NULL && n_images == n - 6, "the last ribbon: %d icons", n_images);
+    CHECK(n_images == n - 6 && !strcmp(g_images[0].frame, pdt_ribbon_icon(rib[6])) && g_images[0].y == 12, "the second row is at the top");
+    CHECK(g_top->touch(g_top, 60, 20), "a tap on the first ribbon shown");
+    draw(1);
+    snprintf(t, sizeof t, "7 / %d", n);
+    CHECK(find(t) != NULL, "a tap counts from the first row shown");
+    press(BTN_UP);
+    n_images = 0;
+    draw(1);
+    CHECK(n_images == 24 && !strcmp(g_images[0].frame, pdt_ribbon_icon(rib[0])), "back up: %d icons", n_images);
+    press(BTN_RIGHT);
+    press(BTN_CANCEL);
+    press(BTN_ACTION); /* opened again it starts at the top */
+    draw(1);
+    snprintf(t, sizeof t, "1 / %d", n);
+    CHECK(find(t) != NULL, "opened again on the first");
+    press(BTN_CANCEL);
+    press(BTN_CANCEL);
+  }
   /* a biome list longer than the window scrolls: the cursor shows only on Cancel, A closes it from anywhere */
   {
     memset(&sys, 0, sizeof sys);
@@ -1036,6 +1159,7 @@ int main(void) {
   CHECK(seen_note[0] > 20 && seen_note[1] > 20 && seen_note[2] > 100 && seen_note[3] > 20 && seen_note[4] > 100, "notes %d %d %d %d %d", seen_note[0], seen_note[1], seen_note[2], seen_note[3], seen_note[4]);
   CHECK(seen_tm_line > 2000 && seen_tm_icons > 2000, "TM moves %d %d", seen_tm_line, seen_tm_icons);
   CHECK(seen_nobiome > 5 && seen_noevo > 5 && seen_biome_rows > 500 && seen_species_rows > 500 && seen_dim > 100 && seen_scrolls_lists > 0, "lane E %d %d %d %d %d %d %d", seen_nobiome, seen_noevo, seen_biome_rows, seen_species_rows, seen_dim, seen_small, seen_scrolls_lists);
+  CHECK(seen_tray > 200 && seen_tray_icons > 3000 && seen_tray_down > 5 && seen_no_ribbons > 20, "ribbons %d %d %d %d %d", seen_tray, seen_tray_icons, seen_tray_down, seen_no_ribbons, seen_tray_empty);
   CHECK(seen_crop > 50 && seen_uncaught > 50 && seen_female > 50 && seen_star > 20 && seen_black > 20 && seen_grey > 20, "reach %d %d %d %d %d %d", seen_crop, seen_uncaught, seen_female, seen_star, seen_black, seen_grey);
   printf("pokedexpage_screen_test: %d checks, %d failed\n", checks, failed);
   return failed ? 1 : 0;
