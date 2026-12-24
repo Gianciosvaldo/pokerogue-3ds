@@ -348,7 +348,7 @@ static void check_chart(const pdp_state* m, int trial, const char* when) {
     const drawn_t* label = NULL;
     const drawn_t* value = NULL;
     for (int i = 0; i < n_drawn; i++) {
-      if (g_drawn[i].style != TS_STATS_HEXAGON) continue;
+      if (g_drawn[i].style != TS_INSTRUCTIONS_TEXT) continue; /* a face that can be read at this size */
       if (!strcmp(g_drawn[i].text, name)) label = &g_drawn[i];
       if (!strcmp(g_drawn[i].text, val) && fabsf(g_drawn[i].x - lx) < 0.01f && fabsf(g_drawn[i].y - (ly + OY[st] + 8.0f)) < 0.01f) value = &g_drawn[i];
     }

@@ -626,7 +626,8 @@ static void draw_chart(void) {
     const float x = CHART_CX + CHART_R * MULT[st][0] * 1.325f, y = CHART_CY + CHART_R * MULT[st][1] * 1.325f - 4.0f;
     text_opts o = text_defaults();
     o.origin_x = o.origin_y = 0.5f;
-    text_draw(TS_STATS_HEXAGON, x + LABEL_X[st], y + LABEL_Y[st], raw_or(STAT_KEYS[st], ""), &o);
+    /* the pkmnems face, not upstream's hexagon style: at that size the emerald digits of "15" read as "LS" on the 3DS's screen (seen in Azahar) */
+    text_draw(TS_INSTRUCTIONS_TEXT, x + LABEL_X[st], y + LABEL_Y[st], raw_or(STAT_KEYS[st], ""), &o);
     char val[8];
     snprintf(val, sizeof val, "%d", iv[st]);
     text_opts v = o;
@@ -634,7 +635,7 @@ static void draw_chart(void) {
       v.color = text_color(TS_SUMMARY_GOLD, false);
       v.shadow = text_color(TS_SUMMARY_GOLD, true);
     }
-    text_draw(TS_STATS_HEXAGON, x, y + LABEL_Y[st] + 8.0f, val, &v);
+    text_draw(TS_INSTRUCTIONS_TEXT, x, y + LABEL_Y[st] + 8.0f, val, &v);
   }
 }
 
