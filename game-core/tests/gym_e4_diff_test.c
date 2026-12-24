@@ -28,7 +28,7 @@ static gc_system sys;
 static int roll_gender, roll_double;
 static int case_mode = GAME_MODES_CLASSIC, case_gen, case_rnd, case_inverse, case_flip, case_passives, probe_expected = -1, challenge_cases, randomizer_cases, inverse_cases, flip_cases, passive_cases, probes_checked;
 static bool case_ok = true, case_admin_or_boss;
-static int mismatches, members, school_forms, post_checked, declined, closure_cases, closure_items;
+static int mismatches, members, school_forms, sun_forms, post_checked, declined, closure_cases, closure_items;
 
 static char *tok(char **save)
 {
@@ -308,13 +308,17 @@ int main(int argc, char **argv)
             const gc_mon *m = &run.enemy[pend.e];
             const bool schooling = pend.species == SPECIES_ID_WISHIWASHI && x_form == 0 && m->b.form == 1 && m->b.level >= 20;
             if (schooling) school_forms++;
+            /* the same for Cherrim: the battle it enters under the sun turns it to the Sunshine form (Flower Gift) */
+            const bool sunlit = pend.species == SPECIES_ID_CHERRIM && x_form == 0 && m->b.form == 1 && m->b.ability == ABILITY_ID_FLOWER_GIFT
+                && (run.bt.weather == WEATHER_TYPE_SUNNY || run.bt.weather == WEATHER_TYPE_HARSH_SUN);
+            if (sunlit) sun_forms++;
             const int l = line_no, e = pend.e, sp = pend.species;
             bool moves_ok = true;
             for (int k = 0; k < 4; k++) moves_ok &= !case_admin_or_boss || (k < m->b.n_moves ? m->b.moves[k] : 0) == x_moves[k];
             post_checked++;
             if (m->ability_index != x_ability) mismatch(l, pend.fixed, e, sp, "ability slot after postProcess", m->ability_index, x_ability);
             else if (m->b.gender != x_gender) mismatch(l, pend.fixed, e, sp, "gender after postProcess", m->b.gender, x_gender);
-            else if (m->b.form != x_form && !schooling) mismatch(l, pend.fixed, e, sp, "form after postProcess", m->b.form, x_form);
+            else if (m->b.form != x_form && !schooling && !sunlit) mismatch(l, pend.fixed, e, sp, "form after postProcess", m->b.form, x_form);
             else if (m->b.boss_segments != x_boss) mismatch(l, pend.fixed, e, sp, "boss segments", m->b.boss_segments, x_boss);
             else if (m->b.friendship != x_friend) mismatch(l, pend.fixed, e, sp, "friendship", m->b.friendship, x_friend);
             /* the config's setRandomTeraModifiers (an Elite Four's, a Champion's, an instant Tera slot) gives its member the specialty type after the party */
@@ -335,8 +339,8 @@ int main(int argc, char **argv)
     fclose(f);
     (void)expected_members;
 
-    printf("gym/e4/evil in game-core: %d cases (%d gym waves, %d fixed fights), %d fully matched, %d members, %d stand-ins, %d Wishiwashi already in School form, %d mismatches\n",
-           cases, gyms, fixed_fights, matched, members, stand_ins, school_forms, mismatches);
+    printf("gym/e4/evil in game-core: %d cases (%d gym waves, %d fixed fights), %d fully matched, %d members, %d stand-ins, %d Wishiwashi already in School form, %d Cherrim already in Sunshine form, %d mismatches\n",
+           cases, gyms, fixed_fights, matched, members, stand_ins, school_forms, sun_forms, mismatches);
     printf("%d cases whose trainer config has a genModifiersFunc, %d of its items compared (member, item, order)\n", closure_cases, closure_items);
     printf("%d members whose constructor moveset the generator declines kept the stand-in moveset (none expected: Keldeo of the Elite Four and Champions is generated too)\n", declined);
     printf("%d members compared after their postProcess (ability slot, gender, form, boss segments, friendship, moves)\n", post_checked);

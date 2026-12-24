@@ -38,7 +38,7 @@ Record results in the table at the end and copy a pass or fail into the Hardware
 | # | Roadmap row | Do | Pass when |
 |---|-------------|----|-----------|
 | C1 | Classic complete run | Wave 1 to the win screen, loads at a gym wave, after a mystery encounter and before wave 200 | Credits or clear screen, no crash, no missing art |
-| C2 | Daily Run | Play 10 waves, quit, start today's Daily again | Same starters and same first enemies both times. Known: enemy movesets are a stand-in (see the matrix) |
+| C2 | Daily Run | Play 10 waves, quit, start today's Daily again | Same starters and same first enemies both times. |
 | C3 | Challenge Mode | One run with Single Type, one with Ability Randomizer, 10 waves each, loads | Rules hold (party limits, abilities stay the same after a load) |
 | C4 | Endless | Reach wave 60, cross a boss wave and a biome change, loads | No crash, biome art and music change |
 | C5 | Fusion Mode | Fuse twice, use the PC, loads | Fused names, sprites and moves survive the load |

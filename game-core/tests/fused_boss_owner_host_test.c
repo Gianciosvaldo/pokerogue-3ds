@@ -34,7 +34,7 @@ static void guards(void)
   gc_run_new(&run,n->mode,"unsupported-fused-boss",1);run.wave=1;run.battle_type=BATTLE_TYPE_WILD;
   gc_mon m;pr_enemy_gen g=n->g;gc_mon_new_enemy(&run,&m,n->species,n->level,&g,0);run.run.rng=n->rng;
   switch(k){
-  case 0:m.b.has_trainer=true;break;case 1:m.trainer_slot=TRAINER_SLOT_TRAINER;break;case 2:run.me_battle=true;break;case 3:run.battle_type=BATTLE_TYPE_TRAINER;break;case 4:run.run.has_challenges=true;break;case 5:run.run.mode=GAME_MODES_DAILY;break;
+  case 0:m.b.has_trainer=true;break;case 1:m.trainer_slot=TRAINER_SLOT_TRAINER;break;case 2:run.me_battle=true;break;case 3:run.battle_type=BATTLE_TYPE_TRAINER;break;case 4:run.run.has_challenges=true;break;case 5:run.run.mode=GAME_MODES_CHALLENGE+1;break;
   case 6:m.b.is_boss=false;break;case 7:m.b.passive_flag=true;break;case 8:g.fusion_species=0;break;case 9:g.fusion_species=SPECIES_ID_DITTO;break;case 10:g.fusion_form++;break;case 11:g.fusion_ability_index=(g.fusion_ability_index+1)%3;break;case 12:g.fusion_gender=g.fusion_gender==0?1:0;break;case 13:m.b.species=SPECIES_ID_KELDEO;break;
   }
   gc_mon before=m;pr_rng rng=run.run.rng;CHECK(!gc_enemy_moveset(&run,&m,&g));CHECK(!memcmp(&m,&before,sizeof m));CHECK(same_rng(&run.run.rng,&rng));

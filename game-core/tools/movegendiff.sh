@@ -3,6 +3,7 @@
 # generateAndPopulateMoveset on random Pokemon (species, form, level, ability slot, gender, nature, IVs, weather), the moves, the
 # stats and the next draws of the RNG compared, then every damaging move's effective power for Pokemon with each power ability.
 # usage: tools/movegendiff.sh <upstream checkout> [N=1500] [seed=777]   (GC_MG_E = effective-power Pokemon, default 60)
+# GC_MG_DAILY=1: the cases are a Daily Run's (GC_MG_RND=1: a Challenge Mode run's).
 set -eu
 UP=${1:?pinned upstream dir}; N=${2:-1500}; SEED=${3:-777}
 HERE=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)

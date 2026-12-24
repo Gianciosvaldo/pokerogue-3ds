@@ -26,7 +26,7 @@ typedef struct {
 static gc_run run;
 static const trainer_party_case *group;
 static const trainer_member_case *member;
-static unsigned checks, constructors, generated, finished, parties, doubles;
+static unsigned checks, constructors, generated, finished, parties, doubles, dailies;
 static int base_count, move_count, finish_count;
 static bool observing, inject_stats_failure;
 static int injected_finish_calls;
@@ -145,6 +145,27 @@ static void native_cases(void)
     }
     CHECK(parties==856 && constructors==3574 && generated==3574 && finished==3574);
 }
+/* A Daily Run's trainer party is generated like Classic's (the generator has no mode branches upstream; tools/evildiff.sh with DIFF_MODE=daily
+ * compares it with upstream). */
+static void daily_parties(void)
+{
+    for (unsigned i=0;i<sizeof trainer_parties/sizeof *trainer_parties;i++) {
+        group=&trainer_parties[i];
+        /* a Gimmighoul's form is a draw in the modes without mystery encounters, so its party's later draws are not Classic's */
+        bool gimmighoul=false;
+        for(int k=0;k<group->n;k++) gimmighoul|=trainer_members[group->start+k].species==SPECIES_ID_GIMMIGHOUL;
+        if(gimmighoul) continue;
+        setup(group);run.run.mode=GAME_MODES_DAILY;
+        int levels[6];for(int k=0;k<group->n;k++)levels[k]=group->level;
+        uint32_t stub_before[16];memcpy(stub_before,run.stubs,sizeof stub_before);
+        CHECK(gc_gen_trainer_party(&run,&group->tpl,group->type,run.trainer_variant,levels,group->n));
+        CHECK(run.n_enemy==group->n && !memcmp(run.stubs,stub_before,sizeof stub_before));
+        for(int k=0;k<group->n;k++) moves(&run.enemy[k],&trainer_members[group->start+k]);
+        dailies++;
+    }
+    CHECK(dailies>(sizeof trainer_parties/sizeof *trainer_parties)*9/10);
+    printf("Daily Run trainer parties: %u of %u with the Classic movesets\n",dailies,(unsigned)(sizeof trainer_parties/sizeof *trainer_parties));
+}
 /* The run-core continuation contract must keep old prefix callers intact even
  * if a declining callback has already touched its temporary RNG/output. */
 static int decline(pr_run *r,const pr_enemy_gen_ctx *e,int index,pr_enemy_gen *g,void *user)
@@ -180,7 +201,7 @@ static void unsupported(void)
         case 10:m.b.n_tags=1;break;
         case 11:m.b.on_field=true;break;
         case 12:run.run.has_challenges=true;break;
-        case 13:run.run.mode=GAME_MODES_DAILY;break;
+        case 13:run.run.mode=GAME_MODES_CHALLENGE+1;break;   /* a mode the port does not know (a Daily Run is generated) */
         case 14:m.b.species=SPECIES_ID_KELDEO;break;
         case 15:run.battle_type=BATTLE_TYPE_WILD;break;
         case 16:gc_mon_set_move(&m,0,MOVE_ID_TACKLE);break;
@@ -204,7 +225,7 @@ static void unsupported(void)
 }
 int main(void)
 {
-    native_cases();continuation_contract();unsupported();
+    native_cases();daily_parties();continuation_contract();unsupported();
     printf("Trainer constructors: %u checks, %u actual base prefixes, %u complete moves/PP/finish streams, %u whole parties (%u doubles)\n",checks,constructors,generated,parties,doubles);
     return 0;
 }

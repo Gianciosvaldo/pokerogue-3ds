@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 static gc_run run;
-static unsigned checks,cases;
+static unsigned checks,cases,daily_cases;
 static bool inject_unported;
 #define CHECK(x) do {checks++;if(!(x)){fprintf(stderr,"wild movesets case %u line %d: %s\n",cases,__LINE__,#x);exit(1);}}while(0)
 void __real_pr_calculate_stats(pr_battle*,pr_pokemon*);
@@ -22,6 +22,17 @@ static void moves(const gc_mon*m,const native_move_case*n)
         CHECK(m->b.moves[i]==n->moves[i][0]);CHECK(m->b.pp_used[i]==n->moves[i][1]);
         CHECK(m->b.pp_up[i]==n->moves[i][2]);CHECK(m->b.max_pp_override[i]==n->moves[i][3]);
     }
+}
+/* The generator has no mode branches upstream: a Daily Run's enemy gets what Classic's gets from the same inputs (tools/movegendiff.sh with GC_MG_DAILY=1
+ * compares it with upstream). */
+static void daily(const native_move_case*n)
+{
+    gc_run_new(&run,n->mode,"native-wild-movesets",1);run.run.mode=GAME_MODES_DAILY;
+    run.wave=1;run.battle_type=BATTLE_TYPE_WILD;run.bt.weather=run.bt.terrain=0;
+    run.run.rng=n->before;
+    gc_mon*m=&run.enemy[0];gc_mon_new_enemy(&run,m,n->species,n->level,&n->g,0);
+    CHECK(gc_enemy_moveset(&run,m,&n->g));moves(m,n);CHECK(same_rng(&run.run.rng,&n->after));
+    CHECK(run.stubs[GC_STUB_ENEMY_MOVESET]==0);
 }
 static void one(const native_move_case*n)
 {
@@ -49,6 +60,7 @@ static void one(const native_move_case*n)
     moves(m,n);CHECK(same_rng(&run.run.rng,&n->after));
     *m=original;run.run.rng=n->before;
     CHECK(gc_generate_moveset(&run,&run.run.rng,m));moves(m,n);CHECK(same_rng(&run.run.rng,&n->after));
+    if(n->mode==GAME_MODES_CLASSIC){daily(n);daily_cases++;}
     cases++;
 }
 static void atomic_rejection(void)
@@ -75,7 +87,7 @@ static void unsupported(void)
         case 2:run.me_battle=true;break;
         case 3:run.battle_type=BATTLE_TYPE_TRAINER;break;
         case 4:run.run.has_challenges=true;break;
-        case 5:run.run.mode=GAME_MODES_DAILY;break;
+        case 5:run.run.mode=GAME_MODES_CHALLENGE+1;break;   /* a mode the port does not know (a Daily Run is generated) */
         case 6:m.b.is_boss=true;break;
         case 7:m.b.passive_flag=true;break;
         case 8:g.fusion_species=0;break;
@@ -95,6 +107,6 @@ int main(void)
 {
     for(unsigned i=0;i<sizeof native_fused_moves/sizeof *native_fused_moves;i++)one(&native_fused_moves[i]);
     for(unsigned i=0;i<sizeof native_retained_moves/sizeof *native_retained_moves;i++)one(&native_retained_moves[i]);
-    atomic_rejection();unsupported();CHECK(cases==1613);
-    printf("native wild movesets: %u cases, %u checks\n",cases,checks);return 0;
+    atomic_rejection();unsupported();CHECK(cases==1613);CHECK(daily_cases>0);
+    printf("native wild movesets: %u cases, %u of them repeated in a Daily Run, %u checks\n",cases,daily_cases,checks);return 0;
 }
