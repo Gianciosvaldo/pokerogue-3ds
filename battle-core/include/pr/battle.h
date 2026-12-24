@@ -668,6 +668,7 @@ typedef struct pr_battle {
     /* getCriticalCaptureChance: gameData.getSpeciesCount(caught) and the Catching Charm's stacks, from the run (0 and 0 outside one) */
     int32_t caught_species_count;
     uint8_t catching_charm_stacks;
+    uint8_t healing_charm_stacks;   /* HealingBoosterModifier on the player's side (no enemy pool has one) */
     /* The World (PR_CUSTOM_PASSIVE_THE_WORLD): time stops so far this battle, and whether this turn is one */
     uint8_t the_world_uses;
     bool the_world_active;
@@ -1174,6 +1175,8 @@ double pr_calculate_boss_segment_damage(double damage, double current_hp, double
 bool pr_get_critical_hit_result(pr_battle *bt, const pr_pokemon *def, const pr_pokemon *src, int move);
 /* the chance out of 256 that a thrown ball is a critical capture (one shake check) */
 int pr_critical_capture_chance(const pr_battle *bt, int modified_catch_rate);
+/* what a heal that is not a revival gives (PokemonHealPhase.getHealAmount); `player` = the healed side is the player's */
+double pr_heal_amount(const pr_battle *bt, bool player, double hp, bool prevent_full, double max_hp);
 
 #endif
 
