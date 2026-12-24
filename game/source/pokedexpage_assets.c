@@ -26,16 +26,8 @@ void ppa_sprite_free(void) {
   g_loaded = false;
 }
 
-bool ppa_sprite_draw(float x, float y, uint32_t ms, float max_h, rr_color tint) {
-  if (!g_loaded) return false;
-  const rr_frame* f = menu_sprite_frame(&g_sprite, ms);
-  if (!f) return false;
-  rr_draw_opts o = RR_DEFAULT_OPTS;
-  o.origin_x = o.origin_y = 0.5f;
-  o.tint = tint;
-  if (max_h > 0 && f->src_h > max_h) o.scale_x = o.scale_y = max_h / (float)f->src_h;
-  rr_draw(f, x, y, &o);
-  return true;
+bool ppa_sprite_draw(float x, float feet, uint32_t ms, float max_h, rr_color tint) {
+  return g_loaded && menu_sprite_stand(&g_sprite, ms, x, feet, max_h, tint);
 }
 
 void ppa_cry_key(int species, int form, char* out, size_t n) {

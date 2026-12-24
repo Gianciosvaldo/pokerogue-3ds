@@ -110,7 +110,9 @@ static const style_def STYLES[TS_COUNT_] = {
     [TS_PERFECT_IV] = S(0, 96, 0, 0, 0xf8b050, 0xc07800),
     [TS_ME_OPTION_DEFAULT] = S(0, 96, 0, 0, WHITE),
     [TS_ME_OPTION_SPECIAL] = S(0, 96, 0, 0, 0x78c850, 0x306850),
-    [TS_SHADOW_TEXT] = S(0, 96, 0, 0, 0x6b5a73, 0x6b5a73),
+    /* upstream's is #6b5a73 on a shadow of the same colour: at 1x the two merge into one smeared glyph (lorenzo 2026-12-24, "drawn twice"), so it takes
+     * the greys of upstream's locked settings */
+    [TS_SHADOW_TEXT] = S(0, 96, 0, 0, 0xa0a0a0, 0x505050),
 };
 
 static const style_def* style_of(text_style s) { return (unsigned)s < TS_COUNT_ ? &STYLES[s] : &STYLES[0]; }

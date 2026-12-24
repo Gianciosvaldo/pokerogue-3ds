@@ -99,9 +99,32 @@ void rr_rect(float x, float y, float w, float h, rr_color c) {
   }
 }
 static rr_frame g_frame = {NULL, 0, 0, 16, 16, 0, 0, 16, 16};
+static rr_frame g_egg_bg = {NULL, 1000, 2000, 320, 240, 0, 0, 320, 240};
+/* upstream's shiny_icons atlas: its second and third frames carry a trim offset although they are not trimmed */
+static rr_frame g_star[3] = {{NULL, 500, 0, 15, 14, 0, 0, 15, 14}, {NULL, 515, 0, 15, 14, 15, 0, 15, 14}, {NULL, 530, 0, 15, 14, 30, 0, 15, 14}};
+static struct { float x, y; int sx, sy, w, h; } g_tiles[8]; /* the pieces of the egg summary's dotted box */
+static int n_tiles;
 const rr_frame* img_frame(const char* key, const char* frame) {
-  (void)key, (void)frame;
+  if (!strcmp(key, "images/ui/egg_summary_bg")) return &g_egg_bg;
+  if (!strcmp(key, "images/ui/shiny_icons")) return &g_star[frame[0] - '0'];
   return &g_frame;
+}
+static struct { char biome[16]; float x, y; } g_platform;
+static int n_platforms;
+void ui_platform(const char* biome, float x, float y) {
+  snprintf(g_platform.biome, sizeof g_platform.biome, "%s", biome);
+  g_platform.x = x, g_platform.y = y;
+  n_platforms++;
+}
+static void record(const char* key, const char* frame, float x, float y, rr_color tint);
+void rr_draw(const rr_frame* f, float x, float y, const rr_draw_opts* o) {
+  if (f->x >= 1000) {
+    if (n_tiles < 8) g_tiles[n_tiles].x = x, g_tiles[n_tiles].y = y, g_tiles[n_tiles].sx = f->x - 1000, g_tiles[n_tiles].sy = f->y - 2000, g_tiles[n_tiles].w = f->w, g_tiles[n_tiles].h = f->h, n_tiles++;
+    return;
+  }
+  CHECK(f->x >= 500 && f->off_x == 0 && f->off_y == 0 && o->origin_x == 0.5f && o->origin_y == 0.5f, "a star drawn whole and centred (source %d, offset %d)", f->x, f->off_x);
+  char name[2] = {(char)('0' + (f->x - 500) / 15), 0};
+  record("images/ui/shiny_icons", name, x, y, o->tint);
 }
 void rr_draw_cropped(const rr_frame* f, float x, float y, int w, int h, const rr_draw_opts* o) {
   (void)f;
@@ -127,7 +150,24 @@ void img_draw_opts(const char* key, const char* frame, float x, float y, const r
 /* a frame wider than it is tall: what is fitted to a box is its longer side */
 int img_w(const char* key, const char* frame) { (void)key, (void)frame; return 20; }
 int img_h(const char* key, const char* frame) { (void)key, (void)frame; return 16; }
-void ui_window(float x, float y, float w, float h, win_variant v) { (void)x, (void)y, (void)w, (void)h, (void)v; }
+static int n_desc_windows; /* the window under a list */
+void ui_window(float x, float y, float w, float h, win_variant v) {
+  (void)v;
+  n_desc_windows += x == 4 && y == 176 && w == 312 && h == 46;
+}
+static bool g_clipped;
+static int n_clips, g_desc_lines; /* lines the description takes; 0 = one */
+float text_height(text_style st, const char* s, const text_opts* o) {
+  (void)st, (void)s;
+  CHECK(o && o->wrap_w == 296, "the description wraps to its window");
+  return 16.0f * (float)(g_desc_lines ? g_desc_lines : 1);
+}
+void clip_rect(float x, float y, float w, float h) {
+  CHECK(x == 8 && y == 180 && w == 304 && h == 38, "the clip is the window's inside: %f %f %f %f", (double)x, (double)y, (double)w, (double)h);
+  g_clipped = true, n_clips++;
+}
+void clip_off(void) { g_clipped = false; }
+float chm_desc_scroll(float overflow, float t_ms) { return overflow > 0 && t_ms > 1000 ? overflow : 0; }
 void ui_cursor(float x, float y) { g_cur_x = x, g_cur_y = y, n_cursors++; }
 text_opts text_defaults(void) {
   text_opts o;
@@ -166,8 +206,10 @@ static char* rot(void) {
   i = (i + 1) & 7;
   return b[i];
 }
+static bool g_no_words; /* the abilities' descriptions read as empty */
 /* every key is "known" and reads back as <key>, so a text shows which key was looked up */
 const char* i18n_raw(const char* key) {
+  if (g_no_words && !strncmp(key, "ability:", 8)) return "";
   char* b = rot();
   snprintf(b, 96, "<%s>", key);
   return b;
@@ -212,8 +254,10 @@ bool ppa_sprite_load(int species, int form, bool female, bool shiny, int variant
   return g_has_sprite;
 }
 void ppa_sprite_free(void) { n_free++; }
-bool ppa_sprite_draw(float x, float y, uint32_t ms, float max_h, rr_color tint) {
-  (void)x, (void)y, (void)ms, (void)max_h;
+static float g_feet_x, g_feet_y, g_sprite_max_h;
+bool ppa_sprite_draw(float x, float feet, uint32_t ms, float max_h, rr_color tint) {
+  (void)ms;
+  g_feet_x = x, g_feet_y = feet, g_sprite_max_h = max_h;
   g_sprite_tint = tint;
   n_sprite_draw++;
   return true;
@@ -229,7 +273,8 @@ static const esf_i18n LOCALE = {loc_exists, loc_text, NULL};
 
 static void draw(int which) {
   g_which = which;
-  if (which == 0) n_types = 0, n_images = 0, n_crops = 0, n_sprite_draw = 0, n_icons = 0, n_trect = 0;
+  if (which == 0) n_types = 0, n_images = 0, n_crops = 0, n_sprite_draw = 0, n_icons = 0, n_trect = 0, n_tiles = 0, n_platforms = 0;
+  n_desc_windows = n_clips = 0;
   if (which == 1) n_cursors = 0, n_bars = 0;
   n_drawn = 0;
   n_rects[which] = 0;
@@ -336,31 +381,165 @@ static void check_chart(const pdp_state* m, int trial, const char* when) {
   CHECK(wrong <= 2, "trial %d %s species %d: %d pixels of the shape are wrong (%d inside)", trial, when, m->species, wrong, inside_n);
   if (inside_n >= 30) CHECK(all31 ? n_gold > 0 && n_green == 0 : n_green > 0 && n_gold == 0, "trial %d %s species %d: the colour of the shape (%d green, %d gold)", trial, when, m->species, n_green, n_gold);
   else CHECK(n_gold + n_green == (inside_n ? n_gold + n_green : 0), "trial %d %s species %d: a shape with no area", trial, when, m->species);
-  /* the names round it and the values under them (gold at 31) */
+  /* the names and values round it, in the window face (gold at 31): one line centred above the top corner and below the bottom one (4 px between name and value),
+   * two lines starting 4 px right of the right corners and ending 4 px left of the left ones */
   static const float MX[6] = {0, 0.825f, 0.825f, -0.825f, -0.825f, 0}, MY[6] = {-1, -0.5f, 0.5f, -0.5f, 0.5f, 1};
-  static const float OX[6] = {0, 1, -1, 1, -1, -3}, OY[6] = {0, 5, 0, 5, 0, 0};
   static const char* const ST[6] = {"hp", "atk", "def", "spatk", "spdef", "spd"};
   for (int st = 0; st < 6; st++) {
     char name[64], val[8];
     snprintf(name, sizeof name, "<pokemonInfo:stat.%sShortened>", ST[st]);
     snprintf(val, sizeof val, "%d", v->chart_ivs[st]);
-    const float lx = CH_CX + CH_R * MX[st] * 1.325f, ly = CH_CY + CH_R * MY[st] * 1.325f - 4.0f;
+    const float side = MX[st] > 0 ? 1.0f : MX[st] < 0 ? -1.0f : 0.0f;
+    float lx = CH_CX + CH_R * MX[st] + 4.0f * side, ly = CH_CY + CH_R * MY[st], vx = lx, vy = ly;
+    int align = side > 0 ? 0 : 100;
+    if (side != 0) ly -= 16.0f;
+    else {
+      const float wn = 6.0f * (float)strlen(name), wv = 6.0f * (float)strlen(val);
+      lx -= (wn + 4.0f + wv) / 2.0f;
+      vx = lx + wn + 4.0f;
+      ly = vy = ly + (MY[st] < 0 ? -18.0f : 2.0f);
+      align = 0;
+    }
     const drawn_t* label = NULL;
     const drawn_t* value = NULL;
     for (int i = 0; i < n_drawn; i++) {
-      if (g_drawn[i].style != TS_INSTRUCTIONS_TEXT) continue; /* a face that can be read at this size */
+      if (g_drawn[i].style != TS_WINDOW) continue; /* a face that can be read */
       if (!strcmp(g_drawn[i].text, name)) label = &g_drawn[i];
-      if (!strcmp(g_drawn[i].text, val) && fabsf(g_drawn[i].x - lx) < 0.01f && fabsf(g_drawn[i].y - (ly + OY[st] + 8.0f)) < 0.01f) value = &g_drawn[i];
+      if (!strcmp(g_drawn[i].text, val) && fabsf(g_drawn[i].x - vx) < 0.01f && fabsf(g_drawn[i].y - vy) < 0.01f) value = &g_drawn[i];
     }
-    CHECK(label && fabsf(label->x - (lx + OX[st])) < 0.01f && fabsf(label->y - (ly + OY[st])) < 0.01f && label->align_x100 == 50,
+    CHECK(label && fabsf(label->x - lx) < 0.01f && fabsf(label->y - ly) < 0.01f && label->align_x100 == align,
           "trial %d %s species %d: the name of stat %d at %.2f %.2f", trial, when, m->species, st, label ? (double)label->x : 0.0, label ? (double)label->y : 0.0);
-    CHECK(value && (v->chart_ivs[st] == 31) == (value->color == text_color(TS_SUMMARY_GOLD, false)), "trial %d %s species %d: the value of stat %d (%s)", trial, when, m->species, st, val);
+    CHECK(value && value->align_x100 == align && (v->chart_ivs[st] == 31) == (value->color == text_color(TS_SUMMARY_GOLD, false)), "trial %d %s species %d: the value of stat %d (%s)", trial, when, m->species, st, val);
   }
+}
+/* ---- the right box ---- */
+#define ART_EDGE RR_RGBA(0x18, 0x18, 0x18, 255)
+#define ART_BAR RR_RGBA(0x49, 0x49, 0x49, 255)
+#define ART_BAR_EDGE RR_RGBA(0x38, 0x38, 0x38, 255)
+#define ART_ROWS RR_RGBA(0x7b, 0x7b, 0x7b, 255)
+#define ART_BAND RR_RGBA(0x9b, 0x9b, 0x9b, 255)
+#define ART_BULLET RR_RGBA(0xa8, 0x9d, 0x9d, 255)
+#define ART_DOT RR_RGBA(0x61, 0xe3, 0xf3, 255)
+static int seen_long;
+static int seen_rows_n[7];
+static bool rect_at(float x, float y, float w, float h, rr_color c) {
+  for (int i = 0; i < n_trect; i++)
+    if (g_trect[i].x == x && g_trect[i].y == y && g_trect[i].w == w && g_trect[i].h == h && g_trect[i].c == c) return true;
+  return false;
+}
+static int rects_of(rr_color c) {
+  int n = 0;
+  for (int i = 0; i < n_trect; i++) n += g_trect[i].c == c;
+  return n;
+}
+static const drawn_t* at(const char* text, float x, float y, int align) {
+  for (int i = 0; i < n_drawn; i++)
+    if (g_drawn[i].x == x && g_drawn[i].y == y && g_drawn[i].align_x100 == align && !strcmp(g_drawn[i].text, text)) return &g_drawn[i];
+  return NULL;
+}
+/* one row: grey, its bullet in the middle of its height, a light band under it */
+static bool row_at(int y, int h) {
+  return rect_at(204, (float)y, 184, (float)h, ART_ROWS) && rect_at(209, (float)(y + h / 2 - 2), 4, 4, ART_BULLET) && rect_at(204, (float)(y + h), 184, 4, ART_BAND);
+}
+/* a title bar with the growth rate in the row under it, then one row for each thing the page knows, in order, sharing the height that is left (40 px a row at
+ * the most), over upstream's dotted box */
+static void check_box(const pdp_state* m, int trial, const char* when) {
+  const pdp_view* v = &m->v;
+  const uint16_t sp = m->species;
+  char t[200], form[200] = "";
+  static const char* const GROWTH[6] = {"<growth:erratic>", "<growth:fast>", "<growth:mediumFast>", "<growth:mediumSlow>", "<growth:slow>", "<growth:fluctuating>"};
+#define WHO "trial %d %s species %d", trial, when, sp
+  CHECK(n_tiles == 2 && g_tiles[0].x == 204 && g_tiles[0].y == 12 && g_tiles[0].w == 184 && g_tiles[0].h == 165 && g_tiles[1].x == 204 && g_tiles[1].y == 177 &&
+            g_tiles[1].w == 184 && g_tiles[1].h == 51 && g_tiles[0].sx == 108 && g_tiles[0].sy == 8 && g_tiles[1].sx == 108 && g_tiles[1].sy == 8,
+        "trial %d %s species %d: the dotted box (%d pieces)", trial, when, sp, n_tiles);
+  int y = 12;
+  const bool grow = v->growth >= 0 && v->growth < 6;
+  CHECK(count_prefix("<growth:") == (grow ? 1 : 0) && !!find("<pokedexUiHandler:growthRate>") == grow, WHO);
+  CHECK(rects_of(ART_BAR) == grow && rects_of(ART_DOT) == grow, WHO);
+  if (grow) {
+    CHECK(rect_at(204, 12, 184, 1, ART_EDGE) && rect_at(204, 13, 184, 18, ART_BAR) && rect_at(204, 31, 184, 1, ART_BAR_EDGE) && rect_at(209, 20, 4, 4, ART_DOT), WHO);
+    const drawn_t* title = at("<pokedexUiHandler:growthRate>", 218, 14, 0);
+    CHECK(title && title->style == TS_WINDOW, "trial %d %s species %d: the growth rate's title", trial, when, sp);
+    const drawn_t* value = at(GROWTH[v->growth], 218, 36, 0);
+    CHECK(row_at(32, 24) && value && value->style == TS_WINDOW, "trial %d %s species %d: the growth rate", trial, when, sp);
+    y = 60;
+  }
+  if (v->form_shown && !v->form_blank) esf_form_text(sp, v->form_text_of, &LOCALE, form, sizeof form);
+  const bool stars = v->icons[0] != PDP_ICON_HIDDEN || v->icons[1] != PDP_ICON_HIDDEN || v->icons[2] != PDP_ICON_HIDDEN || v->luck > 0;
+  const int n = (form[0] != 0) + (v->uncaught != 0) + (v->caught_count >= 0) + (v->hatched_icon >= 0) + (v->candy >= 0) + stars;
+  CHECK(rects_of(ART_ROWS) == n + grow && rects_of(ART_BULLET) == n + grow && rects_of(ART_BAND) == n + grow, "trial %d %s species %d: %d rows, %d drawn", trial, when, sp, n + grow, rects_of(ART_ROWS));
+  seen_rows_n[n]++;
+  int h = n ? (228 - y) / n - 4 : 0;
+  if (h > 40) h = 40;
+  CHECK(h >= 20 || !n, WHO); /* room for a line of 16 px text */
+  if (form[0]) {
+    const drawn_t* d = at(form, 218, (float)(y + h / 2 - 8), 0);
+    CHECK(row_at(y, h) && d && d->style == TS_WINDOW, "trial %d %s species %d: form '%s'", trial, when, sp, form);
+    y += h + 4;
+  }
+  CHECK(!!find("<pokedexUiHandler:uncaught>") == v->uncaught, WHO);
+  if (v->uncaught) {
+    CHECK(row_at(y, h) && at("<pokedexUiHandler:uncaught>", 218, (float)(y + h / 2 - 8), 0), WHO);
+    y += h + 4;
+  }
+  CHECK(!!image("images/items", "pb") == (!v->uncaught && v->caught_count >= 0), WHO);
+  if (v->caught_count >= 0) {
+    const image_t* pb = image("images/items", "pb");
+    snprintf(t, sizeof t, "%d", v->caught_count);
+    CHECK(row_at(y, h) && pb && pb->x == 234 && pb->y == (float)(y + h / 2) && at(t, 376, (float)(y + h / 2 - 8), 100), "trial %d %s species %d: caught %s", trial, when, sp, t);
+    y += h + 4;
+  }
+  CHECK(images_of("images/egg/egg_icons") == (!v->uncaught && v->hatched_icon >= 0), WHO);
+  if (v->hatched_icon >= 0) {
+    char frame[16];
+    if (v->hatched_icon == 4) snprintf(frame, sizeof frame, "manaphy");
+    else snprintf(frame, sizeof frame, "%d", v->hatched_icon);
+    const image_t* egg = image("images/egg/egg_icons", frame);
+    snprintf(t, sizeof t, "%d", v->hatched_count);
+    CHECK(row_at(y, h) && egg && egg->x == 234 && egg->y == (float)(y + h / 2) && at(t, 376, (float)(y + h / 2 - 8), 100), "trial %d %s species %d: hatched %s", trial, when, sp, t);
+    y += h + 4;
+  }
+  const bool candy = !v->uncaught && v->candy >= 0;
+  CHECK(!!image("images/items", "candy") == candy && !!image("images/items", "candy_overlay") == candy, WHO);
+  CHECK(count_prefix("\xC3\x97") == (candy ? 1 : 0), WHO);
+  if (candy) {
+    const image_t* c = image("images/items", "candy");
+    CHECK(c->tint == rgb(0x100000u + (uint32_t)m->starter_id), WHO);
+    CHECK(image("images/items", "candy_overlay")->tint == rgb(0x200000u + (uint32_t)m->starter_id), WHO);
+    snprintf(t, sizeof t, "\xC3\x97%d", v->candy);
+    CHECK(row_at(y, h) && c->x == 218 && c->y == (float)(y + h / 2 - 16) && at(t, 376, (float)(y + h / 2 - 8), 100), "trial %d %s species %d: candy %s", trial, when, sp, t);
+    y += h + 4;
+  }
+  const int crop = candy && v->candy_crop > 0 ? (int)v->candy_crop : 0;
+  CHECK(n_crops == (candy && v->candy_crop > 0), "trial %d %s species %d: crop %f", trial, when, sp, (double)v->candy_crop);
+  if (n_crops) CHECK(g_crop.h == crop && g_crop.w == 16 && g_crop.tint == RR_RGBA(0, 0, 0, 128) && g_crop.y == image("images/items", "candy")->y, WHO);
+  int want_icons = 0;
+  for (int i = 0; i < 3; i++) {
+    char frame[16];
+    snprintf(frame, sizeof frame, "%d", i);
+    const image_t* im = image("images/ui/shiny_icons", frame);
+    const bool on = !v->uncaught && v->icons[i] != PDP_ICON_HIDDEN;
+    CHECK(!!im == on, "trial %d %s species %d: star %d", trial, when, sp, i);
+    want_icons += on;
+    if (im && on)
+      CHECK(im->x == 234.0f + 20.0f * (float)i && im->y == (float)(y + h / 2) &&
+                im->tint == (v->icons[i] == PDP_ICON_BLACK ? RR_RGBA(0, 0, 0, 255) : v->icons[i] == PDP_ICON_GREY ? RR_RGBA(0x50, 0x50, 0x50, 255) : rgb(TINT[i])),
+            "trial %d %s species %d: star %d", trial, when, sp, i);
+  }
+  CHECK(images_of("images/ui/shiny_icons") == want_icons, WHO);
+  CHECK(!!find("<common:luckIndicator>") == (v->luck > 0), WHO);
+  if (v->luck > 0) {
+    snprintf(t, sizeof t, "%d", v->luck);
+    const drawn_t* d = at(t, 376, (float)(y + h / 2 - 8), 100);
+    CHECK(at("<common:luckIndicator>", 362, (float)(y + h / 2 - 8), 100) && d && d->style == TS_LUCK_VALUE && d->color == rgb(TINT[v->luck - 1]), WHO);
+  }
+  if (stars) CHECK(row_at(y, h), WHO);
+#undef WHO
 }
 static void check_page(const pdp_state* m, int trial, const char* when) {
   const pdp_view* v = &m->v;
   const uint16_t sp = m->species;
-  char t[200], u[200];
+  char t[200];
 #define WHO "trial %d %s species %d", trial, when, sp
   /* ---- top */
   draw(0);
@@ -377,80 +556,32 @@ static void check_page(const pdp_state* m, int trial, const char* when) {
     if (v->category_special == 0) snprintf(t, sizeof t, "<pokemonCategory:%sCategory>", gm_enum_camel(GM_E_SPECIES_ID, sp, camel, sizeof camel));
     else if (v->category_special == 1) snprintf(t, sizeof t, "<pokemonCategory:mega%sCategory>", sp == 160 ? "Feraligatr" : sp == 491 ? "Darkrai" : sp == 678 ? "Meowstic" : "Drampa");
     else snprintf(t, sizeof t, "<pokemonCategory:%sCategory>", SPECIAL[v->category_special]);
-    CHECK(find(t) != NULL, "trial %d %s species %d: %s", trial, when, sp, t);
+    d = find(t);
+    CHECK(d != NULL && d->style == TS_SUMMARY_GRAY, "trial %d %s species %d: %s", trial, when, sp, t);
   }
   const drawn_t* male = find("\xE2\x99\x82");
   const drawn_t* female = find("\xE2\x99\x80");
   CHECK(!!male == (v->gender == 0) && !!female == (v->gender == 1), WHO);
   if (male) CHECK(male->color == RR_RGBA(0x40, 0xc8, 0xf8, 255), WHO);
   if (female) CHECK(female->color == RR_RGBA(0xf8, 0x98, 0x90, 255), WHO);
+  if (male || female) { /* right after the name, on its line */
+    const drawn_t* g = male ? male : female;
+    snprintf(t, sizeof t, "Species%d", sp);
+    const char* name = v->name_shown ? t : "???";
+    CHECK(g->x == 100.0f + 6.0f * (float)strlen(name) / 2.0f + 4.0f && g->y == 180 && g->align_x100 == 0, "trial %d %s species %d: the gender at %f %f", trial, when, sp, (double)g->x, (double)g->y);
+  }
   const int want_types = v->type1 < 0 ? 0 : v->type2 >= 0 ? 2 : 1;
   CHECK(n_types == want_types, WHO);
   if (want_types >= 1 && n_types >= 1) CHECK(g_types[0].type == v->type1 && g_types[0].y == 206, WHO);
   if (want_types == 2 && n_types == 2) CHECK(g_types[1].type == v->type2 && g_types[1].x > g_types[0].x + 31, WHO);
   if (want_types == 1 && n_types == 1) CHECK(g_types[0].x == 84, WHO);
-  if (v->form_shown && !v->form_blank) {
-    esf_form_text(sp, v->form_text_of, &LOCALE, u, sizeof u);
-    if (u[0]) {
-      d = find(u);
-      CHECK(d && d->y == 18, "trial %d %s species %d: form '%s'", trial, when, sp, u);
-    }
-  } else {
-    for (int i = 0; i < n_drawn; i++) CHECK(!(g_drawn[i].x == 214 && g_drawn[i].y == 18), WHO);
-  }
-  static const char* const GROWTH[6] = {"<growth:erratic>", "<growth:fast>", "<growth:mediumFast>", "<growth:mediumSlow>", "<growth:slow>", "<growth:fluctuating>"};
-  CHECK(count_prefix("<growth:") == (v->growth >= 0 ? 1 : 0) && !!find("<pokedexUiHandler:growthRate>") == (v->growth >= 0), WHO);
-  if (v->growth >= 0) CHECK(find(GROWTH[v->growth]) != NULL, WHO);
-  d = find("<common:luckIndicator>");
-  CHECK(!!d == (v->luck > 0), WHO);
-  if (v->luck > 0) {
-    snprintf(t, sizeof t, "%d", v->luck);
-    bool found = false;
-    for (int i = 0; i < n_drawn; i++) found |= g_drawn[i].style == TS_LUCK_VALUE && !strcmp(g_drawn[i].text, t) && g_drawn[i].color == rgb(TINT[v->luck - 1]);
-    CHECK(found, WHO);
-  }
-  CHECK(!!find("<pokedexUiHandler:uncaught>") == v->uncaught, WHO);
-  CHECK(!!image("images/items", "pb") == (!v->uncaught && v->caught_count >= 0), WHO);
-  if (!v->uncaught && v->caught_count >= 0) {
-    snprintf(t, sizeof t, "%d", v->caught_count);
-    d = find(t);
-    CHECK(d != NULL, WHO);
-  }
-  CHECK(images_of("images/egg/egg_icons") == (!v->uncaught && v->hatched_icon >= 0), WHO);
-  if (!v->uncaught && v->hatched_icon >= 0) {
-    char frame[16];
-    if (v->hatched_icon == 4) snprintf(frame, sizeof frame, "manaphy");
-    else snprintf(frame, sizeof frame, "%d", v->hatched_icon);
-    CHECK(image("images/egg/egg_icons", frame) != NULL, WHO);
-    snprintf(t, sizeof t, "%d", v->hatched_count);
-    bool found = false;
-    for (int i = 0; i < n_drawn; i++) found |= g_drawn[i].x == 214 + 120 && !strcmp(g_drawn[i].text, t);
-    CHECK(found, WHO);
-  }
-  const bool candy = !v->uncaught && v->candy >= 0;
-  CHECK(!!image("images/items", "candy") == candy && !!image("images/items", "candy_overlay") == candy, WHO);
-  CHECK(count_prefix("\xC3\x97") == (candy ? 1 : 0), WHO);
-  if (candy) {
-    CHECK(image("images/items", "candy")->tint == rgb(0x100000u + (uint32_t)m->starter_id), WHO);
-    CHECK(image("images/items", "candy_overlay")->tint == rgb(0x200000u + (uint32_t)m->starter_id), WHO);
-    snprintf(t, sizeof t, "\xC3\x97%d", v->candy);
-    CHECK(find(t) != NULL, WHO);
-  }
-  const int crop = candy && v->candy_crop > 0 ? (int)v->candy_crop : 0;
-  CHECK(n_crops == (candy && v->candy_crop > 0), "trial %d %s species %d: crop %f", trial, when, sp, (double)v->candy_crop);
-  if (n_crops) CHECK(g_crop.h == crop && g_crop.w == 16 && g_crop.tint == RR_RGBA(0, 0, 0, 128) && g_crop.y == image("images/items", "candy")->y, WHO);
-  int want_icons = 0;
-  for (int i = 0; i < 3; i++) {
-    char frame[16];
-    snprintf(frame, sizeof frame, "%d", i);
-    const image_t* im = image("images/ui/shiny_icons", frame);
-    const bool on = !v->uncaught && v->icons[i] != PDP_ICON_HIDDEN;
-    CHECK(!!im == on, "trial %d %s species %d: star %d", trial, when, sp, i);
-    want_icons += on;
-    if (im && on)
-      CHECK(im->tint == (v->icons[i] == PDP_ICON_BLACK ? RR_RGBA(0, 0, 0, 255) : v->icons[i] == PDP_ICON_GREY ? RR_RGBA(0x80, 0x80, 0x80, 255) : rgb(TINT[i])), "trial %d %s species %d: star %d", trial, when, sp, i);
-  }
-  CHECK(images_of("images/ui/shiny_icons") == want_icons, WHO);
+  check_box(m, trial, when);
+  /* the Pokemon stands on the same platform at the same height whatever it is; neither in the stats view */
+  const bool stood = !v->chart_shown && v->sprite_shown;
+  CHECK(n_platforms == (stood ? 1 : 0), WHO);
+  if (stood) CHECK(!strcmp(g_platform.biome, "plains") && g_platform.x == 100 && g_platform.y == 154, "trial %d %s species %d: the platform at %f %f", trial, when, sp, (double)g_platform.x, (double)g_platform.y);
+  if (n_sprite_draw) CHECK(g_feet_x == 100 && g_feet_y == 158 && g_sprite_max_h == 116, "trial %d %s species %d: the feet at %f %f", trial, when, sp, (double)g_feet_x, (double)g_feet_y);
+  if (n_icons) CHECK(g_icon.x == 68 && g_icon.y == 98 && g_icon.scale == 2.0f, WHO);
   check_chart(m, trial, when);
   /* ---- bottom */
   draw(1);
@@ -791,11 +922,11 @@ int main(void) {
             CHECK(c && c->x == 160 && c->y == 160 && c->align_x100 == 50, "trial %d species %d: the count '%s'", trial, sp, t);
             snprintf(t, sizeof t, "<ribbons:achieved.%s>", pdt_ribbon_key(rib[at]));
             const drawn_t* d = find(t);
-            CHECK(d && d->x == 8 && d->y == 178 && d->style == TS_TOOLTIP_CONTENT, "trial %d species %d: '%s'", trial, sp, t);
+            CHECK(d && d->x == 12 && d->y == 191 && d->style == TS_WINDOW && n_desc_windows == 1 && n_clips == 1, "trial %d species %d: '%s'", trial, sp, t);
           } else {
             int tips = 0;
-            for (int q = 0; q < n_drawn; q++) tips += g_drawn[q].style == TS_TOOLTIP_CONTENT;
-            CHECK(tips == 0 && n_drawn == 1, "trial %d species %d: an empty tray says nothing (%d)", trial, sp, n_drawn);
+            for (int q = 0; q < n_drawn; q++) tips += g_drawn[q].x == 12 && g_drawn[q].y == 191;
+            CHECK(tips == 0 && n_desc_windows == 0 && n_drawn == 1, "trial %d species %d: an empty tray says nothing (%d)", trial, sp, n_drawn);
           }
           seen_tray_icons += shown;
           seen_tray_down += top > 0;
@@ -880,19 +1011,19 @@ int main(void) {
             char t[128], camel[64];
             int st = TS_WINDOW;
             if (en->kind == PDE_ABILITY) snprintf(t, sizeof t, "Ability%d", en->id), st = en->lit ? TS_SETTINGS_VALUE : TS_SHADOW_TEXT;
-            else if (en->kind == PDE_HIDDEN_HEADER) snprintf(t, sizeof t, "<pokedexUiHandler:hidden>"), st = TS_MONEY_WINDOW;
-            else if (en->kind == PDE_PASSIVE_HEADER) snprintf(t, sizeof t, "<pokedexUiHandler:passive>"), st = TS_MONEY_WINDOW;
+            else if (en->kind == PDE_HIDDEN_HEADER) snprintf(t, sizeof t, "<pokedexUiHandler:hidden>"), st = TS_SUMMARY_GOLD;
+            else if (en->kind == PDE_PASSIVE_HEADER) snprintf(t, sizeof t, "<pokedexUiHandler:passive>"), st = TS_SUMMARY_GOLD;
             else if (en->kind == PDE_CANCEL) snprintf(t, sizeof t, "<menu:cancel>");
-            else if (en->kind == PDE_COMMON_HEADER) snprintf(t, sizeof t, "<pokedexUiHandler:common>"), st = TS_MONEY_WINDOW;
-            else if (en->kind == PDE_RARE_HEADER) snprintf(t, sizeof t, "<pokedexUiHandler:rare>"), st = TS_MONEY_WINDOW;
+            else if (en->kind == PDE_COMMON_HEADER) snprintf(t, sizeof t, "<pokedexUiHandler:common>"), st = TS_SUMMARY_GOLD;
+            else if (en->kind == PDE_RARE_HEADER) snprintf(t, sizeof t, "<pokedexUiHandler:rare>"), st = TS_SUMMARY_GOLD;
             else if (en->kind == PDE_BIOME) {
               pdt_biome_label(en, &LOCALE, t, sizeof t);
               CHECK(!strncmp(t, "<biome:", 7), "trial %d: a biome row '%s'", trial, t);
               seen_biome_rows++;
             }
-            else if (en->kind == PDE_PREVO_HEADER) snprintf(t, sizeof t, "<pokedexUiHandler:prevolutions>"), st = TS_MONEY_WINDOW;
-            else if (en->kind == PDE_EVO_HEADER) snprintf(t, sizeof t, "<pokedexUiHandler:evolutions>"), st = TS_MONEY_WINDOW;
-            else if (en->kind == PDE_FORMS_HEADER) snprintf(t, sizeof t, "<pokedexUiHandler:forms>"), st = TS_MONEY_WINDOW;
+            else if (en->kind == PDE_PREVO_HEADER) snprintf(t, sizeof t, "<pokedexUiHandler:prevolutions>"), st = TS_SUMMARY_GOLD;
+            else if (en->kind == PDE_EVO_HEADER) snprintf(t, sizeof t, "<pokedexUiHandler:evolutions>"), st = TS_SUMMARY_GOLD;
+            else if (en->kind == PDE_FORMS_HEADER) snprintf(t, sizeof t, "<pokedexUiHandler:forms>"), st = TS_SUMMARY_GOLD;
             else if (en->kind == PDE_PREVO || en->kind == PDE_EVO || en->kind == PDE_FORM) {
               pdt_species_label(en, &LOCALE, t, sizeof t);
               st = en->lit ? TS_WINDOW : TS_SHADOW_TEXT;
@@ -919,19 +1050,20 @@ int main(void) {
           }
           int rows_drawn = 0, descs = 0;
           for (int q = 0; q < n_drawn; q++)
-            rows_drawn += (g_drawn[q].x == name_x || g_drawn[q].x == 84 || g_drawn[q].x == 94) && g_drawn[q].style != TS_TOOLTIP_CONTENT, descs += g_drawn[q].style == TS_TOOLTIP_CONTENT;
+            rows_drawn += g_drawn[q].x == name_x || g_drawn[q].x == 84 || g_drawn[q].x == 94, descs += g_drawn[q].x == 12 && g_drawn[q].y == 191;
           CHECK(rows_drawn == l.rows, "trial %d: %d rows for %d", trial, rows_drawn, l.rows);
           const pdp_entry* at = &e[l.scroll + l.cursor];
           const bool to_species = at->kind == PDE_PREVO || at->kind == PDE_EVO || at->kind == PDE_FORM;
           CHECK(descs == (at->kind == PDE_ABILITY || opt == 2 || (opt == 4 && at->kind == PDE_MOVE) || to_species), "trial %d species %d: description", trial, sp);
+          CHECK(n_desc_windows == descs && n_clips == descs && !g_clipped, "trial %d species %d: a window when there is something to say, and only then (%d %d)", trial, sp, n_desc_windows, descs);
           if (to_species) { /* the condition under the list */
             char t[400];
             if (at->kind == PDE_FORM) pdt_form_text(at->ref, &LOCALE, t, sizeof t);
             else pdt_evolution_text(at->ref, &LOCALE, t, sizeof t);
             const drawn_t* d = NULL;
             for (int q = 0; q < n_drawn; q++)
-              if (g_drawn[q].style == TS_TOOLTIP_CONTENT) d = &g_drawn[q];
-            CHECK(d && d->x == 8 && d->y == 178 && !strncmp(d->text, t, sizeof d->text - 1), "trial %d species %d: condition '%s' wanted '%s'", trial, sp, d ? d->text : "", t);
+              if (g_drawn[q].x == 12 && g_drawn[q].y == 191 && g_drawn[q].style == TS_WINDOW) d = &g_drawn[q];
+            CHECK(d && !strncmp(d->text, t, sizeof d->text - 1), "trial %d species %d: condition '%s' wanted '%s'", trial, sp, d ? d->text : "", t);
           }
           if (opt == 4 && at->kind == PDE_MOVE) { /* the line under the TM moves */
             int number = 0, tier = 0;
@@ -940,7 +1072,7 @@ int main(void) {
             char t[200];
             snprintf(t, sizeof t, "<pokedexUiHandler:tmMove number=%03d tier=<modifier:tier.%s>>", number, TIER[tier % 6]);
             const drawn_t* d = find(t);
-            CHECK(d && d->y == 178 && d->x == 8, "trial %d species %d: '%s'", trial, sp, t);
+            CHECK(d && d->y == 191 && d->x == 12, "trial %d species %d: '%s'", trial, sp, t);
             seen_tm_line++;
           }
           if (opt == 2) { /* the line under the level moves */
@@ -952,12 +1084,30 @@ int main(void) {
               seen_note[pdp_move_note(at)]++;
             }
             const drawn_t* d = find(t);
-            CHECK(d && d->y == 178 && d->x == 8, "trial %d species %d: '%s'", trial, sp, t);
+            CHECK(d && d->y == 191 && d->x == 12, "trial %d species %d: '%s'", trial, sp, t);
           }
           if (at->kind == PDE_ABILITY) {
             char t[128], camel[64];
             snprintf(t, sizeof t, "<ability:%s.description>", gm_enum_camel(GM_E_ABILITY_ID, at->id, camel, sizeof camel));
-            CHECK(find(t) && find(t)->y == 178, "trial %d species %d: %s", trial, sp, t);
+            CHECK(find(t) && find(t)->y == 191, "trial %d species %d: %s", trial, sp, t);
+            if (trial % 16 == 0) { /* more than two lines: the words go up inside the window as time passes, and start over after a frame without them */
+              g_now += 5000;
+              g_no_words = true;
+              draw(1);
+              CHECK(n_desc_windows == 0 && n_clips == 0, "trial %d species %d: nothing to say, no window", trial, sp);
+              g_no_words = false;
+              g_desc_lines = 4;
+              draw(1);
+              CHECK(find(t) && find(t)->y == 181, "trial %d species %d: a long description starts at the top", trial, sp);
+              g_now += 5000;
+              draw(1);
+              CHECK(find(t) && find(t)->y == 181 - (64 - 36), "trial %d species %d: a long description scrolls to its end (%f)", trial, sp, (double)(find(t) ? find(t)->y : 0));
+              g_desc_lines = 2;
+              draw(1);
+              CHECK(find(t) && find(t)->y == 183, "trial %d species %d: two lines sit in the middle and stand still (%f)", trial, sp, (double)(find(t) ? find(t)->y : 0));
+              g_desc_lines = 0;
+              seen_long++;
+            }
           }
           seen_rows += l.rows;
           seen_scrolled += l.scroll > 0;
@@ -1660,6 +1810,8 @@ int main(void) {
   CHECK(seen_note_y > 20 && seen_nobiome > 5 && seen_noevo > 5 && seen_biome_rows > 500 && seen_species_rows > 500 && seen_dim > 100 && seen_scrolls_lists > 0, "lane E %d %d %d %d %d %d %d", seen_nobiome, seen_noevo, seen_biome_rows, seen_species_rows, seen_dim, seen_small, seen_scrolls_lists);
   CHECK(seen_tray > 200 && seen_tray_icons > 3000 && seen_tray_down > 5 && seen_no_ribbons > 20, "ribbons %d %d %d %d %d", seen_tray, seen_tray_icons, seen_tray_down, seen_no_ribbons, seen_tray_empty);
   CHECK(seen_crop > 50 && seen_uncaught > 50 && seen_female > 50 && seen_star > 20 && seen_black > 20 && seen_grey > 20, "reach %d %d %d %d %d %d", seen_crop, seen_uncaught, seen_female, seen_star, seen_black, seen_grey);
+  CHECK(seen_rows_n[1] > 100 && seen_rows_n[2] > 100 && seen_rows_n[3] > 100 && seen_rows_n[4] > 100 && seen_rows_n[5] > 100, "rows in the right box %d %d %d %d %d", seen_rows_n[1], seen_rows_n[2], seen_rows_n[3], seen_rows_n[4], seen_rows_n[5]);
+  CHECK(seen_long > 5, "long descriptions reached %d", seen_long);
   printf("pokedexpage_screen_test: %d checks, %d failed\n", checks, failed);
   return failed ? 1 : 0;
 }

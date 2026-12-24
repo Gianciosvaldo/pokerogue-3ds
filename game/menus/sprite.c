@@ -268,3 +268,27 @@ const rr_frame* menu_sprite_frame(const menu_sprite* s, uint32_t ms) {
   if (!s->n) return NULL;
   return s->frames[(ms / 100) % (uint32_t)s->n];
 }
+
+/* The empty rows under the lowest drawn row of the animation: some sprites (mostly Gen 9's single pictures) have them, and would float above the platform
+ * (battle_view.c foot_gap, lorenzo 2026-10-11). */
+static int foot_gap(const menu_sprite* s) {
+  int gap = 0;
+  for (int i = 0; i < s->n; i++) {
+    const rr_frame* f = s->frames[i];
+    const int g = f->src_h - f->off_y - f->h;
+    if (i == 0 || g < gap) gap = g;
+  }
+  return gap > 0 ? gap : 0;
+}
+
+bool menu_sprite_stand(const menu_sprite* s, uint32_t ms, float x, float feet, float max_h, rr_color tint) {
+  const rr_frame* f = menu_sprite_frame(s, ms);
+  if (!f) return false;
+  rr_draw_opts o = RR_DEFAULT_OPTS;
+  o.origin_x = 0.5f;
+  o.origin_y = 1.0f;
+  o.tint = tint;
+  if (max_h > 0 && f->src_h > max_h) o.scale_x = o.scale_y = max_h / (float)f->src_h;
+  rr_draw(f, x, feet + (float)foot_gap(s) * o.scale_y, &o);
+  return true;
+}

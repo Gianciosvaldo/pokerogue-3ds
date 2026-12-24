@@ -205,7 +205,8 @@ bool ra_species_types(int species, int form, int* t1, int* t2) {
   }
 }
 void ra_icon(int species, int form, int gender, bool shiny, float x, float y, float scale, rr_color tint) {
-  (void)form, (void)gender, (void)shiny, (void)x, (void)y, (void)tint;
+  (void)form, (void)gender, (void)shiny, (void)x, (void)y;
+  CHECK(tint == RR_RGBA(255, 255, 255, 255), "an icon is drawn solid, in its own colours");
   n_icon++;
   g_last_icon_species = species;
   g_last_icon_scale = scale;
@@ -222,8 +223,19 @@ void ra_sprite_free(void) {
   if (g_sprite_loaded) n_sprite_free++;
   g_sprite_loaded = false;
 }
-bool ra_sprite_draw(float x, float y, uint32_t ms, float max_h) {
-  (void)x, (void)y, (void)ms, (void)max_h;
+static char g_platform_biome[48];
+static float g_platform_x, g_platform_y, g_feet_x, g_feet_y, g_stand_max_h;
+static int n_platforms, n_platform_after_sprite;
+void ui_platform(const char* biome, float x, float y) {
+  snprintf(g_platform_biome, sizeof g_platform_biome, "%s", biome);
+  g_platform_x = x, g_platform_y = y;
+  n_platforms++;
+  n_platform_after_sprite += n_sprite_draw > 0;
+}
+bool ra_sprite_stand(float x, float feet, uint32_t ms, float max_h, rr_color tint) {
+  (void)ms;
+  CHECK(tint == RR_RGBA(255, 255, 255, 255), "the Nemesis is drawn in its own colours");
+  g_feet_x = x, g_feet_y = feet, g_stand_max_h = max_h;
   if (!g_sprite_loaded) return false;
   n_sprite_draw++;
   return true;
@@ -829,8 +841,16 @@ static void test_sprite_timing(void) {
   CHECK(n_sprite_load == 0, "100 ms is not enough");
   tick(60);
   CHECK(n_sprite_load == 1, "one load after the cursor rested");
+  n_platforms = n_platform_after_sprite = n_sprite_draw = 0;
   draw(0);
   CHECK(n_sprite_draw == 1, "the sprite is drawn");
+  {
+    char biome[48];
+    gm_enum_lower(GM_E_BIOME_ID, 3, biome, sizeof biome);
+    CHECK(n_platforms == 1 && n_platform_after_sprite == 0 && !strcmp(g_platform_biome, biome) && g_platform_x == 160 && g_platform_y == 116,
+          "one platform of the Nemesis's biome, under the sprite (%d '%s' %f %f)", n_platforms, g_platform_biome, (double)g_platform_x, (double)g_platform_y);
+    CHECK(g_feet_x == 160 && g_feet_y == 120 && g_stand_max_h == 96, "the feet on it: %f %f %f", (double)g_feet_x, (double)g_feet_y, (double)g_stand_max_h);
+  }
   /* a held direction: a move every 17 ms never loads */
   const int before = n_sprite_load;
   press(BTN_DOWN);

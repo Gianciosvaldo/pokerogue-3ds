@@ -5,6 +5,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "challenge_select.h" /* chm_desc_scroll */
 #include "egsummary_feed.h"
 #include "gc/gacha.h"
 #include "gm_enum_names.h"
@@ -15,6 +16,7 @@
 #include "pokedexpage_text.h"
 #include "pr/run.h"
 #include "pr_data.h"
+#include "screen_clip.h"
 #include "starter_colors.h"
 #include "ui.h"
 #include "ui_text.h"
@@ -24,7 +26,8 @@
 #define TOP_H 240
 #define SPR_X 100.0f
 #define SPR_Y 104.0f
-#define SPR_MAX_H 128.0f
+#define SPR_MAX_H 116.0f /* one species' form is taller (Mega Zygarde) */
+#define FEET_Y 158.0f    /* where every species stands on the platform (lorenzo: one height for all) */
 #define SPR_DELAY_MS 120.0f
 #define INFO_X 214.0f
 #define MENU_X 40
@@ -40,7 +43,9 @@
 /* the panels */
 #define LIST_Y 4
 #define LIST_ROW_Y(i) (LIST_Y + 5 + (i) * ROW_H)
-#define DESC_Y 178
+/* the window under a list for what the row under the cursor says */
+#define DESC_BOX_Y 176
+#define DESC_BOX_H 46
 /* the ribbon tray: upstream's six columns, four rows of 32 px icons shown (a line with many types has up to seven) */
 #define TRAY_COL_W 36
 #define TRAY_ROW_H 34
@@ -111,6 +116,9 @@ static struct {
   float spr_wait, spr_t0;
   pdp_nav nav; /* upstream's previousSpecies / previousStarterPreferences and filteredIndices: B returns to the pages left, Left / Right walk the list */
   bool spr_back; /* the sprite loaded is the back one */
+  char desc[512]; /* what the window under the list says, and since when (a long one scrolls) */
+  float desc_t0;
+  bool desc_said; /* the window was drawn in the last frame */
 } S;
 
 /* ------------------------------------------------------------------ words */
@@ -603,7 +611,6 @@ static void line(float x0, float y0, float x1, float y1, rr_color c) {
 static void draw_chart(void) {
   static const float MULT[6][2] = {{0, -1}, {0.825f, -0.5f}, {0.825f, 0.5f}, {-0.825f, -0.5f}, {-0.825f, 0.5f}, {0, 1}};
   static const int ORDER[6] = {0, 1, 2, 5, 4, 3}; /* the vertices in drawing order: special attack and speed swapped */
-  static const float LABEL_X[6] = {0, 1, -1, 1, -1, -3}, LABEL_Y[6] = {0, 5, 0, 5, 0, 0}; /* upstream's offsets, so that the labels do not meet */
   const uint8_t* iv = S.P.v.chart_ivs;
   float bx[6], by[6], vx[6], vy[6];
   bool all31 = true;
@@ -622,20 +629,31 @@ static void draw_chart(void) {
   line(CHART_CX + 0.825f * CHART_R, CHART_CY - 0.5f * CHART_R, CHART_CX - 0.825f * CHART_R, CHART_CY + 0.5f * CHART_R, RR_RGBA(255, 255, 255, 255));
   fill_polygon(vx, vy, 6, all31 ? RR_RGBA(0xf8, 0xd0, 0x38, 191) : RR_RGBA(0x98, 0xd8, 0xa0, 191)); /* 0.75 */
   for (int i = 0; i < 6; i++) line(bx[i], by[i], bx[(i + 1) % 6], by[(i + 1) % 6], RR_RGBA(0x48, 0x40, 0x50, 255));
+  /* the names and IVs in the window face (16 px, readable, as on the Egg Summary), not upstream's small hexagon style: on one line above the top
+   * corner and below the bottom one, on two lines starting right of the right corners and ending left of the left ones, so no number lies on the shape */
   for (int st = 0; st < 6; st++) {
-    const float x = CHART_CX + CHART_R * MULT[st][0] * 1.325f, y = CHART_CY + CHART_R * MULT[st][1] * 1.325f - 4.0f;
-    text_opts o = text_defaults();
-    o.origin_x = o.origin_y = 0.5f;
-    /* the pkmnems face, not upstream's hexagon style: at that size the emerald digits of "15" read as "LS" on the 3DS's screen (seen in Azahar) */
-    text_draw(TS_INSTRUCTIONS_TEXT, x + LABEL_X[st], y + LABEL_Y[st], raw_or(STAT_KEYS[st], ""), &o);
+    const float side = MULT[st][0] > 0 ? 1.0f : MULT[st][0] < 0 ? -1.0f : 0.0f;
+    const char* name = raw_or(STAT_KEYS[st], "");
     char val[8];
     snprintf(val, sizeof val, "%d", iv[st]);
+    text_opts o = text_defaults();
     text_opts v = o;
     if (iv[st] == 31) { /* a perfect IV, in the summary's gold */
       v.color = text_color(TS_SUMMARY_GOLD, false);
       v.shadow = text_color(TS_SUMMARY_GOLD, true);
     }
-    text_draw(TS_INSTRUCTIONS_TEXT, x, y + LABEL_Y[st] + 8.0f, val, &v);
+    float x = CHART_CX + CHART_R * MULT[st][0] + 4.0f * side, y = CHART_CY + CHART_R * MULT[st][1];
+    if (side != 0) {
+      o.origin_x = v.origin_x = side > 0 ? 0.0f : 1.0f;
+      text_draw(TS_WINDOW, x, y - 16.0f, name, &o);
+      text_draw(TS_WINDOW, x, y, val, &v);
+    } else {
+      const float gap = 4.0f, wn = text_width(TS_WINDOW, name, &o), wv = text_width(TS_WINDOW, val, &v);
+      x -= (wn + gap + wv) / 2.0f;
+      y += MULT[st][1] < 0 ? -18.0f : 2.0f;
+      text_draw(TS_WINDOW, x, y, name, &o);
+      text_draw(TS_WINDOW, x + wn + gap, y, val, &v);
+    }
   }
 }
 
@@ -646,9 +664,12 @@ static void draw_left(void) {
                         : v->sprite_tint == PDP_SPRITE_GREY ? RR_RGBA(0x80, 0x80, 0x80, 255)
                                                             : RR_RGBA(0, 0, 0, 255);
   if (v->chart_shown) draw_chart();
-  /* the icon at twice its size while the sprite is not there (or the packs have none); with the stats view up, neither */
-  else if (v->sprite_shown && !(S.spr_tried && S.spr_ok && ppa_sprite_draw(SPR_X, SPR_Y, (uint32_t)(ui_now() - S.spr_t0), SPR_MAX_H, tint)))
-    pxa_icon(S.P.species, SPR_X - 32, SPR_Y - 32, 2.0f, tint);
+  else if (v->sprite_shown) { /* with the stats view up, neither sprite nor platform */
+    ui_platform("plains", SPR_X, FEET_Y - 4); /* one platform for every species, at one height: the feet a little in front of its middle */
+    /* the icon at twice its size while the sprite is not there (or the packs have none) */
+    if (!(S.spr_tried && S.spr_ok && ppa_sprite_draw(SPR_X, FEET_Y, (uint32_t)(ui_now() - S.spr_t0), SPR_MAX_H, tint)))
+      pxa_icon(S.P.species, SPR_X - 32, FEET_Y - 60, 2.0f, tint);
+  }
 
   char t[64], dex[8];
   snprintf(dex, sizeof dex, "%04d", v->dex_number);
@@ -657,18 +678,17 @@ static void draw_left(void) {
   if (v->category_shown) {
     text_opts o = text_defaults();
     o.origin_x = 1.0f;
-    text_draw(TS_WINDOW_ALT, 182, 30, category_text(v->category_special), &o);
+    text_draw(TS_SUMMARY_GRAY, 182, 30, category_text(v->category_special), &o);
   }
   text_opts c = text_defaults();
   c.origin_x = 0.5f;
   const char* name = v->name_shown ? i18n_species_name(S.P.species) : "???";
   text_draw(TS_SUMMARY, SPR_X, 180, name ? name : "???", &c);
-  if (v->gender >= 0) {
+  if (v->gender >= 0) { /* right after the name, on its line: not on its own in the sprite's space */
     text_opts g = text_defaults();
-    g.origin_x = 1.0f;
     g.color = v->gender == 1 ? RR_RGBA(0xf8, 0x98, 0x90, 255) : RR_RGBA(0x40, 0xc8, 0xf8, 255);
     g.shadow = v->gender == 1 ? RR_RGBA(0x98, 0x40, 0x38, 255) : RR_RGBA(0x00, 0x60, 0x90, 255);
-    text_draw(TS_SUMMARY, 184, 160, v->gender == 1 ? "\xE2\x99\x80" : "\xE2\x99\x82", &g);
+    text_draw(TS_SUMMARY, SPR_X + text_width(TS_SUMMARY, name ? name : "???", NULL) / 2 + 4, 180, v->gender == 1 ? "\xE2\x99\x80" : "\xE2\x99\x82", &g);
   }
   if (v->type1 >= 0) {
     const bool two = v->type2 >= 0;
@@ -677,7 +697,7 @@ static void draw_left(void) {
   }
 }
 
-/* a candy and its count, the part not yet earned towards the next one darkened from the top */
+/* a candy, the part not yet earned towards the next one darkened from the top */
 static void draw_candy(float x, float y) {
   const pdp_view* v = &S.P.v;
   uint32_t candy = 0xffffff, overlay = 0xffffff;
@@ -693,63 +713,165 @@ static void draw_candy(float x, float y) {
     d.tint = RR_RGBA(0, 0, 0, 128);
     rr_draw_cropped(f, x, y, f->src_w, (int)(v->candy_crop * (float)f->src_h / 16.0f), &d);
   }
-  char t[24];
-  snprintf(t, sizeof t, "\xC3\x97%d", v->candy);
-  text_draw(TS_WINDOW, x + 22, y + 2, t, NULL);
+}
+
+/* ---- the right box in pieces of upstream's egg_summary_bg, as on the Egg Summary: its dotted box, a title bar, grey rows under light bands ---- */
+#define ART_EDGE RR_RGBA(0x18, 0x18, 0x18, 255)
+#define ART_BAR RR_RGBA(0x49, 0x49, 0x49, 255)
+#define ART_BAR_EDGE RR_RGBA(0x38, 0x38, 0x38, 255)
+#define ART_ROWS RR_RGBA(0x7b, 0x7b, 0x7b, 255)
+#define ART_BAND RR_RGBA(0x9b, 0x9b, 0x9b, 255)
+#define ART_BULLET RR_RGBA(0xa8, 0x9d, 0x9d, 255)
+#define ART_DOT RR_RGBA(0x61, 0xe3, 0xf3, 255)
+#define R_X 204
+#define R_Y 12
+#define R_W 184
+#define R_H 216
+#define R_BAR_H 20
+#define R_BAND_H 4
+#define R_ROW_MAX 40
+#define R_ICON_X (R_X + 30)         /* the centre of a row's icon */
+#define R_END_X (R_X + R_W - 12)    /* the right edge of a row's number */
+
+/* the darker pattern of upstream's box, repeated; plain where the picture is missing */
+static void dark_pattern(int x, int y, int w, int h) {
+  const rr_frame* bg = img_frame("images/ui/egg_summary_bg", NULL);
+  if (!bg) {
+    rr_rect((float)x, (float)y, (float)w, (float)h, RR_RGBA(0x76, 0x74, 0x74, 255));
+    return;
+  }
+  for (int dy = 0; dy < h; dy += 165)
+    for (int dx = 0; dx < w; dx += 192) {
+      rr_frame f = *bg;
+      f.x = (int16_t)(bg->x + 108);
+      f.y = (int16_t)(bg->y + 8);
+      f.w = f.src_w = (int16_t)(w - dx < 192 ? w - dx : 192);
+      f.h = f.src_h = (int16_t)(h - dy < 165 ? h - dy : 165);
+      f.off_x = f.off_y = 0;
+      rr_draw(&f, (float)(x + dx), (float)(y + dy), &RR_DEFAULT_OPTS);
+    }
+}
+
+/* a row with its bullet and the band under it */
+static void art_row(int y, int h) {
+  rr_rect(R_X, (float)y, R_W, (float)h, ART_ROWS);
+  rr_rect(R_X + 5, (float)(y + h / 2) - 2, 4, 4, ART_BULLET);
+  rr_rect(R_X, (float)(y + h), R_W, R_BAND_H, ART_BAND);
+}
+
+static void row_number(int y, int h, const char* t) {
+  text_opts o = text_defaults();
+  o.origin_x = 1.0f;
+  text_draw(TS_WINDOW, R_END_X, (float)(y + h / 2 - 8), t, &o);
+}
+
+/* a picture centred on a row */
+static void row_picture(const char* key, const char* frame, float cx, float cy, rr_color tint) {
+  rr_draw_opts o = RR_DEFAULT_OPTS;
+  o.origin_x = o.origin_y = 0.5f;
+  o.tint = tint;
+  img_draw_opts(key, frame, cx, cy, &o);
+}
+
+/* a shiny star. Upstream's atlas gives its second and third frames a trim offset of 15 and 30 px on a picture that is not trimmed: Phaser ignores it, this
+ * port's renderer used it and drew neither star */
+static void star(const char* frame, float cx, float cy, rr_color tint) {
+  const rr_frame* whole = img_frame("images/ui/shiny_icons", frame);
+  if (!whole) return;
+  rr_frame f = *whole;
+  f.off_x = f.off_y = 0;
+  rr_draw_opts o = RR_DEFAULT_OPTS;
+  o.origin_x = o.origin_y = 0.5f;
+  o.tint = tint;
+  rr_draw(&f, cx, cy, &o);
 }
 
 static void draw_right(void) {
   const pdp_view* v = &S.P.v;
   ui_window(200, 8, 192, 224, WIN_NORMAL);
+  dark_pattern(R_X, R_Y, R_W, R_H);
   char t[96];
-  float y = 18;
-  if (v->form_shown && !v->form_blank) {
-    char form[96];
-    esf_form_text(S.P.species, v->form_text_of, &LOCALE, form, sizeof form);
-    text_draw(TS_WINDOW, INFO_X, y, form, NULL);
-  }
-  y += 26;
+  int y = R_Y;
   if (v->growth >= 0 && v->growth < 6) {
-    text_draw(TS_WINDOW_ALT, INFO_X, y, raw_or("pokedexUiHandler:growthRate", "Growth Rate:"), NULL);
-    text_draw(TS_GROWTH_RATE_TYPE, INFO_X + 8, y + 16, raw_or(GROWTH_KEYS[v->growth], ""), NULL);
+    rr_rect(R_X, (float)y, R_W, 1, ART_EDGE);
+    rr_rect(R_X, (float)y + 1, R_W, R_BAR_H - 2, ART_BAR);
+    rr_rect(R_X, (float)y + R_BAR_H - 1, R_W, 1, ART_BAR_EDGE);
+    rr_rect(R_X + 5, (float)y + 8, 4, 4, ART_DOT);
+    text_draw(TS_WINDOW, R_X + 14, (float)y + 2, raw_or("pokedexUiHandler:growthRate", "Growth Rate:"), NULL);
+    y += R_BAR_H;
+    art_row(y, 24);
+    text_draw(TS_WINDOW, R_X + 14, (float)y + 4, raw_or(GROWTH_KEYS[v->growth], ""), NULL);
+    y += 24 + R_BAND_H;
   }
-  y += 38;
-  if (v->luck > 0) {
-    const char* label = raw_or("common:luckIndicator", "Luck:");
-    text_draw(TS_WINDOW_ALT, INFO_X, y, label, NULL);
-    text_opts o = text_defaults();
-    o.color = rgb(VARIANT_TINT[v->luck - 1]);
-    snprintf(t, sizeof t, "%d", v->luck);
-    text_draw(TS_LUCK_VALUE, INFO_X + text_width(TS_WINDOW_ALT, label, NULL) + 6, y, t, &o);
+  char f[96] = "";
+  if (v->form_shown && !v->form_blank) esf_form_text(S.P.species, v->form_text_of, &LOCALE, f, sizeof f);
+  const bool form = f[0] != 0; /* most species have no form name: no empty row for them */
+  const bool stars = v->icons[0] != PDP_ICON_HIDDEN || v->icons[1] != PDP_ICON_HIDDEN || v->icons[2] != PDP_ICON_HIDDEN || v->luck > 0;
+  const int n = form + (v->uncaught != 0) + (v->caught_count >= 0) + (v->hatched_icon >= 0) + (v->candy >= 0) + stars;
+  if (n == 0) return;
+  int h = (R_Y + R_H - y) / n - R_BAND_H;
+  if (h > R_ROW_MAX) h = R_ROW_MAX;
+  if (form) {
+    art_row(y, h);
+    text_draw(TS_WINDOW, R_X + 14, (float)(y + h / 2 - 8), f, NULL);
+    y += h + R_BAND_H;
   }
-  y += 26;
   /* uncaught: the model hides everything below */
-  if (v->uncaught) text_draw(TS_WINDOW, INFO_X, y, raw_or("pokedexUiHandler:uncaught", "Uncaught"), NULL);
+  if (v->uncaught) {
+    art_row(y, h);
+    text_draw(TS_WINDOW, R_X + 14, (float)(y + h / 2 - 8), raw_or("pokedexUiHandler:uncaught", "Uncaught"), NULL);
+    y += h + R_BAND_H;
+  }
   if (v->caught_count >= 0) {
-    img_draw("images/items", "pb", INFO_X, y, 0, 0);
+    art_row(y, h);
+    row_picture("images/items", "pb", R_ICON_X, (float)(y + h / 2), RR_RGBA(255, 255, 255, 255));
     snprintf(t, sizeof t, "%d", v->caught_count);
-    text_draw(TS_WINDOW, INFO_X + 26, y + 2, t, NULL);
+    row_number(y, h, t);
+    y += h + R_BAND_H;
   }
   if (v->hatched_icon >= 0) {
     char frame[16];
     if (v->hatched_icon == 4) snprintf(frame, sizeof frame, "manaphy");
     else snprintf(frame, sizeof frame, "%d", v->hatched_icon);
-    img_draw("images/egg/egg_icons", frame, INFO_X + 90, y, 0, 0);
-    snprintf(t, sizeof t, "%d", v->hatched_count);
-    text_draw(TS_WINDOW, INFO_X + 120, y + 2, t, NULL);
-  }
-  y += 32;
-  if (v->candy >= 0) draw_candy(INFO_X + 2, y);
-  y += 30;
-  for (int i = 0; i < 3; i++) {
-    if (v->icons[i] == PDP_ICON_HIDDEN) continue;
-    char frame[16];
-    snprintf(frame, sizeof frame, "%d", i);
+    art_row(y, h);
     rr_draw_opts o = RR_DEFAULT_OPTS;
-    if (v->icons[i] == PDP_ICON_BLACK) o.tint = RR_RGBA(0, 0, 0, 255);
-    else if (v->icons[i] == PDP_ICON_GREY) o.tint = RR_RGBA(0x80, 0x80, 0x80, 255);
-    else o.tint = rgb(VARIANT_TINT[i]);
-    img_draw_opts("images/ui/shiny_icons", frame, INFO_X + 2 + 20.0f * (float)i, y, &o);
+    o.origin_x = 0.5f; /* the egg's own 13 x 14 px lie at (14, 14) of the 40 x 30 frame */
+    o.origin_y = 0.7f;
+    img_draw_opts("images/egg/egg_icons", frame, R_ICON_X, (float)(y + h / 2), &o);
+    snprintf(t, sizeof t, "%d", v->hatched_count);
+    row_number(y, h, t);
+    y += h + R_BAND_H;
+  }
+  if (v->candy >= 0) {
+    art_row(y, h);
+    draw_candy(R_ICON_X - 16, (float)(y + h / 2) - 16);
+    snprintf(t, sizeof t, "\xC3\x97%d", v->candy);
+    row_number(y, h, t);
+    y += h + R_BAND_H;
+  }
+  if (stars) {
+    art_row(y, h);
+    for (int i = 0; i < 3; i++) {
+      if (v->icons[i] == PDP_ICON_HIDDEN) continue;
+      char frame[16];
+      snprintf(frame, sizeof frame, "%d", i);
+      rr_color tint;
+      if (v->icons[i] == PDP_ICON_BLACK) tint = RR_RGBA(0, 0, 0, 255);
+      else if (v->icons[i] == PDP_ICON_GREY) tint = RR_RGBA(0x50, 0x50, 0x50, 255);
+      else tint = rgb(VARIANT_TINT[i]);
+      star(frame, R_ICON_X + 20.0f * (float)i, (float)(y + h / 2), tint);
+    }
+    if (v->luck > 0) {
+      text_opts o = text_defaults();
+      o.color = rgb(VARIANT_TINT[v->luck - 1]);
+      snprintf(t, sizeof t, "%d", v->luck);
+      text_opts l = text_defaults();
+      l.origin_x = 1.0f;
+      text_draw(TS_WINDOW, R_END_X - 14, (float)(y + h / 2 - 8), raw_or("common:luckIndicator", "Luck:"), &l);
+      text_opts num = o;
+      num.origin_x = 1.0f;
+      text_draw(TS_LUCK_VALUE, R_END_X, (float)(y + h / 2 - 8), t, &num);
+    }
   }
 }
 
@@ -840,7 +962,7 @@ static void draw_stats(void) {
   }
   char t[64];
   snprintf(t, sizeof t, "%s: %d", raw_or("pokedexUiHandler:baseTotal", "Total"), S.total);
-  text_draw(TS_MONEY_WINDOW, MENU_X + 14, (float)LIST_ROW_Y(6) + 6, t, NULL);
+  text_draw(TS_SUMMARY_GOLD, MENU_X + 14, (float)LIST_ROW_Y(6) + 6, t, NULL);
 }
 
 /* A row's text, its font made smaller where it would leave the window */
@@ -849,6 +971,26 @@ static void row_text(text_style st, float x, float right, float y, const char* t
   const float w = text_width(st, t, &o), room = right - x;
   if (w > room) o.font_px = (int)(FONT_PX * room / w);
   text_draw(st, x, y, t, &o);
+}
+
+/* What the row under the cursor says, in a window of its own under the list: full-size words, two lines of them. A longer one scrolls up and back as the
+ * challenge descriptions do. Nothing to say, no window. */
+static void desc_box(const char* t) {
+  if (!t[0]) return;
+  S.desc_said = true;
+  if (strncmp(t, S.desc, sizeof S.desc - 1)) {
+    snprintf(S.desc, sizeof S.desc, "%s", t);
+    S.desc_t0 = ui_now();
+  }
+  ui_window(4, DESC_BOX_Y, 312, DESC_BOX_H, WIN_NORMAL);
+  text_opts o = text_defaults();
+  o.wrap_w = 296;
+  const float h = text_height(TS_WINDOW, S.desc, &o), overflow = h - (DESC_BOX_H - 10);
+  /* in the middle of the window; a longer one from its top */
+  const float y = overflow > 0 ? (float)(DESC_BOX_Y + 5) : (float)DESC_BOX_Y + (DESC_BOX_H - h) / 2;
+  clip_rect(8, DESC_BOX_Y + 4, 304, DESC_BOX_H - 8);
+  text_draw(TS_WINDOW, 12, y - chm_desc_scroll(overflow, ui_now() - S.desc_t0), S.desc, &o);
+  clip_off();
 }
 
 static void draw_list(void) {
@@ -868,17 +1010,17 @@ static void draw_list(void) {
         break;
       case PDE_HIDDEN_HEADER:
         snprintf(t, sizeof t, "%s", raw_or("pokedexUiHandler:hidden", "Hidden:"));
-        st = TS_MONEY_WINDOW;
+        st = TS_SUMMARY_GOLD;
         break;
       case PDE_PASSIVE_HEADER:
         snprintf(t, sizeof t, "%s", raw_or("pokedexUiHandler:passive", "Passive:"));
-        st = TS_MONEY_WINDOW;
+        st = TS_SUMMARY_GOLD;
         break;
       case PDE_NATURE: nature_line(e->id, t, sizeof t); break;
       case PDE_COMMON_HEADER:
       case PDE_RARE_HEADER:
         snprintf(t, sizeof t, "%s", raw_or(e->kind == PDE_COMMON_HEADER ? "pokedexUiHandler:common" : "pokedexUiHandler:rare", ""));
-        st = TS_MONEY_WINDOW;
+        st = TS_SUMMARY_GOLD;
         break;
       case PDE_MOVE:
         snprintf(t, sizeof t, "%s", i18n_move_name(e->id));
@@ -892,7 +1034,7 @@ static void draw_list(void) {
                  e->kind == PDE_PREVO_HEADER ? raw_or("pokedexUiHandler:prevolutions", "Prevolutions:")
                  : e->kind == PDE_EVO_HEADER ? raw_or("pokedexUiHandler:evolutions", "Evolutions:")
                                              : raw_or("pokedexUiHandler:forms", "Forms:"));
-        st = TS_MONEY_WINDOW;
+        st = TS_SUMMARY_GOLD;
         break;
       case PDE_PREVO:
       case PDE_EVO:
@@ -933,27 +1075,18 @@ static void draw_list(void) {
       char line[400];
       if (e->kind == PDE_FORM) pdt_form_text(e->ref, &LOCALE, line, sizeof line);
       else pdt_evolution_text(e->ref, &LOCALE, line, sizeof line);
-      text_opts o = text_defaults();
-      o.wrap_w = 304;
-      o.max_lines = 3;
-      text_draw(TS_TOOLTIP_CONTENT, 8, DESC_Y, line, &o);
+      desc_box(line);
     }
     /* the description of the ability under the cursor, under the list */
     if (row == S.list.cursor && e->kind == PDE_ABILITY) {
       snprintf(key, sizeof key, "ability:%s.description", gm_enum_camel(GM_E_ABILITY_ID, e->id, name, sizeof name));
-      text_opts o = text_defaults();
-      o.wrap_w = 304;
-      o.max_lines = 3;
-      text_draw(TS_TOOLTIP_CONTENT, 8, DESC_Y, raw_or(key, ""), &o);
+      desc_box(raw_or(key, ""));
     }
     if (row == S.list.cursor && (S.list_from == OPT_LEVEL_MOVES || (S.list_from == OPT_TM_MOVES && e->kind == PDE_MOVE))) {
       char line[200];
       if (S.list_from == OPT_TM_MOVES) tm_note(e->id, line, sizeof line);
       else level_note(e, line, sizeof line);
-      text_opts o = text_defaults();
-      o.wrap_w = 304;
-      o.max_lines = 3;
-      text_draw(TS_TOOLTIP_CONTENT, 8, DESC_Y, line, &o);
+      desc_box(line);
     }
   }
   /* a list that scrolls has a cursor only when Cancel is in its row */
@@ -980,10 +1113,7 @@ static void draw_ribbons(void) {
   text_draw(TS_INSTRUCTIONS_TEXT, 160, TRAY_COUNT_Y, count, &c);
   /* upstream asks for "ribbons:<key>", which the locale does not have, and so says the bare key; the description is under "achieved" */
   snprintf(key, sizeof key, "ribbons:achieved.%s", pdt_ribbon_key(S.ribbons[S.ribbon_at]));
-  text_opts o = text_defaults();
-  o.wrap_w = 304;
-  o.max_lines = 3;
-  text_draw(TS_TOOLTIP_CONTENT, 8, DESC_Y, raw_or(key, pdt_ribbon_key(S.ribbons[S.ribbon_at])), &o);
+  desc_box(raw_or(key, pdt_ribbon_key(S.ribbons[S.ribbon_at])));
 }
 
 /* upstream's option list: "×<candies> <what>", greyed when there are not enough */
@@ -1032,6 +1162,8 @@ static void draw_menu(void) {
 }
 
 static void draw_bottom(void) {
+  if (!S.desc_said) S.desc[0] = 0; /* nothing was said last frame: the next words start from their top */
+  S.desc_said = false;
   rr_rect(0, 0, 320, 240, BG_COLOR);
   if (S.panel == PANEL_STATS) draw_stats();
   else if (S.panel == PANEL_LIST) draw_list();
