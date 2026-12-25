@@ -34,6 +34,7 @@
 #include "game_settings.h"
 #include "i18n.h"
 #include "me_flow.h"
+#include "menus.h"             /* menu_sprite_set_experimental */
 #include "mui.h"
 #include "pak.h"
 #include "rr.h"
