@@ -2,8 +2,8 @@
  * (source/pokedexpage_text.c) and the list's cursor, against upstream's real handler. The fixture is made by pokedex-biomes.producer.test.ts (see it for the
  * format): the locale's strings first, so the port's texts are built from the strings upstream used.
  *
- * One rule of the port's own, checked here and not against upstream: a biome list of more than 8 rows (nothing but Cancel can be chosen) scrolls. Upstream's
- * window stays on the last rows, and Up recurses until the stack ends (the fixture's "CRASH" tokens).
+ * One rule of the port's own, checked here and not against upstream: the cursor walks a biome list's rows. Upstream skips them all (nothing but Cancel can be
+ * chosen), so its arrows do nothing on a short list and Up recurses until the stack ends on a long one (the fixture's cursor tokens for biome lists).
  *
  *   make pokedexpage_biomes_test && build/pokedexpage_biomes_test [fixture]
  */
@@ -137,33 +137,33 @@ static void check_entry(char* f[]) {
   if (e->kind != PDE_CANCEL) eq_str("the page it opens", opens, f[5]);
 }
 
-/* the port's own rule for a list with nothing to choose but Cancel: it opens at the top, Up and Down move the window one row and wrap */
-static int scrolled;
-static void check_scrolls(const pdp_list* from) {
+/* the port's own rule for a biome list: it opens on its first row, Down and Up move one row at a time over all of them and wrap, the window follows */
+static int walked, walked_long;
+static void check_walks(const pdp_list* from) {
   pdp_list l = *from;
-  const int last = l.n - l.rows;
   eq_int("opens at the top", l.scroll, 0);
-  for (int i = 1; i <= last; i++) pdp_list_move(&l, true), eq_int("a row down", l.scroll, i);
-  eq_int("Cancel under the cursor at the bottom", l.scroll + l.cursor, l.n - 1);
+  eq_int("on the first row", l.cursor, 0);
+  for (int i = 1; i < l.n; i++) {
+    pdp_list_move(&l, true);
+    eq_int("a row down", l.scroll + l.cursor, i);
+    eq_int("the row under the cursor is in the window", l.cursor >= 0 && l.cursor < l.rows && l.scroll >= 0 && l.scroll <= l.n - l.rows, 1);
+  }
   pdp_list_move(&l, true);
-  eq_int("down from the bottom", l.scroll, 0);
+  eq_int("down from Cancel", l.scroll + l.cursor, 0);
   pdp_list_move(&l, false);
-  eq_int("up from the top", l.scroll, last);
-  pdp_list_move(&l, false);
-  eq_int("a row up", l.scroll, last - 1);
-  scrolled++;
+  eq_int("up from the top", l.scroll + l.cursor, l.n - 1);
+  eq_int("shows the last rows", l.scroll, l.n - l.rows);
+  if (l.n > 1) pdp_list_move(&l, false), eq_int("a row up", l.scroll + l.cursor, l.n - 2);
+  walked++;
+  if (l.n > l.rows) walked_long++;
 }
 
 static void check_cursor(char* f[], int nf) {
   if (list_n <= 0) return;
   pdp_list l;
   pdp_list_open(&l, list, list_n);
-  eq_int("the list scrolls", l.scrolls, biome_list && list_n > PDP_VISIBLE);
-  if (!l.scrolls && biome_list && list_n > PDP_VISIBLE) return; /* stepping would not end */
-  if (l.scrolls) {
-    int c = -1, s = -1;
-    eq_int("upstream opens on the last rows", sscanf(f[1], "%d:%d", &c, &s) == 2 && c == list_n - 1 && s == list_n - PDP_VISIBLE, 1);
-    check_scrolls(&l);
+  if (biome_list) {
+    check_walks(&l);
     return;
   }
   for (int i = 1; i < nf; i++) {
@@ -253,7 +253,7 @@ int main(int argc, char** argv) {
   }
   list_done();
   pclose(in);
-  printf("pokedexpage_biomes_test: %d cases, %d biome lists, %d evolution lists, %d rows, %d with a text shown, %d refused, %d empty, %d scrolling lists; %d checks, %d failed\n",
-         cases, biomes, evos, rows, texts, refused, empty, scrolled, checks, failed);
-  return failed || cases < 100 ? 1 : 0;
+  printf("pokedexpage_biomes_test: %d cases, %d biome lists, %d evolution lists, %d rows, %d with a text shown, %d refused, %d empty, %d biome lists walked (%d longer than the window); %d checks, %d failed\n",
+         cases, biomes, evos, rows, texts, refused, empty, walked, walked_long, checks, failed);
+  return failed || cases < 100 || !walked_long || walked == walked_long ? 1 : 0;
 }

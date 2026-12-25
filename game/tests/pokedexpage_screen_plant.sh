@@ -93,7 +93,7 @@ plant panel-buttons-reach-card   's/if (S.panel != PANEL_NONE) return panel_inpu
 plant stats-up-does-not-move     '/S.panel = PANEL_NONE; \/\* Up \/ Down close/{n;s/press(b == BTN_UP ? PDP_UP : PDP_DOWN);/;/}'
 plant stats-b-sounds             's/return true; \/\* upstream makes no sound here \*\//ui_play_select(); return true;/'
 plant list-up-goes-down          's/pdp_list_move(\&S.list, b == BTN_DOWN);/pdp_list_move(\&S.list, true);/'
-plant list-a-always-closes       's/} else if (e->kind == PDE_CANCEL || S.list.scrolls) \/\*.*\*\//} else if (1)/'
+plant list-a-always-closes       's/} else if (e->kind == PDE_CANCEL)$/} else if (1)/'
 plant list-b-dead                '/^static bool panel_input/,/^}/s/case BTN_CANCEL: close_panel(); return true;/case BTN_CANCEL: return true;/'
 plant close-silent               '/^static void close_panel/,/^}/s/ui_play_select();/;/'
 plant stat-name-shifted          's/snprintf(t, sizeof t, "%s: %d", raw_or(STAT_KEYS\[i\], ""), S.stats\[i\]);/snprintf(t, sizeof t, "%s: %d", raw_or(STAT_KEYS[(i + 1) % 6], ""), S.stats[i]);/'
@@ -177,8 +177,7 @@ plant evolution-rows-all-lit      's/        if (!e->lit) st = TS_SHADOW_TEXT;/ 
 plant list-headers-plain          '/case PDE_FORMS_HEADER:$/,/break;/s/st = TS_SUMMARY_GOLD;/;/'
 plant form-condition-missing      's/e->kind == PDE_PREVO || e->kind == PDE_EVO || e->kind == PDE_FORM)) {$/e->kind == PDE_PREVO || e->kind == PDE_EVO)) {/'
 plant form-text-of-an-evolution   's/if (e->kind == PDE_FORM) pdt_form_text/if (0) pdt_form_text/'
-plant scrolling-cursor-always     's/if (!S.list.scrolls || S.entries\[S.list.scroll + S.list.cursor\].kind == PDE_CANCEL) ui_cursor/ui_cursor/'
-plant scrolling-a-refused         's/} else if (e->kind == PDE_CANCEL || S.list.scrolls) \/\*.*\*\//} else if (e->kind == PDE_CANCEL)/'
+plant biome-row-no-cursor        's/^  ui_cursor(left + 14, .*$/  if (S.entries[S.list.scroll + S.list.cursor].kind != PDE_BIOME) ui_cursor(left + 14, 0);/'
 plant wide-taps-narrow            's/if (x < (wide ? WIDE_X : MENU_X) || x >= (wide ? WIDE_X + WIDE_W : MENU_X + MENU_W) ||/if (x < MENU_X || x >= MENU_X + MENU_W ||/'
 # the ribbon tray
 plant tray-not-opened            's/} else if (at == OPT_RIBBONS) {/} else if (0) {/'

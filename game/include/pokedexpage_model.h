@@ -175,7 +175,6 @@ typedef struct {
   int cursor;    /* the row among those shown */
   int scroll;    /* the first entry shown; the entry under the cursor is scroll + cursor */
   bool header[PDP_ENTRIES];
-  bool scrolls;  /* nothing but Cancel can be chosen and it does not fit: Up and Down scroll, A is Cancel (upstream cannot reach the rows above) */
 } pdp_list;
 void pdp_list_open(pdp_list* l, const pdp_entry* e, int n);
 void pdp_list_move(pdp_list* l, bool down);
