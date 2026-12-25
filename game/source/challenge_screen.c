@@ -13,6 +13,7 @@
 /* the window: the title, the rows shown, Start. Rows are 16 px while that fits above the description strip (168 px of rows), 15 px when
  * a full window of CHM_VISIBLE challenges is shown */
 static float row_h(int rows) { return rows * 16 <= 168 ? 16.0f : 15.0f; }
+#define BACK_W 66.0f /* from the window's right edge: the "B: back" on the Start row and its margin */
 
 extern const char* const menu_type_frames[];   /* PokemonType[t].toLowerCase(): the types atlas' frames (menus/menus_names.c) */
 
@@ -105,6 +106,7 @@ static void cs_draw(ui_screen* s, rr_screen which) {
   /* Start, or None Selected (dim) until a challenge has a value */
   i18n_t(text, sizeof text, chm_can_start(&C.m) ? "common:start" : "challenges:noneSelected", NULL);
   text_draw(TS_WINDOW, x + 18, y + 8 + (vis + 1) * ROW_H, text, NULL);
+  text_draw(TS_WINDOW, x + w - 10, y + 8 + (vis + 1) * ROW_H, "B: back", &right); /* the port's own hint: a tap on it is B */
   ui_cursor(x + 12, y + 8 + (C.m.cursor - C.m.scroll + 1) * ROW_H + 8);   /* on the challenges: the Start label is not a row of the cursor */
   /* what the highlighted challenge does at its value */
   ui_window(0, -48, 320, 48, WIN_NORMAL);
@@ -158,7 +160,7 @@ static bool cs_touch(ui_screen* s, float x, float y) {
   const float ROW_H = row_h(rows), w = 240, h = 16 + rows * ROW_H, left = 160 - w / 2, top = -48 - h - 8, uy = ui_bottom_ui_y(y);
   if (x < left || x >= left + w || uy < top + 8 + ROW_H || uy >= top + 8 + rows * ROW_H) return false;
   const int row = (int)((uy - top - 8) / ROW_H) - 1;
-  if (row >= vis) return cs_input(s, BTN_ACTION);
+  if (row >= vis) return cs_input(s, x >= left + w - BACK_W ? BTN_CANCEL : BTN_ACTION);
   C.m.cursor = C.m.scroll + row;
   chm_step(&C.m);
   ui_play_select();

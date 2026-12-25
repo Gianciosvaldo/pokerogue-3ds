@@ -61,11 +61,26 @@ static bool big(uint16_t species, uint8_t form) {
   return false;
 }
 
+bool fdes_pair(const menu_mon* m, uint16_t* head, uint16_t* body) {
+  const bool reverse = !ifpak_has(m->species, m->fusion_species) && ifpak_has(m->fusion_species, m->species);
+  *head = reverse ? m->fusion_species : m->species;
+  *body = reverse ? m->species : m->fusion_species;
+  return reverse;
+}
+
+static bool design_tag(const menu_mon* m, int design, uint32_t* tag) {
+  uint16_t head, body;
+  fdes_pair(m, &head, &body);
+  return ifpak_tag(head, body, design, tag);
+}
+
 bool fdes_applies(const menu_mon* m) {
   if (!m->fusion || !m->fusion_species) return false;
   if ((m->form && !big(m->species, m->form)) || (m->fusion_form && !big(m->fusion_species, m->fusion_form))) return false;
-  return gset_fusion_sprites() && ifpak_open_default() && ifpak_has(m->species, m->fusion_species) && (!m->shiny || ifpak_has_shiny(m->species)) &&
-         (!m->fusion_shiny || ifpak_has_shiny(m->fusion_species));
+  if (!gset_fusion_sprites() || !ifpak_open_default()) return false;
+  uint16_t head, body;
+  fdes_pair(m, &head, &body);
+  return ifpak_has(head, body) && (!m->shiny || ifpak_has_shiny(m->species)) && (!m->fusion_shiny || ifpak_has_shiny(m->fusion_species));
 }
 
 static bool is_big(const menu_mon* m) { return big(m->species, m->form) || big(m->fusion_species, m->fusion_form); }
@@ -74,7 +89,8 @@ bool fdes_has_choice(const menu_mon* m) { return fdes_applies(m); }
 
 /* what it is drawn with when nothing was chosen for it: a shiny follows the one that is not */
 static int by_default(const menu_mon* m) {
-  if (!is_shiny(m)) return is_big(m) ? FDES_OWN : 0;
+  uint16_t head, body;
+  if (!is_shiny(m)) return is_big(m) || fdes_pair(m, &head, &body) ? FDES_OWN : 0;
   menu_mon plain = *m;
   plain.shiny = plain.fusion_shiny = false;
   return fdes_current(&plain);
@@ -85,7 +101,7 @@ int fdes_current(const menu_mon* m) {
   if (i < 0) return by_default(m);
   if (E[i].tag == TAG_OWN) return FDES_OWN;
   uint32_t tag;
-  for (int d = 0; ifpak_tag(m->species, m->fusion_species, d, &tag); d++)
+  for (int d = 0; design_tag(m, d, &tag); d++)
     if (tag == E[i].tag) return d;
   return by_default(m);
 }
@@ -93,7 +109,7 @@ int fdes_current(const menu_mon* m) {
 bool fdes_choose(const menu_mon* m, int design) {
   const int none = by_default(m);
   uint32_t tag = TAG_OWN;
-  if (design == FDES_OWN ? !fdes_applies(m) : !ifpak_tag(m->species, m->fusion_species, design, &tag)) return false;
+  if (design == FDES_OWN ? !fdes_applies(m) : !design_tag(m, design, &tag)) return false;
   int i = find(m);
   if (i < 0 ? design == none : E[i].tag == tag && design != none) return true; /* nothing changes */
   if (i < 0 && n_entries == FDES_MAX) i = 0;
