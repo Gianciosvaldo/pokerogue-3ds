@@ -84,7 +84,7 @@ plant form-button-gender         's/case BTN_CYCLE_FORM: press(PDP_CYCLE_FORM); 
 plant gender-button-dead         's/case BTN_CYCLE_GENDER: press(PDP_CYCLE_GENDER); return true;/case BTN_CYCLE_GENDER: return true;/'
 plant sound-always               's/^  else if (ok) ui_play_select();/  else ui_play_select();/'
 plant a-silent                   's/^  if (S.panel == PANEL_NONE) ui_play_error();$/  if (S.panel == PANEL_NONE) (void)0;/'
-plant a-line-stays-on-move       '/case BTN_DOWN:/{n;s/S.note = NOTE_NONE;/;/}'
+plant a-line-stays-on-move       '/^static void menu_step/,/^}/s/S.note = NOTE_NONE;/;/'
 # the panels
 plant stats-panel-never          's/if (pdp_base_stats(\&S.P, S.stats, \&S.total)) S.panel = PANEL_STATS;/(void)pdp_base_stats(\&S.P, S.stats, \&S.total);/'
 plant abilities-are-natures      's/const int n = at == OPT_ABILITIES     ? pdp_abilities(\&S.P, S.entries)/const int n = at == OPT_ABILITIES     ? pdp_natures(\&S.P, S.entries)/'
