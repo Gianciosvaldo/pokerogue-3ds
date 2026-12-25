@@ -13,6 +13,7 @@ cd "$HERE"
 # tests of their own, kept off the long TESTS lines below
 EXTRA_TESTS="summary_starter_test tween_test tod_widget_test candy_bar_test starter_colors_test bgm_bar_test field_panel_test snd_loop_test own_texts_test pending_phases_test game_settings_test settings_screen_test battle_options_test voucher_text_test vouchers_screen_test jobin_view_test achv_toast_test up_achv_text_test daily_clears_test play_time_test gamestats_screen_test gamestats_model_test egglist_screen_test egglist_model_test pokedex_screen_test pokedex_model_test type_icons_test text_style_abi_test ifpak_test img_retry_test fusion_preview_test icon_female_test"
 EXTRA_TESTS="$EXTRA_TESTS fusion_design_test fusion_ui_test fusion_scene_test"   # the fusion screens (a line of their own: no conflicts with other work on the line above)
+EXTRA_TESTS="$EXTRA_TESTS pokedex_fusions_test"
 JOBS=${JOBS:-$(nproc 2>/dev/null || echo 2)}
 EXTRA_TESTS="$EXTRA_TESTS quit_chord_test"   # the START + SELECT exit (a line of its own, away from the others)
 EXTRA_TESTS="$EXTRA_TESTS egsummary_model_test egsummary_feed_test egsummary_screen_test"   # Egg Summary
@@ -51,7 +52,7 @@ for t in $TESTS $EXTRA_TESTS; do
     elif [ "$t" = pokedexpage_moves_test ]; then
         "build/$t" fixtures/pokedex-moves.native.txt.gz || failed="$failed $t"
         "build/$t" fixtures/pokedex-tm.native.txt.gz || failed="$failed $t-tm"
-    elif [ "$t" = ifpak_test ] || [ "$t" = fusion_design_test ]; then
+    elif [ "$t" = ifpak_test ] || [ "$t" = fusion_design_test ] || [ "$t" = pokedex_fusions_test ]; then
         "build/$t" fixtures/ifpak.txt || failed="$failed $t"
     elif [ "$t" = fusion_palette_test ]; then
         "build/$t" fixtures/fusion-palette.native.txt.gz || failed="$failed $t"

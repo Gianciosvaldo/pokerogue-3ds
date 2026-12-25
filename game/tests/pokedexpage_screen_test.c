@@ -590,9 +590,11 @@ static void check_page(const pdp_state* m, int trial, const char* when) {
   for (int i = 0; i < PDP_MENU; i++) {
     snprintf(t, sizeof t, "<pokedexUiHandler:menu%s>", MENU[i]);
     d = find(t);
-    CHECK(d && d->style == (v->menu_dark[i] ? TS_SHADOW_TEXT : TS_WINDOW) && d->y == 13.0f + 20.0f * (float)i, "trial %d %s species %d: menu %d", trial, when, sp, i);
+    CHECK(d && d->style == (v->menu_dark[i] ? TS_SHADOW_TEXT : TS_WINDOW) && d->y == 13.0f + 18.0f * (float)i, "trial %d %s species %d: menu %d", trial, when, sp, i);
     row_y[i] = d ? d->y : 0;
   }
+  d = find("Fusions");
+  CHECK(d && d->style == TS_WINDOW && d->y == 13.0f + 18.0f * (float)PDP_MENU, "trial %d %s species %d: the Fusions row", trial, when, sp);
   CHECK(n_cursors == 1 && g_cur_x < 64 && g_cur_y == row_y[v->menu_cursor] + 8, "trial %d %s species %d: cursor %f row %d", trial, when, sp, (double)g_cur_y, v->menu_cursor);
   pdp_candy shop[PDP_CANDIES];
   const bool candies = g_buy && pdp_candies(m, shop) >= 0;
@@ -717,6 +719,18 @@ static bool known(uint16_t id) {
 }
 
 static void press(ui_button b) { g_top->input(g_top, b); }
+/* the menu has the app's own "Fusions" row between upstream's last and first: going round the end of upstream's nine takes a press more. `menu_extra`
+ * makes it (with the press the model also takes, before or after); `menu_move` moves the mirror and the screen one upstream row */
+static bool crosses(const pdp_state* m, ui_button b) { return (b == BTN_DOWN && m->v.menu_cursor == PDP_MENU - 1) || (b == BTN_UP && m->v.menu_cursor == 0); }
+static void menu_move(pdp_state* m, bool down) {
+  const ui_button b = down ? BTN_DOWN : BTN_UP;
+  if (crosses(m, b)) press(b);
+  pdp_input(m, down ? PDP_DOWN : PDP_UP);
+  press(b);
+}
+/* the Fusions screen is pokedex_fusions_test's: here only what the page asks for */
+static int n_fusions, fusions_species;
+void pokedex_fusions_open(const gc_system* sys, uint16_t species) { (void)sys, n_fusions++, fusions_species = species; }
 
 int main(void) {
   const ui_button BUTTONS[5] = {BTN_UP, BTN_DOWN, BTN_CYCLE_SHINY, BTN_CYCLE_FORM, BTN_CYCLE_GENDER};
@@ -810,6 +824,7 @@ int main(void) {
     for (int k = 0; k < 10; k++) {
       const int i = (int)rnd(5);
       const pdp_view before = m.v;
+      if (i < 2 && crosses(&m, BUTTONS[i])) press(BUTTONS[i]);
       const bool ok = pdp_input(&m, MODEL[i]);
       const int sel = n_select, err = n_error, loads2 = n_load, snd = n_sound;
       CHECK(g_top->input(g_top, BUTTONS[i]), "trial %d: the press is taken", trial);
@@ -830,10 +845,7 @@ int main(void) {
 
     /* A on every entry: base stats, abilities and natures open a panel where upstream allows it; anything else makes the error sound */
     for (int opt = 0; opt < PDP_MENU; opt++) {
-      while (m.v.menu_cursor != opt) {
-        pdp_input(&m, PDP_DOWN);
-        press(BTN_DOWN);
-      }
+      while (m.v.menu_cursor != opt) menu_move(&m, true);
       draw(1);
       CHECK(!find("<pokedexUiHandler:noRibbons>") && !find("<pokedexUiHandler:noEggMoves>") && !find("<pokedexUiHandler:noTmMoves>"), "trial %d: moving clears the line", trial);
       int stats[6], total = 0, n = -1;
@@ -980,10 +992,13 @@ int main(void) {
         if (how == 0) press(BTN_ACTION);
         else if (how == 1) press(BTN_CANCEL);
         else {
+          const bool over = crosses(&m, how == 2 ? BTN_UP : BTN_DOWN); /* from the first row: UP goes to Fusions */
           pdp_input(&m, how == 2 ? PDP_UP : PDP_DOWN);
           press(how == 2 ? BTN_UP : BTN_DOWN);
+          if (over) press(BTN_UP);
+          CHECK(n_select == s0 + (over ? 2 : 1), "trial %d: closing the stats %d", trial, how);
         }
-        CHECK(n_select == s0 + (how >= 2 ? 1 : 0), "trial %d: closing the stats %d", trial, how);
+        if (how < 2) CHECK(n_select == s0, "trial %d: closing the stats %d", trial, how);
       } else {
         pdp_list l;
         pdp_list_open(&l, e, n);
@@ -1231,11 +1246,11 @@ int main(void) {
       const int row = (int)rnd(PDP_MENU);
       const bool same = row == m.v.menu_cursor;
       const int sel = n_select;
-      CHECK(g_top->touch(g_top, 40 + (float)rnd(240), 11 + 20.0f * (float)row + (float)rnd(20)) == !same, "trial %d: a tap on row %d", trial, row);
+      CHECK(g_top->touch(g_top, 40 + (float)rnd(240), 11 + 18.0f * (float)row + (float)rnd(18)) == !same, "trial %d: a tap on row %d", trial, row);
       while (m.v.menu_cursor != row) pdp_input(&m, row > m.v.menu_cursor ? PDP_DOWN : PDP_UP);
       CHECK(n_select == sel + (same ? 0 : 1), "trial %d: one sound for the tap", trial);
       check_page(&m, trial, "after a row tap");
-      CHECK(!g_top->touch(g_top, 39, 60) && !g_top->touch(g_top, 281, 60) && !g_top->touch(g_top, 100, 10) && !g_top->touch(g_top, 100, 11 + 20 * 9), "trial %d: outside the rows", trial);
+      CHECK(!g_top->touch(g_top, 39, 60) && !g_top->touch(g_top, 281, 60) && !g_top->touch(g_top, 100, 10) && !g_top->touch(g_top, 100, 11 + 18 * 10), "trial %d: outside the rows", trial);
     }
     /* taps on the hints press their buttons */
     {
@@ -1274,6 +1289,34 @@ int main(void) {
       CHECK(n_free == fr + 1, "trial %d: the sprite is freed", trial);
     }
   }
+  /* Fusions, under Evolutions: reached from both ends and by a tap, A opens it for the page's species, and nothing else of the page changes */
+  {
+    memset(&sys, 0, sizeof sys);
+    const pokedexpage_args a = {&sys, 25, NULL, exit_cb, NULL};
+    pokedexpage_screen_open(&a);
+    n_fusions = 0;
+    const int sel = n_select, err = n_error;
+    press(BTN_UP);
+    draw(1);
+    CHECK(g_cur_y == 13.0f + 18.0f * 9 + 8 && n_select == sel + 1, "up from the first row: Fusions (%f)", (double)g_cur_y);
+    press(BTN_ACTION);
+    CHECK(n_fusions == 1 && fusions_species == 25 && n_error == err && n_select == sel + 2, "A opens it: %d for %d", n_fusions, fusions_species);
+    press(BTN_DOWN);
+    draw(1);
+    CHECK(g_cur_y == 13.0f + 8, "down from Fusions: the first row (%f)", (double)g_cur_y);
+    for (int k = 0; k < 9; k++) press(BTN_DOWN);
+    draw(1);
+    CHECK(g_cur_y == 13.0f + 18.0f * 9 + 8, "nine down: Fusions (%f)", (double)g_cur_y);
+    press(BTN_UP);
+    draw(1);
+    CHECK(g_cur_y == 13.0f + 18.0f * 8 + 8, "up from Fusions: Evolutions (%f)", (double)g_cur_y);
+    CHECK(g_top->touch(g_top, 100, 11 + 18 * 9 + 3), "a tap on Fusions from Evolutions");
+    CHECK(!g_top->touch(g_top, 100, 11 + 18 * 9 + 3), "a second one does nothing, as on every row");
+    CHECK(g_top->touch(g_top, 100, 11 + 18 * 8 + 3), "a tap back on Evolutions");
+    draw(1);
+    CHECK(g_cur_y == 13.0f + 18.0f * 8 + 8 && n_fusions == 1, "there (%f)", (double)g_cur_y);
+    press(BTN_CANCEL);
+  }
   /* a species with no sprite in the packs keeps the icon */
   {
     g_has_sprite = false;
@@ -1302,8 +1345,7 @@ int main(void) {
     for (int step = 0; step < 2; step++) {
       g_top->update(g_top, 500);
       const int loads = n_load;
-      press(BTN_UP); /* the menu wraps to Evolutions */
-      pdp_input(&m, PDP_UP);
+      menu_move(&m, false); /* the menu goes round to Evolutions */
       press(BTN_ACTION);
       pdp_entry e[PDP_ENTRIES];
       const int n = pdp_evolutions(&m, e);
@@ -1349,8 +1391,7 @@ int main(void) {
     pdp_nav_open(&nav, NULL, 0);
     pdp_open(&m, &sys, 6, NULL);
     g_top->update(g_top, 500);
-    press(BTN_UP);
-    pdp_input(&m, PDP_UP);
+    menu_move(&m, false);
     press(BTN_ACTION);
     pdp_entry e[PDP_ENTRIES];
     const int n = pdp_evolutions(&m, e);
@@ -1383,7 +1424,8 @@ int main(void) {
     pokedexpage_screen_open(&a);
     const int ex = n_exit;
     for (int hop = 0; hop < 20; hop++) {
-      press(BTN_UP);
+      press(BTN_UP); /* Fusions */
+      press(BTN_UP); /* Evolutions */
       press(BTN_ACTION);
       press(BTN_ACTION); /* Pichu's list starts on Pikachu, Pikachu's on Pichu */
       draw(1);
@@ -1442,7 +1484,7 @@ int main(void) {
         int want_sel = 0, want_err = 0, want_exit = 0, evo_n = 1;
         int what = k;
         if (k == K_EVO) { /* the menu down to Evolutions, A, and a species or a form of the list chosen with A */
-          while (m.v.menu_cursor != 8) pdp_input(&m, PDP_DOWN), press(BTN_DOWN);
+          while (m.v.menu_cursor != 8) menu_move(&m, true);
           pdp_entry e[PDP_ENTRIES];
           const int n = pdp_evolutions(&m, e);
           evo_n = n;

@@ -1101,6 +1101,14 @@ $(PXM_OUT): pokedex_model_test.c $(PXM_MODEL) build/ptx_core.a
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined pokedex_model_test.c $(PXM_MODEL) build/ptx_core.a -lm -o $@
 endif
 
+# the species page's Fusions screen (source/pokedex_fusions.c) over the real species list and pack reader; make pokedex_fusions_test && build/pokedex_fusions_test fixtures/ifpak.txt
+PXF_OWN := pokedex_fusions_test.c ../source/pokedex_fusions.c ../source/pokedex_model.c ../menus/ifpak.c
+build/pokedex_fusions_test: $(PXF_OWN) ../include/pokedex_fusions.h build/ptx_core.a
+	@mkdir -p build
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined $(PXF_OWN) build/ptx_core.a -lm -o $@
+pokedex_fusions_test: build/pokedex_fusions_test
+.PHONY: pokedex_fusions_test
+
 # the Pokedex list screen (source/pokedex_screen.c) over the real model and a fake drawing layer; make pokedex_screen_test && build/pokedex_screen_test
 PXS_OWN := pokedex_screen_test.c ../source/pokedex_screen.c ../source/scroll_bar.c ../source/pokedex_filter_menu.c ../source/pokedex_model.c
 build/pokedex_screen_test: $(PXS_OWN) build/ptx_core.a
