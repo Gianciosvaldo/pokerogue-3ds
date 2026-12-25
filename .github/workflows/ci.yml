@@ -260,10 +260,11 @@ jobs:
       - name: Animation player host test (needs libjansson; every move's animation file loads, not Tackle's)
         run: |
           sd-builder/tests/apt_install.sh libjansson-dev
-          make -C game/tests anim_details_test anim_bg_extension_test fusion_look_test
+          make -C game/tests anim_details_test anim_bg_extension_test fusion_look_test sprite_set_test
           game/tests/build/anim_details_test
           game/tests/build/anim_bg_extension_test
           game/tests/build/fusion_look_test
+          game/tests/build/sprite_set_test
       - name: Check the test of an Infinite Fusion picture in battle catches its planted faults
         run: game/tests/fusion_look_plant.sh
       - name: The game's picture names are in the pinned art pack (the 2026-12-13 pin moved the type icons and nothing failed)

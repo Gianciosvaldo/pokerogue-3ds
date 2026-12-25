@@ -3,7 +3,7 @@
 # every failure and exits 1 if any failed. From any folder: game/tests/run_host_tests.sh
 #
 # Not run here: evtest and switchtest (need upstream's locales/en), startertest (compares against an upstream
-# checkout), animtest and anim_details_test (need libjansson and upstream's animation files), fusion_look_test (needs libjansson: ci.yml runs it), mkfixture (a tool, not a test).
+# checkout), animtest and anim_details_test (need libjansson and upstream's animation files), fusion_look_test and sprite_set_test (need libjansson: ci.yml runs them), mkfixture (a tool, not a test).
 # runtest plays 10000 runs (about a minute): below roughly 5000 its evolution coverage floor (5 evolved, 5 cancelled, 3 moves)
 # is not met by chance and is reported as not checked; the floor is never lowered. tests/observer_mutations.py (46 mutations,
 # about 6 minutes) is run by hand.
@@ -25,7 +25,6 @@ EXTRA_TESTS="$EXTRA_TESTS pokedexpage_biomes_test"   # its biomes and evolutions
 EXTRA_TESTS="$EXTRA_TESTS pokedexpage_ribbons_test"   # its ribbons
 EXTRA_TESTS="$EXTRA_TESTS pokedexpage_candy_test"   # its candy menu
 EXTRA_TESTS="$EXTRA_TESTS pokedexpage_nav_test"   # its Left / Right, B, stats view and cry
-EXTRA_TESTS="$EXTRA_TESTS sprite_set_test"   # Settings > Sprite Set
 EXTRA_TESTS="$EXTRA_TESTS sprite_clock_test"   # a Pokemon's frames in battle run on real time, not the game speed
 TESTS="event_store_test charge_visibility_test battle_feedback_test persistent_item_bar_test item_description_test tera_button_test bottom_view_test tera_icon_test tera_sprite_test tera_visual_test battle_stat_panels_test boss_panel_test dream_anim_test boss_shield_events_test final_boss_double_layout_test lone_player_layout_test lone_player_events_test enemy_switch_in_test final_boss_form_anim_test perfect_being_view_test perfect_being_events_test over_heaven_view_test nemesis_intro_view_test over_heaven_events_test doubles_layout_test anim_hide_test target_select_test final_boss_double_events_test final_boss_dialogue_events_test final_boss_dialogue_playback_test the_world_sound_test field_overlay_test egg_hatch_ui_test trainer_render_test party_item_test stat_banner_test fused_name_test form_anim_test transform_visual_test map_ui_test splicer_ui_test shop_ui_test summary_ui_test saves_test fusion_palette_test rrt_first_frame_test
        starter_data_test starter_ui_test challenge_model_test challenge_screen_test img_cache_test observer_test postmortem_test result_gains_test win_gains_test char_sprite_test msgbox_test confirm_stats_test foe_items_test store_test custom_run_test profile_tx_test gacha_host_test gacha_screen_test flowtest run_settings_test radar_test achv_screen_test achv_hooks_test me_screen_test capsule_test run_menu_test name_entry_test slot_screen_test text_tone_test run_history_test history_screen_test bgmtest events_host_test events_view_test title_events_test"
