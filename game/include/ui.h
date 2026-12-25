@@ -101,6 +101,10 @@ void ui_fade(float out_ms, float hold_ms, float in_ms, void (*at_black)(void* ar
 
 /* ---- time ---- */
 float ui_now(void);     /* ms since boot, game time */
+/* ms since boot at 1x, whatever the game speed (the clock the input repeat and the music keep). Upstream's game speed divides tweens, timers and fades
+ * (system/game-speed.ts) and nothing else: a Phaser animation such as a Pokemon's 10 fps loop runs at the same pace at every speed, so it is read from
+ * this clock and not from ui_now (which runs Normal's 3x, Turbo's 5x). */
+float ui_real_now(void);
 /* How much faster than real time the screens' clock runs (dt, ui_now, timers, fades): upstream's gameSpeed (run_settings.h). Input
  * repeat and the music keep real time. */
 void ui_set_game_speed(float scale);

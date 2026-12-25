@@ -882,6 +882,21 @@ endif
 anim_hide_test: build/anim_hide_test
 .PHONY: anim_hide_test
 
+# the clock a Pokemon's sprite frames are read from in battle: real time (ui_real_now through bv_set_real_clock), not the game speed's. A plant runs this
+# test over a changed copy of the view: make SCLK_SRC=<battle_view.c> SCLK_OUT=<exe> <exe> (tests/sprite_clock_plant.sh)
+SCLK_SRC ?= ../source/battle_view.c
+SCLK_OUT ?= build/sprite_clock_test
+ifneq ($(SCLK_OUT),build/sprite_clock_test)
+$(SCLK_OUT): sprite_clock_test.c $(SCLK_SRC) ../source/tween.c ../gen/gm_enum_names.c
+	$(CC) $(MAP_CPPFLAGS) -I../gen $(CFLAGS) -DBV_FILE='"$(SCLK_SRC)"' -ffunction-sections -fdata-sections sprite_clock_test.c ../source/tween.c ../gen/gm_enum_names.c -Wl,--gc-sections -lm -o $@
+else
+build/sprite_clock_test: sprite_clock_test.c ../source/battle_view.c ../source/tween.c ../gen/gm_enum_names.c
+	@mkdir -p build
+	$(CC) $(MAP_CPPFLAGS) -I../gen $(CFLAGS) -ffunction-sections -fdata-sections sprite_clock_test.c ../source/tween.c ../gen/gm_enum_names.c -Wl,--gc-sections -lm -o $@
+endif
+sprite_clock_test: build/sprite_clock_test
+.PHONY: sprite_clock_test
+
 # the final boss' second phase in the battle screen's events: PR_EV_DOUBLE_START -> BEV_DOUBLES against battle-core's real wave 200
 FINAL_DOUBLE_SRCS := final_boss_double_events_test.c battle_setup.c ../source/battle_events.c $(wildcard $(BC)/src/*.c $(BC)/gen/out/*.c) $(wildcard $(AI)/src/*.c $(AI)/gen/out/*.c)
 build/final_boss_double_events_test: $(FINAL_DOUBLE_SRCS)
@@ -1100,6 +1115,14 @@ ifneq ($(PXM_OUT),build/pokedex_model_test)
 $(PXM_OUT): pokedex_model_test.c $(PXM_MODEL) build/ptx_core.a
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined pokedex_model_test.c $(PXM_MODEL) build/ptx_core.a -lm -o $@
 endif
+
+# the species page's Fusions screen (source/pokedex_fusions.c) over the real species list and pack reader; make pokedex_fusions_test && build/pokedex_fusions_test fixtures/ifpak.txt
+PXF_OWN := pokedex_fusions_test.c ../source/pokedex_fusions.c ../source/pokedex_model.c ../menus/ifpak.c
+build/pokedex_fusions_test: $(PXF_OWN) ../include/pokedex_fusions.h build/ptx_core.a
+	@mkdir -p build
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined $(PXF_OWN) build/ptx_core.a -lm -o $@
+pokedex_fusions_test: build/pokedex_fusions_test
+.PHONY: pokedex_fusions_test
 
 # the Pokedex list screen (source/pokedex_screen.c) over the real model and a fake drawing layer; make pokedex_screen_test && build/pokedex_screen_test
 PXS_OWN := pokedex_screen_test.c ../source/pokedex_screen.c ../source/scroll_bar.c ../source/pokedex_filter_menu.c ../source/pokedex_model.c

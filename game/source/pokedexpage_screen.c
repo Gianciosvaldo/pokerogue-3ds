@@ -10,6 +10,7 @@
 #include "gc/gacha.h"
 #include "gm_enum_names.h"
 #include "i18n.h"
+#include "pokedex_fusions.h"
 #include "pokedex_assets.h"
 #include "pokedexpage_assets.h"
 #include "pokedexpage_model.h"
@@ -37,7 +38,10 @@
 #define WIDE_W 312
 #define FONT_PX 96           /* TS_WINDOW and its shades, canvas px */
 #define ROW_H 20
-#define ROW_Y(i) (MENU_Y + 5 + (i) * ROW_H)
+/* the menu's rows are closer than a list's: upstream's nine and the app's own "Fusions" under them (pokedex_fusions.h) */
+#define MENU_ROW_H 18
+#define MENU_ROWS (PDP_MENU + 1)
+#define ROW_Y(i) (MENU_Y + 5 + (i) * MENU_ROW_H)
 #define NOTE_Y 205      /* the line under a panel */
 #define CARD_NOTE_Y 201 /* under the menu: above the second row of hints */
 /* the panels */
@@ -102,6 +106,7 @@ static struct {
   pdp_state P;
   bool left;
   int note;      /* A on the menu: the line under it (NOTE_*) */
+  bool on_fusions; /* the menu cursor is on "Fusions", below the model's last row (where the model's cursor stays) */
   int list_from; /* the menu entry the list came from */
   panel_kind panel;
   int stats[6], total;
@@ -171,10 +176,28 @@ static void press(pdp_button b) {
   play_cry();
 }
 
+/* UP / DOWN on the menu: the model's nine rows and "Fusions" after the last, round in a circle */
+static void menu_step(bool down) {
+  const int at = S.P.v.menu_cursor;
+  S.note = NOTE_NONE;
+  if (S.on_fusions) {
+    S.on_fusions = false;
+    if (down) press(PDP_DOWN);
+    else ui_play_select();
+  } else if (down && at == PDP_MENU - 1) {
+    S.on_fusions = true;
+    ui_play_select();
+  } else {
+    S.on_fusions = !down && at == 0;
+    press(down ? PDP_DOWN : PDP_UP);
+  }
+}
+
 /* another page is up (the model has shown it): nothing of the last one stays but what the handler keeps */
 static void page_changed(void) {
   S.panel = PANEL_NONE;
   S.note = NOTE_NONE;
+  if (S.P.v.menu_cursor != PDP_MENU - 1) S.on_fusions = false;
   S.spr_tried = false; /* another species: its sprite is read, whatever its form */
   S.spr_wait = 0;
   play_cry();
@@ -193,6 +216,11 @@ static void step_species(bool right) {
 /* A on the menu: the entry's panel, or the error sound where upstream refuses (or this version has nothing to open) */
 static void open_entry(void) {
   const int at = S.P.v.menu_cursor;
+  if (S.on_fusions) {
+    ui_play_select();
+    pokedex_fusions_open(S.args.sys, S.P.species);
+    return;
+  }
   if (at == OPT_BASE_STATS) {
     if (pdp_base_stats(&S.P, S.stats, &S.total)) S.panel = PANEL_STATS;
   } else if (at == OPT_ABILITIES || at == OPT_NATURES || at == OPT_LEVEL_MOVES || at == OPT_EGG_MOVES || at == OPT_TM_MOVES) {
@@ -383,7 +411,7 @@ static bool panel_input(ui_screen* s, ui_button b) {
     }
     if (b != BTN_UP && b != BTN_DOWN) return false;
     S.panel = PANEL_NONE; /* Up / Down close it and move the menu */
-    press(b == BTN_UP ? PDP_UP : PDP_DOWN);
+    menu_step(b == BTN_DOWN);
     return true;
   }
   if (S.panel == PANEL_RIBBONS) return tray_input(b);
@@ -415,10 +443,7 @@ static bool pp_input(ui_screen* s, ui_button b) {
   if (S.panel != PANEL_NONE) return panel_input(s, b);
   switch (b) {
     case BTN_UP:
-    case BTN_DOWN:
-      S.note = NOTE_NONE;
-      press(b == BTN_UP ? PDP_UP : PDP_DOWN);
-      return true;
+    case BTN_DOWN: menu_step(b == BTN_DOWN); return true;
     case BTN_CYCLE_SHINY: press(PDP_CYCLE_SHINY); return true;
     case BTN_CYCLE_FORM: press(PDP_CYCLE_FORM); return true;
     case BTN_CYCLE_GENDER: press(PDP_CYCLE_GENDER); return true;
@@ -526,12 +551,14 @@ static bool pp_touch(ui_screen* s, float x, float y) {
     ui_play_select();
     return true;
   }
-  if (x < MENU_X || x >= MENU_X + MENU_W || y < ROW_Y(0) || y >= ROW_Y(PDP_MENU)) return false;
-  const int row = (int)((y - (float)ROW_Y(0)) / ROW_H);
-  if (row == S.P.v.menu_cursor) return false;
-  /* the model moves a step at a time, as the D-pad does */
+  if (x < MENU_X || x >= MENU_X + MENU_W || y < ROW_Y(0) || y >= ROW_Y(MENU_ROWS)) return false;
+  const int row = (int)((y - (float)ROW_Y(0)) / MENU_ROW_H);
+  if (row == (S.on_fusions ? PDP_MENU : S.P.v.menu_cursor)) return false;
   S.note = NOTE_NONE;
-  for (int i = 0; i < PDP_MENU && S.P.v.menu_cursor != row; i++) pdp_input(&S.P, row > S.P.v.menu_cursor ? PDP_DOWN : PDP_UP);
+  S.on_fusions = row == PDP_MENU;
+  const int to = S.on_fusions ? PDP_MENU - 1 : row;
+  /* the model moves a step at a time, as the D-pad does */
+  for (int i = 0; i < PDP_MENU && S.P.v.menu_cursor != to; i++) pdp_input(&S.P, to > S.P.v.menu_cursor ? PDP_DOWN : PDP_UP);
   ui_play_select();
   return true;
 }
@@ -1143,10 +1170,11 @@ static void draw_candy_menu(void) {
 }
 
 static void draw_menu(void) {
-  ui_window(MENU_X, MENU_Y, MENU_W, PDP_MENU * ROW_H + 10, WIN_NORMAL);
+  ui_window(MENU_X, MENU_Y, MENU_W, MENU_ROWS * MENU_ROW_H + 10, WIN_NORMAL);
   for (int i = 0; i < PDP_MENU; i++)
     text_draw(S.P.v.menu_dark[i] ? TS_SHADOW_TEXT : TS_WINDOW, MENU_X + 24, (float)ROW_Y(i) + 2, raw_or(MENU_KEYS[i], MENU_KEYS[i]), NULL);
-  ui_cursor(MENU_X + 14, (float)ROW_Y(S.P.v.menu_cursor) + ROW_H / 2);
+  text_draw(TS_WINDOW, MENU_X + 24, (float)ROW_Y(PDP_MENU) + 2, "Fusions", NULL);
+  ui_cursor(MENU_X + 14, (float)ROW_Y(S.on_fusions ? PDP_MENU : S.P.v.menu_cursor) + ROW_H / 2);
   if (S.note) {
     text_opts o = text_defaults();
     o.origin_x = 0.5f;
