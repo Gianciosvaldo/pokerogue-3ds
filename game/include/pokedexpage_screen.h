@@ -8,6 +8,8 @@
  * there comes back. D-pad moves the menu; R, L and ZL cycle shiny, form and gender where upstream allows it (each also a tap on its hint, so a 3DS without
  * ZL can use it); B goes back to the list, which is left as it was. What is shown is pokedexpage_model.h.
  *
+ * Under upstream's nine entries is this port's tenth, "Fusions": every fusion the species can be part of (pokedex_fusions.h).
+ *
  * SELECT on a species caught in the form shown opens the candy menu (unlock the passive, reduce the cost, buy a species egg).
  *
  * LEFT / RIGHT open the page of the species before / after this one in the list it came from (all species by number when it came from none; a list of one
