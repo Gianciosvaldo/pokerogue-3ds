@@ -61,7 +61,7 @@ bool ui_space(ui_space_id sp) {
 }
 /* the black laid over a whole screen (ui.fadeIn / fadeOut): its alpha, per screen; -1 = none drawn since the last reset */
 static int n_dark; /* full-screen 0.63 black laid over the top screen (the defeat card's darkening) */
-static int g_fade_top, g_fade_top_n, g_fade_bottom = -1;
+static int g_fade_top, g_fade_top_n, g_fade_bottom = -1, g_fade_bottom_n;
 #define FADE_TOP (g_fade_top_n >= 2 ? g_fade_top : 0) /* the screen's own black is the first full black rectangle, the fade is the second */
 void rr_rect(float x, float y, float w, float h, rr_color c) {
   (void)x, (void)y;
@@ -71,7 +71,7 @@ void rr_rect(float x, float y, float w, float h, rr_color c) {
       g_fade_top = (int)(c & 0xFF);
       g_fade_top_n++;
     }
-    if (w == 320.0f && g_which == 1) g_fade_bottom = (int)(c & 0xFF);
+    if (w == 320.0f && g_which == 1 && ++g_fade_bottom_n >= 2) g_fade_bottom = (int)(c & 0xFF); /* as on the top: the first is the screen's own black */
   }
 }
 static float g_box_h; /* the bottom window drawn last: its height */
@@ -277,6 +277,7 @@ static void draw_top(void) {
 static void draw_bottom(void) {
   g_which = 1;
   g_fade_bottom = -1;
+  g_fade_bottom_n = 0;
   g_name[0] = 0;
   g_top->draw(g_top, RR_BOTTOM);
 }

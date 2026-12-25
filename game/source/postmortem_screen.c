@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "field_border.h"
 #include "gm_enum_names.h"
 #include "i18n.h"
 #include "run_text.h"
@@ -243,9 +244,13 @@ static void draw_top(void) {
   gm_enum_lower(GM_E_BIOME_ID, r->biome, name, sizeof name);
   if (name[0]) {
     snprintf(key, sizeof key, "images/arenas/%s_bg", name);
-    if (img_has(key)) img_draw(key, NULL, 0, 0, 0, 0);
+    if (img_has(key)) {
+      img_draw(key, NULL, 0, 0, 0, 0);
+      if (ui_space(UI_PHYS_TOP)) field_border_draw(key); /* mirrored out over the bands, as on the title and in battle */
+    }
   }
-  rr_rect(0, 0, 320, 180, RR_RGBA(0, 0, 0, 190));
+  if (ui_space(UI_PHYS_TOP)) rr_rect(0, 0, 400, 240, RR_RGBA(0, 0, 0, 190)); /* dimmed under the words, bands and all */
+  ui_space(UI_FIELD);
   text_opts o = text_defaults();
   o.origin_x = 0.5f;
   text_draw(TS_SUMMARY, 160, 14, "Run report", &o);
@@ -293,7 +298,7 @@ static void draw_top(void) {
 
 static void draw_bottom(void) {
   if (!ui_space(UI_PHYS_BOTTOM)) return;
-  rr_rect(0, 0, 320, 240, RR_RGBA(0x10, 0x10, 0x18, 255));
+  rr_rect(0, 0, 320, 240, RR_RGBA(0, 0, 0, 255));
   const co_report* r = P.rep;
   ui_window(1, 1, 318, 24, WIN_NORMAL);
   if (r->history.n_turns == 0) {

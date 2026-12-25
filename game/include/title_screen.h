@@ -38,6 +38,9 @@ typedef struct {
 /* Makes the title the screen (ui_set, with a fade). */
 void title_screen_open(const title_args* a);
 
+/* The title's top screen alone, for a screen that opens over the save slots and has no save to show (Challenge Select). */
+void title_backdrop_draw(void);
+
 #ifdef __cplusplus
 }
 #endif

@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "field_border.h"
 #include "gm_enum_names.h"
 #include "i18n.h"
 #include "radar_assets.h"
@@ -459,7 +460,11 @@ static void draw_top_background(int biome) {
   gm_enum_lower(GM_E_BIOME_ID, biome, name, sizeof name);
   if (name[0]) {
     snprintf(key, sizeof key, "images/arenas/%s_bg", name);
-    if (img_has(key)) img_draw(key, NULL, 0, 0, 0, 0);
+    if (img_has(key)) {
+      img_draw(key, NULL, 0, 0, 0, 0);
+      if (ui_space(UI_PHYS_TOP)) field_border_draw(key); /* mirrored out over the bands, as on the title and in battle */
+      ui_space(UI_FIELD);
+    }
   }
 }
 
@@ -494,8 +499,11 @@ static void draw_top(void) {
   bool typed = ra_species_types(n->species, n->form, &t1, &t2);
   if (typed && (t1 < 0 || t1 > 17)) typed = false; /* a type outside the eighteen is not named or tinted */
   if (t2 > 17) t2 = -1;
-  rr_rect(0, 0, 320, 180, RR_RGBA(0, 0, 0, 150));
-  if (typed && type_tint(t1)) rr_rect(0, 0, 320, 180, type_tint(t1));    /* modest, and only for a known type */
+  if (ui_space(UI_PHYS_TOP)) { /* the art and its mirrored bands are dimmed and tinted as one */
+    rr_rect(0, 0, 400, 240, RR_RGBA(0, 0, 0, 150));
+    if (typed && type_tint(t1)) rr_rect(0, 0, 400, 240, type_tint(t1));    /* modest, and only for a known type */
+  }
+  ui_space(UI_FIELD);
 
   char t[160], a[64];
   snprintf(t, sizeof t, "%s  Lv. %u", i18n_species_name(n->species), (unsigned)n->orig_level);
@@ -652,7 +660,7 @@ static void rd_draw(ui_screen* s, rr_screen which) {
     return;
   }
   if (!ui_space(UI_PHYS_BOTTOM)) return;
-  rr_rect(0, 0, 320, 240, RR_RGBA(0x10, 0x10, 0x18, 255));
+  rr_rect(0, 0, 320, 240, RR_RGBA(0x00, 0x68, 0x60, 255));
   if (R.mode == MODE_DETAIL)
     draw_bottom_detail();
   else

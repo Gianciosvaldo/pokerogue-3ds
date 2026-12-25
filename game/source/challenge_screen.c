@@ -6,6 +6,7 @@
 #include "challenge_select.h"
 #include "i18n.h"
 #include "screen_clip.h"
+#include "title_screen.h"
 #include "ui.h"
 #include "ui_text.h"
 #include "ui_widgets.h"
@@ -68,7 +69,10 @@ static bool cs_input(ui_screen* s, ui_button b) {
 
 static void cs_draw(ui_screen* s, rr_screen which) {
   (void)s;
-  if (which != RR_BOTTOM) return;
+  if (which != RR_BOTTOM) {
+    title_backdrop_draw(); /* over the slot list's preview of a save, which has nothing to do with a new challenge */
+    return;
+  }
   if (ui_space(UI_PHYS_BOTTOM)) rr_rect(0, 0, 320, 240, RR_RGBA(0x10, 0x10, 0x18, 255));
   if (!ui_space(UI_BOTTOM_UI)) return;
   const int vis = chm_visible(&C.m), rows = vis + 2;   /* the title, the challenges shown, Start */

@@ -86,9 +86,18 @@ void rr_rect(float x, float y, float w, float h, rr_color c) {
 }
 void clip_to_screen(void) {}
 void clip_off(void) {}
+static bool g_art; /* the packs hold the biome's art */
+static int n_borders;
+static ui_space_id g_border_space;
+static char g_border[128];
+void field_border_draw(const char* key) {
+  n_borders++;
+  g_border_space = g_space;
+  snprintf(g_border, sizeof g_border, "%s", key);
+}
 bool img_has(const char* key) {
   (void)key;
-  return false;
+  return g_art;
 }
 static int n_type_icons;
 void img_draw(const char* key, const char* frame, float x, float y, float ox, float oy) {
@@ -451,6 +460,14 @@ int main(void) {
   settle();
   draw(RR_BOTTOM);
   CHECK(find("Victory!"), "a win says Victory!");
+  /* the preview's art reaches the whole top screen: mirrored over the bands, and the words stay on the field */
+  g_art = true;
+  n_borders = 0;
+  draw(RR_TOP);
+  CHECK(n_borders == 1 && g_border_space == UI_PHYS_TOP && !strcmp(g_border, "images/arenas/town_bg"), "the art is widened over the bands (%d, '%s')", n_borders, g_border);
+  CHECK(find("Victory!") && find("Victory!")->space == UI_FIELD, "the preview is drawn on the field after it");
+  g_art = false;
+  draw(RR_BOTTOM);
   CHECK(find("Defeated by ") && count_prefix("Defeated by ") >= 2, "a wild defeat says Defeated by (%d)", count_prefix("Defeated by "));
   CHECK(find("Classic - Wave 10") && find("Endless - Wave 30"), "mode and wave");
   {
