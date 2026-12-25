@@ -747,7 +747,7 @@ int main(void) {
     draw(RR_TOP);
     CHECK(g_summary_info.wave == 30, "the top screen shows it (wave %d)", g_summary_info.wave);
     draw(RR_BOTTOM);
-    CHECK(!find("A: Summary"), "it is still the list");
+    CHECK(!find("A: summary"), "it is still the list");
     CHECK(sc->touch(sc, 308, 130) && n_select == 2, "a tap on a run that is not pointed points at that one (x 308 is inside the rows)");
     draw(RR_TOP);
     CHECK(g_summary_info.wave == 50, "... the third (wave %d)", g_summary_info.wave);
@@ -763,11 +763,11 @@ int main(void) {
     n_summary_touch = 0;
     CHECK(sc->touch(sc, 100, 20) && n_select == 1, "a tap on the pointed run opens its info page");
     draw(RR_BOTTOM);
-    CHECK(find("A: Summary") && find("B: Back"), "the info page's bottom screen has the hints");
-    CHECK(find("A: Summary")->x == 16 && find("B: Back")->x == 16 + 60 + 18, "(each one after the last: x %.0f and %.0f)", find("A: Summary")->x, find("B: Back")->x);
+    CHECK(find("A: summary") && find("B: back"), "the info page's bottom screen has the hints");
+    CHECK(find("A: summary")->x == 16 && find("B: back")->x == 16 + 60 + 18, "(each one after the last: x %.0f and %.0f)", find("A: summary")->x, find("B: back")->x);
     CHECK(!sc->touch(sc, 100, 100) && !sc->touch(sc, 100, 76) && !sc->touch(sc, 300, 230) && n_summary_open == base && ui_top() == sc, "between the name and the hints, and beyond the hints, a tap takes nothing");
     CHECK(sc->touch(sc, 30, 30), "a tap on the Pokemon's name goes on to the next one of the run");
-    CHECK(sc->touch(sc, 20, 230) && n_summary_open == base + 1 && g_sum_args.index == 1 && g_sum_args.n == 2, "a tap on A: Summary opens the Summary screen at it (index %d)", g_sum_args.index);
+    CHECK(sc->touch(sc, 20, 230) && n_summary_open == base + 1 && g_sum_args.index == 1 && g_sum_args.n == 2, "a tap on A: summary opens the Summary screen at it (index %d)", g_sum_args.index);
     CHECK(!strcmp(ui_top()->name, "history-summary"), "over the info page");
     CHECK(ui_top()->touch(ui_top(), 50, 100) && n_summary_touch == 1 && g_sum_touch_x == 50 && g_sum_touch_y == 70, "taps go to the Summary screen on its canvas (y 100 is 70)");
     g_summary_active = false;
@@ -776,9 +776,9 @@ int main(void) {
     CHECK(sc->touch(sc, 30, 30), "the name again wraps to the first");
     CHECK(sc->touch(sc, 20, 230) && g_sum_args.index == 0, "(index %d)", g_sum_args.index);
     g_sum_ev.on_close(g_sum_ev.ctx);
-    CHECK(sc->touch(sc, 100, 230) && ui_top() == sc, "a tap on B: Back goes back to the list");
+    CHECK(sc->touch(sc, 100, 230) && ui_top() == sc, "a tap on B: back goes back to the list");
     draw(RR_BOTTOM);
-    CHECK(!find("A: Summary"), "(the list again)");
+    CHECK(!find("A: summary"), "(the list again)");
     CHECK(n_exit == 0, "without leaving the history");
 
     /* the name's tap goes DOWN the party, wrapping: four Pokemon in the run that is the fourth row now (the list has scrolled by one) */
@@ -791,6 +791,18 @@ int main(void) {
       g_sum_ev.on_close(g_sum_ev.ctx);
     }
   }
+
+  /* ---- the port's two Classic variants are named for what they were: short in a list row, in full on the info page */
+  make_history();
+  E[0].bizarre = true;
+  E[1].mode = 0, E[1].fusion = true;
+  open_screen(RH_OK);
+  settle();
+  draw(RR_BOTTOM);
+  CHECK(find("Bizarre - Wave 10") && find("Fusion - Wave 30") && !find("Classic - Wave 10"), "the rows say Bizarre and Fusion");
+  CHECK(press(BTN_ACTION), "the Bizarre run's info page");
+  draw(RR_TOP);
+  CHECK(find_contains("Classic (Bizarre)"), "it says Classic (Bizarre)");
 
   printf("history_screen_test: %d checks, %d failed\n", checks, failed);
   return failed ? 1 : 0;

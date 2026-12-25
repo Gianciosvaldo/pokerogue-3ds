@@ -10,6 +10,8 @@
 #define FILE_NAME "run_history"
 #define MAGIC "RHI"
 #define VERSION 1
+#define MODE_BIZARRE 0x40u /* in the mode byte (GameModes are 0..4): files written before them read as neither */
+#define MODE_FUSION 0x80u
 
 static rh_entry g_e[RH_LIMIT];   /* oldest first; not on the stack: an entry is nearly a kilobyte */
 static rh_entry g_scratch[RH_LIMIT]; /* a history being decoded or built: g_e changes only once it is whole */
@@ -139,7 +141,7 @@ static void get_mon(rbuf* r, rh_mon* m) {
 static void put_entry(wbuf* w, const rh_entry* e) {
   w64(w, (uint64_t)e->time);
   w8(w, e->victory ? 1u : 0u);
-  w8(w, (unsigned)e->mode);
+  w8(w, (unsigned)e->mode | (e->bizarre ? MODE_BIZARRE : 0u) | (e->fusion ? MODE_FUSION : 0u));
   w32(w, (uint32_t)e->wave);
   w16(w, (unsigned)e->biome);
   w32(w, (uint32_t)e->score);
@@ -161,7 +163,10 @@ static void get_entry(rbuf* r, rh_entry* e) {
   const unsigned v = r8(r);
   if (v > 1) r->bad = true;
   e->victory = v == 1;
-  e->mode = (int)r8(r);
+  const unsigned m = r8(r);
+  e->mode = (int)(m & ~(MODE_BIZARRE | MODE_FUSION));
+  e->bizarre = m & MODE_BIZARRE;
+  e->fusion = m & MODE_FUSION;
   e->wave = (int)r32(r);
   e->biome = (int16_t)r16(r);
   e->score = (int)r32(r);
@@ -269,6 +274,8 @@ void rhist_as_info(const rh_entry* e, rsv_info* out) {
   memset(out, 0, sizeof *out);
   out->status = RSV_OK;
   out->mode = e->mode;
+  out->bizarre = e->bizarre;
+  out->fusion = e->fusion;
   out->wave = e->wave;
   out->biome = e->biome;
   out->score = e->score;

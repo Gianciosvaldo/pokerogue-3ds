@@ -655,6 +655,14 @@ build/store_test: $(STORE_SRCS)
 store_test: build/store_test
 .PHONY: store_test
 
+# the shadows source/ui_text.c draws with, over a fake rr; make text_tone_test && build/text_tone_test
+TONE_SRCS := text_tone_test.c ../source/ui_text.c
+build/text_tone_test: $(TONE_SRCS)
+	@mkdir -p build
+	$(CC) $(RUN_CPPFLAGS) -I../../assets-pipeline/app-src/include $(CFLAGS) -fsanitize=address,undefined $(TONE_SRCS) -lm -o $@
+text_tone_test: build/text_tone_test
+.PHONY: text_tone_test
+
 # the save slot list (source/slot_screen.c) with a fake UI stack and drawing layer; make slot_screen_test && build/slot_screen_test
 SLOT_SCREEN_SRCS := slot_screen_test.c ../source/slot_screen.c
 build/slot_screen_test: $(SLOT_SCREEN_SRCS)

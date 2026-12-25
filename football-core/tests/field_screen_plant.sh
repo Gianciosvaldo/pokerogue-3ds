@@ -81,7 +81,7 @@ plant rain-words         "$S" '"summoned the rain"' '"summoned the rainfall"' $L
 plant clear-words        "$S" 'return "cleared the weather";' 'return "changed the weather";' $LS
 plant terrain-words      "$S" 'case FB_TERRAIN_ELECTRIC:return "charged the field with electricity";' 'case FB_TERRAIN_ELECTRIC:return "changed the field";' $LS
 plant help-not-changed   "$S" '    if(telling)help=football_live_can_undo(m)?"A: go on     B: choose another play":"A: go on";' '    if(telling&&0)help="A: go on";' $LS
-plant button-not-changed "$S" 'const char *action=telling?"A: Go on":' 'const char *action=' $LS
+plant button-not-changed "$S" 'const char *action=telling?"A: go on":' 'const char *action=' $LS
 plant notice-not-drawn   "$S" 'L.renderer.message=held?L.field_text:NULL;' 'L.renderer.message=NULL;' $LS
 plant status-not-shown   "$S" 'football_menu_text(TS_WINDOW,FM_PX_SMALL,FM_LIST_X+14,y+8,FM_LIST_W-28,f->locked?"Nothing can change this weather.":"None of your Pokemon can change the field now.");' 'football_menu_text(TS_WINDOW,FM_PX_SMALL,FM_LIST_X+14,y+8,FM_LIST_W-28,"None of your Pokemon can change the field now.");' $LS
 plant half-wrong         "$S" 'const char *until=f->half==1?"until halftime":"until the end of the game";' 'const char *until="until halftime";' $LS

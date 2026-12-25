@@ -50,6 +50,7 @@ void rhist_record(const gc_run* run, bool victory, int64_t now, const char* name
   out->time = now;
   out->victory = victory;
   out->mode = run->run.mode;
+  out->fusion = run->fm.on; /* Bizarre is the custom run's to know: the caller sets it */
   out->wave = run->wave;
   out->biome = run->biome;
   out->score = run->score;

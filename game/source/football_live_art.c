@@ -45,7 +45,7 @@ static float hud_width(const char *s,bool small){return text_line_width(small?TS
 static void hud_text(const char *s,float x,float y,float z,bool small,rr_color color)
 {
     text_opts o=text_defaults();o.font_px=small?48:96;o.color=color;
-    o.shadow=color==HUD_GOLD?RR_RGBA(0xa0,0xa0,0x60,255):RR_RGBA(0x6b,0x5a,0x73,255);
+    o.shadow=color==HUD_WHITE?RR_RGBA(0x6b,0x5a,0x73,255):text_tone(color);
     rr_set_depth(z);text_draw(small?TS_INSTRUCTIONS_TEXT:TS_WINDOW,x,y,s,&o);rr_set_depth(0);
 }
 /* A line of words with its numbers in gold: it is drawn in pieces, each in its own colour, one after the other. A number is digits (with a sign in front, and a ':' or '.' inside:
@@ -324,7 +324,7 @@ void football_live_art_top(FootballRenderer *r,const FootballCareer *c,const Foo
         /* Where the kick comes down, for the returner and for the coverage. */
         world(cam,m->to_x-1.4f,m->to_y-.6f,2.8f,1.2f,.07f,C2D_Color32(255,210,63,200));
         world(cam,m->to_x-.6f,m->to_y-1.4f,1.2f,2.8f,.07f,C2D_Color32(255,210,63,200));
-        if(m->kick_side==FB_AWAY && m->special==FB_SPECIAL_PUNT){hud_chip(132,214,104,19,.7f);hud_text("A: FAIR CATCH",184-hud_width("A: FAIR CATCH",false)/2,215,.703f,false,HUD_WHITE);}
+        if(m->kick_side==FB_AWAY && m->special==FB_SPECIAL_PUNT){hud_chip(132,214,104,19,.7f);hud_text("A: fair catch",184-hud_width("A: fair catch",false)/2,215,.703f,false,HUD_WHITE);}
     }
     field_effects(r,m,cam,ms);
     char line[40];

@@ -770,9 +770,9 @@ static void match_live(void)
     }
     bool offense=kicking || (!m->special && m->rules.offense==FB_HOME);
     bool fair=receiving && m->special==FB_SPECIAL_PUNT && m->stage!=FB_STAGE_RETURN;
-    const char *kick_label=m->special==FB_SPECIAL_KICKOFF?"A: Kick":"A: Snap";
-    const char *action=telling?"A: Go on":offense?kick_label:fair?"A: Fair catch":receiving && free_kick && m->stage!=FB_STAGE_RETURN?"":"A: Dive";
-    buttons(football_live_can_undo(m)?"B: Change play":offense?"B: Juke":"L/R: Switch",action,action[0]!=0);
+    const char *kick_label=m->special==FB_SPECIAL_KICKOFF?"A: kick":"A: snap";
+    const char *action=telling?"A: go on":offense?kick_label:fair?"A: fair catch":receiving && free_kick && m->stage!=FB_STAGE_RETURN?"":"A: dive";
+    buttons(football_live_can_undo(m)?"B: change play":offense?"B: juke":"L/R: switch",action,action[0]!=0);
 }
 static void bottom_menu(void)
 {
@@ -797,7 +797,7 @@ static void bottom_menu(void)
         football_menu_text(TS_STATS_LABEL,FM_PX_BODY,16,137,130,c->mega>=0 && gc_football_is_form_item(c->roster.mega_item[c->mega])?"Form change":"Mega evolution");
         football_menu_text_right(TS_MONEY,FM_PX_BODY,304,137,160,c->mega<0?"None":name(c->roster.mon[c->mega].b.species));
         football_menu_text(TS_WINDOW,FM_PX_SMALL,16,163,288,"Left/Right or tap: choose who mega evolves");
-        buttons("B: Lineup","A: Kick off",true);break;
+        buttons("B: lineup","A: kick off",true);break;
     case FB_CAREER_MATCH:if(c->live.phase==FB_LIVE_CALL)match_call();else match_live();break;
     case FB_CAREER_RESULT:{
         bool won=c->live.rules.winner==FB_HOME;

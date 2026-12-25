@@ -60,8 +60,8 @@ static struct {
   void* arg;
 } C = {.carry = -1};
 
-static const char* const HINTS[2] = {"A: Choose", "B: Leave"};
-static const char* const CARRY_HINTS[2] = {"A: Put here", "B: Put back"};
+static const char* const HINTS[2] = {"A: choose", "B: leave"};
+static const char* const CARRY_HINTS[2] = {"A: put here", "B: put back"};
 
 /* ------------------------------------------------------------------ the places */
 

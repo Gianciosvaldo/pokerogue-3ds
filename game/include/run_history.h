@@ -68,6 +68,7 @@ typedef struct {
   int64_t time;           /* seconds since 1970 when the run ended, 0 = not known */
   bool victory;
   int mode;               /* GameModes */
+  bool bizarre, fusion;   /* ... played as Classic (Bizarre) or Classic (Fusion): top bits of the file's mode byte, clear in older files */
   int wave, biome, score;
   int64_t money;
   uint8_t n_party;

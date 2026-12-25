@@ -70,6 +70,8 @@ static rh_entry entry(int seed) {
   e.time = 1760000000 + seed * 3600;
   e.victory = seed % 3 == 0;
   e.mode = seed % 5;
+  e.bizarre = seed % 4 == 1;
+  e.fusion = seed % 4 == 2;
   e.wave = 1 + seed * 7;
   e.biome = seed % 40 - 1;
   e.score = seed * 1234;
@@ -95,7 +97,7 @@ static bool same_mon(const rh_mon* a, const rh_mon* b) { return !memcmp(a, b, si
 
 /* field by field, not memcmp: the structs have padding */
 static bool same(const rh_entry* a, const rh_entry* b) {
-  if (a->time != b->time || a->victory != b->victory || a->mode != b->mode || a->wave != b->wave || a->biome != b->biome ||
+  if (a->time != b->time || a->victory != b->victory || a->mode != b->mode || a->bizarre != b->bizarre || a->fusion != b->fusion || a->wave != b->wave || a->biome != b->biome ||
       a->score != b->score || a->money != b->money || a->n_party != b->n_party || a->defeat != b->defeat || a->n_enemy != b->n_enemy ||
       a->trainer_double != b->trainer_double || a->trainer_female != b->trainer_female || strcmp(a->trainer, b->trainer) ||
       strcmp(a->name, b->name))
@@ -291,6 +293,24 @@ int main(void) {
   rhist_as_info(&v, &in);
   CHECK(in.status == RSV_OK && in.mode == v.mode && in.wave == v.wave && in.biome == v.biome && in.score == v.score && in.money == (double)v.money, "info fields");
   CHECK(in.n_party == v.n_party && !strcmp(in.name, v.name), "info party and name");
+  for (int seed = 0; seed < 4; seed++) {
+    const rh_entry w = entry(seed);
+    rhist_as_info(&w, &in);
+    CHECK(in.bizarre == w.bizarre && in.fusion == w.fusion, "info Classic variant %d", seed);
+  }
+  /* the variants are the top bits of the mode byte (after the 7-byte header, the time and the result), so a file written before them,
+   * whose byte is the bare mode, reads as plain */
+  {
+    rh_entry one = entry(1);
+    one.mode = 0;
+    one.bizarre = true, one.fusion = false;
+    const size_t l = rhist_encode(&one, 1, g_buf, sizeof g_buf);
+    CHECK(l > 16 && g_buf[16] == 0x40, "Bizarre is bit 6 (%02x)", g_buf[16]);
+    g_buf[16] = 0x00;
+    CHECK(rhist_decode(g_buf, l, g_dec, RH_LIMIT) == 1 && g_dec[0].mode == 0 && !g_dec[0].bizarre && !g_dec[0].fusion, "an older file's entry is plain");
+    g_buf[16] = 0x84;
+    CHECK(rhist_decode(g_buf, l, g_dec, RH_LIMIT) == 1 && g_dec[0].mode == 4 && !g_dec[0].bizarre && g_dec[0].fusion, "Fusion is bit 7");
+  }
   for (int i = 0; i < in.n_party; i++)
     CHECK(in.party[i].species == v.party[i].species && in.party[i].level == (int32_t)v.party[i].level && in.party[i].fainted == v.party[i].fainted &&
               in.party[i].form == v.party[i].form && in.party[i].shiny == v.party[i].shiny,
@@ -328,6 +348,11 @@ int main(void) {
   CHECK(rec.victory && rec.defeat == RH_DEFEAT_NONE && rec.n_enemy == 0 && !rec.trainer[0], "a win names no enemy");
   CHECK(rec.time == 1760000123 && rec.wave == 41 && rec.score == 777 && rec.money == 1234 && rec.mode == run.run.mode && rec.biome == run.biome, "record fields");
   CHECK(rec.n_party == 2 && !strcmp(rec.name, "My run"), "record party and name");
+  CHECK(!rec.fusion && !rec.bizarre, "a plain Classic run is neither variant");
+  run.fm.on = true;
+  rhist_record(&run, true, 1760000123, "My run", &rec);
+  CHECK(rec.fusion, "a Classic (Fusion) run is recorded as one");
+  run.fm.on = false;
   for (int i = 0; i < 2; i++) {
     const gc_mon* m = &run.party[run.party_order[i]];
     CHECK(rec.party[i].species == m->b.species && rec.party[i].level == (uint32_t)m->b.level && rec.party[i].nature == m->b.nature &&

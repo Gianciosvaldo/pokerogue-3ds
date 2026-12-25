@@ -143,7 +143,7 @@ contest at its contact spot, without a bouncing-ball phase.
 
 ## Taking a play back
 
-The line-up after a human call waits for A, and until then B (or a tap on the left button, which reads "B: Change play") returns
+The line-up after a human call waits for A, and until then B (or a tap on the left button, which reads "B: change play") returns
 to the playcall: `football_live_undo`. `football_live_call` and `football_live_special` keep what the call changes in
 `undo_rules`, `undo_rng`, `undo_play` and `undo_defense` (not serialized, like the rest of the snap-local state); the undo puts the
 rules (the try's kick moves the ball to the 15, taking it back leaves the 4), the previous play and defense back, sets up the picture the
@@ -613,7 +613,7 @@ sags and shakes his head and a defender who was there hops. The banner now sits 
 
 **The HUD's look (lorenzo 2026-12-21, "why the yellow and blue for the score board", it did not match PokeRogue).** The scoreboard, the banner and the candy line are the game's own
 window (`ui_window`, so the Window Type setting picks the skin) with its own fonts: the emerald at 16 px, and the pixel font at 8 px when a line does not fit. The small labels (receiver
-numbers, "A: FAIR CATCH", the lightning word) use the same fonts in plain boxes (`hud_chip`), because a skin's 8 px border is too big for them. The words are white (248) and only numbers
+numbers, "A: fair catch", the lightning word) use the same fonts in plain boxes (`hud_chip`), because a skin's 8 px border is too big for them. The words are white (248) and only numbers
 are the game's pale gold (232,232,168): a line is drawn in pieces (`label_runs`), a number being digits with a sign in front and ':' or '.' inside, so "HOME 07   AWAY 03" has two gold
 pieces and a name that ends in a digit (Porygon2) stays white. The match draws its field with citro2d at depths and the shared renderer drew everything at depth 0, so it now takes a
 depth (`rr_set_depth`, 0 by default and reset at every frame); the HUD sets it for each window or word and puts it back at once. The field's painted yard numbers and its gold lines are
