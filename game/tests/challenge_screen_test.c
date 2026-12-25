@@ -21,7 +21,8 @@ void ui_push(ui_screen* s) { g_screen = s; n_push++; }
 void ui_pop(void) { n_pop++; }
 void ui_play_select(void) { n_select++; }
 void ui_play_error(void) { n_error++; }
-bool ui_space(ui_space_id sp) { (void)sp; return true; }
+static bool origin_moved, desc_off_screen; /* clip_rect leaves the origin at the screen's corner, as the real one does */
+bool ui_space(ui_space_id sp) { origin_moved = sp != UI_BOTTOM_UI; return true; }
 void ui_window(float x, float y, float w, float h, win_variant v) { (void)x, (void)y, (void)w, (void)h, (void)v; }
 void rr_rect(float x, float y, float w, float h, rr_color c) { (void)x, (void)y, (void)w, (void)h, (void)c; }
 static float cursor_y;
@@ -31,13 +32,13 @@ static char drawn[4096];
 static float desc_y;   /* where the description was drawn, and the clip around it */
 static int n_clip, n_clip_off;
 static float clip_y, clip_h;
-void clip_rect(float x, float y, float w, float h) { (void)x, (void)w; clip_y = y; clip_h = h; n_clip++; }
+void clip_rect(float x, float y, float w, float h) { (void)x, (void)w; clip_y = y; clip_h = h; n_clip++; origin_moved = true; }
 void clip_off(void) { n_clip_off++; }
 /* the fake measures every text as one 14 px line, Limited Support's "Both" description as six */
 float text_height(text_style st, const char* s, const text_opts* o) { (void)st, (void)o; return strstr(s, "limitedSupport.desc.3") ? 84 : 14; }
 float text_draw(text_style st, float x, float y, const char* s, const text_opts* o) {
   (void)st, (void)x, (void)o;
-  if (strstr(s, ".desc")) desc_y = y;
+  if (strstr(s, ".desc")) desc_y = y, desc_off_screen = origin_moved;
   strncat(drawn, s, sizeof drawn - strlen(drawn) - 2);
   strcat(drawn, "|");
   return 0;
@@ -134,6 +135,7 @@ int main(void) {
   g_screen->input(g_screen, BTN_DOWN);   /* Fresh Start */
   draw();
   CHECK(seen("[challenges:freshStart.desc.0]"), "the description of the highlighted value");
+  CHECK(!desc_off_screen, "the description is drawn from the strip's space, not from the clip's corner (where it is above the screen)");
 
   /* the battle rules' rows: Inverse Battle, Flip Stat, Passives after Fresh Start (upstream's order); a challenge with one description text
    * shows it at every value (getDescription's fallback) */

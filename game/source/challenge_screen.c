@@ -147,6 +147,7 @@ static void cs_draw(ui_screen* s, rr_screen which) {
    * strip's inside is canvas -44..-4 (physical 196..236) */
   const float overflow = text_height(TS_WINDOW, text, &help) - 35;
   clip_rect(6, 196, 308, 40);
+  ui_space(UI_BOTTOM_UI); /* the clip is set from the screen's own corner: without this the text is drawn above the top edge */
   text_draw(TS_WINDOW, 12, -39 - chm_desc_scroll(overflow, C.desc_ms), text, &help);
   clip_off();
 }
