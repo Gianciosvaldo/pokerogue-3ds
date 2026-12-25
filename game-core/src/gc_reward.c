@@ -665,6 +665,8 @@ static int apply_vitamin(gc_run *run, const gc_offer *o, int party, const char *
     if ((run->n_items == GC_MAX_ITEMS || run->n_items == PR_MAX_MODIFIERS) && !existing)
         return GC_APPLY_UNHANDLED;
     pr_reward_ctx *c = ctx_base(run, false);
+    gc_items_to_battle(run);
+    c->stats_battle = &run->bt;   /* every stat item held, so the recalculation is calculateStats()' own */
     const double cost = o->is_purchase || o->cost > 0 ? o->cost : -1;
     pr_reward_vitamin_result result;
     const int status = pr_reward_apply_vitamin(c, o->arg, target, cost, &result);

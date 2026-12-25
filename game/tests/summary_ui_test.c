@@ -75,6 +75,15 @@ int mui_text_width(mui_style s, const char* utf8) {
   return (int)strlen(utf8) * 8;
 }
 
+/* mui.c's shortening, with the 8 px a character has in this fake */
+void mui_fit_name(mui_style s, char* name, int max_w) {
+  while (mui_text_width(s, name) > max_w && strlen(name) > 1) {
+    size_t n = strlen(name), cut = name[n - 1] == '.' ? n - 2 : n - 1;
+    name[cut] = 0;
+    strcat(name, ".");
+  }
+}
+
 float mui_text_height(mui_style s, const char* utf8) {
   (void)s; (void)utf8;
   return 12.0f;
@@ -789,6 +798,16 @@ int main(void) {
   assert(!strcmp(menu_move_name(216), "Return"));
   assert(!strcmp(menu_move_name(228), "Pursuit"));
   assert(!strcmp(menu_move_name(253), "Uproar"));
+
+  { /* a long nickname stops short of the page (x 106), with room for the marks beside it */
+    snprintf(party[0].name, sizeof party[0].name, "ABCDEFGHIJKLMNOPQRST");
+    summary_open(&args, &ev);
+    summary_update(300.0f);
+    g_ndr = 0;
+    summary_draw();
+    assert(find('t', "ABCDEFGHIJK.", 0) && !find('t', "ABCDEFGHIJKL", 0));
+    summary_close();
+  }
 
   printf("summary_ui_test PASSED ALL CHECKS!\n");
   return 0;

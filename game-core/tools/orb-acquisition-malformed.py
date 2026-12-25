@@ -2,7 +2,7 @@
 from pathlib import Path
 import subprocess,sys,tempfile
 exe,trace=sys.argv[1:];s=Path(trace).read_text();lines=s.splitlines(True)
-variants={'missing-footer':''.join(lines[:-1]),'wrong-header':s.replace('ORBACQ_CALLER 1 2000','ORBACQ_CALLER 1 2001',1),'zero-count':s.replace('ORBACQ_CALLER 1 2000','ORBACQ_CALLER 1 0',1),'fractional-count':s.replace('ORBACQ_CALLER 1 2000','ORBACQ_CALLER 1 2000.5',1),'duplicate-case':s.replace('C 1 ','C 0 ',1),'out-of-order':s.replace('C 1 ','C 3 ',1),'truncated':s[:-8],'trailing':s+'C 2000\n','invalid-owner':s.replace(' -1 0 0 0\n',' -2 0 0 0\n',1)}
+variants={'missing-footer':''.join(lines[:-1]),'wrong-header':s.replace('ORBACQ_CALLER 2 2000','ORBACQ_CALLER 2 2001',1),'zero-count':s.replace('ORBACQ_CALLER 2 2000','ORBACQ_CALLER 2 0',1),'fractional-count':s.replace('ORBACQ_CALLER 2 2000','ORBACQ_CALLER 2 2000.5',1),'duplicate-case':s.replace('C 1 ','C 0 ',1),'out-of-order':s.replace('C 1 ','C 3 ',1),'truncated':s[:-8],'trailing':s+'C 2000\n','invalid-owner':s.replace(' -1 0 0 0\n',' -2 0 0 0\n',1)}
 for prefix in ['C ','R ','P ','I ','H ','A ','T ','J ','K ','S ','E ']:
  i=next(i for i,l in enumerate(lines) if l.startswith(prefix))
  variants['missing-'+prefix.strip()]=''.join(lines[:i]+lines[i+1:])

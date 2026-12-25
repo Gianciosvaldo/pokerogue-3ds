@@ -23,7 +23,12 @@ static bool context(gc_run *run,pr_reward_ctx *c,int storage,int *target,bool ba
       &&(it->arg==-1||it->arg==0)&&it->stack>=1&&it->virtual_stack>=0
       &&(int64_t)it->stack+it->virtual_stack<=50;
   if(it->virtual_stack&&!brace)return false;
-  int owner=-1;if(it->pokemon_id){for(int k=0;k<c->n_party;k++)if(c->party[k].id==it->pokemon_id)owner=k;if(owner<0)return false;}
+  int owner=-1;if(it->pokemon_id){for(int k=0;k<c->n_party;k++)if(c->party[k].id==it->pokemon_id)owner=k;
+   if(owner<0){
+    /* A caught foe's items, a Bell of its own too, stay listed until the battle's end prunes them. The gain looks up only
+     * the earner's own Bell. */
+    if(battle_gain)continue;
+    return false;}}
   int arg=it->arg;
   if(item==PR_ITEM_SOOTHE_BELL){if(arg!=-1&&arg!=0)return false;arg=0;}
   c->items[c->n_items++]=(pr_owned_item){.item=item,.arg=arg,.stack=it->stack,.owner=owner,.battle_count=it->battle_count};
@@ -44,13 +49,10 @@ int gc_soothe_add(gc_run *run,int storage) {
  return status;
 }
 static bool recalc_supported(const gc_run *run) {
- /* Avoid claiming broad source stat/updateModifiers parity through opaque stock. */
- static const char *keys[]={"BASE_STAT_BOOSTER","SOUL_DEW","SPECIES_STAT_BOOSTER","RARE_SPECIES_STAT_BOOSTER","EVIOLITE","MYSTERY_ENCOUNTER_SHUCKLE_JUICE","MYSTERY_ENCOUNTER_OLD_GATEAU","MYSTERY_ENCOUNTER_MACHO_BRACE"};
+ /* The recalculation after the add is gc_mon_recalc's, which reads every stat item held and either half of a fusion. */
  if(run->n_party<1||run->n_party>PR_REWARD_MAX_PARTY||run->n_items<0||run->n_items>GC_MAX_ITEMS)return false;
  for(int j=0;j<run->n_items;j++)if(run->items[j].stack<=0)return false;
- for(int j=0;j<run->n_items;j++)for(unsigned k=0;k<sizeof keys/sizeof *keys;k++)if(!strcmp(run->items[j].key,keys[k]))return false;
  for(int j=0;j<run->n_items;j++){int item=gc_reward_item_index(run->items[j].key);if(item>=0&&!run->items[j].pokemon_id&&(pr_items[item].flags&PR_ITEMF_HELD)&&item!=PR_ITEM_SOOTHE_BELL)return false;}
- for(int j=0;j<run->n_party;j++)if(run->party[j].b.fusion_species)return false;
  return true;
 }
 int gc_soothe_scene_apply(gc_run *run,const gc_offer *o,int storage,const char **why,bool selection) {

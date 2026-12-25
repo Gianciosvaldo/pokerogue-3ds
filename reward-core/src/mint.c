@@ -16,11 +16,11 @@ bool pr_reward_apply_mint(pr_reward_ctx *ctx, int nature, int party_idx)
     if (!m->has_explicit_nature || m->base_nature >= PR_NATURE_COUNT
         || m->custom_nature < -1 || m->custom_nature >= PR_NATURE_COUNT
         || m->nature != (m->custom_nature < 0 ? m->base_nature : m->custom_nature)
-        || m->nature == nature || !m->level || m->level > UINT8_MAX || m->max_hp < 1 || m->hp < 0
+        || m->nature == nature || m->level <= 0 || (!ctx->stats_battle && m->level > UINT8_MAX) || m->max_hp < 1 || m->hp < 0
         || m->fusion_species < -1
         || m->hp > m->max_hp || m->stats[STAT_HP] != m->max_hp
         || m->ability >= PR_ABILITY_COUNT || m->passive >= PR_ABILITY_COUNT
-        || (m->fusion_species < 0 && ctx->run && ctx->run->mode == GAME_MODES_SPLICED_ENDLESS)) return false;
+        || (!ctx->stats_battle && m->fusion_species < 0 && ctx->run && ctx->run->mode == GAME_MODES_SPLICED_ENDLESS)) return false;
     for (int s = 0; s < 6; s++) if (m->ivs[s] > 31) return false;
     /* These inventories alter calculateStats, not just in-battle effective stats.
      * Without the caller's stats_battle they are not known here: reject even

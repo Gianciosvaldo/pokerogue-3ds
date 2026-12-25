@@ -91,8 +91,8 @@ static bool apply_reward(gc_run *run, const gc_offer *o, int party, int move_slo
     }
     if (party < 0 || party >= run->n_party) { *why = "pick a Pokemon"; return false; }
     const pr_pokemon *b = &run->party[party].b;
-    /* The whole-Scene/stat guard may keep Multi Lens in this fallback (a
-     * vitamin, Soul Dew or a fusion). Its inventory owner is still canonical:
+    /* The whole-Scene guard may still keep Multi Lens in this fallback (a held
+     * item without a holder). Its inventory owner is still canonical:
      * constructor-only arg -1/0 must not create two independent lenses. Keep
      * the unsupported Scene diagnostic; only the proven .add owner is used. */
     bool multi_added = false;

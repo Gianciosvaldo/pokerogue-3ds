@@ -14,6 +14,9 @@ still lacks upstream's shared Orb max-stack/duplicate replacement policy; this
 does not claim full `BattleScene.addModifier`, item transfers, complete Task 57,
 or full run/reward parity. Other item effects remain counted where unsupported.
 
+Since 2026-12-24 taking a Toxic or Flame Orb works beside stat items and fusions
+(`orb-acquisition-diff.sh`, four seeds, 8,000 caller cases with them, zero mismatches).
+
 ## Reproduce
 
 Use Node 22 (validated 22.23.3), the prepared external upstream checkout at

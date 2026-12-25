@@ -15,9 +15,10 @@ Invalid minted nature values are rejected. No format version change is needed.
 
 Since 2026-12-24 a holder's stat items count: the battle's modifiers go to
 reward-core (`pr_reward_ctx.stats_battle`), as `calculateStats` applies them
-upstream. Refused, and counted as a stand-in: unknown challenge flags, a stat
-item with no holder, a transient virtual stack, a level over 255, and an unfused
-Pokemon in Spliced Endless (the last three read in code, not seen in the soak). The adapter does not claim full Task 96,
+upstream. That path also handles a level over 255 and an unfused Pokemon in
+Spliced Endless (8,000 more cases with both, zero mismatches). Refused, and
+counted as a stand-in: unknown challenge flags, a held item with no holder and a
+transient virtual stack (read in code, not seen in the soak). The adapter does not claim full Task 96,
 full run parity, constructor stat parity, or unsupported reward applications.
 
 The differential's inventory holds all five stat items (2026-12-24): four seeds,

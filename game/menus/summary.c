@@ -1057,7 +1057,11 @@ void summary_draw(void) {
     rr_draw(sf, 56, Y(-106), &o);
   }
 
-  int name_w = mui_text(TS_SUMMARY, 6, Y(-53), m->name);
+  /* the pages start at PAGE_X: a long nickname is shortened, as in the party, leaving room for the splice and shiny marks beside it */
+  char name[MENU_NAME_BYTES];
+  snprintf(name, sizeof name, "%s", m->name);
+  mui_fit_name(TS_SUMMARY, name, PAGE_X - 8 - (m->fusion ? 10 : 0) - (shiny ? 9 : 0));
+  int name_w = mui_text(TS_SUMMARY, 6, Y(-53), name);
   float icon_x = 6 + name_w + 1;
   if (m->fusion) {
     const rr_frame* f = mui_frame("ui/icon_spliced", NULL);
