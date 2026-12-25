@@ -885,26 +885,15 @@ void pdp_list_open(pdp_list* l, const pdp_entry* e, int n) {
   memset(l, 0, sizeof *l);
   l->n = n;
   l->rows = n < PDP_VISIBLE ? n : PDP_VISIBLE;
-  int headers = 0;
   for (int i = 0; i < n; i++) {
     l->header[i] = e[i].kind == PDE_HIDDEN_HEADER || e[i].kind == PDE_PASSIVE_HEADER || e[i].kind == PDE_COMMON_HEADER || e[i].kind == PDE_RARE_HEADER
-        || e[i].kind == PDE_BIOME || e[i].kind == PDE_PREVO_HEADER || e[i].kind == PDE_EVO_HEADER || e[i].kind == PDE_FORMS_HEADER;
-    headers += l->header[i];
-  }
-  l->scrolls = headers == n - 1 && n > l->rows;
-  if (l->scrolls) {
-    l->cursor = l->rows - 1; /* shown only when the row is Cancel, at the bottom */
-    return;
+        || e[i].kind == PDE_PREVO_HEADER || e[i].kind == PDE_EVO_HEADER || e[i].kind == PDE_FORMS_HEADER;
   }
   while (l->header[l->scroll + l->cursor]) list_step(l, true);
 }
 
 /* a list always ends with Cancel, so there is an entry to stop on */
 void pdp_list_move(pdp_list* l, bool down) {
-  if (l->scrolls) {
-    l->scroll = down ? (l->scroll < l->n - l->rows ? l->scroll + 1 : 0) : (l->scroll > 0 ? l->scroll - 1 : l->n - l->rows);
-    return;
-  }
   do list_step(l, down);
   while (l->header[l->scroll + l->cursor]);
 }

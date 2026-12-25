@@ -399,10 +399,10 @@ static bool panel_input(ui_screen* s, ui_button b) {
       if (e->kind == PDE_PREVO || e->kind == PDE_EVO || e->kind == PDE_FORM) {
         const pdp_entry chosen = *e;
         open_species(&chosen);
-      } else if (e->kind == PDE_CANCEL || S.list.scrolls) /* a list that scrolls has nothing else to choose */
+      } else if (e->kind == PDE_CANCEL)
         close_panel();
       else
-        ui_play_error(); /* an ability or a nature is only looked at */
+        ui_play_error(); /* an ability, a nature or a biome is only looked at */
       return true;
     }
     case BTN_CANCEL: close_panel(); return true;
@@ -1089,8 +1089,7 @@ static void draw_list(void) {
       desc_box(line);
     }
   }
-  /* a list that scrolls has a cursor only when Cancel is in its row */
-  if (!S.list.scrolls || S.entries[S.list.scroll + S.list.cursor].kind == PDE_CANCEL) ui_cursor(left + 14, (float)LIST_ROW_Y(S.list.cursor) + ROW_H / 2);
+  ui_cursor(left + 14, (float)LIST_ROW_Y(S.list.cursor) + ROW_H / 2);
 }
 
 static void draw_ribbons(void) {

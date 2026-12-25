@@ -725,7 +725,7 @@ int main(void) {
   int seen_stats = 0, seen_rows = 0, seen_scrolled = 0, cancels = 0, panels_closed_exits = 0;
   int seen_tm_line = 0, seen_tm_icons = 0;
   int seen_tray = 0, seen_tray_icons = 0, seen_tray_empty = 0, seen_tray_down = 0, seen_no_ribbons = 0;
-  int seen_note_y = 0, seen_nobiome = 0, seen_noevo = 0, seen_biome_rows = 0, seen_species_rows = 0, seen_dim = 0, seen_small = 0, seen_scrolls_lists = 0;
+  int seen_note_y = 0, seen_nobiome = 0, seen_noevo = 0, seen_biome_rows = 0, seen_species_rows = 0, seen_dim = 0, seen_small = 0, seen_on_biome = 0;
   int seen_noegg = 0, seen_unlevelled = 0, seen_unlit = 0, seen_icons = 0, seen_box = 0, seen_no_box = 0, seen_dashes = 0, seen_note[5] = {0};
   /* every species with a category of its own, on each of its forms, all of it caught and seen: the random trials below meet them only by luck */
   {
@@ -989,9 +989,9 @@ int main(void) {
         pdp_list_open(&l, e, n);
         for (int move = 0, down = 1; move < 14; move++) {
           draw(1);
-          /* a list that scrolls shows its cursor only on Cancel */
-          const bool cursor_shown = !l.scrolls || e[l.scroll + l.cursor].kind == PDE_CANCEL;
-          CHECK(cursor_shown ? n_cursors == 1 && g_cur_y == 9.0f + 20.0f * (float)l.cursor + 10.0f && g_cur_x == (wide ? 18 : 54) : n_cursors == 0,
+          /* every list shows its cursor, on a biome row too */
+          seen_on_biome += e[l.scroll + l.cursor].kind == PDE_BIOME;
+          CHECK(n_cursors == 1 && g_cur_y == 9.0f + 20.0f * (float)l.cursor + 10.0f && g_cur_x == (wide ? 18 : 54),
                 "trial %d species %d: list cursor %f %f %d", trial, sp, (double)g_cur_x, (double)g_cur_y, n_cursors);
           for (int row = 0; row < l.rows; row++) {
             const pdp_entry* en = &e[l.scroll + row];
@@ -1179,8 +1179,8 @@ int main(void) {
             }
             draw(1);
           }
-          /* A on anything but Cancel is only the error sound (a species opens its page: below; a list that scrolls closes) */
-          if (at->kind != PDE_CANCEL && !to_species && !l.scrolls) {
+          /* A on anything but Cancel is only the error sound (a species opens its page: below) */
+          if (at->kind != PDE_CANCEL && !to_species) {
             const int s0 = n_select, e0 = n_error;
             press(BTN_ACTION);
             CHECK(n_error == e0 + 1 && n_select == s0, "trial %d: looking only", trial);
@@ -1202,20 +1202,13 @@ int main(void) {
             l.cursor = row;
           }
           draw(1);
-          /* a list that scrolls shows its cursor only on Cancel */
-          const bool cursor_on = !l.scrolls || e[l.scroll + l.cursor].kind == PDE_CANCEL;
-          CHECK(cursor_on ? g_cur_y == 9.0f + 20.0f * (float)l.cursor + 10.0f : n_cursors == 0, "trial %d: cursor after a tap", trial);
+          CHECK(g_cur_y == 9.0f + 20.0f * (float)l.cursor + 10.0f, "trial %d: cursor after a tap", trial);
           CHECK(!g_top->touch(g_top, wide ? 3 : 39, 30) && !g_top->touch(g_top, wide ? 316 : 281, 30) && !g_top->touch(g_top, 100, 8) && !g_top->touch(g_top, 100, 9 + 20 * (float)l.rows), "trial %d: off the list", trial);
-          seen_scrolls_lists += l.scrolls;
         }
         /* and out: B, the B hint, or Cancel chosen by A or by a second tap */
         const int how = (int)rnd(4), s0 = n_select;
         if (how == 0) press(BTN_CANCEL);
         else if (how == 1) CHECK(g_top->touch(g_top, 12, 224), "trial %d: the B hint", trial);
-        else if (l.scrolls && how == 2) {
-          press(BTN_ACTION); /* nothing else to choose: A closes it from anywhere */
-          cancels++;
-        }
         else {
           while (e[l.scroll + l.cursor].kind != PDE_CANCEL) {
             pdp_list_move(&l, false);
@@ -1757,7 +1750,7 @@ int main(void) {
     CHECK(!find("SEL: candy") && n_error == e0 + 1, "no candy menu without a profile to write");
     press(BTN_CANCEL);
   }
-  /* a biome list longer than the window scrolls: the cursor shows only on Cancel, A closes it from anywhere */
+  /* a biome list longer than the window: the cursor walks its rows and the window follows; A on a biome is only looked at */
   {
     memset(&sys, 0, sizeof sys);
     pdp_state m;
@@ -1775,27 +1768,36 @@ int main(void) {
     pokedexpage_screen_open(&a);
     for (int k = 0; k < 5; k++) press(BTN_DOWN);
     press(BTN_ACTION);
-    for (int down = 0; down <= n - 8; down++) {
+    for (int at = 0; at < n; at++) {
       draw(1);
+      const int top = at < 8 ? 0 : at - 7;
       char t[200];
-      pdt_biome_label(&e[down], &LOCALE, t, sizeof t);
+      pdt_biome_label(&e[top], &LOCALE, t, sizeof t);
       const drawn_t* first = NULL;
       for (int q = 0; q < n_drawn; q++)
         if (g_drawn[q].x == 28 && g_drawn[q].y == 11) first = &g_drawn[q];
-      CHECK(first && !strcmp(first->text, t), "%d rows down: the first row", down);
-      CHECK(n_cursors == (down == n - 8), "%d rows down: %d cursors", down, n_cursors);
-      CHECK(!g_top->touch(g_top, 100, 11), "a biome is not chosen");
-      if (down < n - 8) press(BTN_DOWN);
+      CHECK(first && !strcmp(first->text, t), "row %d: the first row shown", at);
+      CHECK(n_cursors == 1 && g_cur_y == 9.0f + 20.0f * (float)(at - top) + 10.0f, "row %d: the cursor is on it (%d, %f)", at, n_cursors, (double)g_cur_y);
+      if (at < n - 1) press(BTN_DOWN);
     }
+    press(BTN_DOWN);
+    draw(1);
+    CHECK(n_cursors == 1 && g_cur_y == 9.0f + 10.0f, "down from Cancel: the first row");
+    CHECK(g_top->touch(g_top, 100, 9 + 20 * 2 + 3), "a tap on a biome row moves the cursor to it");
+    draw(1);
+    CHECK(g_cur_y == 9.0f + 20.0f * 2 + 10.0f, "there");
+    const int sel = n_select, err = n_error;
+    press(BTN_ACTION);
+    CHECK(n_error == err + 1 && n_select == sel, "A on a biome is only the error sound");
+    for (int k = 0; k < 3; k++) press(BTN_UP);
+    draw(1);
+    CHECK(n_cursors == 1 && g_cur_y == 9.0f + 20.0f * 7 + 10.0f, "up past the top: Cancel, at the bottom");
+    const int sel2 = n_select;
+    press(BTN_ACTION);
+    draw(1);
+    CHECK(n_select == sel2 + 1 && find("<pokedexUiHandler:menuBaseStats>") != NULL, "A on Cancel closes it");
+    press(BTN_ACTION);
     press(BTN_UP);
-    draw(1);
-    CHECK(n_cursors == 0, "up: the cursor leaves with Cancel");
-    const int sel = n_select;
-    press(BTN_ACTION);
-    draw(1);
-    CHECK(n_select == sel + 1 && find("<pokedexUiHandler:menuBaseStats>") != NULL, "A closes it");
-    press(BTN_ACTION);
-    for (int down = 0; down < n - 8; down++) press(BTN_DOWN);
     CHECK(g_top->touch(g_top, 100, 9 + 20 * 7 + 3), "a tap on Cancel at the bottom");
     draw(1);
     CHECK(find("<pokedexUiHandler:menuBaseStats>") != NULL, "closed by the tap");
@@ -1807,7 +1809,7 @@ int main(void) {
         seen_unlevelled, seen_unlit, seen_icons, seen_box, seen_no_box, seen_dashes);
   CHECK(seen_note[0] > 20 && seen_note[1] > 20 && seen_note[2] > 100 && seen_note[3] > 20 && seen_note[4] > 100, "notes %d %d %d %d %d", seen_note[0], seen_note[1], seen_note[2], seen_note[3], seen_note[4]);
   CHECK(seen_tm_line > 2000 && seen_tm_icons > 2000, "TM moves %d %d", seen_tm_line, seen_tm_icons);
-  CHECK(seen_note_y > 20 && seen_nobiome > 5 && seen_noevo > 5 && seen_biome_rows > 500 && seen_species_rows > 500 && seen_dim > 100 && seen_scrolls_lists > 0, "lane E %d %d %d %d %d %d %d", seen_nobiome, seen_noevo, seen_biome_rows, seen_species_rows, seen_dim, seen_small, seen_scrolls_lists);
+  CHECK(seen_note_y > 20 && seen_nobiome > 5 && seen_noevo > 5 && seen_biome_rows > 500 && seen_species_rows > 500 && seen_dim > 100 && seen_on_biome > 50, "lane E %d %d %d %d %d %d %d", seen_nobiome, seen_noevo, seen_biome_rows, seen_species_rows, seen_dim, seen_small, seen_on_biome);
   CHECK(seen_tray > 200 && seen_tray_icons > 3000 && seen_tray_down > 5 && seen_no_ribbons > 20, "ribbons %d %d %d %d %d", seen_tray, seen_tray_icons, seen_tray_down, seen_no_ribbons, seen_tray_empty);
   CHECK(seen_crop > 50 && seen_uncaught > 50 && seen_female > 50 && seen_star > 20 && seen_black > 20 && seen_grey > 20, "reach %d %d %d %d %d %d", seen_crop, seen_uncaught, seen_female, seen_star, seen_black, seen_grey);
   CHECK(seen_rows_n[1] > 100 && seen_rows_n[2] > 100 && seen_rows_n[3] > 100 && seen_rows_n[4] > 100 && seen_rows_n[5] > 100, "rows in the right box %d %d %d %d %d", seen_rows_n[1], seen_rows_n[2], seen_rows_n[3], seen_rows_n[4], seen_rows_n[5]);
