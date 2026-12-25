@@ -30,6 +30,7 @@ void rr_set_grey(int a){(void)a;}
 void rr_circle(float x,float y,float r,rr_color c){(void)x;(void)y;(void)r;(void)c;}
 void rr_set_zoom(float z,float cx,float cy){(void)z;(void)cx;(void)cy;}
 float text_draw(text_style st,float x,float y,const char *s,const text_opts *o){(void)st;(void)x;(void)y;(void)o;return (float)strlen(s)*4;}
+float text_height(text_style st,const char *s,const text_opts *o){(void)st;(void)s;(void)o;return 45;}
 float text_width(text_style st,const char *s,const text_opts *o){(void)st;(void)o;return (float)strlen(s)*4;}
 text_opts text_defaults(void){text_opts o;memset(&o,0,sizeof o);return o;}
 rr_color text_color(text_style s,bool shadow){(void)s;(void)shadow;return 0;}
