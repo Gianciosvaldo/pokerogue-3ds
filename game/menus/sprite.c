@@ -216,9 +216,11 @@ static bool load_infinite_fusion(menu_sprite* s, const menu_mon* m, bool back) {
 bool menu_sprite_load_design(menu_sprite* s, const menu_mon* m, int design) {
   memset(s, 0, sizeof *s);
   size_t len;
-  void* rrt = ifpak_read(m->species, m->fusion_species, design, &len);
+  uint16_t head, body;
+  const bool reverse = fdes_pair(m, &head, &body); /* a borrowed picture is coloured as the reverse fusion's */
+  void* rrt = ifpak_read(head, body, design, &len);
   if (!rrt) return false;
-  if (m->shiny || m->fusion_shiny) ifpak_shine(m->species, m->fusion_species, m->shiny, m->fusion_shiny, rrt, len);
+  if (m->shiny || m->fusion_shiny) ifpak_shine(head, body, reverse ? m->fusion_shiny : m->shiny, reverse ? m->shiny : m->fusion_shiny, rrt, len);
   s->atlas = rr_atlas_load_rrt(rrt, len, NULL, 0);
   free(rrt);
   if (!s->atlas || !rr_atlas_count(s->atlas)) {
