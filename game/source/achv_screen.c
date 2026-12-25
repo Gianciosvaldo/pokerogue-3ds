@@ -9,6 +9,7 @@
 #include "cc/jojo.h"
 #include "gc/up_achv.h"
 #include "mui.h"
+#include "scroll_bar.h"
 #include "ui.h"
 #include "ui_text.h"
 #include "ui_widgets.h"
@@ -18,6 +19,9 @@
 #define ROW_H 26
 #define VISIBLE 7
 #define LIST_Y 30
+#define BAR_X 310     /* the scroll bar, inside the list window's right edge */
+#define ROW_HL_W 304  /* a row's highlight, short of the bar */
+#define ROW_RIGHT 305 /* where a row's state ends */
 #define HINT_X 10
 #define HINT_Y 224
 #define BG RR_RGBA(0x00, 0x68, 0x60, 255) /* a list to browse: teal, as the Pokedex */
@@ -528,7 +532,7 @@ static void draw_row_up(int pos, float y)
   if (!upachv_text_of(idx, &t)) return;
   const bool sel = pos == A.sel, done = gc_up_achv_unlocked(A.args.sys, idx);
   if (sel) {
-    rr_rect(4, y - 2, 312, ROW_H - 2, RR_RGBA(255, 255, 255, 30));
+    rr_rect(4, y - 2, ROW_HL_W, ROW_H - 2, RR_RGBA(255, 255, 255, 30));
     ui_cursor(11, y + 10);
   }
   draw_up_icon(idx, ICON_X, y + 2, 0.5f);
@@ -544,14 +548,14 @@ static void draw_row_up(int pos, float y)
     text_opts e = text_defaults();
     e.origin_x = 1.0f;
     e.color = GOLD;
-    text_draw(TS_WINDOW, 308, y + 4, "Done", &e);
+    text_draw(TS_WINDOW, ROW_RIGHT, y + 4, "Done", &e);
   }
 }
 
 static void draw_row(int row, float y)
 {
   if (A.row_pos[row] < 0) { /* a section's title */
-    rr_rect(4, y - 2, 312, ROW_H - 2, TITLE_BAND);
+    rr_rect(4, y - 2, ROW_HL_W, ROW_H - 2, TITLE_BAND);
     text_opts g = text_defaults();
     g.color = GOLD;
     text_draw(TS_WINDOW, 12, y + 5, section_name(-1 - A.row_pos[row]), &g);
@@ -565,7 +569,7 @@ static void draw_row(int row, float y)
   const int id = gc_achv_order(pos);
   const bool sel = pos == A.sel, done = gc_achv_unlocked(A.args.sys, id);
   if (sel) {
-    rr_rect(4, y - 2, 312, ROW_H - 2, RR_RGBA(255, 255, 255, 30));
+    rr_rect(4, y - 2, ROW_HL_W, ROW_H - 2, RR_RGBA(255, 255, 255, 30));
     ui_cursor(11, y + 10);
   }
   /* the picture: the sprite of the character it is about, else the icon of its reward (half size, as upstream's); a black shape until it is done */
@@ -587,7 +591,7 @@ static void draw_row(int row, float y)
   text_opts e = text_defaults();
   e.origin_x = 1.0f;
   if (done) e.color = GOLD;
-  text_draw(TS_WINDOW, 308, y + 4, t, &e);
+  text_draw(TS_WINDOW, ROW_RIGHT, y + 4, t, &e);
 }
 
 static void draw_bottom(void)
@@ -607,6 +611,7 @@ static void draw_bottom(void)
   text_draw(TS_WINDOW, 310 - text_width(TS_WINDOW, t, &o) - 14, 5, pts, &o);
   ui_window(1, LIST_Y, 318, VISIBLE * ROW_H + 10, WIN_NORMAL);
   for (int i = 0; i < VISIBLE && A.scroll + i < A.n_rows; i++) draw_row(A.scroll + i, (float)(LIST_Y + 6 + i * ROW_H));
+  scroll_bar_draw(BAR_X, LIST_Y + 5, VISIBLE * ROW_H, (float)A.scroll, VISIBLE, A.n_rows);
   for (int i = 0; i < 4; i++) text_draw(TS_INSTRUCTIONS_TEXT, hint_x(TS_INSTRUCTIONS_TEXT, HINT_X, HINTS, i), HINT_Y, HINTS[i], NULL);
 }
 

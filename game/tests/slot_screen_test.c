@@ -65,6 +65,10 @@ void clip_to_screen(void) {}
 void clip_off(void) {}
 static bool g_has_img;
 static int n_borders;
+static struct { float x, y, h, first; int visible, total, n; } g_bar;
+void scroll_bar_draw(float x, float y, float h, float first, int visible, int total) {
+  g_bar.x = x, g_bar.y = y, g_bar.h = h, g_bar.first = first, g_bar.visible = visible, g_bar.total = total, g_bar.n++;
+}
 static char g_border_key[96];
 bool img_has(const char* key) {
   (void)key;
@@ -353,6 +357,11 @@ int main(void) {
   draw_bottom();
   const drawn_t *mode0 = find("Classic - Wave 12"), *name3 = find("Jojo Run"), *mode3 = find("Classic - Wave 4");
   CHECK(mode0 && name3 && mode3, "slot 0's mode line, slot 3's name and mode line are drawn");
+  g_bar.n = 0;
+  draw_bottom();
+  CHECK(g_bar.n == 1 && g_bar.x == 314 && g_bar.y == 8 && g_bar.h == 222 && g_bar.first == 0 && g_bar.visible == 3 && g_bar.total == RSV_SLOTS,
+        "a scroll bar in the margin: 3 of the 5 slots from the top (%d: %.0f %.0f %.0f %.2f %d %d)", g_bar.n, g_bar.x, g_bar.y, g_bar.h, g_bar.first, g_bar.visible, g_bar.total);
+  mode0 = find("Classic - Wave 12"), name3 = find("Jojo Run"), mode3 = find("Classic - Wave 4");
   if (mode0 && name3 && mode3) {
     /* slot 0 is selected: its window is at x 2 (the others at 8), 76 px a slot from y 8 */
     CHECK(mode0->x == 2 + 8 && mode0->y == 8 + 5, "an unnamed run's first line is mode and wave (%.0f, %.0f)", mode0->x, mode0->y);
