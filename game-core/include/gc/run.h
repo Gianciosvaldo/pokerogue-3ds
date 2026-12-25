@@ -433,6 +433,11 @@ typedef struct {
     uint32_t host;              /* the fused Pokemon's id */
     int32_t host_level;         /* the fused Pokemon's level when they were fused */
     bool reversed;              /* the halves have changed places since */
+    /* the fused Pokemon's own moves when they were fused, which an unfuse gives it back in place of the second one's (0 entries: none on record) */
+    uint16_t host_moves[4];
+    uint8_t host_pp_used[4], host_n_moves;
+    int8_t host_pp_up[4];
+    int16_t host_max_pp_override[4];
 } gc_stored;
 #define GC_BOX_SLOTS 30
 #define GC_HALF_SLOTS (GC_BOX_SLOTS + 6 + 4)   /* every Pokemon of the box and the party can be a fusion; the rest is for those an encounter took away for a while */

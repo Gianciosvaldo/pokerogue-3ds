@@ -220,6 +220,101 @@ static void pc(void)
 static int halves(void) { int n = 0; for (int i = 0; i < GC_HALF_SLOTS; i++) n += r.fm.half[i].species != 0; return n; }
 
 /* what tools/fusion-mode-guards.py found nobody looking at */
+static bool has_tm(const gc_mon *m, int move)
+{
+    static uint16_t tms[PR_REWARD_MAX_TM_SET];
+    const int n = gc_mon_compatible_tms(m, tms, PR_REWARD_MAX_TM_SET);
+    for (int i = 0; i < n; i++) if (tms[i] == move) return true;
+    return false;
+}
+static bool has_level_move(const gc_mon *m, int move)
+{
+    static gc_learn_row rows[768];
+    const int n = gc_level_moves(m, 1, true, true, true, rows, 768);
+    for (int i = 0; i < n; i++) if (rows[i].move == move) return true;
+    return false;
+}
+static bool moves_are(const gc_mon *m, int a, int b, int c, int d)
+{
+    const int want[4] = {a, b, c, d};
+    int n = 0;
+    while (n < 4 && want[n]) n++;
+    if (m->b.n_moves != n) return false;
+    for (int i = 0; i < n; i++) if (m->b.moves[i] != want[i]) return false;
+    return true;
+}
+
+/* lorenzo, 2026-12-25: unfused Pokemon must not carry over the other one's moves */
+static void own_moves(void)
+{
+    static gc_mon a, f1, f2;
+    start(2, "fusion-mode-m");
+    wait_on(RP_SELECT_MODIFIER, GC_SCREEN_REWARD);
+    a = r.party[0];
+    /* what the case rests on: Bulbasaur cannot learn Flamethrower, and can learn these two */
+    CHECK(!has_level_move(&a, MOVE_ID_FLAMETHROWER) && !has_tm(&a, MOVE_ID_FLAMETHROWER));
+    CHECK(has_level_move(&a, MOVE_ID_VINE_WHIP) && has_tm(&a, MOVE_ID_PROTECT) && has_tm(&r.party[1], MOVE_ID_FLAMETHROWER));
+    r.party[0].b.pp_used[2] = 3; r.party[0].b.pp_up[2] = 1;
+    CHECK(pick(GC_CH_FUSE, 0, 1, 0));
+    CHECK(r.screen.kind == GC_SCREEN_LEARN_MOVE && r.screen.move == MOVE_ID_FLAMETHROWER && pick(GC_CH_FORGET, 2, 0, 0));
+    no_moves();
+    CHECK(r.party[0].b.moves[2] == MOVE_ID_FLAMETHROWER);
+    /* learned inside the fusion: one of its own level moves and one of its TMs, and a TM only the other one has */
+    gc_mon_set_move(&r.party[0], 1, MOVE_ID_VINE_WHIP);
+    gc_mon_set_move(&r.party[0], 3, MOVE_ID_PROTECT);
+    r.party[0].used_tms[0] = MOVE_ID_FLAMETHROWER; r.party[0].used_tms[1] = MOVE_ID_PROTECT; r.party[0].n_used_tms = 2;
+
+    /* Flamethrower goes, and Ember is back in its place with the PP it had; Vine Whip and Protect are its own */
+    CHECK(gc_fusion_split_preview(&r, 0, &f1, &f2));
+    CHECK(moves_are(&f1, MOVE_ID_TACKLE, MOVE_ID_VINE_WHIP, MOVE_ID_EMBER, MOVE_ID_PROTECT) && f1.b.pp_used[2] == 3 && f1.b.pp_up[2] == 1);
+    CHECK(f1.n_used_tms == 1 && f1.used_tms[0] == MOVE_ID_PROTECT);
+    CHECK(moves_are(&f2, MOVE_ID_TACKLE, MOVE_ID_GROWL, MOVE_ID_FLAMETHROWER, MOVE_ID_REST));
+    /* a reversal in between changes nothing about it */
+    CHECK(pick(GC_CH_REVERSE, 0, 0, 0));
+    CHECK(pick(GC_CH_SPLIT, 0, GC_SPLIT_NOBODY, 0) && r.n_party == 2);
+    no_moves();
+    CHECK(moves_are(&r.party[0], MOVE_ID_TACKLE, MOVE_ID_VINE_WHIP, MOVE_ID_EMBER, MOVE_ID_PROTECT));
+    CHECK(moves_are(&r.party[1], MOVE_ID_TACKLE, MOVE_ID_GROWL, MOVE_ID_FLAMETHROWER, MOVE_ID_REST));
+
+    /* two moves and two learned at the fusion: back to two */
+    start(2, "fusion-mode-n");
+    wait_on(RP_SELECT_MODIFIER, GC_SCREEN_REWARD);
+    r.party[0].b.n_moves = 2; r.party[0].b.moves[2] = r.party[0].b.moves[3] = 0;
+    CHECK(pick(GC_CH_FUSE, 0, 1, 0)); no_moves();
+    CHECK(r.party[0].b.n_moves == 4);
+    CHECK(pick(GC_CH_SPLIT, 0, GC_SPLIT_NOBODY, 0)); no_moves();
+    CHECK(r.party[0].b.n_moves == 3 && r.party[0].b.moves[0] == MOVE_ID_TACKLE && r.party[0].b.moves[1] == MOVE_ID_GROWL);
+    CHECK(r.party[0].b.moves[2] == MOVE_ID_REST);   /* Rest, which Bulbasaur can learn by TM, stays; Flamethrower goes */
+
+    /* no moves on record (a fusion met as one, or an older save): the newest of its own level moves fill the places */
+    start(2, "fusion-mode-o");
+    wait_on(RP_SELECT_MODIFIER, GC_SCREEN_REWARD);
+    CHECK(pick(GC_CH_FUSE, 0, 1, 0)); no_moves();
+    for (int i = 0; i < GC_HALF_SLOTS; i++) r.fm.half[i].host_n_moves = 0;
+    gc_mon_set_move(&r.party[0], 2, MOVE_ID_FLAMETHROWER);
+    CHECK(gc_fusion_split_preview(&r, 0, &f1, &f2));
+    CHECK(f1.b.n_moves == 4 && f1.b.moves[0] == MOVE_ID_TACKLE && f1.b.moves[1] == MOVE_ID_GROWL && f1.b.moves[3] == MOVE_ID_REST
+          && f1.b.moves[2] != MOVE_ID_FLAMETHROWER && has_level_move(&f1, f1.b.moves[2]));
+    for (int i = 0; i < 2; i++) CHECK(f1.b.moves[2] != f1.b.moves[i]);
+}
+
+static void own_moves_saved(void)
+{
+    /* a save keeps the moves to give back; a save from before has none, and loads with nothing dropped */
+    start(2, "fusion-mode-p");
+    CHECK(gc_run_can_save(&r));
+    r.party[0].b.pp_used[2] = 3; r.party[0].b.pp_up[2] = 1;
+    gc_fm_keep_half(&r, &r.party[0], &r.party[1]);
+    const size_t n = gc_run_save(&r, buf, sizeof buf);
+    CHECK(n && gc_run_load(&back, buf, n, &why) && !back.load_dropped && gc_run_save(&back, buf2, sizeof buf2) == n && !memcmp(buf, buf2, n));
+    const gc_stored *h = &back.fm.half[0];
+    CHECK(h->species && h->host == r.party[0].b.id && h->host_n_moves == 4 && !memcmp(h->host_moves, r.party[0].b.moves, sizeof h->host_moves)
+          && h->host_pp_used[2] == 3 && h->host_pp_up[2] == 1 && h->host_max_pp_override[0] == r.party[0].b.max_pp_override[0]);
+    r.fm.half[0].host_n_moves = 0;
+    const size_t m = gc_run_save(&r, buf, sizeof buf);
+    CHECK(m && m < n && gc_run_load(&back, buf, m, &why) && !back.load_dropped && !back.fm.half[0].host_n_moves && back.fm.half[0].species);
+}
+
 static void small_print(void)
 {
     /* a lower Pokemon fused into a higher one comes back at its own level, a preview or a refusal moves no generator, and no record is left behind */
@@ -425,6 +520,8 @@ int main(int argc, char **argv)
     full_party();
     pc();
     small_print();
+    own_moves();
+    own_moves_saved();
     for (int k = from; k < from + runs; k++) play(k, last);
     printf("runs %d: %d waves, %d clears; %d fused, %d unfused, %d reversed; %d PC screens, %d PC moves, box up to %d, %d catches with a full party to the PC; %d saves back\n", runs, T.waves, T.clears, T.fuse, T.split,
            T.reverse, T.pc, T.pc_ops, T.maxbox, T.catch_pc, T.saves);

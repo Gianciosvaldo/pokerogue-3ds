@@ -7,7 +7,8 @@
  *
  * What his words leave open, and what is done:
  *   - A fusion is PlayerPokemon.fuse() as DNA Splicers do it (gc_fusion.c), with no item. The second Pokemon is kept as it was (fm.half, by the fused one's id).
- *   - Unfuse: the first Pokemon is the fused one without its second half: its level, moves and held items stay with it. The second one is the one on record,
+ *   - Unfuse: the first Pokemon is the fused one without its second half: its level and held items stay with it, and its own moves (own_moves: none that only
+ *     the second one could give it). The second one is the one on record,
  *     as the species its half is now (it may have evolved), with the levels the fusion gained since, never above the fusion's own level unless it already was;
  *     the moves of those levels are offered. Both have the fusion's share of HP and its status.
  *   - Reverse: the two halves change places (species, form, ability, gender, shiny, luck, passive unlock); the level, IVs, nature, moves and items are the
@@ -129,6 +130,11 @@ void gc_fm_keep_half(gc_run *run, const gc_mon *host, const gc_mon *donor)
     to_stored(donor, h);
     h->host = host->b.id;
     h->host_level = host->b.level;
+    memcpy(h->host_moves, host->b.moves, sizeof h->host_moves);
+    memcpy(h->host_pp_used, host->b.pp_used, sizeof h->host_pp_used);
+    memcpy(h->host_pp_up, host->b.pp_up, sizeof h->host_pp_up);
+    memcpy(h->host_max_pp_override, host->b.max_pp_override, sizeof h->host_max_pp_override);
+    h->host_n_moves = host->b.n_moves;
 }
 
 /* the second half of a fusion that never was two Pokemon of the player */
@@ -230,6 +236,82 @@ static void swap_halves(gc_run *run, gc_mon *m, bool *other_passive)
     set_hp_share(m, share);
 }
 
+static bool in_moves(const uint16_t *moves, int n, int move)
+{
+    for (int i = 0; i < n; i++) if (moves[i] == move) return true;
+    return false;
+}
+
+/* The first Pokemon keeps no move only the second one could give it (lorenzo, 2026-12-25). It keeps what it had when they were fused and whatever it can
+ * learn by itself: its level moves up to its level, its TMs, its egg moves. The place of any other move goes back to one it had; with none on record (a
+ * fusion met as one, or made before this was kept) to the newest of its level moves. Its used TMs, which the Memory Mushroom offers again, are its own too */
+static void own_moves(gc_mon *m, const gc_stored *h)
+{
+    static gc_learn_row rows[768];
+    static uint16_t tms[PR_REWARD_MAX_TM_SET];
+    uint16_t egg[4];
+    pr_pokemon *p = &m->b;
+    const int n_rows = gc_level_moves(m, 1, true, true, true, rows, (int)(sizeof rows / sizeof rows[0]));
+    const int n_tms = gc_mon_compatible_tms(m, tms, PR_REWARD_MAX_TM_SET);
+    const int n_egg = gc_egg_moves(m, egg);
+
+    int w = 0;
+    for (int i = 0; i < m->n_used_tms; i++) if (in_moves(tms, n_tms, m->used_tms[i])) m->used_tms[w++] = m->used_tms[i];
+    for (int i = w; i < m->n_used_tms; i++) m->used_tms[i] = 0;
+    m->n_used_tms = (uint16_t)w;
+
+    const int n = p->n_moves;
+    uint16_t moves[4] = {0};
+    uint8_t used[4] = {0};
+    int8_t up[4] = {0};
+    int16_t max[4] = {-1, -1, -1, -1};
+    bool stays[4] = {false};
+    for (int i = 0; i < n; i++) {
+        const int mv = p->moves[i];
+        bool own = in_moves(h->host_moves, h->host_n_moves, mv) || in_moves(tms, n_tms, mv) || in_moves(egg, n_egg, mv);
+        for (int k = 0; k < n_rows && !own; k++) own = rows[k].move == mv;
+        if (!own) continue;
+        stays[i] = true;
+        moves[i] = (uint16_t)mv;
+        used[i] = p->pp_used[i];
+        up[i] = p->pp_up[i];
+        max[i] = p->max_pp_override[i];
+    }
+    for (int i = 0; i < n; i++) {
+        if (stays[i]) continue;
+        /* the move that was in this place first, then the others it had */
+        int from = -1;
+        if (i < h->host_n_moves && !in_moves(moves, 4, h->host_moves[i])) from = i;
+        for (int k = 0; k < h->host_n_moves && from < 0; k++) if (!in_moves(moves, 4, h->host_moves[k])) from = k;
+        if (from >= 0) {
+            moves[i] = h->host_moves[from];
+            used[i] = h->host_pp_used[from];
+            up[i] = h->host_pp_up[from];
+            max[i] = h->host_max_pp_override[from];
+        } else if (!h->host_n_moves) {
+            for (int k = n_rows - 1; k >= 0 && !moves[i]; k--)
+                if (rows[k].level >= 1 && !pr_moves[rows[k].move].unimplemented && !in_moves(moves, 4, rows[k].move)
+                    && !in_moves(p->moves, n, rows[k].move)) moves[i] = rows[k].move;
+        }
+    }
+
+    w = 0;
+    memset(p->moves, 0, sizeof p->moves);
+    memset(p->pp_used, 0, sizeof p->pp_used);
+    memset(p->pp_up, 0, sizeof p->pp_up);
+    for (int i = 0; i < 4; i++) p->max_pp_override[i] = -1;
+    p->n_moves = 0;
+    for (int i = 0; i < n; i++) {
+        if (!moves[i]) continue;
+        pr_set_original_move(p, w, moves[i]);
+        p->pp_used[w] = used[i];
+        p->pp_up[w] = up[i];
+        p->max_pp_override[w] = max[i];
+        w++;
+    }
+    if (!p->n_moves) pr_set_original_move(p, 0, MOVE_ID_TACKLE);
+}
+
 /* both Pokemon of the fused `m`, whose second half is `h` */
 static void split(gc_run *run, const gc_mon *m, const gc_stored *h, gc_mon *first, gc_mon *second)
 {
@@ -270,6 +352,7 @@ static void split(gc_run *run, const gc_mon *m, const gc_stored *h, gc_mon *firs
     set_ability(first);
     gc_mon_recalc(run, first);
     set_hp_share(first, share);
+    own_moves(first, h);
 
     gc_fm_from_stored(run, &s, second);
     set_hp_share(second, share);

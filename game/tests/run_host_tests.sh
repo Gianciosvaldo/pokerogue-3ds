@@ -121,9 +121,10 @@ RUNTEST_ASK_SWITCH=1 RUNTEST_SYS=1 RUNTEST_SAVE=resume build/runtest 600 0 || fa
 echo "== runtest (Will you switch? with Save and Quit from the in-run menu, continued from the slot) 500"
 RUNTEST_ASK_SWITCH=1 RUNTEST_SYS=1 RUNTEST_SAVE=quit build/runtest 500 0 || failed="$failed runtest-ask-switch-quit"
 # Classic (Fusion): free fusions on Check Team, the PC after each biome, catches with a full party
-echo "== runtest (Classic (Fusion)) 10000+300+80"
+echo "== runtest (Classic (Fusion)) 10000+900+80"
 RUNTEST_FUSION=1 build/runtest 10000 0 || failed="$failed runtest-fusion"
-RUNTEST_FUSION=1 RUNTEST_SYS=1 RUNTEST_SAVE=resume build/runtest 300 0 || failed="$failed runtest-fusion-save"
+# 900 runs: it needs one past wave 10 (a boss, the PC), which about 1 run in 200 reaches
+RUNTEST_FUSION=1 RUNTEST_SYS=1 RUNTEST_SAVE=resume build/runtest 900 0 || failed="$failed runtest-fusion-save"
 RUNTEST_FUSION=1 RUNTEST_CUSTOM=strong RUNTEST_SAVE=resume build/runtest 80 0 || failed="$failed runtest-fusion-custom"
 # A Daily Run has no starter select (its three starters are the seed's: gc_run_start_daily) and no shop; its first wave never asks "Will you switch?".
 # The full-party floors are not checked in these (a Daily party is three and the bot's runs end within a few waves): the lines above hold them.
