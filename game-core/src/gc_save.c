@@ -157,6 +157,10 @@ static const sfield stored_fields[]={SF(sv_stored,place),ST(id),ST(species),ST(f
     ST(host),ST(host_level),ST(reversed)};
 #undef ST
 static const sfield tm_fields[]={{"tm",0,2}};
+/* The first Pokemon's moves from before each fusion (gc_stored.host_moves), a section of its own so that a save from before it loads with nothing dropped */
+typedef struct { uint32_t host; uint16_t moves[4]; uint8_t pp_used[4], n_moves; int8_t pp_up[4]; int16_t max_pp_override[4]; } sv_host_moves;
+static const sfield host_moves_fields[]={SF(sv_host_moves,host),SF(sv_host_moves,moves),SF(sv_host_moves,pp_used),SF(sv_host_moves,n_moves),
+    SF(sv_host_moves,pp_up),SF(sv_host_moves,max_pp_override)};
 #define FM_PLACES (GC_BOX_SLOTS+GC_HALF_SLOTS)
 static const gc_stored *fm_place(const gc_fusion_mode *f,int k){return k<GC_BOX_SLOTS?&f->box[k]:&f->half[k-GC_BOX_SLOTS];}
 typedef struct { uint8_t terminal_result; } sv_terminal;
@@ -837,6 +841,22 @@ size_t gc_run_save(const gc_run *run, void *buf, size_t cap)
         }
         section_end(&w,s);
         put_items(&w,"fusion_mode_items",run->fm.items,run->fm.n_items);
+        static sv_host_moves hosts[GC_HALF_SLOTS];
+        int n_hosts=0;
+        memset(hosts,0,sizeof hosts);
+        for(int k=0;k<GC_HALF_SLOTS;k++){
+            const gc_stored *h=&run->fm.half[k];
+            if(!h->species||!h->host_n_moves)continue;
+            sv_host_moves *to=&hosts[n_hosts++];
+            to->host=h->host;to->n_moves=h->host_n_moves;
+            memcpy(to->moves,h->host_moves,sizeof to->moves);
+            memcpy(to->pp_used,h->host_pp_used,sizeof to->pp_used);
+            memcpy(to->pp_up,h->host_pp_up,sizeof to->pp_up);
+            memcpy(to->max_pp_override,h->host_max_pp_override,sizeof to->max_pp_override);
+        }
+        if(n_hosts){
+            s=section_start(&w,"fusion_mode_hosts");put_block(&w,host_moves_fields,NF(host_moves_fields),hosts,sizeof hosts[0],n_hosts);section_end(&w,s);
+        }
     }
     if (run->terminal_result) {
         sv_terminal terminal={run->terminal_result};
@@ -1268,6 +1288,25 @@ static bool get_fusion_mode(const reader *body,gc_run *run,int *dropped)
         *to=one.m;
     }
     if(r.bad||r.pos!=r.n||!get_items(body,"fusion_mode_items",run->fm.items,head.n_items,dropped))return false;
+    reader hr=section(body,"fusion_mode_hosts");
+    if(!hr.bad){
+        static sv_host_moves hosts[GC_HALF_SLOTS];
+        memset(hosts,0,sizeof hosts);
+        const int n=get_block(&hr,host_moves_fields,NF(host_moves_fields),hosts,sizeof hosts[0],GC_HALF_SLOTS,dropped);
+        if(hr.bad||hr.pos!=hr.n)return false;
+        for(int i=0;i<n;i++){
+            const sv_host_moves *from=&hosts[i];
+            gc_stored *to=NULL;
+            for(int k=0;k<GC_HALF_SLOTS&&!to;k++)if(run->fm.half[k].species&&run->fm.half[k].host==from->host)to=&run->fm.half[k];
+            if(!to||from->n_moves>4)return false;
+            for(int k=0;k<4;k++)if(from->moves[k]>=PR_MOVE_COUNT||from->pp_up[k]>3||(from->pp_up[k]<0&&from->pp_up[k]!=-4))return false;
+            to->host_n_moves=from->n_moves;
+            memcpy(to->host_moves,from->moves,sizeof to->host_moves);
+            memcpy(to->host_pp_used,from->pp_used,sizeof to->host_pp_used);
+            memcpy(to->host_pp_up,from->pp_up,sizeof to->host_pp_up);
+            memcpy(to->host_max_pp_override,from->max_pp_override,sizeof to->host_max_pp_override);
+        }
+    }
     run->fm.n_items=head.n_items;
     run->fm.on=true;
     return true;

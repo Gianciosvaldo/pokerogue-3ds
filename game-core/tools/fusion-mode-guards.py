@@ -54,6 +54,12 @@ faults = [
     ("release-keeps-the-items", F, "        box_items_out(run, out.b.id, false);\n", ""),
     ("release-keeps-its-half", F, "        box_items_out(run, out.b.id, false);\n        drop_half(run, out.b.id);\n", "        box_items_out(run, out.b.id, false);\n"),
     ("mode-on-any-run", F, "    if (run->run.mode != GAME_MODES_CLASSIC) { *why = \"not a Classic run\"; return false; }\n", ""),
+    ("split-keeps-the-other-moves", F, "    own_moves(first, h);\n", ""),
+    ("first-moves-not-kept", F, "    h->host_n_moves = host->b.n_moves;\n", ""),
+    ("first-pp-not-given-back", F, "            used[i] = h->host_pp_used[from];\n", ""),
+    ("no-record-leaves-the-place-empty", F, "        } else if (!h->host_n_moves) {", "        } else if (false) {"),
+    ("partner-tms-stay-used", F, "    m->n_used_tms = (uint16_t)w;\n", ""),
+    ("first-moves-not-saved", "gc_save.c", "if(!h->species||!h->host_n_moves)continue;", "continue;"),
     ("enemies-never-fused", "gc_encounter.c", "    ec->enemy_fusion_chance = GC_FM_ENEMY_FUSION_CHANCE;", "    ;"),
     ("enemies-half-of-them-fused", "gc_encounter.c", "    ec->enemy_fusion_chance = GC_FM_ENEMY_FUSION_CHANCE;", "    ec->enemy_fusion_chance = 0.5;"),
 ]
