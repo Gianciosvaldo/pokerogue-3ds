@@ -294,6 +294,9 @@ void bv_set_music_hook(void (*hook)(int a));
 /* The game-speed key's hook (Y on the battle screen; without one the key does nothing). step true moves the game to the next speed; either way it
  * answers the locale key of the speed now in force ("settings:gameSpeedFast"), which the bottom screen shows. */
 void bv_set_speed_hook(const char* (*hook)(bool step));
+/* The clock the Pokemon sprites' frame loop reads, in ms at 1x whatever the game speed (ui_real_now): upstream's game speed does not touch a Phaser
+ * animation, so a sprite changes frame every 100 ms of real time at Slow, Normal, Fast and Turbo alike. NULL (the default) reads ui_now. */
+void bv_set_real_clock(float (*clock)(void));
 bool bv_playing(void);
 /* opts NULL = everything allowed. */
 void bv_set_item_bars(const bv_item *foe,int n_foe,const bv_item *keys,int n_keys,int luck);

@@ -70,6 +70,7 @@ static void run_timers(void) {
 }
 
 float ui_now(void) { return g_now; }
+float ui_real_now(void) { return g_real; }
 
 void ui_set_game_speed(float scale) { g_speed = scale > 0 ? scale : 1; }
 float ui_game_speed(void) { return g_speed; }
