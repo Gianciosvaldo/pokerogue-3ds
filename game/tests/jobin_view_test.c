@@ -70,6 +70,7 @@ typedef struct{char s[32];float x,y,w;}text_call;
 static text_call texts[32];static int n_texts;
 float text_draw(text_style st,float x,float y,const char *s,const text_opts *o){(void)st;(void)o;
  if(n_texts<32){snprintf(texts[n_texts].s,32,"%s",s);texts[n_texts].x=x;texts[n_texts].y=y;texts[n_texts].w=(float)strlen(s)*4;n_texts++;}return (float)strlen(s)*4;}
+float text_height(text_style st,const char *s,const text_opts *o){(void)st;(void)s;(void)o;return 45;}
 float text_width(text_style st,const char *s,const text_opts *o){(void)st;(void)o;return (float)strlen(s)*4;}
 text_opts text_defaults(void){text_opts o;memset(&o,0,sizeof o);return o;}
 rr_color text_color(text_style s,bool shadow){(void)s;(void)shadow;return 0;}
