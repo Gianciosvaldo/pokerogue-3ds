@@ -207,7 +207,8 @@ static void draw_level(float right, float y, int level, bool fainted) {
   char t[64];
   char lv[48];
   i18n_t(lv, sizeof lv, "saveSlotSelectUiHandler:lv", NULL);
-  snprintf(t, sizeof t, "%s%d", lv, level);
+  /* the icons are 26 px apart and "Lv100" is 30 px wide, so from 100 on the number stands alone (18 px) */
+  snprintf(t, sizeof t, "%s%d", level < 100 ? lv : "", level);
   text_opts o = text_defaults();
   o.origin_x = 1;
   o.font_px = 54;
@@ -253,7 +254,7 @@ static void draw_slot(float x, float y, const rsv_info* in, bool selected) {
   else
     rt_mode_name(in->mode, a, sizeof a);
   i18n_t(lvl, sizeof lvl, "saveSlotSelectUiHandler:wave", NULL);
-  snprintf(buf, sizeof buf, "%s - %s %d%s", a, lvl, in->wave, in->from_backup ? " (backup)" : "");
+  snprintf(buf, sizeof buf, "%s - %s %d", a, lvl, in->wave);
   /* upstream's window: the run's name first, then mode and wave. The 4 lines the window has room for are then name, mode and wave, score,
    * money: the biome (the top screen's background shows it) is the one that goes. A run nobody named keeps its four lines. */
   if (in->name[0]) {
@@ -266,12 +267,15 @@ static void draw_slot(float x, float y, const rsv_info* in, bool selected) {
   i18n_t(lvl, sizeof lvl, "menu:score", NULL);
   snprintf(buf, sizeof buf, "%s %s", lvl, rt_number(in->score, b, sizeof b));
   text_draw(TS_WINDOW, x + 8, y + 33, buf, NULL);
-  text_draw(TS_MONEY, x + 8, y + 47, rt_money(in->money, a, sizeof a), NULL);
-  /* the party: icons at 0.75 in a row, from (144, 16), 26 px apart, with their levels (pokemonIconsContainer) */
+  const float mw = text_draw(TS_MONEY, x + 8, y + 47, rt_money(in->money, a, sizeof a), NULL);
+  /* beside the money: after "Classic (Bizarre) - Wave 195" it ran under the party's icons */
+  if (in->from_backup) text_draw(TS_WINDOW, x + 8 + mw + 8, y + 47, "(backup)", NULL);
+  /* the party: icons at 0.75 in a row, from x 144, 26 px apart, with their levels (pokemonIconsContainer). Upstream has the row at y 16,
+   * beside the name and mode lines; here those run long ("Classic (Bizarre) - Wave 195" is 136 px), so it sits beside score and money. */
   for (int i = 0; i < in->n_party; i++) {
     const float ix = x + 144 + 26 * i;
-    pi_draw(&in->party[i], ix + 12, y + 16, 0.75f);
-    draw_level(ix + 24, y + 31, in->party[i].level, in->party[i].fainted);
+    pi_draw(&in->party[i], ix + 12, y + 39, 0.75f);
+    draw_level(ix + 24, y + 52, in->party[i].level, in->party[i].fainted);
   }
 }
 

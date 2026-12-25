@@ -364,6 +364,25 @@ int main(void) {
   for (int i = 0; i < n_drawn; i++)
     if (!strcmp(g_drawn[i].text, "Town")) biome_lines++;
   CHECK(biome_lines == 1, "only the unnamed run draws a biome line (%d)", biome_lines);
+  /* a run read from its backup says so beside the money, not at the end of the mode line, which ran under the party's icons */
+  info[0].from_backup = true;
+  open_list(SLOTS_LOAD, true, 0);
+  draw_bottom();
+  {
+    const drawn_t *m = find("Classic - Wave 12"), *b = find("(backup)");
+    CHECK(m != NULL, "the mode line has no suffix");
+    CHECK(b && b->y == 8 + 47 && b->x > 2 + 8, "\"(backup)\" is on the money's line, after it");
+  }
+  make_info();
+  /* six level 100s 26 px apart: "Lv100" is wider than that, so only the number is drawn; below 100 it keeps "Lv" */
+  info[0].n_party = 2;
+  info[0].party[0].level = 99;
+  info[0].party[1].level = 100;
+  info[3].n_party = 0;
+  open_list(SLOTS_LOAD, true, 0);
+  draw_bottom();
+  CHECK(find("Lv99") && find("100") && !find("Lv100"), "level labels: \"Lv99\" and a bare \"100\"");
+  make_info();
   /* ---- touch: a tap on another slot moves the cursor there, a second tap on it is A; the gaps and the margins take nothing */
   open_list(SLOTS_LOAD, true, 1);
   CHECK(g_screen->touch != NULL, "the list takes taps");

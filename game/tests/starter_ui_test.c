@@ -79,11 +79,17 @@ bool mui_image_ex(const char* key, const char* frame, float x, float y, const rr
   (void)o;
   return mui_image(key, frame, x, y, 0, 0);
 }
-void mui_clip(float x, float y, float w, float h) { (void)x, (void)y, (void)w, (void)h; }
-void mui_clip_off(void) {}
+/* clipped words of the two widths the long-name scrolling uses (a move column, 69; the panel's name, 98): the last of each, where its clip
+ * begins and where the word itself was drawn */
+static struct { float w; int n; float left, text_x; char text[96]; } g_room[2] = {{69}, {98}};
+static struct { bool on; float left, w; } g_clip;
+void mui_clip(float x, float y, float w, float h) { (void)y, (void)h; g_clip.on = true; g_clip.left = x; g_clip.w = w; }
+void mui_clip_off(void) { g_clip.on = false; }
 void mui_window(float x, float y, float w, float h) { (void)x, (void)y, (void)w, (void)h; }
 int mui_text(mui_style s, float x, float y, const char* utf8) {
-  (void)s, (void)x, (void)y;
+  (void)s, (void)y;
+  for (int i = 0; g_clip.on && i < 2; i++)
+    if (g_clip.w == g_room[i].w) g_room[i].n++, g_room[i].left = g_clip.left, g_room[i].text_x = x, snprintf(g_room[i].text, sizeof g_room[i].text, "%s", utf8);
   log_add(g_drawn, utf8);
   return (int)strlen(utf8) * 6;
 }
@@ -1510,11 +1516,40 @@ static void test_filter_menu(void) {
   choose_option("Back");choose_option("Done");
 }
 
+/* a move name wider than its column scrolls inside it, and so does a very wide nickname before the profile panel (the screens audit's two width
+ * findings) */
+static void room_reset(void) { g_room[0].n = g_room[1].n = 0, g_room[0].text[0] = g_room[1].text[0] = 0; }
+static void test_long_names(void) {
+  gc_system_init_defaults(&SYS);
+  SYS.starters[4].egg_moves = 15; /* Charmander's egg moves unlocked */
+  CHECK(open_screen(NULL), "open for the long names");
+  press(MB_RIGHT); /* Charmander: its fourth move is then Dragon Dance, 12 characters, 72 px here against the column's 69 */
+  CHECK(sm_species(starter_model()) == 4, "(Charmander is beside Bulbasaur: %u)", sm_species(starter_model()));
+  room_reset();
+  draw();
+  CHECK(g_room[0].n >= 1 && !strcmp(g_room[0].text, "Dragon Dance"), "the long move is clipped to its column: %d '%s'", g_room[0].n, g_room[0].text);
+  CHECK(g_room[0].text_x == g_room[0].left && !g_clip.on, "it starts at the column's left and the clip is closed again");
+  tick(8000);
+  room_reset();
+  draw();
+  CHECK(g_room[0].text_x == g_room[0].left - 3, "after the wait it has scrolled by what did not fit: %.2f", g_room[0].left - g_room[0].text_x);
+  press(MB_LEFT); /* Bulbasaur's four all fit */
+  room_reset();
+  draw();
+  CHECK(g_room[0].n == 0, "moves that fit are not clipped: %s", g_room[0].text);
+  CHECK(g_room[1].n == 0, "nor a species name that fits");
+  rename_with("Sir Fluffington III!"); /* 20 characters, 120 px here */
+  room_reset();
+  draw();
+  CHECK(g_room[1].n >= 1 && !strcmp(g_room[1].text, "Sir Fluffington III!") && g_room[1].left == 6, "a wide nickname stays whole inside its room: '%s'", g_room[1].text);
+}
+
 int main(int argc, char** argv) {
   const int sessions = argc > 1 ? atoi(argv[1]) : 200;
   test_candy_cost_reductions();
   test_filter_menu();
   test_rename();
+  test_long_names();
   test_rename_row_needs_the_event();
   test_customization();
   test_cycle_buttons();
