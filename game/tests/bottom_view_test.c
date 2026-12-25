@@ -179,6 +179,7 @@ int main(void){
     tap_taken=false;assert(!bv_touch(NULL,160,110)&&taps==2);
     fresh(M_FIGHT);tap_taken=true;assert(bv_touch(NULL,160,110)&&taps==2&&B.mode==M_COMMAND);                 /* "back": the hidden panel takes nothing */
     g_view=BV_VIEW_STANDARD;fresh(M_FIGHT);tap_taken=true;assert(bv_touch(NULL,160,110)&&taps==2&&B.mode==M_COMMAND);
+    fresh(M_COMMAND);assert(!bv_touch(NULL,160,110)&&taps==2);   /* another view: no panel, no taps for it */
     g_view=BV_VIEW_FIELD;fresh(M_EVENTS);bv_touch(NULL,160,110);assert(taps==2);                               /* a message's tap is A */
     bv_set_field_touch(NULL);fresh(M_COMMAND);assert(!bv_touch(NULL,160,110)&&taps==2);
     bv_set_field_view(NULL);fresh(M_COMMAND);draw_extras();assert(field_calls==5&&has_drawn("X  Screen: Field"));      /* no hook: the labels alone */
