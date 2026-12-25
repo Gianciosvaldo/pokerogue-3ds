@@ -170,7 +170,7 @@ static void update(ui_screen* s, float dt) {
   S.sprite_ok = menu_sprite_load(&S.sprite, &m, false);
   S.sprite_of = p;
   S.sprite_body = S.body;
-  S.t0 = ui_now();
+  S.t0 = ui_real_now();
 }
 
 static void leave(ui_screen* s) {
@@ -196,7 +196,7 @@ static void draw_top(void) {
     return;
   }
   ui_platform("plains", SPR_X, FEET_Y - 4);
-  if (S.sprite_ok && S.sprite_of == p) menu_sprite_stand(&S.sprite, (uint32_t)(ui_now() - S.t0), SPR_X, FEET_Y, SPR_MAX_H, RR_RGBA(255, 255, 255, 255));
+  if (S.sprite_ok && S.sprite_of == p) menu_sprite_stand(&S.sprite, (uint32_t)(ui_real_now() - S.t0), SPR_X, FEET_Y, SPR_MAX_H, RR_RGBA(255, 255, 255, 255));
   char name[96], pair[200];
   fused_mon_name(name, sizeof name, head_of(p), body_of(p));
   snprintf(pair, sizeof pair, "%s + %s", name_of(head_of(p)), name_of(body_of(p)));
