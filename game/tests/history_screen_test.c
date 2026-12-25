@@ -86,6 +86,10 @@ void rr_rect(float x, float y, float w, float h, rr_color c) {
 }
 void clip_to_screen(void) {}
 void clip_off(void) {}
+static struct { float x, y, h, first; int visible, total, n; } g_bar;
+void scroll_bar_draw(float x, float y, float h, float first, int visible, int total) {
+  g_bar.x = x, g_bar.y = y, g_bar.h = h, g_bar.first = first, g_bar.visible = visible, g_bar.total = total, g_bar.n++;
+}
 static bool g_art; /* the packs hold the biome's art */
 static int n_borders;
 static ui_space_id g_border_space;
@@ -402,7 +406,7 @@ static void open_screen(rh_status st) {
 }
 static bool press(ui_button b) { return ui_top()->input(ui_top(), b); }
 static void draw(int which) {
-  n_drawn = n_icons = n_summaries = n_type_icons = n_rects = 0;
+  n_drawn = n_icons = n_summaries = n_type_icons = n_rects = g_bar.n = 0;
   g_which = which == RR_BOTTOM ? 1 : 0;
   for (int d = 0; d < g_depth; d++) g_stack[d]->draw(g_stack[d], which == RR_BOTTOM ? RR_BOTTOM : RR_TOP);
   g_which = 0;
@@ -470,6 +474,8 @@ int main(void) {
   draw(RR_BOTTOM);
   CHECK(find("Defeated by ") && count_prefix("Defeated by ") >= 2, "a wild defeat says Defeated by (%d)", count_prefix("Defeated by "));
   CHECK(find("Classic - Wave 10") && find("Endless - Wave 30"), "mode and wave");
+  CHECK(g_bar.n == 1 && g_bar.x == 314 && g_bar.y == 8 && g_bar.h == 220 && g_bar.first == 0 && g_bar.visible == 4 && g_bar.total == 7,
+        "a scroll bar in the margin: 4 of the 7 runs from the top (%d: %.2f %d %d)", g_bar.n, g_bar.first, g_bar.visible, g_bar.total);
   {
     char want[32];
     const time_t t = 1760000000;

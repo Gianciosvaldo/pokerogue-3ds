@@ -54,7 +54,7 @@ plant up-top-state-always-done    's/  paragraph(TS_INSTRUCTIONS_TEXT, done ? "D
 plant up-top-section-missing      's/  text_draw(TS_INSTRUCTIONS_TEXT, x, 18, section_name(UP_SECTION), \&g);/  ;/'
 plant up-row-name-always          's/  text_draw(TS_WINDOW, NAME_X, y - 1, done ? t.title : "???", \&o);/  text_draw(TS_WINDOW, NAME_X, y - 1, t.title, \&o);/'
 plant up-row-name-never           's/  text_draw(TS_WINDOW, NAME_X, y - 1, done ? t.title : "???", \&o);/  text_draw(TS_WINDOW, NAME_X, y - 1, "???", \&o);/'
-plant up-row-done-missing         's/    text_draw(TS_WINDOW, 308, y + 4, "Done", \&e);/    ;/'
+plant up-row-done-missing         's/    text_draw(TS_WINDOW, ROW_RIGHT, y + 4, "Done", \&e);/    ;/'
 plant up-row-done-always          's/^  if (done) {$/  if (1) {/'
 plant up-count-ignores-upstream   's/  for (int i = 0; i < GC_UACHV_COUNT; i++) c += gc_up_achv_unlocked(A.args.sys, i);/  ;/'
 plant up-count-total-custom       's/  snprintf(t, sizeof t, "%d\/%d", unlocked_count(), N_POS);/  snprintf(t, sizeof t, "%d\/%d", unlocked_count(), GC_ACHV_COUNT);/'

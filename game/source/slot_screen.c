@@ -11,6 +11,7 @@
 #include "run_summary.h"
 #include "run_text.h"
 #include "screen_clip.h"
+#include "scroll_bar.h"
 #include "ui.h"
 #include "ui_text.h"
 #include "ui_widgets.h"
@@ -323,6 +324,7 @@ static void sl_draw(ui_screen* s, rr_screen which) {
       if (y < -SLOT_H - 4 || y > 244) continue;
       draw_slot(i == S.cursor ? 2 : 8, y, info_of(i), i == S.cursor);
     }
+    scroll_bar_draw(314, 8, VISIBLE * PITCH - 6, S.scroll / PITCH, VISIBLE, RSV_SLOTS); /* in the margin beside the slots */
     if (S.msg_on) {
       const float h = text_lines(TS_WINDOW, S.msg.text, NULL) > 1 ? 42 : 28;
       ui_window(1, 239 - h, 318, h, WIN_NORMAL);

@@ -14,6 +14,7 @@
 #include "run_summary.h"
 #include "run_text.h"
 #include "screen_clip.h"
+#include "scroll_bar.h"
 #include "summary_starter.h"
 #include "system_data.h"
 #include "ui.h"
@@ -227,6 +228,7 @@ static void list_draw(rr_screen which) {
       if (y < -ROW_H - 4 || y > 244) continue;
       draw_row(i == H.cursor ? 4 : 8, y, entry(i), i == H.cursor);
     }
+    scroll_bar_draw(314, 8, VISIBLE * PITCH - 4, H.scroll / PITCH, VISIBLE, H.n); /* in the margin beside the rows */
   }
   clip_off();
 }

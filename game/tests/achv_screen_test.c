@@ -163,6 +163,10 @@ void ui_window(float x, float y, float w, float h, win_variant v) {
   if (n_windows < 8) g_windows[n_windows++] = (rect_t){x, y, w, h, g_which};
 }
 void ui_cursor(float x, float y) { (void)x, (void)y; }
+static struct { float x, y, h, first; int visible, total, n; } g_bar;
+void scroll_bar_draw(float x, float y, float h, float first, int visible, int total) {
+  g_bar.x = x, g_bar.y = y, g_bar.h = h, g_bar.first = first, g_bar.visible = visible, g_bar.total = total, g_bar.n++;
+}
 text_opts text_defaults(void) {
   text_opts o;
   memset(&o, 0, sizeof o);
@@ -214,7 +218,7 @@ static gc_system S, SU;   /* the profile of the test (nothing unlocked at first)
 static void exited(void* arg) { n_exit += *(int*)arg; }
 
 static void draw(int which) {
-  n_drawn = n_rects = n_windows = n_pics = n_rowpics = n_icons = 0;
+  n_drawn = n_rects = n_windows = n_pics = n_rowpics = n_icons = g_bar.n = 0;
   g_wrap_max = 0;
   g_which = which;
   g_top->draw(g_top, which ? RR_BOTTOM : RR_TOP);
@@ -344,6 +348,9 @@ int main(void) {
     CHECK(has_text(0, gc_achv_section_name(gc_achv_section(i))), "top shows the section of %d", i);
     draw(1);
     CHECK(has_text(1, D(i)->name), "row %d is on the page", i);
+    CHECK(g_bar.n == 1 && g_bar.x == 310 && g_bar.visible == 7 && g_bar.total > 7 && g_bar.first >= 0 && g_bar.first + 7 <= g_bar.total,
+          "the list's scroll bar (%d: %.0f of %d)", g_bar.n, g_bar.first, g_bar.total);
+    for (int r = 0; r < n_rects; r++) CHECK(g_rects[r].screen != 1 || g_rects[r].x != 4 || g_rects[r].x + g_rects[r].w < g_bar.x, "row %d's highlight stops short of the bar", i);
     if (i == 0 || gc_achv_section(i) != gc_achv_section(i - 1))
       CHECK(has_text(1, gc_achv_section_name(gc_achv_section(i))), "the title of section %d is on the page with its first achievement (%d)", gc_achv_section(i), i);
     if (i < GC_ACHV_COUNT - 1) press(BTN_DOWN);

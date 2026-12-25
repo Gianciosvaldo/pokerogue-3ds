@@ -12,6 +12,7 @@
 #include "pokedex_model.h"
 #include "pokedexpage_screen.h"
 #include "radar_assets.h"
+#include "scroll_bar.h"
 #include "ui.h"
 #include "ui_text.h"
 #include "ui_widgets.h"
@@ -31,7 +32,6 @@
 #define HINT_Y 224
 #define SCROLL_X 312 /* GRID_X + 9 * CELL + 1 */
 #define SCROLL_Y GRID_Y
-#define SCROLL_W 4
 #define SCROLL_H (VIEW_ROWS * CELL)
 
 /* the filter button and the counts, in the band above the list */
@@ -203,16 +203,7 @@ static void pd_leave(ui_screen* s) {
 
 static void draw_scroll_bar(void) {
   /* upstream's ScrollBar: shown only when there are more rows than fit; the handle is the share of the rows on screen */
-  const int total_rows = (S.L.n + PDX_COLS - 1) / PDX_COLS;
-  if (total_rows <= VIEW_ROWS) return;
-  const rr_frame* f = img_frame("images/ui/scroll_bar", NULL);
-  if (f) rr_nineslice(f, SCROLL_X, SCROLL_Y, SCROLL_W, SCROLL_H, 2);
-  else rr_rect(SCROLL_X, SCROLL_Y, SCROLL_W, SCROLL_H, RR_RGBA(0x30, 0x30, 0x30, 255));
-  const float bottom_h = 2.0f;
-  const float body_h = ((float)SCROLL_H - 1.0f - bottom_h) * VIEW_ROWS / (float)total_rows;
-  const float y = 1.0f + (((float)SCROLL_H - 1.0f - bottom_h) / (float)total_rows) * (float)(S.L.scroll + S.view_row);
-  rr_rect(SCROLL_X + 1, SCROLL_Y + y, SCROLL_W - 2, body_h, RR_RGBA(0xaa, 0xaa, 0xaa, 255));
-  rr_rect(SCROLL_X + 1, SCROLL_Y + y + body_h, SCROLL_W - 2, bottom_h, RR_RGBA(0x70, 0x70, 0x70, 255));
+  scroll_bar_draw(SCROLL_X, SCROLL_Y, SCROLL_H, (float)(S.L.scroll + S.view_row), VIEW_ROWS, (S.L.n + PDX_COLS - 1) / PDX_COLS);
 }
 
 /* the list: a window across the screen, the icons of the rows shown (tinted by what is known of the species; the one under the cursor, when its line is

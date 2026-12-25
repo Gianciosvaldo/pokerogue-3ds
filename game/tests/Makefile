@@ -1102,7 +1102,7 @@ $(PXM_OUT): pokedex_model_test.c $(PXM_MODEL) build/ptx_core.a
 endif
 
 # the Pokedex list screen (source/pokedex_screen.c) over the real model and a fake drawing layer; make pokedex_screen_test && build/pokedex_screen_test
-PXS_OWN := pokedex_screen_test.c ../source/pokedex_screen.c ../source/pokedex_filter_menu.c ../source/pokedex_model.c
+PXS_OWN := pokedex_screen_test.c ../source/pokedex_screen.c ../source/scroll_bar.c ../source/pokedex_filter_menu.c ../source/pokedex_model.c
 build/pokedex_screen_test: $(PXS_OWN) build/ptx_core.a
 	@mkdir -p build
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined $(PXS_OWN) build/ptx_core.a -lm -o $@
@@ -1114,8 +1114,8 @@ PXS_SCREEN ?= ../source/pokedex_screen.c
 PXS_MENU ?= ../source/pokedex_filter_menu.c
 PXS_OUT ?= build/pokedex_screen_test
 ifneq ($(PXS_OUT),build/pokedex_screen_test)
-$(PXS_OUT): pokedex_screen_test.c $(PXS_SCREEN) $(PXS_MENU) ../source/pokedex_model.c build/ptx_core.a
-	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined pokedex_screen_test.c $(PXS_SCREEN) $(PXS_MENU) ../source/pokedex_model.c build/ptx_core.a -lm -o $@
+$(PXS_OUT): pokedex_screen_test.c $(PXS_SCREEN) $(PXS_MENU) ../source/scroll_bar.c ../source/pokedex_model.c build/ptx_core.a
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined pokedex_screen_test.c $(PXS_SCREEN) $(PXS_MENU) ../source/scroll_bar.c ../source/pokedex_model.c build/ptx_core.a -lm -o $@
 endif
 
 # the "Music: <track>" bar (source/bgm_bar.c, upstream's BgmBar) over a fake locale, music player and drawing layer, and upstream's own string functions' output
