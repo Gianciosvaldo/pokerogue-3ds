@@ -441,10 +441,17 @@ static const char* name_with_affix(int battler) {
 
 /* ------------------------------------------------------------------ drawing: field */
 
+/* The clock a Pokemon's sprite animation reads: real time, not the game's. Upstream's game speed divides tweens, timers and fades and nothing else
+ * (system/game-speed.ts), so a Pokemon's 10 fps frame loop (Pokemon.loadAssets, a Phaser animation) runs at one pace at every speed; ui_now runs
+ * Normal's 3x (Turbo's 5x), which played every sprite three times too fast (lorenzo, 2026-12-25, a Machoke). The app gives the real clock
+ * (bv_set_real_clock); without one (the tests) it is ui_now. */
+static float (*real_clock)(void);
+static float sprite_ms(void) { return real_clock ? real_clock() : ui_now(); }
+
 static const rr_frame* sprite_frame(side* sd) {
-  if (sd->sprite.n) return menu_sprite_frame(&sd->sprite, ui_now());
+  if (sd->sprite.n) return menu_sprite_frame(&sd->sprite, (uint32_t)sprite_ms());
   if(!sd->sprite_key[0])return NULL;
-  int frame = (int)(ui_now() * 10 / 1000); /* upstream anims run at 10 fps */
+  int frame = (int)(sprite_ms() * 10 / 1000); /* upstream anims run at 10 fps */
   return img_anim_frame(sd->sprite_key, frame);
 }
 
@@ -2726,7 +2733,7 @@ static void dream_update(float dt) {
 /* One of the four sprites of a sequence; silhouette = filled white, whatever its colours. A sheet that did not load draws nothing. */
 static void dream_sprite(const menu_sprite* sp, bool loaded, float cx, float cy, float scale, float alpha, bool silhouette) {
   if (!loaded || alpha <= 0 || scale <= 0) return;
-  const rr_frame* f = menu_sprite_frame(sp, ui_now());
+  const rr_frame* f = menu_sprite_frame(sp, (uint32_t)sprite_ms());
   if (!f) return;
   rr_draw_opts o = RR_DEFAULT_OPTS;
   o.origin_x = o.origin_y = 0.5f;
@@ -4070,6 +4077,7 @@ void bv_begin(const bv_setup* setup) {
 
 void bv_set_music_hook(void (*hook)(int a)) { music_hook = hook; }
 void bv_set_speed_hook(const char* (*hook)(bool step)) { speed_hook = hook; }
+void bv_set_real_clock(float (*clock)(void)) { real_clock = clock; }
 
 bool bv_player_centred(void) { return B.centred; }
 bool bv_doubles(void) { return B.begun && (B.setup.doubles || B.late_double); }
