@@ -90,8 +90,15 @@ typedef int text_style;
 
 /* Upstream's getTextColor(style, shadow), default (non-legacy) theme. */
 rr_color text_color(text_style s, bool shadow);
-/* The shadow under text of a colour of its own: upstream's pair for that colour, else a darker tone of it. */
-rr_color text_tone(rr_color c);
+/* The shadow under text of a colour of its own: upstream's pair for that colour, else a darker tone of it. (Here, not in ui_text.c, for
+ * the tests that draw with fake text functions.) */
+static inline rr_color text_tone(rr_color c) {
+  static const uint32_t PAIR[][2] = { /* upstream's own colour and shadow pairs */
+    {0xe8e8a8, 0xa0a060}, {0xf89890, 0x984038}, {0x40c8f8, 0x006090}, {0x78c850, 0x306850}, {0xa0a0a0, 0x636363}, {0xf8b050, 0xc07800}};
+  for (unsigned i = 0; i < sizeof PAIR / sizeof PAIR[0]; i++)
+    if ((c >> 8) == PAIR[i][0]) return (PAIR[i][1] << 8) | (c & 0xff);
+  return RR_RGBA((c >> 24) * 5 / 8, ((c >> 16) & 0xff) * 5 / 8, ((c >> 8) & 0xff) * 5 / 8, c & 0xff);
+}
 
 /* How a text object is laid out. Zero-initialise and set what you need; the defaults are
  * upstream's addTextObject: the style's font size and padding, lineSpacing = 30 * scale

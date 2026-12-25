@@ -140,6 +140,7 @@ static bool on_top_change(void){for(unsigned i=0;i<top_text_count;++i){const cha
 static bool bottom_is(const char *text){for(unsigned i=0;i<fake.text_count;++i)if(!strcmp(fake.texts[i].text,text))return true;return false;}
 static bool bottom_has(const char *part){for(unsigned i=0;i<fake.text_count;++i)if(strstr(fake.texts[i].text,part))return true;return false;}
 static bool on_bottom(const char *prefix){for(unsigned i=0;i<fake.text_count;++i)if(!strncmp(fake.texts[i].text,prefix,strlen(prefix)))return true;return false;}
+static unsigned count_bottom(const char *prefix){unsigned n=0;for(unsigned i=0;i<fake.text_count;++i)n+=!strncmp(fake.texts[i].text,prefix,strlen(prefix));return n;}
 static void tick(void){game_screen->update(game_screen,17);if(top==game_screen)draw_both();down=0;}
 static void answer(int n){top=game_screen;answer_fn(n,answer_arg);}
 /* A summon message holds the snap; A goes on to the next one (at most FB_FIELD_NOTES of them). */
@@ -507,7 +508,7 @@ int main(void)
     down=KEY_A;press(BTN_ACTION);tick();assert(career()->live.phase==FB_LIVE_SET); /* play selection must not also snap */
     /* The opponent's Tyranitar (Sand Stream) summoned a sandstorm with that call: its message is over the field and on the header, and the snap waits for it. */
     assert(career()->live.field.notes==1 && career()->live.field.weather==FB_WEATHER_SAND && !strncmp(notice,"Opposing ",9) && strstr(notice,"whipped up a sandstorm"));
-    assert(on_bottom("A: go on") && on_bottom("A: Go on")); /* (the header may be an achievement's just then) */
+    assert(count_bottom("A: go on")==2); /* the help line and the button (the header may be an achievement's just then) */
     {const unsigned held_steps=career()->live.steps;for(unsigned i=0;i<30;++i)tick();assert(career()->live.steps==held_steps && notice[0] && career()->live.phase==FB_LIVE_SET);}
     skip_notes();assert(!notice[0] && !on_bottom("A: go on"));
     for(unsigned i=0;i<30;++i){tick();}
@@ -517,7 +518,7 @@ int main(void)
     assert(loop_starts==3 && loops_on()==3 && !strcmp(loops[0].key,"se/football/crowd_murmur") && !strcmp(loops[1].key,"se/football/crowd_roar") && !strcmp(loops[2].key,"se/football/crowd_claps"));
     assert(loops[0].volume>0 && loops[0].volume<0.3f && loops[1].volume==0 && loops[2].volume==0);
     /* Before the snap the play can be taken back: B (or the left button) returns to the playcall, the screen says so, and the same A does not snap it. */
-    assert(on_bottom("B: Change play") && on_bottom("A: snap the ball") && !on_bottom("B: Juke"));
+    assert(on_bottom("B: change play") && on_bottom("A: snap the ball") && !on_bottom("B: juke"));
     const unsigned snaps_before=career()->live.snaps;const uint32_t rng_before=career()->live.undo_rng;
     down=KEY_B;tick();assert(career()->live.phase==FB_LIVE_CALL && career()->live.snaps==snaps_before && career()->live.rng==rng_before);
     down=KEY_A;press(BTN_ACTION);tick();assert(career()->live.phase==FB_LIVE_SET);
@@ -527,7 +528,7 @@ int main(void)
     sounds_clear();
     game_screen->touch(game_screen,260,FM_FOOT_Y+10);tick();assert(career()->live.phase==FB_LIVE_PLAY); /* the right button snaps */
     assert(heard("se/football/snap")==1 && sound_total==1); /* the snap is heard once, and nothing else yet */
-    assert(on_bottom("B: Juke") && !on_bottom("B: Change play"));
+    assert(on_bottom("B: juke") && !on_bottom("B: change play"));
     /* A run starts with the ball on the QB: the human gets the runner when the handoff is done. */
     for(unsigned i=0;i<90 && career()->live.hand_to<22;++i){tick();}
     float y=career()->live.actors[career()->live.controlled].y;circle.dy=156;

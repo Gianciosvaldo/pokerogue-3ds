@@ -285,7 +285,7 @@ int main(void)
         m->credit_count=0;
         /* the fair-catch hint is white in its own small window */
         m->phase=FB_LIVE_PLAY;m->event=FB_EVENT_NONE;m->special=FB_SPECIAL_PUNT;m->stage=FB_STAGE_FLIGHT;m->kick_side=FB_AWAY;m->to_x=70;m->to_y=26;texts_n=0;drawn=0;
-        hud_fill_rects=0;art_top(&renderer,&career,&camera,0);assert(has_text("A: FAIR CATCH",WHITE_TEXT) && hud_fill_rects==2);
+        hud_fill_rects=0;art_top(&renderer,&career,&camera,0);assert(has_text("A: fair catch",WHITE_TEXT) && hud_fill_rects==2);
         /* a hyphen is not a sign: "TWO-POINT" is one white piece */
         m->special=FB_SPECIAL_NONE;m->phase=FB_LIVE_DEAD;m->event=FB_EVENT_TWO_POINT;texts_n=0;drawn=0;art_top(&renderer,&career,&camera,0);
         assert(has_text("TWO-POINT CONVERSION GOOD",WHITE_TEXT));
