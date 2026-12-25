@@ -440,8 +440,10 @@ int main(void) {
   }
 
   /* the icon under the cursor bobs between 0 and -2 every 200 ms, when its line is caught */
-  g_now = g_real = 200;
+  g_now = 0, g_real = 200;
   check_all(&m, 1, "bob");
+  g_now = 200, g_real = 0; /* real time, not the game clock: that one alone does not bob it */
+  check_all(&m, 0, "the game clock alone does not bob");
   g_now = g_real = 0;
 
   /* D-pad: RIGHT to Ivysaur (seen through Bulbasaur), the panel follows; to Charmander (unseen name is shown for a seen entry), then to Squirtle's: "???" */
@@ -843,6 +845,7 @@ int main(void) {
     g_top->update(g_top, 50.0f);
     g_top->update(g_top, 50.0f);
     CHECK(n_sprite_loads == 0, "100 ms is not resting (%d loads)", n_sprite_loads);
+    g_now = 4000, g_real = 0; /* the game clock is ahead when the sprite loads: its start time is the real clock's 0 */
     g_top->update(g_top, 50.0f);
     CHECK(n_sprite_loads == 1 && g_sprite_species_loaded == 1, "after 140 ms the sprite of species 1 is read (%d loads)", n_sprite_loads);
     g_top->update(g_top, 50.0f);

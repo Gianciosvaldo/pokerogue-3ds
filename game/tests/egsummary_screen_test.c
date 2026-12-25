@@ -439,6 +439,12 @@ static void test_layout(void) {
       CHECK(g_icons[i].gender == (first ? 1 : 0) && g_icons[i].shiny == first, "gender %d shiny %d", g_icons[i].gender, g_icons[i].shiny);
     }
   CHECK(found25 == 2, "two Pikachu icons: %d", found25);
+  /* the bob is real time: the game clock a step ahead (200 ms, enough to flip it) does not move the icon */
+  g_now = g_real + 200;
+  draw(1);
+  const icon_t* i4b = icon_of(4);
+  CHECK(i4b && i4b->y == 3 + 11 - 2 * bob, "the game clock does not bob the icon: y %g", i4b ? i4b->y : -1.0);
+  g_now = g_real;
   /* marks of cell 1 (x 34, y 3): the shiny star tinted by variant 1, the hidden-ability capsule, the owned ball and the egg-move marker, at their own size */
   const image_t* star = image_at("images/ui/shiny_small", 34 + 20, 3);
   CHECK(star && star->scale == 1.0f && star->tint == RR_RGBA(0x20, 0xf8, 0xf0, 255), "star: %p", (const void*)star);

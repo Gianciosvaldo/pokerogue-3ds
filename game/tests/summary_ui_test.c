@@ -53,7 +53,8 @@ void rr_draw_cropped(const rr_frame* frame, float x, float y, int crop_w, int cr
 /* Stub functions required by mui when building on PC without 3DS libraries */
 static char g_sfx[16][32];
 static int g_nsfx;
-uint32_t mui_real_now(void) { return 0; }
+static uint32_t g_real_ms;
+uint32_t mui_real_now(void) { return g_real_ms; } /* the clock the sprite's frames read: real time, not the screen's (mui.h) */
 void mui_sfx(const char* key) {
   if (g_nsfx < 16) snprintf(g_sfx[g_nsfx++], sizeof g_sfx[0], "%s", key);
 }
@@ -202,8 +203,9 @@ void menu_sprite_free(menu_sprite* s) {
   if (s) s->n = 0;
 }
 
+static uint32_t g_frame_ms;
 const rr_frame* menu_sprite_frame(const menu_sprite* s, uint32_t ms) {
-  (void)s; (void)ms;
+  (void)s; g_frame_ms = ms;
   static rr_frame dummy = {0, 0, 32, 32};
   return &dummy;
 }
@@ -340,6 +342,7 @@ int main(void) {
   ev.on_move_swap = on_test_swap;
   ev.ctx = &ev_data;
 
+  g_real_ms = 1000; /* the real clock when the sprite loads */
   summary_open(&args, &ev);
   assert(summary_active());
   printf("Summary screen opened on Mon 0 (no passive).\n");
@@ -347,7 +350,9 @@ int main(void) {
   /* Render profile page for Mon 0 */
   summary_update(300.0f);
   g_ndr = 0;
+  g_real_ms = 1100;
   summary_draw();
+  assert(g_frame_ms == 100); /* the sprite's frames follow the real clock since the load (100 ms), not the screen's 300 ms update */
   printf("Profile page drawn for Mon 0 (primary ability only).\n");
   {
     /* the page's origin, from the title image drawn at (7, 4) */
