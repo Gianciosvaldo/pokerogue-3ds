@@ -18,6 +18,7 @@ void rr_draw(const rr_frame* frame, float x, float y, const rr_draw_opts* opts) 
 }
 
 /* Mock translation and UI functions for PC harness */
+uint32_t mui_real_now(void) { return 0; }
 void mui_sfx(const char* key) {
   (void)key;
 }

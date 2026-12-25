@@ -150,5 +150,9 @@ echo "== runtest (the same with Will you switch?) 300"
 RUNTEST_ASK_SWITCH=1 RUNTEST_ME=cycle RUNTEST_SYS=1 RUNTEST_SAVE=resume build/runtest 300 0 || failed="$failed runtest-me-save-ask-switch"
 echo "== runtest (the same in custom runs) 100"
 RUNTEST_CUSTOM=strong RUNTEST_ME=cycle RUNTEST_SAVE=resume build/runtest 100 0 || failed="$failed runtest-me-save-custom"
+# Every Pokemon sprite frame and icon bob reads the real clock, not the game speed's (the lint over game/source and game/menus, its known exceptions listed in it)
+echo "== check_sprite_clock (planted lines, then the tree)"
+python3 -I "$HERE/check_sprite_clock.py" --selftest || failed="$failed check_sprite_clock-selftest"
+python3 -I "$HERE/check_sprite_clock.py" || failed="$failed check_sprite_clock"
 if [ -n "$failed" ]; then echo "game/tests FAILED:$failed" >&2; exit 1; fi
 echo "game/tests: all passed"

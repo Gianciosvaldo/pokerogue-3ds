@@ -53,6 +53,7 @@ void rr_draw_cropped(const rr_frame* frame, float x, float y, int crop_w, int cr
 /* Stub functions required by mui when building on PC without 3DS libraries */
 static char g_sfx[16][32];
 static int g_nsfx;
+uint32_t mui_real_now(void) { return 0; }
 void mui_sfx(const char* key) {
   if (g_nsfx < 16) snprintf(g_sfx[g_nsfx++], sizeof g_sfx[0], "%s", key);
 }

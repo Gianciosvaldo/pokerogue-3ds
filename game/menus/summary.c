@@ -813,7 +813,7 @@ static void show(int index, summary_page page, bool instant) {
   item_info_sync();
   menu_sprite_free(&S.sprite);
   menu_sprite_load(&S.sprite, &S.mon, false);
-  S.sprite_t0 = S.now;
+  S.sprite_t0 = (float)mui_real_now();   /* its frames run on real time (mui.h); the clock S.now stays the screen's (text scrolls) */
   char cry[48];
   menu_cry_key(&S.mon, cry, sizeof cry);
   mui_sfx(cry);
@@ -1050,7 +1050,7 @@ void summary_draw(void) {
     mui_text_c(TS_SUMMARY_DEX_NUM, 41 - w, Y(-149) - h, num, mui_style_color(ns, false), mui_style_color(ns, true));
   }
 
-  const rr_frame* sf = menu_sprite_frame(&S.sprite, (uint32_t)(S.now - S.sprite_t0));
+  const rr_frame* sf = menu_sprite_frame(&S.sprite, (uint32_t)((float)mui_real_now() - S.sprite_t0));
   if (sf) {
     rr_draw_opts o = RR_DEFAULT_OPTS;
     o.origin_x = o.origin_y = 0.5f;

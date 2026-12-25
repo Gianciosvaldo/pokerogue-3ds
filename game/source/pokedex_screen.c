@@ -190,7 +190,7 @@ static void pd_update(ui_screen* s, float dt) {
   if (S.sprite_wait < SPR_DELAY_MS) return;
   S.sprite_ok = ra_sprite_load(sp, 0, 0, false); /* the base form, like the icon */
   S.sprite_species = sp;
-  S.sprite_t0 = ui_now();
+  S.sprite_t0 = ui_real_now();   /* its frames run on real time, not the game speed (ui.h) */
   S.sprite_wait = 0;
 }
 
@@ -212,7 +212,7 @@ static void draw_list(void) {
   ui_window(LIST_X, LIST_Y, LIST_W, LIST_H, WIN_NORMAL);
   if (S.L.n == 0) text_draw(TS_WINDOW, GRID_X + 6, GRID_Y + 40, "No species fit the filter.", NULL);
   follow_cursor();
-  const int bob = ((int)(ui_now() / 200.0f)) & 1;
+  const int bob = ((int)(ui_real_now() / 200.0f)) & 1;   /* fixedInt(200): real time (ui.h) */
   const uint16_t cur_species = S.L.cell_species[S.L.cursor];
   const bool cur_caught = pdx_cell_visible(&S.L, S.L.cursor) && S.args.sys->dex[pdx_starter_of(cur_species)].caught_attr != 0;
   for (int i = S.view_row * PDX_COLS; i < (S.view_row + VIEW_ROWS) * PDX_COLS && i < PDX_CELLS; i++) {
@@ -351,7 +351,7 @@ static void draw_top(void) {
   const char tc = pdx_cell_tint(&S.L, S.L.cursor);
   const rr_color tint = tc == 'c' ? RR_RGBA(255, 255, 255, 255) : tc == 'g' ? RR_RGBA(0x80, 0x80, 0x80, 255) : RR_RGBA(0, 0, 0, 255);
   ui_platform("plains", SPR_X, FEET_Y - 4);
-  if (!(S.sprite_ok && S.sprite_species == sp && ra_sprite_stand(SPR_X, FEET_Y, (uint32_t)(ui_now() - S.sprite_t0), SPR_MAX_H, tint)))
+  if (!(S.sprite_ok && S.sprite_species == sp && ra_sprite_stand(SPR_X, FEET_Y, (uint32_t)(ui_real_now() - S.sprite_t0), SPR_MAX_H, tint)))
     ra_icon(sp, 0, 0, false, SPR_X, FEET_Y - 30, 2.0f, tint); /* the icon at twice its size while the sprite is not there (or has none) */
 
   text_opts c = text_defaults();

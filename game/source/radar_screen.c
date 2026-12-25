@@ -415,7 +415,7 @@ static void rd_update(ui_screen* s, float dt) {
   if (R.sprite_wait < SPRITE_DELAY_MS) return;
   R.sprite_ok = ra_sprite_load(n->species, n->form, n->gender, n->shiny);
   R.sprite_id = n->record_id;
-  R.sprite_t0 = ui_now();
+  R.sprite_t0 = ui_real_now();   /* its frames run on real time, not the game speed (ui.h) */
   R.sprite_wait = 0;
 }
 
@@ -515,7 +515,7 @@ static void draw_top(void) {
     gm_enum_lower(GM_E_BIOME_ID, n->source_biome, biome, sizeof biome);
     if (biome[0]) ui_platform(biome, 160, FEET_Y - 4);
   }
-  if (R.sprite_ok && R.sprite_id == n->record_id && ra_sprite_stand(160, FEET_Y, (uint32_t)(ui_now() - R.sprite_t0), 96, RR_RGBA(255, 255, 255, 255))) {
+  if (R.sprite_ok && R.sprite_id == n->record_id && ra_sprite_stand(160, FEET_Y, (uint32_t)(ui_real_now() - R.sprite_t0), 96, RR_RGBA(255, 255, 255, 255))) {
     /* drawn */
   } else {
     ra_icon(n->species, n->form, n->gender, n->shiny, 160, FEET_Y - 30, 2.0f, RR_RGBA(255, 255, 255, 255));
