@@ -94,7 +94,8 @@ static const style_def STYLES[TS_COUNT_] = {
     [TS_SETTINGS_LABEL_NAVBAR] = S(0, 96, 0, 0, 0xf8b050, 0xc07800),
     [TS_SETTINGS_SELECTED] = S(0, 96, 0, 0, 0xf88880, 0xf83018),
     [TS_SETTINGS_LOCKED] = S(0, 96, 0, 0, 0xa0a0a0, 0x636363),
-    [TS_EGG_LIST] = S(0, 62, 0, 0, WHITE),
+    /* the Egg List's date, hatch and source lines: upstream's 62 px Emerald is a grey smear at 1:1 (lorenzo 2026-12-25), so the 8 px pixel font */
+    [TS_EGG_LIST] = S(1, 48, 0, 0, 0xf8f8f8, 0x707070),
     [TS_EGG_SUMMARY_NAME] = S(0, 96, 0, 0, 0xf8f8f8, 0x636363),
     [TS_EGG_SUMMARY_DEX] = S(0, 96, 0, 0, 0xf8f8f8, 0x636363),
     [TS_STARTER_VALUE_LIMIT] = S(0, 60, 0, 0, WHITE),
