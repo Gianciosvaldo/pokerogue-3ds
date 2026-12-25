@@ -16,6 +16,7 @@ void rr_rect(float x,float y,float w,float h,rr_color color){}
 void rr_draw(const rr_frame* frame,float x,float y,const rr_draw_opts* opts){}
 text_opts text_defaults(void){return (text_opts){0};}
 rr_color text_color(text_style style,bool shadow){return 0;}
+float text_height(text_style st,const char *s,const text_opts *o){(void)st;(void)s;(void)o;return 45;}
 float text_width(text_style style,const char* text,const text_opts* opts){return 8*strlen(text);}
 float text_draw(text_style style,float x,float y,const char* text,const text_opts* opts){
     names+=!strcmp(text,"Held item");descriptions+=!strcmp(text,"Item effect");return 0;

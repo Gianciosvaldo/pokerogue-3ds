@@ -1730,7 +1730,10 @@ static void draw_fight_menu(bool top) {
 }
 
 /* The free part of the bottom screen above the strip (y -240..-48): the move's description in
- * the fight menu (upstream shows it on the info button, MoveInfoOverlay). */
+ * the fight menu (upstream shows it on the info button, MoveInfoOverlay). The Field view's panel uses the same space, so it is not drawn while a move is
+ * being chosen (lorenzo 2026-12-25: the two were drawn over each other). */
+#define DESC_MIN_H 52.0f
+#define DESC_MAX_LINES 8
 static void draw_move_details(void) {
   const bv_mon* m = &command_side()->mon;
   if (!B.duel.on && B.move_cursor >= m->n_moves) return;
@@ -1744,11 +1747,14 @@ static void draw_move_details(void) {
     snprintf(k, sizeof k, "move:%s.effect", gm_enum_camel(GM_E_MOVE_ID, m->moves[B.move_cursor], c, sizeof c));
     i18n_t(s, sizeof s, k, NULL);
   }
-  ui_window(0, -48 - 52, 320, 52, WIN_NORMAL);
   text_opts o = text_defaults();
   o.wrap_w = 320 - 16;
-  o.max_lines = 3;
-  text_draw(TS_WINDOW, 8, -48 - 52 + 4, s, &o);
+  o.max_lines = DESC_MAX_LINES;
+  /* the window grows upwards with the text: the longest descriptions take six lines, and three used to be all that were shown */
+  const float th = text_height(TS_WINDOW, s, &o) + 7;
+  const float h = th > DESC_MIN_H ? (float)(int)(th + 0.999f) : DESC_MIN_H;
+  ui_window(0, -48 - h, 320, h, WIN_NORMAL);
+  text_draw(TS_WINDOW, 8, -48 - h + 4, s, &o);
 }
 
 /* Made in Heaven's box: red, top left of the top screen (physical px, over the 30 px top band), in place of the ability bar */
@@ -2207,8 +2213,8 @@ static void draw_bottom_extras(void) {
   if (g_view == BV_VIEW_DEBUG) draw_debug();
   char x_label[48], y_label[80], name[40];
   snprintf(x_label, sizeof x_label, "X  Screen: %s", g_view == BV_VIEW_DEBUG ? "Debug" : g_view == BV_VIEW_FIELD ? "Field" : "Standard");
-  /* the Field view's panel fills the space under the rows; the doubles target choice's tiles need it for themselves */
-  if (g_view == BV_VIEW_FIELD && field_view_hook && B.mode != M_TARGET) field_view_hook();
+  /* the Field view's panel fills the space under the rows; the doubles target choice's tiles and the move list's description need it for themselves */
+  if (g_view == BV_VIEW_FIELD && field_view_hook && B.mode != M_TARGET && B.mode != M_FIGHT) field_view_hook();
   text_draw(TS_MOVE_LABEL, BV_KEYS_X, bv_keys_y(), x_label, NULL);
   if (speed_hook) {
     i18n_t(name, sizeof name, speed_hook(false), NULL);
@@ -4021,7 +4027,6 @@ static bool bv_touch(ui_screen* s, float px, float py) {
       B.move_cursor = (x < 125 ? 0 : 1) + (y < -24 ? 0 : 2);
       return bv_input(NULL, BTN_ACTION);
     }
-    if (y < -48 && field_touch(px, py)) return true; /* the Field view's panel, before "back" */
     if (y < -48 && !B.duel.on) return bv_input(NULL, BTN_CANCEL);
   }
   return false;

@@ -13,7 +13,8 @@ static char drawn[16][96];static int n_drawn;static float drawn_origin[16],drawn
 static unsigned drawn_color[16],drawn_shadow[16];static int drawn_style[16];
 static rr_frame coin_frame;static bool coin_ok=true;static int coin_draws,coin_lookups;static float coin_x,coin_y,coin_scale;
 int ui_window_style(void){return 1;}
-void ui_window(float x,float y,float w,float h,win_variant v){}
+static float win_y,win_h;
+void ui_window(float x,float y,float w,float h,win_variant v){win_y=y;win_h=h;}
 void ui_cursor(float x,float y){}
 void ui_play_select(void){selects++;}
 void ui_play_error(void){errors++;}
@@ -37,6 +38,9 @@ float text_draw(text_style style,float x,float y,const char* text,const text_opt
     return 8*strlen(text);
 }
 void msgbox_draw(const msgbox* box,float x,float y){}
+/* the fake wraps 40 characters of the description to a line of 15 px, up to max_lines */
+static char desc_text[400];static int desc_max;
+float text_height(text_style st,const char* s,const text_opts* o){int n=1;if(o&&o->wrap_w>0){n=(int)(strlen(desc_text)+39)/40;if(n<1)n=1;desc_max=o->max_lines;if(o->max_lines&&n>o->max_lines)n=o->max_lines;}return 15.0f*n;}
 void dv_namebox_at(rr_screen s,int ox,int oy,float x,float y,const char* name,int style){}
 const char* i18n_t(char* out,int n,const char* key,...){snprintf(out,n,"%s",!strcmp(key,"common:luckIndicator")?"Luck:":key);return out;}
 const char* i18n_move_name(int move){return "Move";}
@@ -165,20 +169,31 @@ int main(void){
     g_view=BV_VIEW_STANDARD;draw_extras();assert(field_calls==2&&has_drawn("X  Screen: Standard"));
     g_view=BV_VIEW_DEBUG;draw_extras();assert(field_calls==2&&has_drawn("X  Screen: Debug"));
     g_view=BV_VIEW_FIELD;fresh(M_TARGET);draw_extras();assert(field_calls==2&&has_drawn("X  Screen: Field"));   /* the tiles need the room */
-    const mode OTHERS[4]={M_IDLE,M_EVENTS,M_COMMAND,M_FIGHT};
-    for(int m=0;m<4;m++){fresh(OTHERS[m]);const int before=field_calls;draw_extras();assert(field_calls==before+1);}   /* every other mode shows it (the events play on) */
-    fresh(M_COMMAND);space_ok=false;draw_extras();assert(field_calls==6&&!n_drawn);space_ok=true;   /* off the bottom screen: nothing */
-    /* a tap goes to the panel first, in the command and the fight menu of this view only; one it does not take does what it did */
+    const mode OTHERS[3]={M_IDLE,M_EVENTS,M_COMMAND};
+    for(int m=0;m<3;m++){fresh(OTHERS[m]);const int before=field_calls;draw_extras();assert(field_calls==before+1);}   /* every other mode shows it (the events play on) */
+    fresh(M_FIGHT);draw_extras();assert(field_calls==5&&has_drawn("X  Screen: Field"));   /* not while a move is chosen: the description is where the panel is */
+    fresh(M_COMMAND);space_ok=false;draw_extras();assert(field_calls==5&&!n_drawn);space_ok=true;   /* off the bottom screen: nothing */
+    /* a tap goes to the panel in the command menu of this view only (the move list has no panel: a tap above its rows is "back") */
     bv_set_field_touch(field_tap);
     fresh(M_COMMAND);tap_taken=true;assert(bv_touch(NULL,160,110)&&taps==1&&tap_x==160&&tap_y==110&&B.mode==M_COMMAND);
     tap_taken=false;assert(!bv_touch(NULL,160,110)&&taps==2);
-    fresh(M_FIGHT);tap_taken=true;assert(bv_touch(NULL,160,110)&&taps==3&&B.mode==M_FIGHT);                 /* not "back" */
-    tap_taken=false;assert(bv_touch(NULL,160,110)&&taps==4&&B.mode==M_COMMAND);                               /* "back" as before */
-    g_view=BV_VIEW_STANDARD;fresh(M_FIGHT);tap_taken=true;assert(bv_touch(NULL,160,110)&&taps==4&&B.mode==M_COMMAND);
-    g_view=BV_VIEW_FIELD;fresh(M_EVENTS);bv_touch(NULL,160,110);assert(taps==4);                               /* a message's tap is A */
-    bv_set_field_touch(NULL);fresh(M_COMMAND);assert(!bv_touch(NULL,160,110)&&taps==4);
-    bv_set_field_view(NULL);draw_extras();assert(field_calls==6&&has_drawn("X  Screen: Field"));      /* no hook: the labels alone */
+    fresh(M_FIGHT);tap_taken=true;assert(bv_touch(NULL,160,110)&&taps==2&&B.mode==M_COMMAND);                 /* "back": the hidden panel takes nothing */
+    g_view=BV_VIEW_STANDARD;fresh(M_FIGHT);tap_taken=true;assert(bv_touch(NULL,160,110)&&taps==2&&B.mode==M_COMMAND);
+    g_view=BV_VIEW_FIELD;fresh(M_EVENTS);bv_touch(NULL,160,110);assert(taps==2);                               /* a message's tap is A */
+    bv_set_field_touch(NULL);fresh(M_COMMAND);assert(!bv_touch(NULL,160,110)&&taps==2);
+    bv_set_field_view(NULL);fresh(M_COMMAND);draw_extras();assert(field_calls==5&&has_drawn("X  Screen: Field"));      /* no hook: the labels alone */
     bv_set_field_view(field_probe);g_view=BV_VIEW_DEBUG;
+
+    /* the move list's description (lorenzo 2026-12-25): the window keeps its 52 px up to three lines, then grows upwards a line at a time, its text at its
+     * top and its foot on the strip; up to eight lines */
+    {
+        const struct {int chars;float h;} CASES[4]={{30,52},{120,52},{299,127},{399,127}};
+        for(int c=0;c<4;c++){
+            fresh(M_FIGHT);B.s[0].mon.n_moves=1;B.s[0].mon.moves[0]=1;memset(desc_text,'a',(size_t)CASES[c].chars);desc_text[CASES[c].chars]=0;
+            n_drawn=0;draw_move_details();
+            assert(win_h==CASES[c].h&&win_y==-48-CASES[c].h&&n_drawn==1&&drawn_y[0]==win_y+4&&desc_max==8);
+        }
+    }
 
     /* ---- the HUD row (lorenzo, 2026-12-10): wave, biome, money and luck at the top of the bottom screen, above the target choice */
     #define HUD_FRESH(luck) do{fresh(M_COMMAND);B.opts.party_luck=(luck);n_drawn=0;coin_draws=0;coin_lookups=0;coin_ok=true;}while(0)
