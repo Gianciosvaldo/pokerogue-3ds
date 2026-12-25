@@ -135,10 +135,10 @@ static const drawn_t* find(const char* exact) {
 }
 static bool near(float a, float b) { return (a > b ? a - b : b - a) < 0.001f; }
 
-enum { R_SPEED, R_STYLE, R_HP, R_EXP, R_ANIMS, R_TYPES, R_FUSION, R_WINDOW, R_AUDIO, R_MASTER, R_MUSIC, R_SOUND, R_UNINT, R_EGG, N_ROWS };
+enum { R_SPEED, R_STYLE, R_HP, R_EXP, R_ANIMS, R_TYPES, R_FUSION, R_SPRITES, R_WINDOW, R_AUDIO, R_MASTER, R_MUSIC, R_SOUND, R_UNINT, R_EGG, N_ROWS };
 #define VIS 12   /* the rows shown at once; the list scrolls with the cursor */
 static const char* const LABELS[N_ROWS] = {"settings:gameSpeed", "settings:battleStyle", "settings:hpBarSpeed", "settings:expGainsSpeed", "settings:moveAnimations",
-                                           "settings:typeIcons", "settings:fusionSprites", "settings:windowType", "settings:enableAudio", "settings:masterVolume", "settings:bgmVolume", "settings:seVolume", "settings:uninterruptedBiomeBgm", "settings:eggSkip"};
+                                           "settings:typeIcons", "settings:fusionSprites", "settings:spriteSet", "settings:windowType", "settings:enableAudio", "settings:masterVolume", "settings:bgmVolume", "settings:seVolume", "settings:uninterruptedBiomeBgm", "settings:eggSkip"};
 
 /* the value text row `i` shows: the one drawn on the same line as its label, to the right */
 static const char* value_of_row(int i) {
@@ -347,6 +347,23 @@ int main(void) {
   {
     gset_values back;
     CHECK(file_of("options")->writes == 1 && gset_load(&back) && !back.fusion_sprites && back.type_icons && back.audio, "B writes it: fusion_sprites off on the card, the rest as it was");
+  }
+
+  /* ---- Sprite Set (the row after Fusion Sprites, lorenzo 2026-12-25): Consistent first (upstream's default); saved */
+  open_fresh();
+  for (int i = 0; i < R_SPRITES; i++) press(BTN_DOWN);
+  draw(1);
+  CHECK(!gset_get()->exp_sprites && !gset_exp_sprites() && VALUE_IS(R_SPRITES, "settings:consistent") && find("Experimental: Pokemon move where PokeRogue has animated art for them.") != NULL, "Consistent at first, with its help line");
+  press(BTN_RIGHT);
+  draw(1);
+  CHECK(gset_get()->exp_sprites && gset_exp_sprites() && VALUE_IS(R_SPRITES, "settings:experimental") && gset_get()->fusion_sprites && gset_get()->type_icons, "Right: Experimental, in force, nothing else moved");
+  press(BTN_ACTION);
+  CHECK(!gset_get()->exp_sprites, "A wraps back to Consistent");
+  press(BTN_ACTION);
+  press(BTN_CANCEL);
+  {
+    gset_values back;
+    CHECK(file_of("options")->writes == 1 && gset_load(&back) && back.exp_sprites && back.fusion_sprites && back.audio, "B writes it: exp_sprites on the card, the rest as it was");
   }
 
   /* ---- Window Type (the row after Type Icons): 1 .. 5, default 5; Left / Right stop at the ends, A wraps; each step is in force at once and told to the window hook */
@@ -561,7 +578,7 @@ int main(void) {
   for (int row = 0; row < N_ROWS; row++) {
     open_fresh();
     for (int i = 0; i < row; i++) press(BTN_DOWN);
-    press(row <= 1 || row == R_ANIMS || row == R_TYPES || row == R_FUSION || row == R_AUDIO || row == R_UNINT || row == R_EGG ? BTN_RIGHT : row <= 3 || row == R_WINDOW ? BTN_ACTION : BTN_LEFT);   /* the first value of the speed, battle style, animations, type icons, audio and uninterrupted rows is stepped off with Right, rows 2 and 3 and the window style (5 -> 1) with A, a volume is turned down */
+    press(row <= 1 || row == R_ANIMS || row == R_TYPES || row == R_FUSION || row == R_SPRITES || row == R_AUDIO || row == R_UNINT || row == R_EGG ? BTN_RIGHT : row <= 3 || row == R_WINDOW ? BTN_ACTION : BTN_LEFT);   /* the first value of the speed, battle style, animations, type icons, audio and uninterrupted rows is stepped off with Right, rows 2 and 3 and the window style (5 -> 1) with A, a volume is turned down */
     press(BTN_CANCEL);
     CHECK((row == 0) == (file_of("settings")->writes == 1) && (row == 0) == (file_of("options")->writes == 0) && (row != 0) == (file_of("options")->writes == 1),
           "row %d: options written %d, settings written %d", row, file_of("options")->writes, file_of("settings")->writes);
@@ -589,6 +606,7 @@ int main(void) {
     g.exp_speed = GSET_BAR_SKIP;
     g.move_anims = false;
     g.type_icons = false;
+    g.exp_sprites = true;
     g.window_style = 2;
     g.audio = false;
     g.uninterrupted_bgm = true;
@@ -600,7 +618,7 @@ int main(void) {
     const settings_args a = {on_exit_cb, NULL};
     settings_screen_open(&a);
     draw(1);
-    CHECK(VALUE_IS(R_STYLE, "settings:set") && VALUE_IS(R_HP, "settings:faster") && VALUE_IS(R_EXP, "settings:skip") && VALUE_IS(R_ANIMS, "settings:off") && VALUE_IS(R_TYPES, "settings:off") && VALUE_IS(R_WINDOW, "2") &&
+    CHECK(VALUE_IS(R_SPRITES, "settings:experimental") && VALUE_IS(R_STYLE, "settings:set") && VALUE_IS(R_HP, "settings:faster") && VALUE_IS(R_EXP, "settings:skip") && VALUE_IS(R_ANIMS, "settings:off") && VALUE_IS(R_TYPES, "settings:off") && VALUE_IS(R_WINDOW, "2") &&
           VALUE_IS(R_AUDIO, "settings:off") && VALUE_IS(R_MASTER, "settings:mute") && VALUE_IS(R_MUSIC, "30") && VALUE_IS(R_SOUND, "70") && VALUE_IS(R_UNINT, "settings:on") && VALUE_IS(R_EGG, "settings:never"),
           "the options in force are shown: %s %s %s %s %s %s %s %s %s %s %s", value_of_row(1), value_of_row(2), value_of_row(3), value_of_row(4), value_of_row(5), value_of_row(6),
           value_of_row(7), value_of_row(8), value_of_row(9), value_of_row(10), value_of_row(11));
@@ -628,7 +646,7 @@ int main(void) {
     press(BTN_UP);
     draw(1);
     last = find(LABELS[N_ROWS - 1]);
-    CHECK(last && find(LABELS[0]) == NULL && find(LABELS[1]) == NULL && find(LABELS[2]) != NULL, "scrolled: the first two rows are off, the last on");
+    CHECK(last && find(LABELS[1]) == NULL && find(LABELS[2]) == NULL && find(LABELS[3]) != NULL, "scrolled: the first three rows are off, the last on");
     CHECK(g_screen->touch(g_screen, 160, last->y + 240 + 2) && gset_egg_skip() == GSET_EGG_ALWAYS, "the last row: A steps Egg Skip from Ask to Always");
     draw(1);
     const drawn_t* unint = find(LABELS[R_UNINT]);

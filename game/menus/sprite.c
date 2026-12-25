@@ -42,6 +42,45 @@ static int variant_kind(bool back, bool female, const char* id, int variant) {
   return v ? (int)json_integer_value(v) : 0;
 }
 
+/* Settings > Sprite Set (off: Consistent, upstream's default). NULL: off */
+static bool (*g_experimental)(void);
+void menu_sprite_set_experimental(bool (*on)(void)) { g_experimental = on; }
+static bool experimental(void) { return g_experimental && g_experimental(); }
+
+/* exp-sprites.json (data.pak): the sprites upstream has an experimental sheet for, as <species>[s][b][f][-form] (hasExpSprite) */
+static bool exp_listed(bool back, bool female, const char* id, bool shiny) {
+  static json_t* list;
+  static bool tried;
+  if (!tried) {
+    tried = true;
+    size_t len;
+    char* d = pak_read("exp-sprites.json", &len);
+    if (d) {
+      list = json_loadb(d, len, 0, NULL);
+      free(d);
+    }
+  }
+  const int digits = (int)strspn(id, "0123456789");
+  char key[64];
+  snprintf(key, sizeof key, "%.*s%s%s%s%s", digits, id, shiny ? "s" : "", back ? "b" : "", female ? "f" : "", id + digits);
+  for (size_t i = 0; i < json_array_size(list); i++) {
+    const char* k = json_string_value(json_array_get(list, i));
+    if (k && !strcmp(k, key)) return true;
+  }
+  return false;
+}
+
+/* images/pokemon/[variant/]... -> images/pokemon/[variant/]exp/..., when the pack has that file */
+static bool exp_file(char path[96]) {
+  const char* root = strncmp(path, "images/pokemon/variant/", 23) ? "images/pokemon/" : "images/pokemon/variant/";
+  char alt[96];
+  pak_entry e;
+  snprintf(alt, sizeof alt, "%sexp/%s", root, path + strlen(root));
+  if (!pak_find(NULL, alt, &e)) return false;
+  memcpy(path, alt, sizeof alt);
+  return true;
+}
+
 /* The mega/primal/gigantamax forms don't use the female sprite (getBaseSpriteKey) */
 static bool no_gender_diff(const char* fk) {
   static const char* const keys[] = {"mega", "mega-x", "mega-y", "mega-z", "mega-original", "mega-curly",
@@ -75,6 +114,10 @@ static void sheet_pick(sheet_src* s, bool back, bool female, const char* id, boo
     snprintf(s->key, sizeof s->key, "images/pokemon/%s%s%s", b, f, id);
     snprintf(s->map, sizeof s->map, "images/pokemon/variant/%s%s%s.json", b, f, id);
   }
+  /* loadPokemonAtlas: the experimental sheet where the list names one (a variant's sheet or colour map goes by the normal sprite's entry, not the
+   * shiny one). A sheet or colour map with no experimental file keeps the standard one */
+  const bool shiny_sheet = shiny && (kind < 0 || (!variant && !kind0));
+  if (experimental() && exp_listed(back, female, id, shiny_sheet) && exp_file(s->key) && s->map[0]) exp_file(s->map);
 }
 
 static rr_atlas* load_one(bool back, bool female, const char* id, bool shiny, int variant, const rr_recolor_pair* extra, int nextra) {
@@ -133,7 +176,7 @@ static bool find_sheet(const look* l, bool back, sheet_src* out) {
 }
 
 typedef struct {
-  bool used;
+  bool used, exp; /* exp: made from the experimental sheets */
   look a, b;
   int n;
   rr_recolor_pair pairs[FP_MAX_PAIRS];
@@ -174,7 +217,7 @@ static int fusion_pairs(const menu_mon* m, rr_recolor_pair out[FP_MAX_PAIRS]) {
   const look a = {m->species, m->form, m->gender, m->shiny, m->variant};
   const look b = {m->fusion_species, m->fusion_form, m->fusion_gender, m->fusion_shiny, m->fusion_variant};
   for (int i = 0; i < FUSION_CACHE; i++)
-    if (fcache[i].used && same_look(&fcache[i].a, &a) && same_look(&fcache[i].b, &b)) {
+    if (fcache[i].used && fcache[i].exp == experimental() && same_look(&fcache[i].a, &a) && same_look(&fcache[i].b, &b)) {
       memcpy(out, fcache[i].pairs, sizeof fcache[i].pairs);
       return fcache[i].n;
     }
@@ -191,6 +234,7 @@ static int fusion_pairs(const menu_mon* m, rr_recolor_pair out[FP_MAX_PAIRS]) {
   fnext = (fnext + 1) % FUSION_CACHE;
   memset(e, 0, sizeof *e);
   e->used = true;
+  e->exp = experimental();
   e->a = a;
   e->b = b;
   for (int k = 0; ok && k < r.n; k++) {

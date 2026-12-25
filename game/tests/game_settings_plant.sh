@@ -104,8 +104,13 @@ plant window-read-is-master      's/^int gset_window_style(void) { return gset_g
 plant default-egg-skip-never     's/  v->egg_skip = GSET_EGG_ASK;/  v->egg_skip = GSET_EGG_NEVER;/'
 plant egg-skip-accepts-3         's/IS("egg_skip") \&\& val >= GSET_EGG_NEVER \&\& val <= GSET_EGG_ALWAYS/IS("egg_skip") \&\& val >= GSET_EGG_NEVER \&\& val <= 3/'
 plant egg-skip-range-high        's/v->egg_skip > GSET_EGG_ALWAYS) return false;/v->egg_skip > 3) return false;/'
-plant egg-skip-not-saved         's/fusion_sprites=%d\\negg_skip=%d\\n"/fusion_sprites=%d\\negg_skip=1%d\\n"/'
+plant egg-skip-not-saved         's/fusion_sprites=%d\\negg_skip=%d\\n/fusion_sprites=%d\\negg_skip=1%d\\n/'
 plant egg-skip-not-clamped       's/^  c.egg_skip = clamp(c.egg_skip, GSET_EGG_NEVER, GSET_EGG_ALWAYS);/  ;/'
 plant egg-skip-read-wrong        's/^int gset_egg_skip(void) { return gset_get()->egg_skip; }/int gset_egg_skip(void) { return GSET_EGG_ASK; }/'
+plant default-sprites-experimental 's/  v->exp_sprites = false;/  v->exp_sprites = true;/'
+plant sprites-not-read           's/IS("exp_sprites") \&\& (val == 0 || val == 1)/IS("exp_spritez") \&\& (val == 0 || val == 1)/'
+plant sprites-accepts-7          's/IS("exp_sprites") \&\& (val == 0 || val == 1)) v->exp_sprites = val == 1;/IS("exp_sprites")) v->exp_sprites = val != 0;/'
+plant sprites-not-saved          's/v->egg_skip, v->exp_sprites ? 1 : 0);/v->egg_skip, 0);/'
+plant sprites-read-wrong         's/^bool gset_exp_sprites(void) { return gset_get()->exp_sprites; }/bool gset_exp_sprites(void) { return false; }/'
 echo "$total planted, $fails not caught"
 [ "$fails" = 0 ]
