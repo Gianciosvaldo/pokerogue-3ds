@@ -161,7 +161,7 @@ static void fs_draw(ui_screen* s, rr_screen which) {
     if (ui_space(UI_PHYS_TOP)) draw_top();
     return;
   }
-  if (ui_space(UI_PHYS_BOTTOM)) rr_rect(0, 0, 320, 240, RR_RGBA(0x10, 0x10, 0x18, 255));
+  if (ui_space(UI_PHYS_BOTTOM)) rr_rect(0, 0, 320, 240, RR_RGBA(0, 0, 0, 255));
   if (!ui_space(UI_BOTTOM_UI)) return;
   ui_window(0, -48, 320, 48, WIN_NORMAL);
   const bool out = S.at >= FSC_REVEAL;

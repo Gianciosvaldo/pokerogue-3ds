@@ -108,11 +108,11 @@ static void draw_bottom(void) {
 static void gs_draw(ui_screen* s, rr_screen which) {
   (void)s;
   if (which == RR_TOP) {
-    if (ui_space(UI_PHYS_TOP)) rr_rect(0, 0, 400, 240, RR_RGBA(0x10, 0x10, 0x18, 255));
+    if (ui_space(UI_PHYS_TOP)) rr_rect(0, 0, 400, 240, RR_RGBA(0x00, 0x68, 0x60, 255));
     return;
   }
   if (!ui_space(UI_PHYS_BOTTOM)) return;
-  rr_rect(0, 0, 320, 240, RR_RGBA(0x10, 0x10, 0x18, 255));
+  rr_rect(0, 0, 320, 240, RR_RGBA(0x00, 0x68, 0x60, 255));
   draw_bottom();
 }
 

@@ -5,6 +5,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "field_border.h"
 #include "gm_enum_names.h"
 #include "i18n.h"
 #include "menus.h"
@@ -182,7 +183,10 @@ static void draw_arena(int biome) {
   gm_enum_lower(GM_E_BIOME_ID, biome, a, sizeof a);
   if (!a[0]) return;
   snprintf(key, sizeof key, "images/arenas/%s_bg", a);
-  if (img_has(key)) img_draw(key, NULL, 0, 0, 0, 0);
+  if (!img_has(key)) return;
+  img_draw(key, NULL, 0, 0, 0, 0);
+  if (ui_space(UI_PHYS_TOP)) field_border_draw(key); /* mirrored out over the bands, as on the title and in battle */
+  ui_space(UI_FIELD);
 }
 
 /* the highlighted run in full, on the top screen */

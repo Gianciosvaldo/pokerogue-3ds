@@ -377,7 +377,7 @@ static void ne_draw(ui_screen* s, rr_screen which) {
   (void)s, (void)which;
   draw_top();
   if (!ui_space(UI_PHYS_BOTTOM)) return;
-  rr_rect(0, 0, 320, 240, RR_RGBA(0x18, 0x20, 0x30, 255));
+  rr_rect(0, 0, 320, 240, RR_RGBA(0x10, 0x10, 0x18, 255));
   ui_window(8, 14, 304, 214, WIN_NORMAL);
   for (int i = 0; i < N_CELLS; i++) draw_cell(i);
 }

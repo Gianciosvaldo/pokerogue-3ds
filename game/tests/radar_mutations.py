@@ -80,7 +80,7 @@ M = [
     (R, "  if (a->schedule && cc_schedule_validate(a->schedule) != CC_OK) return false;\n", "", RT, "a schedule that does not validate is shown"),
     # ---- the tint
     (R, "  if (typed && (t1 < 0 || t1 > 17)) typed = false;", "", RT, "a type outside the eighteen is named"),
-    (R, "  if (typed && type_tint(t1)) rr_rect(0, 0, 320, 180, type_tint(t1));", "  if (type_tint(t1 < 0 ? 0 : t1)) rr_rect(0, 0, 320, 180, type_tint(t1 < 0 ? 0 : t1));", RT, "an unknown type is tinted as Normal"),
+    (R, "    if (typed && type_tint(t1)) rr_rect(0, 0, 400, 240, type_tint(t1));", "    if (type_tint(t1 < 0 ? 0 : t1)) rr_rect(0, 0, 400, 240, type_tint(t1 < 0 ? 0 : t1));", RT, "an unknown type is tinted as Normal"),
     (R, "RR_RGBA(rgb[type][0], rgb[type][1], rgb[type][2], 70)", "RR_RGBA(rgb[type][0], rgb[type][1], rgb[type][2], 220)", RT, "the tint is strong, not modest"),
     (R, "  if (text_width(style, s, NULL) <= w) return;", "  if (text_width(style, s, NULL) <= w + 200) return;", RT, "a long name is not cut to its place"),
     # ---- the app's hook

@@ -17,7 +17,7 @@
 #define LIST_Y 30
 #define HINT_X 10
 #define HINT_Y 224
-#define BG RR_RGBA(0x10, 0x10, 0x18, 255)
+#define BG RR_RGBA(0x00, 0x68, 0x60, 255) /* a list to browse: teal, as the Pokedex */
 #define GOLD RR_RGBA(0xe8, 0xe8, 0xa8, 255)
 #define TOP_PAD 8
 #define TOP_H 224

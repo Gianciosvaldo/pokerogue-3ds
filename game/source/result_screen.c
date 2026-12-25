@@ -291,7 +291,7 @@ static void draw_top(void) {
 
 static void draw_bottom(void) {
   if (!ui_space(UI_PHYS_BOTTOM)) return;
-  rr_rect(0, 0, 320, 240, RR_RGBA(0x10, 0x10, 0x18, 255));
+  rr_rect(0, 0, 320, 240, RR_RGBA(0, 0, 0, 255));
   ui_window(8, 8, 304, 160, WIN_NORMAL);
   rsum_draw(&R.a.run, 22, 18);
   /* something that was not stored (the custom file): small print in the gap above the line, the 8 px pixel font that is legible here */

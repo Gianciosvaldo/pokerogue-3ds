@@ -373,7 +373,7 @@ static void ms_draw(ui_screen* s, rr_screen which)
     return;
   }
   if (!ui_space(UI_PHYS_BOTTOM)) return;
-  rr_rect(0, 0, 320, 240, RR_RGBA(0x10, 0x10, 0x18, 255));
+  rr_rect(0, 0, 320, 240, RR_RGBA(0, 0, 0, 255));
   draw_bottom();
 }
 

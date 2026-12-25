@@ -212,36 +212,43 @@ static bool ts_touch(ui_screen* s, float x, float y) {
   return true;
 }
 
+/* The title's top screen: the biome, the logo and the bands, with the events card or without. */
+static void draw_top(bool card) {
+  if (ui_space(UI_PHYS_TOP)) rr_rect(0, 0, 400, 240, RR_RGBA(0, 0, 0, 255));
+  if (ui_space(UI_FIELD)) {
+    char k[96];
+    snprintf(k, sizeof k, "images/arenas/%s_bg", T.biome);
+    if (img_has(k))
+      img_draw(k, NULL, 0, 0, 0, 0);
+    else
+      rr_rect(0, 0, 320, 180, RR_RGBA(0x88, 0xc8, 0xf0, 255));
+    /* addImage(width / 2, 8, "logo") with origin (0.5, 0) */
+    if (img_has("images/logo")) {
+      img_draw("images/logo", NULL, 160, 8, 0.5f, 0);
+    } else {
+      /* no logo in the packs: the name in the game's own font */
+      text_opts o = text_defaults();
+      o.origin_x = 0.5f;
+      o.font_px = 192;
+      text_draw(TS_SUMMARY, 160, 24, "PokeRogue", &o);
+    }
+    if (card) ev_draw_card(&EVV);
+  }
+  /* the field is 320x180 on a 400x240 screen: the biome's background widened over the bands around it */
+  if (ui_space(UI_PHYS_TOP)) {
+    char k[96];
+    snprintf(k, sizeof k, "images/arenas/%s_bg", T.biome);
+    if (img_has(k)) field_border_draw(k);
+  }
+}
+
+void title_backdrop_draw(void) { draw_top(false); }
+
 static void ts_draw(ui_screen* s, rr_screen which) {
   (void)s;
   ev_build(eh_now(), &EVV); /* the console's clock, read at each draw: a window that opens or closes while the title is up is seen */
   if (which == RR_TOP) {
-    if (ui_space(UI_PHYS_TOP)) rr_rect(0, 0, 400, 240, RR_RGBA(0, 0, 0, 255));
-    if (ui_space(UI_FIELD)) {
-      char k[96];
-      snprintf(k, sizeof k, "images/arenas/%s_bg", T.biome);
-      if (img_has(k))
-        img_draw(k, NULL, 0, 0, 0, 0);
-      else
-        rr_rect(0, 0, 320, 180, RR_RGBA(0x88, 0xc8, 0xf0, 255));
-      /* addImage(width / 2, 8, "logo") with origin (0.5, 0) */
-      if (img_has("images/logo")) {
-        img_draw("images/logo", NULL, 160, 8, 0.5f, 0);
-      } else {
-        /* no logo in the packs: the name in the game's own font */
-        text_opts o = text_defaults();
-        o.origin_x = 0.5f;
-        o.font_px = 192;
-        text_draw(TS_SUMMARY, 160, 24, "PokeRogue", &o);
-      }
-      ev_draw_card(&EVV);
-    }
-    /* the field is 320x180 on a 400x240 screen: the biome's background widened over the bands around it */
-    if (ui_space(UI_PHYS_TOP)) {
-      char k[96];
-      snprintf(k, sizeof k, "images/arenas/%s_bg", T.biome);
-      if (img_has(k)) field_border_draw(k);
-    }
+    draw_top(true);
   } else {
     if (ui_space(UI_PHYS_BOTTOM)) rr_rect(0, 0, 320, 240, RR_RGBA(0x10, 0x10, 0x18, 255));
     if (ui_space(UI_BOTTOM_UI)) {

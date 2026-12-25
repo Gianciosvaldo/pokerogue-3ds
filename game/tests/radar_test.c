@@ -80,7 +80,9 @@ void ui_set(ui_screen* s) {
 void ui_play_select(void) { n_select++; }
 void ui_play_error(void) { n_error++; }
 float ui_now(void) { return g_now; }
+static ui_space_id g_space;
 bool ui_space(ui_space_id sp) {
+  g_space = sp;
   const bool top = sp == UI_FIELD || sp == UI_FIELD_UI || sp == UI_TOP_CANVAS || sp == UI_TOP_CANVAS_UI || sp == UI_PHYS_TOP;
   return top == (g_which == 0);
 }
@@ -89,7 +91,16 @@ void rr_rect(float x, float y, float w, float h, rr_color c) {
 }
 void ui_window(float x, float y, float w, float h, win_variant v) { (void)x, (void)y, (void)w, (void)h, (void)v; }
 void ui_cursor(float x, float y) { (void)x, (void)y; }
-bool img_has(const char* key) { (void)key; return false; }
+static bool g_art; /* the packs hold the biome's art */
+static int n_borders;
+static ui_space_id g_border_space;
+static char g_border[128];
+void field_border_draw(const char* key) {
+  n_borders++;
+  g_border_space = g_space;
+  snprintf(g_border, sizeof g_border, "%s", key);
+}
+bool img_has(const char* key) { (void)key; return g_art; }
 void img_draw(const char* key, const char* frame, float x, float y, float ox, float oy) { (void)key, (void)frame, (void)x, (void)y, (void)ox, (void)oy; }
 
 text_opts text_defaults(void) {
@@ -495,6 +506,16 @@ static void test_roster_of_16(void) {
   draw_both();
   draw(1);
   CHECK(has_text("15/16"), "15 unclaimed of 16 retained");
+  /* the biome's art reaches the whole top screen: mirrored over the bands, and dimmed with them */
+  g_art = true;
+  n_borders = 0;
+  draw(0);
+  CHECK(n_borders == 1 && g_border_space == UI_PHYS_TOP && !strncmp(g_border, "images/arenas/", 14), "the art is widened over the bands (%d, '%s')", n_borders, g_border);
+  int dimmed = 0;
+  for (int i = 0; i < n_rects; i++) dimmed += g_rects[i].w == 400 && g_rects[i].h == 240 && (g_rects[i].c & 0xFF) == 150;
+  CHECK(dimmed == 1, "the dimming covers the bands too (%d)", dimmed);
+  g_art = false;
+  draw(1);
   /* newest first: the last record (id 33, wave 42, species 25 -> i = 15, 15 % 3 = 0) is at the top of the list */
   CHECK(y_of("Mon25  Lv. 35") >= 0 && y_of("Wave 42") >= 0, "the newest record is the first row");
   CHECK(y_of("Wave 42") < y_of("Wave 41"), "newest above older");

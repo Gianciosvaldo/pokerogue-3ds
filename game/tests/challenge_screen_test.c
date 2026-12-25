@@ -70,14 +70,16 @@ void img_draw(const char* key, const char* frame, float x, float y, float ox, fl
   strncat(drawn, b, sizeof drawn - strlen(drawn) - 1);
 }
 
-static int n_start, n_back;
+static int n_start, n_back, n_backdrop;
+void title_backdrop_draw(void) { n_backdrop++; }
 static gc_challenge_set started;
 static void on_start(const gc_challenge_set* set, void* arg) { started = *set; n_start++; (void)arg; }
 static void on_back(void* arg) { (void)arg; n_back++; }
 static void draw(void) {
   drawn[0] = 0;
+  const int backdrops = n_backdrop;
   g_screen->draw(g_screen, RR_TOP);
-  CHECK(!drawn[0], "nothing on the top screen");
+  CHECK(!drawn[0] && n_backdrop == backdrops + 1, "the title's backdrop on the top screen, over the save slots' preview, and nothing else");
   g_screen->draw(g_screen, RR_BOTTOM);
 }
 static bool seen(const char* t) { return strstr(drawn, t) != NULL; }
