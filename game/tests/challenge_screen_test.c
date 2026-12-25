@@ -260,6 +260,11 @@ int main(void) {
   open_with(NULL);
   const int errs = n_error;
   CHECK(g_screen->touch(g_screen, 160, 168) && n_error == errs + 1 && n_start == starts + 1, "a tap on None Selected is the error sound");
+  /* "B: back" at the right of that row: drawn, and a tap on it is B, not A */
+  draw();
+  CHECK(seen("B: back"), "the way out is on screen");
+  const int backs = n_back, pops = n_pop;
+  CHECK(g_screen->touch(g_screen, 250, 168) && n_back == backs + 1 && n_pop == pops + 1 && n_error == errs + 1 && n_start == starts + 1, "a tap on \"B: back\" goes back");
 
   /* Limited Catch, Limited Support and Hardcore (PR 3): after Flip Stat and before Passives, upstream's order; Limited Support's four values */
   open_with(NULL);

@@ -11,6 +11,7 @@
 
 #define ROWS 3
 #define ROW_H 16.0f
+#define BACK_W 66.0f /* from the window's right edge: the "B: back" on the last row and its margin */
 /* the Mode row's name for the port's own mode (run_settings.h's RSET_MODE_BIZARRE) */
 #define BIZARRE_NAME "Classic (Bizarre)"
 #define FUSION_NAME "Classic (Fusion)"
@@ -119,6 +120,7 @@ static void rs_draw(ui_screen* s, rr_screen which) {
     text_draw(TS_WINDOW, x + 18, ry, label[i], NULL);
     if (i < 2) text_draw(TS_WINDOW, x + w - 10, ry, value[i], &right);
   }
+  text_draw(TS_WINDOW, x + w - 10, y + 8 + (ROWS - 1) * ROW_H, "B: back", &right); /* the port's own hint: a tap on it is B */
   ui_cursor(x + 12, y + 8 + R.cursor * ROW_H + 8);
   /* what the highlighted row does, in the message strip */
   ui_window(0, -48, 320, 48, WIN_NORMAL);
@@ -140,7 +142,9 @@ static void rs_draw(ui_screen* s, rr_screen which) {
 static bool rs_touch(ui_screen* s, float x, float y) {
   const float w = 200, h = 16 + ROWS * ROW_H, left = 160 - w / 2, top = -48 - h - 8, uy = ui_bottom_ui_y(y);
   if (x < left || x >= left + w || uy < top + 8 || uy >= top + 8 + ROWS * ROW_H) return false;
-  R.cursor = (int)((uy - top - 8) / ROW_H);
+  const int row = (int)((uy - top - 8) / ROW_H);
+  if (row == ROWS - 1 && x >= left + w - BACK_W) return rs_input(s, BTN_CANCEL);
+  R.cursor = row;
   return rs_input(s, BTN_ACTION);
 }
 
