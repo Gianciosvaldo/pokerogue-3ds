@@ -1286,3 +1286,12 @@ $(PPN_EXE): pokedexpage_nav_test.c $(PPN_MODEL) ../include/pokedexpage_model.h .
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -I../include -fsanitize=address,undefined -fno-sanitize-recover=undefined pokedexpage_nav_test.c $(PPN_MODEL) ../menus/menus_data.c ../gen/gm_pokedex_forms.c ../gen/gm_enum_names.c build/ptx_core.a -lm -o $@
 pokedexpage_nav_test: build/pokedexpage_nav_test
 .PHONY: pokedexpage_nav_test
+
+# Settings > Sprite Set: which sheet and colour map menus/sprite.c loads, over a fake pack (needs libjansson; SPS_SRC / SPS_OUT for the plants)
+SPS_SRC ?= ../menus/sprite.c
+SPS_OUT ?= build/sprite_set_test
+$(SPS_OUT): sprite_set_test.c $(SPS_SRC)
+	@mkdir -p $(dir $@)
+	$(CC) $(RUN_CPPFLAGS) -I../../assets-pipeline/app-src/include $(CFLAGS) -DSPRITE_FILE='"$(SPS_SRC)"' -ffunction-sections -fdata-sections sprite_set_test.c -Wl,--gc-sections -ljansson -o $@
+sprite_set_test: build/sprite_set_test
+.PHONY: sprite_set_test

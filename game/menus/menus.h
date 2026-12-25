@@ -334,6 +334,8 @@ bool menu_sprite_load_design(menu_sprite* s, const menu_mon* m, int design);
 /* PokeRogue's own sprite, whatever the player chose: the same picker */
 bool menu_sprite_load_own(menu_sprite* s, const menu_mon* m, bool back);
 void menu_sprite_free(menu_sprite* s);
+/* Settings > Sprite Set: when `on` says so, sprites loaded from then are upstream's experimental (animated) sheets where it has them. NULL: never */
+void menu_sprite_set_experimental(bool (*on)(void));
 /* The frame `ms` into the animation (upstream: 10 frames a second, looping). */
 const rr_frame* menu_sprite_frame(const menu_sprite* s, uint32_t ms);
 /* That frame standing on (x, feet): the lowest row the whole animation draws is there, as in battle. At its own size, made smaller only when its picture is

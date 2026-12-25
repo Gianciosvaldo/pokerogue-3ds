@@ -6,6 +6,7 @@
  *   EXP Gains Speed  the same for the EXP bar (player-battle-info.ts doUpdateExpAnimation)
  *   Move Animations  On (default) or Off: a move's animation is not played (battle-anims.ts: enableMoveAnimations)
  *   Type Icons       On (default) or Off: the type icons on the battle info boxes (upstream always shows them: this switch is the port's own, lorenzo 2026-12-18)
+ *   Sprite Set       Consistent (default) or Experimental (upstream's expSpritesEnabled): animated Pokemon sprites where upstream has them (menus/sprite.c)
  *   Window Type      1 .. 5 (upstream's uiWindowStyle: 1 red, 2 teal, 3 white, 4 yellow, 5 grey), which window art every window, the message strip's background and the
  *                    name box use. Upstream's default is 1; the port's is 5, the grey of the reference screenshots (lorenzo, 2026-10-12). gset_set tells the window hook
  *                    at once, so the screen the player is on is redrawn in the new style the next frame
@@ -50,6 +51,7 @@ typedef struct {
   bool move_anims;
   bool type_icons;          /* the type icons on the battle info boxes */
   bool fusion_sprites;      /* Infinite Fusion's own fusion sprites where ifusion.pak has the pair (default On; lorenzo 2026-12-23) */
+  bool exp_sprites;         /* Sprite Set is Experimental (default off: Consistent) */
   int window_style;         /* GSET_WINDOW_STYLE_MIN..MAX: upstream's uiWindowStyle */
   bool audio;               /* Enable Audio */
   bool uninterrupted_bgm;   /* Uninterrupted Music */
@@ -77,6 +79,7 @@ void gset_set_window_hook(void (*fn)(int style));
 bool gset_ask_switch(void);            /* Battle Style is Switch */
 bool gset_move_anims(void);
 bool gset_fusion_sprites(void);         /* Fusion Sprites is On */
+bool gset_exp_sprites(void);           /* Sprite Set is Experimental */
 bool gset_type_icons(void);            /* Type Icons is On */
 int gset_window_style(void);           /* Window Type, 1..5 */
 bool gset_audio_enabled(void);         /* Enable Audio is On */
