@@ -76,7 +76,7 @@ int hint_at(text_style st, float x0, const char* const* t, int n, float x) { (vo
 const char* i18n_species_name(int id) { static char b[16]; snprintf(b, sizeof b, "S%d", id); return b; }
 size_t pr_fused_species_name(const char* a, const char* b, char* out, size_t cap) { return (size_t)snprintf(out, cap, "%s~%s", a, b); }
 bool menu_sprite_load_design(menu_sprite* s, const menu_mon* m, int design) {
-  CHECK(m->species == 1 && (m->fusion_species == 1 || m->fusion_species == 122) && !s->atlas);
+  CHECK(((m->species == 1 && (m->fusion_species == 1 || m->fusion_species == 122)) || (m->species == 122 && m->fusion_species == 1)) && !s->atlas);
   s->atlas = (rr_atlas*)&g_loaded;
   g_loaded = design;
   n_live++;
@@ -84,7 +84,7 @@ bool menu_sprite_load_design(menu_sprite* s, const menu_mon* m, int design) {
 }
 static rr_frame g_frame = {.w = 96, .h = 96, .src_w = 96, .src_h = 96};
 bool menu_sprite_load_own(menu_sprite* s, const menu_mon* m, bool back) {
-  CHECK(m->species == 1 && m->fusion_species && !back && !s->atlas);
+  CHECK((m->species == 1 || m->species == 122) && m->fusion_species && !back && !s->atlas);
   s->atlas = (rr_atlas*)&g_loaded;
   g_loaded = 100 + m->form;
   n_live++;
@@ -92,7 +92,7 @@ bool menu_sprite_load_own(menu_sprite* s, const menu_mon* m, bool back) {
 }
 void menu_sprite_free(menu_sprite* s) { if (s->atlas) n_live--; memset(s, 0, sizeof *s); }
 const rr_frame* menu_sprite_frame(const menu_sprite* s, uint32_t ms) { (void)ms; return s->atlas ? &g_frame : NULL; }
-void bv_fusion_design_changed(int head, int body) { CHECK(head == 1 && (body == 1 || body == 122)); n_field++; g_field_live = n_live; }
+void bv_fusion_design_changed(int head, int body) { CHECK((head == 1 && (body == 1 || body == 122)) || (head == 122 && body == 1)); n_field++; g_field_live = n_live; }
 
 static int n_done, g_changed;
 static void done(bool changed, void* arg) { CHECK(arg == &n_done && !g_top); n_done++; g_changed = changed; }
@@ -244,6 +244,44 @@ int main(int argc, char** argv) {
   CHECK(press(BTN_ACTION) && g_changed && fdes_current(&x) == FDES_OWN && g_len == 0);
   x.fusion_species = 122;
   CHECK(fusion_design_open(&x, done, &n_done) && g_loaded == 101 && press(BTN_RIGHT) && g_loaded == 0 && press(BTN_RIGHT) && g_loaded == 101 && press(BTN_CANCEL));
+
+  /* ---- a pair the pack has no picture of borrows the reverse fusion's, when asked to: take 122/1 (Infinite Fusion 2/1, the last pair) out of the pack */
+  {
+    FILE* pf = fopen(path, "r+b");
+    uint32_t n, bits;
+    uint8_t byte;
+    CHECK(pf && !fseek(pf, 8, SEEK_SET) && fread(&n, 4, 1, pf) == 1 && !fseek(pf, 20, SEEK_SET) && fread(&bits, 4, 1, pf) == 1);
+    const uint32_t bit = 2 * n + 1;
+    CHECK(!fseek(pf, (long)(bits + bit / 8), SEEK_SET) && fread(&byte, 1, 1, pf) == 1 && (byte >> (bit % 8) & 1));
+    byte &= (uint8_t)~(1u << (bit % 8));
+    CHECK(!fseek(pf, (long)(bits + bit / 8), SEEK_SET) && fwrite(&byte, 1, 1, pf) == 1);
+    uint32_t pairs; /* and out of the header's count, which ifpak_open holds against the bits */
+    CHECK(!fseek(pf, 12, SEEK_SET) && fread(&pairs, 4, 1, pf) == 1);
+    pairs--;
+    CHECK(!fseek(pf, 12, SEEK_SET) && fwrite(&pairs, 4, 1, pf) == 1 && !fclose(pf));
+    CHECK(ifpak_open(path) && !ifpak_has(122, 1) && ifpak_has(1, 122));
+  }
+  g_present = false; fdes_reset(); n_writes = n_done = n_field = 0;
+  uint16_t head, body;
+  CHECK(fdes_pair(of(122, 1), &head, &body) && head == 1 && body == 122);
+  CHECK(!fdes_pair(of(1, 122), &head, &body) && head == 1 && body == 122);
+  CHECK(!fdes_pair(of(29, 1), &head, &body) && head == 29 && body == 1 && !fdes_applies(of(29, 1))); /* neither way round */
+  CHECK(fdes_applies(of(122, 1)) && fdes_has_choice(of(122, 1)) && fdes_current(of(122, 1)) == FDES_OWN); /* never taken without asking */
+  CHECK(fdes_choose(of(122, 1), FDES_OWN) && n_writes == 0);
+  CHECK(!fdes_choose(of(122, 1), 1) && fdes_choose(of(122, 1), 0) && n_writes == 1 && g_len == 12 && fdes_current(of(122, 1)) == 0);
+  uint16_t kept[2];
+  memcpy(kept, g_file, sizeof kept);
+  CHECK(kept[0] == 122 && kept[1] == 1 && fdes_current(of(1, 122)) == 0);
+  fdes_reset();
+  CHECK(fdes_current(of(122, 1)) == 0 && fdes_choose(of(122, 1), FDES_OWN) && g_len == 0 && fdes_current(of(122, 1)) == FDES_OWN);
+  /* shiny: PokeRogue's until chosen, then the one chosen for the pair */
+  menu_mon rs = *of(122, 1);
+  rs.fusion_shiny = true; /* the Bulbasaur half: the fixture has shiny colours for it */
+  CHECK(fdes_applies(&rs) && fdes_current(&rs) == FDES_OWN && fdes_choose(of(122, 1), 0) && fdes_current(&rs) == 0);
+  g_present = false; fdes_reset(); n_done = n_field = 0;
+  CHECK(fusion_design_open(of(122, 1), done, &n_done) && g_loaded == 100 && shows("PokeRogue's sprite (in use)|"));
+  CHECK(press(BTN_RIGHT) && g_loaded == 0 && shows("Reverse design 1 of 1|") && press(BTN_ACTION) && g_changed && n_field == 1 && n_live == 0);
+  CHECK(fusion_design_open(of(122, 1), done, &n_done) && g_loaded == 0 && shows("Reverse design 1 of 1 (in use)|") && press(BTN_CANCEL));
 
   ifpak_close();
   remove(path);

@@ -20,7 +20,8 @@
 
 static struct {
   menu_mon m;
-  int n, cur, opened;  /* the pair's designs in the pack; the one shown; the one in use */
+  int n, cur, opened;  /* the designs offered; the one shown; the one in use */
+  bool reverse;        /* they are the reverse fusion's: the pack has none of this pair */
   menu_sprite sprite; /* the design shown; one at a time is loaded */
   void (*on_done)(bool changed, void* arg);
   void* arg;
@@ -92,7 +93,7 @@ static void fd_draw(ui_screen* s, rr_screen which) {
   ui_window(0, -48, 320, 48, WIN_NORMAL);
   const char* const used = D.cur == D.opened ? " (in use)" : "";
   if (D.cur == FDES_OWN) snprintf(line, sizeof line, "PokeRogue's sprite%s", used);
-  else snprintf(line, sizeof line, "Design %d of %d%s", D.cur + 1, D.n, used);
+  else snprintf(line, sizeof line, "%s %d of %d%s", D.reverse ? "Reverse design" : "Design", D.cur + 1, D.n, used);
   text_draw(TS_WINDOW, 12, -39, line, NULL);
   for (int i = 0; i < 2; i++) text_draw(TS_WINDOW, hint_x(TS_WINDOW, 12, HINTS, i), -23, HINTS[i], NULL);
 }
@@ -113,7 +114,9 @@ bool fusion_design_open(const menu_mon* m, void (*on_done)(bool changed, void* a
   if (!fdes_has_choice(m)) return false;
   memset(&D, 0, sizeof D);
   D.m = *m;
-  D.n = ifpak_designs(m->species, m->fusion_species);
+  uint16_t head, body;
+  D.reverse = fdes_pair(m, &head, &body);
+  D.n = ifpak_designs(head, body);
   D.on_done = on_done;
   D.arg = arg;
   D.opened = fdes_current(m);
