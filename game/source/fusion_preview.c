@@ -24,7 +24,7 @@ static struct {
   void* arg;
 } P;
 
-static const char* const HINTS[2][2] = {{"A: Fuse", "B: Back"}, {"A: Reverse", "B: Back"}};
+static const char* const HINTS[2][2] = {{"A: fuse", "B: back"}, {"A: reverse", "B: back"}};
 static const char* const LABEL[2][ROWS] = {{"Fusing", "Result", "Type", "Ability", "Passive"}, {"Now", "Reversed", "Type", "Ability", "Passive"}};
 
 static bool fp_input(ui_screen* s, ui_button b) {

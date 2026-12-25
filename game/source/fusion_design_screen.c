@@ -27,7 +27,7 @@ static struct {
   void* arg;
 } D;
 
-static const char* const HINTS[2] = {"A: Choose", "B: Back"};
+static const char* const HINTS[2] = {"A: choose", "B: back"};
 
 static void show(int design) {
   D.cur = design;

@@ -206,7 +206,7 @@ static void go(int place) {
   while (at % 6 != place % 6) press(BTN_RIGHT), at = at / 6 * 6 + (at + 1) % 6;
   while (at / 6 != place / 6) press(BTN_DOWN), at = (at + 6) % 36;
 }
-static void put(int from, int to) { go(from); press(BTN_ACTION); CHECK(answer("Move")); CHECK(on_screen("Put here")); go(to); press(BTN_ACTION); }
+static void put(int from, int to) { go(from); press(BTN_ACTION); CHECK(answer("Move")); CHECK(on_screen("put here")); go(to); press(BTN_ACTION); }
 
 static void questions(void) {
   start(3);
@@ -232,7 +232,7 @@ static void questions(void) {
   /* reverse: the names on both lines, then the choice */
   const int f = find(SPECIES_ID_CHARMANDER);
   fop_reverse(&r, f, done, &n_done);
-  CHECK(on_screen("Swap the two halves") && on_screen("A: Reverse") && r.party[f].b.species == SPECIES_ID_CHARMANDER);
+  CHECK(on_screen("Swap the two halves") && on_screen("A: reverse") && r.party[f].b.species == SPECIES_ID_CHARMANDER);
   char want[32];
   gc_mon* to = calloc(1, sizeof *to);
   CHECK(gc_fusion_reverse_preview(&r, f, to));
@@ -335,9 +335,9 @@ static void the_pc(void) {
   /* B puts it back, where it was; the same place is a put back too */
   int n = n_choices;
   go(3); press(BTN_ACTION); CHECK(answer("Move")); go(17); press(BTN_CANCEL); at = 3;
-  CHECK(depth == 1 && !g_confirm && on_screen("A: Choose") && on_screen("S25") && n_choices == n);
+  CHECK(depth == 1 && !g_confirm && on_screen("A: choose") && on_screen("S25") && n_choices == n);
   go(3); press(BTN_ACTION); CHECK(answer("Move")); press(BTN_ACTION);
-  CHECK(on_screen("A: Choose") && n_choices == n);
+  CHECK(on_screen("A: choose") && n_choices == n);
   /* fusions here */
   go(3); press(BTN_ACTION);
   CHECK(answer("Fuse") && answer("S1 ") && depth == 2);

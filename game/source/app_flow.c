@@ -287,6 +287,7 @@ static void on_run_end(int kind, void* arg) {
   A.result.victory = kind == GC_SCREEN_CLEAR;
   rsv_summarize(rs_run(), &A.result.run);
   A.result.run.status = RSV_OK;
+  A.result.run.bizarre = cr_ended_bizarre(); /* the run state does not say: the custom run did */
   A.result.report = co_report_get(); /* taken by the run driver as the run ended, before the slot is cleared below */
   A.result.on_done = on_result_done;
   /* the win's unlocks, vouchers and ribbons: game-core has already changed the system data as the run was cleared */
@@ -329,6 +330,7 @@ static void on_run_end(int kind, void* arg) {
     name[0] = 0;
     rsv_name_get(slot_file(A.slot, A.custom, file), A.result.run.run_key, name);
     rhist_record(rs_run(), A.result.victory, (int64_t)time(NULL), name, &entry);
+    entry.bizarre = cr_ended_bizarre();
     if (!rhist_add(&entry, NULL)) {
       const char* msg = "The run could not be added to the Run History.";
       const size_t used = strlen(A.note);

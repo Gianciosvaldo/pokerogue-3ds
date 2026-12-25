@@ -90,6 +90,8 @@ typedef int text_style;
 
 /* Upstream's getTextColor(style, shadow), default (non-legacy) theme. */
 rr_color text_color(text_style s, bool shadow);
+/* The shadow under text of a colour of its own: upstream's pair for that colour, else a darker tone of it. */
+rr_color text_tone(rr_color c);
 
 /* How a text object is laid out. Zero-initialise and set what you need; the defaults are
  * upstream's addTextObject: the style's font size and padding, lineSpacing = 30 * scale

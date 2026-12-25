@@ -172,7 +172,7 @@ static void fs_draw(ui_screen* s, rr_screen which) {
   o.wrap_w = 300;
   o.max_lines = 1;
   text_draw(TS_WINDOW, 12, -39, line, &o);
-  text_draw(TS_WINDOW, 12, -23, out ? "A: Go on" : "A: Skip", NULL);
+  text_draw(TS_WINDOW, 12, -23, out ? "A: go on" : "A: skip", NULL);
 }
 
 static ui_screen g_screen = {.name = "fusion_scene", .flags = UI_OVERLAY, .input = fs_input, .update = fs_update, .draw = fs_draw, .touch = fs_touch};

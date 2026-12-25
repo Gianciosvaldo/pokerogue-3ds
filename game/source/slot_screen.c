@@ -247,12 +247,7 @@ static void draw_slot(float x, float y, const rsv_info* in, bool selected) {
       break;
   }
   char lvl[48];
-  if (in->bizarre)
-    snprintf(a, sizeof a, "Classic (Bizarre)"); /* the port's own mode: no upstream string */
-  else if (in->fusion)
-    snprintf(a, sizeof a, "Classic (Fusion)");
-  else
-    rt_mode_name(in->mode, a, sizeof a);
+  rt_run_mode_name(in->mode, in->bizarre, in->fusion, a, sizeof a);
   i18n_t(lvl, sizeof lvl, "saveSlotSelectUiHandler:wave", NULL);
   snprintf(buf, sizeof buf, "%s - %s %d", a, lvl, in->wave);
   /* upstream's window: the run's name first, then mode and wave. The 4 lines the window has room for are then name, mode and wave, score,

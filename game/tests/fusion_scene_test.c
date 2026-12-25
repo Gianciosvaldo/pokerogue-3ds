@@ -91,7 +91,7 @@ int main(void) {
         if (j > 1) angle += step;
       }
       const int a = find(0), b = find(1);
-      CHECK(a > 0 && b > 0 && !seen(12) && strstr(text[0], "being fused") && strstr(text[1], "Skip"));
+      CHECK(a > 0 && b > 0 && !seen(12) && strstr(text[0], "being fused") && strstr(text[1], "skip"));
       CHECK(fabs(D[a].x - 200 - major / 2 * cos(angle)) < .2 && fabs(D[a].y - 100 - minor / 2 * sin(angle)) < .2);
       CHECK(fabsf(D[a].x + D[b].x - 400) < .01f && fabsf(D[a].y + D[b].y - 200) < .01f);   /* across from each other */
       CHECK(D[a].x > 48 && D[a].x < 352);
@@ -107,7 +107,7 @@ int main(void) {
       CHECK(D[f].tone == (j < FSC_REVEAL ? 255 : 0));
       if (j < FSC_SPIN + FSC_SHAKE) CHECK(D[f].alpha == 255 && fabsf(D[f].x - 200) == 1);
       if (j == FSC_SPIN + FSC_SHAKE) CHECK(!D[f].alpha);
-      if (j >= FSC_REVEAL) CHECK(D[f].x == 200 && D[f].alpha == 255 && strstr(text[0], "fused into Charsaur") && !strstr(text[1], "Skip"));
+      if (j >= FSC_REVEAL) CHECK(D[f].x == 200 && D[f].alpha == 255 && strstr(text[0], "fused into Charsaur") && !strstr(text[1], "skip"));
       CHECK(seen(12) == (j >= FSC_REVEAL && j < FSC_END ? 25 : 0));
     }
     CHECK(n_cry == (j >= FSC_REVEAL) && !strcmp(music, j < FSC_END ? "ifui/fusion" : "forest"));

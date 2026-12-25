@@ -3981,7 +3981,7 @@ static void bv_draw(ui_screen* s, rr_screen which) {
     if (ui_space(UI_PHYS_BOTTOM)) rr_rect(0, 0, 320, 240, RR_RGBA(0x10, 0x10, 0x18, 255));
     if (ui_space(UI_BOTTOM_UI)) draw_bottom(false);
     if((B.mode==M_COMMAND||B.mode==M_FIGHT)&&ui_space(UI_PHYS_BOTTOM))
-      text_draw(TS_MOVE_LABEL,BV_KEYS_X,bv_keys_y()+9,"Hold SELECT: Stat changes",NULL); /* under the X / Y line (it sat on the debug rows) */
+      text_draw(TS_MOVE_LABEL,BV_KEYS_X,bv_keys_y()+9,"hold SELECT: stat changes",NULL); /* under the X / Y line (it sat on the debug rows) */
     draw_bottom_extras();
     draw_bottom_hud();
   }

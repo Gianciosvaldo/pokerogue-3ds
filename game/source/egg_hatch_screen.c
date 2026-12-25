@@ -86,7 +86,7 @@ static void hatch_info(void){
   }
   if(E.egg_move){snprintf(text,sizeof text,"%s egg move: %s",E.rare?"Rare":"New",i18n_move_name(E.egg_move));
     hatch_text(160,174,text,false);}
-  mui_text_c(TS_INSTRUCTIONS_TEXT,18,197,"IVs / improvement    A / B: Continue",RR_RGBA(248,248,248,255),RR_RGBA(16,24,32,255));
+  mui_text_c(TS_INSTRUCTIONS_TEXT,18,197,"IVs / improvement    A / B: continue",RR_RGBA(248,248,248,255),RR_RGBA(16,24,32,255));
 }
 
 static void draw(ui_screen *s,rr_screen which){
@@ -98,7 +98,7 @@ static void draw(ui_screen *s,rr_screen which){
       mui_window(12,44,296,88);
       mui_text(TS_WINDOW,24,56,"Something is moving inside!");
       mui_text(TS_WINDOW,24,82,"Your egg is hatching...");
-      mui_text(TS_WINDOW,24,108,"A / B: Reveal");
+      mui_text(TS_WINDOW,24,108,"A / B: reveal");
     }
     return;
   }

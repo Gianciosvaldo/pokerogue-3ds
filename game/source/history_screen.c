@@ -149,7 +149,9 @@ static void draw_row(float x, float y, const rh_entry* e, bool selected) {
   }
   if (!e->victory && e->defeat == RH_DEFEAT_WILD) draw_enemies_row(e, x + 8 + tw + 4, y + 2);
   /* "Classic - Wave 195" at (8, 19), the time at (8, 33) */
-  rt_mode_name(e->mode, a, sizeof a);
+  /* the party starts 132 px on, so the two Classic variants go by their own names here */
+  if (e->bizarre || e->fusion) snprintf(a, sizeof a, e->bizarre ? "Bizarre" : "Fusion");
+  else rt_mode_name(e->mode, a, sizeof a);
   i18n_t(lvl, sizeof lvl, "saveSlotSelectUiHandler:wave", NULL);
   snprintf(buf, sizeof buf, "%s - %s %d", a, lvl, e->wave);
   text_draw(TS_WINDOW, x + 8, y + 19, buf, NULL);
@@ -319,7 +321,7 @@ static void draw_info_top(const rh_entry* e) {
   o.wrap_w = IT_TEXT_W;
   char mode[96], md[48];
   i18n_t(md, sizeof md, "runHistory:mode", NULL);
-  rt_mode_name(e->mode, mode, sizeof mode);
+  rt_run_mode_name(e->mode, e->bizarre, e->fusion, mode, sizeof mode);
   snprintf(buf, sizeof buf, "%s: %s", md, mode);
   text_draw(TS_WINDOW, IT_TEXT_X, y, buf, &o);
   y += text_lines(TS_WINDOW, buf, &o) * text_line_pitch(TS_WINDOW, NULL) + 2;
@@ -369,7 +371,7 @@ static void draw_stat(int i, float x, float y, const rh_mon* m) {
 }
 
 /* The hints on the info page's bottom line: also what a tap on them presses */
-static const char* const INFO_HINTS[2] = {"A: Summary", "B: Back"};
+static const char* const INFO_HINTS[2] = {"A: summary", "B: back"};
 #define INFO_HINT_X 16
 #define INFO_HINT_Y 222 /* 2 px above the other screens' hints (lorenzo, 2026-11-23) */
 /* The Pokemon's block at the top (icon, name, nature, types) is 76 px tall: a tap on it goes on to the next Pokemon of the run */

@@ -51,7 +51,8 @@ typedef struct {
 #define C(x) ((rr_color)(((uint32_t)(x) << 8) | 0xFF))
 #define S_(fam, px, pt, pl, c, s) {fam, px, pt, pl, C(c), C(s)}
 #define S(...) S_(__VA_ARGS__)
-#define WHITE 0xf8f8f8, 0x6b5a73
+#define PURPLE 0x6b5a73
+#define WHITE 0xf8f8f8, PURPLE
 
 static const style_def STYLES[TS_COUNT_] = {
     [TS_NONE] = S(0, 96, 0, 0, WHITE),
@@ -116,6 +117,14 @@ static const style_def STYLES[TS_COUNT_] = {
 };
 
 static const style_def* style_of(text_style s) { return (unsigned)s < TS_COUNT_ ? &STYLES[s] : &STYLES[0]; }
+
+rr_color text_tone(rr_color c) {
+  static const uint32_t PAIR[][2] = { /* upstream's own colour and shadow pairs */
+    {0xe8e8a8, 0xa0a060}, {0xf89890, 0x984038}, {0x40c8f8, 0x006090}, {0x78c850, 0x306850}, {0xa0a0a0, 0x636363}, {0xf8b050, 0xc07800}};
+  for (unsigned i = 0; i < sizeof PAIR / sizeof PAIR[0]; i++)
+    if ((c >> 8) == PAIR[i][0]) return (PAIR[i][1] << 8) | (c & 0xff);
+  return RR_RGBA((c >> 24) * 5 / 8, ((c >> 16) & 0xff) * 5 / 8, ((c >> 8) & 0xff) * 5 / 8, c & 0xff);
+}
 
 rr_color text_color(text_style s, bool shadow) {
   const style_def* d = style_of(s);
@@ -324,6 +333,8 @@ static float run(text_style st, float x, float y, const char* s, const text_opts
   float y0 = y - (o ? o->origin_y : 0) * h;
   rr_color col = o && o->color ? o->color : L.d->col;
   rr_color sh = o && o->shadow ? o->shadow : L.d->shadow;
+  /* purple belongs under white only: another colour given without a shadow takes its own darker tone (lorenzo 2026-12-25) */
+  if (o && o->color && !o->shadow && L.d->shadow == C(PURPLE) && (col & 0xf0f0f000u) != 0xf0f0f000u) sh = text_tone(col);
   if (o && o->no_shadow) sh = 0;
   int limit = o && o->chars >= 0 ? o->chars : 1 << 30; /* characters, newlines included */
   int used = 0;
