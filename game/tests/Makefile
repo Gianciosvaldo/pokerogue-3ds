@@ -890,6 +890,15 @@ endif
 anim_hide_test: build/anim_hide_test
 .PHONY: anim_hide_test
 
+# the design change reloading the field's fusions (battle_view.c bv_fusion_design_changed); make FDV_SRC=<battle_view.c> FDV_OUT=<exe> <exe> (tests/fusion_design_view_plant.sh)
+FDV_SRC ?= ../source/battle_view.c
+FDV_OUT ?= build/fusion_design_view_test
+$(FDV_OUT): fusion_design_view_test.c $(FDV_SRC) ../source/tween.c ../gen/gm_enum_names.c
+	@mkdir -p $(dir $@)
+	$(CC) $(MAP_CPPFLAGS) -I../gen $(CFLAGS) -DBV_FILE='"$(FDV_SRC)"' -ffunction-sections -fdata-sections fusion_design_view_test.c ../source/tween.c ../gen/gm_enum_names.c $(BC)/gen/out/pr_data.c -Wl,--gc-sections -lm -o $@
+fusion_design_view_test: build/fusion_design_view_test
+.PHONY: fusion_design_view_test
+
 # a Pokemon's sprite speed with a status condition (battle_view.c: the rate table, BEV_STATUS, set_mon); make SFPS_SRC=<battle_view.c> SFPS_OUT=<exe> <exe> (tests/sprite_status_fps_plant.sh)
 SFPS_SRC ?= ../source/battle_view.c
 SFPS_OUT ?= build/sprite_status_fps_test
