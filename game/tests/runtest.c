@@ -1102,11 +1102,16 @@ void bv_play(const bv_event* ev, int n, void (*on_done)(void*), void* arg) {
             /* an evolution brings the whole look: a fusion's second half can be the one that evolved (lorenzo, 2026-12-23: "the sprite that came back
              * was still the one before the evolution") */
             const gc_run* r = rs_run();
+            /* (the player's own Pokemon, or a foe: a fused foe's second Pokemon changing form brings the look too) */
             bool of_party = false;
-            for (int i = 0; i < r->n_party; i++) of_party |= r->party[i].b.species == e->mon->species && r->party[i].b.fusion_species == e->mon->fusion_species;
-            if (e->mon->species != e->a || !of_party) BAD("an evolution shows %d (fusion %d), no party member is that", e->mon->species, e->mon->fusion_species);
+            if (e->battler < 2)
+              for (int i = 0; i < r->n_party; i++) of_party |= r->party[i].b.species == e->mon->species && r->party[i].b.fusion_species == e->mon->fusion_species;
+            else
+              for (int i = 0; i < r->n_enemy; i++) of_party |= r->enemy[i].b.species == e->mon->species && r->enemy[i].b.fusion_species == e->mon->fusion_species;
+            if (e->mon->species != e->a || !of_party) BAD("a look change shows %d (fusion %d), no %s member is that", e->mon->species, e->mon->fusion_species, e->battler < 2 ? "party" : "enemy");
             if (e->mon->fusion_species != W.mon[s].fusion_species) n_evo_half_shown++;
             W.mon[s].fusion_species = e->mon->fusion_species;
+            W.mon[s].fusion_form = e->mon->fusion_form;
           }
           if (e->c) W.mon[s].gender = e->c - 2;
         }
@@ -1331,6 +1336,9 @@ void bv_ask_command(const bv_command_opts* opts, void (*on_command)(bv_command, 
     int gender=pr_shows_illusion(&r->bt,p)?pr_apparent_gender(p,true):pr_get_gender(p);
     if(a->species!=form->species||a->level!=p->level||a->hp!=p->hp||a->max_hp!=p->stats[STAT_HP])
       BAD("field%d screen %d L%d %d/%d, run %d L%d %d/%d",field,a->species,a->level,a->hp,a->max_hp,form->species,p->level,p->hp,p->stats[STAT_HP]);
+    /* a fusion's second Pokemon in the form the run has it in (Schooling, Zen Mode...: its form change is no event of the snapshots, the converter tells the screen) */
+    if(p->fusion_species&&!pr_shows_illusion(&r->bt,p)&&a->fusion_species==p->fusion_species&&a->fusion_form!=p->fusion_form)
+      BAD("field%d screen shows the second Pokemon %d in form %d, run %d",field,p->fusion_species,a->fusion_form,p->fusion_form);
     if(a->form!=form->form_index||a->gender!=gender||a->shiny!=p->shiny||a->variant!=p->variant)
       BAD("field%d displayed form/gender/shiny identity differs: species%d shown %d/%d/%d/%d live %d/%d/%d/%d",field,form->species,a->form,a->gender,a->shiny,a->variant,form->form_index,gender,p->shiny,p->variant);
     for(int stat=0;stat<7;stat++)if(a->stat_stages[stat]!=p->stat_stages[stat])BAD("field%d stage%d differs",field,stat);
