@@ -176,6 +176,18 @@ build/run_history_test: $(HIST_SRCS)
 run_history_test: build/run_history_test
 .PHONY: run_history_test
 
+# the Hall of Fame (halloffame.c + halloffame_record.c + the app's save.c) over a real game-core run; make halloffame_test && build/halloffame_test
+# (halloffame_plant.sh builds it over planted copies: make HOF_C=<halloffame.c> HOF_REC_C=<halloffame_record.c> HOF_OUT=<exe> <exe>)
+HOF_C ?= ../source/halloffame.c
+HOF_REC_C ?= ../source/halloffame_record.c
+HOF_OUT ?= build/halloffame_test
+HOF_SRCS := halloffame_test.c $(HOF_C) $(HOF_REC_C) ../source/run_history.c ../source/history_record.c $(APP)/source/save.c $(wildcard $(GC)/src/*.c) $(wildcard $(GC)/gen/out/*.c) $(wildcard $(RC)/src/*.c) $(wildcard $(RC)/gen/out/*.c) $(wildcard $(RW)/src/*.c) $(RW)/gen/out/reward_data.c $(wildcard $(BC)/src/*.c $(BC)/gen/out/*.c) $(wildcard $(AI)/src/*.c $(AI)/gen/out/*.c)
+$(HOF_OUT): $(HOF_SRCS)
+	@mkdir -p $(dir $@)
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined $(HOF_SRCS) -lm -o $@
+halloffame_test: $(HOF_OUT)
+.PHONY: halloffame_test
+
 # what a Classic win gave (win_gains.c) against the real game-core's system data changes; make win_gains_test && build/win_gains_test
 WG_SRCS := win_gains_test.c ../source/win_gains.c $(wildcard $(GC)/src/*.c) $(wildcard $(GC)/gen/out/*.c) $(wildcard $(RC)/src/*.c) $(wildcard $(RC)/gen/out/*.c) $(wildcard $(RW)/src/*.c) $(RW)/gen/out/reward_data.c $(wildcard $(BC)/src/*.c $(BC)/gen/out/*.c) $(wildcard $(AI)/src/*.c $(AI)/gen/out/*.c)
 build/win_gains_test: $(WG_SRCS)
@@ -193,7 +205,7 @@ runtest-save: build/runtest
 .PHONY: runtest-save
 
 # the app's screen flow (app_flow.c) with fake screens and a fake run driver, over the real save slots; make flowtest && build/flowtest
-FLOW_SRCS := flowtest.c ../source/app_flow.c ../source/game_settings.c ../source/achv_toast_text.c ../source/run_settings.c ../source/win_gains.c ../source/run_history.c ../source/history_record.c ../source/custom_run.c ../source/profile_tx.c ../source/custom_store.c $(OBS_SRCS) ../source/run_saves.c ../source/system_data.c ../source/starter_data.c ../menus/menus_data.c $(APP)/source/save.c $(wildcard $(GC)/src/*.c) $(wildcard $(GC)/gen/out/*.c) $(wildcard $(RC)/src/*.c) $(wildcard $(RC)/gen/out/*.c) $(wildcard $(RW)/src/*.c) $(RW)/gen/out/reward_data.c $(wildcard $(BC)/src/*.c $(BC)/gen/out/*.c) $(wildcard $(AI)/src/*.c $(AI)/gen/out/*.c)
+FLOW_SRCS := flowtest.c ../source/app_flow.c ../source/game_settings.c ../source/achv_toast_text.c ../source/run_settings.c ../source/win_gains.c ../source/run_history.c ../source/history_record.c ../source/halloffame.c ../source/halloffame_record.c ../source/custom_run.c ../source/profile_tx.c ../source/custom_store.c $(OBS_SRCS) ../source/run_saves.c ../source/system_data.c ../source/starter_data.c ../menus/menus_data.c $(APP)/source/save.c $(wildcard $(GC)/src/*.c) $(wildcard $(GC)/gen/out/*.c) $(wildcard $(RC)/src/*.c) $(wildcard $(RC)/gen/out/*.c) $(wildcard $(RW)/src/*.c) $(RW)/gen/out/reward_data.c $(wildcard $(BC)/src/*.c $(BC)/gen/out/*.c) $(wildcard $(AI)/src/*.c $(AI)/gen/out/*.c)
 build/flowtest: $(FLOW_SRCS)
 	@mkdir -p build
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) $(FLOW_SRCS) -lm -o $@
@@ -688,6 +700,16 @@ build/history_screen_test: $(HIST_SCREEN_SRCS)
 	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined $(HIST_SCREEN_SRCS) -lm -o $@
 history_screen_test: build/history_screen_test
 .PHONY: history_screen_test
+
+# the Hall of Fame screen (source/halloffame_screen.c) with a fake UI stack, drawing layer, sprite loader and Summary screen; make halloffame_screen_test && build/halloffame_screen_test
+# (halloffame_plant.sh: make HOFS_C=<halloffame_screen.c> HOFS_OUT=<exe> <exe>)
+HOFS_C ?= ../source/halloffame_screen.c
+HOFS_OUT ?= build/halloffame_screen_test
+$(HOFS_OUT): halloffame_screen_test.c $(HOFS_C)
+	@mkdir -p $(dir $@)
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined halloffame_screen_test.c $(HOFS_C) -lm -o $@
+halloffame_screen_test: $(HOFS_OUT)
+.PHONY: halloffame_screen_test
 
 # the text entry screen (source/name_entry.c) with a fake UI stack and drawing layer; make name_entry_test && build/name_entry_test
 NAME_ENTRY_SRCS := name_entry_test.c ../source/name_entry.c

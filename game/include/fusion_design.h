@@ -49,6 +49,18 @@ bool fdes_has_choice(const menu_mon* m);
 int fdes_current(const menu_mon* m); /* a design of fdes_pair's */
 /* Chooses one and writes the file when that changes something. False when the card refused (the choice holds until the app closes) or there is no such design */
 bool fdes_choose(const menu_mon* m, int design);
+/* The picture a fusion is drawn with right now, written as something that outlives the choice (lorenzo 2026-12-26: the Hall of Fame shows a team "with the
+ * sprite that was selected when the game was over"): the design's tag (what the "designs" file keeps, so a new pack with more designs still knows it), or
+ * FDES_SNAP_OWN when PokeRogue's own sprite is what is drawn (also for a Pokemon that is no fusion, a pair the pack lacks and Settings > Fusion Sprites Off) */
+#define FDES_SNAP_OWN 0xFFFFFFFFu
+uint32_t fdes_snapshot(const menu_mon* m);
+/* What such a snapshot asks for, in the pack as it is now: a design of fdes_pair's (0 .. ifpak_designs - 1), FDES_OWN (PokeRogue's sprite, which is also what
+ * Fusion Sprites Off asks for), or FDES_GONE when the pack no longer has that design or the pair: the caller draws the fusion as the game does */
+#define FDES_GONE (-2)
+int fdes_from_snapshot(const menu_mon* m, uint32_t snap);
+/* The design the sprite loader draws a Pokemon with (menus/sprite.c): its pair's choice as it is now (fdes_current, FDES_OWN when none applies); for a Pokemon of a
+ * past team (menu_mon.design_fixed) the one in design_tag instead, unless the pack no longer has it, which is drawn as the pair's choice is now */
+int fdes_shown(const menu_mon* m);
 /* Forgets what is in memory: the file is read again at the next question (tests) */
 void fdes_reset(void);
 

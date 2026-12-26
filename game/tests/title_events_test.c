@@ -207,6 +207,21 @@ int main(void) {
         g_pick = -1;
     }
 
+    /* the Hall of Fame follows Run History (lorenzo 2026-12-26); choosing it says TITLE_HALL_OF_FAME and nothing else */
+    {
+        int his = -1, hof = -1, n_hof = 0;
+        for (int i = 0; i < g_nlabels; i++) {
+            if (!strcmp(g_labels[i], "menu:runHistory")) his = i;
+            if (!strcmp(g_labels[i], "Hall of Fame")) { hof = i; n_hof++; }
+        }
+        CHECK(his >= 0 && n_hof == 1 && hof == his + 1);
+        const int before = n_chosen;
+        g_pick = hof;
+        CHECK(g_top->input(g_top, BTN_ACTION));
+        CHECK(n_chosen == before + 1 && g_choice == TITLE_HALL_OF_FAME);
+        g_pick = -1;
+    }
+
     /* day 20773, 12:00: six open (all closing at midnight), six coming within a day, one later: all thirteen on one list, no pages */
     eh_use_fixed_clock(T(20773, 12, 0, 0));
     for (int pass = 0; pass < 3; pass++) {

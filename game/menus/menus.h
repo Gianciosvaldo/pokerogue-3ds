@@ -72,6 +72,10 @@ typedef struct {
   int8_t fusion_gender;
   bool fusion_shiny;
   uint8_t fusion_variant;
+  /* A past team (the Hall of Fame, lorenzo 2026-12-26): the fusion is drawn with the Infinite Fusion picture `design_tag` (fusion_design.h's fdes_snapshot) stood for
+   * when the team won, not with the pair's choice as it is now. Zero: the pair's current choice, as everywhere else. */
+  bool design_fixed;
+  uint32_t design_tag;
 
   char name[MENU_NAME_BYTES]; /* getNameToRender(): nickname or species name */
   uint32_t level;
@@ -341,6 +345,9 @@ const rr_frame* menu_sprite_frame(const menu_sprite* s, uint32_t ms);
 /* That frame standing on (x, feet): the lowest row the whole animation draws is there, as in battle. At its own size, made smaller only when its picture is
  * taller than max_h; the colour multiplied in. False with no frame. */
 bool menu_sprite_stand(const menu_sprite* s, uint32_t ms, float x, float feet, float max_h, rr_color tint);
+/* The same drawn `scale` times its size (a pixel stays a block of pixels: 1.5 and 2.0 look best), made smaller only when what it draws would be taller than
+ * max_h (the picture's own rows, not its empty margin). The Hall of Fame's team. */
+bool menu_sprite_stand_scaled(const menu_sprite* s, uint32_t ms, float x, float feet, float scale, float max_h, rr_color tint);
 
 /* ------------------------------------------------------------ names */
 
