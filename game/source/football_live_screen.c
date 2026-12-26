@@ -4,6 +4,7 @@
 #include "football_draft.h"
 #include "football_live_art.h"
 #include "football_menu.h"
+#include "football_mvp.h"
 #include "football_sound.h"
 #include "football_crowd.h"
 #include "football_shop_render.h"
@@ -45,6 +46,7 @@ static struct {
     unsigned pending;int receiver;
     uint64_t checkpoint;
     FootballCareerPhase old_phase;
+    FootballMvp mvp;bool grades;int mvp_loaded; /* the Offense and Defense grade pages after a match: their rows, whether they are showing (else the result panel), and the member whose picture is loaded (-1 none) */
     FootballSoundWatch sound;bool sound_armed; /* the match sounds: armed while a match is being watched */
     uint32_t audio_rng; /* varies the pitch of the crowd; never the match's own random numbers */
     FootballCrowd crowd;int loop[FB_CROWD_LAYERS];float loop_volume[FB_CROWD_LAYERS];bool crowd_on,crowd_tried; /* the stadium's looping beds: the model, the voices it drives and the volume each was last given */
@@ -223,6 +225,16 @@ static void preview(void)
     if(after){menu_mon next={.species=(uint16_t)after,.form=L.evo_player.form_index,.gender=-1};football_render_load_front(&L.renderer,1,&next);}
     L.preview=id;L.preview_after=after;L.asset_offense=-1;
 }
+/* The picture of the Pokemon on the cursor of a grade page, in the first sprite slot (the field's small sprites are gone until the result panel is back). */
+static void mvp_picture(void)
+{
+    const unsigned member=football_mvp_row(&L.mvp)->member;
+    if(member>=22 || (int)member==L.mvp_loaded)return;
+    const gc_mon *source=&L.career.roster.mon[member];
+    menu_mon mon={.species=source->b.species,.form=source->b.form,.gender=source->b.gender,.shiny=source->b.shiny,.variant=source->variant};
+    C3D_FrameSync();football_render_clear_sprites(&L.renderer);football_render_load_front(&L.renderer,0,&mon);
+    L.mvp_loaded=(int)member;L.asset_offense=-1;L.preview=L.preview_after=0;
+}
 static void assets(void)
 {
     FootballLive *m=&L.career.live;if(L.asset_offense==m->snap_offense)return;
@@ -400,7 +412,11 @@ static bool choose_current(void)
             announce_begin();
             L.ignore_keys=true;
         }break;
-    case FB_CAREER_RESULT:football_career_continue(c);L.cursor=0;break;
+    case FB_CAREER_RESULT: /* the result panel, then the Offense and the Defense grades, then the team's progression */
+        if(!L.grades){L.grades=true;football_mvp_unit(&L.mvp,0);}
+        else if(L.mvp.unit==0)football_mvp_unit(&L.mvp,1);
+        else{football_career_continue(c);L.cursor=0;L.grades=false;L.mvp_loaded=-1;L.preview=L.preview_after=0;}
+        break;
     case FB_CAREER_EVOLVE:football_career_evolve(c,L.cursor<c->evolution_count?(int)L.cursor:-1);L.cursor=0;break;
     case FB_CAREER_SHOP:if(L.cursor==FB_SHOP_FIXED+c->evo_count){football_career_continue(c);L.cursor=0;}else if(!football_career_buy(c,cursor_offer(),L.member))return false;break;
     case FB_CAREER_END:leave_playoff();break;
@@ -416,6 +432,18 @@ static void draft_result(FootballDraftResult r)
 {
     if(r==FD_MOVED)sound(FB_SND_UI_MOVE);else if(r==FD_REFUSED)sound(FB_SND_UI_ERROR);else if(r==FD_MENU)sound(FB_SND_UI_CHOOSE);
 }
+/* The name of a home member, for the grade pages. */
+static const char *mvp_name(unsigned member){return member<22?name(L.career.roster.mon[member].b.species):"";}
+/* The keys on the Offense and Defense grade pages: up and down move the cursor over the eleven rows, left and right (L, R) go to the other unit, B goes back a page. */
+static void grades_input(ui_button button)
+{
+    if(button==BTN_UP || button==BTN_DOWN){football_mvp_move(&L.mvp,button==BTN_DOWN?1:-1);sound(FB_SND_UI_MOVE);}
+    else if(button==BTN_LEFT || button==BTN_RIGHT){football_mvp_unit(&L.mvp,L.mvp.unit^1u);sound(FB_SND_UI_MOVE);}
+    else if(button==BTN_CANCEL){
+        if(L.mvp.unit)football_mvp_unit(&L.mvp,0);else L.grades=false; /* the field and its players come back with the result panel (update reloads them) */
+        sound(FB_SND_UI_BACK);
+    }
+}
 static bool input(ui_screen *s,ui_button button)
 {
     (void)s;if(ui_input_repeating() && (button==BTN_ACTION || button==BTN_SUBMIT))return true;
@@ -429,6 +457,7 @@ static bool input(ui_screen *s,ui_button button)
         }else draft_result(football_draft_input(button));
         return true;
     }
+    if(c->phase==FB_CAREER_RESULT && L.grades && button!=BTN_ACTION && button!=BTN_SUBMIT){grades_input(button);return true;}
     unsigned count=option_count();if(!count)return true;
     if(button==BTN_UP || button==BTN_DOWN)c->message[0]=0; /* the shop's note on the last purchase goes when the cursor moves */
     if(button==BTN_UP){L.cursor=(L.cursor+count-1)%count;sound(FB_SND_UI_MOVE);}
@@ -449,6 +478,11 @@ static bool input(ui_screen *s,ui_button button)
 static bool touch(ui_screen *s,float x,float y)
 {
     (void)s;FootballCareer *c=&L.career;
+    if(c->phase==FB_CAREER_RESULT && L.grades){
+        const FootballMvpHit hit=football_mvp_hit(x,y);
+        if(hit==MVP_HIT_PREVIOUS)grades_input(BTN_UP);else if(hit==MVP_HIT_NEXT)grades_input(BTN_DOWN);else if(hit==MVP_HIT_BACK)grades_input(BTN_CANCEL);else if(hit==MVP_HIT_MAIN)choose_sound();
+        return true;
+    }
     if(c->phase==FB_CAREER_RESULT || c->phase==FB_CAREER_END){choose_sound();return true;}
     if(c->phase==FB_CAREER_MATCH && c->live.phase!=FB_LIVE_CALL){
         if(c->live.rules.offense==FB_AWAY && y>=MAP_Y && y<MAP_Y+108){
@@ -533,12 +567,14 @@ static void update(ui_screen *s,float dt)
     if(c->phase==FB_CAREER_MATCH){if(!L.crowd_on && !L.crowd_tried){L.crowd_tried=true;crowd_begin();}}else L.crowd_tried=false;
     crowd_frame(dt,false);
     if(c->phase!=L.old_phase){L.cursor=0;L.editing=false;if(c->phase==FB_CAREER_SHOP)shop_assets();
+        if(c->phase==FB_CAREER_RESULT){L.grades=false;L.mvp_loaded=-1;football_mvp_fill(&L.mvp,&c->live,c->round,mvp_name);}
         /* A match plays an upbeat battle track (a new one each round); the title music returns once it is over. */
         if(c->phase==FB_CAREER_MATCH)bgm_on_football_match(c->seed,c->round);else if(L.old_phase==FB_CAREER_MATCH)bgm_on_title();
         L.old_phase=c->phase;}
     evo_refresh();
-    if(c->phase==FB_CAREER_MATCH || c->phase==FB_CAREER_RESULT){
-        if(c->live.phase!=FB_LIVE_DEAD && c->live.phase!=FB_LIVE_END)assets();
+    if(c->phase==FB_CAREER_RESULT && L.grades)mvp_picture();
+    else if(c->phase==FB_CAREER_MATCH || c->phase==FB_CAREER_RESULT){
+        if(L.mvp_loaded>=0 || (c->live.phase!=FB_LIVE_DEAD && c->live.phase!=FB_LIVE_END)){L.mvp_loaded=-1;assets();}
         float tx,ty,tvx;football_live_focus(&c->live,&tx,&ty,&tvx);
         football_camera_follow(&L.camera,tx,ty,tvx,(float)ms);
     }else preview();
@@ -813,7 +849,7 @@ static void bottom_menu(void)
         if(won){ /* the vouchers this win pays (they reach the profile with the next checkpoint) */
             snprintf(left,sizeof left,"+%u %s",FB_VOUCHER_PER_WIN,football_voucher_name(football_career_round_voucher(c->round)));football_menu_text(TS_SUMMARY_GOLD,FM_PX_BODY,16,147,288,left);
         }
-        football_menu_foot("A or tap: team progression");break;}
+        football_menu_foot("A or tap: player grades");break;}
     case FB_CAREER_EXP:
         snprintf(right,sizeof right,"Player %u / 22",c->exp_member+1);football_menu_head("Experience",right);
         football_menu_panel(4,32,312,60);football_menu_text(TS_WINDOW,FM_PX_BODY,16,48,288,"Applying level-ups and evolutions...");break;
@@ -989,6 +1025,7 @@ static void draw(ui_screen *s,rr_screen which)
     (void)s;FootballCareer *c=&L.career;if(!L.renderer.text)return;
     if(!ui_space(which==RR_TOP?UI_PHYS_TOP:UI_PHYS_BOTTOM))return;
     if(which==RR_TOP){
+        if(c->phase==FB_CAREER_RESULT && L.grades){football_mvp_draw_top(&L.mvp);return;}
         if(c->phase==FB_CAREER_MATCH || c->phase==FB_CAREER_RESULT){
             field_look();
             football_live_art_top(&L.renderer,c,&L.camera,L.ms);
@@ -996,7 +1033,9 @@ static void draw(ui_screen *s,rr_screen which)
         else top_menu();
         return;
     }
-    C2D_TextBufClear(L.renderer.text);football_menu_bottom();bottom_menu();
+    C2D_TextBufClear(L.renderer.text);
+    if(c->phase==FB_CAREER_RESULT && L.grades){achv_toast(true);football_mvp_draw_bottom(&L.mvp,football_render_front_frame(&L.renderer,0,L.ms));return;}
+    football_menu_bottom();bottom_menu();
 }
 static ui_screen live_screen={.name="football-live",.flags=UI_FADE,.leave=leave,.input=input,.touch=touch,.update=update,.draw=draw};
 bool football_screen_open(const football_screen_args *args)

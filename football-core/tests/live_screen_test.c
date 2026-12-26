@@ -5,6 +5,8 @@
 #include "football_sound.h"
 #include "football_live_art.h"
 #include "football_menu.h"
+#include "football_mvp.h"
+#include "football_rating.h"
 #include "football_shop_render.h"
 #include "gm_item_ui.h"
 #include "pr_enums.h"
@@ -70,9 +72,10 @@ void C2D_DrawText(const C2D_Text *t,unsigned flags,float x,float y,float z,float
 bool football_render_init(FootballRenderer *r){r->text=r;return true;}
 void football_render_free(FootballRenderer *r){r->text=NULL;}
 void football_render_clear_sprites(FootballRenderer *r){assert(r->text);}
-bool football_render_load_front(FootballRenderer *r,unsigned slot,const menu_mon *m){assert(r->text && slot<22 && m->species);return true;}
+static unsigned fronts;static menu_mon last_front;static bool front_ready;static rr_frame front_frame={.src_w=96,.src_h=96};
+bool football_render_load_front(FootballRenderer *r,unsigned slot,const menu_mon *m){assert(r->text && slot<22 && m->species);++fronts;last_front=*m;return true;}
 bool football_render_load_compact(FootballRenderer *r,unsigned slot,const menu_mon *m){assert(r->text && slot<22 && m->species);++loads;return true;}
-const rr_frame *football_render_front_frame(const FootballRenderer *r,unsigned slot,uint32_t ms){(void)r;(void)slot;(void)ms;return NULL;}
+const rr_frame *football_render_front_frame(const FootballRenderer *r,unsigned slot,uint32_t ms){(void)r;(void)ms;return front_ready && slot==0?&front_frame:NULL;}
 static unsigned sprite_draws;
 bool football_render_draw_sprite(const rr_frame *f,float x,float y,float scale,bool left){(void)x;(void)y;(void)scale;(void)left;if(f)++sprite_draws;return false;}
 /* the opponent card's portrait: the pack's trainer sprite of the round's Gym Leader, Elite Four member or Champion */
@@ -86,7 +89,8 @@ void pxa_icon(int species,float x,float y,float scale,rr_color tint){(void)tint;
 static bool icons_inside_grid(void){for(unsigned i=0;i<species_log_n;++i){if(icon_x[i]!=6+(i%9)*34 || icon_y[i]!=29+(i/9)*41)return false;}return true;}
 static unsigned type_labels;void pxa_type(int type,float x,float y){assert(type>=0 && type<18 && x>=0 && y>=0 && x+32<=fake.screen_w && y+14<=fake.screen_h);++type_labels;}
 void pxa_tick(float dt){assert(dt>=0);}
-static unsigned icons_drawn;void rr_draw(const rr_frame *f,float x,float y,const rr_draw_opts *o){assert(f && o && o->scale_x>0 && x>=0 && x<320 && y>=0 && y<240);++icons_drawn;}
+static unsigned platforms;static float platform_x,platform_y;void ui_platform(const char *biome,float x,float y){assert(biome && biome[0] && x>=0 && x<320 && y>=0 && y<240);++platforms;platform_x=x;platform_y=y;}
+static unsigned icons_drawn;static float drawn_x,drawn_y,drawn_scale;void rr_draw(const rr_frame *f,float x,float y,const rr_draw_opts *o){assert(f && o && o->scale_x>0 && x>=0 && x<320 && y>=0 && y<240);++icons_drawn;drawn_x=x;drawn_y=y;drawn_scale=o->scale_x;}
 /* the colour of each player's base the art was told to draw (+1 green, -1 red) */
 static int8_t bases[22];static unsigned shown_weather,shown_terrain;static float shown_flash;
 /* the line that stands in the scoreboard's place before the snap (the summon messages): the screen puts it in the renderer, the art draws it */
@@ -118,11 +122,11 @@ int remove(const char *path)
 static void exited(void *arg){(void)arg;ui_set(&title);}
 static void press(ui_button button){assert(top->input);top->input(top,button);}
 /* Both screens drawn onto the recording fakes: nothing runs off a screen, every text sits in a window and clear of the others. */
-static char top_texts[FAKE_CAP][128];static float top_text_x[FAKE_CAP],top_text_y[FAKE_CAP];static unsigned top_text_count;
+static char top_texts[FAKE_CAP][128];static float top_text_x[FAKE_CAP],top_text_y[FAKE_CAP],top_text_w[FAKE_CAP];static unsigned top_text_count;
 static void draw_both(void)
 {
     notice[0]=0;species_log_n=0;fake_begin(RR_TOP);game_screen->draw(game_screen,RR_TOP);fake_check();
-    top_text_count=fake.text_count;for(unsigned i=0;i<fake.text_count;++i){snprintf(top_texts[i],sizeof top_texts[i],"%s",fake.texts[i].text);top_text_x[i]=fake.texts[i].box.x;top_text_y[i]=fake.texts[i].box.y;}
+    top_text_count=fake.text_count;for(unsigned i=0;i<fake.text_count;++i){snprintf(top_texts[i],sizeof top_texts[i],"%s",fake.texts[i].text);top_text_x[i]=fake.texts[i].box.x;top_text_y[i]=fake.texts[i].box.y;top_text_w[i]=fake.texts[i].box.w;}
     fake_begin(RR_BOTTOM);game_screen->draw(game_screen,RR_BOTTOM);fake_check();
 }
 /* What the last frame showed on each screen (fake_saw remembers everything ever drawn). */
@@ -130,11 +134,25 @@ static bool on_top(const char *prefix){for(unsigned i=0;i<top_text_count;++i)if(
 /* A stat cell that shows a change ("52>67"): a digit, '>', a digit. */
 static unsigned total(const uint8_t *boost){unsigned sum=0;for(unsigned i=0;i<22;++i)sum+=boost[i];return sum;}
 /* this exact text on the top screen, with its left edge in [x0,x1) and its top at y */
+static bool top_right(const char *text,float right,float y){for(unsigned i=0;i<top_text_count;++i)if(!strcmp(top_texts[i],text) && fabsf(top_text_x[i]+top_text_w[i]-right)<.6f && fabsf(top_text_y[i]-y)<.6f)return true;return false;}
 static bool top_at(const char *text,float x0,float x1,float y){for(unsigned i=0;i<top_text_count;++i)if(!strcmp(top_texts[i],text) && top_text_x[i]>=x0 && top_text_x[i]<x1 && fabsf(top_text_y[i]-y)<.6f)return true;return false;}
+static unsigned top_count(const char *text){unsigned n=0;for(unsigned i=0;i<top_text_count;++i)n+=!strcmp(top_texts[i],text);return n;}
+static unsigned bottom_count(const char *text){unsigned n=0;for(unsigned i=0;i<fake.text_count;++i)n+=!strcmp(fake.texts[i].text,text);return n;}
 static bool top_exact(const char *text){for(unsigned i=0;i<top_text_count;++i)if(!strcmp(top_texts[i],text))return true;return false;}
 /* rectangles the bottom screen drew (fills carry no colour here: a place and a size) */
 static unsigned rects_sized(float w,float h){unsigned n=0;for(unsigned i=0;i<fake.rect_count;++i)n+=fabsf(fake.rects[i].w-w)<.01f && fabsf(fake.rects[i].h-h)<.01f;return n;}
 static bool rect_at(float x,float y,float w,float h){for(unsigned i=0;i<fake.rect_count;++i)if(fabsf(fake.rects[i].x-x)<.01f && fabsf(fake.rects[i].y-y)<.01f && fabsf(fake.rects[i].w-w)<.01f && fabsf(fake.rects[i].h-h)<.01f)return true;return false;}
+/* The table on the top screen drawn again, with the row on the cursor: its highlight and arrow on that row alone, a thin line under every row, a stripe behind every other one. The bottom screen is drawn again after it. */
+static void table_rows(unsigned cursor_row)
+{
+    fake_begin(RR_TOP);game_screen->draw(game_screen,RR_TOP);
+    assert(fake.cursor_count==1 && fake.cursor_x==20 && fake.cursor_y==47+16*cursor_row+7);
+    for(unsigned i=0;i<11;++i){
+        const float y=47+16*i;
+        assert(rect_at(16,y+15,368,1) && rect_at(16,y,368,15)==(i==cursor_row) && rect_at(16,y,368,16)==(i%2==0));
+    }
+    fake_begin(RR_BOTTOM);game_screen->draw(game_screen,RR_BOTTOM);
+}
 static bool on_top_has(const char *part){for(unsigned i=0;i<top_text_count;++i)if(strstr(top_texts[i],part))return true;return false;}
 static bool on_top_change(void){for(unsigned i=0;i<top_text_count;++i){const char *t=top_texts[i];for(;t[0] && t[1] && t[2];++t)if(t[0]>='0' && t[0]<='9' && t[1]=='>' && t[2]>='0' && t[2]<='9')return true;}return false;}
 static bool bottom_is(const char *text){for(unsigned i=0;i<fake.text_count;++i)if(!strcmp(fake.texts[i].text,text))return true;return false;}
@@ -901,6 +919,109 @@ int main(void)
         #undef PAGES_OF
         #undef NO_FIELD_PAGE
         (void)defends;
+    }
+    /* The grade pages after a match: the result panel, then Offense and Defense (a table of the eleven on top, the card of the one on the cursor below, which starts on the MVP),
+     * then the progression. The grades are football_rating.h's; here the lines are set by hand and the screen must show what the rating says about them. */
+    {
+        FootballCareer *w=(FootballCareer *)career();FootballLive *lv=&w->live;
+        w->phase=FB_CAREER_SHOP;tick();
+        for(unsigned s=0;s<22;++s)lv->lineup[FB_HOME][s]=(uint8_t)((s*7+3)%22); /* not the identity: a row's Pokemon is the lineup's, not the slot's */
+        uint8_t saved_lineup[22];memcpy(saved_lineup,w->roster.lineup,sizeof saved_lineup);
+        for(unsigned s=0;s<22;++s)w->roster.lineup[s]=(uint8_t)((s*5+1)%22); /* the roster's own order differs from the match's: a name goes by member, not by either */
+        memset(lv->lines,0,sizeof lv->lines);lv->rules.score[0]=21;lv->rules.score[1]=14;
+        const unsigned qb=lv->lineup[FB_HOME][0],rb=lv->lineup[FB_HOME][1],lb=lv->lineup[FB_HOME][15];
+        lv->lines[FB_HOME][qb]=(FootballLine){.pass_att=18,.pass_cmp=12,.pass_yds=214,.pass_td=2,.pass_int=1};
+        lv->lines[FB_HOME][rb]=(FootballLine){.carries=14,.rush_yds=71,.rush_td=1};
+        lv->lines[FB_HOME][lb]=(FootballLine){.tackles=9,.sacks=2,.tackles_loss=2};
+        FootballRatingRow orows[11],drows[11];unsigned obest=99,dbest=99;
+        assert(football_rating_unit(lv,FB_HOME,FB_UNIT_OFFENSE,orows,&obest)==11 && football_rating_unit(lv,FB_HOME,FB_UNIT_DEFENSE,drows,&dbest)==11);
+        assert(obest==1 && dbest==4); /* the running back with a touchdown, the linebacker with two sacks: not the quarterback (a C) nor a lineman who did nothing */
+        {gc_mon *m=&w->roster.mon[orows[1].member];m->b.form=3;m->b.gender=1;m->b.shiny=true;m->variant=2;} /* his picture is his own species, form, gender, shine and variant */
+        lv->phase=FB_LIVE_END;w->round=3;w->phase=FB_CAREER_RESULT;front_ready=true;tick(); /* the third round of the playoffs */
+        assert(on_bottom("Match") && on_bottom("A or tap: player grades") && !on_top("Offense") && !on_bottom("Offense MVP"));
+        sounds_clear();const unsigned fronts0=fronts,loads0=loads,icons0=icons_drawn;
+        /* A: the Offense page. The table on top: a row for each of the eleven, with the slot, the name, the figures and the grade, the MVP marked once. */
+        press(BTN_ACTION);tick();
+        assert(top_exact("Offense") && top_exact("Home 21 - 14 Away") && last_sound_is(SND("se/football/ui_choose","ui/select")));
+        for(unsigned i=0;i<11;++i){
+            assert(top_exact(football_slot_names[i]) && top_exact(football_live_art_species(w->roster.mon[orows[i].member].b.species)));
+            assert(top_count(football_grade_letter((FootballGrade)orows[i].grade))>=1);
+        }
+        table_rows(1);assert(top_right("MVP",336,47+16*1+4)); /* the stripes, the lines between rows, the row on the cursor */
+        assert(top_exact("12/18 214y 2TD 1INT") && top_exact("14 CAR 71y 0 REC 0y 1TD") && top_exact("0 REC 0y") && top_exact("0-0 BLOCKS") && top_count("MVP")==1);
+        assert(!top_exact(football_slot_names[11]) && !on_top("9 tkl")); /* the defense is the other page */
+        /* The card: the MVP's name twice (title bar, card), his slot, MVP, a grade, what it means, his figures, and the buttons. */
+        const char *mvp=football_live_art_species(w->roster.mon[orows[obest].member].b.species);
+        assert(bottom_is("Offense MVP") && bottom_count(mvp)>=2 && bottom_is(football_slot_names[1]) && bottom_is("MVP") && on_bottom("Better than ") && on_bottom("14 CAR 71y 0 REC 0y 1TD"));
+        assert(bottom_is(football_grade_letter((FootballGrade)orows[1].grade)) && bottom_is("< previous") && bottom_is("next >") && bottom_is("B: back") && bottom_is("A: defense") && !bottom_is("A: continue"));
+        assert(platforms>0 && platform_x==70 && platform_y==146); /* one platform, at one height for every Pokemon */
+        {const gc_mon *m=&w->roster.mon[orows[1].member];assert(last_front.species==m->b.species && last_front.form==3 && last_front.gender==1 && last_front.shiny && last_front.variant==2);}
+        assert(drawn_x==70 && drawn_y==98 && fabsf(drawn_scale-92.0f/96.0f)<1e-4f); /* in the card's left half, scaled to fit it */
+        {char line[64];snprintf(line,sizeof line,"Better than %d%% of RB matches",orows[1].standing/10);assert(bottom_is(line));}
+        {unsigned boxes=0;for(unsigned i=0;i<fake.window_count;++i){const FakeRect *r=&fake.windows[i];boxes+=(r->x==4 && r->y==180 && r->w==152 && r->h==26) || (r->x==164 && r->y==180 && r->w==152 && r->h==26) || (r->x==4 && r->y==210 && r->w==152 && r->h==28) || (r->x==164 && r->y==210 && r->w==152 && r->h==28);}
+         assert(boxes==4 && rect_at(162,208,156,2));} /* the four buttons, the main one framed in yellow */
+        assert(fronts==fronts0+1 && icons_drawn>icons0); /* his picture loaded once, and drawn */
+        tick();tick();assert(fronts==fronts0+1); /* and not again while he is shown */
+        fake.has_images=true;fake_begin(RR_TOP);game_screen->draw(game_screen,RR_TOP);assert(fake.border_count==1 && !strcmp(fake.border_key,"images/arenas/forest_bg"));fake.has_images=false; /* the round's arena behind the table */
+        /* Down and up move over the rows (and wrap), the card follows, a Pokemon already shown is not loaded again. */
+        for(unsigned step=1;step<=11;++step){
+            press(BTN_DOWN);tick();const unsigned row=(1+step)%11;
+            assert(bottom_is(football_slot_names[row]) && (bottom_is("MVP")==(row==1)) && on_bottom(football_live_art_species(w->roster.mon[orows[row].member].b.species)));
+        }
+        assert(bottom_is(football_slot_names[1]) && bottom_is("MVP") && fronts==fronts0+12 && bottom_is(mvp));
+        sounds_clear();press(BTN_UP);tick();assert(last_sound_is(SND("se/football/ui_move","ui/select")) && bottom_is(football_slot_names[0]) && !bottom_is("MVP") && on_bottom("12/18 214y 2TD 1INT"));table_rows(0);
+        {const char *there=football_live_art_species(w->roster.mon[orows[0].member].b.species);assert(strcmp(there,mvp) && bottom_count(mvp)==1 && bottom_count(there)==1);} /* the title bar keeps the MVP's name, the card shows the cursor's */assert(top_count("MVP")==1 && top_right("MVP",336,47+16*1+4)); /* the MVP mark stays on the MVP's row while the cursor is elsewhere */
+        press(BTN_UP);tick();assert(bottom_is(football_slot_names[10]));table_rows(10);assert(top_count("MVP")==1 && top_right("MVP",336,47+16*1+4));
+        press(BTN_DOWN);press(BTN_DOWN);tick();assert(bottom_is(football_slot_names[1]));
+        front_frame.src_w=120;tick();assert(fabsf(drawn_scale-92.0f/120)<1e-4f); /* a wider picture is scaled by its width, a taller one by its height, to fit the card */
+        front_frame.src_w=96;front_frame.src_h=128;tick();assert(fabsf(drawn_scale-92.0f/128)<1e-4f);front_frame.src_h=96;tick();assert(fabsf(drawn_scale-92.0f/96)<1e-4f);
+        /* Left and right (L and R) show the other unit with its own MVP under the cursor. */
+        sounds_clear();press(BTN_RIGHT);tick();
+        assert(last_sound_is(SND("se/football/ui_move","ui/select")) && top_exact("Defense") && !top_exact("Offense") && top_exact(football_slot_names[11]) && !top_exact(football_slot_names[0]));
+        for(unsigned i=0;i<11;++i)assert(top_exact(football_live_art_species(w->roster.mon[drows[i].member].b.species)) && top_exact(football_grade_letter((FootballGrade)drows[i].grade)));
+        table_rows(4);assert(top_right("MVP",336,47+16*4+4) && bottom_is(football_live_art_species(w->roster.mon[drows[4].member].b.species)));
+        {char line[64];snprintf(line,sizeof line,"Better than %d%% of LB matches",drows[4].standing/10);assert(bottom_is(line));}
+        assert(top_exact("9 TKL 2 SCK 2 TFL") && on_bottom("9 TKL 2 SCK 2 TFL") && bottom_is("Defense MVP") && bottom_is(football_slot_names[15]) && bottom_is("MVP") && bottom_is("A: continue") && !bottom_is("A: defense"));
+        press(BTN_LEFT);tick();assert(top_exact("Offense") && bottom_is("Offense MVP") && bottom_is("MVP"));
+        /* B goes back a page at a time: from Defense to Offense, from Offense to the result panel and the field's players (each of the 22 loaded again). */
+        press(BTN_RIGHT);press(BTN_CANCEL);tick();assert(top_exact("Offense"));
+        sounds_clear();press(BTN_ACTION);tick();assert(top_exact("Defense") && last_sound_is(SND("se/football/ui_choose","ui/select"))); /* A on the Offense page: the Defense page */
+        press(BTN_CANCEL);tick();assert(top_exact("Offense"));press(BTN_SUBMIT);tick();assert(top_exact("Defense"));press(BTN_CANCEL);tick();assert(top_exact("Offense")); /* and so does the confirm key */
+        press(BTN_DOWN);press(BTN_DOWN);tick();assert(bottom_is(football_slot_names[3]));
+        sounds_clear();press(BTN_CANCEL);tick();
+        assert(!on_top("Offense") && on_bottom("A or tap: player grades") && last_sound_is(SND("se/football/ui_back","ui/select")) && loads>=loads0+22);
+        /* A touch: the buttons of the page, and nothing else (a tap on the card does not leave the page). */
+        game_screen->touch(game_screen,100,100);tick();assert(top_exact("Offense") && bottom_is("Offense MVP") && bottom_is(football_slot_names[1]) && bottom_is("MVP")); /* a tap on the result panel goes on, like A, to the MVP */
+        sounds_clear();game_screen->touch(game_screen,100,100);tick();assert(top_exact("Offense") && sound_total==0 && bottom_is(football_slot_names[1])); /* a tap on the card does nothing */
+        game_screen->touch(game_screen,200,190);tick();assert(bottom_is(football_slot_names[2])); /* next */
+        game_screen->touch(game_screen,20,190);game_screen->touch(game_screen,20,190);tick();assert(bottom_is(football_slot_names[0])); /* previous, twice */
+        game_screen->touch(game_screen,200,224);tick();assert(top_exact("Defense") && bottom_is("A: continue")); /* the main button: the next page */
+        game_screen->touch(game_screen,20,224);tick();assert(top_exact("Offense")); /* back */
+        game_screen->touch(game_screen,20,224);tick();assert(!on_top("Offense") && on_bottom("A or tap: player grades")); /* back from the Offense page: the result panel, not the other unit */
+        game_screen->touch(game_screen,100,100);tick();assert(top_exact("Offense"));
+        game_screen->touch(game_screen,300,224);game_screen->touch(game_screen,200,224);tick();
+        assert(w->phase!=FB_CAREER_RESULT); /* A on the Defense page goes on to the team's progression */
+        assert(football_mvp_hit(4,180)==MVP_HIT_PREVIOUS && football_mvp_hit(155.9f,205.9f)==MVP_HIT_PREVIOUS && football_mvp_hit(156,190)==MVP_HIT_NONE && football_mvp_hit(164,180)==MVP_HIT_NEXT && football_mvp_hit(315.9f,205.9f)==MVP_HIT_NEXT && football_mvp_hit(316,190)==MVP_HIT_NONE);
+        assert(football_mvp_hit(4,210)==MVP_HIT_BACK && football_mvp_hit(155.9f,237.9f)==MVP_HIT_BACK && football_mvp_hit(156,220)==MVP_HIT_NONE && football_mvp_hit(164,210)==MVP_HIT_MAIN && football_mvp_hit(315.9f,237.9f)==MVP_HIT_MAIN && football_mvp_hit(316,220)==MVP_HIT_NONE);
+        assert(football_mvp_hit(100,179)==MVP_HIT_NONE && football_mvp_hit(100,206)==MVP_HIT_NONE && football_mvp_hit(100,209.9f)==MVP_HIT_NONE && football_mvp_hit(100,238)==MVP_HIT_NONE && football_mvp_hit(NAN,190)==MVP_HIT_NONE && football_mvp_hit(100,INFINITY)==MVP_HIT_NONE);
+        memcpy(w->roster.lineup,saved_lineup,sizeof saved_lineup);front_ready=false;w->phase=FB_CAREER_SHOP;tick();
+    }
+    /* The pages' own rows: both units read from a match, the cursor on each MVP, moving and wrapping, and a name for each. */
+    {
+        static FootballMvp v;static FootballLive lv;
+        memset(&lv,0,sizeof lv);
+        for(unsigned s=0;s<22;++s)lv.lineup[FB_HOME][s]=(uint8_t)(21-s);
+        lv.rules.score[0]=24;lv.rules.score[1]=17;
+        lv.lines[FB_HOME][21].pass_att=3;lv.lines[FB_HOME][21].pass_cmp=3;lv.lines[FB_HOME][21].pass_yds=90;lv.lines[FB_HOME][0].sacks=5;
+        football_mvp_fill(&v,&lv,7,NULL);
+        assert(v.round==7 && v.score[0]==24 && v.score[1]==17 && v.unit==0 && v.cursor==v.best[0] && !v.name[0][0][0]);
+        for(unsigned u=0;u<2;++u)for(unsigned i=0;i<11;++i){assert(v.rows[u][i].slot==u*11+i && v.rows[u][i].member==21-(u*11+i));}
+        assert(!strcmp(v.figures[0][0],"3/3 90y") && !strcmp(v.figures[1][10],"0 TKL 5 SCK"));
+        assert(v.best[1]==10 && football_mvp_row(&v)->slot==v.best[0]);
+        football_mvp_unit(&v,1);assert(v.unit==1 && v.cursor==10 && football_mvp_row(&v)->slot==21);
+        football_mvp_unit(&v,2);assert(v.unit==0 && v.cursor==v.best[0]);football_mvp_unit(&v,3);assert(v.unit==1);
+        v.cursor=0;football_mvp_move(&v,-1);assert(v.cursor==10);football_mvp_move(&v,1);assert(v.cursor==0);football_mvp_move(&v,1);assert(v.cursor==1);football_mvp_move(&v,0);assert(v.cursor==1);
+        football_mvp_fill(&v,NULL,3,NULL);assert(v.unit==0 && v.cursor==0 && v.round==0);
     }
     /* Every other menu, drawn: the result, the experience, evolution, shop and end screens, the checkpoint error, and a failed save on top. */
     {

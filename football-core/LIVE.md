@@ -548,7 +548,7 @@ The line belongs to the member, not to the slot, so a Pokemon moved to another p
   Yards are the play's, gross, from the line of scrimmage, exactly what the rules were given (`m->result.yards`).
 - Defense: `tackles` (a sack is a tackle), `tackles_loss` (behind the line of scrimmage on a scrimmage play: not on a return, not on a run-back after an interception),
   `sacks`, `ints` (these two are the same numbers as the candy credits), `pass_defended` (the defender nearest where an incomplete pass came down), `def_td` (a pick or a fumble run in).
-- Kicking: `fg_att`/`fg_made`, `xp_att`/`xp_att`/`xp_made` (a blocked kick is an attempt, a blocked punt a punt of no yards), `punts` and `punt_yds` (gross); returns: `returns`, `ret_yds`, `ret_td` of kickoffs and punts.
+- Kicking: `fg_att`/`fg_made`, `xp_att`/`xp_made` (a blocked kick is an attempt, a blocked punt a punt of no yards), `punts` and `punt_yds` (gross); returns: `returns`, `ret_yds`, `ret_td` of kickoffs and punts.
 - Duels: each time a blocker and a rusher engage, the contest that decides how long the block holds also decides who gets `blocks_won` / `rushes_lost` and who
   `blocks_lost` / `rushes_won` (the blocker's and the rusher's own counts, so a Pokemon who plays both sides of the ball at the half keeps both). No extra random number is drawn for it.
 - The two-point try counts like any play (throws, catches, tackles) except that its yards and its touchdown are not counted. A touchdown is exactly one of `rush_td`,
@@ -560,7 +560,35 @@ The line belongs to the member, not to the slot, so a Pokemon moved to another p
 `tests/match_lines_test.c` plays 30 whole games (the CPU on both sides) and checks every play against what the lines recorded for it (rush, catch, sack, fumble, interception,
 incomplete, try for two, punt, field goal, extra point, return, return touchdown), and each game's sums by side (throws and catches, interceptions and sacks, tackles against the
 motion record's tackle moments, every touchdown against its candy credit). `tests/match_lines_save_test.c` covers the checkpoint (round trip, the ends of every range, each refusal, a
-version 5 save and a version 7 one). `tests/match_lines_plant.sh` changes one hook or one codec line at a time (100 changes) and the tests must fail each.
+version 5 save and a version 7 one). `tests/match_lines_plant.sh` changes one hook or one codec line at a time (107 changes) and the tests must fail each.
+
+## Grades and the Offense / Defense pages
+
+After the result panel, A shows two pages, Offense and Defense (lorenzo 2026-12-26: "an mvp in offense and defense screen at the end of the game, with stat lines for
+every player on your team and ratings from F to S"). The top screen is a striped table of the eleven Pokemon of the unit (position, name, the figures of his match,
+grade, and the MVP's gold tag); the bottom screen is the card of the one under the cursor (Up/Down, or the two buttons; it starts on the MVP): his picture on the
+platform every big Pokemon stands on, his grade, what it means, his figures. L/R switch the unit, B goes back a page, A goes on (Offense, Defense, then the
+team's progression). The pages are `game/source/football_mvp.c`; `football_live_screen.c` only decides when they show and loads the picture.
+
+**How a grade is worked out is my own formula, for the screen only: lorenzo gave none (2026-12-26), nothing in the match reads it, and it is in one file
+(`src/football_rating.c`) to change.**
+
+1. A line is worth points (tenths): a passing yard .05, a completion .3, an incompletion -.2, a touchdown 4 (pass) or 6 (rush, catch, return, defensive), an interception thrown -4,
+   a sack taken -1, a rushing or receiving yard .1, a catch .5, a fumble -3, a return yard .05, a field goal 3 (a miss -2), an extra point 1 (a miss -2), 4 punt yards .1,
+   a block won .1 (lost -.1), a tackle 1, a tackle for loss 1.5, a sack 3, an interception 6, a pass defended 2, a forced fumble 4, a rusher's win .1.
+2. The points are ranked among what Pokemon of the same position group got in matches the CPU played against itself (`usual[]`: the value at 0, 5 ... 100% of 300 games,
+   per group: QB, RB, receivers (WR and TE), OL, DL, LB, CB, S). That rank, 0 to 1000, is the standing: where this match falls among the matches of that position.
+3. The standing gives the grade: S is the best 5% of matches of a position, A the next 10%, B the next 20%, C the middle 30%, D the next 20%, E the next 10%, F the worst 5%.
+   The MVP of a unit is the highest standing (a tie: more touchdowns, then the lower slot).
+
+So a grade means the same for every position (a lineman's C is as common as a quarterback's C), a quiet match is a C or a D, and the MVP of a poor match can be a C
+(the page says "better than 53% of RB matches" so the letter is never a mystery). `make -C football-core rating-calibrate GAMES=300` measures `usual[]` again
+(after any engine change that moves the stats), and `tests/rating_test.c` plays 300 other games and fails if the grades stop falling in those shares.
+
+`tests/rating_test.c` pins what each stat is worth, each position's slots, the lookup (with tables that repeat a value), the cuts between the letters, the MVP and its
+tie-breaks, the figures printed for each position (every cut-off space) and the spread of grades over 300 held-out games; `tests/rating_plant.sh` changes one thing at
+a time (187 changes). `tests/live_screen_test.c` drives the pages (keys, touch, the picture, the platform's one height, the table's rows and stripes) and
+`tests/mvp_screen_plant.sh` changes one thing at a time in the pages and their wiring (119 changes).
 
 ## A finished playoff starts over
 
