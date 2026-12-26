@@ -89,13 +89,13 @@ career-test: core-libs
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/career_test.c src/football_career.c src/football_career_save.c src/football_roster.c $(LIVE_SRCS) src/football_stats.c src/football_rules.c src/football_playbook.c $(CORE_LIBS) -lm -o $(BUILD)/career_test
 	$(BUILD)/career_test
 live-screen-check:
-	$(CC) $(CPPFLAGS) $(CFLAGS) -fsyntax-only -D__3DS__ -Itests/stubs -I../game/include -I../game/menus -I../assets-pipeline/app-src/include ../game/source/football_live_screen.c ../game/source/football_live_art.c ../game/source/football_live_fx.c ../game/source/football_stadium.c ../game/source/football_menu.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) -fsyntax-only -D__3DS__ -Itests/stubs -I../game/include -I../game/menus -I../assets-pipeline/app-src/include ../game/source/football_live_screen.c ../game/source/football_live_art.c ../game/source/football_live_fx.c ../game/source/football_stadium.c ../game/source/football_menu.c ../game/source/football_mvp.c
 test: career-test live-screen-check
 
 .PHONY: live-screen-test
 live-screen-test: core-libs
 	mkdir -p $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -D__3DS__ -DFOOTBALL_LIVE_SCREEN_TEST -Itests/stubs -I../game/include -I../game/menus -I../assets-pipeline/app-src/include tests/live_screen_test.c ../game/source/football_live_screen.c ../game/source/football_draft.c ../game/source/football_menu.c src/football_draft_list.c ../game/menus/item_ui.c ../game/gen/gm_item_ui.c src/football_sound.c src/football_crowd.c src/football_career.c src/football_career_save.c src/playoff_season.c src/football_camera.c src/football_roster.c src/football_weather_draft.c $(LIVE_SRCS) src/football_stats.c src/football_rules.c src/football_playbook.c $(CORE_LIBS) -lm -o $(BUILD)/live_screen_test
+	$(CC) $(CPPFLAGS) $(CFLAGS) -D__3DS__ -DFOOTBALL_LIVE_SCREEN_TEST -Itests/stubs -I../game/include -I../game/menus -I../assets-pipeline/app-src/include tests/live_screen_test.c ../game/source/football_live_screen.c ../game/source/football_mvp.c src/football_rating.c ../game/source/football_draft.c ../game/source/football_menu.c src/football_draft_list.c ../game/menus/item_ui.c ../game/gen/gm_item_ui.c src/football_sound.c src/football_crowd.c src/football_career.c src/football_career_save.c src/playoff_season.c src/football_camera.c src/football_roster.c src/football_weather_draft.c $(LIVE_SRCS) src/football_stats.c src/football_rules.c src/football_playbook.c $(CORE_LIBS) -lm -o $(BUILD)/live_screen_test
 	$(BUILD)/live_screen_test
 test: live-screen-test
 
@@ -248,6 +248,19 @@ crowd-test: core-libs
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/crowd_test.c src/football_crowd.c src/football_sound.c src/football_roster.c $(LIVE_SRCS) src/football_stats.c src/football_rules.c src/football_playbook.c $(CORE_LIBS) -lm -o $(BUILD)/crowd_test
 	$(BUILD)/crowd_test
 test: crowd-test
+.PHONY: rating-calibrate
+rating-calibrate: core-libs
+	mkdir -p $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/rating_calibrate.c src/football_rating.c src/football_roster.c $(LIVE_SRCS) src/football_stats.c src/football_rules.c src/football_playbook.c $(CORE_LIBS) -lm -o $(BUILD)/rating_calibrate
+	$(BUILD)/rating_calibrate $(GAMES)
+
+.PHONY: rating-test
+rating-test: core-libs
+	mkdir -p $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/rating_test.c src/football_rating.c src/football_roster.c $(LIVE_SRCS) src/football_stats.c src/football_rules.c src/football_playbook.c $(CORE_LIBS) -lm -o $(BUILD)/rating_test
+	$(BUILD)/rating_test
+test: rating-test
+
 .PHONY: match-lines-save-test
 match-lines-save-test: core-libs
 	mkdir -p $(BUILD)
