@@ -82,6 +82,16 @@ build/form_anim_test: $(FORM_ANIM_SRCS)
 form_anim_test: build/form_anim_test
 .PHONY: form_anim_test
 
+# a fusion's second Pokemon changing form (Schooling, Zen Mode...): the converter tells the screen (fusion_half_form_plant.sh builds it over a changed copy through FHF_EVENTS and FHF_OUT)
+FHF_EVENTS ?= ../source/battle_events.c
+FHF_OUT ?= build/fusion_half_form_test
+FHF_SRCS = fusion_half_form_test.c battle_setup.c $(FHF_EVENTS) $(wildcard $(BC)/src/*.c $(BC)/gen/out/*.c) $(wildcard $(AI)/src/*.c $(AI)/gen/out/*.c)
+$(FHF_OUT): $(FHF_SRCS)
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) -I../gen -I../../assets-pipeline/app-src/include $(CFLAGS) $(FHF_SRCS) -lm -o $@
+fusion_half_form_test: $(FHF_OUT)
+.PHONY: fusion_half_form_test
+
 # unit test for the Terastallize icon events (a real Tera turn run through battle-core and converted)
 TERA_VISUAL_SRCS := tera_visual_test.c battle_setup.c ../source/battle_events.c $(wildcard $(BC)/src/*.c $(BC)/gen/out/*.c) $(wildcard $(AI)/src/*.c $(AI)/gen/out/*.c)
 build/tera_visual_test: $(TERA_VISUAL_SRCS)

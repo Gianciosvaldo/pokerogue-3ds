@@ -165,6 +165,7 @@ typedef struct {
   int max_hp;
   int shield;                /* bossSegmentIndex the screen shows */
   bool tera;                 /* the Tera icon the screen shows */
+  int fusion_species, fusion_form;   /* the fusion's second Pokemon as the screen shows it (0: not a fusion) */
 } seen_t;
 
 /* Switch snapshots identify the actual Pokemon, even if its form and party
@@ -243,7 +244,7 @@ int be_convert_events(const pr_battle* bt, const pr_event* events, int n_events,
   for(int k=0;k<4;k++){
     int i=view_slot(k);view->sent[i]=NULL;current[i]=view->mon[i];
     const bv_mon *m=&view->mon[i];
-    seen[k]=(seen_t){m->species,m->form,m->hp,m->status,!view->present[i],view->present[i],!m->hidden,m->substitute,m->max_hp,m->boss_segment_index,m->terastallized};
+    seen[k]=(seen_t){m->species,m->form,m->hp,m->status,!view->present[i],view->present[i],!m->hidden,m->substitute,m->max_hp,m->boss_segment_index,m->terastallized,m->fusion_species,m->fusion_form};
   }
   enum { SENT_MAX = 16 };
   static bv_mon sent[SENT_MAX];
@@ -585,7 +586,7 @@ int be_convert_events(const pr_battle* bt, const pr_event* events, int n_events,
         if (seen[b].present) PUT(.type = BEV_WITHDRAW, .battler = b);
         PUT(.type = BEV_SUMMON, .battler = b, .mon = &(*sm), .text = go_text);
         go_text = NULL;
-        seen[b] = (seen_t){ev->field[b].species, ev->field[b].form, ev->field[b].hp, ev->field[b].status, false, true, true, ev->field[b].substitute, sm->max_hp, sm->boss_segment_index, ev->field[b].terastallized};
+        seen[b] = (seen_t){ev->field[b].species, ev->field[b].form, ev->field[b].hp, ev->field[b].status, false, true, true, ev->field[b].substitute, sm->max_hp, sm->boss_segment_index, ev->field[b].terastallized, sm->fusion_species, sm->fusion_form};
         break;
       }
       case PR_EV_POKEMON_ANIM:
@@ -658,6 +659,30 @@ int be_convert_events(const pr_battle* bt, const pr_event* events, int n_events,
       }
       seen[k].species = form->species;
       seen[k].form = form->form_index;
+    }
+    /* The second Pokemon of a fusion changed form (PR_DEV_FUSION_ABILITIES: Schooling, Forecast, Zen Mode, Shields Down... land on
+     * fusion_form): the snapshots in the events hold the first Pokemon's species and form only, so no event told the screen. It hears of it
+     * here, with the look the Pokemon has now (the colours of the second one's form, and Infinite Fusion's picture of the pair only while both
+     * are in their first form). Only the same second Pokemon in another form: a disguise (PR_DEV_ILLUSION) or an evolution is not this. */
+    if (p->hp > 0 && p->fusion_species && !pr_shows_illusion(bt, p) && n_sent < SENT_MAX) {
+      bv_mon live;
+      be_mon(bt, p, &live);
+      if (live.fusion_species && live.fusion_species == seen[k].fusion_species && live.fusion_form != seen[k].fusion_form) {
+        bv_mon* mon = &sent[n_sent++];
+        *mon = current[view_slot(k)];
+        mon->species = live.species; mon->form = live.form;
+        mon->gender = live.gender; mon->female = live.female;
+        mon->fusion_form = live.fusion_form;
+        mon->n_types = live.n_types;
+        memcpy(mon->types, live.types, sizeof mon->types);
+        mon->sprite_scale = live.sprite_scale;
+        mon->max_hp = seen[k].max_hp;   /* the bar as the screen has it (a changed maximum is its own event above) */
+        mon->hp = seen[k].hp;
+        mon->status = seen[k].status;
+        PUT(.type = BEV_FORM_CHANGE, .battler = k, .a = mon->species, .b = mon->form, .c = mon->gender + 2, .mon = mon);
+        seen[k].fusion_form = live.fusion_form;
+        current[view_slot(k)] = *mon;
+      }
     }
   }
   if (centre_at_end && !shown_centred) {
