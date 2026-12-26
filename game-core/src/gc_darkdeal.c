@@ -176,7 +176,8 @@ void gc_dark_deal_execute(gc_run *run, int option)
     /* onOptionPhase: the encounter's battle is a single battle (EnemyPartyConfig.doubleBattle unset) */
     run->double_battle = false;
     pr_rng r = pr_run_seed_offset_rng(&run->run, (run->wave * 1000 + 512) * 500, NULL);
-    gc_reward_gain(run, "ROGUE_BALL");
+    gc_event *said = gc_reward_gain(run, "ROGUE_BALL");
+    if (said) said->prompt = true;
     const int roll = pr_rng_seed_int(&r, 100, 0);
     const int lo = roll >= 65 ? 6 : roll >= 15 ? 7 : roll >= 5 ? 8 : 9;
     const int hi = roll >= 5 ? lo : 10;

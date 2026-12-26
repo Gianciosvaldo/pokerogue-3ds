@@ -62,6 +62,7 @@ static void listen(void)
     n_said = 0;
     while (gc_run_next_event(&run, &e)) {
         if (e.kind != GC_EV_MESSAGE || !e.msg.key || n_said >= 8) continue;
+        assert(e.prompt || strcmp(e.msg.key, "battle:rewardGain"));   /* upstream's showEncounterText and ModifierRewardPhase: it waits */
         const char *k = strrchr(e.msg.key, ':');
         snprintf(said[n_said], sizeof said[0], "%s", k ? k + 1 : e.msg.key);
         for (int a = 0; a < e.msg.n_args; a++)

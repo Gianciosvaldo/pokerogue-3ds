@@ -110,7 +110,8 @@ static void try_give_berry(gc_run *run, pr_rng *r, int prioritized)
 static void give_berries(gc_run *run, int count, int prioritized)
 {
     pr_rng r = pr_run_seed_offset_rng(&run->run, run->wave * 1000, NULL);
-    gc_ev_msg(run, "battle:rewardGainCount", 2, pr_arg_key("modifierName", "mysteryEncounters/berriesAbound:berries"), pr_arg_int("count", count));
+    gc_event *gained = gc_ev_msg(run, "battle:rewardGainCount", 2, pr_arg_key("modifierName", "mysteryEncounters/berriesAbound:berries"), pr_arg_int("count", count));
+    if (gained) gained->prompt = true;   /* queueEncounterMessage */
     for (int i = 0; i < count; i++) try_give_berry(run, &r, prioritized);
 }
 

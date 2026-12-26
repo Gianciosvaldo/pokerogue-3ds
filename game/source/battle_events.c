@@ -9,6 +9,7 @@
 #include "custom_texts.h"
 #include "fused_name.h"
 #include "i18n.h"
+#include "me_pacing.h"
 #include "pak.h"
 #include "pr/events.h"
 #include "pr_enums.h"
@@ -412,8 +413,8 @@ int be_convert_events(const pr_battle* bt, const pr_event* events, int n_events,
           go_text = g_txt[nt++];
           break;
         }
-        /* value = callbackDelay, id = prompt (0 = upstream's defaults) */
-        PUT(.type = BEV_MESSAGE, .battler = -1, .text = g_txt[nt], .a = ev->value, .prompt = ev->id == 1);
+        /* value = callbackDelay, id = prompt (0 = upstream's defaults: an encounter's boss line is queueEncounterMessage's, which waits) */
+        PUT(.type = BEV_MESSAGE, .battler = -1, .text = g_txt[nt], .a = ev->value, .prompt = ev->id == 1 || me_line_waits(ev->msg.key));
         nt++;
         break;
       case PR_EV_SHINY_SPARKLE:

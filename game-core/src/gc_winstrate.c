@@ -179,7 +179,8 @@ static void finish(gc_run *run)
     in->winstrate.active = false;
     in->winstrate.next = 0;
     gc_ev_msg(run, NS ":victory", 0);
-    gc_reward_gain(run, "VOUCHER_PREMIUM");   /* the 10x voucher: addModifier, "You received 1x Egg Voucher Premium!" */
+    gc_event *said = gc_reward_gain(run, "VOUCHER_PREMIUM");   /* the 10x voucher: addModifier, "You received 1x Egg Voucher Premium!" */
+    if (said) said->prompt = true;                           /* showEncounterText */
     gc_ev_msg(run, NS ":victory2", 0);
     /* setEncounterRewards({guaranteedModifierTypeOptions: [Macho Brace with tier MASTER], fillRemaining: false}), then leaveEncounterWithoutBattle(false, NO_BATTLE) */
     pr_reward_custom *c = &in->reward.me_custom;

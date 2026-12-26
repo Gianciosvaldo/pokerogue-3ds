@@ -332,7 +332,8 @@ static bool post_process(gc_run *run, const gc_mon *prev, gc_mon *m, bool for_ba
         gc_system_set_pokemon_caught_ex(run->sys, m, true, false, false, run->run.mode == GAME_MODES_DAILY, NULL);
         if (is_new_starter) {
             pr_msg_arg name = {"pokemonName", PR_ARG_POKEMON_NAME, pr_msg_pokemon((uint16_t)root, 0, 0), NULL};
-            gc_ev_msg(run, "battle:addedAsAStarter", 1, name);
+            gc_event *added = gc_ev_msg(run, "battle:addedAsAStarter", 1, name);
+            if (added) added->prompt = true;   /* showEncounterText */
         }
     }
     m->pokerus = prev->pokerus;

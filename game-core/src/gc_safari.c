@@ -189,7 +189,8 @@ static bool throw_ball(gc_run *run)
     bool caught = true;
     for (int shake = 0; shake < 3 && caught; shake++) caught = roll(run, 65536) < twitch;
     if (!caught) {
-        gc_ev_msg(run, "battle:pokemonBrokeFree", 1, gc_m_mon_name(run, "pokemonName", 1, 0));
+        gc_event *broke = gc_ev_msg(run, "battle:pokemonBrokeFree", 1, gc_m_mon_name(run, "pokemonName", 1, 0));
+        if (broke) broke->prompt = true;   /* showText(..., null, true) */
         return end_turn(run, ACT_BALL);
     }
     /* catchPokemon, then (after the catch's prompt, if any) the next Pokemon or the way out */

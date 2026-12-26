@@ -124,13 +124,14 @@ static void give_shell_bell(gc_run *run, const gc_mon *to)
         gc_me_prune_items(run);
         gc_me_update_modifiers(run);
     }
-    gc_ev_msg(run, "battle:rewardGain", 1, gc_m_item("modifierName", key));
+    gc_event *gained = gc_ev_msg(run, "battle:rewardGain", 1, gc_m_item("modifierName", key));
+    if (gained) gained->prompt = true;   /* showEncounterText */
 }
 
 /* globalScene.phaseManager.unshiftNew("ModifierRewardPhase", modifierTypes[key]) */
 static void queue_reward(gc_run *run, const char *key)
 {
-    gc_rphase reward = gc_rp(RP_MODIFIER_REWARD, 0, 0, 0);
+    gc_rphase reward = gc_rp(RP_MODIFIER_REWARD, 1, 0, 0);
     reward.key = key;
     gc_rq_unshift(run, reward);
 }

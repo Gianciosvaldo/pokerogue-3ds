@@ -582,7 +582,7 @@ int main(int argc, char **argv)
                 if (ev.kind != GC_EV_MESSAGE || !ev.msg.key) continue;
                 if (!strcmp(ev.msg.key, "mysteryEncounters/weirdDream:option.1.cutscene")) { order_ok &= said == 0 && !seen_end; said++; }
                 if (!strcmp(ev.msg.key, "mysteryEncounters/weirdDream:option.1.dreamComplete")) { order_ok &= said == 1; seen_end = 1; said++; }
-                if (!strcmp(ev.msg.key, "battle:addedAsAStarter")) { order_ok &= seen_end; said++; }
+                if (!strcmp(ev.msg.key, "battle:addedAsAStarter")) { order_ok &= seen_end; said++; EQ("the new starter line waits", ev.prompt, 1); }
             }
             EQ("the texts said", said, n_dialogue);
             EQ("the texts in order", order_ok, 1);

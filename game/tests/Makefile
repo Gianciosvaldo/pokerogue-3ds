@@ -816,6 +816,14 @@ build/lone_player_events_test: $(LONE_EVENTS_SRCS)
 lone_player_events_test: build/lone_player_events_test
 .PHONY: lone_player_events_test
 
+# which encounter lines wait for a press (include/me_pacing.h), and the boss lines through battle_events.c
+ME_PACING_SRCS := me_pacing_test.c battle_setup.c ../source/battle_events.c $(wildcard $(BC)/src/*.c $(BC)/gen/out/*.c) $(wildcard $(AI)/src/*.c $(AI)/gen/out/*.c)
+build/me_pacing_test: $(ME_PACING_SRCS) ../include/me_pacing.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) -I../gen -I../../assets-pipeline/app-src/include $(CFLAGS) $(ME_PACING_SRCS) -lm -o $@
+me_pacing_test: build/me_pacing_test
+.PHONY: me_pacing_test
+
 # an enemy switch-in whose Pokemon the next wave has already replaced (the converter's kept enemy party)
 ESI_EVENTS ?= ../source/battle_events.c
 ESI_OUT ?= build/enemy_switch_in_test

@@ -138,7 +138,8 @@ void gc_chest_execute(gc_run *run, int option)
         const pr_msg_arg name = pr_arg_pokemon_name(&run->bt, "pokeName", &ko->b);
         /* showEncounterText(option.1.bad) is shown at once; koPlayerPokemon's "battle:fainted" is queued and comes after it */
         gc_ev_msg(run, "mysteryEncounters/mysteriousChest:option.1.bad", 2, name, pr_arg_key("gimmighoulName", "pokemon:gimmighoul"));
-        gc_ev_msg(run, "battle:fainted", 1, pr_arg_pokemon(&run->bt, "pokemonNameWithAffix", &ko->b));
+        gc_event *fainted = gc_ev_msg(run, "battle:fainted", 1, pr_arg_pokemon(&run->bt, "pokemonNameWithAffix", &ko->b));
+        if (fainted) fainted->prompt = true;   /* queueEncounterMessage */
         /* no legal Pokemon left: game over, the phase queue cleared */
         bool any = false;
         for (int i = 0; i < run->n_party; i++) any |= gc_mon_allowed(run, &run->party[i]);

@@ -888,9 +888,11 @@ bool gc_phase_start(gc_run *run, gc_rphase *p)
     case RP_MONEY_REWARD:
         money_reward(run, p->d);
         return true;
-    case RP_MODIFIER_REWARD:
-        gc_reward_gain(run, p->key);
+    case RP_MODIFIER_REWARD: {
+        gc_event *said = gc_reward_gain(run, p->key);
+        if (said && p->a) said->prompt = true;   /* ModifierRewardPhase's showText(..., null, true); the waves' own rewards are left as they were */
         return true;
+    }
     case RP_ENEMY_BUFF: {
         pr_enemy_buffs buffs;
         memset(&buffs, 0, sizeof buffs);
