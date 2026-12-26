@@ -30,6 +30,9 @@
 #include "pr_enums.h"
 #include "radar_screen.h"
 #include "history_screen.h"
+#include "halloffame.h"
+#include "halloffame_screen.h"
+#include "fusion_design.h"
 #include "achv_screen.h"
 #include "egglist_screen.h"
 #include "pokedex_screen.h"
@@ -195,6 +198,16 @@ void history_screen_open(const hist_args* a) {
   HS = *a;
   n_history++;
 }
+
+/* the Hall of Fame: records how it was opened */
+static hof_args HF;
+static int n_hall_screen;
+void halloffame_screen_open(const hof_args* a) {
+  HF = *a;
+  n_hall_screen++;
+}
+/* the picture a fusion is drawn with (fusion_design.c has its own test): the same marker for all, so the entry shows it was asked */
+uint32_t fdes_snapshot(const menu_mon* m) { return m->fusion ? 0x7a000000u + m->fusion_species : FDES_SNAP_OWN; }
 
 /* the Achievements list: records how it was opened */
 static achv_args AV;
@@ -521,6 +534,7 @@ int main(void) {
   CHECK(R.report && R.report->uid_durable && cs_meta() && cs_meta()->has_report && cs_meta()->report.run_uid == R.report->run_uid &&
             ledger_has(R.report->run_uid) && cs_meta()->ledger.n == 1 && !R.note,
         "the run's end stored one report under its durable uid, and the result screen has nothing to apologise for");
+  CHECK(hof_load() == HOF_OK && hof_count() == 0, "a defeat enters nothing in the Hall of Fame");
   /* the Run History has the run: its result, wave, party, time and the name it was given */
   CHECK(rhist_load() == RH_OK && rhist_count() == 1, "the run ended: one entry in the Run History (%d)", rhist_count());
   {
@@ -539,6 +553,13 @@ int main(void) {
   HS.on_exit(HS.arg);
   CHECK(n_title == 3, "leaving it shows the title again");
   n_title--; /* the counts below were written without this detour */
+
+  /* the title's Hall of Fame opens the screen, read from the card (empty so far), and B comes back to the title */
+  T.on_choose(TITLE_HALL_OF_FAME, T.arg);
+  CHECK(n_hall_screen == 1 && HF.status == HOF_OK && HF.on_exit && hof_count() == 0, "Hall of Fame opens the screen over an empty hall");
+  HF.on_exit(HF.arg);
+  CHECK(n_title == 3, "leaving it shows the title again");
+  n_title--;
 
   /* the title's Achievements opens the list over the player's profile, and B comes back to the title */
   T.on_choose(TITLE_ACHIEVEMENTS, T.arg);
@@ -744,6 +765,22 @@ int main(void) {
             rhist_get(1) && !rhist_get(1)->victory && !strcmp(rhist_get(1)->name, "Named run"),
         "the clear is the newest entry, with no name; the first run's is behind it");
   CHECK(R.report && R.report->outcome == CC_OUT_CLEAR && !R.report->fallen_known, "a clear's report says clear and names nobody");
+  /* a win enters the Hall of Fame: the party as it stood, the wave and mode, when; nothing to apologise for */
+  CHECK(hof_load() == HOF_OK && hof_count() == 1 && hof_number(0) == 1 && !R.note, "the clear is the Hall of Fame's first entry (%d)", hof_count());
+  {
+    const hof_entry* h = hof_get(0);
+    CHECK(h && h->wave == RUN.wave && h->biome == RUN.biome && h->score == RUN.score && h->mode == RUN.run.mode && !h->bizarre && !h->fusion, "with the run's result");
+    CHECK(h && h->n_party == RUN.n_party && h->party[0].mon.species == R.run.party[0].species && h->party[0].mon.level == (uint32_t)R.run.party[0].level && h->party[0].name[0] &&
+              h->party[0].design == FDES_SNAP_OWN && !h->party[0].fused,
+          "its party, named, each with the picture it is drawn with (the fake says PokeRogue's)");
+    CHECK(h && h->time > 0 && h->time <= (int64_t)time(NULL), "and when it ended");
+    CHECK(h && !h->name[0], "the clear had no name given");
+  }
+  /* the title's Hall of Fame now opens it with that entry */
+  T.on_choose(TITLE_HALL_OF_FAME, T.arg);
+  CHECK(n_hall_screen == 2 && HF.status == HOF_OK && hof_count() == 1, "the Hall of Fame opens with the team");
+  HF.on_exit(HF.arg);
+  n_title--;
   sysd_reset(); /* quit and boot again */
   CHECK(sysd_state(NULL) == SYSD_LOADED && !memcmp(&snap, sysd_get(), sizeof snap), "the run's catch is in the system data on the SD card");
   R.on_done(R.arg);
@@ -821,6 +858,12 @@ int main(void) {
   CHECK(rhist_load() == RH_OK && rhist_count() == 2, "and the history is as it was (%d)", rhist_count());
   CHECK(R.report == NULL, "no report: the result screen gets none, not the old one");
   CHECK(file_size(p) == sizeof junk, "and still untouched when the run ends");
+  /* the card refuses the Hall of Fame's write: a win says so, and the run still ends with its other records */
+  CHECK(mkdir(SAVE_DIR "/halloffame.sav.tmp", 0777) == 0, "block the Hall of Fame's temp file with a folder");
+  CFG.on_end(GC_SCREEN_CLEAR, CFG.end_arg);
+  CHECK(R.victory && R.note && strstr(R.note, "Hall of Fame"), "a win the Hall of Fame can't take is told: \"%s\"", R.note ? R.note : "(none)");
+  rmdir(SAVE_DIR "/halloffame.sav.tmp");
+  CHECK(hof_load() == HOF_OK && hof_count() == 1, "and the hall is as it was (%d)", hof_count());
   R.on_done(R.arg);
   remove(p);
   sysd_reset();

@@ -9,7 +9,7 @@
 #include "run_history.h"
 
 /* a party member's fields, as menus' summary shows them (party_screen.c's gc_to_menu_mon reads the same ones) */
-static void fill_mon(const gc_mon* gm, rh_mon* o) {
+void rhist_fill_mon(const gc_mon* gm, rh_mon* o) {
   const pr_pokemon* p = &gm->b;
   memset(o, 0, sizeof *o);
   o->species = p->species;
@@ -59,7 +59,7 @@ void rhist_record(const gc_run* run, bool victory, int64_t now, const char* name
   for (int i = 0; i < out->n_party; i++) {
     int idx = run->party_order[i];
     if (idx < 0 || idx >= run->n_party) idx = i; /* the player's order, as the slot list shows it */
-    fill_mon(&run->party[idx], &out->party[i]);
+    rhist_fill_mon(&run->party[idx], &out->party[i]);
   }
   if (name) snprintf(out->name, sizeof out->name, "%s", name);
   if (victory) return;
@@ -77,6 +77,6 @@ void rhist_record(const gc_run* run, bool victory, int64_t now, const char* name
     out->defeat = RH_DEFEAT_WILD;
     out->n_enemy = (uint8_t)(run->n_enemy < RH_ENEMIES ? run->n_enemy : RH_ENEMIES);
     if (out->n_enemy == 0) out->defeat = RH_DEFEAT_NONE;
-    for (int i = 0; i < out->n_enemy; i++) fill_mon(&run->enemy[i], &out->enemy[i]);
+    for (int i = 0; i < out->n_enemy; i++) rhist_fill_mon(&run->enemy[i], &out->enemy[i]);
   }
 }

@@ -106,8 +106,17 @@ bool rhist_add(const rh_entry* e, rh_status* status);
 size_t rhist_encode(const rh_entry* e, int n, uint8_t* out, size_t cap);
 int rhist_decode(const uint8_t* buf, size_t len, rh_entry* out, int cap);
 
+/* One party member's bytes as an entry holds them, for a file of another kind (the Hall of Fame keeps whole Pokemon in the same layout):
+ * `rhist_mon_put` writes up to `cap` bytes and returns how many (0 when they do not fit), `rhist_mon_get` reads one from `len` bytes into `out` and
+ * returns how many it took (0 when they do not decode: a cut, an impossible flag or move count). */
+size_t rhist_mon_put(const rh_mon* m, uint8_t* out, size_t cap);
+size_t rhist_mon_get(const uint8_t* in, size_t len, rh_mon* out);
+
 /* ---- building an entry from the run that ended (history_record.c) ---- */
 struct gc_run;
+struct gc_mon;
+/* A party member's fields as the Summary page shows them (what an entry keeps of each Pokemon); the Hall of Fame builds its Pokemon with it too */
+void rhist_fill_mon(const struct gc_mon* gm, rh_mon* out);
 /* Fills `out` from the run as it ended: `victory`, `now` (seconds, the caller's clock), `name` (the run's name, may be NULL). The enemy
  * that beat the player comes from the battle the run ended in. Never fails. */
 void rhist_record(const struct gc_run* run, bool victory, int64_t now, const char* name, rh_entry* out);

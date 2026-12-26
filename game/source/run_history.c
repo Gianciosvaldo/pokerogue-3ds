@@ -138,6 +138,22 @@ static void get_mon(rbuf* r, rh_mon* m) {
   m->luck = (uint8_t)r8(r);
 }
 
+size_t rhist_mon_put(const rh_mon* m, uint8_t* out, size_t cap) {
+  wbuf w = {out, 0, cap, false};
+  put_mon(&w, m);
+  return w.bad ? 0 : w.n;
+}
+
+size_t rhist_mon_get(const uint8_t* in, size_t len, rh_mon* out) {
+  rbuf r = {in, len, 0, false};
+  get_mon(&r, out);
+  if (r.bad) {
+    memset(out, 0, sizeof *out);
+    return 0;
+  }
+  return r.i;
+}
+
 static void put_entry(wbuf* w, const rh_entry* e) {
   w64(w, (uint64_t)e->time);
   w8(w, e->victory ? 1u : 0u);

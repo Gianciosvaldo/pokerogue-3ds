@@ -13,6 +13,8 @@
 #include "custom_store.h"
 #include "game_settings.h"
 #include "gc/run.h"
+#include "halloffame.h"
+#include "halloffame_screen.h"
 #include "history_screen.h"
 #include "i18n.h"
 #include "name_entry.h"
@@ -60,6 +62,7 @@ static void show_title(void);
 static void show_radar(void);
 static void show_gacha(void);
 static void show_history(void);
+static void show_hall_of_fame(void);
 static void show_achievements(void);
 static void show_gamestats(void);
 static void show_egglist(void);
@@ -337,6 +340,18 @@ static void on_run_end(int kind, void* arg) {
       snprintf(A.note + used, sizeof A.note - used, "%s%s", used ? " " : "", msg);
       A.result.note = A.note;
     }
+    /* a win also puts the team in the Hall of Fame (lorenzo 2026-12-26), which keeps it for good and with the fusions' pictures as they are drawn now */
+    if (A.result.victory) {
+      static hof_entry hall; /* not on the stack: a team is over a kilobyte */
+      hof_record(rs_run(), (int64_t)time(NULL), name, &hall);
+      hall.bizarre = cr_ended_bizarre();
+      if (!hof_add(&hall, NULL)) {
+        const char* msg = "The team could not be added to the Hall of Fame.";
+        const size_t used = strlen(A.note);
+        snprintf(A.note + used, sizeof A.note - used, "%s%s", used ? " " : "", msg);
+        A.result.note = A.note;
+      }
+    }
   }
   if (A.custom)
     cr_clear(A.slot);
@@ -470,6 +485,9 @@ static void on_title(title_choice c, void* arg) {
     case TITLE_HISTORY:
       show_history();
       break;
+    case TITLE_HALL_OF_FAME:
+      show_hall_of_fame();
+      break;
     case TITLE_RADAR:
       show_radar();
       break;
@@ -507,6 +525,18 @@ static void on_history_exit(void* arg) {
 static void show_history(void) {
   const hist_args h = {rhist_load(), on_history_exit, NULL};
   history_screen_open(&h);
+}
+
+/* ------------------------------------------------------------------ the Hall of Fame */
+
+static void on_hall_exit(void* arg) {
+  (void)arg;
+  show_title();
+}
+
+static void show_hall_of_fame(void) {
+  const hof_args h = {hof_load(), on_hall_exit, NULL};
+  halloffame_screen_open(&h);
 }
 
 /* ------------------------------------------------------------------ the Achievements */
