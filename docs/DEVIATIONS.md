@@ -53,6 +53,7 @@ Each has a flag (`PR_DEV_*`) and its full description and tests are in
 | Type icons on battle boxes | always shown | can be turned off | owner's request (2026-12-18) |
 | Volume defaults | lower than maximum | maximum | the console has its own slider |
 | Battle and arena flyouts | pop-out panels | a Field view on the bottom screen | small screen |
+| Training Session with a fused Pokemon | 1.12.3.0 refuses it (the pin's encounter allowed it) | trains it in Classic (Fusion), as the pin does (the fusion half's abilities, its starter's ability bit); refused in every other mode, as 1.12.3.0 | the owner's choice (2026-12-26) |
 | Custom content (Bizarre mode and its encounters, Classic (Fusion), Nemesis, extra achievements, Football Playoffs) | none | added | custom features, outside the parity target |
 
 ## Settings

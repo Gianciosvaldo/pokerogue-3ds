@@ -4,7 +4,10 @@
  * choices, which of them are new to the dex), then onOptionPhase in executeWithSeedOffset(.., getSeedOffset() * 500) with
  * initBattleWithEnemyConfig REALLY run (the clone of the picked Pokemon as a boss with its items; the party without it), the rewards set
  * and the onBeforeRewardsPhase callback they carry run by hand (the IV, nature or ability change, the Pokemon and its items back, the
- * dex data). GC_TRN_N=300 GC_MYS_SEED=777 GC_MYS_OUT=/abs/mystery.txt, Node22. */
+ * dex data). GC_TRN_N=300 GC_MYS_SEED=777 GC_MYS_OUT=/abs/mystery.txt, Node22.
+ * Fusions: against a tree with upstream 1.12.3.0's rule (a fusion cannot be trained, the encounter needs one unfused Pokemon; the fusions are cases of the
+ * picker and the requirement) run it as it is. GC_TRN_FUSION_MODE=1 is for a tree WITHOUT that rule (the pin's own training-session-encounter.ts, which
+ * Classic (Fusion) follows): fused Pokemon are picked, trained, fight as the clone, and the fusion half's ability, dex data and fusion form are dumped too. */
 import { modifierTypes } from "#data/data-lists";
 import { allMoves } from "#data/data-lists";
 import { BiomeId } from "#enums/biome-id";
@@ -57,7 +60,8 @@ const argOf = (t: any): number => {
   }
   return -1;
 };
-const lines: string[] = [`V 1 ${N}`];
+const FUSION_MODE = process.env.GC_TRN_FUSION_MODE === "1";
+const lines: string[] = [`V 1 ${N}`, `M ${FUSION_MODE ? 1 : 0}`];
 const cover = { options: [0, 0, 0, 0], invalid: 0, nochoice: 0, species: new Set<number>(), items: 0, newn: 0, newa: 0, ivs: 0 };
 
 it("starts on Node 22", () => {
@@ -113,8 +117,15 @@ for (let ci = 0; ci < configs.length; ci++) {
       for (let m = 0; m < party.length; m++) {
         const mon = party[m];
         // a fused Pokemon is refused by the picker and, with every Pokemon fused, the encounter is not offered (upstream 1.12.3.0, 8473de9f9)
-        mon.fusionSpecies = rnd(5) === 0 ? original[rnd(original.length)].species : null;
-        if (mon.fusionSpecies) { mon.fusionFormIndex = 0; mon.fusionAbilityIndex = 0; mon.fusionGender = 0; mon.fusionShiny = false; mon.fusionVariant = 0; mon.fusionLuck = 0; }
+        mon.fusionSpecies = rnd(FUSION_MODE ? 2 : 5) === 0 ? original[rnd(original.length)].species : null;
+        if (mon.fusionSpecies) {
+          mon.fusionFormIndex = 0; mon.fusionAbilityIndex = 0; mon.fusionGender = 0; mon.fusionShiny = false; mon.fusionVariant = 0; mon.fusionLuck = 0;
+          if (FUSION_MODE) {
+            const forms = mon.fusionSpecies.forms ?? [];
+            if (forms.length > 1 && rnd(3) === 0) mon.fusionFormIndex = rnd(forms.length);
+            mon.fusionAbilityIndex = rnd(mon.getFusionSpeciesForm().getAbilityCount());
+          }
+        }
         mon.level = 1 + rnd(rnd(2) ? 100 : 20);
         mon.nature = rnd(25);
         if (mon.customPokemonData) mon.customPokemonData.nature = -1;
@@ -157,7 +168,7 @@ for (let ci = 0; ci < configs.length; ci++) {
       for (const mon of party) {
         const max = mon.getMaxHp();
         mon.hp = rnd(5) === 0 ? 0 : 1 + rnd(max);
-        mons.push(`${mon.species.speciesId} ${mon.formIndex} ${mon.level} ${mon.nature} ${mon.ivs.join(" ")} ${mon.hp} ${max} ${mon.stats.join(" ")} ${mon.moveset.length} ${mon.moveset.map((mv: any) => mv.moveId).join(" ")} ${mon.luck} ${mon.getAbility().id} ${mon.abilityIndex} ${mon.gender} ${mon.friendship} ${mon.shiny ? 1 : 0} ${mon.variant} ${mon.teraType} ${mon.passive ? 1 : 0} ${mon.moveset.map((mv: any) => mv.ppUsed).join(" ")} ${mon.fusionSpecies ? mon.fusionSpecies.speciesId : 0}`);
+        mons.push(`${mon.species.speciesId} ${mon.formIndex} ${mon.level} ${mon.nature} ${mon.ivs.join(" ")} ${mon.hp} ${max} ${mon.stats.join(" ")} ${mon.moveset.length} ${mon.moveset.map((mv: any) => mv.moveId).join(" ")} ${mon.luck} ${mon.getAbility().id} ${mon.abilityIndex} ${mon.gender} ${mon.friendship} ${mon.shiny ? 1 : 0} ${mon.variant} ${mon.teraType} ${mon.passive ? 1 : 0} ${mon.moveset.map((mv: any) => mv.ppUsed).join(" ")} ${mon.fusionSpecies ? mon.fusionSpecies.speciesId : 0} ${mon.fusionSpecies ? mon.fusionFormIndex : 0} ${mon.fusionSpecies ? mon.fusionAbilityIndex : 0}`);
       }
       // fainted Pokemon do not count for luck or the steal option
       if (rnd(4) === 0 && party.length > 1) { const keep = rnd(party.length); party.forEach((mon: any, j: number) => { if (j !== keep) mon.hp = 0; }); }
@@ -165,7 +176,7 @@ for (let ci = 0; ci < configs.length; ci++) {
       if (party.every((mon: any) => mon.hp <= 0)) party[rnd(party.length)].hp = 1;
       /* a party with fused members: unless every one is fused (then the encounter is not offered, the cases below are only the picker's), one that is not
        * fused can fight: the port disables an option nobody can be picked for, upstream's list of options does not */
-      if (party.some((mon: any) => !mon.fusionSpecies) && !party.some((mon: any) => !mon.fusionSpecies && mon.hp > 0)) {
+      if (!FUSION_MODE && party.some((mon: any) => !mon.fusionSpecies) && !party.some((mon: any) => !mon.fusionSpecies && mon.hp > 0)) {
         const unfused = party.filter((mon: any) => !mon.fusionSpecies);
         unfused[rnd(unfused.length)].hp = 1;
       }
@@ -203,6 +214,27 @@ for (let ci = 0; ci < configs.length; ci++) {
         }
         scene.gameData.starterData[mon.species.getRootSpeciesId(true)].abilityAttr = rnd(8);
         scene.gameData.starterData[mon.species.getRootSpeciesId(true)].passiveAttr = rnd(8);
+        /* a Pokemon of the party is in the dex as caught, its own entry too: the scene's Pikachu entry is not, beside a caught Pichu, and that is a state a game never
+         * makes, where setPokemonCaught(pokemon, false) differs between upstream (showMessage on: "added as a starter", then the prevolution) and the port (off) */
+        const rootDex = scene.gameData.dexData[mon.species.getRootSpeciesId()];
+        const ownDex = scene.gameData.dexData[mon.species.speciesId];
+        if (rootDex.caughtAttr && !ownDex.caughtAttr) ownDex.caughtAttr = rootDex.caughtAttr;
+      }
+      /* the fusion half's root: starter or not, caught or not, which abilities are open */
+      const fusionDex = (mon: any) => {
+        if (!mon.fusionSpecies) return "F 0 0 0 0";
+        const froot = mon.fusionSpecies.getRootSpeciesId();
+        return `F ${froot} ${speciesDataRegistry.isStarter(froot) ? 1 : 0} ${scene.gameData.dexData[froot].caughtAttr} ${scene.gameData.starterData[froot].abilityAttr}`;
+      };
+      if (FUSION_MODE && party[member].fusionSpecies) {
+        const froot = party[member].fusionSpecies.getRootSpeciesId();
+        /* the half's family is the Pokemon's own: its dex entries stay as the scene has them, which a family really has (a Pikachu entry that is not caught beside
+         * a caught Pichu is a state setPokemonCaught(pokemon, false)'s default showMessage = true, which the port's call leaves out, would tell apart) */
+        if (froot !== party[member].species.getRootSpeciesId()) {
+          if (rnd(3) === 0) scene.gameData.dexData[froot].caughtAttr = 0n;
+          else if (!scene.gameData.dexData[froot].caughtAttr) scene.gameData.dexData[froot].caughtAttr = 1n;
+        }
+        if (scene.gameData.starterData[froot]) scene.gameData.starterData[froot].abilityAttr = rnd(8);
       }
 
       /* the picker, with the real callbacks and filter */
@@ -230,7 +262,7 @@ for (let ci = 0; ci < configs.length; ci++) {
       encounter.selectedOption = option;
       leave.mockClear(); rewards.mockClear();
       const living = party.filter((mon: any, j: number) => j !== member && mon.hp > 0).length;
-      lines.push(`D ${dexLine(party[member])}`);
+      lines.push(`D ${dexLine(party[member])}`, fusionDex(party[member]));
       if (k < 3) {
         encounter.misc = undefined;
         const ok = await option.onPreOptionPhase();
@@ -272,7 +304,7 @@ for (let ci = 0; ci < configs.length; ci++) {
       lines.push(`R ${rngBefore}`,
         `Q ${afterOption} ${battle.mysteryEncounter.encounterMode} ${battle.double ? 1 : 0} ${battle.enemyLevels.length} ${battle.enemyLevels.join(" ")} ${queued.length} ${queued.join(" ")}`,
         `S ${rewards.mock.calls.length} ${given?.fillRemaining ? 1 : 0} ${callback ? 1 : 0} ${leave.mock.calls.length}`,
-        `X ${e.species.speciesId} ${e.formIndex} ${e.level} ${e.isBoss() ? 1 : 0} ${e.bossSegments ?? 0} ${e.ivs.join(" ")} ${e.nature} ${e.abilityIndex} ${e.passive ? 1 : 0} ${e.shiny ? 1 : 0} ${e.variant} ${e.gender} ${e.friendship} ${e.id} ${e.hp} ${e.getMaxHp()} ${e.stats.join(" ")} ${e.getMoveset().length} ${e.getMoveset().map((m: any) => `${m.moveId} ${m.ppUsed}`).join(" ")} ${e.teraType} ${e.luck} ${e.getNature()}`,
+        `X ${e.species.speciesId} ${e.formIndex} ${e.level} ${e.isBoss() ? 1 : 0} ${e.bossSegments ?? 0} ${e.ivs.join(" ")} ${e.nature} ${e.abilityIndex} ${e.passive ? 1 : 0} ${e.shiny ? 1 : 0} ${e.variant} ${e.gender} ${e.friendship} ${e.id} ${e.hp} ${e.getMaxHp()} ${e.stats.join(" ")} ${e.getMoveset().length} ${e.getMoveset().map((m: any) => `${m.moveId} ${m.ppUsed}`).join(" ")} ${e.teraType} ${e.luck} ${e.getNature()} ${e.fusionSpecies ? e.fusionSpecies.speciesId : 0} ${e.fusionSpecies ? e.fusionFormIndex : 0} ${e.fusionSpecies ? e.fusionAbilityIndex : 0} ${e.getAbility().id}`,
         `N ${e.status?.effect ?? 0} ${e.formIndex}`,
         `T ${tagNames.length ? tagNames : "-"}`,
         `J ${enemyItems.length} ${enemyItems.join(" ")}`,
@@ -289,10 +321,10 @@ for (let ci = 0; ci < configs.length; ci++) {
       const r1 = rng();
       const stat = (tok: string) => { const idx = [0, 1, 2, 3, 4, 5].find(s => i18next.t(getStatKey(s)) === tok); return tok === "-" ? -1 : (idx ?? -2); };
       lines.push(`Y ${r0} ${r1} ${msgs.length} ${msgs.join(" ")} ${stat(encounter.dialogueTokens.stat1 ?? "-")} ${stat(encounter.dialogueTokens.stat2 ?? "-")}`,
-        `a ${pokemon.ivs.join(" ")} ${pokemon.nature} ${pokemon.getNature()} ${pokemon.abilityIndex} ${pokemon.getAbility().id} ${pokemon.hp} ${pokemon.getMaxHp()} ${pokemon.stats.join(" ")} ${pokemon.customPokemonData?.nature ?? -1}`,
+        `a ${pokemon.ivs.join(" ")} ${pokemon.nature} ${pokemon.getNature()} ${pokemon.abilityIndex} ${pokemon.getAbility().id} ${pokemon.hp} ${pokemon.getMaxHp()} ${pokemon.stats.join(" ")} ${pokemon.customPokemonData?.nature ?? -1} ${pokemon.fusionSpecies ? pokemon.fusionAbilityIndex : -1}`,
         `b ${party.length} ${party.map((p: any) => original.indexOf(p)).join(" ")}`,
         `c ${list().length} ${list().join(" ")}`,
-        `d ${dexLine(pokemon)}`, "E");
+        `d ${dexLine(pokemon)}`, fusionDex(pokemon).replace(/^F/, "f"), "E");
       cover.options[k]++;
       cover.items += enemyItems.length > 0 ? 1 : 0;
       cover.species.add(e.species.speciesId);

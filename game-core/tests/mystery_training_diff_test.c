@@ -81,7 +81,7 @@ static void read_boss(boss_row *b, bool is_x)
     b->tera = is_x ? 0 : (int)integer();
 }
 
-typedef struct { int species, form, level, nature, ivs[6], hp, max, stats[6], n_moves, moves[4], luck, ability, ability_index, gender, friendship, shiny, variant, tera, passive, pp[4], fusion; } mon_row;
+typedef struct { int species, form, level, nature, ivs[6], hp, max, stats[6], n_moves, moves[4], luck, ability, ability_index, gender, friendship, shiny, variant, tera, passive, pp[4], fusion, fusion_form, fusion_ability_index; } mon_row;
 typedef struct { int n, species[8], ivs[8][6]; long long nature_attr[8], caught[8], seen[8]; int root; long long ability_attr, passive_attr; } dex_row;
 
 static void read_dex(dex_row *d)
@@ -102,6 +102,10 @@ int main(int argc, char **argv)
     tag('V');
     integer();
     integer();
+    /* M: 1 when the trace is of a tree without upstream 1.12.3.0's rule (the pin's encounter), which is what Classic (Fusion) follows */
+    int fusion_mode = 0;
+    { char m = '?'; if (fscanf(f, " %c", &m) == 1 && m == 'M') fusion_mode = (int)integer(); else ungetc(m, f); }
+    int fusion_cases = 0, fusion_trained = 0, fusion_dex_checked = 0, fusion_abilities = 0, fusion_natures = 0, fusion_ivs = 0;
     int n_mons = 0;
     int cases = 0, mismatches = 0, by_option[4] = {0}, skipped = 0, unpickable = 0, items_checked = 0, moves_checked = 0, natures_checked = 0, abilities_checked = 0;
     int lead_swapped = 0, improved_checked = 0, dex_checked = 0, all_fainted = 0, tags_heavy = 0;
@@ -137,6 +141,7 @@ int main(int argc, char **argv)
             setup[m].shiny = (int)integer(); setup[m].variant = (int)integer(); setup[m].tera = (int)integer(); setup[m].passive = (int)integer();
             for (int k = 0; k < setup[m].n_moves; k++) setup[m].pp[k] = (int)integer();
             setup[m].fusion = (int)integer();
+            setup[m].fusion_form = (int)integer(); setup[m].fusion_ability_index = (int)integer();
         }
         tag('H');
         int hps[6];
@@ -155,6 +160,9 @@ int main(int argc, char **argv)
         tag('D');
         dex_row dex_before;
         read_dex(&dex_before);
+        int f_root = 0, f_starter = 0;
+        long long f_caught = 0, f_ability_attr = 0;
+        tag('F'); f_root = (int)integer(); f_starter = (int)integer(); f_caught = integer(); f_ability_attr = integer();
         tag('O');
         const int up_member = (int)integer(), up_ok = (int)integer(), up_living = (int)integer(), up_n = (int)integer(), up_chosen = (int)integer();
         int up_slot[25], up_new[25];
@@ -165,6 +173,9 @@ int main(int argc, char **argv)
         boss_row up;
         memset(&up, 0, sizeof up);
         int up_pp[4] = {0}, up_tera = 0, up_luck = 0, up_get_nature = 0, st_effect = 0, n_boss_items = 0;
+        int up_fusion = 0, up_fusion_form = 0, up_fusion_ability_index = 0, up_boss_ability_id = 0;
+        int a_fusion_ability_index = -1;
+        long long f_ability_attr_after = 0;
         int n_party_after = 0, party_after[6], n_player_items = 0;
         int n_msgs = 0, stat1 = -1, stat2 = -1, n_items_back = 0, skipped_case = 0;
         char msg_key[2][96];
@@ -200,6 +211,7 @@ int main(int argc, char **argv)
             up.n_moves = (int)integer();
             for (int k = 0; k < up.n_moves && k < 4; k++) { up.moves[k] = (int)integer(); up_pp[k] = (int)integer(); }
             up_tera = (int)integer(); up_luck = (int)integer(); up_get_nature = (int)integer();
+            up_fusion = (int)integer(); up_fusion_form = (int)integer(); up_fusion_ability_index = (int)integer(); up_boss_ability_id = (int)integer();
             tag('N'); st_effect = (int)integer(); integer();
             tag('T'); word(tags_text, sizeof tags_text);
             tag('J'); n_boss_items = read_items(boss_rows, 0);
@@ -214,11 +226,12 @@ int main(int argc, char **argv)
             a_nature = (int)integer(); a_get_nature = (int)integer(); a_ability_index = (int)integer(); a_ability_id = (int)integer();
             a_hp = (int)integer(); a_max = (int)integer();
             for (int k = 0; k < 6; k++) a_stats[k] = (int)integer();
-            a_custom = (int)integer();
+            a_custom = (int)integer(); a_fusion_ability_index = (int)integer();
             tag('b'); n_party_back = (int)integer();
             for (int k = 0; k < n_party_back && k < 6; k++) party_back[k] = (int)integer();
             tag('c'); n_items_back = read_items(after_items2, 1);
             tag('d'); read_dex(&dex_after);
+            { int r2, s2; long long c2; tag('f'); r2 = (int)integer(); s2 = (int)integer(); c2 = integer(); f_ability_attr_after = integer(); (void)r2; (void)s2; (void)c2; }
         }
         tag('E');
 compare_picker_only:;
@@ -248,6 +261,9 @@ compare_picker_only:;
             mon->b.species = (uint16_t)setup[m].species;
             mon->b.form = (uint8_t)setup[m].form;
             mon->b.fusion_species = (uint16_t)setup[m].fusion;
+            mon->b.fusion_form = (uint8_t)setup[m].fusion_form;
+            mon->b.fusion_ability_index = (int8_t)(setup[m].fusion ? setup[m].fusion_ability_index : -1);
+            if (setup[m].fusion) { mon->b.fusion_gender = 0; mon->b.fusion_gender_known = true; }
             mon->b.level = (uint8_t)setup[m].level;
             mon->b.n_moves = (uint8_t)setup[m].n_moves;
             memset(mon->b.moves, 0, sizeof mon->b.moves);
@@ -303,6 +319,12 @@ compare_picker_only:;
         pr_seed_from_ascii(&run.run.wave_seed, wave_seed);
         run.run.rng = rng_before;
         gc_rq_reset(&gc_int(&run)->rq);
+        run.fm.on = fusion_mode != 0;   /* Classic (Fusion): the pin's encounter, which has no rule about fusions */
+        {
+            int n_fused = 0;
+            for (int m = 0; m < n_mons; m++) n_fused += setup[m].fusion != 0;
+            fusion_cases += n_fused > 0;
+        }
         run.mystery_type = GC_ME_TRAINING_SESSION;
         memset(&run.screen, 0, sizeof run.screen);
         run.screen.kind = GC_SCREEN_MYSTERY;
@@ -318,6 +340,12 @@ compare_picker_only:;
         }
         sys.starters[dex_before.root].ability_attr = (uint32_t)dex_before.ability_attr;
         sys.starters[dex_before.root].passive_attr = (uint32_t)dex_before.passive_attr;
+        /* the fusion half's root of the picked Pokemon: caught or not, and which abilities its starter has open */
+        if (f_root) {
+            sys.dex[f_root].caught_attr = (uint64_t)f_caught;
+            sys.starters[f_root].ability_attr = (uint32_t)f_ability_attr;
+            EQ("the fusion half's root is a starter", gc_starter_cost(f_root) >= 0, f_starter);
+        }
 
         EQ("party requirement (not fused)", gc_training_party_ok(&run), up_requirements);
         CHECK(run.screen.n_options == 4, "%d options", run.screen.n_options);
@@ -408,6 +436,16 @@ compare_picker_only:;
             EQ("boss id (new)", e->b.id, up.id);
             EQ("boss luck", e->luck, up_luck);
             EQ("boss tera", e->b.tera_type, up_tera);
+            EQ("boss fusion species", e->b.fusion_species, up_fusion);
+            if (up_fusion) {
+                fusion_abilities += option == 2;
+                fusion_natures += option == 1;
+                fusion_ivs += option == 0;
+                EQ("boss fusion form", e->b.fusion_form, up_fusion_form);
+                EQ("boss fusion ability index", e->b.fusion_ability_index, up_fusion_ability_index);
+                fusion_trained++;
+            }
+            EQ("boss ability", e->b.ability, up_boss_ability_id);
             EQ("boss hp", e->b.hp, up.hp);
             for (int k = 0; k < 6; k++) { char n[32]; snprintf(n, sizeof n, "boss stat %d", k); EQ(n, e->b.stats[k], up.stats[k]); }
             EQ("boss move count", e->b.n_moves, up.n_moves);
@@ -485,6 +523,7 @@ compare_picker_only:;
             EQ("custom nature", p->has_custom_nature ? p->b.nature : -1, a_custom);
             EQ("ability index after", p->ability_index, a_ability_index);
             EQ("ability after", p->b.ability, a_ability_id);
+            EQ("fusion half ability index after", p->b.fusion_species ? p->b.fusion_ability_index : -1, a_fusion_ability_index);
             EQ("hp after", p->b.hp, a_hp);
             EQ("max hp after", p->b.stats[0], a_max);
             for (int k = 0; k < 6; k++) { char n[32]; snprintf(n, sizeof n, "stat %d after", k); EQ(n, p->b.stats[k], a_stats[k]); }
@@ -507,6 +546,7 @@ compare_picker_only:;
             dex_checked++;
         }
         EQ("starter ability attr", sys.starters[dex_after.root].ability_attr, dex_after.ability_attr);
+        if (f_root) { EQ("the fusion half's starter ability attr", (long long)sys.starters[f_root].ability_attr, f_ability_attr_after); fusion_dex_checked++; }
         EQ("starter passive attr", sys.starters[dex_after.root].passive_attr, dex_after.passive_attr);
         if (bad) mismatches++;
         cases++; by_option[option]++;
@@ -515,5 +555,7 @@ compare_picker_only:;
            "%d natures and %d abilities offered compared, %d IV improvements, %d dex entries, %d items, %d moves and %d heavy-training tags compared (%d fights with a fainted lead, whose swap is the battle start's), %d fields. TOTAL mismatches %d\n",
            cases, by_option[0], by_option[1], by_option[2], by_option[3], skipped, unpickable, all_fainted, natures_checked, abilities_checked, improved_checked, dex_checked, items_checked,
            moves_checked, tags_heavy, lead_swapped, fields_checked, mismatches);
+    printf("Fusions (%s): %d cases with a fused member in the party, %d fused clones fought (%d ability, %d nature, %d IV trainings), %d fusion roots' starter data compared\n",
+           fusion_mode ? "Classic (Fusion), the pin's encounter" : "1.12.3.0's rule", fusion_cases, fusion_trained, fusion_abilities, fusion_natures, fusion_ivs, fusion_dex_checked);
     return mismatches ? 1 : 0;
 }

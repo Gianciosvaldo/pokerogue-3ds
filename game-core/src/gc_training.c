@@ -18,9 +18,14 @@
  * as a custom nature and the dex unlocks it. Heavy: the ability index becomes the chosen slot. Then the Pokemon returns at the END of the
  * party with its items (added at the end of the item list) and the item update.
  *
- * Fusions are not trained (upstream 1.12.3.0): the encounter is offered only to a party with a Pokemon that is not fused, and a fused one cannot be picked.
- * Not ported: the fusions' ability index and dex rules (nothing reaches them now), the 'MYSTERY_ENCOUNTER_POST_SUMMON' tag of the heavy training (it has nothing
- * to do: the encounter sets no battle effects), the sprites. A party with nobody else able to fight is a lost game. */
+ * Fusions (lorenzo 2026-12-26): upstream 1.12.3.0 does not train them (PartyRequirement(!isFusion, 1) and a "noFusion" refusal in the picker), so in every
+ * mode but Classic (Fusion) the encounter is offered only to a party with a Pokemon that is not fused, and a fused one cannot be picked. In Classic (Fusion)
+ * (run->fm.on) they train as the pin (8555c08) has it: nothing refuses a fusion, the clone is the fused Pokemon, and the ability option lists the FUSION
+ * half's abilities (getFusionSpeciesForm), marks them against the first species' starter (checkStarterAbilityIndexUnlocked(pokemon.species, index)), sets
+ * fusionAbilityIndex, and opens that ability for the fusion half's root when the dex has caught it and it is a starter. The IV and nature options work on the
+ * Pokemon as they do for any other: the dex rules read the first species.
+ * Not ported: the 'MYSTERY_ENCOUNTER_POST_SUMMON' tag of the heavy training (it has nothing to do: the encounter sets no battle effects), the sprites. A party
+ * with nobody else able to fight is a lost game. */
 #include "internal.h"
 #include <math.h>
 #include <string.h>
@@ -29,14 +34,16 @@
 /* PartyRequirement(pokemon => !pokemon.isFusion(), 1): one Pokemon of the whole party (fainted ones too) that is not fused */
 bool gc_training_party_ok(const gc_run *run)
 {
+    if (run->fm.on) return true;   /* Classic (Fusion): the pin's encounter has no such requirement */
     for (int k = 0; k < run->n_party; k++) if (!run->party[k].b.fusion_species) return true;
     return false;
 }
 
 bool gc_training_pick_ok(const gc_run *run, int idx)
 {
-    /* validatePokemonSelection (8473de9f9): a fusion is refused ("noFusion"), then isPokemonValidForEncounterOptionSelection */
-    return idx >= 0 && idx < run->n_party && !run->party[idx].b.fusion_species && gc_mon_allowed(run, &run->party[idx]);
+    /* validatePokemonSelection (8473de9f9): a fusion is refused ("noFusion"), then isPokemonValidForEncounterOptionSelection; Classic (Fusion) has the pin's
+     * picker, which has only the second */
+    return idx >= 0 && idx < run->n_party && (run->fm.on || !run->party[idx].b.fusion_species) && gc_mon_allowed(run, &run->party[idx]);
 }
 
 /* the dex entry of the species itself, not its root, answers checkSpeciesNatureUnlocked */
@@ -47,9 +54,15 @@ bool gc_training_nature_new(const gc_run *run, int member, int nature)
     return !(run->sys->dex[species].nature_attr & (1u << (nature + 1)));
 }
 
+/* the species form whose abilities are listed: the fusion's when fused (speciesForm = pokemon.getFusionSpeciesForm() ? that : pokemon.getSpeciesForm()) */
+static const pr_form *ability_form(const gc_mon *m)
+{
+    return m->b.fusion_species ? gc_form(m->b.fusion_species, m->b.fusion_form) : gc_form(m->b.species, m->b.form);
+}
+
 static int ability_of_slot(const gc_mon *m, int slot)
 {
-    const pr_form *f = gc_form(m->b.species, m->b.form);
+    const pr_form *f = ability_form(m);
     return slot == 0 ? f->ability1 : slot == 1 ? f->ability2 : f->ability_hidden;
 }
 
@@ -64,9 +77,9 @@ int gc_training_abilities(const gc_run *run, int member, int slots[3], bool is_n
 {
     if (member < 0 || member >= run->n_party) return 0;
     const gc_mon *m = &run->party[member];
-    const pr_form *f = gc_form(m->b.species, m->b.form);
+    const pr_form *f = ability_form(m);
     const int count = f->ability_hidden == 0 ? 2 : 3;
-    const uint16_t root = gc_species_root_for_starter(m->b.species);
+    const uint16_t root = gc_species_root_for_starter(m->b.species);   /* the first species' starter, also for a fusion's abilities */
     int n = 0;
     for (int i = 0; i < count; i++) {
         const int id = ability_of_slot(m, i);
@@ -199,9 +212,21 @@ void gc_training_return(gc_run *run)
     } else if (kind == 2) {
         gc_ev_msg(run, "mysteryEncounters/trainingSession:option.3.finished", 2, name_arg,
                   pr_arg_ability("ability", ability_of_slot(m, in->training.ability) ? ability_of_slot(m, in->training.ability) : gc_form(m->b.species, 0)->ability1));
-        m->ability_index = (uint8_t)in->training.ability;
-        m->b.ability_index = (int8_t)in->training.ability;
-        m->b.ability = m->b.base_ability = (uint16_t)gc_form_ability(m->b.species, gc_form(m->b.species, m->b.form), in->training.ability);
+        const int slot = in->training.ability;
+        if (m->b.fusion_species) {
+            /* the fusion half: fusionAbilityIndex, and the half's root's starter data when that is a starter the dex has caught ("ignore rentals") */
+            m->b.fusion_ability_index = (int8_t)slot;
+            m->b.base_ability = (uint16_t)ability_of_slot(m, slot);
+            if (m->b.ability_override <= 0) m->b.ability = m->b.base_ability;
+            pr_refresh_ability(&m->b);
+            const uint16_t fusion_root = gc_species_root_id(m->b.fusion_species);
+            if (run->sys && gc_starter_cost(fusion_root) >= 0 && run->sys->dex[fusion_root].caught_attr)
+                run->sys->starters[fusion_root].ability_attr |= slot != 1 || gc_form(m->b.fusion_species, 0)->ability2 ? 1u << slot : 4u;   /* AbilityAttr.ABILITY_HIDDEN */
+        } else {
+            m->ability_index = (uint8_t)slot;
+            m->b.ability_index = (int8_t)slot;
+            m->b.ability = m->b.base_ability = (uint16_t)gc_form_ability(m->b.species, gc_form(m->b.species, m->b.form), slot);
+        }
         pr_recalculate_stats(&run->bt, &m->b);
         if (run->sys) gc_system_set_pokemon_caught(run->sys, m, false, false);
     }
