@@ -26,6 +26,10 @@ static void words(FootballRenderer *r,const char *s,float x,float y,float scale,
 {
     C2D_Text t;C2D_TextParse(&t,r->text,s);C2D_TextOptimize(&t);C2D_DrawText(&t,C2D_WithColor,x,y,.9f,scale,scale,color);
 }
+/* The touchdown's confetti is in the air: over the players (their marks are .3) and the terrain on the ground (.035), under the weather, which stays over everything (tint .44, particles
+ * .46: lorenzo 2026-12-26 "make sure the confetti interact the way they're supposed to with weather, and terrain effects"). At its old depth, .5, it was submitted before the weather's tint and, as
+ * citro2d hides a later rectangle of lower depth where an earlier one was drawn, every piece cut a hole in the rain, the sand and the glare. */
+#define CONFETTI_Z .35f
 /* The touchdown celebration (lorenzo 2026-12-26: "a teammate coming to celebrate with him"). The scorer hops three times where he stands (the dead ball
  * freezes everyone, so all of this is the picture and never the match). Up to CELEBRATE_MAX of his teammates within CELEBRATE_REACH yards run over, the
  * nearest first, and stand on his two sides (each from the side he comes from, a second one behind the first), then jump with him; the other team's
@@ -212,6 +216,17 @@ static void popup(FootballRenderer *r,const char *s,float x,float y,float age,fl
     float rise=14*ease_out(age/.5f),fade=age<life*.6f?1:1-(age-life*.6f)/(life*.4f);
     words(r,s,x-(float)strlen(s)*5.f,y-rise,.6f,tone(255,210,63,fade));
 }
+/* The touchdown's white flash, over the whole window: submitted AFTER the weather (football_live_art.c), because citro2d tests depth and a rectangle drawn later at a lower depth
+ * than one already drawn is not shown where that one is: drawn with the other effects, before the weather's tint (.44) and particles (.46), it hid the weather for its whole third of a second. */
+void football_live_fx_flash(FootballRenderer *r,const FootballCareer *c)
+{
+    if(!r || !c)return;
+    const FootballLive *m=&c->live;
+    for(unsigned i=0;i<FB_FX_COUNT;++i){
+        const FootballFx *f=&m->fx[i];float age=age_of(m,f);
+        if(f->kind==FB_FX_TOUCHDOWN && age>=0 && age<.3f)box(0,44,400,196,.74f,tone(255,255,255,(1-age/.3f)*.6f));
+    }
+}
 void football_live_fx_draw(FootballRenderer *r,const FootballCareer *c,const FootballCamera *cam)
 {
     if(!r || !c || !cam)return;
@@ -261,7 +276,6 @@ void football_live_fx_draw(FootballRenderer *r,const FootballCareer *c,const Foo
             popup(r,"INCOMPLETE",px,py-30,age,1.0f);
             break;
         case FB_FX_TOUCHDOWN:
-            if(age<.3f)box(0,44,400,196,.74f,tone(255,255,255,(1-age/.3f)*.6f));
             if(age<2.4f){
                 static const unsigned palette[5][3]={{255,210,63},{238,244,234},{76,201,240},{232,53,74},{255,140,40}};
                 for(unsigned k=0;k<40;++k){
@@ -271,7 +285,7 @@ void football_live_fx_draw(FootballRenderer *r,const FootballCareer *c,const Foo
                     float x=(float)((h>>8)%400)+sinf(t*3.2f+(float)k)*10,y=36+t*(55.f+(float)((h>>17)%50)),flip=fabsf(sinf(t*9+(float)k));
                     float fade=age>1.9f?(2.4f-age)/.5f:1;
                     const unsigned *col=palette[k%5];
-                    box(x,y,2+flip*3,5-flip*3,.5f,tone(col[0],col[1],col[2],fade));
+                    box(x,y,2+flip*3,5-flip*3,CONFETTI_Z,tone(col[0],col[1],col[2],fade));
                 }
             }
             break;

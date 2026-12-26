@@ -327,6 +327,7 @@ void football_live_art_top(FootballRenderer *r,const FootballCareer *c,const Foo
         if(m->kick_side==FB_AWAY && m->special==FB_SPECIAL_PUNT){hud_chip(132,214,104,19,.7f);hud_text("A: fair catch",184-hud_width("A: fair catch",false)/2,215,.703f,false,HUD_WHITE);}
     }
     field_effects(r,m,cam,ms);
+    football_live_fx_flash(r,c); /* after the weather's tint and particles, or they are hidden for the flash's third of a second */
     char line[40];
     const bool has_banner=banner(m,line,sizeof line);
     if(has_banner && big_moment(m)){

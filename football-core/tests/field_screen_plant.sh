@@ -165,9 +165,9 @@ plant terrain-after-higher-depth "$A" '    terrain_on_ground(r,cam,ms); /* befor
     terrain_on_ground(r,cam,ms);
 ' $LA
 plant terrain-after-the-players "$A" '    field_effects(r,m,cam,ms);
-    char line[40];' '    terrain_on_ground(r,cam,ms);
+    football_live_fx_flash(r,c);' '    terrain_on_ground(r,cam,ms);
     field_effects(r,m,cam,ms);
-    char line[40];' $LA
+    football_live_fx_flash(r,c);' $LA
 plant terrain-gone-with-weather "$A" '    switch(r->terrain){
     case FB_TERRAIN_ELECTRIC:' '    if(r->weather)return;
     switch(r->terrain){
