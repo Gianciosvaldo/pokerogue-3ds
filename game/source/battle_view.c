@@ -71,6 +71,11 @@ typedef struct {
   float tint_scale, tint_alpha;
   char sprite_key[64];
   menu_sprite sprite; /* shared species/form/gender/shiny/variant loader */
+  /* the sprite's own play of its animation (Phaser's AnimationState): from the status' frame rate (Pokemon.setFrameRate) or a (re)load it counts from
+   * anim_t0 at anim_fps; with anim_custom false it is the plain 10 fps of the real clock from zero, as before */
+  bool anim_custom;
+  int anim_fps;
+  float anim_t0;
   /* a Poke Ball's catch attempt (BEV_CATCH) */
   float catch_dy;     /* px the Pokemon has moved up into the ball (negative) */
   bool catch_on;      /* drawn as a silhouette in the ball's colour, fading back to normal as catch_untint goes 0 -> 1 */
@@ -361,7 +366,7 @@ static void sprite_key(const bv_mon* m, bool back, char* out, int n) {
 static int g_sprite_fails, g_sprite_fail_species;
 static bool g_sprite_fail_back;
 
-static void load_mon_sprite(side* sd, bool player) {
+static void load_mon_sprite_assets(side* sd, bool player) {
   const bv_mon* m = &sd->mon;
   menu_sprite_free(&sd->sprite);
   menu_mon visual = {.species = m->species, .form = m->form, .gender = m->gender,
@@ -392,6 +397,101 @@ static void load_mon_sprite(side* sd, bool player) {
 loaded:
   /* one that is drawn bigger than its picture anyway (Gigantamax, 1.5x) keeps the field's zoom, which makes room for it (art_scale) */
   if(sd->sprite.design&&get_mon_scale(m)>1)sd->sprite.design=false;
+}
+
+/* The clock a Pokemon's sprite animation reads: real time, not the game's. Upstream's game speed divides tweens, timers and fades and nothing else
+ * (system/game-speed.ts), so a Pokemon's 10 fps frame loop (Pokemon.loadAssets, a Phaser animation) runs at one pace at every speed; ui_now runs
+ * Normal's 3x (Turbo's 5x), which played every sprite three times too fast (lorenzo, 2026-12-25, a Machoke). The app gives the real clock
+ * (bv_set_real_clock); without one (the tests) it is ui_now. */
+static float (*real_clock)(void);
+static float sprite_ms(void) { return real_clock ? real_clock() : ui_now(); }
+
+/* The frame rate of a Pokemon's sprite animation, as upstream keeps it. A Phaser animation is one object per sprite key (pkmn__<id>, the back view
+ * apart from the front one) and its frameRate is read each time a sprite plays it (AnimationState.load), so a rate set on the key is the rate of
+ * the next play of every Pokemon with that key; a sprite that is already playing keeps the one it started with. Pokemon.doSetStatus calls
+ * setFrameRate (poison and toxic 8, paralysis 5, sleep 3, freeze 0 = the first frame, burn 14; faint and the rest nothing) and clearStatus sets 10;
+ * setFrameRate puts the new rate on the key and plays that Pokemon's own animation again, from its first frame. Loading a species form (every
+ * summon, form change and evolution) puts the FRONT key back to 10 (pokemon-species.ts loadAssets: `anims.get(spriteKey).frameRate = 10`), while the
+ * player's back key is made once and only setFrameRate changes it, so a poisoned player's Pokemon that goes back in the party and returns is still
+ * at 8. The port keeps only the keys that are not at 10 (the shared sprite key of the sheet: species, form, back or front, shiny; upstream's key also
+ * has the female and variant picture). A Pokemon cured out of sight (an item in the party, a heal) is a clearStatus upstream; the view hears nothing of
+ * it, so a Pokemon that comes out without a status puts its key at 10. */
+enum { SPRITE_FPS = 10, FPS_KEYS = 16 };
+static struct { char key[64]; int fps; } g_fps[FPS_KEYS];
+static int g_fps_n;
+
+/* The identity of a Pokemon's animation (upstream's pkmn__<sprite id>, back view or front): species, form, shiny, back. Not sprite_key(): that asks the
+ * pack which pictures exist, and a sprite the shared loader made must not make img look for a second copy of its sheet. */
+static void anim_key(const bv_mon* m, bool back, char* out, int n) {
+  snprintf(out, n, "%s%d-%d%s", back ? "back/" : "", m->species, m->form, m->shiny ? "-shiny" : "");
+}
+
+static int key_fps(const char* key) {
+  for (int i = 0; i < g_fps_n; i++)
+    if (!strcmp(g_fps[i].key, key)) return g_fps[i].fps;
+  return SPRITE_FPS;
+}
+
+static void key_set_fps(const char* key, int fps) {
+  for (int i = 0; i < g_fps_n; i++)
+    if (!strcmp(g_fps[i].key, key)) {
+      if (fps == SPRITE_FPS) g_fps[i] = g_fps[--g_fps_n]; /* back at 10: nothing to remember */
+      else g_fps[i].fps = fps;
+      return;
+    }
+  if (fps == SPRITE_FPS) return;
+  if (g_fps_n == FPS_KEYS) { memmove(&g_fps[0], &g_fps[1], sizeof g_fps[0] * (FPS_KEYS - 1)); g_fps_n--; } /* full: the oldest one goes (back to 10) */
+  snprintf(g_fps[g_fps_n].key, sizeof g_fps[g_fps_n].key, "%s", key);
+  g_fps[g_fps_n++].fps = fps;
+}
+
+/* ms of a 10 fps clock for a sprite that plays at its own rate from its own start (menu_sprite_frame and img_anim_frame count 100 ms a frame) */
+static float anim_ms(const side* sd, float now) {
+  if (!sd->anim_custom) return now;
+  const float v = (now - sd->anim_t0) * (float)sd->anim_fps / (float)SPRITE_FPS;
+  return v > 0 ? v : 0;
+}
+
+/* Pokemon.loadAssets then playAnim: the sprite plays its key's rate from its first frame (a key at 10 plays on the real clock as it always did) */
+static void sprite_play(side* sd, bool player, float now) {
+  char key[64];
+  sd->anim_custom = false;
+  if (!sd->mon.species) return; /* nothing there to play */
+  anim_key(&sd->mon, player, key, sizeof key);
+  if (!player || sd->mon.status == STATUS_EFFECT_NONE) key_set_fps(key, SPRITE_FPS);
+  const int fps = key_fps(key);
+  sd->anim_custom = fps != SPRITE_FPS;
+  sd->anim_fps = fps;
+  sd->anim_t0 = now;
+}
+
+static void load_mon_sprite(side* sd, bool player) {
+  load_mon_sprite_assets(sd, player);
+  sprite_play(sd, player, sprite_ms());
+}
+
+/* Pokemon.doSetStatus / clearStatus: the status the Pokemon has now, from BEV_STATUS (a = StatusEffect) */
+static int status_fps(int status) {
+  switch (status) {
+    case STATUS_EFFECT_POISON:
+    case STATUS_EFFECT_TOXIC: return 8;
+    case STATUS_EFFECT_PARALYSIS: return 5;
+    case STATUS_EFFECT_SLEEP: return 3;
+    case STATUS_EFFECT_FREEZE: return 0;
+    case STATUS_EFFECT_BURN: return 14;
+    default: return -1; /* FAINT: setFrameRate is not called */
+  }
+}
+
+static void sprite_status_changed(side* sd, bool player, int status) {
+  const int fps = status == STATUS_EFFECT_NONE ? SPRITE_FPS : status_fps(status);
+  if (fps < 0 || !sd->mon.species) return;
+  char key[64];
+  anim_key(&sd->mon, player, key, sizeof key);
+  key_set_fps(key, fps);
+  sd->anim_custom = true; /* playAnim: from the first frame, at the new rate */
+  sd->anim_fps = fps;
+  sd->anim_t0 = sprite_ms();
 }
 
 /* The player chose another Infinite Fusion picture for this pair: every one of them on the field is drawn with it from now on */
@@ -441,18 +541,12 @@ static const char* name_with_affix(int battler) {
 
 /* ------------------------------------------------------------------ drawing: field */
 
-/* The clock a Pokemon's sprite animation reads: real time, not the game's. Upstream's game speed divides tweens, timers and fades and nothing else
- * (system/game-speed.ts), so a Pokemon's 10 fps frame loop (Pokemon.loadAssets, a Phaser animation) runs at one pace at every speed; ui_now runs
- * Normal's 3x (Turbo's 5x), which played every sprite three times too fast (lorenzo, 2026-12-25, a Machoke). The app gives the real clock
- * (bv_set_real_clock); without one (the tests) it is ui_now. */
-static float (*real_clock)(void);
-static float sprite_ms(void) { return real_clock ? real_clock() : ui_now(); }
 
 static const rr_frame* sprite_frame(side* sd) {
-  if (sd->sprite.n) return menu_sprite_frame(&sd->sprite, (uint32_t)sprite_ms());
+  if (sd->sprite.n) return menu_sprite_frame(&sd->sprite, (uint32_t)anim_ms(sd, sprite_ms()));
   if(!sd->sprite_key[0])return NULL;
   /* upstream anims run at 10 fps */
-  return img_anim_frame(sd->sprite_key, (int)(sprite_ms() * 10 / 1000));
+  return img_anim_frame(sd->sprite_key, (int)(anim_ms(sd, sprite_ms()) * 10 / 1000));
 }
 
 /* The field as battle animations see it: where each Pokemon stands and its current frame. */
@@ -3405,6 +3499,7 @@ static void run_event(float dt) {
 
     case BEV_STATUS:
       sd->mon.status = e->a;
+      sprite_status_changed(sd, player, e->a);
       if (e->a > 0) {
         sd->status_banner.active = true;
         sd->status_banner.battler = e->battler;
