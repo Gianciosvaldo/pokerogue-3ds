@@ -298,6 +298,99 @@ static void own_moves(void)
     for (int i = 0; i < 2; i++) CHECK(f1.b.moves[2] != f1.b.moves[i]);
 }
 
+static bool knows(const gc_mon *m, int move)
+{
+    for (int i = 0; i < m->b.n_moves; i++) if (m->b.moves[i] == move) return true;
+    return false;
+}
+/* a Frogadier at 1 and a Bulbasaur at 0, fused; then what happens to the fusion half inside it: it evolves and the fusion learns Water Shuriken,
+ * Greninja's evolution move, in place of the Ember the Bulbasaur had */
+static void shuriken_fusion(const char *seed)
+{
+    start(2, seed);
+    wait_on(RP_SELECT_MODIFIER, GC_SCREEN_REWARD);
+    pr_pokemon *q = &r.party[1].b;
+    q->species = SPECIES_ID_FROGADIER; q->level = 36;
+    r.party[1].exp = gc_level_total_exp(36, gc_species(SPECIES_ID_FROGADIER)->growth_rate);
+    gc_mon_recalc(&r, &r.party[1]);
+    const int mv[4] = {MOVE_ID_WATER_PULSE, MOVE_ID_SMOKESCREEN, MOVE_ID_QUICK_ATTACK, MOVE_ID_LICK};
+    for (int k = 0; k < 4; k++) gc_mon_set_move(&r.party[1], k, mv[k]);
+    r.party[0].b.level = 36;
+    r.party[0].exp = gc_level_total_exp(36, gc_species(r.party[0].b.species)->growth_rate);
+    gc_mon_recalc(&r, &r.party[0]);
+    CHECK(pick(GC_CH_FUSE, 0, 1, 0)); no_moves();
+    r.party[0].b.fusion_species = SPECIES_ID_GRENINJA;
+    gc_mon_recalc(&r, &r.party[0]);
+    gc_mon_set_move(&r.party[0], 2, MOVE_ID_WATER_SHURIKEN);
+}
+
+/* lorenzo, 2026-12-26: "I recently unfused a greninja who had water shuriken unlocked, and the unfused pokemon didn't have it" */
+static void half_keeps_its_own(void)
+{
+    static gc_mon f1, f2;
+    /* the second half: what it learned inside the fusion comes with it, the player choosing what it forgets */
+    for (int old = 0; old < 2; old++) {
+        shuriken_fusion(old ? "fusion-mode-s2" : "fusion-mode-s1");
+        if (old) r.fm.half[0].host_n_moves = 0;   /* fused before the first one's moves were kept */
+        CHECK(pick(GC_CH_SPLIT, 0, GC_SPLIT_NOBODY, 0) && r.n_party == 2);
+        CHECK(r.screen.kind == GC_SCREEN_LEARN_MOVE && r.screen.party == 1 && r.screen.move == MOVE_ID_WATER_SHURIKEN);
+        CHECK(pick(GC_CH_FORGET, 0, 0, 0));
+        no_moves();
+        CHECK(r.party[1].b.species == SPECIES_ID_GRENINJA && moves_are(&r.party[1], MOVE_ID_WATER_SHURIKEN, MOVE_ID_SMOKESCREEN, MOVE_ID_QUICK_ATTACK, MOVE_ID_LICK));
+        CHECK(!knows(&r.party[0], MOVE_ID_WATER_SHURIKEN) && knows(&r.party[0], MOVE_ID_TACKLE) && knows(&r.party[0], MOVE_ID_GROWL));
+    }
+    /* sent to the PC there is nobody to ask: it takes the place of a move the fusion had let go */
+    shuriken_fusion("fusion-mode-s3");
+    CHECK(pick(GC_CH_SPLIT, 0, GC_SPLIT_SECOND, GC_LEAVE_PC) && r.n_party == 1);
+    CHECK(gc_box_mon(&r, 0, &f2) && f2.b.species == SPECIES_ID_GRENINJA && knows(&f2, MOVE_ID_WATER_SHURIKEN) && f2.b.n_moves == 4);
+
+    /* a TM only the second could learn, used inside the fusion: offered to it, and still one of its used ones when it says no */
+    shuriken_fusion("fusion-mode-s7");
+    CHECK(has_tm(&r.party[0], MOVE_ID_REST));
+    gc_mon_set_move(&r.party[0], 3, MOVE_ID_SURF);
+    r.party[0].used_tms[0] = MOVE_ID_SURF; r.party[0].n_used_tms = 1;
+    CHECK(pick(GC_CH_SPLIT, 0, GC_SPLIT_NOBODY, 0));
+    CHECK(r.screen.kind == GC_SCREEN_LEARN_MOVE && r.screen.move == MOVE_ID_WATER_SHURIKEN && pick(GC_CH_FORGET, -1, 0, 0));
+    CHECK(r.screen.kind == GC_SCREEN_LEARN_MOVE && r.screen.move == MOVE_ID_SURF && pick(GC_CH_FORGET, -1, 0, 0));
+    no_moves();
+    CHECK(r.party[1].n_used_tms == 1 && r.party[1].used_tms[0] == MOVE_ID_SURF && !r.party[0].n_used_tms && !knows(&r.party[0], MOVE_ID_SURF)
+          && knows(&r.party[0], MOVE_ID_REST));
+
+    /* the first half: a Greninja keeps the Water Shuriken it had, or learned inside, with the moves on record or without them */
+    for (int old = 0; old < 2; old++) {
+        start(2, "fusion-mode-s4");
+        wait_on(RP_SELECT_MODIFIER, GC_SCREEN_REWARD);
+        r.party[0].b.species = SPECIES_ID_GRENINJA; r.party[0].b.level = 40;
+        gc_mon_recalc(&r, &r.party[0]);
+        if (!old) gc_mon_set_move(&r.party[0], 2, MOVE_ID_WATER_SHURIKEN);
+        CHECK(pick(GC_CH_FUSE, 0, 1, 0)); no_moves();
+        if (old) { r.fm.half[0].host_n_moves = 0; gc_mon_set_move(&r.party[0], 2, MOVE_ID_WATER_SHURIKEN); }
+        CHECK(gc_fusion_split_preview(&r, 0, &f1, &f2) && knows(&f1, MOVE_ID_WATER_SHURIKEN) && !knows(&f2, MOVE_ID_WATER_SHURIKEN));
+        CHECK(pick(GC_CH_SPLIT, 0, GC_SPLIT_NOBODY, 0)); no_moves();
+        CHECK(knows(&r.party[0], MOVE_ID_WATER_SHURIKEN) && !knows(&r.party[1], MOVE_ID_WATER_SHURIKEN));
+    }
+
+    /* a fusion caught as one: the half made for it has what the fusion shows of its own */
+    start(2, "fusion-mode-s5");
+    wait_on(RP_SELECT_MODIFIER, GC_SCREEN_REWARD);
+    pr_pokemon *q = &r.party[1].b;
+    q->level = 40; q->fusion_species = SPECIES_ID_GRENINJA; q->fusion_ability_index = 0; q->fusion_gender = 0; q->fusion_gender_known = true;
+    gc_mon_recalc(&r, &r.party[1]);
+    gc_mon_set_move(&r.party[1], 2, MOVE_ID_WATER_SHURIKEN);
+    CHECK(pick(GC_CH_SPLIT, 1, GC_SPLIT_NOBODY, 0) && r.n_party == 3); no_moves();
+    CHECK(r.party[2].b.species == SPECIES_ID_GRENINJA && knows(&r.party[2], MOVE_ID_WATER_SHURIKEN) && r.party[2].b.n_moves == 4);
+    CHECK(!knows(&r.party[1], MOVE_ID_WATER_SHURIKEN));
+
+    /* what the first one had is not handed to the second, though the second could learn it too */
+    start(2, "fusion-mode-s6");
+    wait_on(RP_SELECT_MODIFIER, GC_SCREEN_REWARD);
+    CHECK(has_tm(&r.party[1], MOVE_ID_PROTECT) && has_tm(&r.party[0], MOVE_ID_PROTECT));
+    gc_mon_set_move(&r.party[0], 2, MOVE_ID_PROTECT);
+    CHECK(pick(GC_CH_FUSE, 0, 1, 0)); no_moves();
+    CHECK(pick(GC_CH_SPLIT, 0, GC_SPLIT_NOBODY, 0));
+    CHECK(r.screen.kind == GC_SCREEN_REWARD && !knows(&r.party[1], MOVE_ID_PROTECT) && knows(&r.party[0], MOVE_ID_PROTECT));
+}
+
 static void own_moves_saved(void)
 {
     /* a save keeps the moves to give back; a save from before has none, and loads with nothing dropped */
@@ -522,6 +615,7 @@ int main(int argc, char **argv)
     small_print();
     own_moves();
     own_moves_saved();
+    half_keeps_its_own();
     for (int k = from; k < from + runs; k++) play(k, last);
     printf("runs %d: %d waves, %d clears; %d fused, %d unfused, %d reversed; %d PC screens, %d PC moves, box up to %d, %d catches with a full party to the PC; %d saves back\n", runs, T.waves, T.clears, T.fuse, T.split,
            T.reverse, T.pc, T.pc_ops, T.maxbox, T.catch_pc, T.saves);
