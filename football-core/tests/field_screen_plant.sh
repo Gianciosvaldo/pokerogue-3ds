@@ -131,9 +131,9 @@ plant legend-red         "$S" 'football_menu_text(TS_SUMMARY_RED,FM_PX_SMALL,FM_
 plant art-colours-swapped "$A" 'r->base[i]>0?BASE_HELPED:BASE_HURT' 'r->base[i]>0?BASE_HURT:BASE_HELPED' $LA
 plant art-red-missing    "$A" 'if(r->base[i]!=0)rect(' 'if(r->base[i]>0)rect(' $LA
 plant art-green-missing  "$A" 'if(r->base[i]!=0)rect(' 'if(r->base[i]<0)rect(' $LA
-plant art-base-same-size "$A" 'rect(x-shadow/2-2,y+7,shadow+4,6,.10f,' 'rect(x-shadow/2,y+8,shadow,4,.10f,' $LA
+plant art-base-same-size "$A" 'rect(x+gx-shadow/2-2,y+gy+7,shadow+4,6,.10f,' 'rect(x+gx-shadow/2,y+gy+8,shadow,4,.10f,' $LA
 plant art-base-ignored   "$A" 'if(r->base[i]!=0)rect(' 'if(0)rect(' $LA
-plant art-dark-lost      "$A" 'else rect(x-shadow/2,y+8,shadow,4,.10f,C2D_Color32(15,50,23,220));' 'else rect(x-shadow/2,y+8,shadow,4,.10f,C2D_Color32(15,50,23,200));' $LA
+plant art-dark-lost      "$A" 'else rect(x+gx-shadow/2,y+gy+8,shadow,4,.10f,C2D_Color32(15,50,23,220));' 'else rect(x+gx-shadow/2,y+gy+8,shadow,4,.10f,C2D_Color32(15,50,23,200));' $LA
 # What the field shows: the old field under a message, the weather and terrain over it, lightning
 plant look-no-hold       "$S" 'const FootballField *shown=held?&m->undo_field:&m->field;' 'const FootballField *shown=(held&&0)?&m->undo_field:&m->field;' $LS
 plant look-held-wrong    "$S" 'const FootballField *shown=held?&m->undo_field:&m->field;' 'const FootballField *shown=held?&m->field:&m->undo_field;' $LS
