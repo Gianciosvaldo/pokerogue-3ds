@@ -80,7 +80,7 @@ static int n_recs;
 
 static ui_screen* g_top;
 static int n_select, n_exit, n_rects, n_nine;
-static float g_now;
+static float g_now, g_real;
 
 void ui_set(ui_screen* s) { g_top = s; }
 void ui_play_select(void) { n_select++; }
@@ -94,6 +94,7 @@ void pokedexpage_screen_open(const pokedexpage_args* a) {
 void ui_pop(void) { n_pops++; }
 void ui_play_error(void) {}
 float ui_now(void) { return g_now; }
+float ui_real_now(void) { return g_real; }   /* the clock the sprite's frames and the icon's bob read: real time, not the game speed's (ui.h) */
 bool ui_space(ui_space_id sp) {
   const bool top = sp == UI_FIELD || sp == UI_FIELD_UI || sp == UI_TOP_CANVAS || sp == UI_TOP_CANVAS_UI || sp == UI_PHYS_TOP;
   return top == (g_which == 0);
@@ -419,7 +420,7 @@ int main(void) {
   pokedex_args a = {&sys, pokerus_fake, exited, &one};
   pokedex_screen_open(&a);
   CHECK(g_top != NULL, "the screen is up");
-  g_now = 0;
+  g_now = g_real = 0;
   check_all(&m, 0, "open");
   draw(1);
   CHECK(image("images/ui/starter_container_bg") == NULL && image("images/ui/select_cursor") == NULL, "no upstream container or cursor picture: the cells are the list's own");
@@ -439,9 +440,11 @@ int main(void) {
   }
 
   /* the icon under the cursor bobs between 0 and -2 every 200 ms, when its line is caught */
-  g_now = 200;
+  g_now = 0, g_real = 200;
   check_all(&m, 1, "bob");
-  g_now = 0;
+  g_now = 200, g_real = 0; /* real time, not the game clock: that one alone does not bob it */
+  check_all(&m, 0, "the game clock alone does not bob");
+  g_now = g_real = 0;
 
   /* D-pad: RIGHT to Ivysaur (seen through Bulbasaur), the panel follows; to Charmander (unseen name is shown for a seen entry), then to Squirtle's: "???" */
   int sel = n_select;
@@ -454,9 +457,9 @@ int main(void) {
     mirror(&m, PDX_RIGHT);
   }
   check_all(&m, 0, "on Squirtle");
-  g_now = 200;
+  g_now = g_real = 200;
   check_all(&m, 1, "on Squirtle, bob phase"); /* an uncaught line does not bob */
-  g_now = 0;
+  g_now = g_real = 0;
   {
     /* the name, number and types of the species under the cursor are on the top screen only; an unseen one is "???" there */
     draw(0);
@@ -842,12 +845,14 @@ int main(void) {
     g_top->update(g_top, 50.0f);
     g_top->update(g_top, 50.0f);
     CHECK(n_sprite_loads == 0, "100 ms is not resting (%d loads)", n_sprite_loads);
+    g_now = 4000, g_real = 0; /* the game clock is ahead when the sprite loads: its start time is the real clock's 0 */
     g_top->update(g_top, 50.0f);
     CHECK(n_sprite_loads == 1 && g_sprite_species_loaded == 1, "after 140 ms the sprite of species 1 is read (%d loads)", n_sprite_loads);
     g_top->update(g_top, 50.0f);
     CHECK(n_sprite_loads == 1, "and read once, not every frame");
-    g_now = 100;
+    g_now = 9000, g_real = 100; /* the game clock runs ahead of real time (Normal is 3x); the sprite's frames follow the real one, from the load at 0 */
     draw(0);
+    CHECK(g_sprite_draw.ms == 100, "the sprite's frames are read at %u ms, not at the game clock's 9000", (unsigned)g_sprite_draw.ms);
     CHECK(n_sprite_draws == 1 && n_big_icons == 0 && g_sprite_draw.max_h == 140 && g_sprite_draw.tint == tint_of('c'), "the sprite is drawn instead of the icon, in colour");
     CHECK(g_sprite_draw.x == 100 && g_sprite_draw.y == 158, "the sprite's feet on the platform: %f %f", (double)g_sprite_draw.x, (double)g_sprite_draw.y);
     CHECK(n_platforms == 1 && !strcmp(g_platform.biome, "plains") && g_platform.x == 100 && g_platform.y == 154 && g_platform.after_sprites == 0, "one platform, under the sprite (%d at %f %f)", n_platforms, (double)g_platform.x, (double)g_platform.y);

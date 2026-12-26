@@ -40,6 +40,8 @@ bool ui_space(ui_space_id sp) { return sp == (g_which ? UI_BOTTOM_UI : UI_PHYS_T
 /* what is drawn stays on its screen: the bottom one's y runs -240..0, the top one is 400 x 240 */
 static bool inside(float x, float y, float w, float h) { return x >= 0 && w > 0 && h > 0 && (g_which ? x + w <= 320 && y >= -240 && y + h <= 0 : x + w <= 400 && y >= 0 && y + h <= 240); }
 void mui_tick(float dt) { (void)dt; }
+static float g_real_clock;   /* real time: the screens' clock (the dt that wait_ms passes) over the game speed, Normal 3 */
+float ui_real_now(void) { return g_real_clock; }
 void rr_rect(float x, float y, float w, float h, rr_color c) { (void)c; CHECK(inside(x, y, w, h)); }
 static int n_windows;
 void ui_window(float x, float y, float w, float h, win_variant v) { (void)v; n_windows++; CHECK(inside(x, y, w, h)); }
@@ -77,7 +79,8 @@ void rr_draw(const rr_frame* f, float x, float y, const rr_draw_opts* o) {
 /* the picture: one loaded at a time, never a leak */
 bool menu_sprite_load(menu_sprite* s, const menu_mon* m, bool back) { CHECK(!back && !n_loaded); n_loads++; n_loaded = 1; s->n = 1; pic_species = m->species; return true; }
 void menu_sprite_free(menu_sprite* s) { n_loaded = 0; s->n = 0; }
-const rr_frame* menu_sprite_frame(const menu_sprite* s, uint32_t ms) { (void)ms; return s->n ? &PIC : NULL; }
+static uint32_t g_frame_ms;
+const rr_frame* menu_sprite_frame(const menu_sprite* s, uint32_t ms) { g_frame_ms = ms; return s->n ? &PIC : NULL; }
 text_opts text_defaults(void) { text_opts o; memset(&o, 0, sizeof o); return o; }
 float text_draw(text_style st, float x, float y, const char* s, const text_opts* o) {
   (void)st, (void)o;
@@ -184,7 +187,7 @@ static void done(const gc_choice* c, void* arg) { CHECK(arg == &n_done && !depth
 static float px(int place) { return 4 + 52.0f * (place % 6); }
 static float py(int place) { return place < 6 ? 1 : 37 + 34.0f * (place / 6 - 1); }   /* from the screen's top */
 static bool tap_place(int place) { return tap(px(place) + 3, py(place) + 3); }
-static void wait_ms(float ms) { stack[depth - 1]->update(stack[depth - 1], ms); }
+static void wait_ms(float ms) { g_real_clock += ms / 3; stack[depth - 1]->update(stack[depth - 1], ms); }
 
 /* the PC around its choices, as the run driver does it */
 static int n_choices, n_left;
@@ -441,6 +444,8 @@ static void looks(void) {
   wait_ms(150); CHECK(!n_loads);
   wait_ms(60); wait_ms(60); draw();
   CHECK(n_loads == 1 && n_pic == 1 && pic_species == r.party[r.party_order[1]].b.species && pic_scale == 116 / 120.0f);
+  /* its frames follow real time since the picture was read, 150 ms of the screens' clock ago (the second rest of 60, then these 90): Normal runs that clock 3x, so 50 ms have passed, not 150 */
+  wait_ms(90); draw(); CHECK(g_frame_ms == 50);
   go(4); CHECK(!n_loaded); wait_ms(300); CHECK(n_loads == 1);   /* nobody there */
   go(2); wait_ms(300); CHECK(n_loads == 2);
   press(BTN_ACTION); CHECK(answer("Move")); draw(); CHECK(!strcmp(hand, "fist"));

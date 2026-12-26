@@ -215,7 +215,7 @@ static void es_update(ui_screen* s, float dt) {
   const esm_hatch* h = &S.H[S.want];
   S.sprite_ok = ra_sprite_load(h->species, h->form, h->gender == 1 ? 1 : 0, h->shiny);
   S.loaded = S.want;
-  S.sprite_t0 = ui_now();
+  S.sprite_t0 = ui_real_now();   /* its frames run on real time, not the game speed (ui.h) */
   S.sprite_wait = 0;
 }
 
@@ -423,7 +423,7 @@ static void draw_details(void) {
   const esm_hatch* h = &S.H[S.G.detail];
   draw_panels();
   /* the Pokemon */
-  if (S.loaded == S.G.detail && S.sprite_ok) ra_sprite_draw(SPR_X, SPR_Y, (uint32_t)(ui_now() - S.sprite_t0), SPR_MAX_H);
+  if (S.loaded == S.G.detail && S.sprite_ok) ra_sprite_draw(SPR_X, SPR_Y, (uint32_t)(ui_real_now() - S.sprite_t0), SPR_MAX_H);
   draw_egg_moves();
   draw_hexagon();
   /* the egg tier's picture, the candy and its count */
@@ -509,7 +509,7 @@ static void draw_scroll_bar(void) {
 }
 
 static void draw_icons(void) {
-  const int bob = ((int)(ui_now() / 200.0f)) & 1; /* PokemonIconAnimHelper: the offset flips every 200 ms */
+  const int bob = ((int)(ui_real_now() / 200.0f)) & 1; /* PokemonIconAnimHelper: the offset flips every 200 ms */
   for (int cell = 0; cell < ess_cell_count(&S.G); cell++) {
     const int i = ess_cell_hatch(&S.G, cell);
     if (i < 0) continue;

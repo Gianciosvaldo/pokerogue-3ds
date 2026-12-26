@@ -80,7 +80,7 @@ static bool g_no_art; /* egg_summary_bg is missing */
 static ui_screen* g_top;
 static int n_select, n_error, n_exit, n_sprite_load, n_sprite_draw, n_tick;
 static int g_sprite_species = -1, g_sprite_form = -1, g_sprite_gender = -1, g_sprite_shiny = -1;
-static float g_now, g_oy;
+static float g_now, g_real, g_oy;
 
 int g_pushed;
 void ui_set(ui_screen* s) { g_top = s; }
@@ -88,6 +88,7 @@ void ui_push(ui_screen* s) { g_top = s; g_pushed++; }
 void ui_play_select(void) { n_select++; }
 void ui_play_error(void) { n_error++; }
 float ui_now(void) { return g_now; }
+float ui_real_now(void) { return g_real; }   /* the clock the sprite's frames and the icons' bob read: real time, a third of the game's at Normal (ui.h) */
 bool ui_space(ui_space_id sp) {
   const bool top = sp == UI_FIELD || sp == UI_FIELD_UI || sp == UI_TOP_CANVAS || sp == UI_TOP_CANVAS_UI || sp == UI_PHYS_TOP;
   if (top != (g_which == 0)) return false;
@@ -230,8 +231,9 @@ bool ra_sprite_load(int species, int form, int gender, bool shiny) {
   return true;
 }
 static float g_spr_x, g_spr_y, g_spr_h;
+static uint32_t g_spr_ms;
 bool ra_sprite_draw(float x, float y, uint32_t ms, float max_h) {
-  (void)ms;
+  g_spr_ms = ms;
   g_spr_x = x;
   g_spr_y = y;
   g_spr_h = max_h;
@@ -261,6 +263,7 @@ static void draw(int which) {
 static void press(ui_button b) { g_top->input(g_top, b); }
 static void tick(float dt) {
   g_now += dt;
+  g_real += dt / 3;   /* the screens' clock runs at the game speed, 3 at Normal */
   g_top->update(g_top, dt);
 }
 static const drawn_t* text_at(float x, float y) {
@@ -408,7 +411,7 @@ static void test_layout(void) {
   H[1].candy = 9999;
   H[2] = mk(4, 0);
   H[3] = mk(25, 0);
-  g_now = 5000;
+  g_now = g_real = 5000;
   n_exit = n_select = n_error = 0;
   open(4, 1000);
   CHECK(g_top != NULL && !strcmp(g_top->name, "egsummary"), "the screen is set");
@@ -419,14 +422,14 @@ static void test_layout(void) {
   CHECK(i4 && i9 && n_icons == 4, "four icons: %d", n_icons);
   if (i4 && i9) {
     /* cell 0 of the grid is (6, 3) .. 28 x 24: the icon's centre in the middle across and 11 px down */
-    const int bob = ((int)(g_now / 200.0f)) & 1;
+    const int bob = ((int)(g_real / 200.0f)) & 1;
     CHECK(i4->x == GX + 14 && i4->y == 3 + 11 - 2 * bob, "species 4 first, under the cursor (bobs 2 px): %g,%g", i4->x, i4->y);
     CHECK(i4->scale == 1.0f && i4->tint == RR_RGBA(255, 255, 255, 255), "icon scale %g and no tint", i4->scale);
     CHECK(i9->x == GX + 3 * 28 + 14, "species 9 in cell 3 (x %g)", i9->x);
   }
   /* cells 1 and 2 are Pikachu: the first one a new catch (bobs 1 px, female, shiny), the second a known one (still) */
   int found25 = 0;
-  const int bob = ((int)(g_now / 200.0f)) & 1;
+  const int bob = ((int)(g_real / 200.0f)) & 1;
   for (int i = 0; i < n_icons; i++)
     if (g_icons[i].species == 25) {
       found25++;
@@ -436,6 +439,12 @@ static void test_layout(void) {
       CHECK(g_icons[i].gender == (first ? 1 : 0) && g_icons[i].shiny == first, "gender %d shiny %d", g_icons[i].gender, g_icons[i].shiny);
     }
   CHECK(found25 == 2, "two Pikachu icons: %d", found25);
+  /* the bob is real time: the game clock a step ahead (200 ms, enough to flip it) does not move the icon */
+  g_now = g_real + 200;
+  draw(1);
+  const icon_t* i4b = icon_of(4);
+  CHECK(i4b && i4b->y == 3 + 11 - 2 * bob, "the game clock does not bob the icon: y %g", i4b ? i4b->y : -1.0);
+  g_now = g_real;
   /* marks of cell 1 (x 34, y 3): the shiny star tinted by variant 1, the hidden-ability capsule, the owned ball and the egg-move marker, at their own size */
   const image_t* star = image_at("images/ui/shiny_small", 34 + 20, 3);
   CHECK(star && star->scale == 1.0f && star->tint == RR_RGBA(0x20, 0xf8, 0xf0, 255), "star: %p", (const void*)star);
@@ -529,7 +538,7 @@ static void test_panel2(void) {
   H[0].egg_move[0] = 33;
   H[0].egg_moves_now = 1;
   H[1] = mk(489, 0);
-  g_now = 120000;
+  g_now = g_real = 120000;
   open(2, 0);
   draw(0);
   /* order: the same tier, species 25 first */
@@ -685,7 +694,7 @@ static void test_cursor_panel(void) {
 
 static void test_edges(void) {
   H[0] = mk(1, 0);
-  g_now = 15000;
+  g_now = g_real = 15000;
   open(1, 0);
   n_select = 0;
   press(BTN_DOWN);
@@ -696,7 +705,7 @@ static void test_edges(void) {
 }
 
 static void test_cancel(void) {
-  g_now = 20000;
+  g_now = g_real = 20000;
   n_exit = n_select = n_error = 0;
   open(4, 1000);
   press(BTN_CANCEL);
@@ -711,7 +720,7 @@ static void test_cancel(void) {
   press(BTN_DOWN);
   CHECK(n_exit == 1, "and only once");
   /* Always: 2 s */
-  g_now = 40000;
+  g_now = g_real = 40000;
   n_exit = n_error = 0;
   open(4, 2000);
   tick(1500);
@@ -723,7 +732,7 @@ static void test_cancel(void) {
 }
 
 static void test_sprite_and_tick(void) {
-  g_now = 60000;
+  g_now = g_real = 60000;
   H[0] = mk(25, 0);
   H[0].form = 3;
   H[0].gender = 1;
@@ -743,6 +752,8 @@ static void test_sprite_and_tick(void) {
   CHECK(n_sprite_load == 1, "loaded once");
   draw(0);
   CHECK(n_sprite_draw == 1 && g_spr_x == 108 && g_spr_y == 67 && g_spr_h == 122, "and drawn at (108, 67), at most 122 px tall: %g,%g %g", g_spr_x, g_spr_y, g_spr_h);
+  /* its frames follow real time since the load: the 500 ms of the screen's clock since then (Normal runs it 3x) are 167 of real time */
+  CHECK(g_spr_ms >= 166 && g_spr_ms <= 168, "the sprite's frames are read at %u ms, not the game clock's 500", (unsigned)g_spr_ms);
   press(BTN_RIGHT);
   tick(100);
   press(BTN_RIGHT);
@@ -774,7 +785,7 @@ static void test_top_and_bottom(void) {
 
 static void test_scroll(void) {
   for (int i = 0; i < 120; i++) H[i] = mk(1 + i % 50, i % 4);
-  g_now = 80000;
+  g_now = g_real = 80000;
   open(100, 0);
   draw(1);
   CHECK(n_icons == 99, "99 icons for 100 hatches: %d", n_icons);
@@ -804,7 +815,7 @@ static void test_scroll(void) {
 
 static void test_touch(void) {
   for (int i = 0; i < 4; i++) H[i] = mk(1 + i, 0);
-  g_now = 100000;
+  g_now = g_real = 100000;
   open(4, 0);
   n_select = 0;
   /* a tap on cell 2 (x 62..90, y 3..27): the cursor goes there */

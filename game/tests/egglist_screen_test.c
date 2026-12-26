@@ -54,7 +54,7 @@ static int n_images;
 
 static ui_screen* g_top;
 static int n_select, n_exit, n_rects, n_nine;
-static float g_now, g_oy;
+static float g_now, g_real, g_oy;
 typedef struct { float x, y, w, h, oy; } rect_t;
 static rect_t g_rects[16];
 static float g_nine_oy;
@@ -65,6 +65,7 @@ void ui_set(ui_screen* s) { g_top = s; }
 void ui_play_select(void) { n_select++; }
 void ui_play_error(void) {}
 float ui_now(void) { return g_now; }
+float ui_real_now(void) { return g_real; } /* what the icons bob on: Phaser's fixedInt(200) is real time at every game speed */
 bool ui_space(ui_space_id sp) {
   const bool top = sp == UI_FIELD || sp == UI_FIELD_UI || sp == UI_TOP_CANVAS || sp == UI_TOP_CANVAS_UI || sp == UI_PHYS_TOP;
   if (top != (g_which == 0)) return false;
@@ -407,12 +408,14 @@ int main(void) {
   press(BTN_MENU);
   CHECK(n_select == sel && n_exit == 0, "other buttons do nothing");
 
-  /* the icon under the cursor bobs between 0 and -2 every 200 ms */
-  g_now = 200;
+  /* the icon under the cursor bobs between 0 and -2 every 200 ms of real time: the game clock (3x at Normal speed) does not move it */
+  g_real = 200;
   check_icons(0, 5, 0, 1, "bob up");
-  g_now = 450;
+  g_real = 450;
   check_icons(0, 5, 0, 0, "bob down");
-  g_now = 0;
+  g_now = 200, g_real = 0;
+  check_icons(0, 5, 0, 0, "the game clock alone does not bob it");
+  g_now = 0, g_real = 0;
 
   /* a tap on an icon moves the cursor there; on an empty cell or outside the grid it does nothing */
   sel = n_select;

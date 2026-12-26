@@ -14,13 +14,14 @@ static struct {
   menu_sprite sprite;
   int tier;uint8_t previous_ivs[6];uint16_t egg_move;bool rare;
   float time;
+  float real_t0;   /* ui_real_now() at the reveal: the Pokemon's frames run on real time, not the game speed (ui.h) */
   bool revealed,closed;
   void (*done)(void *);
   void *arg;
 } E;
 static void reveal(void){
   if(E.revealed)return;
-  E.revealed=true;E.time=0;ui_play_sound("se/egg_hatch");
+  E.revealed=true;E.time=0;E.real_t0=ui_real_now();ui_play_sound("se/egg_hatch");
 }
 static bool input(ui_screen *s,ui_button b){
   (void)s;
@@ -109,7 +110,7 @@ static void draw(ui_screen *s,rr_screen which){
     if(E.time>=2000){snprintf(frame,sizeof frame,"%d",E.time<3500?0:E.time<4500?2:4);
       mui_image("egg/egg_crack",frame,160+shake,90,.5f,.5f);}
   }else{
-    const rr_frame *f=menu_sprite_frame(&E.sprite,(uint32_t)E.time);
+    const rr_frame *f=menu_sprite_frame(&E.sprite,(uint32_t)(ui_real_now()-E.real_t0));
     if(f){rr_draw_opts o=RR_DEFAULT_OPTS;o.origin_x=o.origin_y=.5f;rr_draw(f,160,90,&o);}
     else mui_text(TS_WINDOW,100,90,i18n_species_name(E.mon.species));
     if(E.time<250)rr_rect(-40,-30,400,240,RR_RGBA(255,255,255,(int)(255*(1-E.time/250))));

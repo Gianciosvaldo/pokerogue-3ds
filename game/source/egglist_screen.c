@@ -136,7 +136,7 @@ static void draw_canvas(void) {
   text_draw(TS_EGG_LIST, 8, 108, d.waves, &o);
   text_draw(TS_EGG_LIST, 8, 152, d.type, &o);
   /* the icons: upstream's sprites at scale 0.5, the one under the cursor bobbing between 0 and -2 every 200 ms (PokemonIconAnimHelper, ACTIVE) */
-  const int bob = ((int)(ui_now() / 200.0f)) & 1;
+  const int bob = ((int)(ui_real_now() / 200.0f)) & 1;
   for (int i = 0; i < egl_cell_count(&S.L); i++) {
     const int e = egl_cell_egg(&S.L, i);
     if (e < 0) continue;

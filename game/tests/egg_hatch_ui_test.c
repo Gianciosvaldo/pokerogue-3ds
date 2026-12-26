@@ -10,6 +10,8 @@ static int panel,chart,fill;static float atk_x,spatk_x,atk_y,value_y;static char
 void ui_push(ui_screen *s){assert(!top);top=s;}
 void ui_pop(void){ui_screen *s=top;assert(s);top=NULL;pops++;s->leave(s);}
 bool ui_input_repeating(void){return repeating;}
+static float real_ms;
+float ui_real_now(void){return real_ms;}   /* the clock the Pokemon's frames run on: not the game speed's (ui.h) */
 void ui_play_sound(const char *s){assert(s);}
 void mui_set_origin(rr_screen s,int x,int y){(void)s;(void)x;(void)y;}
 void rr_rect(float x,float y,float w,float h,rr_color c){if(c==RR_RGBA(0x60,0x6c,0x78,255))neutral++;if(c==RR_RGBA(32,43,56,255))panel++;
@@ -38,7 +40,8 @@ bool mui_image(const char *key,const char *f,float x,float y,float ox,float oy){
 const char* i18n_species_name(int id){assert(id>0);return "Hatched Pokemon";}
 bool menu_sprite_load(menu_sprite *s,const menu_mon *m,bool back){assert(!back);loaded=*m;s->n=1;return true;}
 void menu_sprite_free(menu_sprite *s){frees++;memset(s,0,sizeof *s);}
-const rr_frame *menu_sprite_frame(const menu_sprite *s,uint32_t ms){assert(s->n==1);(void)ms;return &frame;}
+static uint32_t frame_ms;
+const rr_frame *menu_sprite_frame(const menu_sprite *s,uint32_t ms){assert(s->n==1);frame_ms=ms;return &frame;}
 void rr_draw(const rr_frame *f,float x,float y,const rr_draw_opts *o){assert(f==&frame&&x==160&&y==90&&o->origin_x==.5f);mons++;}
 static void done(void *arg){assert(arg==&done_count&&!top);done_count++;}
 static void draw_top(void){top->draw(top,RR_TOP);top->draw(top,RR_BOTTOM);}
@@ -51,11 +54,14 @@ int main(void){
   int before=mons;draw_top();assert(mons==before&&eggs>0);
   top->update(top,2100);int old=cracks;draw_top();assert(cracks==old+1&&mons==before);
   repeating=true;top->input(top,BTN_ACTION);assert(!E.revealed);repeating=false;
+  real_ms=10000;   /* the real clock at the reveal */
   if(variant==0)top->input(top,BTN_CANCEL);else top->update(top,3000);
   assert(E.revealed);labels[0]=0;draw_top();assert(mons==before+1);
   assert(strstr(labels,"Nature: nature:adamant")&&strstr(labels,"Rare egg move: Tackle")&&strstr(labels,"31 (+31)")&&strstr(labels,"SP.ATK")&&neutral>0);
   assert(panel>0&&chart>0&&fill>0&&spatk_x+48<atk_x&&value_y-atk_y>=16);
   top->input(top,BTN_ACTION);assert(top); /* reveal must remain visible */
+  /* the Pokemon's frames come from real time since the reveal (250 ms here), not from the screen's own clock (400 ms of game time, three times as fast as real at Normal) */
+  top->update(top,400);real_ms=10250;draw_top();assert(frame_ms==250&&E.time==400);
   top->update(top,500);top->input(top,BTN_ACTION);assert(!top);
  }
  assert(done_count==3&&pops==3&&frees==3);

@@ -38,6 +38,7 @@ static struct {
   float sprite_wait;      /* ms until the sprite is loaded: the cursor has to rest first (the SD card is slow) */
   float now;              /* ms since open */
   float sprite_t0;
+  float real_t0;          /* mui_real_now() when the picture came: its frames run on real time (mui_real_now) */
 
   mui_msg msg;
   bool msg_on;
@@ -365,6 +366,7 @@ void starter_update(float dt) {
       S.sprite_tried = true;
       if (!menu_sprite_load(&S.sprite, &S.info.mon, false)) sprite_failed();
       S.sprite_t0 = S.now;
+      S.real_t0 = (float)mui_real_now();
     }
   } else if (S.info_species && !S.sprite.atlas && S.sprite_tries > 0 && S.sprite_tries < SPRITE_MAX_TRIES) {
     /* The picture did not load: the texture memory may have been full (the last run's battle graphics, a sheet of icons). Give back the
@@ -375,6 +377,7 @@ void starter_update(float dt) {
       if (menu_sprite_load(&S.sprite, &S.info.mon, false)) {
         S.sprite_tries = 0;
         S.sprite_t0 = S.now;
+        S.real_t0 = (float)mui_real_now();
       } else {
         sprite_failed();
       }
@@ -549,7 +552,7 @@ static void draw_panel(void) {
   if(m->pokerus)mui_text_c(TSX_PIXEL_8,65,1,"PKRS",MUI_RGB(0xb868d8),MUI_RGB(0x302838));
 
   /* the sprite, once the cursor has rested on the species */
-  const rr_frame* sf = menu_sprite_frame(&S.sprite, (uint32_t)(S.now - S.sprite_t0));
+  const rr_frame* sf = menu_sprite_frame(&S.sprite, (uint32_t)((float)mui_real_now() - S.real_t0));
   if (sf) {
     rr_draw_opts o = RR_DEFAULT_OPTS;
     o.origin_x = o.origin_y = 0.5f;
@@ -808,7 +811,7 @@ void starter_draw_top(void) {
     const mui_style ns = m->shiny ? TS_SUMMARY_GOLD : TS_SUMMARY;
     mui_text_c(TS_SUMMARY_DEX_NUM, 41 - w, MUI_H - 149 - h, num, mui_style_color(ns, false), mui_style_color(ns, true));
   }
-  const rr_frame* sf = menu_sprite_frame(&S.sprite, (uint32_t)(S.now - S.sprite_t0));
+  const rr_frame* sf = menu_sprite_frame(&S.sprite, (uint32_t)((float)mui_real_now() - S.real_t0));
   if (sf) {
     rr_draw_opts o = RR_DEFAULT_OPTS;
     o.origin_x = o.origin_y = 0.5f;

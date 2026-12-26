@@ -19,12 +19,12 @@ plant() {
   total=$((total + 1))
   [ "$st" = 1 ] || fails=$((fails + 1))
 }
-plant game-clock-for-frames         's/int frame = (int)(sprite_ms() \* 10 \/ 1000);/int frame = (int)(ui_now() * 10 \/ 1000);/'
+plant game-clock-for-frames         's/img_anim_frame(sd->sprite_key, (int)(sprite_ms() \* 10 \/ 1000))/img_anim_frame(sd->sprite_key, (int)(ui_now() * 10 \/ 1000))/'
 plant game-clock-for-loaded-sprite  's/return menu_sprite_frame(&sd->sprite, (uint32_t)sprite_ms());/return menu_sprite_frame(\&sd->sprite, (uint32_t)ui_now());/'
 plant game-clock-for-weird-dream    's/const rr_frame\* f = menu_sprite_frame(sp, (uint32_t)sprite_ms());/const rr_frame* f = menu_sprite_frame(sp, (uint32_t)ui_now());/'
 plant clock-ignored                 's/static float sprite_ms(void) { return real_clock ? real_clock() : ui_now(); }/static float sprite_ms(void) { return ui_now(); }/'
 plant no-fallback-without-a-clock   's/static float sprite_ms(void) { return real_clock ? real_clock() : ui_now(); }/static float sprite_ms(void) { return real_clock ? real_clock() : 0; }/'
-plant frames-at-12-fps              's/int frame = (int)(sprite_ms() \* 10 \/ 1000);/int frame = (int)(sprite_ms() * 12 \/ 1000);/'
+plant frames-at-12-fps              's/img_anim_frame(sd->sprite_key, (int)(sprite_ms() \* 10 \/ 1000))/img_anim_frame(sd->sprite_key, (int)(sprite_ms() * 12 \/ 1000))/'
 plant clock-halved                  's/static float sprite_ms(void) { return real_clock ? real_clock() : ui_now(); }/static float sprite_ms(void) { return real_clock ? real_clock() \/ 2 : ui_now(); }/'
 echo "plants: $total run, $fails not caught"
 [ "$fails" = 0 ]
