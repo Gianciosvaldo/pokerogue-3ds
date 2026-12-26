@@ -257,6 +257,10 @@ int main(void){
      assert(B.hud.biome[0]=='b'&&strlen(B.hud.biome)==sizeof B.hud.biome-1&&B.hud.wave==5&&!strcmp(B.hud.money,"P1"));}
     HUD_FRESH(9);bv_set_hud(5,NULL,NULL);assert(!B.hud.biome[0]&&!B.hud.money[0]&&B.hud.wave==5);
 
+    /* an encounter's talk comes as one message with its "$" pages, longer than any battle line: the view keeps all of it */
+    {static char talk[500];memset(talk,'a',sizeof talk-1);talk[250]='$';const bv_event said={.type=BEV_MESSAGE,.battler=-1,.text=talk,.prompt=true};
+     fresh(M_IDLE);bv_play(&said,1,NULL,NULL);assert(!strcmp(B.ev[0].text,talk)&&B.ev[0].prompt);}
+
     puts("Battle hotkeys: X cycles the bottom screen's three views and Y the game speed in every mode, repeats swallowed, the view outlives the battle, labels and debug rows drawn by view");
     return 0;
 }

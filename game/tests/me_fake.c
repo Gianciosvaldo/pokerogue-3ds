@@ -6,9 +6,16 @@
 
 #include "me_flow.h"
 
+/* RUNTEST_ME_TEXT: the encounter talks too. A two-page intro and a one-page "selected" line, both longer than 320 bytes (the longest real ones are),
+ * so the run driver test can check what reaches the message box. */
+bool me_fake_talks;
+#define LONG_100 "the quick brown Pokemon jumps over the lazy Snorlax and then it goes to sleep under a berry tree .. "
+const char me_fake_intro[] = "zzintro " LONG_100 LONG_100 "$" LONG_100 LONG_100 "zzend";
+const char me_fake_picked[] = "zzpicked " LONG_100 LONG_100 LONG_100 LONG_100 "zzend";
+
 void me_flow_intro(const gc_run* run, char* out, size_t n) {
   (void)run;
-  if (n) out[0] = 0;
+  if (n) snprintf(out, n, "%s", me_fake_talks ? me_fake_intro : "");
 }
 
 /* Set by the run driver test: called as an encounter's screen is about to be answered (the fake answers at once, so this is the last moment before the run is stepped
@@ -47,6 +54,7 @@ bool me_flow_open(const gc_run* run, void (*on_choice)(const me_choice* c, void*
         break;
       }
   }
+  if (me_fake_talks) snprintf(c.selected, sizeof c.selected, "%s", me_fake_picked);
   on_choice(&c, arg);
   return true;
 }
