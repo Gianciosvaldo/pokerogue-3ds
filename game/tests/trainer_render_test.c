@@ -3,7 +3,10 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
-#include "../source/battle_view.c"
+#ifndef BV_FILE
+#define BV_FILE "../source/battle_view.c"
+#endif
+#include BV_FILE
 
 const rr_draw_opts RR_DEFAULT_OPTS={0,0,1,1,0,0xffffffff};
 static rr_frame frame;
@@ -11,6 +14,9 @@ static char atlas[80], pose[20];
 static int frame_index, draws;
 static float px,py;
 static rr_draw_opts opts;
+static float zoom_now=1; static int zoom_sets;
+static float draw_zoom;   /* the zoom in effect when the last rr_draw came */
+static float dpx[16],dpy[16],dsx[16],dsy[16],dzm[16];   /* every draw, by its number & 15 (draws before it counted) */
 const rr_frame* mui_frame(const char* key,const char* name) {(void)key;(void)name;return &frame;}
 const rr_frame* img_anim_frame(const char* key,int n) {
   snprintf(atlas,sizeof atlas,"%s",key);frame_index=n;return &frame;
@@ -19,7 +25,8 @@ const rr_frame* img_frame(const char* key,const char* name) {
   snprintf(atlas,sizeof atlas,"%s",key);snprintf(pose,sizeof pose,"%s",name);return &frame;
 }
 void rr_draw(const rr_frame* f,float x,float y,const rr_draw_opts* o) {
-  assert(f==&frame);draws++;px=x;py=y;opts=*o;
+  assert(f==&frame);dpx[draws&15]=x;dpy[draws&15]=y;dsx[draws&15]=o->scale_x;dsy[draws&15]=o->scale_y;dzm[draws&15]=zoom_now;
+  draws++;px=x;py=y;opts=*o;draw_zoom=zoom_now;
 }
 /* the duel's fainted beetle sinking, cut at its spot (jobin_view_test has it): never here */
 void rr_draw_cropped(const rr_frame* f,float x,float y,int w,int h,const rr_draw_opts* o) {(void)f;(void)x;(void)y;(void)w;(void)h;(void)o;assert(!"a cropped draw");}
@@ -31,7 +38,6 @@ const rr_frame* rr_atlas_frame(const rr_atlas* a,int i) {(void)a;(void)i;return 
 const rr_frame* menu_sprite_frame(const menu_sprite* s,uint32_t ms) {(void)s;(void)ms;return &frame;}
 static void near(float x,float y) { assert(fabsf(x-y)<0.001f); }
 static float g_now=1000; float ui_now(void) { return g_now; }   /* D'Arby's table runs on the screens' clock */
-static float zoom_now=1; static int zoom_sets;
 void rr_set_zoom(float z,float cx,float cy) { (void)cx;(void)cy;zoom_now=z;zoom_sets++; } /* draw_trainers drops the field zoom for a JoJo challenger */
 int mui_reclaim_images(void) { return 0; } /* battle_view.c frees the menus' idle icon sheets before giving up on a sprite */
 void ba_debug_text(char* out, size_t n) { if (n) out[0] = 0; } /* battle_view.c's debug row asks battle_anim.c */
@@ -120,6 +126,50 @@ int main(void) {
    * JoJo trainers, its feet where the zoom puts them */
   field_zoom_cur=FIELD_ZOOM;   /* field_zoom(true) at scale 1, without its fit (that pulls in the image cache) */
   const float fz=field_zoom_cur;assert(fz>1);
+  /* Trainers 1:1 (lorenzo 2026-12-26: the opposing trainer "looks choppy"). The renderer takes the nearest texel, so the field's 1.2 draws every fifth
+   * row and column of a sprite twice. Every trainer (a pair's two, double-only art's one, the slides in and out) and the player's back sprite are drawn at
+   * scale 1 with no zoom in effect, the feet where the zoom puts them so they stand on the platform, and the field's zoom is back after each draw. */
+  {
+    zoom_now=fz;   /* field_zoom(true) has just set it */
+    B.trainer_visible=true;B.enemy_slide=0;B.trainer_show_ms=0;B.trainer_hide_ms=0;B.setup.trainer_keys[1][0]=0;
+    #define FLAT(k) do{near(dsx[(k)&15],1);near(dsy[(k)&15],1);near(dzm[(k)&15],1);near(zoom_now,fz);}while(0)
+    #define ZX(fx) (160+((fx)-160)*fz)
+    #define ZY(fy) (132+((fy)-132)*fz)
+    const char* keys[]={"images/trainer/rival_m","images/trainer/rival_f","images/trainer/youngster","images/trainer/custom/kars"};
+    for(int i=0;i<4;i++) {   /* a single sprite: double-only art (one key holding both people) is this too */
+      strcpy(B.setup.trainer_keys[0],keys[i]);int d0=draws;draw_trainers();
+      assert(draws==d0+1);near(dpx[d0&15],ZX(228));near(dpy[d0&15],ZY(80));FLAT(d0);
+    }
+    strcpy(B.setup.trainer_keys[0],"images/trainer/rival_m");strcpy(B.setup.trainer_keys[1],"images/trainer/rival_f");
+    int d0=draws;draw_trainers();   /* a pair: -4 and +28 from the platform's spot, each its own sprite */
+    assert(draws==d0+2);near(dpx[d0&15],ZX(224));near(dpy[d0&15],ZY(80));near(dpx[(d0+1)&15],ZX(256));near(dpy[(d0+1)&15],ZY(80));FLAT(d0);FLAT(d0+1);
+    B.setup.trainer_keys[1][0]=0;
+    B.enemy_slide=-100;d0=draws;draw_trainers();near(dpx[d0&15],ZX(128));FLAT(d0);B.enemy_slide=0;   /* sliding in with the platform */
+    {
+      const float e=ease(EASE_CUBIC_OUT,.5f);   /* BEV_TRAINER_SHOW: in from 16 px up and right */
+      B.trainer_show_ms=375;d0=draws;draw_trainers();near(dpx[d0&15],ZX(228+16*(1-e)));near(dpy[d0&15],ZY(80-16*(1-e)));FLAT(d0);B.trainer_show_ms=0;
+      const float h=ease(EASE_CUBIC_IN,.5f);    /* BEV_OVER_HEAVEN: back out the way he came */
+      B.trainer_hide_ms=375;d0=draws;draw_trainers();near(dpx[d0&15],ZX(228+16*h));near(dpy[d0&15],ZY(80-16*h));FLAT(d0);B.trainer_hide_ms=0;
+    }
+    /* a JoJo challenger a few px taller than 99 still sits that many physical px lower, not that many field px (the sink is after the zoom) */
+    strcpy(B.setup.trainer_keys[0],"images/trainer/custom/joshu");d0=draws;draw_trainers();near(dpx[d0&15],ZX(228));near(dpy[d0&15],ZY(80)+6);FLAT(d0);
+    /* the player's back sprite: standing, sliding in with the first arena, and the three throw poses */
+    B.player_trainer_visible=true;B.player_throw_ms=-1;
+    B.arena_player_x=0;d0=draws;draw_player_trainer();assert(draws==d0+1);near(dpx[d0&15],ZX(106));near(dpy[d0&15],ZY(186));FLAT(d0);
+    B.arena_player_x=300;d0=draws;draw_player_trainer();near(dpx[d0&15],ZX(406));near(dpy[d0&15],ZY(186));FLAT(d0);B.arena_player_x=0;
+    for(int k=0;k<4;k++) {
+      const float t[]={0,600,700,900};B.player_throw_ms=t[k];d0=draws;draw_player_trainer();
+      near(dpx[d0&15],ZX(106-142*t[k]/1000));near(dpy[d0&15],ZY(186));FLAT(d0);
+    }
+    B.player_trainer_visible=false;B.player_throw_ms=-1;B.trainer_visible=false;
+    /* with no field zoom there is nothing to take off and nothing to put back */
+    field_zoom_cur=1;zoom_now=1;B.trainer_visible=true;B.player_trainer_visible=true;
+    int sets0=zoom_sets;draw_trainers();draw_player_trainer();assert(zoom_sets==sets0);
+    B.trainer_visible=false;B.player_trainer_visible=false;field_zoom_cur=fz;zoom_now=fz;
+    #undef FLAT
+    #undef ZX
+    #undef ZY
+  }
   memset(B.me_sp,0,sizeof B.me_sp);B.me_n=1;B.enemy_slide=0;
   strcpy(B.me_sp[0].key,"images/mystery-encounters/dark_deal_scientist");B.me_sp[0].x=160;B.me_sp[0].y=164;B.me_sp[0].scale=1;
   int sets=zoom_sets;draw_me_intro();near(px,228);near(py,76);assert(zoom_sets==sets);

@@ -979,6 +979,16 @@ static void field_zoom(bool on) {
   rr_set_zoom(field_zoom_cur, 160, 132);
 }
 
+/* Draws `f` 1:1 whatever the field's zoom. Its origin (x, y), in field coordinates, goes where the zoom puts it, so a trainer's feet stay on the
+ * platform, but the art keeps its own pixels: the renderer samples the nearest texel, so at FIELD_ZOOM (1.2) every fifth row and column of a
+ * sprite is drawn twice and its outline steps unevenly (lorenzo, 2026-12-26: the opposing trainer "looks choppy"). `sink` is physical px, after the zoom. */
+static void draw_flat(const rr_frame* f, float x, float y, float sink, const rr_draw_opts* o) {
+  const float z = field_zoom_cur;
+  if (z != 1) rr_set_zoom(1, 160, 132);
+  rr_draw(f, 160 + (x - 160) * z, 132 + (y - 132) * z + sink, o);
+  if (z != 1) rr_set_zoom(z, 160, 132);
+}
+
 /* Trainer starts at (-72,80) and slides +300 with the enemy platform. Paired
  * trainers use the native -4/+28 offsets; double-only art is one sprite. */
 /* How many px lower a JoJo sprite a few px taller than 99 is drawn, its feet that much into the platform (lorenzo 2026-12-06: he had already trimmed
@@ -1008,18 +1018,12 @@ static void draw_trainers(void) {
       float k=ease(EASE_CUBIC_IN,fminf(B.trainer_hide_ms/750,1));
       x+=16*k;y-=16*k;
     }
-    if (!strncmp(B.setup.trainer_keys[k],"images/trainer/custom/",22)) {
-      /* a JoJo challenger (lorenzo, 2026-11-15) is drawn 1:1, not FIELD_ZOOM times bigger: the zoom (about (160, 132)) left room for only
-       * 83 px above the feet and doubled every fifth row and column of the art. The feet go where the zoom puts them, so he still stands
-       * on the platform; at 1:1 a sprite up to 99 px tall fits under the top of the screen (field y -30). */
-      const float z=field_zoom_cur;
-      const float sink=(float)jojo_sprite_sink(B.setup.trainer_keys[k]+22);
-      if (z!=1) rr_set_zoom(1,160,132);
-      rr_draw(frame,160+(x-160)*z,132+(y-132)*z+sink,&o);
-      if (z!=1) rr_set_zoom(z,160,132);
-      continue;
-    }
-    rr_draw(frame,x,y,&o);
+    /* A trainer is drawn 1:1, not FIELD_ZOOM times bigger (a JoJo challenger since lorenzo's 2026-11-15 ruling, every other trainer since 2026-12-26):
+     * the zoom (about (160, 132)) left room for only 83 px above the feet and doubled every fifth row and column of the art. The feet go where
+     * the zoom puts them, so the trainer still stands on the platform, and so do a pair's two places and the slides above; at 1:1 a sprite up to
+     * 99 px tall fits under the top of the screen (field y -30). */
+    const float sink = !strncmp(B.setup.trainer_keys[k], "images/trainer/custom/", 22) ? (float)jojo_sprite_sink(B.setup.trainer_keys[k] + 22) : 0;
+    draw_flat(frame, x, y, sink, &o);
   }
 }
 
@@ -1218,7 +1222,7 @@ static void draw_player_trainer(void) {
   if (!f) return;
   rr_draw_opts o=RR_DEFAULT_OPTS;o.origin_x=0.5f;o.origin_y=1;
   float x=throwing?106-142*ease(EASE_LINEAR,B.player_throw_ms/1000):106+B.arena_player_x;
-  rr_draw(f,x,186,&o);
+  draw_flat(f,x,186,0,&o);   /* 1:1 like the trainers across: feet where the zoom puts them */
 }
 
 static void draw_opening_ball(void) {
