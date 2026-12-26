@@ -697,6 +697,15 @@ sine, eased in over a quarter of a second) and lean toward him, until the hops e
 ball: three hops (`football_live_fx_ball_lift`) that die away by 1.05 s. A touchdown scored by the away team is celebrated the same way by its own players. `tests/live_art_test.c` pins who is in the
 pile and in what order, where each stands, the hop beat, the lean, the heads, the ball and that the shadow follows; `tests/celebration_plant.sh` plants 34 faults (CI). Not seen on a console.
 
+**The confetti and the flash against the weather and the terrain (lorenzo 2026-12-26, "make sure the confetti interact the way they're supposed to with weather, and terrain effects").** The terrain is on the
+ground (depth .035, submitted right after the stadium), the weather stays over everything (tint .44, glare .45, particles .46). The 40 pieces of confetti were at .5 and the touchdown's white flash at .74, and both
+were submitted before the weather: citro2d hides a rectangle drawn later at a lower depth where an earlier one was drawn, so every piece cut a hole in the rain, the sand and the glare, and the flash (the whole
+window) hid the weather's tint and particles for its third of a second. Now the confetti is in the air at `CONFETTI_Z` .35 (over the players' marks at .3 and the terrain, under the weather) and the flash is its
+own call, `football_live_fx_flash`, made right after the weather. `tests/live_art_test.c` records the order the rectangles of a frame are submitted in and checks, for every weather with every terrain, that all
+the confetti comes before the weather's first rectangle, the terrain's tint before the first piece, the flash after the weather's last rectangle, that the weather and the specks have exactly the rectangles they
+have without a touchdown, and the timing (the flash lasts 0.3 s, the confetti 2.4 s, nothing for another kind of moment or before the score); 16 more faults in `tests/celebration_plant.sh` (50). Motion is not
+changed: the confetti does not drift with the wind or fall faster in the rain (nothing in the match says it should, asked). Not seen on a console.
+
 **The HUD's look (lorenzo 2026-12-21, "why the yellow and blue for the score board", it did not match PokeRogue).** The scoreboard, the banner and the candy line are the game's own
 window (`ui_window`, so the Window Type setting picks the skin) with its own fonts: the emerald at 16 px, and the pixel font at 8 px when a line does not fit. The small labels (receiver
 numbers, "A: fair catch", the lightning word) use the same fonts in plain boxes (`hud_chip`), because a skin's 8 px border is too big for them. The words are white (248) and only numbers

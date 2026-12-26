@@ -49,12 +49,20 @@ static float speck_left,speck_top,speck_right,speck_bottom;
 /* Depth is tested on the console: a rectangle drawn after one of a greater depth is hidden where that one is. So the terrain (at .035) is submitted before anything above it in a frame;
  * a frame starts with the window's outline at depth 0. */
 static bool above_ground_seen;
+/* The order the rectangles of a frame are submitted in, for what the weather must not be hidden by: the weather's rectangles (depths .44 to .46), the touchdown's confetti (.35: in the air,
+ * under the weather, over the ground) and the touchdown's flash (.74, the whole window), and the terrain's tint (.035). */
+static unsigned seq,weather_first,weather_last,confetti_rects,confetti_first,confetti_last,td_flash_rects,td_flash_seq,ground_tint_seq;
 static unsigned base_dark,base_green,base_red,base_other;static float base_w_dark,base_w_green,base_h_dark,base_h_green;
 static float dark_cx,dark_w_min=1000;static bool check_shadow; /* the centre of the last base drawn, and whether each sprite must stand over the base drawn just before it */
 static bool capture;static float cap_x0,cap_y0,cap_x1,cap_y1; /* the extent of the rectangles drawn while a card is being drawn */
 /* The engine records these (football_live_fx); the art only reads them, so the test writes them itself. */
 static void put_fx(FootballLive *m,unsigned kind,unsigned actor,unsigned other,int side){m->fx[m->fx_next]=(FootballFx){(uint8_t)kind,(uint8_t)actor,(uint8_t)other,(int8_t)side,m->steps,m->actors[actor].x,m->actors[actor].y};m->fx_next=(uint8_t)((m->fx_next+1)%FB_FX_COUNT);}
 bool C2D_DrawRectSolid(float x,float y,float z,float w,float h,u32 color){
+    ++seq;
+    if(z>.4395f && z<.4605f){if(!weather_first)weather_first=seq;weather_last=seq;}
+    if(z>.3495f && z<.3505f){++confetti_rects;if(!confetti_first)confetti_first=seq;confetti_last=seq;assert(w<=5.01f && h<=5.01f);} /* 2 to 5 px (less where the window cuts a piece) */
+    if(z>.7395f && z<.7405f){assert(x==0 && y==44 && w==400 && h==196);++td_flash_rects;td_flash_seq=seq;}
+    if(z>.0349f && z<.0351f)ground_tint_seq=seq;
     if(z<.0001f && x==0 && y==44 && w==400 && h==196)above_ground_seen=false;
     if(z>.0356f)above_ground_seen=true;
     if(z>.0345f && z<.0365f)assert(!above_ground_seen && "the terrain is submitted before anything of a greater depth");
@@ -319,7 +327,7 @@ int main(void)
         renderer.weather=renderer.terrain=0;renderer.flash=0;
         tint_rects=glare_rects=particle_rects=flash_rects=bolt_rects=0;rects=0;drawn=0;art_top(&renderer,&career,&camera,5000);
         const unsigned clear_rects=rects;assert(!tint_rects && !glare_rects && !particle_rects && !flash_rects && !bolt_rects);
-        #define RESET_COUNTS() do{tint_rects=glare_rects=particle_rects=flash_rects=bolt_rects=0;ground_tint_rects=ground_speck_rects=0;particle_x=particle_y=ground_x=ground_y=0;speck_left=speck_top=1e9f;speck_right=speck_bottom=-1e9f;rects=0;drawn=0;}while(0)
+        #define RESET_COUNTS() do{seq=weather_first=weather_last=confetti_rects=confetti_first=confetti_last=td_flash_rects=td_flash_seq=ground_tint_seq=0;tint_rects=glare_rects=particle_rects=flash_rects=bolt_rects=0;ground_tint_rects=ground_speck_rects=0;particle_x=particle_y=ground_x=ground_y=0;speck_left=speck_top=1e9f;speck_right=speck_bottom=-1e9f;rects=0;drawn=0;}while(0)
         /* where the pitch is on the screen (the 100 yards between the goal lines by 53.3, cut to the window under the scoreboard: the end zones are not tinted) */
         #define PITCH_LEFT fmaxf(0,football_camera_x(&camera,10))
         #define PITCH_TOP fmaxf(44,football_camera_y(&camera,0))
@@ -359,6 +367,49 @@ int main(void)
         }
         renderer.weather=FB_WEATHER_RAIN;renderer.terrain=FB_TERRAIN_GRASSY;RESET_COUNTS();art_top(&renderer,&career,&camera,5000);assert(tint_rects==1 && ground_tint_rects==1 && particle_rects<=36 && ground_speck_rects<=14); /* both at once, each at its own depth */
         renderer.weather=renderer.terrain=0;
+        /* The touchdown's confetti is in the air (lorenzo 2026-12-26): over the terrain, which is on the ground, and under the weather, which stays over everything. Citro2d hides a rectangle drawn later at
+         * a lower depth where an earlier one was drawn, so the order the rectangles are submitted in matters as much as their depths: every piece of confetti is submitted before the weather's tint,
+         * particles and glare, the terrain's tint before every piece, and the flash (the whole window, a third of a second) after the weather, or the weather would vanish for it. */
+        {
+            memset(m->fx,0,sizeof m->fx);m->fx_next=0;
+            for(unsigned weather=0;weather<FB_WEATHER_COUNT;++weather)for(unsigned terrain=0;terrain<FB_TERRAIN_COUNT;++terrain){
+                renderer.weather=(uint8_t)weather;renderer.terrain=(uint8_t)terrain;
+                m->steps=9000;memset(m->fx,0,sizeof m->fx);m->fx_next=0;
+                RESET_COUNTS();art_top(&renderer,&career,&camera,5000);
+                assert(!confetti_rects && !td_flash_rects); /* nothing at those depths without a touchdown */
+                const unsigned plain_particles=particle_rects,plain_tint=tint_rects,plain_glare=glare_rects,plain_ground=ground_speck_rects;
+                put_fx(m,FB_FX_TOUCHDOWN,2,22,1);
+                m->steps=9006; /* a tenth of a second after the score: the flash, the first pieces (a piece starts above the window, which cuts it) */
+                RESET_COUNTS();art_top(&renderer,&career,&camera,5000);
+                assert(td_flash_rects==1 && confetti_rects==4 && confetti_first<confetti_last); /* four of the 40 pieces have come into the window, the others start above it */
+                assert(particle_rects==plain_particles && tint_rects==plain_tint && glare_rects==plain_glare && ground_speck_rects==plain_ground); /* nothing of the weather or the terrain is lost to it */
+                if(weather){assert(weather_first && confetti_last<weather_first && td_flash_seq>weather_last);}else assert(!weather_first && td_flash_seq>confetti_last);
+                if(terrain)assert(ground_tint_rects==1 && ground_tint_seq && ground_tint_seq<confetti_first && ground_tint_seq<td_flash_seq);
+                m->steps=9060; /* a second after: the pieces, no flash */
+                RESET_COUNTS();art_top(&renderer,&career,&camera,5000);
+                assert(td_flash_rects==0 && confetti_rects==38 && confetti_first<confetti_last); /* 40 pieces, two of them fell past the right edge */
+                assert(particle_rects==plain_particles && tint_rects==plain_tint && glare_rects==plain_glare && ground_speck_rects==plain_ground);
+                if(weather)assert(weather_first && confetti_last<weather_first);
+                if(terrain)assert(ground_tint_rects==1 && ground_tint_seq<confetti_first);
+                m->steps=9017; /* 0.28 s: the flash is still there, 0.32 s: gone */
+                RESET_COUNTS();art_top(&renderer,&career,&camera,5000);assert(td_flash_rects==1);
+                m->steps=9019;RESET_COUNTS();art_top(&renderer,&career,&camera,5000);assert(td_flash_rects==0 && confetti_rects>0);
+                m->steps=9138; /* 2.3 s: the last pieces, 2.5 s: none */
+                RESET_COUNTS();art_top(&renderer,&career,&camera,5000);assert(confetti_rects>0 && !td_flash_rects);
+                m->steps=9150;RESET_COUNTS();art_top(&renderer,&career,&camera,5000);assert(!confetti_rects && !td_flash_rects);
+                m->steps=9200;RESET_COUNTS();art_top(&renderer,&career,&camera,5000);assert(!confetti_rects && !td_flash_rects);
+            }
+            /* nothing but a touchdown flashes or throws confetti, and not before it has happened */
+            renderer.weather=renderer.terrain=0;
+            for(unsigned kind=FB_FX_JUKE;kind<=FB_FX_INCOMPLETE;++kind){
+                if(kind==FB_FX_TOUCHDOWN)continue;
+                memset(m->fx,0,sizeof m->fx);m->fx_next=0;m->steps=9400;put_fx(m,kind,3,22,1);m->steps=9406;
+                RESET_COUNTS();art_top(&renderer,&career,&camera,5000);assert(!td_flash_rects && !confetti_rects);
+            }
+            memset(m->fx,0,sizeof m->fx);m->fx_next=0;m->steps=9500;put_fx(m,FB_FX_TOUCHDOWN,2,22,1);m->steps=9490;
+            RESET_COUNTS();art_top(&renderer,&career,&camera,5000);assert(!td_flash_rects && !confetti_rects);
+            memset(m->fx,0,sizeof m->fx);m->fx_next=0;renderer.weather=renderer.terrain=0;
+        }
         /* lightning: nothing without a strike; with one, the flash fades with the renderer's number, the bolt goes down to the struck player, a word stays over him */
         m->zap_actor=22;renderer.flash=1;flash_rects=bolt_rects=0;drawn=0;art_top(&renderer,&career,&camera,0);assert(!flash_rects && !bolt_rects);
         m->zap_actor=3;m->actors[3].zap=1;renderer.flash=1;flash_rects=bolt_rects=0;texts_n=0;drawn=0;art_top(&renderer,&career,&camera,0);

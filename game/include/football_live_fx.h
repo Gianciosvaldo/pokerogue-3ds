@@ -19,6 +19,9 @@ float football_live_fx_ball_lift(const FootballLive *match);
 void football_live_fx_shake(const FootballLive *match,float *dx,float *dy);
 /* Grows a banner for a moment when a big play lands: 1 when nothing is happening. */
 float football_live_fx_banner_scale(const FootballLive *match);
-/* Dust, speed lines, ghosts, impact stars, rings, popups, the touchdown flash and confetti; drawn above the players. */
+/* Dust, speed lines, ghosts, impact stars, rings, popups and confetti; drawn above the players. The confetti is in the air under the weather (depth .35, the weather's tint is .44), over
+ * the terrain, which is on the ground (.035). */
 void football_live_fx_draw(FootballRenderer *r,const FootballCareer *career,const FootballCamera *camera);
+/* The touchdown's white flash over the whole window: call it AFTER the weather has been drawn (a later rectangle at a lower depth is hidden where an earlier one was drawn). */
+void football_live_fx_flash(FootballRenderer *renderer,const FootballCareer *career);
 #endif

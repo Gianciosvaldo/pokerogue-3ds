@@ -14,17 +14,21 @@ restore() { cp "$WORK/fx.orig" "$FX"; cp "$WORK/art.orig" "$ART"; }
 trap 'restore' EXIT
 trap 'restore; exit 130' INT TERM HUP PIPE
 fails=0; total=0
-plant() { # name file old new
-  NAME=$1; FILE=$2; OLD=$3; NEW=$4
+plant() { # name file old new [old2 new2: a second change in the same file, for moving one call past another]
+  NAME=$1; FILE=$2; OLD=$3; NEW=$4; OLD2=${5:-}; NEW2=${6:-}
   if [ -n "${ONLY:-}" ] && ! echo " $ONLY " | grep -q " $NAME "; then return; fi   # ONLY="name name": try just those while writing a plant
   restore
-  python3 -I - "$FILE" "$OLD" "$NEW" <<'PY' || { echo "$NAME: the change didn't apply exactly once"; exit 2; }
+  python3 -I - "$FILE" "$OLD" "$NEW" "$OLD2" "$NEW2" <<'PY' || { echo "$NAME: the change didn't apply exactly once"; exit 2; }
 import sys
-p, old, new = sys.argv[1:4]
+p, old, new, old2, new2 = sys.argv[1:6]
 s = open(p).read()
-if s.count(old) != 1:
-    sys.exit(1)
-open(p, "w").write(s.replace(old, new))
+for o, n in ((old, new), (old2, new2)):
+    if o == "" and n == "":
+        continue
+    if s.count(o) != 1:
+        sys.exit(1)
+    s = s.replace(o, n)
+open(p, "w").write(s)
 PY
   rm -rf "$WORK/build"
   make -C "$ROOT/football-core" BUILD="$WORK/build" live-art-test >"$WORK/out.txt" 2>&1
@@ -75,5 +79,23 @@ plant spike-too-high       "$FX" '9*(1-u)*(1-u)*fabsf(sinf(u*3*PI_F))' '19*(1-u)
 # what is drawn under them
 plant shadow-stays        "$ART" 'else rect(x+gx-shadow/2,y+gy+8,shadow,4,.10f,C2D_Color32(15,50,23,220));' 'else rect(x-shadow/2,y+gy+8,shadow,4,.10f,C2D_Color32(15,50,23,220));'
 plant shadow-grows-on-run "$ART" 'float lift=pose.dy-pose.gy<0?pose.gy-pose.dy:0,' 'float lift=pose.dy<0?-pose.dy:0,'
+# the confetti is in the air (over the terrain, under the weather) and the flash comes after the weather
+FLASH_CALL='football_live_fx_flash(r,c); /* after the weather'"'"'s tint and particles, or they are hidden for the flash'"'"'s third of a second */'
+plant confetti-over-weather  "$FX" '#define CONFETTI_Z .35f' '#define CONFETTI_Z .5f'
+plant confetti-under-players "$FX" '#define CONFETTI_Z .35f' '#define CONFETTI_Z .25f'
+plant confetti-fewer         "$FX" 'for(unsigned k=0;k<40;++k){' 'for(unsigned k=0;k<30;++k){'
+plant confetti-more          "$FX" 'for(unsigned k=0;k<40;++k){' 'for(unsigned k=0;k<50;++k){'
+plant confetti-goes-on       "$FX" 'if(age<2.4f){' 'if(age<2.9f){'
+plant confetti-ends-early    "$FX" 'if(age<2.4f){' 'if(age<2.0f){'
+plant confetti-after-weather "$ART" '    football_live_fx_draw(r,c,cam);' '    (void)0;' "$FLASH_CALL" 'football_live_fx_draw(r,c,cam);football_live_fx_flash(r,c);'
+plant flash-before-weather   "$ART" "$FLASH_CALL" '(void)0;' '    field_effects(r,m,cam,ms);' '    football_live_fx_flash(r,c);field_effects(r,m,cam,ms);'
+plant flash-never-drawn      "$ART" "$FLASH_CALL" '(void)0;'
+plant flash-twice            "$ART" "$FLASH_CALL" 'football_live_fx_flash(r,c);football_live_fx_flash(r,c);'
+plant flash-never            "$FX" 'age>=0 && age<.3f)box(0,44,400,196' 'age>=0 && age<.0f)box(0,44,400,196'
+plant flash-too-long         "$FX" 'age>=0 && age<.3f)box(0,44,400,196' 'age>=0 && age<.5f)box(0,44,400,196'
+plant flash-too-short        "$FX" 'age>=0 && age<.3f)box(0,44,400,196' 'age>=0 && age<.2f)box(0,44,400,196'
+plant flash-any-moment       "$FX" 'f->kind==FB_FX_TOUCHDOWN && age>=0 && age<.3f)box(0,44,400,196' 'age>=0 && age<.3f)box(0,44,400,196'
+plant flash-before-the-score "$FX" 'f->kind==FB_FX_TOUCHDOWN && age>=0 && age<.3f)box(0,44,400,196' 'f->kind==FB_FX_TOUCHDOWN && age<.3f)box(0,44,400,196'
+plant flash-wrong-depth      "$FX" '.74f,tone(255,255,255,(1-age/.3f)*.6f));' '.5f,tone(255,255,255,(1-age/.3f)*.6f));'
 echo "$((total - fails)) of $total planted changes were caught"
 [ "$fails" = 0 ]
