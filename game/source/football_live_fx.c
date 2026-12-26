@@ -1,5 +1,6 @@
 #include "football_live_fx.h"
 #include "football_live_systems.h"
+#include "football_camera.h"
 #include <math.h>
 #include <string.h>
 #define PI_F 3.14159265f
@@ -25,9 +26,40 @@ static void words(FootballRenderer *r,const char *s,float x,float y,float scale,
 {
     C2D_Text t;C2D_TextParse(&t,r->text,s);C2D_TextOptimize(&t);C2D_DrawText(&t,C2D_WithColor,x,y,.9f,scale,scale,color);
 }
+/* The touchdown celebration (lorenzo 2026-12-26: "a teammate coming to celebrate with him"). The scorer hops three times where he stands (the dead ball
+ * freezes everyone, so all of this is the picture and never the match). Up to CELEBRATE_MAX of his teammates within CELEBRATE_REACH yards run over, the
+ * nearest first, and stand on his two sides (each from the side he comes from, a second one behind the first), then jump with him; the other team's
+ * players near him hang their heads. A beat after the score the scorer spikes the ball, which bounces three times (football_live_fx_ball_lift). */
+#define CELEBRATE_REACH 15.0f
+#define CELEBRATE_MAX 4
+#define CELEBRATE_RUN_SECONDS 1.0f
+#define CELEBRATE_HOP_SECONDS .7f
+#define CELEBRATE_JUMP_FROM .8f
+/* Where a teammate of the scorer ends up beside him, in pixels from where he stands now; false for one who is not in the pile. */
+static bool celebrant_spot(const FootballLive *m,const FootballFx *f,unsigned actor,float *dx,float *dy,float *toward)
+{
+    const unsigned scorer=f->actor;
+    if(scorer>=22 || actor>=22 || actor==scorer || (actor<11)!=(scorer<11))return false;
+    const FootballLiveActor *s=&m->actors[scorer],*me=&m->actors[actor];
+    const float mine=hypotf(me->x-s->x,me->y-s->y);
+    if(!(mine<=CELEBRATE_REACH))return false;
+    unsigned rank=0,depth=0;
+    const float side=me->x>=s->x?1.f:-1.f;
+    for(unsigned i=0;i<22;++i){
+        if(i==scorer || i==actor || (i<11)!=(scorer<11))continue;
+        const FootballLiveActor *o=&m->actors[i];const float d=hypotf(o->x-s->x,o->y-s->y);
+        if(!(d<=CELEBRATE_REACH) || !(d<mine || (d==mine && i<actor)))continue;
+        ++rank;if((o->x>=s->x?1.f:-1.f)==side)++depth; /* earlier in line, and on the same side of him */
+    }
+    if(rank>=CELEBRATE_MAX)return false;
+    *dx=(s->x-me->x)*FB_CAMERA_SCALE+side*(21.f+12.f*(float)depth);
+    *dy=(s->y-me->y)*FB_CAMERA_SCALE*FB_CAMERA_SQUASH+((depth&1)?-4.f:3.f);
+    *toward=-side;
+    return true;
+}
 FootballFxPose football_live_fx_pose(const FootballLive *m,unsigned actor)
 {
-    FootballFxPose p={0,0,0,1,1};
+    FootballFxPose p={0,0,0,1,1,0,0};
     if(!m || actor>=22)return p;
     for(unsigned i=0;i<FB_FX_COUNT;++i){
         const FootballFx *f=&m->fx[i];float age=age_of(m,f),s=(float)f->side;
@@ -69,11 +101,20 @@ FootballFxPose football_live_fx_pose(const FootballLive *m,unsigned actor)
             if(done_to && age<.35f)p.dy-=3*arc(age/.35f);
             break;
         case FB_FX_TOUCHDOWN:{
-            /* The scorer jumps three times; the teammates around join in a beat apart. */
-            if(doer && age<2.1f){float h=fabsf(sinf(age/.7f*PI_F));p.dy-=17*h;p.sy+=.1f*h-.12f*(1-h);p.angle+=.35f*sinf(age*9)*(1-age/2.1f);}
-            else if(!doer && (actor<11)==(f->actor<11) && hypotf(m->actors[actor].x-f->x,m->actors[actor].y-f->y)<15){
-                float t=age-(float)(actor%5)*.11f;
-                if(t>0 && t<1.8f)p.dy-=9*fabsf(sinf(t/.6f*PI_F));
+            /* The scorer jumps three times; his teammates run over and jump with him, the other side hangs its head. */
+            if(doer){if(age<2.1f){float h=fabsf(sinf(age/.7f*PI_F));p.dy-=17*h;p.sy+=.1f*h-.12f*(1-h);p.angle+=.35f*sinf(age*9)*(1-age/2.1f);}break;}
+            float gx,gy,toward;
+            if(celebrant_spot(m,f,actor,&gx,&gy,&toward)){
+                const float run=ease_out((age-(float)(actor%3)*.05f)/CELEBRATE_RUN_SECONDS);
+                p.gx+=gx*run;p.gy+=gy*run;p.dx+=gx*run;p.dy+=gy*run;
+                if(age<CELEBRATE_RUN_SECONDS)p.dy-=2*(1-run)*fabsf(sinf(age*16)); /* the stride, which settles as he arrives */
+                if(age>=CELEBRATE_JUMP_FROM && age<2.1f){ /* the scorer's own hop (same beat), eased in over a quarter of a second */
+                    const float h=fabsf(sinf(age/CELEBRATE_HOP_SECONDS*PI_F))*clampf((age-CELEBRATE_JUMP_FROM)/.25f,0,1);
+                    p.dy-=13*h;p.angle+=FB_FX_TURN*toward*.16f*h;p.sy+=.08f*h-.1f*(1-h);
+                }
+            }else if((actor<11)!=(f->actor<11) && hypotf(m->actors[actor].x-m->actors[f->actor].x,m->actors[actor].y-m->actors[f->actor].y)<12){
+                /* The ones who were beaten: a head hung and a slump, away from the scorer. */
+                float k=ease_out(age/.4f);p.dy+=2*k;p.sy-=.06f*k;p.angle+=FB_FX_TURN*(m->actors[actor].x>=m->actors[f->actor].x?1.f:-1.f)*.1f*k;
             }
             break;}
         default:break;
@@ -88,6 +129,8 @@ float football_live_fx_ball_lift(const FootballLive *m)
     for(unsigned i=0;i<FB_FX_COUNT;++i){
         const FootballFx *f=&m->fx[i];float age=age_of(m,f);
         if(f->kind==FB_FX_INCOMPLETE && age>=0 && age<.5f)lift=fmaxf(lift,7*(1-age/.5f)*fabsf(sinf(age/.25f*PI_F)));
+        /* The scorer slams the ball down a beat after the score: three hops, each smaller, ending flat at 1.05 s. */
+        if(f->kind==FB_FX_TOUCHDOWN && age>=.25f && age<1.05f){float u=(age-.25f)/.8f;lift=fmaxf(lift,9*(1-u)*(1-u)*fabsf(sinf(u*3*PI_F)));}
     }
     return lift;
 }

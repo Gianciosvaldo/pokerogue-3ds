@@ -611,6 +611,15 @@ impact stars and rings are plain rectangles. An incomplete pass is kept small: t
 (`football_live_fx_ball_lift`, which the field art subtracts from the ball's height), a little dust, a small INCOMPLETE popup, the receiver
 sags and shakes his head and a defender who was there hops. The banner now sits at the top of the field so the players stay in view.
 
+**The touchdown celebration (lorenzo 2026-12-26, "a celebration after a touchdown ... a teammate coming to celebrate with him").** The scorer's three hops, the confetti, the flash and the shake were
+there from #446; what was missing was anybody coming to him. The dead ball freezes all 22 actors, so the celebration is picture only (`celebrant_spot` in `football_live_fx.c`: no engine state, no
+random number, nothing saved). Up to `CELEBRATE_MAX` (4) of his teammates within `CELEBRATE_REACH` (15 yd) run to him, the nearest first (a tie goes to the lower-numbered), over
+`CELEBRATE_RUN_SECONDS` (1 s, each a few hundredths of a second after the one before); each ends up on the side of the scorer he came from, the first on a side 21 px out and the next one 12 px
+farther and a few pixels higher (`FootballFxPose.gx/gy` is this walk, which the shadow and base follow, while `dx/dy` carry the whole sprite). From 0.8 s they jump on the scorer's own beat (the same
+sine, eased in over a quarter of a second) and lean toward him, until the hops end at 2.1 s. The other team's players within 12 yd of him hang their heads. A beat after the score the scorer spikes the
+ball: three hops (`football_live_fx_ball_lift`) that die away by 1.05 s. A touchdown scored by the away team is celebrated the same way by its own players. `tests/live_art_test.c` pins who is in the
+pile and in what order, where each stands, the hop beat, the lean, the heads, the ball and that the shadow follows; `tests/celebration_plant.sh` plants 34 faults (CI). Not seen on a console.
+
 **The HUD's look (lorenzo 2026-12-21, "why the yellow and blue for the score board", it did not match PokeRogue).** The scoreboard, the banner and the candy line are the game's own
 window (`ui_window`, so the Window Type setting picks the skin) with its own fonts: the emerald at 16 px, and the pixel font at 8 px when a line does not fit. The small labels (receiver
 numbers, "A: fair catch", the lightning word) use the same fonts in plain boxes (`hud_chip`), because a skin's 8 px border is too big for them. The words are white (248) and only numbers

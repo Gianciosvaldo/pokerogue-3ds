@@ -50,6 +50,7 @@ static float speck_left,speck_top,speck_right,speck_bottom;
  * a frame starts with the window's outline at depth 0. */
 static bool above_ground_seen;
 static unsigned base_dark,base_green,base_red,base_other;static float base_w_dark,base_w_green,base_h_dark,base_h_green;
+static float dark_cx,dark_w_min=1000;static bool check_shadow; /* the centre of the last base drawn, and whether each sprite must stand over the base drawn just before it */
 static bool capture;static float cap_x0,cap_y0,cap_x1,cap_y1; /* the extent of the rectangles drawn while a card is being drawn */
 /* The engine records these (football_live_fx); the art only reads them, so the test writes them itself. */
 static void put_fx(FootballLive *m,unsigned kind,unsigned actor,unsigned other,int side){m->fx[m->fx_next]=(FootballFx){(uint8_t)kind,(uint8_t)actor,(uint8_t)other,(int8_t)side,m->steps,m->actors[actor].x,m->actors[actor].y};m->fx_next=(uint8_t)((m->fx_next+1)%FB_FX_COUNT);}
@@ -58,7 +59,7 @@ bool C2D_DrawRectSolid(float x,float y,float z,float w,float h,u32 color){
     if(z>.0356f)above_ground_seen=true;
     if(z>.0345f && z<.0365f)assert(!above_ground_seen && "the terrain is submitted before anything of a greater depth");
     if(z>.0995f && z<.1005f){
-        if(color==C2D_Color32(15,50,23,220)){++base_dark;base_w_dark=w;base_h_dark=h;}
+        if(color==C2D_Color32(15,50,23,220)){++base_dark;base_w_dark=w;base_h_dark=h;dark_cx=x+w/2;if(w<dark_w_min)dark_w_min=w;}
         else if(color==C2D_Color32(86,226,110,240)){++base_green;base_w_green=w;base_h_green=h;}
         else if(color==C2D_Color32(238,70,70,240))++base_red;
         else ++base_other;
@@ -88,7 +89,7 @@ bool C2D_DrawRectSolid(float x,float y,float z,float w,float h,u32 color){
     if(capture){cap_x0=fminf(cap_x0,x);cap_y0=fminf(cap_y0,y);cap_x1=fmaxf(cap_x1,x+w);cap_y1=fmaxf(cap_y1,y+h);}return true;}
 const rr_frame *football_render_front_frame(const FootballRenderer *r,unsigned slot,uint32_t ms){(void)r;(void)ms;assert(slot<22);return &frame;}
 static float last_angle,last_sx=1,last_sy=1,last_x,last_y;
-bool football_render_draw_sprite_pose(const rr_frame *f,float x,float y,float scale,bool flip,float sx,float sy,float angle){assert(f && scale>0 && sx>0 && sy>0 && isfinite(x) && isfinite(y) && isfinite(angle) && drawn<22);mirror[drawn++]=flip;last_x=x;last_y=y;last_sx=sx;last_sy=sy;last_angle=angle;return true;}
+bool football_render_draw_sprite_pose(const rr_frame *f,float x,float y,float scale,bool flip,float sx,float sy,float angle){assert(f && scale>0 && sx>0 && sy>0 && isfinite(x) && isfinite(y) && isfinite(angle) && drawn<22);if(check_shadow)assert(fabsf(dark_cx-x)<.01f);mirror[drawn++]=flip;last_x=x;last_y=y;last_sx=sx;last_sy=sy;last_angle=angle;return true;}
 /* One frame of the top screen: what the game's text and windows were asked to draw goes into seen[] (with its depth and size in canvas px as "scale") and the windows are counted with the
  * label boxes. Every frame: the depth is back at 0, a window's words (depth .79 and up) are inside a window drawn no deeper than they are, and no two words overlap. */
 static void art_top(FootballRenderer *r,const FootballCareer *c,const FootballCamera *camera,unsigned ms)
@@ -388,10 +389,12 @@ int main(void)
                 m->steps=2000+step;
                 for(unsigned who=0;who<22;++who){
                     FootballFxPose p=football_live_fx_pose(m,who);
-                    assert(isfinite(p.dx) && isfinite(p.dy) && isfinite(p.angle) && p.dx>-20 && p.dx<20 && p.dy>-24 && p.dy<8 && fabsf(p.angle)<1.6f && p.sx>.7f && p.sx<1.3f && p.sy>.7f && p.sy<1.3f);
+                    const float reach_x=kind==FB_FX_TOUCHDOWN?160:20,reach_y=kind==FB_FX_TOUCHDOWN?100:8; /* a teammate runs across to the scorer on a touchdown: 15 yd is 136 px */
+                    assert(isfinite(p.dx) && isfinite(p.dy) && isfinite(p.angle) && p.dx>-reach_x && p.dx<reach_x && p.dy>-24-(reach_y>8?reach_y:0) && p.dy<reach_y && fabsf(p.angle)<1.6f && p.sx>.7f && p.sx<1.3f && p.sy>.7f && p.sy<1.3f);
                     moved|=p.dx!=0 || p.dy!=0 || p.angle!=0;
-                    if(who==4 && kind==FB_FX_TOUCHDOWN)assert(p.dy==0); /* too far from the scorer to celebrate */
-                    if(who>=5 && who!=16 && kind!=FB_FX_TOUCHDOWN)assert(p.dx==0 && p.dy==0 && p.angle==0); /* only the people involved move */
+                    if(who==4 && kind==FB_FX_TOUCHDOWN)assert(p.dy==0 && p.gx==0 && p.gy==0); /* too far from the scorer to celebrate */
+                    if(who>=5 && who!=16 && kind!=FB_FX_TOUCHDOWN)assert(p.dx==0 && p.dy==0 && p.angle==0 && p.gx==0 && p.gy==0); /* only the people involved move */
+                    if(kind!=FB_FX_TOUCHDOWN)assert(p.gx==0 && p.gy==0); /* only the touchdown walks anyone across the turf */
                 }
                 football_live_fx_shake(m,&sx,&sy);assert(isfinite(sx) && isfinite(sy) && fabsf(sx)<=8 && fabsf(sy)<=8);shook|=sx!=0 || sy!=0;
                 float pop=football_live_fx_banner_scale(m);assert(pop>=1 && pop<=1.56f);popped|=pop>1;
@@ -425,6 +428,84 @@ int main(void)
         m->steps=1999;assert(football_live_fx_ball_lift(m)==0);m->steps=2005;
         football_live_fx_ball_lift(NULL);
         memset(m->fx,0,sizeof m->fx);m->fx_next=0;
+    }
+    /* The touchdown celebration (lorenzo 2026-12-26): teammates within 15 yd run to the scorer and stand on his two sides, the nearest first and at most four,
+     * and jump with him; the other team's players beside him hang their heads; the scorer spikes the ball. Everything is read off the frozen dead ball. */
+    {
+        memset(m->fx,0,sizeof m->fx);m->fx_next=0;
+        for(unsigned i=0;i<22;++i){m->actors[i].x=100;m->actors[i].y=10+i;}
+        const float sx0=60,sy0=26;
+        m->actors[2].x=sx0;m->actors[2].y=sy0;
+        const float homes[][3]={{0,0,3},{1,6,0},{3,-8,0},{4,10,0},{5,-11,0},{6,20,0}}; /* actor, dx, dy from the scorer: the first four are the pile, 5 is the fifth (11 yd away, so a teammate who does not celebrate), 6 is 20 yd away */
+        for(unsigned i=0;i<6;++i){m->actors[(unsigned)homes[i][0]].x=sx0+homes[i][1];m->actors[(unsigned)homes[i][0]].y=sy0+homes[i][2];}
+        m->actors[16].x=sx0+2;m->actors[16].y=sy0;m->actors[17].x=sx0;m->actors[17].y=sy0+11.5f;m->actors[18].x=sx0;m->actors[18].y=sy0+30; /* beaten players: two beside him, one far */
+        m->steps=5000;put_fx(m,FB_FX_TOUCHDOWN,2,22,1);
+        const unsigned pile[4]={0,1,3,4};
+        m->steps=5000;for(unsigned who=0;who<22;++who){FootballFxPose p=football_live_fx_pose(m,who);assert(p.gx==0 && p.gy==0);} /* nobody has moved at the whistle */
+        m->steps=5000+90; /* 1.5 s: everyone has arrived */
+        float spot_x[4],spot_y[4];
+        for(unsigned k=0;k<4;++k){
+            FootballFxPose p=football_live_fx_pose(m,pile[k]);const FootballLiveActor *a=&m->actors[pile[k]],*s=&m->actors[2];
+            spot_x[k]=(a->x-s->x)*FB_CAMERA_SCALE+p.gx;spot_y[k]=(a->y-s->y)*FB_CAMERA_SCALE*FB_CAMERA_SQUASH+p.gy;
+            assert(fabsf(spot_x[k])>=20.9f && fabsf(spot_x[k])<=45.1f && fabsf(spot_y[k])<=5); /* beside him, not on top of him and not across the field */
+            assert(p.dx==p.gx && p.dy-p.gy<=0); /* the walk is all of dx; the body only goes up from it */
+        }
+        assert(fabsf(fabsf(spot_x[0])-21)<.01f && fabsf(spot_y[0]-3)<.01f && fabsf(spot_y[1]+4)<.01f); /* the nearest takes the first place on his side; the second stands behind it, a little higher up the screen */
+        assert(spot_x[1]*spot_x[0]>0 && fabsf(spot_x[1])>fabsf(spot_x[0])); /* the next from the same side stands behind the first */
+        assert(spot_x[2]*spot_x[0]<0 && fabsf(fabsf(spot_x[2])-21)<.01f); /* one from the other side takes that side's first place */
+        for(unsigned i=0;i<4;++i)for(unsigned j=i+1;j<4;++j)assert(hypotf(spot_x[i]-spot_x[j],spot_y[i]-spot_y[j])>=10);
+        unsigned moved_home=0;for(unsigned who=0;who<11;++who){FootballFxPose p=football_live_fx_pose(m,who);if(p.gx!=0 || p.gy!=0)++moved_home;}
+        assert(moved_home==4); /* the fifth in reach and the one out of reach stay where they are */
+        for(unsigned who=0;who<11;++who)if(who!=2 && who!=0 && who!=1 && who!=3 && who!=4)assert(football_live_fx_pose(m,who).gx==0 && football_live_fx_pose(m,who).dy==0 && football_live_fx_pose(m,who).angle==0); /* (5 is 11 yd away: a teammate, so he does not hang his head either) */
+        /* The beaten hang their heads (down, turned a little), only the ones beside him, and nobody on that side walks. */
+        {FootballFxPose near1=football_live_fx_pose(m,16),near2=football_live_fx_pose(m,17),far=football_live_fx_pose(m,18);
+         assert(near1.dy>0 && near1.angle!=0 && near1.gx==0 && near2.dy>0 && far.dy==0 && far.angle==0);}
+        /* They jump on the scorer's beat: both at the top of a hop together, both on the turf between hops. */
+        for(unsigned beat=0;beat<2;++beat){
+            m->steps=5000+(uint32_t)lroundf((1.05f+.7f*(float)beat)*60);float top=football_live_fx_pose(m,2).dy;assert(top<-16.5f);
+            for(unsigned k=0;k<4;++k){FootballFxPose p=football_live_fx_pose(m,pile[k]);assert(p.dy-p.gy<-12.5f);}
+            m->steps=5000+(uint32_t)lroundf((1.4f+.7f*(float)beat)*60);assert(fabsf(football_live_fx_pose(m,2).dy)<.6f);
+            for(unsigned k=0;k<4;++k){FootballFxPose p=football_live_fx_pose(m,pile[k]);assert(fabsf(p.dy-p.gy)<.6f);}
+        }
+        /* Each leans toward the scorer at the top of a hop (a positive angle tips a sprite to the right, so one on his right leans negative), and the hop eases in: a
+         * stride, not a jump, at the moment they arrive. */
+        m->steps=5000+(uint32_t)lroundf(1.05f*60);for(unsigned k=0;k<4;++k){FootballFxPose p=football_live_fx_pose(m,pile[k]);assert(p.angle*spot_x[k]*FB_FX_TURN<0 && fabsf(p.angle)>.1f);}
+        m->steps=5000+(uint32_t)lroundf(.8f*60);for(unsigned k=0;k<4;++k){FootballFxPose p=football_live_fx_pose(m,pile[k]);assert(fabsf(p.dy-p.gy)<.5f);}
+        /* The picture follows: the base under a runner is where he stands (the sprite is drawn over the base drawn just before it). */
+        check_shadow=true;m->steps=5000+30;drawn=0;rects=0;base_dark=0;art_top(&renderer,&career,&camera,0);check_shadow=false;assert(base_dark>0);
+        /* A runner's base keeps its size (it shrinks only as he is lifted): between hops, every base on the field is the plain 20 px. */
+        dark_w_min=1000;m->steps=5000+(uint32_t)lroundf(1.4f*60);drawn=0;rects=0;art_top(&renderer,&career,&camera,0);assert(dark_w_min>19.99f);
+        /* Over: the hold is 2.4 s, and by 2.3 s the pile is down and still; a play that has not happened moves nobody; the scorer's turn comes from the same record. */
+        m->steps=5000+(uint32_t)lroundf(2.3f*60);for(unsigned k=0;k<4;++k){FootballFxPose p=football_live_fx_pose(m,pile[k]);assert(fabsf(p.dy-p.gy)<.01f && p.gx!=0);}
+        /* Fewer in reach than the pile has room for: only the ones within 15 yd come, a tie in distance goes to the lower-numbered, and on the same side he stands first. */
+        for(unsigned i=0;i<22;++i){m->actors[i].x=100;m->actors[i].y=10+i;}
+        memset(m->fx,0,sizeof m->fx);m->fx_next=0;m->actors[2].x=sx0;m->actors[2].y=sy0;
+        m->actors[0].x=sx0+5;m->actors[0].y=sy0;m->actors[1].x=sx0+3;m->actors[1].y=sy0+4; /* both 5 yd out on his right */
+        m->actors[3].x=sx0-14.5f;m->actors[3].y=sy0;m->actors[4].x=sx0-15.5f;m->actors[4].y=sy0; /* 14.5 yd is in, 15.5 is not */
+        m->steps=8000;put_fx(m,FB_FX_TOUCHDOWN,2,22,1);m->steps=8090;
+        {
+            FootballFxPose p0=football_live_fx_pose(m,0),p1=football_live_fx_pose(m,1),p3=football_live_fx_pose(m,3),p4=football_live_fx_pose(m,4);
+            const float x0=(m->actors[0].x-sx0)*FB_CAMERA_SCALE+p0.gx,x1=(m->actors[1].x-sx0)*FB_CAMERA_SCALE+p1.gx;
+            assert(fabsf(x0-21)<.01f && fabsf(x1-33)<.01f); /* the lower-numbered of the two at 5 yd is the first on that side */
+            assert(p3.gx!=0 && p4.gx==0 && p4.dy==0); /* 14.5 yd runs over, 15.5 yd does not */
+            unsigned walkers=0;for(unsigned who=0;who<22;++who)if(football_live_fx_pose(m,who).gx!=0)++walkers;assert(walkers==3);
+        }
+        memset(m->fx,0,sizeof m->fx);m->fx_next=0;
+        /* An away team scoring is celebrated by its own players: the scorer 16 with 17 beside him. */
+        memset(m->fx,0,sizeof m->fx);m->fx_next=0;m->steps=6000;put_fx(m,FB_FX_TOUCHDOWN,16,22,-1);m->steps=6090;
+        assert(football_live_fx_pose(m,17).gx!=0 && football_live_fx_pose(m,0).gx==0 && football_live_fx_pose(m,0).dy>=0);
+        /* The scorer spikes the ball a beat after the score: three hops, each smaller than the last, then flat. */
+        memset(m->fx,0,sizeof m->fx);m->fx_next=0;m->steps=7000;put_fx(m,FB_FX_TOUCHDOWN,2,22,1);
+        float peaks[3]={0,0,0};unsigned hops=0;bool air=false;
+        for(unsigned step=0;step<=90;++step){
+            m->steps=7000+step;float lift=football_live_fx_ball_lift(m);assert(isfinite(lift) && lift>=0 && lift<=9.01f);
+            if(step<15 || step>=63)assert(lift<.001f);
+            if(lift>.05f && !air)++hops;
+            air=lift>.05f;if(hops>=1 && hops<=3 && lift>peaks[hops-1])peaks[hops-1]=lift;
+        }
+        assert(hops==3 && peaks[0]>peaks[1] && peaks[1]>peaks[2] && peaks[2]>0);
+        memset(m->fx,0,sizeof m->fx);m->fx_next=0;
+        for(unsigned i=0;i<22;++i){m->actors[i].x=40+i;m->actors[i].y=10+i;}
     }
     /* Same moment, same picture: nothing depends on frame times. */
     memset(m->fx,0,sizeof m->fx);m->fx_next=0;m->steps=3000;put_fx(m,FB_FX_TOUCHDOWN,2,22,1);m->steps=3020;
