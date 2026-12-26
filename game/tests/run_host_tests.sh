@@ -150,5 +150,9 @@ echo "== runtest (the same with Will you switch?) 300"
 RUNTEST_ASK_SWITCH=1 RUNTEST_ME=cycle RUNTEST_SYS=1 RUNTEST_SAVE=resume build/runtest 300 0 || failed="$failed runtest-me-save-ask-switch"
 echo "== runtest (the same in custom runs) 100"
 RUNTEST_CUSTOM=strong RUNTEST_ME=cycle RUNTEST_SAVE=resume build/runtest 100 0 || failed="$failed runtest-me-save-custom"
+# The encounters' talk (intro, chosen option, the lines the core says) with their real English texts: a text with page breaks ("$") waits for a press at each
+# page and arrives whole. A message that does not wait prints the "$" and is gone after 1.5 s (lorenzo 2026-12-26, the Covet theft).
+echo "== runtest (every encounter's talk: paged, whole) 300"
+RUNTEST_ME_TEXT=1 RUNTEST_ME=cycle build/runtest 300 0 || failed="$failed runtest-me-text"
 if [ -n "$failed" ]; then echo "game/tests FAILED:$failed" >&2; exit 1; fi
 echo "game/tests: all passed"

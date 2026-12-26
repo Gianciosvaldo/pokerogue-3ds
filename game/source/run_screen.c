@@ -65,7 +65,7 @@ extern int gc_item_stack(const gc_run *run, const char *key);
  * before a ball breaks free is not in its events. A ball that breaks free wobbles once (a stand-in: it can be 0, 1 or 2). */
 #define BREAK_FREE_SHAKES 1
 #define TXT_CAP 12
-#define TXT_LEN 320
+#define TXT_LEN 512  /* the longest encounter talk (A Trainer's Test intro, the Strong Stuff line) is over 320 bytes */
 
 static struct {
   gc_run run;
@@ -338,7 +338,8 @@ static bool put_gc_msg(const pr_msg* m) {
   if (!t[0]) return false;
   bv_event* e = ev_new();
   if (!e) return false;
-  *e = (bv_event){.type = BEV_MESSAGE, .battler = -1, .text = t};
+  /* "$" is upstream's page break, and only a message that waits for a press is split into its pages: any other prints the "$" */
+  *e = (bv_event){.type = BEV_MESSAGE, .battler = -1, .text = t, .prompt = strchr(t, '$') != NULL};
   return true;
 }
 
@@ -365,11 +366,15 @@ static void play_chunk(void) {
 }
 
 /* Shows one message, then goes on with the driver */
-static void say(const char* text) {
+static void say_waiting(const char* text, bool prompt) {
   G.n_ev = G.ev_pos = G.n_txt = 0;
-  put_msg(text, false);
+  put_msg(text, prompt);
   play_chunk();
 }
+/* a line of the app's own, which goes away by itself; one with page breaks waits for a press at each page */
+static void say(const char* text) { say_waiting(text, strchr(text, '$') != NULL); }
+/* an encounter's talk (its intro, the chosen option's text): upstream shows it with a prompt, so it is read at the player's pace */
+static void say_talk(const char* text) { say_waiting(text, true); }
 
 /* ------------------------------------------------------------------ events */
 
@@ -2169,7 +2174,7 @@ static void on_mystery_choice(const me_choice* ch, void* arg) {
   G.me_choice = (gc_choice){.kind = GC_CH_MYSTERY, .a = (int16_t)ch->option, .b = (int16_t)ch->b, .c = (int16_t)ch->c};
   if (ch->selected[0]) {
     G.me_stage = 2;
-    say(ch->selected); /* the driver goes on (screen_step) when it has been read */
+    say_talk(ch->selected); /* the driver goes on (screen_step) when it has been read */
     return;
   }
   G.me_stage = 0;
@@ -2189,7 +2194,7 @@ static void mystery_screen(void) {
     me_flow_intro(&G.run, intro, sizeof intro);
     G.me_stage = 1;
     if (intro[0]) {
-      say(intro);
+      say_talk(intro);
       return;
     }
   }

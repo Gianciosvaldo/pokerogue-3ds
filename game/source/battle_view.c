@@ -24,7 +24,7 @@
 #include "ui_widgets.h"
 
 #define EV_MAX 160
-#define EV_TEXT 256
+#define EV_TEXT 512   /* an encounter's talk comes as one message with its "$" pages */
 #define BV_DLG_MAX 2 /* dialogues one chunk of events can hold */
 
 /* ------------------------------------------------------------------ state */

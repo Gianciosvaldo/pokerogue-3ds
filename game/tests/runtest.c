@@ -377,9 +377,20 @@ const char* i18n_resolve(char* out, int n, const char* text) {
   snprintf(out, (size_t)n, "%s", text);
   return out;
 }
+/* RUNTEST_ME_TEXT: the encounters' own English texts (the excerpts me_screen_test reads), so the run's messages are the real ones */
+#include "fixtures/mystery-encounters-en.inc"
+extern bool me_fake_talks;
+extern const char me_fake_intro[], me_fake_picked[];
+static int n_paged, n_intro_talks, n_picked_talks;
 void* pak_read(const char* key, size_t* len) {
-  (void)key;
   if (len) *len = 0;
+  if (!me_fake_talks || strncmp(key, "locales/en/", 11)) return NULL;
+  for (size_t i = 0; i < sizeof source_locales / sizeof *source_locales; i++) {
+    const size_t l = strlen(source_locales[i].file);
+    if (strncmp(key + 11, source_locales[i].file, l) || strcmp(key + 11 + l, ".json")) continue;
+    if (len) *len = strlen(source_locales[i].json);
+    return strdup(source_locales[i].json);
+  }
   return NULL;
 }
 void ba_preload_move(int move) { (void)move; }
@@ -789,6 +800,10 @@ void bv_play(const bv_event* ev, int n, void (*on_done)(void*), void* arg) {
       case BEV_MESSAGE:
         if (!e->text) BAD("a message with no text");
         else {
+          /* "$" is a page break: the message box only splits a message that waits for a press, any other prints the "$" */
+          if (strchr(e->text, '$')) { n_paged++; if (!e->prompt) BAD("a paged message that does not wait for a press: %s", e->text); }
+          if (!strncmp(e->text, "zzintro", 7)) { n_intro_talks++; if (!e->prompt || strcmp(e->text, me_fake_intro)) BAD("the encounter's intro is cut short or does not wait for a press"); }
+          if (!strncmp(e->text, "zzpicked", 8)) { n_picked_talks++; if (!e->prompt || strcmp(e->text, me_fake_picked)) BAD("the chosen option's text is cut short or does not wait for a press"); }
           if (!strcmp(e->text, "battle:eggHatching")) { n_egg_oh++; }
           if (strstr(e->text, "Tonio's meal has done wonders for")) n_tonio_survived++;       /* the wave after the meals ended: the Pokemon still standing */
           if (strstr(e->text, "could not keep Tonio's meal down")) n_tonio_fainted++;         /* ... and one that fainted in it */
@@ -2907,6 +2922,7 @@ int main(int argc, char** argv) {
   int me_cycle_run = -1;
   if (safari_forced) { gc_debug_force_mystery(GC_ME_SAFARI_ZONE, 5); }
   me_fake_before_open = me_screen_reached;
+  me_fake_talks = getenv("RUNTEST_ME_TEXT") != NULL;
   const char* custom_mode = getenv("RUNTEST_CUSTOM");
   custom_on = custom_mode && *custom_mode;
   custom_strong = custom_on && !strcmp(custom_mode, "strong");
@@ -3225,6 +3241,10 @@ int main(int argc, char** argv) {
   printf("Jobin's duel: %d started, %d meter moves, %d move animations (%d rounds his first), %d ended, %d by a Grip at 0 with %d faints\n", n_jobin_starts, n_jobin_sets, n_jobin_anims, n_jobin_his_first, n_jobin_ends, n_jobin_flips, n_jobin_faints);
   if (n_jobin_anims % 2) BAD("%d duel animations: a round without its pair", n_jobin_anims);
   if (n_jobin_faints != n_jobin_flips) BAD("%d duels decided by a Grip at 0, %d faints", n_jobin_flips, n_jobin_faints);
+  if (me_fake_talks) {
+    printf("encounter talk: %d intros, %d chosen options' texts, %d messages with page breaks\n", n_intro_talks, n_picked_talks, n_paged);
+    if (!n_intro_talks || !n_picked_talks || n_paged <= n_intro_talks) BAD("the encounter talk was not played (or no game message had a page break)");
+  }
   if (getenv("RUNTEST_TONIO") && custom_on) printf("Tonio's table: %d questions, %d menus after a meal, %d fed Pokemon seen at 1 HP; the wave after: %d came through, %d fainted\n", n_tonio_questions, n_tonio_menus, n_tonio_fed_seen, n_tonio_survived, n_tonio_fainted);
   if (getenv("RUNTEST_TONIO") && custom_on && runs >= 10 && (!n_tonio_questions || !n_tonio_menus || !n_tonio_fed_seen)) BAD("Tonio's meals were not played (no plate was eaten)");
   if (getenv("RUNTEST_TONIO") && custom_on && runs >= 10 && !n_tonio_survived) BAD("nobody came through the wave after Tonio's meal (the boosts were never given)");
