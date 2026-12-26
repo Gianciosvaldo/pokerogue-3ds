@@ -46,9 +46,10 @@ static inline unsigned football_credit_candy(unsigned kind)
  *   defense: tackles (a sack is a tackle), tackles_loss the ones behind the line, sacks, ints, pass_defended (the defender nearest an incomplete pass), def_td (a pick or a
  *            fumble run back);
  *   kicking: fg_att/fg_made, xp_att/xp_made (a blocked kick is an attempt), punts and punt_yds (gross); returns: returns, ret_yds, ret_td of kickoffs and punts;
- *   duels: every time a blocker and a rusher engage, one wins (the edge of that contest, the one that sets how long it holds) and one loses: a lineman's blocks, a rusher's wins. */
+ *   duels: every time a blocker and a rusher engage, one wins (the edge of that contest, the one that sets how long it holds) and one loses: blocks_won/blocks_lost are the
+ *          blocker's, rushes_won/rushes_lost the rusher's (a Pokemon who plays both sides of the ball at the half has both). */
 #define FB_LINE_COUNT_FIELDS(X) X(pass_att) X(pass_cmp) X(pass_td) X(pass_int) X(sacked) X(carries) X(rush_td) X(catches) X(rec_td) X(fumbles) X(forced_fumbles) \
-    X(tackles) X(tackles_loss) X(sacks) X(ints) X(pass_defended) X(def_td) X(fg_att) X(fg_made) X(xp_att) X(xp_made) X(punts) X(returns) X(ret_td) X(duels_won) X(duels_lost)
+    X(tackles) X(tackles_loss) X(sacks) X(ints) X(pass_defended) X(def_td) X(fg_att) X(fg_made) X(xp_att) X(xp_made) X(punts) X(returns) X(ret_td) X(blocks_won) X(blocks_lost) X(rushes_won) X(rushes_lost)
 #define FB_LINE_YARD_FIELDS(X) X(pass_yds) X(rush_yds) X(rec_yds) X(punt_yds) X(ret_yds)
 /* The fields, once: the counts are uint16_t (they stop at 65535), the yards int16_t. The checkpoint and the tests walk them with these two lists. */
 #define FB_LINE_DECLARE_COUNT(f) uint16_t f;

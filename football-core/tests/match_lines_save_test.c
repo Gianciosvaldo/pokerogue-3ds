@@ -43,8 +43,8 @@ int main(void)
         football_live_tick(m,16,(FootballLiveInput){.receiver=-1});
     }
     long home_touches=0,away_touches=0;
-    for(unsigned i=0;i<22;++i){home_touches+=m->lines[FB_HOME][i].tackles+m->lines[FB_HOME][i].carries+m->lines[FB_HOME][i].pass_att+m->lines[FB_HOME][i].duels_won;
-                               away_touches+=m->lines[FB_AWAY][i].tackles+m->lines[FB_AWAY][i].carries+m->lines[FB_AWAY][i].pass_att+m->lines[FB_AWAY][i].duels_won;}
+    for(unsigned i=0;i<22;++i){home_touches+=m->lines[FB_HOME][i].tackles+m->lines[FB_HOME][i].carries+m->lines[FB_HOME][i].pass_att+m->lines[FB_HOME][i].blocks_won;
+                               away_touches+=m->lines[FB_AWAY][i].tackles+m->lines[FB_AWAY][i].carries+m->lines[FB_AWAY][i].pass_att+m->lines[FB_AWAY][i].blocks_won;}
     assert(home_touches>20 && away_touches>20);
     size_t n=football_career_save(&career,bytes,sizeof bytes);assert(n);
     assert(!memcmp(bytes,"PRFBLIVE",8) && bytes[8]==6);
@@ -76,7 +76,7 @@ int main(void)
         unsigned char good[FB_CAREER_SAVE_MAX];memcpy(good,bytes,n);
         static const struct { unsigned member,word;uint32_t value; } bad[]={
             {3,WORD_pass_cmp,UINT16_MAX},{3,WORD_pass_int,UINT16_MAX},{9,WORD_tackles_loss,1001},{9,WORD_tackles_loss,UINT16_MAX},{14,WORD_fg_made,501},{20,WORD_xp_made,601},
-            {5,WORD_ints,0x10000},{5,WORD_duels_lost,0x10000},{7,WORD_rush_yds,0x10000},{7,WORD_ret_yds,UINT32_MAX},{21,WORD_sacks,0x10000},
+            {5,WORD_ints,0x10000},{5,WORD_rushes_lost,0x10000},{7,WORD_rush_yds,0x10000},{7,WORD_ret_yds,UINT32_MAX},{21,WORD_sacks,0x10000},
         };
         for(unsigned i=0;i<sizeof bad/sizeof *bad;++i){
             put32(member_word(n,bad[i].member,bad[i].word),bad[i].value);refresh(n);

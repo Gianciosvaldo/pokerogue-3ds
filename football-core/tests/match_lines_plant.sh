@@ -131,12 +131,17 @@ plant returner-after-dead-ball "$K" 'FootballLine *line=football_live_line(m,m->
 # (not planted, equivalent: a record_play that skips a try for two, since finish returns before it; an unchecked line pointer for a returner who is always somebody; and a
 #  header version of 7 slipping past `version>6`, since the version word is already bounded at 6 when it is read)
 # the duels
-plant duel-won-lost       "$P" 'if(edge>=0){FB_LINE_COUNT(m,i,duels_won);FB_LINE_COUNT(m,peer,duels_lost);}' 'if(edge>=0){FB_LINE_COUNT(m,i,duels_won);}'
-plant duel-lost-lost      "$P" 'if(edge>=0){FB_LINE_COUNT(m,i,duels_won);FB_LINE_COUNT(m,peer,duels_lost);}' 'if(edge>=0){FB_LINE_COUNT(m,peer,duels_lost);}'
-plant duel-winner-flipped "$P" 'if(edge>=0){FB_LINE_COUNT(m,i,duels_won);FB_LINE_COUNT(m,peer,duels_lost);}' 'if(edge<0){FB_LINE_COUNT(m,i,duels_won);FB_LINE_COUNT(m,peer,duels_lost);}'
-plant duel-else-lost      "$P" 'else{FB_LINE_COUNT(m,peer,duels_won);FB_LINE_COUNT(m,i,duels_lost);}' ';'
-plant duel-rusher-wins    "$P" 'else{FB_LINE_COUNT(m,peer,duels_won);FB_LINE_COUNT(m,i,duels_lost);}' 'else{FB_LINE_COUNT(m,i,duels_won);FB_LINE_COUNT(m,peer,duels_lost);}'
-plant duel-same-man       "$P" 'if(edge>=0){FB_LINE_COUNT(m,i,duels_won);FB_LINE_COUNT(m,peer,duels_lost);}' 'if(edge>=0){FB_LINE_COUNT(m,i,duels_won);FB_LINE_COUNT(m,i,duels_lost);}'
+IF='if(edge>=0){FB_LINE_COUNT(m,i,blocks_won);FB_LINE_COUNT(m,peer,rushes_lost);}'
+EL='else{FB_LINE_COUNT(m,peer,rushes_won);FB_LINE_COUNT(m,i,blocks_lost);}'
+plant duel-block-won-lost "$P" "$IF" 'if(edge>=0){FB_LINE_COUNT(m,peer,rushes_lost);}'
+plant duel-rush-lost-lost "$P" "$IF" 'if(edge>=0){FB_LINE_COUNT(m,i,blocks_won);}'
+plant duel-winner-flipped "$P" "$IF" 'if(edge<0){FB_LINE_COUNT(m,i,blocks_won);FB_LINE_COUNT(m,peer,rushes_lost);}'
+plant duel-else-lost      "$P" "$EL" ';'
+plant duel-block-lost-lost "$P" "$EL" 'else{FB_LINE_COUNT(m,peer,rushes_won);}'
+plant duel-rush-won-lost  "$P" "$EL" 'else{FB_LINE_COUNT(m,i,blocks_lost);}'
+plant duel-rusher-wins    "$P" "$EL" 'else{FB_LINE_COUNT(m,i,blocks_won);FB_LINE_COUNT(m,peer,rushes_lost);}'
+plant duel-same-man       "$P" "$IF" 'if(edge>=0){FB_LINE_COUNT(m,i,blocks_won);FB_LINE_COUNT(m,i,rushes_lost);}'
+plant duel-roles-swapped  "$P" "$IF" 'if(edge>=0){FB_LINE_COUNT(m,i,rushes_won);FB_LINE_COUNT(m,peer,blocks_lost);}'
 # the checkpoint
 plant save-counts-lost    "$V" 'FB_LINE_COUNT_FIELDS(LINE_COUNT) FB_LINE_YARD_FIELDS(LINE_YARDS)' 'FB_LINE_YARD_FIELDS(LINE_YARDS)' $S
 plant save-yards-lost     "$V" 'FB_LINE_COUNT_FIELDS(LINE_COUNT) FB_LINE_YARD_FIELDS(LINE_YARDS)' 'FB_LINE_COUNT_FIELDS(LINE_COUNT)' $S

@@ -549,8 +549,8 @@ The line belongs to the member, not to the slot, so a Pokemon moved to another p
 - Defense: `tackles` (a sack is a tackle), `tackles_loss` (behind the line of scrimmage on a scrimmage play: not on a return, not on a run-back after an interception),
   `sacks`, `ints` (these two are the same numbers as the candy credits), `pass_defended` (the defender nearest where an incomplete pass came down), `def_td` (a pick or a fumble run in).
 - Kicking: `fg_att`/`fg_made`, `xp_att`/`xp_att`/`xp_made` (a blocked kick is an attempt, a blocked punt a punt of no yards), `punts` and `punt_yds` (gross); returns: `returns`, `ret_yds`, `ret_td` of kickoffs and punts.
-- Duels: each time a blocker and a rusher engage, the contest that decides how long the block holds also decides who gets `duels_won` and who `duels_lost`
-  (a lineman's blocks, a rusher's wins). No extra random number is drawn for it.
+- Duels: each time a blocker and a rusher engage, the contest that decides how long the block holds also decides who gets `blocks_won` / `rushes_lost` and who
+  `blocks_lost` / `rushes_won` (the blocker's and the rusher's own counts, so a Pokemon who plays both sides of the ball at the half keeps both). No extra random number is drawn for it.
 - The two-point try counts like any play (throws, catches, tackles) except that its yards and its touchdown are not counted. A touchdown is exactly one of `rush_td`,
   `rec_td` (with the QB's `pass_td`), `def_td` or `ret_td`; the candy credit total of a member is the sum of the four.
 - The human's lines are in the checkpoint from save version 6 (the opponent's are not: a resumed match shows the human's whole match and the opponent's from the resume).

@@ -142,15 +142,16 @@ int main(void)
             for(unsigned i=0;i<22;++i)peer_before[i]=m.actors[i].block_peer;
             memcpy(tick_before,m.lines,sizeof tick_before);
             football_live_tick(&m,16,idle());
-            {   /* Every new engagement of a blocker and a rusher gives its winner (the blocker when the edge is not negative) a duel won and its loser a duel lost, to those two Pokemon and nobody else. */
-                long won[2][22]={{0}},lost[2][22]={{0}};
+            {   /* Every new engagement of a blocker and a rusher gives its winner (the blocker when the edge is not negative) a win and its loser a loss, in the role each had: the blocker's blocks, the rusher's rushes, to those two Pokemon and nobody else. */
+                long bw[2][22]={{0}},bl[2][22]={{0}},rw[2][22]={{0}},rl[2][22]={{0}};
                 for(unsigned i=blockers+1;i<blockers+11;++i){
                     if(peer_before[i]<22 || m.actors[i].block_peer>=22)continue;
-                    const unsigned peer=m.actors[i].block_peer,winner=m.actors[i].block_edge>=0?i:peer,loser=m.actors[i].block_edge>=0?peer:i;
-                    ++won[winner<11?FB_HOME:FB_AWAY][m.actors[winner].roster];++lost[loser<11?FB_HOME:FB_AWAY][m.actors[loser].roster];
+                    const unsigned peer=m.actors[i].block_peer,bs=i<11?FB_HOME:FB_AWAY,rs=peer<11?FB_HOME:FB_AWAY,bm=m.actors[i].roster,rm=m.actors[peer].roster;
+                    if(m.actors[i].block_edge>=0){++bw[bs][bm];++rl[rs][rm];}else{++bl[bs][bm];++rw[rs][rm];}
                 }
                 for(unsigned t=0;t<2;++t)for(unsigned k=0;k<22;++k)
-                    assert(m.lines[t][k].duels_won-tick_before[t][k].duels_won==won[t][k] && m.lines[t][k].duels_lost-tick_before[t][k].duels_lost==lost[t][k]);
+                    assert(m.lines[t][k].blocks_won-tick_before[t][k].blocks_won==bw[t][k] && m.lines[t][k].blocks_lost-tick_before[t][k].blocks_lost==bl[t][k] &&
+                           m.lines[t][k].rushes_won-tick_before[t][k].rushes_won==rw[t][k] && m.lines[t][k].rushes_lost-tick_before[t][k].rushes_lost==rl[t][k]);
             }
             if(m.snaps==snaps)continue;
             ++plays;
@@ -163,7 +164,7 @@ int main(void)
             assert(d.rec_td==d.pass_td && d.catches==d.pass_cmp && d.pass_yds==d.rec_yds);
             assert(d.tackles==(long)(fresh(FB_FX_TACKLE)+fresh(FB_FX_SACK)) && d.forced_fumbles==(long)fresh(FB_FX_FUMBLE) && d.tackles_loss<=d.tackles);
             tackle_fx+=fresh(FB_FX_TACKLE)+fresh(FB_FX_SACK);fumble_fx+=fresh(FB_FX_FUMBLE);
-            assert(d.duels_won==d.duels_lost);
+            assert(d.blocks_won==d.rushes_lost && d.blocks_lost==d.rushes_won);
             assert(d.punts==0 || special==FB_SPECIAL_PUNT);assert(d.fg_att==0 || special==FB_SPECIAL_FIELD_GOAL);assert(d.xp_att==0 || special==FB_SPECIAL_EXTRA_POINT);
             assert(d.returns==0 || special==FB_SPECIAL_PUNT || special==FB_SPECIAL_KICKOFF);
             assert(d.pass_att>=d.pass_cmp+d.pass_int && d.pass_att<=1);                          /* one throw a play at most */
@@ -189,7 +190,8 @@ int main(void)
                 assert(dD.pass_att==0 && dD.pass_cmp==0 && dD.catches==0 && dD.carries==0 && dD.sacked==0 && dD.rush_td==0 && dD.rec_td==0 && dD.pass_td==0 && dD.pass_yds==0 && dD.rush_yds==0 && dD.rec_yds==0);
                 assert(dD.punts==0 && dD.fg_att==0 && dD.xp_att==0 && dD.returns==0 && dO.ints==0 && dO.sacks==0 && dO.pass_defended==0 && dO.forced_fumbles==0 && dO.def_td==0 && dO.tackles_loss==0);
                 if(kind!=FB_RESULT_INTERCEPTION)assert(dO.tackles==0 && dD.fumbles==0);
-                assert(dO.duels_won==dD.duels_lost && dD.duels_won==dO.duels_lost);               /* every duel is between the two sides */
+                /* every duel is between the two sides, blocker against rusher (not after a pick: the run-back is blocked by the team that took the ball) */
+                if(kind!=FB_RESULT_INTERCEPTION)assert(dO.blocks_won==dD.rushes_lost && dO.blocks_lost==dD.rushes_won && dO.rushes_won==0 && dO.rushes_lost==0 && dD.blocks_won==0 && dD.blocks_lost==0);
             }
             if(special){
                 /* A kick: the kicker's attempt, and the runner-back's return. Nobody throws or rushes, so there are no yards but the kick's and the return's. */
@@ -254,14 +256,14 @@ int main(void)
                 default:assert(0 && "a scrimmage play ended another way");
                 }
             }
-            losses+=(unsigned long)d.tackles_loss;duels+=(unsigned long)d.duels_won;
+            losses+=(unsigned long)d.tackles_loss;duels+=(unsigned long)(d.blocks_won+d.blocks_lost);
             memcpy(before,m.lines,sizeof before);
         }
         /* The whole game, by side: a pass is caught on the side that threw it, an interception or a sack is one side's and the other's, and the career's candy credits are the same numbers. */
         const Sum h=sum(m.lines,FB_HOME),a=sum(m.lines,FB_AWAY),all=sum(m.lines,-1);
         assert(h.catches==h.pass_cmp && a.catches==a.pass_cmp && h.pass_yds==h.rec_yds && a.pass_yds==a.rec_yds && h.pass_td==h.rec_td && a.pass_td==a.rec_td);
         assert(h.pass_int==a.ints && a.pass_int==h.ints && h.sacked==a.sacks && a.sacked==h.sacks);
-        assert(all.duels_won==all.duels_lost && all.duels_won>0);
+        assert(all.blocks_won==all.rushes_lost && all.blocks_lost==all.rushes_won && all.blocks_won>0 && all.blocks_lost>0);
         assert(all.tackles==(long)tackle_fx && all.forced_fumbles==(long)fumble_fx && all.fumbles==all.forced_fumbles);
         for(unsigned t=0;t<2;++t)for(unsigned i=0;i<22;++i){
             const FootballLine *l=&m.lines[t][i];const uint8_t *credit=m.stats[t][i];
