@@ -287,7 +287,7 @@ int main(void)
     {   int stone_before=career.stone_target;career.stone_target=(int)saved.member;
         assert(!football_career_evo_valid(&career,&saved));career.stone_target=stone_before;}
     n=football_career_save(&career,bytes,sizeof bytes);assert(n && football_career_load(&loaded,&other,&profile,bytes,n));
-    put32(8,6);put32(16,crc(bytes+20,n-20));assert(!football_career_load(&loaded,&other,&profile,bytes,n)); /* a newer format is refused */
+    put32(8,7);put32(16,crc(bytes+20,n-20));assert(!football_career_load(&loaded,&other,&profile,bytes,n)); /* a newer format is refused */
     put32(8,0);put32(16,crc(bytes+20,n-20));assert(!football_career_load(&loaded,&other,&profile,bytes,n));
     {   /* Offers outside the shop are refused. */
         FootballCareer *lineup=calloc(1,sizeof *lineup);assert(lineup);*lineup=career;lineup->phase=FB_CAREER_LINEUP;lineup->wins=lineup->round-1; /* a consistent lineup checkpoint, but for the offers */

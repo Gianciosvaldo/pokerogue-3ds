@@ -248,6 +248,20 @@ crowd-test: core-libs
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/crowd_test.c src/football_crowd.c src/football_sound.c src/football_roster.c $(LIVE_SRCS) src/football_stats.c src/football_rules.c src/football_playbook.c $(CORE_LIBS) -lm -o $(BUILD)/crowd_test
 	$(BUILD)/crowd_test
 test: crowd-test
+.PHONY: match-lines-save-test
+match-lines-save-test: core-libs
+	mkdir -p $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/match_lines_save_test.c src/football_career.c src/football_career_save.c src/football_roster.c $(LIVE_SRCS) src/football_stats.c src/football_rules.c src/football_playbook.c $(CORE_LIBS) -lm -o $(BUILD)/match_lines_save_test
+	$(BUILD)/match_lines_save_test
+test: match-lines-save-test
+
+.PHONY: match-lines-test
+match-lines-test: core-libs
+	mkdir -p $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/match_lines_test.c src/football_roster.c $(LIVE_SRCS) src/football_stats.c src/football_rules.c src/football_playbook.c $(CORE_LIBS) -lm -o $(BUILD)/match_lines_test
+	$(BUILD)/match_lines_test
+test: match-lines-test
+
 .PHONY: fx-test
 fx-test: core-libs
 	mkdir -p $(BUILD)

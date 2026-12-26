@@ -117,14 +117,17 @@ static void conclude(FootballLive *m,unsigned receiver,int spot,FootballLiveEven
 void football_live_special_finish(FootballLive *m,FootballResultKind kind,float x)
 {
     unsigned ks=m->kick_side,rs=1-ks;float rd=dir(rs);unsigned seconds=clock_seconds(m);
+    FootballLine *line=football_live_line(m,m->carrier); /* the returner's, found before the dead ball can line anyone up again */
     bool score=(rd>0 && x>=110) || (rd<0 && x<=10);
-    if(kind==FB_RESULT_FUMBLE)conclude(m,ks,spot_for(ks,x),FB_EVENT_FUMBLE,x);
+    if(kind==FB_RESULT_FUMBLE){conclude(m,ks,spot_for(ks,x),FB_EVENT_FUMBLE,x);if(line)fb_count(&line->fumbles);}
     else if(score){
         football_live_credit(m,m->carrier,FB_CREDIT_TOUCHDOWN);football_live_fx(m,FB_FX_TOUCHDOWN,m->carrier,22,rd<0?-1:1);
         m->return_yards=(int16_t)limit(roundf((x-m->catch_x)*rd),-100,100);
+        if(line)fb_count(&line->ret_td);
         settle(m,football_rules_touchdown(&m->rules,(FootballSide)rs,seconds),FB_EVENT_TOUCHDOWN,x,seconds);
     }
     else conclude(m,rs,spot_for(rs,x),kickoff(m)?FB_EVENT_KICKOFF:FB_EVENT_PUNT,x);
+    if(line){fb_count(&line->returns);fb_yards(&line->ret_yds,m->return_yards);} /* the run-back from where the ball was caught: a fumble's and a touchdown's too */
 }
 static void begin_return(FootballLive *m,unsigned returner)
 {
@@ -157,6 +160,7 @@ static void kick_punt(FootballLive *m,FootballLiveInput input)
     m->from_x=k->x;m->from_y=k->y;m->to_x=land_x;m->to_y=26.67f+aim+error;
     m->flight=0;m->flight_time=2.2f+length*.022f;m->flying=true;m->stage=FB_STAGE_FLIGHT;
     m->kick_yards=(int16_t)roundf(length);
+    FB_LINE_COUNT(m,kb,punts);FB_LINE_YARDS(m,kb,punt_yds,m->kick_yards);
     if(!football_live_cpu(m,(FootballSide)ks)){
         /* The human coverage starts with the gunner on the ball's side. */
         unsigned gunner=kb+(m->to_y<26.67f?2:3);m->controlled=(uint8_t)gunner;
@@ -173,6 +177,8 @@ static void kick_goal(FootballLive *m)
     m->to_y=FB_GOAL_MIDDLE+(m->kick_good?spread*1.8f:(spread>=0?1:-1)*(FB_GOAL_MISS_MIN+fabsf(spread)*2.4f));
     m->flight=0;m->flight_time=1.1f+football_live_fg_distance(m)*.012f;m->flying=true;m->stage=FB_STAGE_FLIGHT;
     m->kick_yards=(int16_t)football_live_fg_distance(m);
+    if(m->special==FB_SPECIAL_EXTRA_POINT){FB_LINE_COUNT(m,kb,xp_att);if(m->kick_good)FB_LINE_COUNT(m,kb,xp_made);}
+    else{FB_LINE_COUNT(m,kb,fg_att);if(m->kick_good)FB_LINE_COUNT(m,kb,fg_made);}
 }
 /* The kickoff goes deep, toward the returners; the human aims it across the field, the CPU mixes it up. */
 static void kick_off(FootballLive *m,FootballLiveInput input)
@@ -330,6 +336,9 @@ void football_live_special_step(FootballLive *m,FootballLiveInput input)
         for(unsigned i=rb;!off && i<rb+11;++i){bool dive=i==m->controlled && (input.pressed&FB_LIVE_ACTION);
             float reach=dive?2.5f:1.35f;
             if(gap(&m->actors[i],k->x,k->y)<reach && (!dive || football_live_random(m)%100<55u)){
+                /* A blocked kick is an attempt, a blocked punt a punt of no yards. */
+                if(goal){if(m->special==FB_SPECIAL_EXTRA_POINT)FB_LINE_COUNT(m,kb,xp_att);else FB_LINE_COUNT(m,kb,fg_att);}
+                else FB_LINE_COUNT(m,kb,punts);
                 if(m->special==FB_SPECIAL_EXTRA_POINT)football_live_conversion_done(m,0,FB_EVENT_BLOCKED);
                 else conclude(m,rs,spot_for(rs,k->x),FB_EVENT_BLOCKED,k->x);
                 return;}

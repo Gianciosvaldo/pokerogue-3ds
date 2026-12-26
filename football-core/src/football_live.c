@@ -208,6 +208,8 @@ void football_live_credit(FootballLive *m,unsigned actor,FootballCreditKind kind
     if(member>=22)return;
     uint8_t *stat=&m->stats[side][member][kind-1];
     if(*stat<255)++*stat;
+    if(kind==FB_CREDIT_SACK)FB_LINE_COUNT(m,actor,sacks);
+    else if(kind==FB_CREDIT_INTERCEPTION)FB_LINE_COUNT(m,actor,ints);
     if(m->credit_count<4)m->credits[m->credit_count++]=(FootballCredit){(uint8_t)side,(uint8_t)member,(uint8_t)kind};
 }
 void football_live_fx(FootballLive *m,FootballFxKind kind,unsigned actor,unsigned other,int side)
@@ -250,12 +252,14 @@ static void finish_turnover(FootballLive *m,FootballResultKind kind,float x)
     unsigned seconds=(unsigned)limit(ceilf(m->elapsed)+4,1,30);
     bool score=(rd>0 && x>=110) || (rd<0 && x<=10),lost=kind==FB_RESULT_FUMBLE;
     m->turnover=false;
+    if(lost)FB_LINE_COUNT(m,m->carrier,fumbles); /* the runner who had picked the ball off */
     football_live_credit(m,m->interceptor,FB_CREDIT_INTERCEPTION);
     m->return_yards=(int16_t)limit(roundf((x-m->catch_x)*rd),-100,100);
     m->result=(FootballResolvedPlay){FB_RESULT_INTERCEPTION,m->return_yards<0?0:m->return_yards,(uint8_t)seconds};
     bool ok;
     if(score && !lost){
         football_live_credit(m,m->carrier,FB_CREDIT_TOUCHDOWN);football_live_fx(m,FB_FX_TOUCHDOWN,m->carrier,22,rd<0?-1:1);
+        FB_LINE_COUNT(m,m->carrier,def_td);
         ok=football_rules_touchdown(&m->rules,(FootballSide)taker,seconds);m->event=FB_EVENT_TOUCHDOWN;
     }else{
         unsigned side=lost?thrower:taker;
@@ -267,6 +271,22 @@ static void finish_turnover(FootballLive *m,FootballResultKind kind,float x)
     m->flying=false;m->ball_z=0;m->caught=false;
     ++m->snaps;m->phase=m->rules.finished?FB_LIVE_END:FB_LIVE_DEAD;m->dead_time=0;
     football_live_after_play(m);
+}
+/* The stat lines of a scrimmage play that has ended (not a try, a run-back or a return, which finish sends elsewhere): the play's yards to whoever carried or
+ * caught the ball, and to the QB for a catch; a fumble is the carrier's, a sack the QB's. */
+static void record_play(FootballLive *m,FootballResultKind kind)
+{
+    const int yards=m->result.yards;const unsigned qb=m->snap_offense==FB_HOME?0u:11u,carrier=m->carrier;
+    switch(kind){
+    case FB_RESULT_RUN:case FB_RESULT_FUMBLE:case FB_RESULT_FUMBLE_RECOVERED:
+        if(m->caught){FB_LINE_YARDS(m,carrier,rec_yds,yards);FB_LINE_YARDS(m,qb,pass_yds,yards);}
+        else{FB_LINE_COUNT(m,carrier,carries);FB_LINE_YARDS(m,carrier,rush_yds,yards);}
+        if(kind!=FB_RESULT_RUN)FB_LINE_COUNT(m,carrier,fumbles);
+        break;
+    case FB_RESULT_COMPLETE:FB_LINE_YARDS(m,carrier,rec_yds,yards);FB_LINE_YARDS(m,qb,pass_yds,yards);break;
+    case FB_RESULT_SACK:FB_LINE_COUNT(m,carrier,sacked);break;
+    default:break;
+    }
 }
 static void finish(FootballLive *m,FootballResultKind kind,float x)
 {
@@ -281,12 +301,16 @@ static void finish(FootballLive *m,FootballResultKind kind,float x)
         bool good=(kind==FB_RESULT_RUN || kind==FB_RESULT_COMPLETE) && ((direction(m)>0 && x>=110) || (direction(m)<0 && x<=10));
         football_live_conversion_done(m,good?2:0,good?FB_EVENT_TWO_POINT:FB_EVENT_TWO_POINT_FAILED);return;
     }
+    record_play(m,kind);
     if(!football_rules_advance(&m->rules,m->result)){m->rules.finished=true;m->rules.winner=FB_AWAY;}
     const FootballRuleEvents *last=&m->rules.last;
     /* The scorer is the carrier, or the defender who took the ball away and ran it in. */
     if(last->touchdown){
         unsigned scorer=(kind==FB_RESULT_INTERCEPTION || kind==FB_RESULT_FUMBLE) && m->credited<22?m->credited:m->carrier;
         football_live_credit(m,scorer,FB_CREDIT_TOUCHDOWN);football_live_fx(m,FB_FX_TOUCHDOWN,scorer,22,m->actors[scorer].facing<0?-1:1);
+        if((scorer<11)!=(m->snap_offense==FB_HOME))FB_LINE_COUNT(m,scorer,def_td);              /* a defender who took the ball away and ran it in */
+        else if(m->caught){FB_LINE_COUNT(m,scorer,rec_td);FB_LINE_COUNT(m,m->snap_offense==FB_HOME?0u:11u,pass_td);}
+        else FB_LINE_COUNT(m,scorer,rush_td);
     }
     m->event=last->touchdown?FB_EVENT_TOUCHDOWN:last->safety?FB_EVENT_SAFETY:kind==FB_RESULT_INTERCEPTION?FB_EVENT_INTERCEPTION:
         kind==FB_RESULT_SACK?FB_EVENT_SACK:kind==FB_RESULT_FUMBLE?FB_EVENT_FUMBLE:FB_EVENT_NONE;
@@ -318,6 +342,7 @@ static void throw_ball(FootballLive *m,unsigned receiver)
     m->to_x=limit(target->x+target->vx*duration+jitter*error,0,120);
     m->to_y=target->y+target->vy*duration+jitter*error;
     m->flight_time=duration;m->flight=0;m->flying=m->thrown=true;m->target=(uint8_t)index;
+    FB_LINE_COUNT(m,off,pass_att);
 }
 /* The QB gives up on the play: the ball goes out of bounds, away from every receiver and defender. */
 static void throw_away(FootballLive *m)
@@ -326,6 +351,7 @@ static void throw_away(FootballLive *m)
     if(m->flying || m->thrown || m->carrier!=off)return;
     m->from_x=qb->x;m->from_y=qb->y;m->to_x=limit(qb->x+direction(m)*3,0,120);m->to_y=qb->y<26.67f?-6:59.3f;
     m->flight_time=.55f;m->flight=0;m->flying=m->thrown=true;m->target=(uint8_t)off;
+    FB_LINE_COUNT(m,off,pass_att);
 }
 /* The defender who has the ball runs it back, from where he caught it. False where the old dead-ball interception stands: on a try (a
  * two-point play) and in the defender's own end zone or out of bounds, which is a touchback. */
@@ -362,14 +388,17 @@ static void ball_step(FootballLive *m)
         /* Alone under it a defender usually takes it; with a receiver there it is a fight. */
         float chance=receiver<22?3+m->actors[defender].attributes.cth/20.0f:58+m->actors[defender].attributes.cth/3.0f;
         if(random32(m)%100<chance){m->credited=(uint8_t)defender;football_live_fx(m,FB_FX_INTERCEPTION,defender,receiver,(m->ball_x>=m->from_x)?1:-1);
+            FB_LINE_COUNT(m,offense_base(m),pass_int); /* the QB's, before a run-back changes who has the ball */
             /* The credit is made with the dead ball, as for every play, so a run-back that ends in a fumble is still his interception. */
             if(!begin_turnover(m,defender)){football_live_credit(m,defender,FB_CREDIT_INTERCEPTION);finish(m,FB_RESULT_INTERCEPTION,m->ball_x);}return;}
     }
     if(receiver==22 || (defender<22 && random32(m)%100<12u+m->actors[defender].attributes.cth/8u+football_weather_contested_drop(m,&m->actors[receiver])) || random32(m)%100>55u+m->actors[receiver].attributes.cth/3){
         /* The ball drops: the receiver it was for (the closest one, or the target when nobody was near), and the defender who was there. */
         football_live_fx(m,FB_FX_INCOMPLETE,receiver<22?receiver:m->target,defender,direction(m)>0?1:-1);
+        FB_LINE_COUNT(m,defender,pass_defended); /* the defender nearest where it came down, if there was one */
         finish(m,FB_RESULT_INCOMPLETE,m->los);return;}
     m->carrier=(uint8_t)receiver;m->caught=true;football_live_fx(m,FB_FX_CATCH,receiver,22,direction(m)>0?1:-1);
+    FB_LINE_COUNT(m,receiver,catches);FB_LINE_COUNT(m,offense_base(m),pass_cmp);
     if(!football_live_cpu(m,(FootballSide)m->rules.offense))m->controlled=m->carrier;
 }
 /* The dead ball is over: the next playcall, the try after a touchdown, or a kickoff. */
@@ -492,12 +521,14 @@ static void step(FootballLive *m,FootballLiveInput input)
                     /* Recovery belongs to the nearest actor at the actual loose-ball spot. */
                     unsigned recover=m->carrier;float nearest=2.5f;
                     for(unsigned j=0;j<22;++j)if(j!=m->carrier){float dist=distance(carrier->x,carrier->y,m->actors[j].x,m->actors[j].y);if(dist<nearest){nearest=dist;recover=j;}}
-                    bool same=(recover<11)==(m->carrier<11);m->credited=(uint8_t)recover;football_live_fx(m,FB_FX_FUMBLE,m->carrier,d,carrier->x>=a->x?1:-1);finish(m,same?FB_RESULT_FUMBLE_RECOVERED:FB_RESULT_FUMBLE,carrier->x);return;
+                    bool same=(recover<11)==(m->carrier<11);m->credited=(uint8_t)recover;football_live_fx(m,FB_FX_FUMBLE,m->carrier,d,carrier->x>=a->x?1:-1);FB_LINE_COUNT(m,d,forced_fumbles);finish(m,same?FB_RESULT_FUMBLE_RECOVERED:FB_RESULT_FUMBLE,carrier->x);return;
                 }
                 FootballResultKind kind=!m->thrown && p->type==FB_PLAY_PASS?FB_RESULT_SACK:m->caught?FB_RESULT_COMPLETE:FB_RESULT_RUN;
                 if(kind==FB_RESULT_SACK)football_live_credit(m,d,FB_CREDIT_SACK);
                 football_live_fx(m,kind==FB_RESULT_SACK?FB_FX_SACK:FB_FX_TACKLE,d,m->carrier,carrier->x>=a->x?1:-1);
                 float spot=kind==FB_RESULT_SACK ? m->los+dir*fminf(0,(carrier->x-m->los)*dir):carrier->x;
+                FB_LINE_COUNT(m,d,tackles);
+                if(!m->turnover && !m->special && (int)roundf((spot-m->los)*dir)<0)FB_LINE_COUNT(m,d,tackles_loss); /* behind the line of scrimmage, a sack too */
                 finish(m,kind,spot);return;
             }
             a->stun=dive?1:.35f;

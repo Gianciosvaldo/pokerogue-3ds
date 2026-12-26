@@ -239,6 +239,8 @@ void football_live_physics(FootballLive *m)
                 /* Each engagement is a contest: strength tilts it, and the rest is who wins the leverage. */
                 float edge=(b->attributes.str-a->attributes.str)*.012f+(((int)(football_live_random(m)%2001)-1000)/1000.0f)*.5f;
                 b->block_edge=a->block_edge=edge;
+                if(edge>=0){FB_LINE_COUNT(m,i,duels_won);FB_LINE_COUNT(m,peer,duels_lost);}   /* the contest's winner, for the stat lines only */
+                else{FB_LINE_COUNT(m,peer,duels_won);FB_LINE_COUNT(m,i,duels_lost);}
                 b->block_time=a->block_time=clamp(1.0f+edge*1.2f+(b->attributes.sta-50)*.003f,.3f,2.4f)*(m->carrier!=off || m->caught?1:.7f);
             }
         }
