@@ -456,6 +456,7 @@ int main(int argc, char **argv)
             while (gc_run_next_event(&run, &e)) {
                 if (e.kind != GC_EV_MESSAGE || !e.msg.key || strcmp(e.msg.key, "battle:rewardGainCount")) continue;
                 msgs++;
+                EQ("the berry line waits", e.prompt, 1);
                 for (int a = 0; a < e.msg.n_args; a++) if (e.msg.args[a].name && !strcmp(e.msg.args[a].name, "count")) count = (int)e.msg.args[a].v;
             }
             EQ("berry messages", msgs, n_msgs);

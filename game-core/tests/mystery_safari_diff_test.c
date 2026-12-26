@@ -67,6 +67,7 @@ static void collect(said_t *said)
     gc_event ev;
     while (gc_run_next_event(&run, &ev)) {
         if (ev.kind != GC_EV_MESSAGE || !ev.msg.key) continue;
+        if (!strcmp(ev.msg.key, "battle:pokemonBrokeFree")) EQ("the broke-free line waits", ev.prompt, 1);
         bool is_shown = false, is_queued = false;
         for (int k = 0; k < N_SHOWN; k++) is_shown |= !strcmp(ev.msg.key, shown_keys[k]);
         for (int k = 0; k < N_QUEUED; k++) is_queued |= !strcmp(ev.msg.key, queued_keys[k]);

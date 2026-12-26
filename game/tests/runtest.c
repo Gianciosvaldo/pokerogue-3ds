@@ -381,7 +381,7 @@ const char* i18n_resolve(char* out, int n, const char* text) {
 #include "fixtures/mystery-encounters-en.inc"
 extern bool me_fake_talks;
 extern const char me_fake_intro[], me_fake_picked[];
-static int n_paged, n_intro_talks, n_picked_talks;
+static int n_paged, n_intro_talks, n_picked_talks, n_tired_lines, n_ability_prompts;
 void* pak_read(const char* key, size_t* len) {
   if (len) *len = 0;
   if (!me_fake_talks || strncmp(key, "locales/en/", 11)) return NULL;
@@ -802,6 +802,9 @@ void bv_play(const bv_event* ev, int n, void (*on_done)(void*), void* arg) {
         else {
           /* "$" is a page break: the message box only splits a message that waits for a press, any other prints the "$" */
           if (strchr(e->text, '$')) { n_paged++; if (!e->prompt) BAD("a paged message that does not wait for a press: %s", e->text); }
+          /* a one-page encounter line waits where upstream's does (the Part-Timer's), and the ability question's line does not (prompt false there) */
+          if (me_fake_talks && strstr(e->text, "is worn out!")) { n_tired_lines++; if (!e->prompt) BAD("an encounter line that upstream waits on moves on: %s", e->text); }
+          if (me_fake_talks && strstr(e->text, "permanently teach a")) { n_ability_prompts++; if (e->prompt) BAD("the ability question's line waits, upstream opens the question by itself"); }
           if (!strncmp(e->text, "zzintro", 7)) { n_intro_talks++; if (!e->prompt || strcmp(e->text, me_fake_intro)) BAD("the encounter's intro is cut short or does not wait for a press"); }
           if (!strncmp(e->text, "zzpicked", 8)) { n_picked_talks++; if (!e->prompt || strcmp(e->text, me_fake_picked)) BAD("the chosen option's text is cut short or does not wait for a press"); }
           if (!strcmp(e->text, "battle:eggHatching")) { n_egg_oh++; }
@@ -3242,8 +3245,9 @@ int main(int argc, char** argv) {
   if (n_jobin_anims % 2) BAD("%d duel animations: a round without its pair", n_jobin_anims);
   if (n_jobin_faints != n_jobin_flips) BAD("%d duels decided by a Grip at 0, %d faints", n_jobin_flips, n_jobin_faints);
   if (me_fake_talks) {
-    printf("encounter talk: %d intros, %d chosen options' texts, %d messages with page breaks\n", n_intro_talks, n_picked_talks, n_paged);
-    if (!n_intro_talks || !n_picked_talks || n_paged <= n_intro_talks) BAD("the encounter talk was not played (or no game message had a page break)");
+    printf("encounter talk: %d intros, %d chosen options' texts, %d messages with page breaks, %d Part-Timer lines, %d ability questions\n", n_intro_talks, n_picked_talks, n_paged,
+           n_tired_lines, n_ability_prompts);
+    if (!n_intro_talks || !n_picked_talks || n_paged <= n_intro_talks || !n_tired_lines) BAD("the encounter talk was not played (or no game message had a page break)");
   }
   if (getenv("RUNTEST_TONIO") && custom_on) printf("Tonio's table: %d questions, %d menus after a meal, %d fed Pokemon seen at 1 HP; the wave after: %d came through, %d fainted\n", n_tonio_questions, n_tonio_menus, n_tonio_fed_seen, n_tonio_survived, n_tonio_fainted);
   if (getenv("RUNTEST_TONIO") && custom_on && runs >= 10 && (!n_tonio_questions || !n_tonio_menus || !n_tonio_fed_seen)) BAD("Tonio's meals were not played (no plate was eaten)");

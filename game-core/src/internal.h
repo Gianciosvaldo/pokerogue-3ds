@@ -32,7 +32,7 @@ enum {
     RP_BATTLE_END,       /* BattleEndPhase: a = victory */
     RP_TRAINER_VICTORY,  /* TrainerVictoryPhase */
     RP_MONEY_REWARD,     /* MoneyRewardPhase: d = money multiplier */
-    RP_MODIFIER_REWARD,  /* ModifierRewardPhase: key */
+    RP_MODIFIER_REWARD,  /* ModifierRewardPhase: key; a = an encounter's own reward, whose line waits for a press */
     RP_ENEMY_BUFF,       /* AddEnemyBuffModifierPhase (Endless): permanent enemy tokens */
     RP_SELECT_MODIFIER,  /* SelectModifierPhase: waits on REWARD */
     RP_SELECT_BIOME,     /* SelectBiomePhase: may wait on BIOME */
@@ -390,7 +390,7 @@ void gc_mon_init_common(gc_mon *m);        /* the constructor's defaults (src/gc
  * key, false when the key is not a Poke Ball; gc_reward_gain = ModifierRewardPhase.doReward: give the reward, then
  * queue battle:rewardGain naming it. */
 bool gc_reward_add_pokeballs(gc_run *run, const char *key);
-void gc_reward_gain(gc_run *run, const char *key);
+gc_event *gc_reward_gain(gc_run *run, const char *key);   /* returns the battle:rewardGain line (NULL if the queue is full) */
 void gc_reward_change_form(gc_run *run, int party, int form, int half);   /* half 1: the fusion's second species */
 
 /* ---- a wild enemy's learned-move form change (src/gc_enemy_form.c) ---- */

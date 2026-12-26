@@ -1,6 +1,7 @@
 /* The app's run driver (see run_screen.h). */
 #include "run_screen.h"
 #include "run_exp.h"
+#include "me_pacing.h"
 #include "run_foe_items.h"
 #include "egg_hatch_screen.h"
 #include "egsummary_feed.h"
@@ -338,8 +339,9 @@ static bool put_gc_msg(const pr_msg* m) {
   if (!t[0]) return false;
   bv_event* e = ev_new();
   if (!e) return false;
-  /* "$" is upstream's page break, and only a message that waits for a press is split into its pages: any other prints the "$" */
-  *e = (bv_event){.type = BEV_MESSAGE, .battler = -1, .text = t, .prompt = strchr(t, '$') != NULL};
+  /* an encounter's line waits for a press as upstream's does; so does any text with "$", upstream's page break, since only a waiting
+   * message is split into its pages (another prints the "$") */
+  *e = (bv_event){.type = BEV_MESSAGE, .battler = -1, .text = t, .prompt = me_line_waits(m->key) || strchr(t, '$') != NULL};
   return true;
 }
 

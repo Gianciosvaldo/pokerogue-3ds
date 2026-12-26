@@ -298,7 +298,10 @@ int main(int argc, char **argv)
         int c_said[6] = {0}, up_said[6] = {0};
         { gc_event e;
           while (gc_run_next_event(&run, &e))
-              if (e.kind == GC_EV_MESSAGE && e.msg.key) for (int k = 0; k < 6; k++) c_said[k] += !strcmp(e.msg.key, keys[k]); }
+              if (e.kind == GC_EV_MESSAGE && e.msg.key) {
+                  if (!strcmp(e.msg.key, "battle:fainted")) EQ("the faint line waits", e.prompt, 1);
+                  for (int k = 0; k < 6; k++) c_said[k] += !strcmp(e.msg.key, keys[k]);
+              } }
         for (int k = 0; k < n_said && k < 4; k++) for (int j = 0; j < 6; j++) up_said[j] += !strcmp(said[k], keys[j]);
         for (int j = 0; j < 6; j++) EQ(keys[j], c_said[j], up_said[j]);
 

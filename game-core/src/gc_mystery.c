@@ -1286,7 +1286,7 @@ static void an_offer_you_cant_refuse(gc_run *run, int option)
     gc_party_remove(run, strongest);
     me_prune_items(run);
     me_update_modifiers(run);
-    gc_rphase reward = gc_rp(RP_MODIFIER_REWARD, 0, 0, 0);
+    gc_rphase reward = gc_rp(RP_MODIFIER_REWARD, 1, 0, 0);
     reward.key = "SHINY_CHARM";
     gc_rq_unshift(run, reward);
     me_leave_with_heal_shop(run, false, GC_ME_AN_OFFER_YOU_CANT_REFUSE, 0, option);
