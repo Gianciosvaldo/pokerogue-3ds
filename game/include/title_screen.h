@@ -11,6 +11,8 @@
  *
  * "Settings" (settings_screen.h: the options of upstream's menu that the port obeys) comes after the Pokedex.
  *
+ * "Hall of Fame" (halloffame_screen.h: the teams that won a run, with the fusions as they were drawn; the port's own entry, lorenzo 2026-12-26) comes right after Run History.
+ *
  * The timed events (events_view.h) are on both screens: the bottom one lists every event in a window beside the option list (ON NOW, COMING UP,
  * LATER), the top one shows the picked event's details under the logo. Left / Right (or L / R) pick the previous / next one, and a tap on a row picks it.
  *
@@ -26,7 +28,7 @@
 extern "C" {
 #endif
 
-typedef enum { TITLE_CONTINUE, TITLE_NEW_GAME, TITLE_LOAD_GAME, TITLE_HISTORY, TITLE_RADAR, TITLE_CAPSULE, TITLE_FOOTBALL, TITLE_ACHIEVEMENTS, TITLE_STATS, TITLE_EGGLIST, TITLE_POKEDEX, TITLE_SETTINGS } title_choice;
+typedef enum { TITLE_CONTINUE, TITLE_NEW_GAME, TITLE_LOAD_GAME, TITLE_HISTORY, TITLE_RADAR, TITLE_CAPSULE, TITLE_FOOTBALL, TITLE_ACHIEVEMENTS, TITLE_STATS, TITLE_EGGLIST, TITLE_POKEDEX, TITLE_SETTINGS, TITLE_HALL_OF_FAME } title_choice;
 
 typedef struct {
   bool can_continue;   /* shows the Continue entry */

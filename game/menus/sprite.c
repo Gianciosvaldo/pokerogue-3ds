@@ -251,7 +251,7 @@ static int fusion_pairs(const menu_mon* m, rr_recolor_pair out[FP_MAX_PAIRS]) {
  * shiny half gives it Infinite Fusion's own shiny colours; a form keeps the recoloured fallback, unless the player chose a design for the Mega or
  * Gigantamax one */
 static bool load_infinite_fusion(menu_sprite* s, const menu_mon* m, bool back) {
-  const int design = fdes_applies(m) ? fdes_current(m) : FDES_OWN;
+  const int design = fdes_shown(m); /* a past team's Pokemon (design_fixed): the picture it was drawn with then */
   if (design == FDES_OWN || !menu_sprite_load_design(s, m, design)) return false;
   s->mirror = back;
   return true;
@@ -336,5 +336,19 @@ bool menu_sprite_stand(const menu_sprite* s, uint32_t ms, float x, float feet, f
   o.tint = tint;
   if (max_h > 0 && f->src_h > max_h) o.scale_x = o.scale_y = max_h / (float)f->src_h;
   rr_draw(f, x, feet + (float)foot_gap(s) * o.scale_y, &o);
+  return true;
+}
+
+bool menu_sprite_stand_scaled(const menu_sprite* s, uint32_t ms, float x, float feet, float scale, float max_h, rr_color tint) {
+  const rr_frame* f = menu_sprite_frame(s, ms);
+  if (!f) return false;
+  float k = scale;
+  if (max_h > 0 && f->h > 0 && (float)f->h * k > max_h) k = max_h / (float)f->h;
+  rr_draw_opts o = RR_DEFAULT_OPTS;
+  o.origin_x = 0.5f;
+  o.origin_y = 1.0f;
+  o.tint = tint;
+  o.scale_x = o.scale_y = k;
+  rr_draw(f, x, feet + (float)foot_gap(s) * k, &o);
   return true;
 }

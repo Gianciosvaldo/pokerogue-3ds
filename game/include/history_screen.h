@@ -17,7 +17,7 @@
  * (The list's top-screen preview of the highlighted run is still upstream's 320 x 180 field, in the field's smaller type.)
  *
  * Not built, on purpose and not faked: the run length (the port does not count play time), the player's items and each Pokemon's held
- * items (the "view held items" button), the Hall of Fame and the ending art of a win, the trainer's sprite on a defeat by a trainer, a
+ * items (the "view held items" button), the ending art of a win (the port's own Hall of Fame, halloffame_screen.h, is a separate screen from the title), the trainer's sprite on a defeat by a trainer, a
  * defeat's player gender context, and the personal best tint of an Endless run.
  */
 #ifndef GM_HISTORY_SCREEN_H

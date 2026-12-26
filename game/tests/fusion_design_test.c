@@ -184,6 +184,81 @@ int main(int argc, char** argv) {
   fdes_reset();
   CHECK(fdes_current(of(1, 122)) == FDES_OWN && fdes_choose(of(1, 122), 0) && g_len == 0 && fdes_current(of(1, 122)) == 0);
 
+  /* the picture a fusion is drawn with, written down as a tag and read again (the Hall of Fame keeps it: fdes_snapshot, fdes_from_snapshot) */
+  g_present = false; fdes_reset(); n_writes = 0;
+  {
+    menu_mon p = *of(1, 1);
+    uint32_t tag1, tag2;
+    CHECK(ifpak_tag(1, 1, 1, &tag1) && ifpak_tag(1, 1, 2, &tag2) && tag1 != tag2 && tag1 != 0 && tag2 != 0 && tag1 != FDES_SNAP_OWN && tag2 != FDES_SNAP_OWN);
+    CHECK(fdes_snapshot(&p) == 0 && fdes_from_snapshot(&p, 0) == 0);              /* the main art is tag 0 and nothing is written for it */
+    CHECK(fdes_choose(&p, 2) && fdes_snapshot(&p) == tag2 && fdes_from_snapshot(&p, tag2) == 2 && fdes_from_snapshot(&p, tag1) == 1);
+    const uint32_t then = fdes_snapshot(&p);
+    CHECK(fdes_choose(&p, 1) && fdes_snapshot(&p) == tag1 && fdes_snapshot(&p) != then);
+    CHECK(fdes_from_snapshot(&p, then) == 2);                                      /* what it was drawn with then is still that design */
+    CHECK(fdes_choose(&p, FDES_OWN) && fdes_snapshot(&p) == FDES_SNAP_OWN && fdes_from_snapshot(&p, FDES_SNAP_OWN) == FDES_OWN && fdes_from_snapshot(&p, then) == 2);
+    CHECK(fdes_from_snapshot(&p, 'z') == FDES_GONE && fdes_from_snapshot(&p, 0x00ffffffu) == FDES_GONE);   /* a design the pack does not have (any more) */
+    CHECK(fdes_snapshot(of(1, 122)) == 0 && fdes_from_snapshot(of(1, 122), 0) == 0 && fdes_from_snapshot(of(1, 122), tag2) == FDES_GONE); /* a pair with one design */
+    CHECK(fdes_from_snapshot(of(29, 1), tag2) == FDES_GONE);                      /* a pair the pack has no picture of at all */
+    menu_mon plain = {.species = 1};
+    CHECK(fdes_snapshot(&plain) == FDES_SNAP_OWN && fdes_from_snapshot(&plain, tag2) == FDES_OWN); /* no fusion: nothing to choose */
+    CHECK(fdes_snapshot(of(29, 1)) == FDES_SNAP_OWN);
+    g_setting = false;                                                             /* Fusion Sprites Off: PokeRogue's sprite, now and in the Hall of Fame */
+    CHECK(fdes_snapshot(&p) == FDES_SNAP_OWN && fdes_from_snapshot(&p, tag2) == FDES_OWN);
+    g_setting = true;
+    /* a Mega: PokeRogue's sprite until a design is chosen for that form; the snapshot follows it */
+    menu_mon mega = *of(1, 1);
+    mega.form = 1;
+    CHECK(fdes_snapshot(&mega) == FDES_SNAP_OWN && fdes_choose(&mega, 1) && fdes_snapshot(&mega) == tag1 && fdes_snapshot(&p) == FDES_SNAP_OWN && fdes_from_snapshot(&mega, tag1) == 1);
+    /* a form the pictures do not cover is not drawn with one */
+    mega.form = 5;
+    CHECK(fdes_snapshot(&mega) == FDES_SNAP_OWN);
+    /* a pair drawn with its reverse fusion's pictures: the tag is that pair's, and reads back through it */
+    const menu_mon rev = {.species = 122, .fusion = true, .fusion_species = 1};
+    uint16_t head, body;
+    if (fdes_pair(&rev, &head, &body)) {
+      CHECK(fdes_choose(&rev, 1) && fdes_snapshot(&rev) != FDES_SNAP_OWN && fdes_from_snapshot(&rev, fdes_snapshot(&rev)) == 1);
+    }
+  }
+  /* the picture a Pokemon of a past team is drawn with (the Hall of Fame): the one it had then, whatever the pair's choice is now (fdes_shown) */
+  g_present = false; fdes_reset(); n_writes = 0;
+  {
+    menu_mon p = *of(1, 1);
+    uint32_t tag1, tag2;
+    CHECK(ifpak_tag(1, 1, 1, &tag1) && ifpak_tag(1, 1, 2, &tag2));
+    CHECK(fdes_choose(&p, 2));
+    menu_mon then = p;                                   /* what the Hall of Fame keeps: the tag, and that it is fixed */
+    then.design_fixed = true;
+    then.design_tag = fdes_snapshot(&p);
+    CHECK(fdes_shown(&p) == 2 && fdes_shown(&then) == 2);
+    CHECK(fdes_choose(&p, 1) && fdes_shown(&p) == 1);
+    CHECK(fdes_shown(&then) == 2);
+    CHECK(fdes_choose(&p, FDES_OWN) && fdes_shown(&p) == FDES_OWN && fdes_shown(&then) == 2);
+    menu_mon own = then;
+    own.design_tag = FDES_SNAP_OWN;
+    CHECK(fdes_choose(&p, 1) && fdes_shown(&p) == 1 && fdes_shown(&own) == FDES_OWN);
+    menu_mon gone = then;
+    gone.design_tag = 'z';
+    CHECK(fdes_shown(&gone) == 1);
+    CHECK(fdes_choose(&p, 2) && fdes_shown(&gone) == 2);
+    menu_mon plain = *of(29, 1);
+    plain.design_fixed = true;
+    plain.design_tag = tag2;
+    CHECK(fdes_shown(&plain) == FDES_OWN);
+    g_setting = false;
+    CHECK(fdes_shown(&then) == FDES_OWN && fdes_shown(&p) == FDES_OWN);
+    g_setting = true;
+    menu_mon half = {.species = 1, .design_fixed = true, .design_tag = tag2};
+    CHECK(fdes_shown(&half) == FDES_OWN);
+    menu_mon mega = *of(1, 1);
+    mega.form = 1;
+    CHECK(fdes_choose(&mega, 1));
+    menu_mon mega_then = mega;
+    mega_then.design_fixed = true;
+    mega_then.design_tag = fdes_snapshot(&mega);
+    CHECK(fdes_choose(&mega, FDES_OWN) && fdes_shown(&mega_then) == 1 && fdes_shown(&mega) == FDES_OWN);
+  }
+  g_present = false; fdes_reset(); n_writes = 0;
+
   /* a shiny: the design of the pair until it has one of its own, which is then the shiny's only */
   g_present = false; fdes_reset(); n_writes = 0;
   menu_mon sh = *of(1, 1), other = *of(1, 1);

@@ -106,6 +106,30 @@ int fdes_current(const menu_mon* m) {
   return by_default(m);
 }
 
+uint32_t fdes_snapshot(const menu_mon* m) {
+  if (!fdes_applies(m)) return TAG_OWN;
+  const int d = fdes_current(m);
+  uint32_t tag;
+  return d != FDES_OWN && design_tag(m, d, &tag) ? tag : TAG_OWN;
+}
+
+int fdes_from_snapshot(const menu_mon* m, uint32_t snap) {
+  if (snap == TAG_OWN || !m->fusion || !m->fusion_species) return FDES_OWN;
+  if (!gset_fusion_sprites()) return FDES_OWN; /* the player asked for no Infinite Fusion pictures: this is not a place to show one */
+  if (!ifpak_open_default()) return FDES_GONE;
+  uint32_t tag;
+  for (int d = 0; design_tag(m, d, &tag); d++)
+    if (tag == snap) return d;
+  return FDES_GONE;
+}
+
+int fdes_shown(const menu_mon* m) {
+  const int now = fdes_applies(m) ? fdes_current(m) : FDES_OWN;
+  if (!m->design_fixed) return now;
+  const int then = fdes_from_snapshot(m, m->design_tag);
+  return then != FDES_GONE ? then : now;
+}
+
 bool fdes_choose(const menu_mon* m, int design) {
   const int none = by_default(m);
   uint32_t tag = TAG_OWN;
