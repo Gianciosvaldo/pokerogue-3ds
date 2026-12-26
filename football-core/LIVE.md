@@ -590,6 +590,29 @@ tie-breaks, the figures printed for each position (every cut-off space) and the 
 a time (187 changes). `tests/live_screen_test.c` drives the pages (keys, touch, the picture, the platform's one height, the table's rows and stripes) and
 `tests/mvp_screen_plant.sh` changes one thing at a time in the pages and their wiring (119 changes).
 
+## Halftime
+
+lorenzo (2026-12-26): "a screen that notifies the coming of halftime, and you being able to switch positions for the next half". The clock rolls into the third quarter on the play that
+ends the half (a touchdown on it is followed by its try, played in "quarter 3"), and the dead ball after that play, or after that try, is where the match waits.
+
+- **The engine.** `FootballLive.halftime` (`FootballHalftime`) is OFF after `football_live_begin`, so every host test, demo and the CPU-only matches play straight through, byte for byte
+  as before (`halftime_test` compares 40 whole games armed against unarmed: same score, plays, random state and lines). `football_live_halftime_arm` sets ARMED in the first half and DONE
+  in the second (so a checkpoint, which is only ever taken at a call, resumes right). Armed, the end of the dead-ball hold in the third quarter with no try owed turns it to WAITING:
+  `step` then returns at once, nothing moves and no random number is drawn, however long it takes. `football_live_halftime_continue(match, lineup)` checks the lineup is each of 0..21
+  once (NULL keeps the one the match has), copies it to the human's `lineup`, sets DONE and sets the kickoff up at once (`begin_next`), so the actors of the second half are the new
+  ones when it returns. Stat lines, attributes, credits and the weather abilities are kept by member, so they follow a Pokemon to its new position. The opponent's lineup never changes.
+- **The career.** `football_career_halftime_continue` hands the roster's lineup (what `football_roster_assign` changed) to the match, so a checkpoint of the second half has it. Nothing
+  is saved while it waits (the ball is dead, and a checkpoint needs a call).
+- **The screen** arms the match when it starts or is picked up (`update`), and when it waits shows a card (`football_half.c`): on top the banner with the score and the first half of
+  the human's team (passing, rushing, receiving, defense, kicking, giveaways, summed over the 22) and who kicks off; on the bottom "Change positions" and "Second half" (A, or a tap; up
+  and down move). "Change positions" is the lineup screen's own list, picture, keys and buttons ("Auto-assign" / "Cancel", "Second half"), run with the career's phase read as the
+  lineup's for the length of a call, so the career stays in its match (a real lineup phase could be saved and resumed as a new match). B puts a held Pokemon back, then returns to the
+  card; "Second half" (or the lineup's right button) starts it, and every one of the 22 sprites is loaded again for the place it plays now.
+- **The grades** read the lineup the match ends with, so a Pokemon moved at the half is graded in its last position's group, for the whole match.
+- **Tests.** `tests/halftime_test.c` (arming, the wait, nothing moving, the try before the wait, a pick-up in the second half, bad lineups, the new actors); `tests/halftime_plant.sh` changes
+  one thing at a time in the engine (29 changes); `tests/live_screen_test.c` drives the card, the lineup, both ways of starting the second half, keys and touch;
+  `tests/halftime_screen_plant.sh` changes one thing at a time in the card and its wiring (112 changes). Not seen on a console.
+
 ## A finished playoff starts over
 
 lorenzo 2026-11-08: after a playoff was over, the next visit to Football offered the finished run again and the only way to a new

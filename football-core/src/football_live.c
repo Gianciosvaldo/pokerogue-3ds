@@ -418,13 +418,34 @@ static void begin_next(FootballLive *m)
     }
     arrange(m);
 }
+void football_live_halftime_arm(FootballLive *m){if(m)m->halftime=m->rules.quarter<3?FB_HALFTIME_ARMED:FB_HALFTIME_DONE;}
+bool football_live_halftime_waiting(const FootballLive *m){return m && m->halftime==FB_HALFTIME_WAITING;}
+bool football_live_halftime_continue(FootballLive *m,const uint8_t lineup[22])
+{
+    if(!m || m->halftime!=FB_HALFTIME_WAITING)return false;
+    if(lineup){
+        unsigned seen=0;
+        for(unsigned i=0;i<22;++i){if(lineup[i]>=22 || (seen&(1u<<lineup[i])))return false;seen|=1u<<lineup[i];}
+        memcpy(m->lineup[FB_HOME],lineup,22);
+    }
+    m->halftime=FB_HALFTIME_DONE;
+    begin_next(m); /* the kickoff is set up now, with the lineup just given, so the screen sees the second half's teams at once */
+    return true;
+}
 static void step(FootballLive *m,FootballLiveInput input)
 {
     ++m->steps;
     if(m->phase==FB_LIVE_CALL || m->phase==FB_LIVE_END)return;
     if(m->phase==FB_LIVE_DEAD){
         float hold=m->event==FB_EVENT_TOUCHDOWN?FB_LIVE_HOLD_TOUCHDOWN:m->event==FB_EVENT_INTERCEPTION || m->event==FB_EVENT_SACK || m->event==FB_EVENT_FUMBLE?FB_LIVE_HOLD_TURNOVER:1;
-        m->dead_time+=FB_LIVE_STEP;if(m->dead_time>=hold)begin_next(m);return;
+        if(m->halftime==FB_HALFTIME_WAITING)return; /* the half: nothing moves until continue */
+        m->dead_time+=FB_LIVE_STEP;
+        if(m->dead_time>=hold){
+            /* The clock has rolled into the third quarter and no try is owed (a touchdown that ended the half is followed by its try first): the kickoff is next, and the human may rearrange before it. */
+            if(m->halftime==FB_HALFTIME_ARMED && m->rules.quarter>=3 && m->after!=FB_AFTER_CONVERSION){m->halftime=FB_HALFTIME_WAITING;return;}
+            begin_next(m);
+        }
+        return;
     }
     m->elapsed+=FB_LIVE_STEP;
     unsigned off=offense_base(m),def=defense_base(m);float dir=direction(m);

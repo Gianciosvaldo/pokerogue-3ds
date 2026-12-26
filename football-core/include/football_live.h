@@ -152,7 +152,20 @@ typedef struct {
     /* The two types of each of the 22 of a side (-1 for none), derived like the ability. Lightning of the play in rain: zap_at is the time it
      * strikes (negative for none), zap_actor who it struck (22 for nobody yet) and zap_kind what it did (as FootballLiveActor.zap). Not saved. */
     int8_t type[2][22][2];float zap_at;uint8_t zap_actor,zap_kind;
+    /* The half (see FootballHalftime). Not saved: a checkpoint is taken at a call, so a resumed match sets it again with football_live_halftime_arm. */
+    uint8_t halftime;
 } FootballLive;
+/* Halftime. OFF (0, what football_live_begin leaves) plays straight through, as the engine always has. A screen that offers the human a pause at the
+ * half arms it: when the dead ball after the half's last play (and, if that play was a touchdown, after its try) has been held long enough, the
+ * match WAITS, nothing moves and no call is taken, until football_live_halftime_continue starts the second half. The first half's lineup may be
+ * changed in between; stat lines, attributes and credits are kept by member, so they follow a Pokemon to its new position. */
+typedef enum { FB_HALFTIME_OFF=0, FB_HALFTIME_ARMED, FB_HALFTIME_WAITING, FB_HALFTIME_DONE } FootballHalftime;
+/* ARMED while the first half is being played (quarter 1 or 2), DONE when a match is picked up in the second half or later. */
+void football_live_halftime_arm(FootballLive *m);
+bool football_live_halftime_waiting(const FootballLive *m);
+/* Ends the wait. lineup is the home team's 22 members by slot (NULL keeps the one it has): it must be each of 0..21 once, or nothing changes and
+ * this returns false. Also false when the match is not waiting. */
+bool football_live_halftime_continue(FootballLive *m,const uint8_t lineup[22]);
 bool football_live_begin(FootballLive *m,const FootballRoster *roster,uint32_t seed,unsigned round);
 bool football_live_call(FootballLive *m,FootballPlayId play);
 /* Takes the human's play (or kick) back before the snap: the line-up stays set until A, and this returns to the playcall as it was, the rules

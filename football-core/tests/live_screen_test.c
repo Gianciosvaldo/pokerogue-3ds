@@ -5,6 +5,7 @@
 #include "football_sound.h"
 #include "football_live_art.h"
 #include "football_menu.h"
+#include "football_half.h"
 #include "football_mvp.h"
 #include "football_rating.h"
 #include "football_shop_render.h"
@@ -102,7 +103,8 @@ void football_live_art_top(FootballRenderer *r,const FootballCareer *c,const Foo
 }
 const char *i18n_ability_name(int id){static char names[4][24];static unsigned at;char *name=names[at++%4];snprintf(name,24,"Ability %d",id);return name;} /* a few buffers, as the real names are all alive at once */
 static uint32_t offense_cards,defense_cards;
-void football_live_art_card(FootballRenderer *r,FootballPlayId p,float x,float y,float w,float h,bool selected){(void)r;assert(p<FB_PLAY_COUNT);offense_cards|=1u<<p;(void)x;(void)y;(void)w;(void)h;(void)selected;}
+static int selected_play=-1; /* the play card that was drawn with the cursor on it (last draw), -1 for none */
+void football_live_art_card(FootballRenderer *r,FootballPlayId p,float x,float y,float w,float h,bool selected){(void)r;assert(p<FB_PLAY_COUNT);offense_cards|=1u<<p;(void)x;(void)y;(void)w;(void)h;if(selected)selected_play=(int)p;}
 static unsigned special_cards;
 const char *football_live_art_special_name(FootballSpecial k){return k==FB_SPECIAL_PUNT?"PUNT":"KICK";}
 void football_live_art_special_card(FootballRenderer *r,FootballSpecial k,const char *detail,float x,float y,float w,float h,bool selected,bool enabled){(void)r;(void)k;(void)x;(void)y;(void)w;(void)h;(void)selected;(void)enabled;assert(detail && detail[0]);++special_cards;}
@@ -1022,6 +1024,135 @@ int main(void)
         football_mvp_unit(&v,2);assert(v.unit==0 && v.cursor==v.best[0]);football_mvp_unit(&v,3);assert(v.unit==1);
         v.cursor=0;football_mvp_move(&v,-1);assert(v.cursor==10);football_mvp_move(&v,1);assert(v.cursor==0);football_mvp_move(&v,1);assert(v.cursor==1);football_mvp_move(&v,0);assert(v.cursor==1);
         football_mvp_fill(&v,NULL,3,NULL);assert(v.unit==0 && v.cursor==0 && v.round==0);
+    }
+    /* Halftime: the match waits at the half, the card says so and sums up the first half, "Change positions" is the lineup list and its keys (the career's phase staying the match's), and the second half
+     * is played with the lineup chosen, its players loaded again. */
+    {
+        FootballCareer *w=(FootballCareer *)career();FootballLive *lv=&w->live;
+        const FootballCareerPhase before_phase=w->phase;(void)before_phase;
+        for(unsigned s=0;s<22;++s)w->roster.lineup[s]=(uint8_t)s;
+        w->round=2;w->phase=FB_CAREER_SHOP;tick();
+        for(unsigned i=0;i<1500;++i)game_screen->update(game_screen,17); /* the achievements told in the header by the matches above are long gone */
+        tick();assert(!bottom_is("Achievement!"));
+        assert(football_live_begin(lv,&w->roster,11,w->round));lv->autoplay=1;
+        tick();assert(lv->halftime==FB_HALFTIME_OFF); /* outside a match nothing is armed */
+        w->phase=FB_CAREER_MATCH;tick();
+        assert(lv->halftime==FB_HALFTIME_ARMED && !on_top("Halftime")); /* a match that starts, or is picked up before the half, is armed by the screen */
+        unsigned guard=0;
+        while(!football_live_halftime_waiting(lv)){assert(++guard<300000);if(lv->phase==FB_LIVE_CALL)assert(football_live_defend(lv,FB_DEF_MAN));football_live_tick(lv,16,(FootballLiveInput){.receiver=-1});}
+        assert(lv->rules.quarter==3 && lv->phase==FB_LIVE_DEAD && w->phase==FB_CAREER_MATCH);
+        memset(lv->lines,0,sizeof lv->lines);lv->rules.score[0]=14;lv->rules.score[1]=7;lv->after_side=FB_HOME;
+        {FootballLine *a=&lv->lines[FB_HOME][3],*b=&lv->lines[FB_HOME][9];
+         a->pass_att=18;a->pass_cmp=12;a->pass_yds=214;a->pass_td=2;a->pass_int=1;a->carries=14;a->rush_yds=71;a->rush_td=1;
+         b->catches=9;b->rec_yds=160;b->rec_td=1;b->tackles=9;b->sacks=2;b->ints=3;b->fg_att=2;b->fg_made=1;b->xp_att=1;b->xp_made=1;b->punts=3;b->fumbles=2;
+         lv->lines[FB_HOME][4].carries=3;lv->lines[FB_HOME][4].rush_yds=-4;lv->lines[FB_AWAY][2].carries=50;lv->lines[FB_AWAY][2].rush_yds=500;} /* the human's team only, summed over members */
+        const unsigned snaps=lv->snaps;const float dead=lv->dead_time;
+        sounds_clear();tick();
+        /* The card. Top: the banner with the score, the first half in six rows, who kicks off. */
+        assert(top_exact("Halftime") && top_exact("Home 14 - 7 Away") && top_exact("First half") && top_exact("You kick off the second half"));
+        assert(top_exact("Passing") && top_exact("Rushing") && top_exact("Receiving") && top_exact("Defense") && top_exact("Kicking") && top_exact("Giveaways"));
+        assert(top_exact("12/18  214 yds  2 TD  1 INT") && top_exact("17 car  67 yds  1 TD") && top_exact("9 rec  160 yds  1 TD") && top_exact("9 tkl  2 sck  3 INT") && top_exact("FG 1/2  XP 1/1  Punts 3") && top_exact("1 INT  2 FUM"));
+        assert(top_at("Passing",23.5f,24.5f,62+5) && top_at("Giveaways",23.5f,24.5f,62+5*24+5) && top_at("1 INT  2 FUM",127.5f,128.5f,62+5*24+5) && top_at("First half",23.5f,24.5f,44)); /* a label's column and its row, the values' column */
+        fake.has_images=true;fake_begin(RR_TOP);game_screen->draw(game_screen,RR_TOP);assert(fake.border_count==1 && !strcmp(fake.border_key,"images/arenas/grass_bg"));fake.has_images=false; /* the second round's arena behind the card */
+        fake_begin(RR_TOP);game_screen->draw(game_screen,RR_TOP);
+        for(unsigned i=0;i<6;++i){const float y=62+24*i;assert(rect_at(16,y+23,368,1) && rect_at(16,y,368,24)==(i%2==0));} /* the stripes and the lines between rows */
+        fake_begin(RR_BOTTOM);game_screen->draw(game_screen,RR_BOTTOM);
+        /* Bottom: what it is, the two buttons (the second half's framed in yellow, the cursor), the hint. Nothing moves meanwhile, and the career stays in its match. */
+        assert(bottom_is("Halftime") && bottom_is("Change positions") && bottom_is("Second half") && bottom_is("A: select") && on_bottom("CHOOSE WHICH POKEMON"));
+        assert(rect_at(2,142,316,2) && !rect_at(2,86,316,2));
+        tick();tick();assert(lv->snaps==snaps && lv->dead_time==dead && lv->phase==FB_LIVE_DEAD && w->phase==FB_CAREER_MATCH);
+        press(BTN_UP);tick();assert(rect_at(2,86,316,2) && !rect_at(2,142,316,2) && last_sound_is(SND("se/football/ui_move","ui/select")));
+        press(BTN_DOWN);tick();assert(rect_at(2,142,316,2) && !rect_at(2,86,316,2));
+        press(BTN_CANCEL);press(BTN_LEFT);press(BTN_RIGHT);tick();assert(top_exact("Halftime") && lv->halftime==FB_HALFTIME_WAITING && rect_at(2,142,316,2)); /* the other keys do nothing here */
+        press(BTN_MENU);assert(top==&overlay && pushed_count==4);answer(0);tick();assert(top==game_screen && top_exact("Halftime") && lv->halftime==FB_HALFTIME_WAITING); /* START still opens the pause menu, which resumes to the card */
+        /* Change positions: the lineup list, the career's phase still the match's. */
+        press(BTN_UP);sounds_clear();press(BTN_ACTION);tick();
+        assert(w->phase==FB_CAREER_MATCH && lv->halftime==FB_HALFTIME_WAITING && !top_exact("Halftime") && last_sound_is(SND("se/football/ui_choose","ui/select")));
+        assert(bottom_is("Second half") && on_bottom("A: pick up    B: back") && bottom_is("Auto-assign") && bottom_is(football_slot_names[0]) && bottom_is(football_live_art_species(w->roster.mon[0].b.species)));
+        press(BTN_MENU);assert(top==&overlay);answer(0);tick();assert(bottom_is("Auto-assign") && w->phase==FB_CAREER_MATCH); /* and from the lineup */
+        assert(bottom_count("Second half")==2 && top_exact(football_slot_names[0])); /* the header and the button; the member's panel on top */
+        {const unsigned loads0=loads;tick();tick();assert(loads==loads0);} /* the lineup screen loads no field sprites */
+        assert(fronts>0 && last_front.species==w->roster.mon[w->roster.lineup[0]].b.species); /* the picture of the Pokemon on the cursor, as the lineup screen shows */
+        {const unsigned fronts0=fronts;press(BTN_DOWN);tick();assert(fronts==fronts0+1 && last_front.species==w->roster.mon[w->roster.lineup[1]].b.species);press(BTN_UP);tick();}
+        /* Pick the quarterback up, put him down on slot 13 (a defender): the two swap in the roster, the match's own lineup waits until the second half starts. */
+        press(BTN_ACTION);tick();assert(bottom_is("Moving") && on_bottom("Swap "));
+        for(unsigned i=0;i<13;++i)press(BTN_DOWN);
+        tick();assert(bottom_is("Swap") && bottom_is(football_slot_names[13]));
+        press(BTN_ACTION);tick();
+        assert(w->roster.lineup[0]==13 && w->roster.lineup[13]==0 && lv->lineup[FB_HOME][0]==0 && lv->lineup[FB_HOME][13]==13 && w->phase==FB_CAREER_MATCH);
+        /* B on a picked-up Pokemon puts it back; B again returns to the card. */
+        press(BTN_ACTION);press(BTN_CANCEL);tick();assert(!bottom_is("Moving") && w->roster.lineup[0]==13 && !top_exact("Halftime"));
+        sounds_clear();press(BTN_CANCEL);tick();assert(top_exact("Halftime") && bottom_is("Change positions") && w->phase==FB_CAREER_MATCH && lv->halftime==FB_HALFTIME_WAITING && last_sound_is(SND("se/football/ui_back","ui/select")));
+        assert(rect_at(2,86,316,2)); /* back on the button it left from: Change positions */
+        /* The second half: the lineup given is the match's, set up at once, the players loaded again, the card gone. */
+        {
+            const unsigned loads0=loads;
+            press(BTN_DOWN);sounds_clear();press(BTN_ACTION);tick();
+            assert(lv->halftime==FB_HALFTIME_DONE && lv->phase!=FB_LIVE_DEAD && lv->rules.quarter==3 && w->phase==FB_CAREER_MATCH && last_sound_is(SND("se/football/ui_choose","ui/select")));
+            assert(!memcmp(lv->lineup[FB_HOME],w->roster.lineup,22) && lv->lineup[FB_HOME][0]==13 && lv->lineup[FB_HOME][13]==0 && !top_exact("Halftime") && !top_exact("First half"));
+            const unsigned off=lv->rules.offense;
+            for(unsigned i=0;i<11;++i)assert(lv->actors[i].home && lv->actors[i].roster==lv->lineup[FB_HOME][off==FB_HOME?i:11+i]);
+            assert(loads>=loads0+22); /* every one of the 22 is loaded again, for the place it plays now */
+            tick();tick();assert(!top_exact("Halftime") && lv->halftime==FB_HALFTIME_DONE);
+        }
+        /* A touch does the same: the buttons, the lineup's rows and its two buttons ("Auto-assign", "Second half"). */
+        for(unsigned s=0;s<22;++s)w->roster.lineup[s]=(uint8_t)s;
+        assert(football_live_begin(lv,&w->roster,12,w->round));lv->autoplay=1;w->phase=FB_CAREER_SHOP;tick();w->phase=FB_CAREER_MATCH;tick();assert(lv->halftime==FB_HALFTIME_ARMED);
+        guard=0;
+        while(!football_live_halftime_waiting(lv)){assert(++guard<300000);if(lv->phase==FB_LIVE_CALL)assert(football_live_defend(lv,FB_DEF_MAN));football_live_tick(lv,16,(FootballLiveInput){.receiver=-1});}
+        lv->after_side=FB_AWAY;tick();assert(top_exact("Halftime") && top_exact("The opponent kicks off the second half") && !top_exact("You kick off the second half"));
+        game_screen->touch(game_screen,160,70);game_screen->touch(game_screen,2,150);game_screen->touch(game_screen,100,140);game_screen->touch(game_screen,100,195);tick();
+        assert(top_exact("Halftime") && lv->halftime==FB_HALFTIME_WAITING && rect_at(2,142,316,2)); /* between the buttons, off to the side, outside: nothing */
+        game_screen->touch(game_screen,160,120);tick();assert(!top_exact("Halftime") && w->phase==FB_CAREER_MATCH && bottom_is("Auto-assign") && lv->halftime==FB_HALFTIME_WAITING); /* Change positions */
+        press(BTN_CANCEL);tick();assert(top_exact("Halftime") && rect_at(2,86,316,2) && !rect_at(2,142,316,2)); /* B: the card, its cursor on the button that was tapped */
+        game_screen->touch(game_screen,160,120);tick();assert(bottom_is("Auto-assign"));
+        game_screen->touch(game_screen,100,40+18*3+8);tick(); /* a row picks the Pokemon up (the fourth, a receiver) */
+        assert(bottom_is("Moving"));
+        sounds_clear();game_screen->touch(game_screen,159.9f,225);tick();assert(!bottom_is("Moving") && last_sound_is(SND("se/football/ui_choose","ui/select"))); /* the left button while a Pokemon is held: Cancel */
+        {static FootballRoster expect;expect=w->roster;football_roster_autofill(&expect);
+         uint8_t identity[22];for(unsigned i=0;i<22;++i)identity[i]=(uint8_t)i;
+         assert(memcmp(expect.lineup,identity,22)); /* the best lineup is not the order they were drafted in */
+         game_screen->touch(game_screen,159.9f,225);tick();assert(!memcmp(expect.lineup,w->roster.lineup,22) && w->phase==FB_CAREER_MATCH);} /* the left button otherwise: Auto-assign */
+        game_screen->touch(game_screen,250,205.9f);tick();assert(lv->halftime==FB_HALFTIME_WAITING && !top_exact("Halftime")); /* a tap above the buttons: no button */
+        sounds_clear();game_screen->touch(game_screen,160,206);tick();
+        assert(lv->halftime==FB_HALFTIME_DONE && lv->phase!=FB_LIVE_DEAD && !memcmp(lv->lineup[FB_HOME],w->roster.lineup,22) && !top_exact("Halftime") && last_sound_is(SND("se/football/ui_choose","ui/select"))); /* the right button: the second half */
+        lv->special=FB_SPECIAL_NONE;lv->conversion=0;lv->rules.offense=FB_HOME;lv->phase=FB_LIVE_CALL;selected_play=-1;tick();assert(selected_play==0); /* the cursor the lineup left on its fourth row is the first play's again */
+        /* The card's buttons by touch alone: the second half's button starts it at once. */
+        for(unsigned s=0;s<22;++s)w->roster.lineup[s]=(uint8_t)s;
+        assert(football_live_begin(lv,&w->roster,13,w->round));lv->autoplay=1;w->phase=FB_CAREER_SHOP;tick();w->phase=FB_CAREER_MATCH;tick();
+        guard=0;
+        while(!football_live_halftime_waiting(lv)){assert(++guard<300000);if(lv->phase==FB_LIVE_CALL)assert(football_live_defend(lv,FB_DEF_MAN));football_live_tick(lv,16,(FootballLiveInput){.receiver=-1});}
+        tick();assert(top_exact("Halftime"));game_screen->touch(game_screen,160,165);tick();assert(lv->halftime==FB_HALFTIME_DONE && !top_exact("Halftime"));
+        /* A match picked up in the second half has no half; one picked up in the first is armed; and a lineup that is not a permutation is refused by the career, the card staying. */
+        assert(football_live_begin(lv,&w->roster,14,w->round));lv->rules.quarter=3;w->phase=FB_CAREER_SHOP;tick();w->phase=FB_CAREER_MATCH;tick();assert(lv->halftime==FB_HALFTIME_DONE && !top_exact("Halftime"));
+        assert(football_live_begin(lv,&w->roster,14,w->round));lv->rules.quarter=2;w->phase=FB_CAREER_SHOP;tick();w->phase=FB_CAREER_MATCH;tick();assert(lv->halftime==FB_HALFTIME_ARMED);
+        w->phase=FB_CAREER_SHOP;
+        assert(!football_career_halftime_continue(w) && !football_career_halftime_continue(NULL)); /* not in a match, nobody */
+        for(unsigned s=0;s<22;++s)w->roster.lineup[s]=(uint8_t)s;
+        assert(football_live_begin(lv,&w->roster,15,w->round));lv->autoplay=1;w->phase=FB_CAREER_MATCH;tick();
+        guard=0;
+        while(!football_live_halftime_waiting(lv)){assert(++guard<300000);if(lv->phase==FB_LIVE_CALL)assert(football_live_defend(lv,FB_DEF_MAN));football_live_tick(lv,16,(FootballLiveInput){.receiver=-1});}
+        tick();assert(top_exact("Halftime"));
+        w->roster.lineup[5]=w->roster.lineup[6];assert(!football_career_halftime_continue(w) && lv->halftime==FB_HALFTIME_WAITING);
+        press(BTN_ACTION);tick();assert(top_exact("Halftime") && last_sound_is(SND("se/football/ui_error","ui/select"))); /* "Second half" with a lineup that is not 22 different Pokemon: refused */
+        for(unsigned s=0;s<22;++s)w->roster.lineup[s]=(uint8_t)s;
+        press(BTN_SUBMIT);tick();assert(lv->halftime==FB_HALFTIME_DONE && !top_exact("Halftime")); /* the confirm key too */
+        lv->halftime=FB_HALFTIME_WAITING;w->phase=FB_CAREER_SHOP;tick();assert(!top_exact("Halftime") && !on_top("First half") && !football_career_halftime_continue(w)); /* a match that waits is nothing outside the match phase */
+        lv->halftime=FB_HALFTIME_DONE;
+        /* The card by itself: six sums of the human's team, the kicker, and the buttons' hit boxes. */
+        {
+            static FootballHalf h;static FootballLive probe;
+            memset(&probe,0,sizeof probe);probe.after_side=FB_AWAY;probe.rules.score[0]=3;probe.rules.score[1]=10;
+            probe.lines[FB_HOME][0].pass_att=5;probe.lines[FB_HOME][21].pass_att=4;probe.lines[FB_AWAY][3].pass_att=100;probe.lines[FB_HOME][7].rush_yds=-9;probe.lines[FB_HOME][8].rush_yds=2;
+            football_half_fill(&h,&probe,3);
+            assert(h.round==3 && h.score[0]==3 && h.score[1]==10 && h.kicker==FB_AWAY && h.cursor==1 && !strcmp(h.value[0],"0/9  0 yds  0 TD  0 INT") && !strcmp(h.value[1],"0 car  -7 yds  0 TD"));
+            football_half_move(&h);assert(h.cursor==0);football_half_move(&h);assert(h.cursor==1);
+            probe.after_side=FB_HOME;football_half_fill(&h,&probe,1);assert(h.kicker==FB_HOME);probe.after_side=9;football_half_fill(&h,&probe,1);assert(h.kicker==FB_HOME);
+            football_half_fill(&h,NULL,4);assert(h.round==0 && h.cursor==1 && !h.label[0][0]);
+            assert(football_half_hit(4,88)==HALF_HIT_CHANGE && football_half_hit(315.9f,135.9f)==HALF_HIT_CHANGE && football_half_hit(316,120)==HALF_HIT_NONE && football_half_hit(4,136)==HALF_HIT_NONE && football_half_hit(3.9f,120)==HALF_HIT_NONE && football_half_hit(320,120)==HALF_HIT_NONE && football_half_hit(100,87.9f)==HALF_HIT_NONE);
+            assert(football_half_hit(4,144)==HALF_HIT_CONTINUE && football_half_hit(100,191.9f)==HALF_HIT_CONTINUE && football_half_hit(100,192)==HALF_HIT_NONE && football_half_hit(100,143.9f)==HALF_HIT_NONE && football_half_hit(NAN,160)==HALF_HIT_NONE && football_half_hit(100,INFINITY)==HALF_HIT_NONE);
+        }
+        w->phase=FB_CAREER_SHOP;tick();
     }
     /* Every other menu, drawn: the result, the experience, evolution, shop and end screens, the checkpoint error, and a failed save on top. */
     {

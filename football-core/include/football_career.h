@@ -61,6 +61,9 @@ bool football_career_new(FootballCareer *c,gc_run *scratch,gc_system *profile,un
 bool football_career_start(FootballCareer *c);
 void football_career_tick(FootballCareer *c,unsigned ms,FootballLiveInput input);
 bool football_career_continue(FootballCareer *c);
+/* The second half, when the match is waiting at the half (football_live_halftime_waiting): the roster's lineup, which the human may have rearranged
+ * with football_roster_assign, is the one the match plays on, and so the one a checkpoint of the second half keeps. False when it is not waiting. */
+bool football_career_halftime_continue(FootballCareer *c);
 bool football_career_evolve(FootballCareer *c,int choice);
 /* The move slot a level-up move replaces when four are known: the lowest power (status moves count 0), the earliest slot on a tie; -1 with no moves. */
 int football_career_forget_slot(const pr_pokemon *p);
