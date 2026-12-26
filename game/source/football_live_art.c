@@ -302,16 +302,16 @@ void football_live_art_top(FootballRenderer *r,const FootballCareer *c,const Foo
         bool selected=i==m->controlled;
         u32 team=C2D_Color32(a->home?76:232,a->home?201:53,a->home?240:74,255);
         FootballFxPose pose=football_live_fx_pose(m,i);
-        float lift=pose.dy<0?-pose.dy:0,shadow=20-lift*.7f;
+        float lift=pose.dy-pose.gy<0?pose.gy-pose.dy:0,shadow=20-lift*.7f,gx=pose.gx,gy=pose.gy; /* the shadow stays on the turf where he stands: it follows his run, not his hop */
         /* A player's base is the turf's shadow, and the colour of the weather's or the terrain's effect on him before the snap (football_weather_actor_trend): green helped, red hurt, a little larger so it reads. */
-        if(r->base[i]!=0)rect(x-shadow/2-2,y+7,shadow+4,6,.10f,r->base[i]>0?BASE_HELPED:BASE_HURT);
-        else rect(x-shadow/2,y+8,shadow,4,.10f,C2D_Color32(15,50,23,220));
-        if(selected){rect(x-16,y+10,32,3,.11f,gold);rect(x-16,y-17,3,29,.11f,gold);rect(x+13,y-17,3,29,.11f,gold);}
+        if(r->base[i]!=0)rect(x+gx-shadow/2-2,y+gy+7,shadow+4,6,.10f,r->base[i]>0?BASE_HELPED:BASE_HURT);
+        else rect(x+gx-shadow/2,y+gy+8,shadow,4,.10f,C2D_Color32(15,50,23,220));
+        if(selected){rect(x+gx-16,y+gy+10,32,3,.11f,gold);rect(x+gx-16,y+gy-17,3,29,.11f,gold);rect(x+gx+13,y+gy-17,3,29,.11f,gold);}
         const rr_frame *frame=football_render_front_frame(r,i,ms);
         float scale=frame && frame->src_w>0 && frame->src_h>0?fminf(38.0f/frame->src_w,38.0f/frame->src_h):1;
         /* Adversary front sheets natively face LEFT; flip them to face right. */
         if(!football_render_draw_sprite_pose(frame,x+pose.dx,y-6+pose.dy,scale,!football_live_faces_left(m,i),pose.sx,pose.sy,pose.angle))rect(x+pose.dx-9,y+pose.dy-15,18,25,.2f,team);
-        rect(x+pose.dx-7,y+13,14,3,.3f,team);
+        rect(x+pose.dx-7,y+13+gy,14,3,.3f,team);
     }
     football_live_fx_draw(r,c,cam);
     /* Receivers keep their numbered targets even when outside the closer view. */

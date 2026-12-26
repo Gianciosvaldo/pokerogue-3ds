@@ -244,6 +244,8 @@ jobs:
         run: football-core/tests/hud_style_plant.sh
       - name: Check the dive record test catches its planted faults
         run: football-core/tests/fx_plant.sh
+      - name: Check the touchdown celebration tests catch their planted faults
+        run: football-core/tests/celebration_plant.sh
 
   game-tests:
     runs-on: ubuntu-24.04

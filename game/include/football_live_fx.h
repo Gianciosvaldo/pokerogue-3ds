@@ -6,13 +6,14 @@
 /* Motion for the moments the engine records in FootballLive.fx (jukes, dives, tackles, sacks, interceptions, fumbles,
  * catches, touchdowns). Everything is drawn from the recorded moment and the match clock (FootballLive.steps), with plain
  * rectangles and the ordinary sprites turned, stretched and lifted: no new assets. */
-typedef struct { float dx,dy,angle,sx,sy; } FootballFxPose;
+/* gx,gy are the part of dx,dy that moves where the player STANDS (a teammate running over to a scorer), as against the hop, tilt and stretch of his body: his shadow and base follow gx,gy, his sprite all of dx,dy. */
+typedef struct { float dx,dy,angle,sx,sy,gx,gy; } FootballFxPose;
 /* +1 when a positive angle tips a sprite clockwise on the screen (citro2d's convention); the one number to flip if a
  * dive ever leans away from where it goes. */
 #define FB_FX_TURN 1.0f
 /* Where a player is lifted, shifted, turned and stretched from where the engine has them (pixels, radians, factors). */
 FootballFxPose football_live_fx_pose(const FootballLive *match,unsigned actor);
-/* How far the ball is lifted (pixels) while it bounces after an incomplete pass: two small hops that die away. */
+/* How far the ball is lifted (pixels) while it bounces: two small hops that die away after an incomplete pass, three after the scorer spikes it. */
 float football_live_fx_ball_lift(const FootballLive *match);
 /* How far the whole field shakes in pixels (a hit, a turnover, a touchdown). */
 void football_live_fx_shake(const FootballLive *match,float *dx,float *dy);
