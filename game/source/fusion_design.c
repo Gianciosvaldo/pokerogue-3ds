@@ -9,7 +9,7 @@
 #include "save.h"
 
 #define FILE_NAME "designs"
-#define TAG_OWN 0xFFFFFFFFu /* PokeRogue's sprite; a design's tag is ASCII letters */
+#define TAG_OWN 0xFFFFFFFFu /* PokeRogue's sprite; a design's tag is ASCII letters, a form's has the top bit set (if_pack.py) */
 
 /* the file is these, oldest choice first */
 typedef struct {
