@@ -77,7 +77,7 @@ static char g_sound[48]; /* what ui_play_sound was last asked for, and how many 
 static int n_sound;
 static rr_color g_sprite_tint;
 static bool g_has_sprite = true; /* the packs have the sprite */
-static float g_now;
+static float g_now, g_real;
 
 void ui_push(ui_screen* s) { g_top = s, n_push++; }
 void ui_play_select(void) { n_select++; }
@@ -88,6 +88,7 @@ void ui_play_sound(const char* key) {
 }
 rr_color text_color(text_style s, bool shadow) { return RR_RGBA(s == TS_SUMMARY_GOLD ? 0xf8 : 0x11, shadow ? 0x22 : 0x33, 0x44, 255); }
 float ui_now(void) { return g_now; }
+float ui_real_now(void) { return g_real; } /* the sprite plays 10 fps of real time, whatever the game speed */
 uint32_t ui_frame(void) { return 7; }
 bool ui_space(ui_space_id sp) { return (sp == UI_PHYS_TOP) == (g_which == 0) && (sp == UI_PHYS_TOP || sp == UI_PHYS_BOTTOM); }
 const rr_draw_opts RR_DEFAULT_OPTS = {0, 0, 1, 1, 0, 0xffffffffu};
@@ -255,8 +256,9 @@ bool ppa_sprite_load(int species, int form, bool female, bool shiny, int variant
 }
 void ppa_sprite_free(void) { n_free++; }
 static float g_feet_x, g_feet_y, g_sprite_max_h;
+static uint32_t g_sprite_ms;
 bool ppa_sprite_draw(float x, float feet, uint32_t ms, float max_h, rr_color tint) {
-  (void)ms;
+  g_sprite_ms = ms;
   g_feet_x = x, g_feet_y = feet, g_sprite_max_h = max_h;
   g_sprite_tint = tint;
   n_sprite_draw++;
@@ -807,6 +809,7 @@ int main(void) {
     /* the sprite: nothing until the page has rested, then the one the model asks for, tinted as it says */
     const int loads = n_load;
     CHECK(n_sprite_draw == 0 && n_icons == 1 && g_icon.species == sp && g_icon.scale == 2.0f, "trial %d: the icon stands in first", trial);
+    g_real = 700; /* the real clock when the sprite loads; the game clock stays where it is */
     g_top->update(g_top, 60);
     CHECK(n_load == loads, "trial %d: not yet", trial);
     g_top->update(g_top, 60);
@@ -815,7 +818,9 @@ int main(void) {
     CHECK(g_loaded.species == sp && g_loaded.form == (m.v.sprite_form > 0 ? m.v.sprite_form : 0) && g_loaded.female == (m.v.sprite_female == 1) && g_loaded.shiny == (m.v.sprite_shiny == 1) &&
               g_loaded.variant == (m.v.sprite_variant > 0 ? m.v.sprite_variant : 0),
           "trial %d species %d: sprite %d %d %d %d", trial, sp, g_loaded.form, g_loaded.female, g_loaded.shiny, g_loaded.variant);
+    g_real = 820;
     draw(0);
+    CHECK(g_sprite_ms == 120, "trial %d species %d: the sprite's frame time is the real clock since it loaded (120), not the game clock (%u)", trial, sp, (unsigned)g_sprite_ms);
     const rr_color want = m.v.sprite_tint == PDP_SPRITE_CLEAR ? RR_RGBA(255, 255, 255, 255) : m.v.sprite_tint == PDP_SPRITE_GREY ? RR_RGBA(0x80, 0x80, 0x80, 255) : RR_RGBA(0, 0, 0, 255);
     CHECK(n_sprite_draw == 1 && g_sprite_tint == want && n_icons == 0, "trial %d species %d: sprite drawn", trial, sp);
     seen_black += m.v.sprite_tint == PDP_SPRITE_BLACK;

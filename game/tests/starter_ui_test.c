@@ -156,12 +156,15 @@ static int g_sprite_ok_after = -1; /* the load succeeds from the call after this
 static int g_reclaims;           /* mui_reclaim_images calls */
 static char g_dropped[256];      /* the prefixes img_drop_prefix was given */
 static int g_dummy_atlas;
+static float g_real_ms;   /* real time: a third of the screens' clock, which runs at the game speed (Normal 3) */
+static uint32_t g_load_real, g_frame_ms;   /* the real clock at the last good load; what the picture's frame was last asked for */
 bool menu_sprite_load(menu_sprite* s, const menu_mon* m, bool back) {
   (void)m, (void)back;
   g_sprite_calls++;
   memset(s, 0, sizeof *s);
   if (g_sprite_ok_after >= 0 && g_sprite_calls > g_sprite_ok_after) {
     s->atlas = (rr_atlas*)&g_dummy_atlas;
+    g_load_real = (uint32_t)g_real_ms;
     return true;
   }
   return false;
@@ -172,7 +175,8 @@ void img_drop_prefix(const char* prefix) {
 }
 void menu_sprite_free(menu_sprite* s) { memset(s, 0, sizeof *s); }
 const rr_frame* menu_sprite_frame(const menu_sprite* s, uint32_t ms) {
-  (void)s, (void)ms;
+  (void)s;
+  g_frame_ms = ms;
   return NULL;
 }
 void menu_draw_icon_tinted(const menu_mon* m, float x, float y, float ox, float oy, float scale, rr_color tint) {
@@ -346,6 +350,7 @@ bool ui_space(ui_space_id sp) {
   return true;
 }
 float ui_now(void) { return 1234.5f; }
+uint32_t mui_real_now(void) { return (uint32_t)g_real_ms; }
 uint32_t ui_frame(void) { return 77; }
 void mui_tick(float dt) { (void)dt; }
 void mui_set_origin(rr_screen s, int px, int py) { (void)s, (void)px, (void)py; }
@@ -409,7 +414,10 @@ static void press(mui_button b) {
   g_screen->input(g_screen,(ui_button)b);
 }
 static void tick(float ms) {
-  for (float t = 0; t < ms; t += 16.7f) g_screen->update(g_screen, 16.7f);
+  for (float t = 0; t < ms; t += 16.7f) {
+    g_screen->update(g_screen, 16.7f);
+    g_real_ms += 16.7f / 3;
+  }
 }
 static void draw(void) {
   g_drawn[0] = 0;
@@ -635,6 +643,13 @@ static void test_sprite_retry(void) {
   CHECK(g_sprite_calls == 3 && g_reclaims == 2, "third try works: %d calls %d reclaims", g_sprite_calls, g_reclaims);
   tick(10000);
   CHECK(g_sprite_calls == 3 && g_reclaims == 2, "and it stays loaded");
+  {
+    /* its frames follow real time since the load: the 10 s of the screens' clock since then are a third of that in real time (Normal runs it 3x) */
+    g_frame_ms = 0;
+    draw();
+    const uint32_t want = (uint32_t)g_real_ms - g_load_real;
+    CHECK(g_frame_ms == want && want >= 3300 && want <= 3600, "the picture's frames are read at %u ms (real time since the load %u), not the screens' clock's 10000", (unsigned)g_frame_ms, (unsigned)want);
+  }
   /* a species with no picture at all gives up */
   g_sprite_calls = g_reclaims = 0;
   g_sprite_ok_after = -1;

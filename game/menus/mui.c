@@ -31,6 +31,10 @@ void mui_tick(float dt_ms) {
 
 uint32_t mui_now(void) { return g_now; }
 
+static float (*g_real_clock)(void);
+void mui_set_real_clock(float (*clock)(void)) { g_real_clock = clock; }
+uint32_t mui_real_now(void) { return g_real_clock ? (uint32_t)g_real_clock() : g_now; }
+
 /* ------------------------------------------------------------------ images */
 
 /* The cache itself is img_cache.c (its rules are tested on the host): a key the pack lacks is remembered as missing, a load that failed for

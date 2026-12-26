@@ -585,7 +585,7 @@ static void pp_update(ui_screen* s, float dt) {
   if (S.spr_wait < SPR_DELAY_MS) return;
   S.spr_ok = ppa_sprite_load(S.P.species, form, female, shiny, variant, back);
   S.spr_tried = true;
-  S.spr_t0 = ui_now();
+  S.spr_t0 = ui_real_now();
 }
 
 static void pp_leave(ui_screen* s) {
@@ -694,7 +694,7 @@ static void draw_left(void) {
   else if (v->sprite_shown) { /* with the stats view up, neither sprite nor platform */
     ui_platform("plains", SPR_X, FEET_Y - 4); /* one platform for every species, at one height: the feet a little in front of its middle */
     /* the icon at twice its size while the sprite is not there (or the packs have none) */
-    if (!(S.spr_tried && S.spr_ok && ppa_sprite_draw(SPR_X, FEET_Y, (uint32_t)(ui_now() - S.spr_t0), SPR_MAX_H, tint)))
+    if (!(S.spr_tried && S.spr_ok && ppa_sprite_draw(SPR_X, FEET_Y, (uint32_t)(ui_real_now() - S.spr_t0), SPR_MAX_H, tint)))
       pxa_icon(S.P.species, SPR_X - 32, FEET_Y - 60, 2.0f, tint);
   }
 

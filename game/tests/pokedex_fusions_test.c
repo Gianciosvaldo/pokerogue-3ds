@@ -33,6 +33,8 @@ void ui_play_select(void) {}
 void ui_play_error(void) {}
 bool ui_space(ui_space_id sp) { (void)sp; return true; }
 float ui_now(void) { return 0; }
+static float g_real;
+float ui_real_now(void) { return g_real; } /* the picture plays 10 fps of real time, whatever the game speed (the game clock above never moves here) */
 void rr_rect(float x, float y, float w, float h, rr_color c) { (void)x, (void)y, (void)w, (void)h, (void)c; }
 void ui_window(float x, float y, float w, float h, win_variant v) { (void)x, (void)y, (void)w, (void)h, (void)v; }
 void ui_platform(const char* biome, float x, float y) { (void)biome, (void)x, (void)y; }
@@ -60,7 +62,8 @@ bool menu_sprite_load(menu_sprite* s, const menu_mon* m, bool back) {
   return true;
 }
 void menu_sprite_free(menu_sprite* s) { if (s->atlas) n_live--; memset(s, 0, sizeof *s); }
-bool menu_sprite_stand(const menu_sprite* s, uint32_t ms, float x, float feet, float max_h, rr_color tint) { (void)ms, (void)x, (void)feet, (void)max_h, (void)tint; n_drawn_sprite += s->atlas != NULL; return true; }
+static uint32_t g_stand_ms;
+bool menu_sprite_stand(const menu_sprite* s, uint32_t ms, float x, float feet, float max_h, rr_color tint) { g_stand_ms = ms; (void)x, (void)feet, (void)max_h, (void)tint; n_drawn_sprite += s->atlas != NULL; return true; }
 
 static void draw(rr_screen which) { g_text[0] = 0; n_icons = 0; g_top->draw(g_top, which); }
 static bool shows(rr_screen which, const char* part) { draw(which); return strstr(g_text, part) != NULL; }
@@ -99,11 +102,15 @@ int main(int argc, char** argv) {
   /* the sprite waits for the cursor to rest, one at a time */
   g_top->update(g_top, 100);
   CHECK(n_loads == 0);
+  g_real = 5000; /* the real clock when the picture loads */
   rest();
   CHECK(n_loads == 1 && g_mon.species == 1 && g_mon.fusion_species == 1);
   rest();
   CHECK(n_loads == 1);
   CHECK(shows(RR_TOP, "|S1 + S1|Custom sprite|") && n_drawn_sprite == 1);
+  g_real = 5120;
+  draw(RR_TOP);
+  CHECK(g_stand_ms == 120); /* the real time since the load, not the game clock (stuck at 0 here) */
   press(BTN_RIGHT);
   CHECK(shows(RR_TOP, "S1 + S2|No custom sprite|"));
   g_top->update(g_top, 100);

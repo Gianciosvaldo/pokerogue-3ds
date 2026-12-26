@@ -67,7 +67,7 @@ static int g_which;       /* the physical screen being drawn: 0 top, 1 bottom */
 
 static ui_screen* g_top;
 static int n_set, n_select, n_error, n_leave;
-static float g_now;
+static float g_now, g_real;
 
 void ui_set(ui_screen* s) {
   if (g_top && g_top->leave) {
@@ -80,6 +80,7 @@ void ui_set(ui_screen* s) {
 void ui_play_select(void) { n_select++; }
 void ui_play_error(void) { n_error++; }
 float ui_now(void) { return g_now; }
+float ui_real_now(void) { return g_real; }   /* the clock the sprite's frames read: real time, a third of the game's at Normal (ui.h) */
 static ui_space_id g_space;
 bool ui_space(ui_space_id sp) {
   g_space = sp;
@@ -243,8 +244,9 @@ void ui_platform(const char* biome, float x, float y) {
   n_platforms++;
   n_platform_after_sprite += n_sprite_draw > 0;
 }
+static uint32_t g_stand_ms;
 bool ra_sprite_stand(float x, float feet, uint32_t ms, float max_h, rr_color tint) {
-  (void)ms;
+  g_stand_ms = ms;
   CHECK(tint == RR_RGBA(255, 255, 255, 255), "the Nemesis is drawn in its own colours");
   g_feet_x = x, g_feet_y = feet, g_stand_max_h = max_h;
   if (!g_sprite_loaded) return false;
@@ -313,6 +315,7 @@ static void collect_page(void) {
 static bool has_page(const char* needle) { return strstr(g_page, needle) != NULL; }
 static void tick(float ms) {
   g_now += ms;
+  g_real += ms / 3;   /* the screens' clock runs at the game speed, 3 at Normal */
   g_top->update(g_top, ms);
 }
 
@@ -367,7 +370,7 @@ static void reset_fakes(void) {
   n_icon = n_sprite_load = n_sprite_free = n_sprite_draw = 0;
   g_sprite_loaded = false;
   n_exit = 0;
-  g_now = 1000;
+  g_now = g_real = 1000;
 }
 
 static radar_args args_for(const cc_meta* m, const cc_schedule* s) {
@@ -872,6 +875,10 @@ static void test_sprite_timing(void) {
           "one platform of the Nemesis's biome, under the sprite (%d '%s' %f %f)", n_platforms, g_platform_biome, (double)g_platform_x, (double)g_platform_y);
     CHECK(g_feet_x == 160 && g_feet_y == 120 && g_stand_max_h == 96, "the feet on it: %f %f %f", (double)g_feet_x, (double)g_feet_y, (double)g_stand_max_h);
   }
+  /* its frames follow real time since the load: 300 ms of the screen's clock (Normal runs it 3x) is 100 ms of real time */
+  tick(300);
+  draw(0);
+  CHECK(g_stand_ms >= 99 && g_stand_ms <= 101, "the sprite's frames are read at %u ms, 100 of real time (not the game clock's 300)", (unsigned)g_stand_ms);
   /* a held direction: a move every 17 ms never loads */
   const int before = n_sprite_load;
   press(BTN_DOWN);

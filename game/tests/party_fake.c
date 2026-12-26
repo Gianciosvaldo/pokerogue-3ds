@@ -167,6 +167,7 @@ bool mui_msg_input(mui_msg* msg, mui_button b) {
   return false;
 }
 
+uint32_t mui_real_now(void) { return 0; }
 void mui_msg_update(mui_msg* msg, float dt_ms) {
   (void)msg; (void)dt_ms;
 }

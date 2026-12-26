@@ -451,8 +451,8 @@ static float sprite_ms(void) { return real_clock ? real_clock() : ui_now(); }
 static const rr_frame* sprite_frame(side* sd) {
   if (sd->sprite.n) return menu_sprite_frame(&sd->sprite, (uint32_t)sprite_ms());
   if(!sd->sprite_key[0])return NULL;
-  int frame = (int)(sprite_ms() * 10 / 1000); /* upstream anims run at 10 fps */
-  return img_anim_frame(sd->sprite_key, frame);
+  /* upstream anims run at 10 fps */
+  return img_anim_frame(sd->sprite_key, (int)(sprite_ms() * 10 / 1000));
 }
 
 /* The field as battle animations see it: where each Pokemon stands and its current frame. */

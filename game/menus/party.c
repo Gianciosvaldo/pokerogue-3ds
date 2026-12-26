@@ -48,7 +48,6 @@ static struct {
   int swap_from;
   int pending_slot;      /* slot a confirm / message callback acts on */
   int pending_option;
-  float anim_ms;         /* icon bob: toggles every 200 ms */
 } P;
 
 /* ------------------------------------------------------------ helpers */
@@ -1138,7 +1137,6 @@ bool party_touch(float x, float y) {
 
 void party_update(float dt_ms) {
   if (!P.active) return;
-  P.anim_ms += dt_ms;
   mui_msg_update(&P.msg, dt_ms);
 }
 
@@ -1190,7 +1188,7 @@ static void draw_slot(int i) {
 
   mui_image("ui/party_pb", selected ? "party_pb_sel" : "party_pb", sx + pbx, sy + pby, 0.5f, 0.5f);
   /* PokemonIconAnimHelper: passive bob 1 px, active 2 px, toggling every 200 ms */
-  bool toggled = ((int)(P.anim_ms / 200)) & 1;
+  bool toggled = ((int)(mui_real_now() / 200)) & 1; /* fixedInt(200): real time, not the game speed (mui.h) */
   float bob = toggled ? (selected ? -2 : -1) : 0;
   menu_draw_icon(m, sx + pbx, sy + pby + bob, 0.5f, 0.5f);
 

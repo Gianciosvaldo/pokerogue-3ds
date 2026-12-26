@@ -52,6 +52,7 @@ static struct {
   gc_run* run;
   int cursor, carry; /* carry: the place the picked-up Pokemon came from, -1 = none */
   float t, rest;     /* ms: since the screen came up, since the cursor moved */
+  float pic_t0;      /* ui_real_now() when the picture was read: its frames run on real time, not the game speed (ui.h) */
   menu_sprite pic;   /* the Pokemon under the cursor; one at a time is loaded */
   bool pic_tried;
   char line[INFO_LINES][64]; /* what the Pokemon under the cursor is */
@@ -341,6 +342,7 @@ static void pc_update(ui_screen* s, float dt) {
     icon_of(C.cursor, &m);
     C.pic_tried = true;
     menu_sprite_load(&C.pic, &m, false);
+    C.pic_t0 = ui_real_now();
   }
 }
 
@@ -408,7 +410,7 @@ static void draw_info(const char* wall) {
   mid.origin_x = 0.5f;
   text_draw(TS_WINDOW, PLATE_X + PLATE_W / 2, 11, "PC", &mid);
 
-  const rr_frame* pic = menu_sprite_frame(&C.pic, (uint32_t)C.rest);
+  const rr_frame* pic = menu_sprite_frame(&C.pic, (uint32_t)(ui_real_now() - C.pic_t0));
   if (pic) {
     rr_draw_opts o = RR_DEFAULT_OPTS;
     o.origin_x = o.origin_y = 0.5f;

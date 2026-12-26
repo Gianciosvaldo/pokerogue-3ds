@@ -73,6 +73,12 @@ typedef int mui_style;
 void mui_init(void);          /* after rr_init and pak_mount_default */
 void mui_tick(float dt_ms);   /* once per frame: advances timers and typing text */
 uint32_t mui_now(void);       /* ms of UI time since mui_init */
+/* ms at 1x whatever the game speed (the app gives ui_real_now, see mui_set_real_clock): what the screens' Pokemon sprite frames and icon bobs read.
+ * Upstream's game speed divides tweens, timers and fades and nothing else (system/game-speed.ts): a sprite's 10 fps Phaser animation and the icons'
+ * fixedInt(200) bob keep real time at every speed, while mui_now / the dt of mui_tick run at the game speed (Normal 3x). With no clock set (the
+ * menus' own test rig) it is mui_now. */
+uint32_t mui_real_now(void);
+void mui_set_real_clock(float (*clock)(void));
 
 /* ---- images ----
  * key: upstream texture path under images/ without extension ("ui/party_bg",
