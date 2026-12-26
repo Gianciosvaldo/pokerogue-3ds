@@ -287,6 +287,11 @@ void football_career_tick(FootballCareer *c,unsigned ms,FootballLiveInput input)
         if(++c->exp_member<22){if(!award(c))c->phase=FB_CAREER_ERROR;}else shop(c);
     }
 }
+bool football_career_halftime_continue(FootballCareer *c)
+{
+    if(!c || c->phase!=FB_CAREER_MATCH || c->roster.count!=22 || !football_live_halftime_waiting(&c->live))return false;
+    return football_live_halftime_continue(&c->live,c->roster.lineup);
+}
 bool football_career_continue(FootballCareer *c)
 {
     if(!c)return false;
