@@ -117,7 +117,7 @@ int main(void){
  }
  {float x2,y2,x3,y3;field_pos(side_of(2),false,&x2,&y2);field_pos(side_of(3),false,&x3,&y3);CHECK(!near(x2,x3));} /* the two foes' dolls are apart */
  B.setup.doubles=false;reset();B.trainer_visible=true;draw_trainers();CHECK(near(draws[0].y,80));B.setup.doubles=true;
- /* a JoJo challenger: drawn with no zoom, his feet where the zoomed trainer's feet are; the zoom is back on after him */
+ /* a JoJo challenger: drawn with no zoom, his feet where the zoomed trainer's feet are; the zoom is back on after him (every trainer since 2026-12-26) */
  B.setup.doubles=false;snprintf(B.setup.trainer_keys[0],sizeof B.setup.trainer_keys[0],"images/trainer/custom/kakyoin");
  {field_zoom(true);const float z=field_zoom_cur;
   reset();draw_trainers();
@@ -125,7 +125,9 @@ int main(void){
   CHECK(near(z,FIELD_ZOOM)&&near(132+(80-132)*z+30-99,0.6f));   /* at the shipped zoom the feet are at screen y 99.6: 99 px fit */
  }
  snprintf(B.setup.trainer_keys[0],sizeof B.setup.trainer_keys[0],"images/trainer/test");
- reset();field_zoom(true);draw_trainers();CHECK(nd==1&&near(draws[0].y,80)&&near(draws[0].zoom,field_zoom_cur));   /* any other trainer: unchanged, under the field zoom */
+ /* any other trainer too (lorenzo 2026-12-26: "choppy"): drawn with no zoom, his feet where the zoomed trainer's feet are, the zoom back on after him */
+ reset();field_zoom(true);draw_trainers();
+ {const float z=field_zoom_cur;CHECK(nd==1&&near(draws[0].y,132+(80-132)*z)&&near(draws[0].x,160+(228+B.enemy_slide-160)*z)&&draws[0].zoom==1.0f&&near(cur_zoom,z));}
  field_zoom(false);
  B.setup.doubles=true;
 
