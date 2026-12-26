@@ -56,8 +56,9 @@ int main(void)
         memcpy(bytes,copy,n);
     }
     assert(football_career_load(&loaded,&other,&profile,bytes,n));
-    /* A version 4 save has no field: take the eight words out, say version 4. It loads with an empty field and the same abilities. */
-    memmove(bytes+at,bytes+at+32,n-(size_t)at-32);n-=32;put32(8,4);put32(12,(uint32_t)n);refresh(n);
+    /* A version 4 save has no field and no stat lines: take the eight words and the lines out, say version 4. It loads with an empty field and the same abilities. */
+    memmove(bytes+at,bytes+at+32,n-(size_t)at-32);n-=32;n-=22*(sizeof(FootballLine)/sizeof(uint16_t))*4;put32(8,4); /* the stat lines (version 6) are the last words of the stream */
+    put32(12,(uint32_t)n);refresh(n);
     assert(football_career_load(&loaded,&other,&profile,bytes,n));
     assert(!loaded.live.field.weather && !loaded.live.field.terrain && !loaded.live.field.half && !loaded.live.field.used[0] && !loaded.live.field.used[1]);
     assert(!memcmp(career.live.ability,loaded.live.ability,sizeof career.live.ability) && !memcmp(career.live.type,loaded.live.type,sizeof career.live.type));

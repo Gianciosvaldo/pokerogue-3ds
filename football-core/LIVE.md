@@ -536,6 +536,32 @@ or end checkpoint, a resume earning nothing twice, a career without a profile), 
 touchdown is worth, a bar filling across matches, many candies at once, a full candy store); `live_screen_test` checks that a
 failed checkpoint write leaves the points pending and the saved one hands them over.
 
+## Stat lines
+
+Every Pokemon of a match keeps a stat line (`FootballLive.lines[side][member]`, `FootballLine` in `football_live.h`), the record behind the end-of-match
+screens (lorenzo 2026-12-26: "stat lines for every player on your team"). It is a record only: nothing in the match reads it and it draws no random
+number, so a match plays out exactly as before (same seeds, same scores, same RNG stream; the tests below prove the counts, and a run of 60 whole games before and after the change, hashing the random stream, the ball and a player every tick, was identical).
+The line belongs to the member, not to the slot, so a Pokemon moved to another position at the half keeps one line.
+
+- Passing: `pass_att` (a throw away too), `pass_cmp`, `pass_yds`, `pass_td`, `pass_int`, `sacked`; the same pass is the catcher's `catches`, `rec_yds`, `rec_td`.
+  Rushing: `carries` (a QB scramble too), `rush_yds`, `rush_td`; `fumbles` are the carrier's, `forced_fumbles` the defender's hit that caused one.
+  Yards are the play's, gross, from the line of scrimmage, exactly what the rules were given (`m->result.yards`).
+- Defense: `tackles` (a sack is a tackle), `tackles_loss` (behind the line of scrimmage on a scrimmage play: not on a return, not on a run-back after an interception),
+  `sacks`, `ints` (these two are the same numbers as the candy credits), `pass_defended` (the defender nearest where an incomplete pass came down), `def_td` (a pick or a fumble run in).
+- Kicking: `fg_att`/`fg_made`, `xp_att`/`xp_att`/`xp_made` (a blocked kick is an attempt, a blocked punt a punt of no yards), `punts` and `punt_yds` (gross); returns: `returns`, `ret_yds`, `ret_td` of kickoffs and punts.
+- Duels: each time a blocker and a rusher engage, the contest that decides how long the block holds also decides who gets `blocks_won` / `rushes_lost` and who
+  `blocks_lost` / `rushes_won` (the blocker's and the rusher's own counts, so a Pokemon who plays both sides of the ball at the half keeps both). No extra random number is drawn for it.
+- The two-point try counts like any play (throws, catches, tackles) except that its yards and its touchdown are not counted. A touchdown is exactly one of `rush_td`,
+  `rec_td` (with the QB's `pass_td`), `def_td` or `ret_td`; the candy credit total of a member is the sum of the four.
+- The human's lines are in the checkpoint from save version 6 (the opponent's are not: a resumed match shows the human's whole match and the opponent's from the resume).
+  An older checkpoint loads with every line at zero. Counts are `uint16_t` and stop at 65535; yards are `int16_t`, saved from 0 so every stream word is unsigned.
+  A line no match could make (more catches and interceptions than throws, more tackles for a loss than tackles, more kicks made than tried, a word past 16 bits) refuses the whole save.
+
+`tests/match_lines_test.c` plays 30 whole games (the CPU on both sides) and checks every play against what the lines recorded for it (rush, catch, sack, fumble, interception,
+incomplete, try for two, punt, field goal, extra point, return, return touchdown), and each game's sums by side (throws and catches, interceptions and sacks, tackles against the
+motion record's tackle moments, every touchdown against its candy credit). `tests/match_lines_save_test.c` covers the checkpoint (round trip, the ends of every range, each refusal, a
+version 5 save and a version 7 one). `tests/match_lines_plant.sh` changes one hook or one codec line at a time (100 changes) and the tests must fail each.
+
 ## A finished playoff starts over
 
 lorenzo 2026-11-08: after a playoff was over, the next visit to Football offered the finished run again and the only way to a new
@@ -810,7 +836,7 @@ Transient loading, fonts and other application assets are outside that figure.
 
 The versioned `PRFBLIVE` codec serializes named existing mon packets plus explicit
 little-endian lineup, boost, shop (including the evolution offers, from format version 2; a version 1 checkpoint loads with none),
-round and match-call fields, with CRC validation. An offer that no longer holds against the roster (its member cannot use that item,
+round and match-call fields (the human's stat lines from format version 6; an older checkpoint loads with none), with CRC validation. An offer that no longer holds against the roster (its member cannot use that item,
 or it brings another species) refuses the checkpoint, as does one outside the shop.
 It never serializes pointers or raw C structs. Size is capped before file reading.
 Safe checkpoints are lineup/round hub, shop, final results and between snaps.

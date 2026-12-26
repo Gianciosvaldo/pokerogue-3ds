@@ -83,6 +83,19 @@ static void state(Stream *s,FootballCareer *c)
             N(f->used[0],0x3fffffu);N(f->used[1],0x3fffffu);
             if((f->locked && !f->weather) || ((f->weather || f->terrain)!=(f->half!=0)))s->ok=false;
         }
+        if(s->version>=6){
+            /* The stat lines of the human's eleven and bench (version 6), by member; the yards are saved from 0 so every word is unsigned. The opponent's are not saved, and an older save has none. */
+#define LINE_COUNT(f) N(l->f,UINT16_MAX);
+#define LINE_YARDS(f) {unsigned v=(unsigned)((int)l->f+32768);N(v,UINT16_MAX);l->f=(int16_t)((int)v-32768);}
+            for(unsigned i=0;i<22;++i){
+                FootballLine *l=&m->lines[FB_HOME][i];
+                FB_LINE_COUNT_FIELDS(LINE_COUNT) FB_LINE_YARD_FIELDS(LINE_YARDS)
+                /* A catch, an interception and a sack are each one of the throws, a tackle behind the line one of the tackles, and a made kick one of the tries. */
+                if(l->pass_cmp+l->pass_int>l->pass_att || l->tackles_loss>l->tackles || l->fg_made>l->fg_att || l->xp_made>l->xp_att)s->ok=false;
+            }
+#undef LINE_COUNT
+#undef LINE_YARDS
+        }
         r->td_points=6;m->phase=FB_LIVE_CALL;m->pending_receiver=-1;c->seen_snaps=m->snaps;
         if(s->read){
             /* Setting up the formation draws from the match RNG (run lane, CPU scheme); a resumed match must continue from the saved stream. */
@@ -101,14 +114,14 @@ bool football_career_save_ready(const FootballCareer *c)
 size_t football_career_save(FootballCareer *c,void *buffer,size_t capacity)
 {
     if(!football_career_save_ready(c) || !buffer || capacity<4096 || capacity>FB_CAREER_SAVE_MAX)return 0;
-    Stream s={buffer,20,capacity,false,true,5};state(&s,c);if(!s.ok)return 0;
-    Stream header={buffer,8,20,false,true,5};number(&header,5,5);number(&header,(uint32_t)s.n,FB_CAREER_SAVE_MAX);number(&header,crc((unsigned char *)buffer+20,s.n-20),UINT32_MAX);memcpy(buffer,"PRFBLIVE",8);c->scratch->sys=c->profile;return s.n;
+    Stream s={buffer,20,capacity,false,true,6};state(&s,c);if(!s.ok)return 0;
+    Stream header={buffer,8,20,false,true,6};number(&header,6,6);number(&header,(uint32_t)s.n,FB_CAREER_SAVE_MAX);number(&header,crc((unsigned char *)buffer+20,s.n-20),UINT32_MAX);memcpy(buffer,"PRFBLIVE",8);c->scratch->sys=c->profile;return s.n;
 }
 bool football_career_load(FootballCareer *c,gc_run *scratch,gc_system *profile,const void *buffer,size_t length)
 {
     if(!c || !scratch || !profile || !buffer || length<20 || length>FB_CAREER_SAVE_MAX || memcmp(buffer,"PRFBLIVE",8))return false;
-    Stream s={(unsigned char *)buffer,8,length,true,true,0};unsigned version=number(&s,0,5),size=number(&s,0,FB_CAREER_SAVE_MAX),sum=number(&s,0,UINT32_MAX);
-    if(!s.ok || version<1 || version>5 || size!=length || sum!=crc((const unsigned char *)buffer+20,length-20))return false;
+    Stream s={(unsigned char *)buffer,8,length,true,true,0};unsigned version=number(&s,0,6),size=number(&s,0,FB_CAREER_SAVE_MAX),sum=number(&s,0,UINT32_MAX);
+    if(!s.ok || version<1 || version>6 || size!=length || sum!=crc((const unsigned char *)buffer+20,length-20))return false;
     FootballCareer *copy=calloc(1,sizeof *copy);if(!copy)return false;
     s.version=version;bool valid=football_career_new(copy,scratch,NULL,1);state(&s,copy);
     valid=valid && s.ok && s.n==length && copy->round>0 && copy->seed && football_career_save_ready(copy) && copy->wins<=copy->round;

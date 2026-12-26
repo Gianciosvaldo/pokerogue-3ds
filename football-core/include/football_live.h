@@ -37,6 +37,24 @@ static inline unsigned football_credit_candy(unsigned kind)
 {
     return kind==FB_CREDIT_INTERCEPTION?FB_CANDY_INTERCEPTION:kind==FB_CREDIT_SACK?FB_CANDY_SACK:kind==FB_CREDIT_TOUCHDOWN?FB_CANDY_TOUCHDOWN:0;
 }
+/* What one player did in the match, for the stat lines of the result screen (lorenzo 2026-12-26: "stat lines for every player on your team"). lines[side][member]
+ * is the member's own, whatever slot he plays (a lineup change at the half moves the member and his line stays with him). The engine only counts: it draws no
+ * random number and no play reads them. The two-point try counts like any play except that its yards and its touchdown are not counted (it is not a touchdown). Yards are the play's, from the line of scrimmage (gross, as the rules see them).
+ *   passing: pass_att are throws (a throw away too), pass_cmp catches, pass_yds the yards of those plays, pass_td/pass_int, sacked the times he was brought down
+ *            behind the line before the throw; the same plays are the catcher's catches/rec_yds/rec_td;
+ *   rushing: carries (a QB scramble too), rush_yds, rush_td; fumbles are the ball carrier's fumbles, forced_fumbles the hits that caused them;
+ *   defense: tackles (a sack is a tackle), tackles_loss the ones behind the line, sacks, ints, pass_defended (the defender nearest an incomplete pass), def_td (a pick or a
+ *            fumble run back);
+ *   kicking: fg_att/fg_made, xp_att/xp_made (a blocked kick is an attempt), punts and punt_yds (gross); returns: returns, ret_yds, ret_td of kickoffs and punts;
+ *   duels: every time a blocker and a rusher engage, one wins (the edge of that contest, the one that sets how long it holds) and one loses: blocks_won/blocks_lost are the
+ *          blocker's, rushes_won/rushes_lost the rusher's (a Pokemon who plays both sides of the ball at the half has both). */
+#define FB_LINE_COUNT_FIELDS(X) X(pass_att) X(pass_cmp) X(pass_td) X(pass_int) X(sacked) X(carries) X(rush_td) X(catches) X(rec_td) X(fumbles) X(forced_fumbles) \
+    X(tackles) X(tackles_loss) X(sacks) X(ints) X(pass_defended) X(def_td) X(fg_att) X(fg_made) X(xp_att) X(xp_made) X(punts) X(returns) X(ret_td) X(blocks_won) X(blocks_lost) X(rushes_won) X(rushes_lost)
+#define FB_LINE_YARD_FIELDS(X) X(pass_yds) X(rush_yds) X(rec_yds) X(punt_yds) X(ret_yds)
+/* The fields, once: the counts are uint16_t (they stop at 65535), the yards int16_t. The checkpoint and the tests walk them with these two lists. */
+#define FB_LINE_DECLARE_COUNT(f) uint16_t f;
+#define FB_LINE_DECLARE_YARDS(f) int16_t f;
+typedef struct { FB_LINE_COUNT_FIELDS(FB_LINE_DECLARE_COUNT) FB_LINE_YARD_FIELDS(FB_LINE_DECLARE_YARDS) } FootballLine;
 /* Moments the screen dresses up with motion. Not serialized (a checkpoint is always taken at a call) and cleared when the
  * next play lines up. Each is stamped with `steps`, so an animation follows the match clock and never the frame time. */
 typedef enum {
@@ -117,6 +135,8 @@ typedef struct {
     /* Credits (not serialized: the career pays them out the moment the ball is dead). stats[side][member][kind-1] counts
      * the match; `credited` names the defender who recovered a loose ball or intercepted, for a touchdown that follows. */
     FootballCredit credits[4];uint8_t credit_count,credited;uint8_t stats[2][22][3];
+    /* The stat lines of the match, by side and member (see FootballLine). The human's are in the checkpoint (save version 6); the opponent's are not. */
+    FootballLine lines[2][22];
     FootballFx fx[FB_FX_COUNT];uint8_t fx_next;
     /* Not serialized. What the human's playcall changed, kept until the snap so football_live_undo can put it back: the rules (a kick from the
      * try moves the ball), the call's random state (so the same call, or any other, meets the same defense), the last play and defense. */

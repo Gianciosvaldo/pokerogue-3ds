@@ -47,6 +47,18 @@ void football_live_special_arrange(FootballLive *match);
 void football_live_special_step(FootballLive *match,FootballLiveInput input);
 /* Credit the actor (0..21) with a play: tallies it for the match and lists it for the dead ball. */
 void football_live_credit(FootballLive *match,unsigned actor,FootballCreditKind kind);
+/* The stat line of the member who is `actor` (0..21) now, or NULL for nobody. fb_count adds to a counter (stopping at its
+ * ceiling) and fb_yards to a yard total. */
+static inline FootballLine *football_live_line(FootballLive *match,unsigned actor)
+{
+    if(!match || actor>=22)return NULL;
+    const unsigned member=match->actors[actor].roster;
+    return member<22?&match->lines[actor<11?FB_HOME:FB_AWAY][member]:NULL;
+}
+static inline void fb_count(uint16_t *field){if(field && *field<UINT16_MAX)++*field;}
+static inline void fb_yards(int16_t *field,int yards){if(!field)return;int v=*field+yards;*field=(int16_t)(v<INT16_MIN?INT16_MIN:v>INT16_MAX?INT16_MAX:v);}
+#define FB_LINE_COUNT(m,actor,field) do{FootballLine *line_=football_live_line((m),(actor));if(line_)fb_count(&line_->field);}while(0)
+#define FB_LINE_YARDS(m,actor,field,n) do{FootballLine *line_=football_live_line((m),(actor));if(line_)fb_yards(&line_->field,(n));}while(0)
 /* Records a moment for the screen: where `actor` is now, or the ball for an interception. The oldest is overwritten. */
 void football_live_fx(FootballLive *match,FootballFxKind kind,unsigned actor,unsigned other,int side);
 /* The ball is dead and the rules ran: decide whether a try or a kickoff follows (football_live.c). */
