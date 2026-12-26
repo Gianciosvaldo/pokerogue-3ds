@@ -890,6 +890,15 @@ endif
 anim_hide_test: build/anim_hide_test
 .PHONY: anim_hide_test
 
+# a Pokemon's sprite speed with a status condition (battle_view.c: the rate table, BEV_STATUS, set_mon); make SFPS_SRC=<battle_view.c> SFPS_OUT=<exe> <exe> (tests/sprite_status_fps_plant.sh)
+SFPS_SRC ?= ../source/battle_view.c
+SFPS_OUT ?= build/sprite_status_fps_test
+$(SFPS_OUT): sprite_status_fps_test.c $(SFPS_SRC) ../source/tween.c ../gen/gm_enum_names.c
+	@mkdir -p $(dir $@)
+	$(CC) $(MAP_CPPFLAGS) -I../gen $(CFLAGS) -DBV_FILE='"$(SFPS_SRC)"' -ffunction-sections -fdata-sections sprite_status_fps_test.c ../source/tween.c ../gen/gm_enum_names.c $(BC)/gen/out/pr_data.c -Wl,--gc-sections -lm -o $@
+sprite_status_fps_test: build/sprite_status_fps_test
+.PHONY: sprite_status_fps_test
+
 # the clock a Pokemon's sprite frames are read from in battle: real time (ui_real_now through bv_set_real_clock), not the game speed's. A plant runs this
 # test over a changed copy of the view: make SCLK_SRC=<battle_view.c> SCLK_OUT=<exe> <exe> (tests/sprite_clock_plant.sh)
 SCLK_SRC ?= ../source/battle_view.c
