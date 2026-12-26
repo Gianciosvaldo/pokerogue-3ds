@@ -116,7 +116,9 @@ def singles(if_dir, enum, out):
     picture(os.path.join(todo, "Filler-5.Filler 9a.png"), 96, 96, (1, 1, 15, 15))  # both, any spelling, with a letter
     picture(os.path.join(todo, "filler_5.mr_mime.png"), 96, 96, (1, 1, 16, 16))    # a name works for one Infinite Fusion has too
     picture(os.path.join(todo, "7.1.png"), 96, 96, (0, 0, 96, 96))                 # no transparency: used, and said
-    bad = {"5.1.png": "ORICORIO_2", "99.1.png": "number 99", "1.5.png": "ORICORIO_2", "1.nosuch.png": "nosuch", "nosuch.1.png": "nosuch",
+    picture(os.path.join(todo, "5.1.png"), 96, 96, (1, 1, 17, 17))                # a form's number: a design of its Pokemon's pair
+    picture(os.path.join(todo, "1.5a.png"), 96, 96, (1, 1, 18, 18))
+    bad = {"99.1.png": "number 99", "1.nosuch.png": "nosuch", "nosuch.1.png": "nosuch",
            "1.png": "head.body", "1.2.3.png": "head.body", "1.4-.png": "4-", "1.é.png": "é"}
     for name in bad:
         picture(os.path.join(todo, name), 96, 96, (1, 1, 5, 5))
@@ -130,19 +132,44 @@ def singles(if_dir, enum, out):
     n, pr_of_if, pairs, _shiny = read_pack(out)
     assert n == 10 and pr_of_if[:8] == (0, 1, 122, 29, 741, 0, 0, 133) and pr_of_if[8:] == (1005, 1009), pr_of_if
     got = {k: [(t, frame_of(r)) for t, r in v] for k, v in pairs.items()}
-    assert sorted(got) == [(1, 1), (1, 2), (1, 3), (1, 8), (2, 1), (2, 2), (7, 1), (7, 7), (8, 2), (8, 9)], sorted(got)
+    assert sorted(got) == [(1, 1), (1, 2), (1, 3), (1, 4), (1, 8), (2, 1), (2, 2), (4, 1), (7, 1), (7, 7), (8, 2), (8, 9)], sorted(got)
     assert got[(1, 1)] == [(0, (30, 40, 10, 20)), (a, (33, 44, 1, 2)), (b, (9, 7, 0, 0))], got[(1, 1)]
+    assert got[(4, 1)] == [(if_pack.form_tag("", 1, 0), (17, 17, 1, 1))], got[(4, 1)]  # 5.1.png is Oricorio's head, under its own number 4
+    assert got[(1, 4)] == [(if_pack.form_tag("", 0, 1), (5, 5, 5, 5)), (if_pack.form_tag("a", 0, 1), (18, 18, 1, 1))], got[(1, 4)]
     assert got[(1, 2)] == [(0, (11, 11, 1, 1))] and got[(7, 7)] == [(0, (13, 13, 1, 1))]
     assert got[(2, 1)] == [(0, (20, 20, 2, 2))]  # the picture of the wrong size did not touch the sheet's
     assert got[(2, 2)] == [(0, (50, 60, 3, 4)), (b, (30, 40, 10, 20))], got[(2, 2)]
     assert got[(1, 8)] == [(0, (14, 14, 1, 1))] and got[(8, 9)] == [(a, (15, 15, 1, 1))] and got[(8, 2)] == [(0, (16, 16, 1, 1))]
-    assert stats["own"] == 9 and stats["designs"] == 13 and stats["species"] == 5, stats
+    assert stats["own"] == 11 and stats["designs"] == 16 and stats["species"] == 5, stats
     notes = [s for s in said if s.startswith("NOTE: ")]
     for name, why in bad.items():
         assert any(s.startswith(f"NOTE: {name} is left out") and why in s for s in notes), (name, notes)
-    assert any("7.1.png is used, but it has no transparent" in s for s in notes) and "NOTE: 9 pictures of your own are in" in notes
+    assert any("7.1.png is used, but it has no transparent" in s for s in notes) and "NOTE: 11 pictures of your own are in" in notes
     assert len(notes) == len(bad) + 2, notes
     assert "  1.filler_5.png: BULBASAUR + FILLER_5" in said
+
+
+def forms(if_dir, enum, out):
+    """A further form's sheets are designs of the Pokemon's own pair, after its own; the tags tell the forms apart and never change"""
+    f = if_pack.form_tag
+    assert f("", 0, 0) == 0 and f("ab", 0, 0) == if_pack.tag_of("ab")
+    # the numbers below are in saved choices
+    assert (f("", 1, 0), f("", 0, 1), f("a", 6, 0), f("zzzz", 12, 12)) == (0x81000000, 0x80100000, 0x86000001, 0x8CC00000 + 531440)
+    assert f("zzzz", 14, 14) < 0xFFFFFFFF  # the app's "PokeRogue's own sprite"
+    assert len({f(alt, h, b) for alt in ("", "a", "b", "aa") for h in range(13) for b in range(13)}) == 4 * 13 * 13
+    assert sorted({num for _name, num in if_pack.FORMS.values()}) == list(range(1, len(if_pack.FORMS) + 1))
+    base = os.path.join(if_dir, if_pack.SHEETS)
+    sheet(os.path.join(base, "4", "4.png"), {1: (0, 0, 20, 20, (1, 0, 0))})   # Oricorio's head, its own art
+    sheet(os.path.join(base, "4", "4a.png"), {1: (0, 0, 21, 21, (2, 0, 0))})
+    sheet(os.path.join(base, "5", "5.png"), {1: (0, 0, 22, 22, (3, 0, 0)), 5: (0, 0, 23, 23, (4, 0, 0))})  # the form's
+    sheet(os.path.join(base, "5", "5a.png"), {1: (0, 0, 24, 24, (5, 0, 0))})
+    stats = if_pack.build(if_dir, enum, out, jobs=1, log=lambda *_: None)
+    _n, pr_of_if, pairs, _shiny = read_pack(out)
+    assert pr_of_if[5] == 0 and stats["species"] == 5  # the form is not a Pokemon of its own
+    got = {k: [(t, frame_of(r)[0]) for t, r in v] for k, v in pairs.items()}
+    assert got[(4, 1)] == [(0, 20), (ord("a"), 21), (f("", 1, 0), 17), (f("a", 1, 0), 24)], got[(4, 1)]  # 17: the drawing 5.1.png of above takes the form sheet's place
+    assert got[(4, 4)] == [(f("", 1, 1), 23)], got[(4, 4)]  # a pair with only a form's art has it
+    assert not any(5 in k for k in got), sorted(got)
 
 
 def regional():
@@ -154,7 +181,7 @@ def regional():
     for name, want in (("alola_ninetales.galar_articuno.png", ("ALOLA_NINETALES", "GALAR_ARTICUNO")),
                        ("Alola Marowak.38a.png", ("ALOLA_MAROWAK", "NINETALES")),
                        ("hisui_zoroark.paldea_wooper.png", ("HISUI_ZOROARK", "PALDEA_WOOPER"))):
-        head, body, _alt = if_pack.parse_single(name, pr_of_if, idents, enum)
+        head, body, _tag = if_pack.parse_single(name, pr_of_if, idents, enum)
         assert (head, body) == (enum[want[0]], enum[want[1]]), (name, head, body)
     assert max(enum.values()) < 0x10000  # the pack's map holds 16-bit ids
 
@@ -190,11 +217,11 @@ def main():
             n, pr_of_if, pairs, shiny = read_pack(out)
             assert shiny == want_shiny and stats["shiny"] == len(want_shiny), shiny
             assert pr_of_if[:8] == (0, 1, 122, 29, 741, 0, 0, 133), pr_of_if[:8]  # the second Oricorio and the unknown one stay 0
-            assert sorted(pairs) == [(1, 1), (1, 2), (1, 3), (2, 1)], sorted(pairs)  # bodies 5 and 6 are not in PokeRogue, head 6 neither
-            assert stats["pairs"] == 4 and stats["species"] == 5 and stats["designs"] == 6
+            assert sorted(pairs) == [(1, 1), (1, 2), (1, 3), (1, 4), (2, 1)], sorted(pairs)  # body 5 is Oricorio (4)'s form; 6 is not in PokeRogue
+            assert stats["pairs"] == 5 and stats["species"] == 5 and stats["designs"] == 7
             # every design of a pair, the main art (tag 0) first, then the alternatives by their letters
             a, b = ord("a"), ord("b")
-            assert {k: [t for t, _ in v] for k, v in pairs.items()} == {(1, 1): [0, a, b], (1, 2): [0], (1, 3): [a], (2, 1): [0]}
+            assert {k: [t for t, _ in v] for k, v in pairs.items()} == {(1, 1): [0, a, b], (1, 2): [0], (1, 3): [a], (1, 4): [if_pack.form_tag("", 0, 1)], (2, 1): [0]}
             assert if_pack.tag_of("ab") == a | b << 8
             # the main art comes first: pair 1.1's is the red 30x40 rectangle, at (10, 20) of a 96x96 cell
             rrt = pairs[(1, 1)][0][1]
@@ -211,6 +238,7 @@ def main():
         os.remove(os.path.join(if_dir, "Data", "Scripts", "052", "S", "SHINY_COLOR_OFFSETS.rb"))  # an install without the file: a pack without shiny colours
         assert if_pack.build(if_dir, enum, out, jobs=1, log=lambda *_: None)["shiny"] == 0 and read_pack(out)[3] == {}
         singles(if_dir, enum, out)
+        forms(if_dir, enum, out)
         regional()
         print("if_pack_test: OK")
         _ = if_marshal

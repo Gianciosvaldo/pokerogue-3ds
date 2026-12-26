@@ -24,7 +24,9 @@ Pokemon that only single pictures name get numbers after Infinite Fusion's own i
 
 Dex numbers differ between the two games (Infinite Fusion's own order after the first generations), so species are matched by name:
 the internal id with everything but letters and digits dropped, against the species enum's names (species-id.ts). Those with several
-internal ids per name (Oricorio, Lycanroc, Castform's weathers, ...) keep the first form only; the app uses the pack for form 0 anyway.
+internal ids per name (Oricorio, Lycanroc, Castform's weathers, ...) are forms: the first is the Pokemon's, and the sprites of the others (FORMS)
+are further designs of the same pair, after its own, picked with Design like any other (lorenzo 2026-12-26). A pair whose only art is a
+form's shows that one.
 
 ifusion.pak (little endian), see game/menus/ifpak.c for the reader:
   header  40 bytes: "IFP1", u32 version = 2, u32 N (dex numbers are 1..N-1), u32 npairs, u32 map_off, u32 bits_off, u32 dir_off, u32 art_off,
@@ -35,7 +37,8 @@ ifusion.pak (little endian), see game/menus/ifpak.c for the reader:
   bits    N*N bits, bit (head * N + body), least significant bit first within each byte: this pair has a sprite
   dir     (npairs + 1) x u32: the pair's first design in art, in the order of the set bits; its designs end where the next pair's begin
   art     per design {u32 offset, u32 stored size, u32 size, u32 tag}: a pair's main art first (tag 0), then its alternatives in Infinite
-          Fusion's order, tag = the sheet's letters as ASCII, first letter in the low byte. The app remembers a chosen design by its tag
+          Fusion's order, tag = the sheet's letters as ASCII, first letter in the low byte; a design drawn for a form has the top bit set instead
+          (form_tag). The app remembers a chosen design by its tag
   data    one RRT texture per design (gfx.py), LZ4 block compressed (stored == size: not compressed), a single frame "0001.png"
           whose source size is the 96x96 cell, so the app draws it where it draws any other 96x96 Pokemon picture
 """
@@ -69,6 +72,23 @@ OVERRIDES = {
     "MINIOR_M": "MINIOR",
     "SHELLOS_W": "SHELLOS",
     "GASTRODON_W": "GASTRODON",
+}
+
+# Infinite Fusion ids that are a further form of a Pokemon PokeRogue has: id -> (that Pokemon, the form's number in a design's tag, 1..14).
+# The numbers are in the players' saved choices: never renumber them, only add.
+FORMS = {
+    "ORICORIO_2": ("ORICORIO", 1),
+    "ORICORIO_3": ("ORICORIO", 2),
+    "ORICORIO_4": ("ORICORIO", 3),
+    "LYCANROC_N": ("LYCANROC", 4),
+    "MELOETTA_P": ("MELOETTA", 5),
+    "U_NECROZMA": ("NECROZMA", 6),
+    "MINIOR_C": ("MINIOR", 7),
+    "CASTFORM_SUNNY": ("CASTFORM", 8),
+    "CASTFORM_RAINY": ("CASTFORM", 9),
+    "CASTFORM_SNOWY": ("CASTFORM", 10),
+    "SHELLOS_E": ("SHELLOS", 11),
+    "GASTRODON_E": ("GASTRODON", 12),
 }
 
 
@@ -140,6 +160,18 @@ def match_species(species, enum):
     return out
 
 
+def match_forms(species, enum, pr_of_if):
+    """{Infinite Fusion dex number: (the dex number that stands for its Pokemon, form number)} for the forms in FORMS"""
+    if_of_pr = {v: k for k, v in pr_of_if.items()}
+    out = {}
+    for num, ident in species:
+        name, code = FORMS.get(ident.upper(), (None, 0))
+        base = if_of_pr.get(enum.get(name))
+        if num < MAX_DEX and num not in pr_of_if and base is not None:
+            out[num] = (base, code)
+    return out
+
+
 def read_shiny(if_dir):
     """{Infinite Fusion dex number: [(r, g, b, shiny r, g, b)]} in the file's order, {} when there is no such file"""
     found = sorted(glob.glob(os.path.join(glob.escape(if_dir), "Data", "Scripts", "**", "SHINY_COLOR_OFFSETS.rb"), recursive=True))
@@ -174,21 +206,31 @@ def single_files(if_dir):
     return pngs(LOCAL, "*") + pngs(TO_IMPORT)
 
 
-def parse_single(name, pr_of_if, idents, enum):
-    """(PokeRogue head, PokeRogue body, alt letters) of a file name like 150.4.png, 150.4a.png or 150.sprigatito.png; PackError says what is wrong"""
+def parse_single(name, pr_of_if, idents, enum, forms=None):
+    """(PokeRogue head, PokeRogue body, the design's tag) of a file name like 150.4.png, 150.4a.png or 150.sprigatito.png; PackError says
+    what is wrong. forms is match_forms(): a form's number stands for its Pokemon and makes a design of its own"""
     parts = name[:-4].split(".")
     if len(parts) != 2 or not all(parts):
         raise PackError("the name is not head.body.png, like 150.4.png")
     by_norm = {norm(k): v for k, v in enum.items()}
+    forms, codes = forms or {}, []
 
     def species(s):
         s = s.strip()
         if s.isdigit():
             if int(s) in pr_of_if:
+                codes.append(0)
                 return pr_of_if[int(s)]
+            if int(s) in forms:
+                base, code = forms[int(s)]
+                codes.append(code)
+                return pr_of_if[base]
             known = idents.get(int(s))
             raise PackError(f"number {s} is {known}, a form PokeRogue has no separate Pokemon for" if known else f"Infinite Fusion has no Pokemon number {s}")
-        return by_norm.get(norm(s)) if norm(s) else None
+        found = by_norm.get(norm(s)) if norm(s) else None
+        if found is not None:
+            codes.append(0)
+        return found
 
     head, body, alt = species(parts[0]), None, ""
     if head is None:
@@ -202,7 +244,7 @@ def parse_single(name, pr_of_if, idents, enum):
             body, alt = species(parts[1].strip()[:-1]), parts[1].strip()[-1:].lower()
     if body is None or (alt and not re.fullmatch("[a-z]+", alt)):
         raise PackError(f'"{parts[1]}" is not a Pokemon number or name')
-    return head, body, alt
+    return head, body, form_tag(alt, codes[0], codes[1])
 
 
 def read_single(path):
@@ -228,19 +270,20 @@ def read_single(path):
 
 
 def read_singles(if_dir, species, pr_of_if, enum, log):
-    """{(PokeRogue head, PokeRogue body, alt letters): 96x96 picture}. A picture that can't be used is said and left out"""
+    """{(PokeRogue head, PokeRogue body, tag): 96x96 picture}. A picture that can't be used is said and left out"""
     idents = dict(species)
+    forms = match_forms(species, enum, pr_of_if)
     names = {v: k for k, v in enum.items()}
     out = {}
     for path in single_files(if_dir):
         name = os.path.basename(path)
         try:
-            key = parse_single(name, pr_of_if, idents, enum)
+            key = parse_single(name, pr_of_if, idents, enum, forms)
             out[key], note = read_single(path)
         except PackError as e:
             log(f"NOTE: {name} is left out: {e}")
             continue
-        log(f"  {name}: {names[key[0]]} + {names[key[1]]}{' design ' + key[2] if key[2] else ''}")
+        log(f"  {name}: {names[key[0]]} + {names[key[1]]}{' design ' + tag_name(key[2]) if key[2] else ''}")
         if note:
             log(f"NOTE: {name} is used, but {note}")
     return out
@@ -249,6 +292,35 @@ def read_singles(if_dir, species, pr_of_if, enum, log):
 def tag_of(alt):
     """The design's tag in the pack: 0 for the main art, else its letters as ASCII, the first in the low byte"""
     return int.from_bytes(alt.encode("ascii"), "little")
+
+
+def form_tag(alt, head_form, body_form):
+    """The tag of a design: tag_of(alt) when neither half is a form. Else the top bit, the head's and the body's form numbers (4 bits each)
+    and the letters in base 27 (at most 4 of them: below 2**20), so that no letters-only tag and no other form's can be the same"""
+    if not head_form and not body_form:
+        return tag_of(alt)
+    n = 0
+    for ch in alt:
+        n = n * 27 + ord(ch) - ord("a") + 1
+    return 0x80000000 | head_form << 24 | body_form << 20 | n
+
+
+def tag_name(tag):
+    """For the log"""
+    if tag < 0x80000000:
+        return tag.to_bytes(4, "little").rstrip(b"\0").decode("ascii")
+    letters, n = "", tag & 0xFFFFF
+    while n:
+        n, r = divmod(n - 1, 27)
+        letters = chr(ord("a") + r) + letters
+    return f"of a form {letters}".rstrip()
+
+
+def order_of(tag):
+    """Main art first, then the letters in Infinite Fusion's order; then the forms' designs, in the forms' order and by their letters"""
+    if tag < 0x80000000:
+        return (0, tag.bit_length() + 7 >> 3, tag.to_bytes(4, "little"))
+    return (1, tag >> 20, (tag & 0xFFFFF).to_bytes(4, "big"))
 
 
 def cells(path):
@@ -294,19 +366,23 @@ def build(if_dir, enum_path, out_path, jobs=1, log=print):
     species = read_species(if_dir)
     enum = read_enum(enum_path)
     pr_of_if = match_species(species, enum)
-    sheets = [s for s in sheet_files(if_dir) if s[0] in pr_of_if]
+    forms = match_forms(species, enum, pr_of_if)
+    # a dex number -> (the dex number of its Pokemon, form number)
+    half = {**{k: (k, 0) for k in pr_of_if}, **forms}
+    sheets = [s for s in sheet_files(if_dir) if s[0] in half]
     if not sheets:
         raise PackError(f"no sprite sheets for the shared species under {os.path.join(if_dir, SHEETS)}")
-    bodies = frozenset(pr_of_if)
+    bodies = frozenset(half)
+    nbase = len(pr_of_if)
     singles = read_singles(if_dir, species, pr_of_if, enum, log)
     if_of_pr = {v: k for k, v in pr_of_if.items()}
     for sid in sorted({s for key in singles for s in key[:2]} - set(if_of_pr)):  # Pokemon Infinite Fusion does not have
         if_of_pr[sid] = max(pr_of_if) + 1
         pr_of_if[if_of_pr[sid]] = sid
-    singles = {(if_of_pr[h], if_of_pr[b], tag_of(alt)): cell for (h, b, alt), cell in singles.items()}
+    singles = {(if_of_pr[h], if_of_pr[b], tag): cell for (h, b, tag), cell in singles.items()}
     n = max(pr_of_if) + 1
     shiny = read_shiny(if_dir)
-    log(f"Infinite Fusion: {len(species)} species, {len(bodies)} also in PokeRogue, {len(sheets)} sprite sheets")
+    log(f"Infinite Fusion: {len(species)} species, {nbase} also in PokeRogue, {len(forms)} further forms of those, {len(sheets)} sprite sheets")
 
     tmp = out_path + ".data"
     designs = {}  # (head, body) -> [(offset in tmp, stored, size, tag)], main art first because the sheets come main first
@@ -321,10 +397,13 @@ def build(if_dir, enum_path, out_path, jobs=1, log=print):
         else:
             pool, results = None, map(_job, work)
         for k, ((head, alt, _p), sprites) in enumerate(zip(sheets, results), 1):
+            head, head_form = half[head]
             for body, blob, size in sprites:
-                if (head, body, tag_of(alt)) in singles:
+                body, body_form = half[body]
+                tag = form_tag(alt, head_form, body_form)
+                if (head, body, tag) in singles:
                     continue  # the user's picture of that name takes its place
-                designs.setdefault((head, body), []).append((data.tell(), len(blob), size, tag_of(alt)))
+                designs.setdefault((head, body), []).append((data.tell(), len(blob), size, tag))
                 data.write(blob)
                 data.write(b"\0" * (-len(blob) & 3))
                 nart += 1
@@ -341,7 +420,7 @@ def build(if_dir, enum_path, out_path, jobs=1, log=print):
             data.write(b"\0" * (-len(blob) & 3))
             nart += 1
     for d in designs.values():
-        d.sort(key=lambda a: (a[3].bit_length() + 7 >> 3, a[3].to_bytes(4, "little")))  # main art, then the letters in Infinite Fusion's order
+        d.sort(key=lambda a: order_of(a[3]))
     if singles:
         log(f"NOTE: {len(singles)} pictures of your own are in")
 
@@ -388,7 +467,7 @@ def build(if_dir, enum_path, out_path, jobs=1, log=print):
     os.remove(tmp)
     size = os.path.getsize(out_path)
     log(f"ifusion.pak: {len(pairs)} fusions, {nart} designs, shiny colours for {sum(map(bool, rules))} species, {size / 1e6:.0f} MB")
-    return {"shiny": sum(map(bool, rules)), "pairs": len(pairs), "designs": nart, "bytes": size, "species": len(bodies), "own": len(singles)}
+    return {"shiny": sum(map(bool, rules)), "pairs": len(pairs), "designs": nart, "bytes": size, "species": nbase, "own": len(singles)}
 
 
 def main():
