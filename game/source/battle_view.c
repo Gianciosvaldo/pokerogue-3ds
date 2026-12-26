@@ -498,7 +498,7 @@ static void sprite_status_changed(side* sd, bool player, int status) {
 void bv_fusion_design_changed(int head, int body) {
   for (int b = 0; b < 4; b++) {
     side* sd = side_of(b);
-    if (sd->present && sd->mon.species == head && sd->mon.fusion_species == body) load_mon_sprite(sd, b % 2 == 0);
+    if (sd->present && sd->mon.species == head && sd->mon.fusion_species == body) load_mon_sprite(sd, b < 2);
   }
 }
 
