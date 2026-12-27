@@ -539,6 +539,15 @@ $(FDES_OUT): fusion_design_test.c $(FDES_SRC) $(FDSC_SRC) ../menus/ifpak.c ../in
 fusion_design_test: $(FDES_OUT)
 .PHONY: fusion_design_test
 
+# a fused Pokemon whose second half is Wishiwashi is drawn with its "s" design while it schools (source/fusion_design.c); make fusion_school_test &&
+# build/fusion_school_test fixtures/ifpak_school.txt
+FSCH_OUT ?= build/fusion_school_test
+$(FSCH_OUT): fusion_school_test.c $(FDES_SRC) ../menus/ifpak.c ../include/fusion_design.h
+	@mkdir -p $(dir $@)
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined fusion_school_test.c $(FDES_SRC) ../menus/ifpak.c -lm -o $@
+fusion_school_test: $(FSCH_OUT)
+.PHONY: fusion_school_test
+
 # the options the port obeys (source/game_settings.c); make game_settings_test && build/game_settings_test
 GSET_SRC ?= ../source/game_settings.c
 GSET_OUT ?= build/game_settings_test

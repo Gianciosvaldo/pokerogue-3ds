@@ -39,6 +39,34 @@ def shine(px, body, head, body_shiny, head_shiny):
     return out
 
 
+def school(solo, schooled, other):
+    """fixtures/ifpak_school.txt for game/tests/fusion_school_test.c, made from the user's own pictures as they are named: Bulbasaur and Wishiwashi
+    has a Solo picture and a School one ("s"), Mr. Mime and Wishiwashi only the School one. Infinite Fusion has no Wishiwashi"""
+    with tempfile.TemporaryDirectory() as t:
+        d = os.path.join(t, "if")
+        os.makedirs(os.path.join(d, "Data"))
+        open(os.path.join(d, "Data", "species.dat"), "wb").write(T.dump_species([(1, "BULBASAUR"), (2, "MRMIME")]))
+        enum = os.path.join(t, "species-id.ts")
+        lines = ["export enum SpeciesId {", "  BULBASAUR = 1,", "  MR_MIME = 122,", "  WISHIWASHI = 746,"]
+        lines += [f"  FILLER_{i} = {1000 + i}," for i in range(600)] + ["}"]
+        open(enum, "w").write("\n".join(lines))
+        sheet = np.zeros((96, 4 * 96, 4), np.uint8)
+        sheet[:, 96:192] = other
+        os.makedirs(os.path.join(d, if_pack.SHEETS, "1"))
+        Image.fromarray(sheet).save(os.path.join(d, if_pack.SHEETS, "1", "1.png"))
+        mine = os.path.join(d, "Graphics", "CustomBattlers", "Sprites to import")
+        os.makedirs(mine)
+        for name, px in (("1.wishiwashi", solo), ("1.wishiwashis", schooled), ("2.wishiwashis", schooled)):
+            Image.fromarray(px).save(os.path.join(mine, name + ".png"))
+        out = os.path.join(t, "ifusion.pak")
+        if_pack.build(d, enum, out, jobs=1, log=lambda *_: None)
+        pak = open(out, "rb").read()
+    fx = os.path.join(HERE, "..", "tests", "fixtures", "ifpak_school.txt")
+    with open(fx, "w") as f:
+        f.write("# made by game/tools/make_ifpak_fixture.py: P <pak hex>\nP " + pak.hex() + "\n")
+    print("wrote", os.path.relpath(fx), len(pak), "bytes of pak")
+
+
 def main():
     random.seed(11)
     rows = [(1, "BULBASAUR"), (2, "MRMIME"), (3, "NIDORANfE")]   # Infinite Fusion's dex numbers 1, 2, 3 are PokeRogue's 1, 122, 29
@@ -98,6 +126,7 @@ def main():
             for w in (1, 2, 3):
                 f.write(f"S {h} {b} 0 {w & 1} {w >> 1} {shine(px, bd, hd, bool(w >> 1), bool(w & 1)).tobytes().hex()}\n")
     print("wrote", os.path.relpath(fx), len(pak), "bytes of pak")
+    school(red, blue, green)
 
 
 if __name__ == "__main__":
