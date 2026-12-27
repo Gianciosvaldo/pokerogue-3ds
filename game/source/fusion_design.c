@@ -6,10 +6,13 @@
 
 #include "game_settings.h"
 #include "ifpak.h"
+#include "pr_enums.h"
 #include "save.h"
 
 #define FILE_NAME "designs"
 #define TAG_OWN 0xFFFFFFFFu /* PokeRogue's sprite; a design's tag is ASCII letters, a form's has the top bit set (if_pack.py) */
+
+#define TAG_SCHOOL 's' /* the design named "...s" (porygon.wishiwashis.png) is the School form's picture, when the second half is Wishiwashi */
 
 /* the file is these, oldest choice first */
 typedef struct {
@@ -87,10 +90,30 @@ static bool is_big(const menu_mon* m) { return big(m->species, m->form) || big(m
 
 bool fdes_has_choice(const menu_mon* m) { return fdes_applies(m); }
 
+/* The School design of a pair whose second half is Wishiwashi schooling right now, -1 when there is none to show. Infinite Fusion has no
+ * Wishiwashi, so a design named "s" is one the player added for it */
+static int school_design(const menu_mon* m) {
+  if (!m->fusion || m->fusion_species != SPECIES_ID_WISHIWASHI || !m->fusion_form ||
+      strcmp(menu_form_key(m->fusion_species, m->fusion_form), "school"))
+    return -1;
+  if ((m->form && !big(m->species, m->form)) || !gset_fusion_sprites() || !ifpak_open_default()) return -1;
+  if ((m->shiny && !ifpak_has_shiny(m->species)) || (m->fusion_shiny && !ifpak_has_shiny(m->fusion_species))) return -1;
+  uint32_t tag;
+  for (int d = 0; ifpak_tag(m->species, m->fusion_species, d, &tag); d++)
+    if (tag == TAG_SCHOOL) return d;
+  return -1;
+}
+
+/* a pair that only has its School picture: not one to show while it is Solo */
+static bool school_only(const menu_mon* m) {
+  uint32_t tag;
+  return m->fusion_species == SPECIES_ID_WISHIWASHI && design_tag(m, 0, &tag) && tag == TAG_SCHOOL;
+}
+
 /* what it is drawn with when nothing was chosen for it: a shiny follows the one that is not */
 static int by_default(const menu_mon* m) {
   uint16_t head, body;
-  if (!is_shiny(m)) return is_big(m) || fdes_pair(m, &head, &body) ? FDES_OWN : 0;
+  if (!is_shiny(m)) return is_big(m) || fdes_pair(m, &head, &body) || school_only(m) ? FDES_OWN : 0;
   menu_mon plain = *m;
   plain.shiny = plain.fusion_shiny = false;
   return fdes_current(&plain);
@@ -107,6 +130,7 @@ int fdes_current(const menu_mon* m) {
 }
 
 uint32_t fdes_snapshot(const menu_mon* m) {
+  if (school_design(m) >= 0) return TAG_SCHOOL;
   if (!fdes_applies(m)) return TAG_OWN;
   const int d = fdes_current(m);
   uint32_t tag;
@@ -124,7 +148,8 @@ int fdes_from_snapshot(const menu_mon* m, uint32_t snap) {
 }
 
 int fdes_shown(const menu_mon* m) {
-  const int now = fdes_applies(m) ? fdes_current(m) : FDES_OWN;
+  const int school = school_design(m);
+  const int now = school >= 0 ? school : fdes_applies(m) ? fdes_current(m) : FDES_OWN;
   if (!m->design_fixed) return now;
   const int then = fdes_from_snapshot(m, m->design_tag);
   return then != FDES_GONE ? then : now;

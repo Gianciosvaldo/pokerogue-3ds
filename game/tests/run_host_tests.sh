@@ -27,6 +27,7 @@ EXTRA_TESTS="$EXTRA_TESTS pokedexpage_candy_test"   # its candy menu
 EXTRA_TESTS="$EXTRA_TESTS pokedexpage_nav_test"   # its Left / Right, B, stats view and cry
 EXTRA_TESTS="$EXTRA_TESTS sprite_clock_test"   # a Pokemon's frames in battle run on real time, not the game speed
 EXTRA_TESTS="$EXTRA_TESTS sprite_status_fps_test"   # a status condition changes a Pokemon's sprite speed as upstream's setFrameRate does
+EXTRA_TESTS="$EXTRA_TESTS fusion_school_test"   # the School picture of a fused Wishiwashi
 EXTRA_TESTS="$EXTRA_TESTS fusion_design_view_test"   # a changed Infinite Fusion design reloads the field's pair with the right view for all four battlers
 EXTRA_TESTS="$EXTRA_TESTS me_pacing_test"   # which encounter lines wait for a press (a line of its own: no conflicts)
 EXTRA_TESTS="$EXTRA_TESTS fusion_half_form_test"   # a fusion's second Pokemon changing form (Schooling, Zen Mode...) is told to the screen
@@ -60,6 +61,8 @@ for t in $TESTS $EXTRA_TESTS; do
         "build/$t" fixtures/pokedex-tm.native.txt.gz || failed="$failed $t-tm"
     elif [ "$t" = ifpak_test ] || [ "$t" = fusion_design_test ] || [ "$t" = pokedex_fusions_test ]; then
         "build/$t" fixtures/ifpak.txt || failed="$failed $t"
+    elif [ "$t" = fusion_school_test ]; then
+        "build/$t" fixtures/ifpak_school.txt || failed="$failed $t"
     elif [ "$t" = fusion_palette_test ]; then
         "build/$t" fixtures/fusion-palette.native.txt.gz || failed="$failed $t"
     else
