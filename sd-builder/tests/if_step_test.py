@@ -103,7 +103,7 @@ def main():
         b.infinite_fusion_items()
         assert os.stat(pak).st_mtime_ns != m1 and os.stat(ui).st_mtime_ns == u1, "not made again after a drawing was added"
         assert any("2.1.png is left out: it is 90x96" in s for s in said) and any("2 pictures of your own are in" in s for s in said), said
-        assert sorted(T.read_pack(pak)[2]) == [(1, 1), (1, 2), (2, 2), (2, 3)]
+        assert sorted(T.read_pack(pak)[2]) == [(1, 1), (1, 2), (2, 2), (2, 583)]  # Sprigatito is numbered after 582 (if_pack.LATER)
         # only the sheets and shiny colours of the run before were converted: the new drawings are added to that pack, nothing else is converted
         assert any("only your 2 new or changed pictures were converted" in s for s in said), said
         T.picture(os.path.join(d, if_pack.LOCAL, "2", "2.1.png"), 96, 96, (3, 3, 9, 9))
