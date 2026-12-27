@@ -56,6 +56,10 @@ New since the October 27 builder
       sprites and your own drawings (it asks before it uses a folder it finds itself, and `sd-builder/README.md` says
       how to point it at one). Without them nothing changes. The party menu's Design picks a design for a pair.
       Your own drawings can name regional forms (`alola_ninetales.galar_articuno.png`).
+      A new batch of your own drawings no longer redoes all 3,119 sheets: put them in "Sprites to import" and run
+      BUILD-SD-CARD again in the same folder, and only the new drawings are converted and added to the ifusion.pak
+      you already have. Anything else that changed, or a drawing you took away, makes the whole pack again (the first
+      run with this version does too). build-log.txt says which it was.
   Battle
     - Rivals fight with upstream's movesets, levels and IVs; seven trainers that held nothing now hold their items.
       Gyms, the Elite Four, champions and the evil teams are back.

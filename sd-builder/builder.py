@@ -684,6 +684,9 @@ def _if_convert(what, name, script, want, d, extra, sounds=False):
     say(f"Converting {what}...")
     if os.path.exists(marker):
         os.remove(marker)
+    part_state = pak + ".part.state.json"  # what if_pack.py writes about the pack it makes (see its docstring, "Patching")
+    if os.path.exists(part_state):
+        os.remove(part_state)
     cmd = [sys.executable, "-X", "utf8", os.path.join(IF_TOOLS, script), "--if-dir", d, "--out", pak + ".part", *extra]
     log("run " + " ".join(cmd))
     t0 = time.time()
@@ -696,12 +699,18 @@ def _if_convert(what, name, script, want, d, extra, sounds=False):
         say(f"   {what} couldn't be converted, so the game is made without them. Last lines:")
         for line in p.stdout.splitlines()[-4:]:
             say("     " + line)
-        if os.path.exists(pak + ".part"):
-            os.remove(pak + ".part")
+        for f in (pak + ".part", part_state):
+            if os.path.exists(f):
+                os.remove(f)
         return False
+    if os.path.exists(part_state):
+        os.replace(part_state, pak + ".state.json")
+    elif os.path.exists(pak + ".state.json"):
+        os.remove(pak + ".state.json")  # a pack made by a converter without one: the old state is not about it
     os.replace(pak + ".part", pak)
     open(marker, "w").write(want)
-    say(f"   done in {(time.time() - t0) / 60:.0f} min, {os.path.getsize(pak) / MB:,.1f} MB")
+    took = time.time() - t0
+    say(f"   done in {f'{took / 60:.0f} min' if took >= 90 else f'{took:.0f} s'}, {os.path.getsize(pak) / MB:,.1f} MB")
     return True
 
 
@@ -721,7 +730,10 @@ def infinite_fusion_items():
         return []
     items = []
     jobs = _args.jobs or max(1, (os.cpu_count() or 2) - 1)
-    if _if_convert("Infinite Fusion's custom fusion sprites", "ifusion.pak", "if_pack.py", _if_recipe(d), d, ["--jobs", str(jobs)]):
+    pak = os.path.join(PACK_DIR, "ifusion.pak")
+    # the pack made last time goes along: when only the user's own pictures changed since, if_pack.py adds them to it instead of converting the sheets again
+    earlier = ["--previous", pak] if os.path.isfile(pak) else []
+    if _if_convert("Infinite Fusion's custom fusion sprites", "ifusion.pak", "if_pack.py", _if_recipe(d), d, ["--jobs", str(jobs), *earlier]):
         items.append((os.path.join(PACK_DIR, "ifusion.pak"), os.path.join("3ds", "pokerogue", "ifusion.pak"), "ifusion.pak (Infinite Fusion's sprites)"))
     encoder = os.path.join(PIPELINE, "tools", "dspadpcm.exe") if WINDOWS else _unix_encoder()
     if _if_convert("Infinite Fusion's PC and fusion animation", "ifui.pak", "if_ui.py", _if_ui_recipe(d), d, ["--encoder", encoder], sounds=True):

@@ -72,7 +72,8 @@ def main():
         assert [i[1] for i in items] == [os.path.join("3ds", "pokerogue", n) for n in ("ifusion.pak", "ifui.pak")], items
         pak = items[0][0]
         assert os.path.getsize(pak) > 100 and open(pak, "rb").read(4) == b"IFP1"
-        assert not os.path.exists(pak + ".part") and not os.path.exists(pak + ".part.data")
+        assert not os.path.exists(pak + ".part") and not os.path.exists(pak + ".part.data") and not os.path.exists(pak + ".part.state.json")
+        assert os.path.exists(pak + ".state.json"), "the state that lets the next run add to this pack was not kept"
         ui = items[1][0]
         assert open(ui, "rb").read(4) == b"RPK1" and not os.path.exists(ui + ".part")
         m1, u1 = os.stat(pak).st_mtime_ns, os.stat(ui).st_mtime_ns
@@ -98,16 +99,24 @@ def main():
         T.picture(os.path.join(own, "2.sprigatito.png"), 96, 96, (3, 3, 9, 9))
         T.picture(os.path.join(own, "2.1.png"), 90, 96, (3, 3, 9, 9))
         m1 = os.stat(pak).st_mtime_ns
+        said.clear()
         b.infinite_fusion_items()
         assert os.stat(pak).st_mtime_ns != m1 and os.stat(ui).st_mtime_ns == u1, "not made again after a drawing was added"
         assert any("2.1.png is left out: it is 90x96" in s for s in said) and any("2 pictures of your own are in" in s for s in said), said
         assert sorted(T.read_pack(pak)[2]) == [(1, 1), (1, 2), (2, 2), (2, 3)]
+        # only the sheets and shiny colours of the run before were converted: the new drawings are added to that pack, nothing else is converted
+        assert any("only your 2 new or changed pictures were converted" in s for s in said), said
         T.picture(os.path.join(d, if_pack.LOCAL, "2", "2.1.png"), 96, 96, (3, 3, 9, 9))
+        said.clear()
         b.infinite_fusion_items()
         assert (2, 1) in T.read_pack(pak)[2], "not made again after a drawing was imported"
+        assert any("only your 1 new or changed pictures were converted" in s for s in said), said
+        # a drawing taken away: the sheet art it covered is not in the pack, so the whole pack is made again
         shutil.rmtree(own)
+        said.clear()
         b.infinite_fusion_items()
         assert sorted(T.read_pack(pak)[2]) == [(1, 1), (1, 2), (2, 1)]
+        assert not any("only your" in s for s in said), said
         b.say = lambda *a, **k: print("say:", *a)
         # a picture of the PC changed: only the PC's pack is made again
         m1 = os.stat(pak).st_mtime_ns
@@ -141,6 +150,7 @@ def main():
         open(os.path.join(d, "Data", "species.dat"), "wb").write(b"junk")
         shutil.rmtree(os.path.join(root, "files", "build"))
         assert [i[0] for i in b.infinite_fusion_items()] == [ui] and not os.path.exists(os.path.join(b.PACK_DIR, "ifusion.pak")), "a failed conversion left a pack"
+        assert not [f for f in os.listdir(b.PACK_DIR) if "ifusion" in f], "a failed conversion left files: " + str(os.listdir(b.PACK_DIR))
         # the PC's pictures failing too: nothing, and still no stop
         os.remove(os.path.join(d, "Graphics", "Pictures", "DNAbg.png"))
         assert b.infinite_fusion_items() == [] and not os.path.exists(ui + ".part")

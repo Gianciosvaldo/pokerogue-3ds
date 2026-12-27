@@ -22,6 +22,13 @@ first half, as Infinite Fusion's does), so the pair is (first species, fusion sp
 
 Pokemon that only single pictures name get numbers after Infinite Fusion's own in the pack.
 
+Patching: converting every sheet takes minutes, and a new batch of the user's own pictures changes none of them. So build() is given the
+pack it made last time (previous) and, when nothing but the user's own pictures was added or changed since, copies that pack's art and
+converts only those pictures (a few seconds). That is checked, not assumed: the earlier pack must be byte for byte the one this code wrote
+(the state file next to it holds its size and SHA-256), the sheets, the species list, the shiny colours and these tools must be the same
+(one signature of them), and no picture of the user's may have been taken away, because the sheet art it took the place of is not in the
+pack any more. Anything else, or any doubt, makes the whole pack from the sheets as before.
+
 Dex numbers differ between the two games (Infinite Fusion's own order after the first generations), so species are matched by name:
 the internal id with everything but letters and digits dropped, against the species enum's names (species-id.ts). Those with several
 internal ids per name (Oricorio, Lycanroc, Castform's weathers, ...) are forms: the first is the Pokemon's, and the sprites of the others (FORMS)
@@ -43,8 +50,11 @@ ifusion.pak (little endian), see game/menus/ifpak.c for the reader:
           whose source size is the 96x96 cell, so the app draws it where it draws any other 96x96 Pokemon picture
 """
 import glob
+import hashlib
+import json
 import os
 import re
+import shutil
 import struct
 import sys
 
@@ -362,7 +372,206 @@ def _job(arg):
     return out
 
 
-def build(if_dir, enum_path, out_path, jobs=1, log=print):
+STATE_VERSION = 1
+
+
+def state_path(pak):
+    """Next to a pack: what it was made from, so that the next run can add to it instead of making it again"""
+    return pak + ".state.json"
+
+
+def file_sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 22), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def code_signature(enum_path):
+    """The tools that make a design's bytes: this converter, its reader of Infinite Fusion's file, the species list, the texture encoder"""
+    here, pipe = os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.abspath(gfx.__file__))
+    h = hashlib.sha256()
+    for p in (os.path.join(here, "if_pack.py"), os.path.join(here, "if_marshal.py"), enum_path, os.path.join(pipe, "gfx.py"), os.path.join(pipe, "rpak.py")):
+        h.update(os.path.basename(p).encode() + b"\0")
+        try:
+            h.update(open(p, "rb").read())
+        except OSError:
+            h.update(b"?")
+    return h.hexdigest()
+
+
+def sheets_signature(if_dir, enum_path):
+    """Everything a pack is made from except the user's own pictures: the sheets (names, sizes, times), the species list, the shiny colours, the tools"""
+    h = hashlib.sha256(code_signature(enum_path).encode())
+    root = os.path.join(if_dir, SHEETS)
+    for dirpath, dirs, files in os.walk(root):
+        dirs.sort()
+        for f in sorted(files):
+            p = os.path.join(dirpath, f)
+            st = os.stat(p)
+            h.update(f"{os.path.relpath(p, root)} {st.st_size} {st.st_mtime_ns}\n".encode())
+    h.update(open(os.path.join(if_dir, "Data", "species.dat"), "rb").read())
+    for f in sorted(glob.glob(os.path.join(glob.escape(if_dir), "Data", "Scripts", "**", "SHINY_COLOR_OFFSETS.rb"), recursive=True)):
+        h.update(b"\0" + open(f, "rb").read())
+    return h.hexdigest()
+
+
+def single_key(key):
+    head, body, tag = key
+    return f"{head}.{body}.{tag}"
+
+
+def single_hashes(singles):
+    """{"head.body.tag": SHA-256 of the 96x96 picture's pixels} of the user's own pictures, by PokeRogue's species ids"""
+    return {single_key(k): hashlib.sha256(np.ascontiguousarray(c).tobytes()).hexdigest() for k, c in singles.items()}
+
+
+def write_pak(out_path, n, pr_of_if, rules, designs, write_data):
+    """Writes the pack: the tables, then write_data(file) for the art. designs: {(head, body): [(offset in the art, stored size, size, tag)]},
+    main art first. Returns (pairs, designs written)"""
+    for d in designs.values():
+        d.sort(key=lambda a: order_of(a[3]))
+    pairs = sorted(designs)
+    nart = sum(len(designs[k]) for k in pairs)
+    bits = bytearray((n * n + 7) // 8)
+    for head, body in pairs:
+        i = head * n + body
+        bits[i >> 3] |= 1 << (i & 7)
+    with open(out_path, "wb") as f:
+        f.write(b"\0" * 40)
+        map_off = f.tell()
+        f.write(b"".join(struct.pack("<H", pr_of_if.get(i, 0)) for i in range(n)))
+        f.write(b"\0" * (-f.tell() & 3))
+        shiny_off = f.tell()
+        first = 0
+        for r in rules:
+            f.write(struct.pack("<I", first))
+            first += len(r)
+        f.write(struct.pack("<I", first))
+        f.write(b"".join(bytes(c) for r in rules for c in r))
+        bits_off = f.tell()
+        f.write(bytes(bits))
+        f.write(b"\0" * (-f.tell() & 3))
+        dir_off = f.tell()
+        first = 0
+        for key in pairs:
+            f.write(struct.pack("<I", first))
+            first += len(designs[key])
+        f.write(struct.pack("<I", first))
+        art_off = f.tell()
+        data_off = art_off + 16 * nart
+        for key in pairs:
+            for off, stored, size, tag in designs[key]:
+                f.write(struct.pack("<IIII", data_off + off, stored, size, tag))
+        write_data(f)
+        f.seek(0)
+        f.write(struct.pack("<4sIIIIIIIII", b"IFP1", 2, n, len(pairs), map_off, bits_off, dir_off, art_off, shiny_off, 0))
+    return len(pairs), nart
+
+
+def read_previous(path):
+    """What a pack this code made holds, to build on: n, the species map as a list, the shiny rules per dex number, the designs
+    ({(head, body): [(offset in the art, stored size, size, tag)]}) and where the art is. PackError when it is not a whole pack"""
+    size = os.path.getsize(path)
+    with open(path, "rb") as f:
+        head = f.read(40)
+        if len(head) < 40:
+            raise PackError("too short")
+        magic, ver, n, npairs, map_off, bits_off, dir_off, art_off, shiny_off, zero = struct.unpack("<4sIIIIIIIII", head)
+        if magic != b"IFP1" or ver != 2 or zero or not 40 <= map_off <= shiny_off <= bits_off <= dir_off <= art_off <= size:
+            raise PackError("not an ifusion.pak of this version")
+        f.seek(dir_off)
+        first = struct.unpack(f"<{npairs + 1}I", f.read(4 * (npairs + 1)))
+        nart = first[npairs]
+        data_off = art_off + 16 * nart
+        if first[0] != 0 or data_off > size or art_off != dir_off + 4 * (npairs + 1) or any(a > b for a, b in zip(first, first[1:])):
+            raise PackError("its tables do not fit")
+        f.seek(art_off)
+        art = np.frombuffer(f.read(16 * nart), "<u4").reshape(nart, 4)
+        f.seek(map_off)
+        pr_of_if = list(struct.unpack(f"<{n}H", f.read(2 * n)))
+        f.seek(shiny_off)
+        at = struct.unpack(f"<{n + 1}I", f.read(4 * (n + 1)))
+        raw = f.read(6 * at[n])
+        f.seek(bits_off)
+        bits = np.frombuffer(f.read((n * n + 7) // 8), np.uint8)
+    if len(raw) != 6 * at[n] or at[0] != 0 or any(a > b for a, b in zip(at, at[1:])):
+        raise PackError("its shiny colours do not fit")
+    found = np.flatnonzero(np.unpackbits(bits, bitorder="little")[: n * n])
+    if len(found) != npairs:
+        raise PackError("its pairs do not add up")
+    if nart and (int(art[:, 0].min()) < data_off or int((art[:, 0].astype(np.int64) + art[:, 1]).max()) > size):
+        raise PackError("a design lies outside the art")
+    designs = {}
+    rows = art.tolist()
+    for k, i in enumerate(found.tolist()):
+        designs[divmod(i, n)] = [(off - data_off, stored, sz, tag) for off, stored, sz, tag in rows[first[k] : first[k + 1]]]
+    rules = [[tuple(raw[6 * j : 6 * j + 6]) for j in range(at[i], at[i + 1])] for i in range(n)]
+    return {"n": n, "pr_of_if": pr_of_if, "rules": rules, "designs": designs, "data_off": data_off, "data_len": size - data_off}
+
+
+def patch(previous, out_path, singles, hashes, base, log):
+    """Adds the user's new or changed pictures to the pack made last time, converting only those. Returns build()'s stats, or None when that
+    pack can not be built on (the reason goes to the log): the caller then makes the whole pack"""
+    try:
+        st = json.load(open(state_path(previous), encoding="utf-8"))
+        if st.get("version") != STATE_VERSION:
+            raise PackError("it was made by another version")
+        if st["base"] != base:
+            raise PackError("the sheets, the species list, the shiny colours or the tools changed")
+        if os.path.getsize(previous) != st["size"] or file_sha256(previous) != st["sha256"]:
+            raise PackError("the pack is not the one the state file describes")
+        gone = sorted(set(st["singles"]) - set(hashes))
+        if gone:
+            raise PackError(f"the picture of {gone[0]} was taken away or can't be used now, and the art under it is not in the pack")
+        old = read_previous(previous)
+    except (OSError, ValueError, KeyError, TypeError, struct.error, PackError) as e:
+        log(f"  making the whole pack, not adding to the earlier one: {e}")
+        return None
+
+    changed = [k for k in singles if hashes[single_key(k)] != st["singles"].get(single_key(k))]
+    pr_of_if = {dex: sid for dex, sid in enumerate(old["pr_of_if"]) if sid}
+    if_of_pr = {sid: dex for dex, sid in pr_of_if.items()}
+    n = old["n"]
+    for sid in sorted({s for key in changed for s in key[:2]} - set(if_of_pr)):  # Pokemon Infinite Fusion does not have, new this time
+        if_of_pr[sid] = n
+        pr_of_if[n] = sid
+        n += 1
+    designs = {k: list(v) for k, v in old["designs"].items()}
+    blobs, pos = [], old["data_len"]
+    for head, body, tag in changed:
+        blob, size = pack_cell(singles[(head, body, tag)])
+        entry = (pos, len(blob), size, tag)
+        mine = designs.setdefault((if_of_pr[head], if_of_pr[body]), [])
+        mine[:] = [a for a in mine if a[3] != tag] + [entry]  # the user's picture takes the place of the art of that name
+        blobs.append(blob + b"\0" * (-len(blob) & 3))
+        pos += len(blobs[-1])
+    rules = old["rules"] + [[] for _ in range(n - old["n"])]
+
+    def write_data(f):
+        with open(previous, "rb") as src:
+            src.seek(old["data_off"])
+            shutil.copyfileobj(src, f, 1 << 22)
+        for b in blobs:
+            f.write(b)
+
+    npairs, nart = write_pak(out_path, n, pr_of_if, rules, designs, write_data)
+    size = os.path.getsize(out_path)
+    species = st["species"]
+    write_state(out_path, base, hashes, species)
+    log(f"NOTE: only your {len(changed)} new or changed pictures were converted; everything else was reused from the pack made last time")
+    log(f"ifusion.pak: {npairs} fusions, {nart} designs, shiny colours for {sum(map(bool, rules))} species, {size / 1e6:.0f} MB")
+    return {"shiny": sum(map(bool, rules)), "pairs": npairs, "designs": nart, "bytes": size, "species": species, "own": len(singles), "patched": len(changed)}
+
+
+def write_state(out_path, base, hashes, species):
+    json.dump({"version": STATE_VERSION, "base": base, "singles": hashes, "size": os.path.getsize(out_path), "sha256": file_sha256(out_path),
+               "species": species}, open(state_path(out_path), "w", encoding="utf-8"))
+
+
+def build(if_dir, enum_path, out_path, jobs=1, log=print, previous=None):
+    """Writes the pack to out_path (and its state file). previous: the pack made last time, to add to when only the user's own pictures changed"""
     species = read_species(if_dir)
     enum = read_enum(enum_path)
     pr_of_if = match_species(species, enum)
@@ -375,6 +584,20 @@ def build(if_dir, enum_path, out_path, jobs=1, log=print):
     bodies = frozenset(half)
     nbase = len(pr_of_if)
     singles = read_singles(if_dir, species, pr_of_if, enum, log)
+    base, hashes = sheets_signature(if_dir, enum_path), single_hashes(singles)
+    if previous and os.path.isfile(previous) and not os.path.isfile(state_path(previous)):
+        log("  making the whole pack, not adding to the earlier one: it has no state file (made by an older converter)")
+    if previous and os.path.isfile(previous) and os.path.isfile(state_path(previous)):
+        try:
+            stats = patch(previous, out_path, singles, hashes, base, log)
+        except Exception as e:  # noqa: BLE001 - the whole pack is the proven way: a failure here must not leave the player without sprites
+            log(f"  adding to the earlier pack failed ({e!r}), so the whole pack is made")
+            stats = None
+        if stats:
+            if singles:
+                log(f"NOTE: {len(singles)} pictures of your own are in")
+            return stats
+    matched = frozenset(pr_of_if)  # the dex numbers Infinite Fusion itself has: only they can have shiny colours
     if_of_pr = {v: k for k, v in pr_of_if.items()}
     for sid in sorted({s for key in singles for s in key[:2]} - set(if_of_pr)):  # Pokemon Infinite Fusion does not have
         if_of_pr[sid] = max(pr_of_if) + 1
@@ -419,55 +642,21 @@ def build(if_dir, enum_path, out_path, jobs=1, log=print):
             data.write(blob)
             data.write(b"\0" * (-len(blob) & 3))
             nart += 1
-    for d in designs.values():
-        d.sort(key=lambda a: order_of(a[3]))
     if singles:
         log(f"NOTE: {len(singles)} pictures of your own are in")
 
-    pairs = sorted(designs)
-    bits = bytearray((n * n + 7) // 8)
-    for head, body in pairs:
-        i = head * n + body
-        bits[i >> 3] |= 1 << (i & 7)
-    with open(out_path, "wb") as f:
-        f.write(b"\0" * 40)
-        map_off = f.tell()
-        f.write(b"".join(struct.pack("<H", pr_of_if.get(i, 0)) for i in range(n)))
-        f.write(b"\0" * (-f.tell() & 3))
-        shiny_off = f.tell()
-        rules = [shiny.get(i, []) if i in pr_of_if else [] for i in range(n)]
-        first = 0
-        for r in rules:
-            f.write(struct.pack("<I", first))
-            first += len(r)
-        f.write(struct.pack("<I", first))
-        f.write(b"".join(bytes(c) for r in rules for c in r))
-        bits_off = f.tell()
-        f.write(bytes(bits))
-        f.write(b"\0" * (-f.tell() & 3))
-        dir_off = f.tell()
-        first = 0
-        for key in pairs:
-            f.write(struct.pack("<I", first))
-            first += len(designs[key])
-        f.write(struct.pack("<I", first))
-        art_off = f.tell()
-        data_off = art_off + 16 * nart
-        for key in pairs:
-            for off, stored, size, tag in designs[key]:
-                f.write(struct.pack("<IIII", data_off + off, stored, size, tag))
+    rules = [shiny.get(i, []) if i in matched else [] for i in range(n)]
+
+    def write_data(f):
         with open(tmp, "rb") as data:
-            while True:
-                chunk = data.read(1 << 20)
-                if not chunk:
-                    break
-                f.write(chunk)
-        f.seek(0)
-        f.write(struct.pack("<4sIIIIIIIII", b"IFP1", 2, n, len(pairs), map_off, bits_off, dir_off, art_off, shiny_off, 0))
+            shutil.copyfileobj(data, f, 1 << 22)
+
+    npairs, nart = write_pak(out_path, n, pr_of_if, rules, designs, write_data)
     os.remove(tmp)
     size = os.path.getsize(out_path)
-    log(f"ifusion.pak: {len(pairs)} fusions, {nart} designs, shiny colours for {sum(map(bool, rules))} species, {size / 1e6:.0f} MB")
-    return {"shiny": sum(map(bool, rules)), "pairs": len(pairs), "designs": nart, "bytes": size, "species": nbase, "own": len(singles)}
+    write_state(out_path, base, hashes, nbase)
+    log(f"ifusion.pak: {npairs} fusions, {nart} designs, shiny colours for {sum(map(bool, rules))} species, {size / 1e6:.0f} MB")
+    return {"shiny": sum(map(bool, rules)), "pairs": npairs, "designs": nart, "bytes": size, "species": nbase, "own": len(singles)}
 
 
 def main():
@@ -479,9 +668,11 @@ def main():
                     help="PokeRogue's species ids as NAME = id lines (upstream's src/enums/species-id.ts, or the species-ids.txt next to this file)")
     ap.add_argument("--out", required=True, help="where to write ifusion.pak")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
+    ap.add_argument("--previous", help="the ifusion.pak made last time (with its .state.json next to it): when only your own pictures changed, "
+                    "they are added to it and nothing else is converted again")
     a = ap.parse_args()
     try:
-        build(a.if_dir, a.species_enum, a.out, a.jobs)
+        build(a.if_dir, a.species_enum, a.out, a.jobs, previous=a.previous)
     except PackError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
