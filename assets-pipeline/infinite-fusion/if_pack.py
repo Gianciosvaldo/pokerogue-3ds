@@ -99,7 +99,13 @@ FORMS = {
     "CASTFORM_SNOWY": ("CASTFORM", 10),
     "SHELLOS_E": ("SHELLOS", 11),
     "GASTRODON_E": ("GASTRODON", 12),
+    "TORNADUS_T": ("TORNADUS", 13),
+    "THUNDURUS_T": ("THUNDURUS", 14),
+    "LANDORUS_T": ("LANDORUS", 15),  # the last number: a tag has 4 bits for each half's
 }
+
+# Numbers Infinite Fusion's sprite list and Hoenn game use that the Kanto game's species.dat does not have yet
+LATER = {577: "TORNADUS", 578: "TORNADUS_T", 579: "THUNDURUS", 580: "THUNDURUS_T", 581: "LANDORUS", 582: "LANDORUS_T"}
 
 
 TO_IMPORT = os.path.join("Graphics", "CustomBattlers", "Sprites to import")
@@ -138,6 +144,13 @@ def read_species(if_dir):
         if isinstance(num, int) and ident is not None:
             out[num] = str(ident)
     return sorted(out.items())
+
+
+def with_later(species, enum):
+    """species with the LATER numbers it lacks, those of Pokemon PokeRogue has; a number or Pokemon the game's own file names is left alone"""
+    nums, idents = {n for n, _ in species}, {i for _, i in species}
+    more = [(n, i) for n, i in LATER.items() if n not in nums and i not in idents and i.removesuffix("_T") in enum]
+    return sorted(species + more)
 
 
 def read_enum(path):
@@ -572,8 +585,8 @@ def write_state(out_path, base, hashes, species):
 
 def build(if_dir, enum_path, out_path, jobs=1, log=print, previous=None):
     """Writes the pack to out_path (and its state file). previous: the pack made last time, to add to when only the user's own pictures changed"""
-    species = read_species(if_dir)
     enum = read_enum(enum_path)
+    species = with_later(read_species(if_dir), enum)
     pr_of_if = match_species(species, enum)
     forms = match_forms(species, enum, pr_of_if)
     # a dex number -> (the dex number of its Pokemon, form number)
@@ -600,10 +613,10 @@ def build(if_dir, enum_path, out_path, jobs=1, log=print, previous=None):
     matched = frozenset(pr_of_if)  # the dex numbers Infinite Fusion itself has: only they can have shiny colours
     if_of_pr = {v: k for k, v in pr_of_if.items()}
     for sid in sorted({s for key in singles for s in key[:2]} - set(if_of_pr)):  # Pokemon Infinite Fusion does not have
-        if_of_pr[sid] = max(pr_of_if) + 1
+        if_of_pr[sid] = max(*pr_of_if, *forms) + 1  # past the forms' numbers too
         pr_of_if[if_of_pr[sid]] = sid
     singles = {(if_of_pr[h], if_of_pr[b], tag): cell for (h, b, tag), cell in singles.items()}
-    n = max(pr_of_if) + 1
+    n = max(*pr_of_if, *forms) + 1  # over the forms' numbers: a later run adds new Pokemon at n (patch), which must not be one of those
     shiny = read_shiny(if_dir)
     log(f"Infinite Fusion: {len(species)} species, {nbase} also in PokeRogue, {len(forms)} further forms of those, {len(sheets)} sprite sheets")
 

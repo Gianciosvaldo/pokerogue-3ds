@@ -48,11 +48,12 @@ def dump_species(rows):
     return bytes(b ^ if_pack.KEY[i % 16] for i, b in enumerate(out))
 
 
-def sheet(path, sprites):
-    """sprites: {body: (x, y, w, h, rgb)} in a 4 x 3 grid of 96 px cells"""
-    img = np.zeros((3 * 96, 4 * 96, 4), np.uint8)
+def sheet(path, sprites, cols=4, rows=3):
+    """sprites: {body: (x, y, w, h, rgb)} in a grid of 96 px cells"""
+    img = np.zeros((rows * 96, cols * 96, 4), np.uint8)
     for body, (x, y, w, h, rgb) in sprites.items():
-        r, c = divmod(body, 4)
+        r, c = divmod(body, cols)
+        assert r < rows
         img[r * 96 + y : r * 96 + y + h, c * 96 + x : c * 96 + x + w] = (*rgb, 255)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     Image.fromarray(img).save(path)
@@ -155,9 +156,11 @@ def forms(if_dir, enum, out):
     assert f("", 0, 0) == 0 and f("ab", 0, 0) == if_pack.tag_of("ab")
     # the numbers below are in saved choices
     assert (f("", 1, 0), f("", 0, 1), f("a", 6, 0), f("zzzz", 12, 12)) == (0x81000000, 0x80100000, 0x86000001, 0x8CC00000 + 531440)
-    assert f("zzzz", 14, 14) < 0xFFFFFFFF  # the app's "PokeRogue's own sprite"
-    assert len({f(alt, h, b) for alt in ("", "a", "b", "aa") for h in range(13) for b in range(13)}) == 4 * 13 * 13
+    assert f("zzzz", 15, 15) < 0xFFFFFFFF  # the app's "PokeRogue's own sprite"
+    assert len({f(alt, h, b) for alt in ("", "a", "b", "aa") for h in range(16) for b in range(16)}) == 4 * 16 * 16
     assert sorted({num for _name, num in if_pack.FORMS.values()}) == list(range(1, len(if_pack.FORMS) + 1))
+    assert len(if_pack.FORMS) <= 15  # 4 bits of the tag
+    assert [if_pack.FORMS[f"{n}_T"] for n in ("TORNADUS", "THUNDURUS", "LANDORUS")] == [("TORNADUS", 13), ("THUNDURUS", 14), ("LANDORUS", 15)]
     base = os.path.join(if_dir, if_pack.SHEETS)
     sheet(os.path.join(base, "4", "4.png"), {1: (0, 0, 20, 20, (1, 0, 0))})   # Oricorio's head, its own art
     sheet(os.path.join(base, "4", "4a.png"), {1: (0, 0, 21, 21, (2, 0, 0))})
@@ -170,6 +173,34 @@ def forms(if_dir, enum, out):
     assert got[(4, 1)] == [(0, 20), (ord("a"), 21), (f("", 1, 0), 17), (f("a", 1, 0), 24)], got[(4, 1)]  # 17: the drawing 5.1.png of above takes the form sheet's place
     assert got[(4, 4)] == [(f("", 1, 1), 23)], got[(4, 4)]  # a pair with only a form's art has it
     assert not any(5 in k for k in got), sorted(got)
+
+
+def later(t):
+    """577 to 582 are not in the Kanto game's species.dat: their sheets, cells and numbered pictures are taken anyway"""
+    if_dir, out = os.path.join(t, "if"), os.path.join(t, "ifusion.pak")
+    os.makedirs(os.path.join(if_dir, "Data"))
+    dat = os.path.join(if_dir, "Data", "species.dat")
+    open(dat, "wb").write(dump_species([(1, "BULBASAUR")]))
+    enum = os.path.join(t, "species-id.ts")
+    names = [("BULBASAUR", 1), ("TORNADUS", 641), ("LANDORUS", 645)]  # no THUNDURUS: its numbers stay unknown
+    open(enum, "w").write("\n".join(["export enum SpeciesId {"] + [f"  {n} = {i}," for n, i in names] + [f"  FILLER_{i} = {1000 + i}," for i in range(600)] + ["}"]))
+    base = os.path.join(if_dir, if_pack.SHEETS)
+    sheet(os.path.join(base, "1", "1.png"), {577: (0, 0, 10, 10, (1, 0, 0)), 578: (0, 0, 11, 11, (2, 0, 0)), 579: (0, 0, 12, 12, (3, 0, 0))}, cols=20, rows=29)
+    for head, size in ((577, 13), (578, 14), (579, 15), (582, 16)):
+        sheet(os.path.join(base, str(head), f"{head}.png"), {1: (0, 0, size, size, (4, 0, 0))})
+    picture(os.path.join(if_dir, if_pack.TO_IMPORT, "581.578.png"), 96, 96, (1, 1, 17, 17))
+    picture(os.path.join(if_dir, if_pack.TO_IMPORT, "1.filler_5.png"), 96, 96, (1, 1, 18, 18))
+    f = if_pack.form_tag
+    stats = if_pack.build(if_dir, enum, out, jobs=1, log=lambda *_: None)
+    _n, pr_of_if, pairs, _shiny = read_pack(out)
+    got = {(pr_of_if[h], pr_of_if[b]): [(tag, frame_of(r)[0]) for tag, r in v] for (h, b), v in pairs.items()}
+    assert got == {(1, 641): [(0, 10), (f("", 0, 13), 11)], (641, 1): [(0, 13), (f("", 13, 0), 14)], (645, 1): [(f("", 15, 0), 16)],
+                   (645, 641): [(f("", 0, 13), 17)], (1, 1005): [(0, 18)]}, got
+    assert pr_of_if[583] == 1005 and pr_of_if[582] == 0, "a Pokemon of the user's own drawings is numbered past the last form"
+    assert stats["species"] == 3, stats
+    # a game whose own file names one of the numbers keeps its meaning; the Pokemon it already has is not added twice
+    mine = [(1, "BULBASAUR"), (577, "ONLYINIF"), (600, "LANDORUS")]
+    assert if_pack.with_later(mine, {"BULBASAUR": 1, "TORNADUS": 641, "LANDORUS": 645}) == sorted(mine + [(578, "TORNADUS_T"), (582, "LANDORUS_T")])
 
 
 def regional():
@@ -240,6 +271,8 @@ def main():
         singles(if_dir, enum, out)
         forms(if_dir, enum, out)
         regional()
+        with tempfile.TemporaryDirectory() as t2:
+            later(t2)
         print("if_pack_test: OK")
         _ = if_marshal
 
