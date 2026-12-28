@@ -72,6 +72,31 @@ class Stop(Exception):
     """A problem the user has to fix; the message says how."""
 
 
+def check_extracted():
+    """Stops, naming what is missing, when the zip was not extracted completely (lorenzo, 2026-12-28: files\\pipeline, extra-images, game and
+    the football sounds were not there; the run got through 700 MB of downloads before it failed on the first). files/MANIFEST.txt, written
+    by make-zip.sh, lists every file the zip holds as "size<TAB>path"; only that each one is there is checked, not its size or contents,
+    because the user may replace a sound or a picture. A folder without the manifest (a zip older than this check, or builder.py run from
+    the repository) is not checked."""
+    path = os.path.join(FILES, "MANIFEST.txt")
+    if not os.path.isfile(path):
+        return
+    listed = [line.rstrip("\r\n").split("\t", 1)[1] for line in open(path, encoding="utf-8") if "\t" in line]
+    missing = [rel for rel in listed if not os.path.isfile(os.path.join(ROOT, *rel.split("/")))]
+    if not missing:
+        return
+    log(f"{len(missing)} of {len(listed)} files of the zip are missing: " + ", ".join(missing[:40]))
+    folders = {}
+    for rel in missing:
+        top = "/".join(rel.split("/")[:2])
+        folders[top] = folders.get(top, 0) + 1
+    parts = ", ".join(f"{k.replace('/', os.sep)} ({n} file{'s' if n != 1 else ''})" for k, n in sorted(folders.items()))
+    raise Stop(f"This folder is incomplete: {len(missing)} of the {len(listed)} files in the zip are missing, in {parts}. Extract the zip again "
+               "over this folder (right-click PokeRogue-SD-Builder.zip, Extract All, and say Replace if asked); what was downloaded already is kept. If "
+               "the same files are missing again, Windows Security > Protection history may show that it removed them: send what it says in "
+               "the project thread, with build-log.txt.")
+
+
 def log(msg):
     _log.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S')}  {msg}\n")
     _log.flush()
@@ -1035,6 +1060,7 @@ def main():
 
     t0 = time.time()
     try:
+        check_extracted()
         if "onedrive" in ROOT.lower() and not ask(
                 "This folder is inside OneDrive, which would upload about 2 GB of files to the cloud. It's better "
                 "to move the PokeRogue-SD-Builder folder to Downloads first and run it from there. Carry on here "

@@ -75,6 +75,8 @@ jobs:
           python3 -m pip install -q numpy==1.26.4 pillow==12.3.0 lz4==4.4.5 fonttools==4.66.0
           python3 assets-pipeline/tests/font_baseline_test.py --fetch-pin
           assets-pipeline/tests/font_baseline_plant.sh
+      - name: A partly extracted zip is caught at once, with the missing files named (the manifest, check_extracted() and make-zip.sh's agreement check)
+        run: python3 sd-builder/tests/manifest_test.py
       - name: The probe app (a small test of the packs inside an app) builds
         run: docker run --rm -v "$PWD":/src -w /src/sd-builder/tests/probe devkitpro/devkitarm make
       - run: GAME_DIR=dist/game sd-builder/make-zip.sh dist && sha256sum dist/PokeRogue-SD-Builder.zip
@@ -113,6 +115,26 @@ jobs:
       - name: Second run (should skip everything)
         shell: cmd
         run: call "%BUILDER%\BUILD-SD-CARD.bat" --sd "%SD%" --yes --format folder < nul
+      - name: A folder missing files from the zip stops at once, naming them, step 1 (take the pipeline folder away)
+        shell: pwsh
+        run: Rename-Item (Join-Path $env:BUILDER 'files\pipeline') 'pipeline-away'
+      - name: A folder missing files from the zip stops at once, naming them, step 2 (run it)
+        shell: cmd
+        run: |
+          call "%BUILDER%\BUILD-SD-CARD.bat" --sd "%SD%" --yes --format folder < nul > "%RUNNER_TEMP%\incomplete.txt" 2>&1
+          echo EXITCODE=%errorlevel% >> "%RUNNER_TEMP%\incomplete.txt"
+          exit /b 0
+      - name: A folder missing files from the zip stops at once, naming them, step 3 (put the folder back, check what it said)
+        shell: pwsh
+        run: |
+          Rename-Item (Join-Path $env:BUILDER 'files\pipeline-away') 'pipeline'
+          $out = Get-Content (Join-Path $env:RUNNER_TEMP 'incomplete.txt') -Raw
+          $out
+          if ($out -notmatch 'EXITCODE=1') { throw 'the run did not stop with an error' }
+          if ($out -cmatch 'Downloading|Unpacking|Converting') { throw 'the run started work before it noticed the missing files' }
+          if ($out -notmatch 'This folder is incomplete') { throw 'the run did not say the folder is incomplete' }
+          if (-not $out.Contains('files\pipeline (11 files)')) { throw 'the missing folder and its file count were not named' }
+          if (-not (Test-Path (Join-Path $env:BUILDER 'files\pipeline\build_sd.py'))) { throw 'the folder was not put back' }
       - name: Check the card
         id: card
         shell: pwsh
