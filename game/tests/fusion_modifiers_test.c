@@ -71,85 +71,122 @@ static void open_with(const uint8_t* v, bool pictures) {
   fmsel_open(&a);
 }
 
+/* the rows, as they stand on the screen */
+enum { R_WILD_CUSTOM, R_TRAINER_CUSTOM, R_FUSE, R_RANDOM_WILD, R_WILD_DEGREE, R_LEGENDS, R_RANDOM_TRAINERS, R_TRAINER_DEGREE, R_REVIVING, R_HARD, R_COUNT };
+#define VIS 9
+
 int main(void) {
-  /* where the rows are, in the touch screen's own pixels */
-  float row_y[GC_FM_MOD_COUNT + 2] = {0};
+  /* where the nine shown rows and Start are, in the touch screen's own pixels */
+  float row_y[VIS + 2] = {0};
   int n_rows = 0, last = CHS_TAP_NONE;
   for (float y = 0; y < 240; y += 1) {
-    const int row = chs_tap(GC_FM_MOD_COUNT, 60, y);
-    if (row != last && row != CHS_TAP_NONE && n_rows < GC_FM_MOD_COUNT + 1) row_y[n_rows++] = y + 3;
+    const int row = chs_tap(VIS, 60, y);
+    if (row != last && row != CHS_TAP_NONE && n_rows < VIS + 1) row_y[n_rows++] = y + 3;
     last = row;
   }
-  CHECK(n_rows == GC_FM_MOD_COUNT + 1, "five rows and Start: %d", n_rows);
+  CHECK(R_COUNT == GC_FM_MOD_COUNT && n_rows == VIS + 1, "nine rows and Start: %d", n_rows);
+  static const int order[R_COUNT] = {GC_FM_WILD_CUSTOM, GC_FM_TRAINER_CUSTOM, GC_FM_FUSE_ALL, GC_FM_RANDOM_WILD, GC_FM_WILD_DEGREE, GC_FM_WILD_LEGENDS,
+                                     GC_FM_RANDOM_TRAINERS, GC_FM_TRAINER_DEGREE, GC_FM_NO_REVIVING, GC_FM_HARD};
+  for (int i = 0; i < R_COUNT; i++) CHECK(fmm_mod(i) == order[i], "row %d is %d", i, fmm_mod(i));
   open_with(NULL, true);
   draw();
   CHECK(n_push == 1 && seen("Fusion Modifiers@"), "the screen with its title");
-  CHECK(seen("Wild Custom Sprites@") && seen("Trainer Custom Sprites@") && seen("Fuse Everything@") && seen("No Reviving@") && seen("Difficulty@")
-        && seen("Off@") && seen("Normal@") && seen("Start@") && seen("B: back@"), "%s", drawn);
+  CHECK(seen("Wild Custom Sprites@") && seen("Trainer Custom Sprites@") && seen("Fuse Everything@") && seen("Randomize Wild@") && seen("Wild Randomness@")
+        && seen("Wild Legendaries@") && seen("Randomize Trainers@") && seen("Trainer Randomness@") && seen("No Reviving@") && !seen("Difficulty@")
+        && seen("Off@") && seen("50@") && seen("Start@") && seen("B: back@"), "nine of the ten rows: %s", drawn);
   CHECK(seen("Fused wild Pok\xC3\xA9mon only come in pairs that have an Infinite Fusion picture.@12,-39|"), "the first row's description: %s", drawn);
-  /* the challenge screen's own places: a 240 wide window of 16 px lines, its bottom 8 px above the strip */
-  CHECK(seen("[40 -184 240 128]|") && seen("[0 -48 320 48]|") && seen("Fusion Modifiers@58,-176|") && seen("Wild Custom Sprites@58,-160|")
-        && seen("Start@58,-80|") && seen("B: back@270,-80|") && seen("cursor@52,-152|"), "%s", drawn);
+  /* the challenge screen's own places for a full window */
+  CHECK(seen("[40 -237 240 181]|") && seen("[0 -48 320 48]|") && seen("Fusion Modifiers@58,-229|") && seen("Wild Custom Sprites@58,-214|")
+        && seen("Start@58,-79|") && seen("B: back@270,-79|") && seen("cursor@52,-206|"), "%s", drawn);
 
-  /* Up and Down wrap; Left and Right stop at the ends */
+  /* Up and Down wrap, and the list scrolls; Left and Right stop at the ends */
   press(BTN_UP);
   draw();
-  CHECK(seen("Hard: trainers'") && seen("cursor@52,-88|"), "up from the first row is the last: %s", drawn);
+  CHECK(seen("Hard: trainers'") && seen("Difficulty@") && !seen("Wild Custom Sprites@") && seen("Normal@"), "up from the first row is the last: %s", drawn);
   const int sel = n_select;
   press(BTN_LEFT);
   CHECK(n_select == sel, "Normal has nothing before it");
   press(BTN_RIGHT);
   draw();
-  CHECK(n_select == sel + 1 && seen("Hard@270,-96|"), "%s", drawn);
+  CHECK(n_select == sel + 1 && seen("Hard@270,"), "%s", drawn);
   press(BTN_RIGHT);
   CHECK(n_select == sel + 1, "Hard has nothing after it");
   press(BTN_DOWN);
   press(BTN_RIGHT);
   draw();
-  CHECK(seen("On@270,-160|"), "%s", drawn);
+  CHECK(seen("Wild Custom Sprites@") && !seen("Difficulty@") && seen("On@270,-214|"), "%s", drawn);
 
   /* A starts with the values, from any row; all off starts too */
   press(BTN_ACTION);
   CHECK(n_pop == 1 && n_start == 1 && started[GC_FM_WILD_CUSTOM] == 1 && started[GC_FM_HARD] == 1 && !started[GC_FM_FUSE_ALL], "A");
   open_with(NULL, true);
   press(BTN_MENU);
-  CHECK(n_start == 2 && !started[GC_FM_WILD_CUSTOM] && !started[GC_FM_HARD], "START with nothing on");
+  CHECK(n_start == 2 && !started[GC_FM_WILD_CUSTOM] && !started[GC_FM_HARD] && !started[GC_FM_RANDOM_WILD], "START with nothing on");
   open_with(started, true);
   press(BTN_CANCEL);
   CHECK(n_back == 1 && n_start == 2, "B");
+
+  /* a degree: Infinite Fusion's 25 to 500 in steps of 25, from 50; A does not leave it below or above */
+  open_with(NULL, true);
+  for (int i = 0; i < R_WILD_DEGREE; i++) press(BTN_DOWN);
+  draw();
+  CHECK(seen("How far a replacement's base stat total may differ. Higher is more random.@"), "%s", drawn);
+  press(BTN_LEFT);
+  draw();
+  CHECK(seen("25@"), "%s", drawn);
+  const int low = n_select;
+  press(BTN_LEFT);
+  CHECK(n_select == low, "nothing below 25");
+  for (int i = 0; i < 19; i++) press(BTN_RIGHT);
+  draw();
+  CHECK(n_select == low + 19 && seen("500@"), "%s", drawn);
+  press(BTN_RIGHT);
+  CHECK(n_select == low + 19, "nothing above 500");
+  press(BTN_ACTION);
+  CHECK(started[GC_FM_WILD_DEGREE] == GC_FM_DEGREE_MAX && started[GC_FM_TRAINER_DEGREE] == GC_FM_DEGREE_DEFAULT, "%d", started[GC_FM_WILD_DEGREE]);
 
   /* the values come back, and a value that is none does not */
   uint8_t v[GC_FM_MOD_COUNT] = {0};
   v[GC_FM_FUSE_ALL] = 1;
   v[GC_FM_NO_REVIVING] = 7;
+  v[GC_FM_WILD_DEGREE] = 4;
+  v[GC_FM_TRAINER_DEGREE] = GC_FM_DEGREE_MAX + 1;
   open_with(v, true);
   press(BTN_ACTION);
-  CHECK(started[GC_FM_FUSE_ALL] == 1 && !started[GC_FM_NO_REVIVING], "kept and refused");
+  CHECK(started[GC_FM_FUSE_ALL] == 1 && !started[GC_FM_NO_REVIVING] && started[GC_FM_WILD_DEGREE] == 4
+        && started[GC_FM_TRAINER_DEGREE] == GC_FM_DEGREE_DEFAULT, "kept and refused");
 
   /* without the picture pack the two CUSTOM rows stay Off and say why */
   v[GC_FM_WILD_CUSTOM] = v[GC_FM_TRAINER_CUSTOM] = 1;
   v[GC_FM_NO_REVIVING] = 0;
   open_with(v, false);
   draw();
-  CHECK(seen("Needs the Infinite Fusion pictures (ifusion.pak) on the SD card.@") && !seen("On@270,-160|") && !seen("On@270,-144|"), "%s", drawn);
+  CHECK(seen("Needs the Infinite Fusion pictures (ifusion.pak) on the SD card.@") && !seen("On@270,-214|") && !seen("On@270,-199|"), "%s", drawn);
   const int err = n_error;
   press(BTN_RIGHT);
-  g_screen->touch(g_screen, 160, row_y[GC_FM_WILD_CUSTOM]);
+  g_screen->touch(g_screen, 160, row_y[R_WILD_CUSTOM]);
   press(BTN_ACTION);
   CHECK(n_error == err + 2 && !started[GC_FM_WILD_CUSTOM] && !started[GC_FM_TRAINER_CUSTOM] && started[GC_FM_FUSE_ALL] == 1, "%d", n_error - err);
 
-  /* a tap on a row steps it, and back again; taps on Start and on "B: back"; a tap outside is not the screen's */
+  /* a tap on a row steps it and back again (a degree goes round); taps on Start and on "B: back"; a tap outside is not the screen's */
   open_with(NULL, true);
   int hits = 0;
   for (float y = 0; y < 240; y += 1) hits += g_screen->touch(g_screen, 10, y);
   CHECK(!hits, "left of the window");
-  g_screen->touch(g_screen, 160, row_y[GC_FM_FUSE_ALL]);
-  g_screen->touch(g_screen, 160, row_y[GC_FM_HARD]);
-  g_screen->touch(g_screen, 160, row_y[GC_FM_HARD]);
-  g_screen->touch(g_screen, 80, row_y[GC_FM_MOD_COUNT]);
-  CHECK(started[GC_FM_FUSE_ALL] == 1 && !started[GC_FM_HARD] && !started[GC_FM_WILD_CUSTOM], "taps");
+  g_screen->touch(g_screen, 160, row_y[R_FUSE]);
+  g_screen->touch(g_screen, 160, row_y[R_REVIVING]);
+  g_screen->touch(g_screen, 160, row_y[R_REVIVING]);
+  for (int i = 0; i < 19; i++) g_screen->touch(g_screen, 160, row_y[R_WILD_DEGREE]);
+  g_screen->touch(g_screen, 80, row_y[VIS]);
+  CHECK(started[GC_FM_FUSE_ALL] == 1 && !started[GC_FM_NO_REVIVING] && !started[GC_FM_WILD_CUSTOM] && started[GC_FM_WILD_DEGREE] == 1, "taps: %d", started[GC_FM_WILD_DEGREE]);
+  /* a tap on a scrolled list changes the row under it */
   open_with(NULL, true);
-  g_screen->touch(g_screen, 265, row_y[GC_FM_MOD_COUNT]);
+  press(BTN_UP);
+  g_screen->touch(g_screen, 160, row_y[VIS - 1]);
+  press(BTN_ACTION);
+  CHECK(started[GC_FM_HARD] == 1 && !started[GC_FM_NO_REVIVING], "the last shown row is Difficulty");
+  open_with(NULL, true);
+  g_screen->touch(g_screen, 265, row_y[VIS]);
   CHECK(n_back == 2, "a tap on B: back");
 
   printf("%d checks, %d failed\n", checks, failed);

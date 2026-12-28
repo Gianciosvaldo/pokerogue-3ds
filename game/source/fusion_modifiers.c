@@ -1,31 +1,45 @@
 /* Classic (Fusion)'s Fusion Modifiers screen (see fusion_modifiers.h). */
+#include <stdio.h>
 #include <string.h>
 
 #include "challenge_select.h"
 #include "fusion_modifiers.h"
 #include "ui.h"
 
-/* the rows, in GC_FM_* order (the game's own words: upstream has no such screen) */
+/* the rows as shown (the game's own words: upstream has no such screen) */
 static const struct {
+  uint8_t mod;
   const char* name;
   const char* desc;
 } ROWS[GC_FM_MOD_COUNT] = {
-    [GC_FM_WILD_CUSTOM] = {"Wild Custom Sprites", "Fused wild Pok\xC3\xA9mon only come in pairs that have an Infinite Fusion picture."},
-    [GC_FM_TRAINER_CUSTOM] = {"Trainer Custom Sprites", "Fused trainer Pok\xC3\xA9mon only come in pairs that have an Infinite Fusion picture."},
-    [GC_FM_FUSE_ALL] = {"Fuse Everything", "Every wild Pok\xC3\xA9mon is met already fused. Off: one in four."},
-    [GC_FM_NO_REVIVING] = {"No Reviving", "Fainted Pok\xC3\xA9mon cannot be revived."},
-    [GC_FM_HARD] = {"Difficulty", "Hard: trainers' Pok\xC3\xA9mon are 10% higher in level."},
+    {GC_FM_WILD_CUSTOM, "Wild Custom Sprites", "Fused wild Pok\xC3\xA9mon only come in pairs that have an Infinite Fusion picture."},
+    {GC_FM_TRAINER_CUSTOM, "Trainer Custom Sprites", "Fused trainer Pok\xC3\xA9mon only come in pairs that have an Infinite Fusion picture."},
+    {GC_FM_FUSE_ALL, "Fuse Everything", "Every wild Pok\xC3\xA9mon is met already fused. Off: one in four."},
+    {GC_FM_RANDOM_WILD, "Randomize Wild", "Wild Pok\xC3\xA9mon are replaced by random species."},
+    {GC_FM_WILD_DEGREE, "Wild Randomness", "How far a replacement's base stat total may differ. Higher is more random."},
+    {GC_FM_WILD_LEGENDS, "Wild Legendaries", "On: any wild Pok\xC3\xA9mon can turn into a legendary. Off: only legendaries do."},
+    {GC_FM_RANDOM_TRAINERS, "Randomize Trainers", "Trainers' Pok\xC3\xA9mon are replaced by random species."},
+    {GC_FM_TRAINER_DEGREE, "Trainer Randomness", "How far a replacement's base stat total may differ. Higher is more random."},
+    {GC_FM_NO_REVIVING, "No Reviving", "Fainted Pok\xC3\xA9mon cannot be revived."},
+    {GC_FM_HARD, "Difficulty", "Hard: trainers' Pok\xC3\xA9mon are 10% higher in level."},
 };
 
-static bool needs_pictures(int row) { return row == GC_FM_WILD_CUSTOM || row == GC_FM_TRAINER_CUSTOM; }
-static bool locked(const fmm_model* m, int row) { return !m->pictures && needs_pictures(row); }
+static bool is_degree(int mod) { return gc_fm_mod_max(mod) > 1; }
+static int lowest(int mod) { return is_degree(mod) ? 1 : 0; }
+static bool locked(const fmm_model* m, int row) {
+  return !m->pictures && (ROWS[row].mod == GC_FM_WILD_CUSTOM || ROWS[row].mod == GC_FM_TRAINER_CUSTOM);
+}
+
+int fmm_mod(int row) { return ROWS[row].mod; }
 
 void fmm_init(fmm_model* m, const uint8_t* initial, bool pictures) {
   memset(m, 0, sizeof *m);
   m->pictures = pictures;
-  if (initial)
-    for (int i = 0; i < GC_FM_MOD_COUNT; i++)
-      if (initial[i] <= 1 && !locked(m, i)) m->v[i] = initial[i];
+  for (int row = 0; row < GC_FM_MOD_COUNT; row++) {
+    const int mod = ROWS[row].mod;
+    m->v[mod] = is_degree(mod) ? GC_FM_DEGREE_DEFAULT : 0;
+    if (initial && initial[mod] >= lowest(mod) && initial[mod] <= gc_fm_mod_max(mod) && !locked(m, row)) m->v[mod] = initial[mod];
+  }
 }
 
 int fmm_visible(const fmm_model* m) {
@@ -41,22 +55,27 @@ void fmm_move(fmm_model* m, int dir) {
 }
 
 bool fmm_change(fmm_model* m, int dir) {
-  const int next = m->v[m->cursor] + (dir > 0 ? 1 : -1);
-  if (locked(m, m->cursor) || next < 0 || next > 1) return false;
-  m->v[m->cursor] = (uint8_t)next;
+  const int mod = ROWS[m->cursor].mod, next = m->v[mod] + (dir > 0 ? 1 : -1);
+  if (locked(m, m->cursor) || next < lowest(mod) || next > gc_fm_mod_max(mod)) return false;
+  m->v[mod] = (uint8_t)next;
   return true;
 }
 
 bool fmm_step(fmm_model* m) {
+  const int mod = ROWS[m->cursor].mod;
   if (locked(m, m->cursor)) return false;
-  m->v[m->cursor] = !m->v[m->cursor];
+  m->v[mod] = (uint8_t)(m->v[mod] >= gc_fm_mod_max(mod) ? lowest(mod) : m->v[mod] + 1);
   return true;
 }
 
 const char* fmm_name(int row) { return ROWS[row].name; }
 
-const char* fmm_value(int row, int value) {
-  if (row == GC_FM_HARD) return value ? "Hard" : "Normal";
+const char* fmm_value(int row, int value, char out[8]) {
+  if (is_degree(ROWS[row].mod)) {
+    snprintf(out, 8, "%d", value * GC_FM_DEGREE_STEP);
+    return out;
+  }
+  if (ROWS[row].mod == GC_FM_HARD) return value ? "Hard" : "Normal";
   return value ? "On" : "Off";
 }
 
@@ -118,7 +137,8 @@ static void fm_draw(ui_screen* s, rr_screen which) {
   chs_draw_window("Fusion Modifiers", vis);
   for (int i = 0; i < vis; i++) {
     const int row = F.m.scroll + i;
-    chs_draw_row(vis, i, fmm_name(row), fmm_value(row, F.m.v[row]), NULL);
+    char number[8];
+    chs_draw_row(vis, i, fmm_name(row), fmm_value(row, F.m.v[fmm_mod(row)], number), NULL);
   }
   chs_draw_footer(vis, "Start", F.m.cursor - F.m.scroll);
   chs_draw_desc(&F.desc, fmm_name(F.m.cursor), fmm_desc(&F.m, F.m.cursor));

@@ -458,6 +458,8 @@ bool gc_gen_wild(gc_run *run, int level);
 /* Classic (Fusion)'s modifiers (gc_fusion_mode.c) */
 bool gc_fm_mod(const gc_run *run, int mod);
 int gc_fm_trainer_level(const gc_run *run, int level);   /* Hard's +10% on a trainer's Pokemon's level */
+/* a randomizer's species for `species`; `salt` tells a trainer's places apart (0 for the wild) */
+int gc_fm_random_species(const gc_run *run, int species, bool trainer, uint32_t salt);
 /* a CUSTOM modifier's pair without a picture draws its second half again (from `r`, the run or a member's RNG), else the Pokemon is not fused */
 void gc_fm_fix_fusion(const gc_run *run, pr_run *r, const pr_enemy_gen_ctx *ec, int species, pr_enemy_gen *g);
 bool gc_trainer_is_double(const gc_run *run);
