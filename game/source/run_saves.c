@@ -200,6 +200,25 @@ void rsv_set_last_slot(int slot) {
   save_write(LAST_SLOT_FILE, &b, 1);
 }
 
+#define TITLE_FILE "titlemode"
+
+int rsv_title_fusion(void) {
+  char* buf = NULL;
+  size_t len = 0;
+  int v = -1;
+  if (save_read(TITLE_FILE, &buf, &len, NULL) == SAVE_OK) {
+    if (len == 1 && (buf[0] == 'F' || buf[0] == '-')) v = buf[0] == 'F';
+    free(buf);
+  }
+  return v;
+}
+
+void rsv_set_title_fusion(bool fusion) {
+  if (rsv_title_fusion() == (int)fusion) return;
+  const char b = fusion ? 'F' : '-';
+  save_write(TITLE_FILE, &b, 1);
+}
+
 /* ------------------------------------------------------------------ run names */
 
 #define NAME_MAGIC "RN1"

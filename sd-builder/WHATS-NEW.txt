@@ -45,8 +45,10 @@ New since the October 27 builder
       screen between the debug line, the usual one and a Field view (weather, terrain and the moves each foe has
       shown; tap a fused foe's box to see its two Pokemon); a music bar, a candy bar and a time-of-day widget.
     - Pokemon can be renamed in the party and in starter select; a starter's name stays across runs.
-    - The title screen's timed events: all 13 in three groups on the bottom screen, the picked event's card on the top
-      screen, Left/Right or L/R or a tap to pick.
+    - The title screen's timed events: all 13 in three groups on the bottom screen. Left from the menu goes to the
+      list, Up/Down picks, A shows the event's window on the top screen, Right goes back; a tap works too.
+    - After a Classic (Fusion) run, with your Infinite Fusion art added, the title's top screen shows two Pokemon
+      fusing under the logo.
     - The Pokedex list, the species page and the Nemesis Radar: the Pokemon stands on a platform, the list's and the
       page's right boxes are striped rows like the Egg Summary's, and text that was too small to read is full size (a
       long description scrolls). Greyed entries are readable on every screen.

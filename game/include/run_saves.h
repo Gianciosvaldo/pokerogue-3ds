@@ -122,6 +122,9 @@ int rsv_utf8_chars(const char* s);
 /* The slot the Continue entry loads (upstream's loggedInUser.lastSessionSlot): set by every save and load. -1 when
  * none is recorded. */
 int rsv_last_slot(void);
+/* Whether the run played last was a Classic (Fusion) one (the title's top screen): 1 yes, 0 no, -1 never written. Kept in its own file, which outlives the run */
+int rsv_title_fusion(void);
+void rsv_set_title_fusion(bool fusion);
 void rsv_set_last_slot(int slot);
 
 #ifdef __cplusplus

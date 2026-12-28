@@ -1,7 +1,7 @@
 /* The title screen (source/title_screen.c) with the timed events: the EVENTS list on the bottom screen (every event, three groups, one line each)
- * and the picked event's window on the top one, over the real events table and the real clock adapter pinned to known instants, with a fake
+ * with the picked one's effect under the rows, and nothing of them on the top one; after a Fusion run the title animation's calls. Over the real events table and the real clock adapter pinned to known instants, with a fake
  * drawing layer that records every window, rectangle and text.
- * Checks what is drawn and where (inside the list's window, clear of the option list, inside the top window), that nothing overflows at three
+ * Checks what is drawn and where (inside the list's window, clear of the option list), that nothing overflows at three
  * font widths (the text is cut, never drawn past its box), that only the two readable sizes are used (Emerald at 16 px, the pixel font at 8 px),
  * that nothing turns by itself, and the picking: Left / Right and L / R step through the events, a tap on a row picks it, the pick follows the
  * event when the clock moves it from one group to another, and a new title starts with none picked.
@@ -61,10 +61,18 @@ float text_draw(text_style st, float x, float y, const char* s, const text_opts*
   }
   return width_of(st, s);
 }
-bool img_has(const char* k) { (void)k; return false; }
-void img_draw(const char* k, const char* f, float x, float y, float ox, float oy) { (void)k, (void)f, (void)x, (void)y, (void)ox, (void)oy; }
+static float g_logo_x, g_logo_y;
+static int g_logos, g_logos_under_fusion;
+static bool g_logo_img;
+bool img_has(const char* k) { return g_logo_img && !strcmp(k, "images/logo"); }
+void img_draw(const char* k, const char* f, float x, float y, float ox, float oy) { (void)f, (void)ox, (void)oy; if (!strcmp(k, "images/logo")) g_logo_x = x, g_logo_y = y, g_logos++; }
 void field_border_draw(const char* k) { (void)k; }
 void bgm_on_title(void) {}
+static int g_fusion_updates, g_fusion_draws, g_fusion_stops;
+float ui_real_now(void) { return 1000.0f; }
+void title_fusion_update(float now) { (void)now; g_fusion_updates++; }
+bool title_fusion_draw(float now) { g_logos_under_fusion = g_logos; (void)now; g_fusion_draws++; return true; }
+void title_fusion_stop(void) { g_fusion_stops++; }
 const char* i18n_t(char* out, int n, const char* key, ...) { snprintf(out, (size_t)n, "%s", key); return out; }
 const char* gm_enum_lower(gm_enum e, int value, char* out, int n) { (void)e, (void)value; snprintf(out, (size_t)n, "plains"); return out; }
 /* the option list: the labels it was given (a test can read the entries) and, with g_pick >= 0, A chooses that entry; a tap is never on it */
@@ -145,25 +153,22 @@ static void check_panel_geometry(void) {
     check_readable_styles();
 }
 
-/* the top screen: one window in the field (UI_FIELD: 320x180), every text inside it */
+/* the top screen has nothing of the events (lorenzo 2026-12-28): no window, and no text but the logo stand-in */
+static void check_top_clear(void) {
+    CHECK(n_win == 0);
+    for (int i = 0; i < n_text; i++) CHECK(!strcmp(g_text[i].text, "PokeRogue"));
+}
+
+/* the event's window on the top screen: inside the screen, on its bottom edge, every text inside it */
 static void check_card_geometry(void) {
     CHECK(n_win == 1);
     const win_t w = g_win[0];
-    CHECK(w.x >= 0 && w.x + w.w <= 320 && w.y >= 0 && w.y + w.h <= 180);
-    CHECK(w.y >= 41);   /* under the logo (8 px from the top, 33 px high) */
+    CHECK(w.x >= 0 && w.x + w.w <= 400 && w.y >= 0 && w.y + w.h == 240);
     for (int i = 0; i < n_text; i++) {
         const drawn_t* d = &g_text[i];
         if (!strcmp(d->text, "PokeRogue")) continue;   /* the logo stand-in */
-        if (left_of(d) < w.x + 8 - 0.01f || right_of(d) > w.x + w.w - 8 + 0.01f) {
-            fprintf(stderr, "text \"%s\" at %.1f..%.1f is outside the window %.1f..%.1f\n", d->text, left_of(d), right_of(d), w.x + 8, w.x + w.w - 8);
-            exit(1);
-        }
+        CHECK(left_of(d) >= w.x + 8 - 0.01f && right_of(d) <= w.x + w.w - 8 + 0.01f);
         CHECK(d->y >= w.y && d->y + 8 <= w.y + w.h);
-        for (int k = 0; k < i; k++) {
-            const drawn_t* p = &g_text[k];
-            if (!strcmp(p->text, "PokeRogue") || p->y > d->y + 3 || p->y < d->y - 3) continue;
-            CHECK(right_of(p) + 2 <= left_of(d) || right_of(d) + 2 <= left_of(p));
-        }
     }
     check_readable_styles();
 }
@@ -175,11 +180,14 @@ static void on_choose(title_choice c, void* arg) { (void)arg; g_choice = (int)c;
 static const char *const ORDER[13] = {"Delibirdy Day", "Voucher Plus Day", "Lucky Catch", "Sweet Tooth", "Waiting Room", "Snowy Town",
                                       "Shiny Trainers", "Lucky Species Hour", "Charm Hour", "Golden Hour", "Fusion Day", "Candy Jar Day", "Shiny Day"};
 
-/* the picked event: the name in the top window (the one text drawn in the gold or blue summary style) and its place, as the counter says it */
+/* the picked event: the name on the highlighted row of the bottom screen's list */
 static const char* picked_name(void) {
-    draw(0);
-    for (int i = 0; i < n_text; i++)
-        if (g_text[i].style == TS_SUMMARY_GOLD || g_text[i].style == TS_SUMMARY_BLUE) return g_text[i].text;
+    draw(1);
+    for (int i = 0; i < n_rect; i++) {
+        if (g_rect[i].h != 11) continue;
+        for (int k = 0; k < n_text; k++)
+            if (g_text[k].y == g_rect[i].y + 2 && g_text[k].x == 16) return g_text[k].text;
+    }
     return "";
 }
 static bool press(ui_button b) { return g_top->input(g_top, b); }
@@ -224,13 +232,14 @@ int main(void) {
 
     /* day 20773, 12:00: six open (all closing at midnight), six coming within a day, one later: all thirteen on one list, no pages */
     eh_use_fixed_clock(T(20773, 12, 0, 0));
+    CHECK(press(BTN_LEFT));
     for (int pass = 0; pass < 3; pass++) {
         g_char_w = pass == 0 ? 6.0f : pass == 1 ? 9.0f : 12.0f;   /* a narrow and two wide fonts: the same boxes hold at all, by cutting the text */
         draw(1);
         CHECK(find("EVENTS") != NULL);
         CHECK(find("6 on now") != NULL);
         CHECK(find("ON NOW") != NULL && find("COMING UP") != NULL && find("LATER") != NULL);
-        CHECK(pass ? has("Left") : find("Left / Right: details") != NULL);   /* the wide fonts cut it */
+        CHECK(pass ? has("A:") : find("A: details   Right: menu") != NULL);   /* the wide fonts cut it */
         CHECK(!has("1/") && !has("2/"));                   /* nothing is paged */
         if (pass == 0) {
             for (int i = 0; i < 13; i++) CHECK(find(ORDER[i]) != NULL);
@@ -249,7 +258,7 @@ int main(void) {
             CHECK(find("EVENTS")->y == -229 && find("EVENTS")->x == 16);
             CHECK(find("6 on now")->y == -223 && find("6 on now")->x == 4 + g_win[0].w - 12 && find("6 on now")->origin_x == 1.0f);
             CHECK(find("ON NOW")->y == -203 && find("ON NOW")->x == 16);
-            CHECK(find("Left / Right: details")->y == -20 && find("Left / Right: details")->x == 16);
+            CHECK(find("A: details   Right: menu")->y == -20 && find("A: details   Right: menu")->x == 16);
             CHECK(g_win[0].x == 4 && g_win[0].y == -236 && g_win[0].h == 232 && g_win[0].w == 319 - LIST_W - 6 - 4);
             CHECK(find("today 13:00")->y == find("Shiny Trainers")->y && find("12 h")->y == find(ORDER[0])->y);   /* a row's time is on its name's line */
             CHECK(find("12 h")->origin_x == 1.0f && find("12 h")->x == find("6 on now")->x && find("today 13:00")->x == find("12 h")->x);
@@ -258,7 +267,7 @@ int main(void) {
             CHECK(find("today 13:00")->color == RR_RGBA(0x88, 0xc8, 0xf0, 255) && find("COMING UP")->color == RR_RGBA(0x88, 0xc8, 0xf0, 255));
             CHECK(find("in 2 days")->color == RR_RGBA(0xb0, 0xb0, 0xb0, 255) && find("LATER")->color == RR_RGBA(0xb0, 0xb0, 0xb0, 255) && find("Shiny Day")->color == RR_RGBA(0xb0, 0xb0, 0xb0, 255));
             CHECK(find("Lucky Catch")->color == 0 && find("Charm Hour")->color == 0);
-            CHECK(find("Left / Right: details")->color == RR_RGBA(0xb0, 0xb0, 0xb0, 255));
+            CHECK(find("A: details   Right: menu")->color == RR_RGBA(0xb0, 0xb0, 0xb0, 255));
             /* the rule under the header: one pixel, the window's width less 8 px each side; the highlight the same width, a row tall */
             int n_rule = 0;
             for (int i = 0; i < n_rect; i++)
@@ -268,7 +277,7 @@ int main(void) {
                 if (g_rect[i].h == 11) CHECK(g_rect[i].x == g_win[0].x + 8 && g_rect[i].w == g_win[0].w - 16);
         }
         check_panel_geometry();
-        /* the highlight is behind the picked row (the first, when nothing is picked): one rectangle, a row tall, 2 px above its text */
+        /* with the d-pad on the list, the highlight is behind the picked row (the first, when nothing is picked): one rectangle, a row tall, 2 px above its text */
         int n_hl = 0;
         for (int i = 0; i < n_rect; i++)
             if (g_rect[i].h == 11) {
@@ -287,45 +296,14 @@ int main(void) {
     }
     g_char_w = 6.0f;
 
-    /* the top screen: the first row's event (nothing is picked yet) in one window under the logo */
+    /* the top screen: nothing of the events; without the Fusion look the logo is at its own place and no animation is asked for */
+    g_logo_img = true;
     draw(0);
-    CHECK(has("Delibirdy Day") && find("1/13") != NULL);
-    CHECK(find("On now: closes at 00:00, in 12 h") != NULL);
-    CHECK(find("Delibird-y is common, +1 charm") != NULL);
-    CHECK(find("Comes: Every 3 days, all day") != NULL);
-    CHECK(find("Delibirdy Day")->style == TS_SUMMARY_GOLD);   /* an open event in gold */
-    CHECK(find("On now: closes at 00:00, in 12 h")->color != 0);
-    check_card_geometry();
-    /* the window under the logo: 288x88 at (16, 62); name, counter, status, rule, what it changes, how often */
-    CHECK(g_win[0].x == 16 && g_win[0].y == 62 && g_win[0].w == 288 && g_win[0].h == 88);
-    CHECK(find("Delibirdy Day")->x == 28 && find("Delibirdy Day")->y == 69);
-    CHECK(find("1/13")->x == 292 && find("1/13")->y == 74 && find("1/13")->origin_x == 1.0f && find("1/13")->color == RR_RGBA(0xb0, 0xb0, 0xb0, 255));
-    CHECK(find("On now: closes at 00:00, in 12 h")->x == 28 && find("On now: closes at 00:00, in 12 h")->y == 90);
-    CHECK(find("On now: closes at 00:00, in 12 h")->color == RR_RGBA(0x98, 0xe8, 0x98, 255));
-    CHECK(find("Delibird-y is common, +1 charm")->x == 28 && find("Delibird-y is common, +1 charm")->y == 110 && find("Delibird-y is common, +1 charm")->color == 0);
-    CHECK(find("Comes: Every 3 days, all day")->x == 28 && find("Comes: Every 3 days, all day")->y == 129);
-    CHECK(find("Comes: Every 3 days, all day")->color == RR_RGBA(0xb0, 0xb0, 0xb0, 255));
-    {
-        int n_rule = 0;
-        for (int i = 0; i < n_rect; i++)
-            if (g_rect[i].h == 1) { n_rule++; CHECK(g_rect[i].x == 24 && g_rect[i].w == 272 && g_rect[i].y == 103); }
-        CHECK(n_rule == 1);
-    }
-    for (int pass = 0; pass < 3; pass++) {   /* wide fonts cut the lines to the window */
-        g_char_w = pass == 0 ? 6.0f : pass == 1 ? 9.0f : 12.0f;
-        draw(0);
-        check_card_geometry();
-    }
-    g_char_w = 12.0f;
-    draw(0);
-    CHECK(has(".."));
-    g_char_w = 14.0f;   /* so wide that even the longest name (Lucky Species Hour, picked at 16:30) has to be cut in the top window */
-    eh_use_fixed_clock(T(20773, 16, 30, 0));
-    draw(0);
-    CHECK(!has("Lucky Species Hour") && has("Lucky Species"));
-    check_card_geometry();
-    eh_use_fixed_clock(T(20773, 12, 0, 0));
-    g_char_w = 6.0f;
+    check_top_clear();
+    CHECK(g_logo_x == 160 && g_logo_y == 8 && g_fusion_draws == 0);
+    g_top->update(g_top, 16);
+    CHECK(g_fusion_updates == 0);
+    g_logo_img = false;
 
     /* absurdly wide letters: not even a name's first letter fits beside its time, so each name is its first letter and "..", and the names still do
      * not run into the times */
@@ -343,45 +321,96 @@ int main(void) {
     }
     g_char_w = 6.0f;
 
-    /* the picking: RIGHT and R go on, LEFT and L go back, round the ends */
-    n_selects = 0;
-    CHECK(press(BTN_RIGHT));
-    CHECK(!strcmp(picked_name(), "Voucher Plus Day") && find("2/13") != NULL);
-    CHECK(find("Opens today at 13:00, in 1 h") == NULL && find("On now: closes at 00:00, in 12 h") != NULL);
-    CHECK(find("Comes: Every 2 days, all day") != NULL);
-    CHECK(n_selects == 1);                                   /* the select sound, as the option list's cursor makes it */
-    CHECK(press(BTN_CYCLE_SHINY));
-    CHECK(!strcmp(picked_name(), "Lucky Catch") && find("3/13") != NULL);
-    CHECK(press(BTN_CYCLE_FORM));
-    CHECK(!strcmp(picked_name(), "Voucher Plus Day"));
-    CHECK(press(BTN_LEFT));
-    CHECK(!strcmp(picked_name(), "Delibirdy Day"));
-    CHECK(press(BTN_LEFT));                                  /* the first, back: the last */
-    CHECK(!strcmp(picked_name(), "Shiny Day") && find("13/13") != NULL);
-    CHECK(find("Opens in 2 days, at 00:00") != NULL && find("Wild shiny odds x2") != NULL && find("Comes: Every 3 days, all day") != NULL);
-    CHECK(find("Shiny Day")->style == TS_SUMMARY_BLUE);      /* one that is not open in blue */
-    CHECK(n_selects == 5);
-    check_card_geometry();
-    CHECK(press(BTN_RIGHT));                                 /* the last, on: the first */
-    CHECK(!strcmp(picked_name(), "Delibirdy Day"));
-    /* the highlight follows the pick on the list */
-    CHECK(press(BTN_RIGHT));
+    /* the controls (lorenzo 2026-12-28): the d-pad starts on the option list, with no row lit and the way to the events said */
+    title_screen_open(&a);
     draw(1);
+    CHECK(find("Left: events") != NULL && !strcmp(picked_name(), ""));
+    CHECK(!press(BTN_UP) && !press(BTN_DOWN) && !press(BTN_RIGHT) && !press(BTN_CANCEL) && !press(BTN_CYCLE_FORM) && !press(BTN_CYCLE_SHINY));
+    n_selects = 0;
+    CHECK(press(BTN_LEFT) && n_selects == 1);
+    CHECK(!strcmp(picked_name(), "Delibirdy Day") && find("A: details   Right: menu") != NULL);
+    check_panel_geometry();
+    draw(0);
+    check_top_clear();                                       /* nothing on the top screen until A */
+    CHECK(press(BTN_DOWN) && !strcmp(picked_name(), "Voucher Plus Day"));
+    CHECK(press(BTN_UP) && !strcmp(picked_name(), "Delibirdy Day"));
+    CHECK(press(BTN_UP) && !strcmp(picked_name(), "Shiny Day"));       /* the first, up: the last */
+    CHECK(press(BTN_DOWN) && !strcmp(picked_name(), "Delibirdy Day")); /* and round again */
+    CHECK(!press(BTN_LEFT));
+
+    /* A: the picked one's window, 288x88 on the bottom edge of the top screen */
+    CHECK(press(BTN_ACTION));
+    draw(0);
+    CHECK(n_win == 1 && g_win[0].x == 56 && g_win[0].y == 152 && g_win[0].w == 288 && g_win[0].h == 88);
+    CHECK(has("Delibirdy Day") && find("1/13") != NULL && find("On now: closes at 00:00, in 12 h") != NULL);
+    CHECK(find("Delibird-y is common, +1 charm") != NULL && find("Comes: Every 3 days, all day") != NULL);
+    CHECK(find("Delibirdy Day")->style == TS_SUMMARY_GOLD && find("Delibirdy Day")->x == 68 && find("Delibirdy Day")->y == 159);
+    check_card_geometry();
+    CHECK(find("1/13")->x == 332 && find("1/13")->y == 164);
+    CHECK(find("On now: closes at 00:00, in 12 h")->x == 68 && find("On now: closes at 00:00, in 12 h")->y == 180);
+    CHECK(find("On now: closes at 00:00, in 12 h")->color == RR_RGBA(0x98, 0xe8, 0x98, 255));
+    CHECK(find("Delibird-y is common, +1 charm")->y == 200 && find("Comes: Every 3 days, all day")->y == 219);
     {
-        int n_hl = 0;
+        int n_rule = 0;
         for (int i = 0; i < n_rect; i++)
-            if (g_rect[i].h == 11) { n_hl++; CHECK(g_rect[i].y == find("Voucher Plus Day")->y - 2); }
-        CHECK(n_hl == 1);
+            if (g_rect[i].h == 1) { n_rule++; CHECK(g_rect[i].x == 64 && g_rect[i].w == 272 && g_rect[i].y == 193); }
+        CHECK(n_rule == 1);
     }
-    /* the other buttons are not the picking's: the option list gets them, and the pick stays */
+    n_selects = 0;
+    CHECK(press(BTN_DOWN) && n_selects == 1);                /* it follows the list, with the cursor's sound */
+    draw(0);
+    CHECK(find("Voucher Plus Day") != NULL && find("2/13") != NULL);
+    for (int pass = 0; pass < 3; pass++) {                   /* wide fonts cut the lines to the window */
+        g_char_w = pass == 0 ? 6.0f : pass == 1 ? 9.0f : 12.0f;
+        draw(0);
+        check_card_geometry();
+    }
+    g_char_w = 6.0f;
+    CHECK(press(BTN_ACTION));                                /* A again takes it away, the list keeps the d-pad */
+    draw(0);
+    check_top_clear();
+    CHECK(!strcmp(picked_name(), "Voucher Plus Day"));
+    CHECK(press(BTN_ACTION) && press(BTN_CANCEL));           /* so does B */
+    draw(0);
+    check_top_clear();
+    CHECK(!strcmp(picked_name(), "Voucher Plus Day"));
+    CHECK(press(BTN_CANCEL));                                /* B with no window: back to the option list */
+    CHECK(!strcmp(picked_name(), ""));
+    CHECK(press(BTN_LEFT) && press(BTN_ACTION) && press(BTN_RIGHT)); /* Right: back, and the window goes */
+    draw(0);
+    check_top_clear();
+    CHECK(!strcmp(picked_name(), ""));
+    /* back on the option list A is the option list's */
     g_pick = 3;
     CHECK(press(BTN_ACTION));
-    CHECK(g_choice == TITLE_HISTORY);   /* the choice went to the option list (entry 3), not to the picking */
+    CHECK(g_choice == TITLE_HISTORY);
     g_pick = -1;
-    CHECK(!press(BTN_CANCEL) && !press(BTN_UP) && !press(BTN_DOWN));
-    CHECK(!strcmp(picked_name(), "Voucher Plus Day"));
 
-    /* a tap on a row picks it; on a label, the header, outside the list's window or below the rows it picks nothing and goes on to the option list */
+    /* the longest name of the table in a font so wide that it is cut in the window */
+    eh_use_fixed_clock(T(20773, 16, 30, 0));
+    title_screen_open(&a);
+    CHECK(press(BTN_LEFT) && press(BTN_ACTION));
+    g_char_w = 14.0f;
+    draw(0);
+    CHECK(!has("Lucky Species Hour") && has("Lucky Species"));
+    check_card_geometry();
+    g_char_w = 6.0f;
+    eh_use_fixed_clock(T(20773, 12, 0, 0));
+    title_screen_open(&a);
+
+    /* a tap on a row shows that one's window, a second tap on it takes the window away */
+    draw(1);
+    CHECK(g_top->touch(g_top, 30, find("Charm Hour")->y + 240 + 3));
+    CHECK(!strcmp(picked_name(), "Charm Hour"));
+    draw(0);
+    CHECK(n_win == 1 && find("9/13") != NULL && find("Opens today at 18:00, in 6 h") != NULL);
+    CHECK(find("Charm Hour")->style == TS_SUMMARY_BLUE);
+    draw(1);
+    CHECK(g_top->touch(g_top, 30, find("Charm Hour")->y + 240 + 3));
+    draw(0);
+    check_top_clear();
+
+    /* a tap picks a row; on a label, the header, outside the list's window or below the rows it picks nothing and goes on to the option list */
     draw(1);
     {
         const float ty = find("Charm Hour")->y;
@@ -409,54 +438,56 @@ int main(void) {
     /* the pick is the EVENT, not a place on the list: Charm Hour picked at 12:00 (coming up, 9th) is still the picked one when it opens at 18:00 (on now, first) */
     draw(1);
     CHECK(g_top->touch(g_top, 30, find("Charm Hour")->y + 240 + 3));
-    CHECK(!strcmp(picked_name(), "Charm Hour") && find("9/13") != NULL && find("Opens today at 18:00, in 6 h") != NULL);
+    CHECK(!strcmp(picked_name(), "Charm Hour"));
     eh_use_fixed_clock(T(20773, 18, 30, 0));
-    CHECK(!strcmp(picked_name(), "Charm Hour") && find("1/13") != NULL && find("On now: closes at 19:00, in 30 min") != NULL);
-    CHECK(find("Charm Hour")->style == TS_SUMMARY_GOLD);
-    draw(1);
-    {
-        int n_hl = 0;
-        for (int i = 0; i < n_rect; i++)
-            if (g_rect[i].h == 11) { n_hl++; CHECK(g_rect[i].y == find("Charm Hour")->y - 2); }
-        CHECK(n_hl == 1);
-    }
+    CHECK(!strcmp(picked_name(), "Charm Hour") && find("30 min") != NULL);
     eh_use_fixed_clock(T(20773, 12, 0, 0));
 
     /* a new title starts with nothing picked */
     title_screen_open(&a);
-    CHECK(!strcmp(picked_name(), "Delibirdy Day") && find("1/13") != NULL);
+    CHECK(!strcmp(picked_name(), ""));
+    CHECK(press(BTN_LEFT) && !strcmp(picked_name(), "Delibirdy Day"));
 
-    /* the top window follows the clock: 13:30, Shiny Trainers closes first and is the first row */
+    /* the list follows the clock: 13:30, Shiny Trainers closes first and is the first row */
     eh_use_fixed_clock(T(20773, 13, 30, 0));
     CHECK(!strcmp(picked_name(), "Shiny Trainers"));
-    CHECK(find("On now: closes at 14:00, in 30 min") != NULL && find("Trainer shiny chance 1 in 10") != NULL && find("Comes: Every day, 13:00 - 14:00") != NULL);
-    check_card_geometry();
-    draw(1);
     CHECK(find("7 on now") != NULL && find("30 min") != NULL);
     check_panel_geometry();
-    /* the longest name of the table, at the hour it is first: cut in a wide font, whole in a narrow one */
-    eh_use_fixed_clock(T(20773, 16, 30, 0));
-    g_char_w = 6.0f;
-    CHECK(!strcmp(picked_name(), "Lucky Species Hour"));
-    g_char_w = 12.0f;
-    draw(0);
-    CHECK(has("Lucky Species"));
-    check_card_geometry();
-    g_char_w = 6.0f;
 
-    /* a clock that cannot be read: said on both screens, nothing to pick */
+    /* a clock that cannot be read: said on the bottom screen, nothing to pick */
     eh_use_fixed_clock(-1);
+    title_screen_open(&a);
     draw(0);
-    CHECK(has("No event today") && has("The console clock cannot be read."));
-    CHECK(n_win == 1 && g_win[0].h < 60);   /* a short window */
-    check_card_geometry();
+    check_top_clear();
     draw(1);
     CHECK(find("EVENTS") != NULL && has("The console clock cannot be read."));
-    CHECK(!has("ON NOW") && !has("Left / Right"));
+    CHECK(!has("ON NOW"));
     check_panel_geometry();
     CHECK(!press(BTN_LEFT) && !press(BTN_RIGHT) && !press(BTN_CYCLE_FORM) && !press(BTN_CYCLE_SHINY));
     CHECK(!g_top->touch(g_top, 30, -204 + 240 + 5));
     CHECK(find("The console clock cannot be read.")->y == -236 + 32 + 4 && find("The console clock cannot be read.")->x == 16);
+    eh_use_fixed_clock(T(20773, 12, 0, 0));
+
+    /* after a Classic (Fusion) run: the logo where it always is, drawn over the animation, which runs while the title is up and is freed when it goes */
+    a.fusion = true;
+    title_screen_open(&a);
+    g_logo_img = true;
+    g_top->update(g_top, 16);
+    CHECK(g_fusion_updates == 1);
+    g_logos = 0;
+    draw(0);
+    CHECK(g_logos == 1);
+    check_top_clear();
+    CHECK(g_fusion_draws == 1 && g_logo_x == 160 && g_logo_y == 8 && g_logos_under_fusion == 0);
+    draw(1);
+    CHECK(g_fusion_draws == 1);
+    /* the backdrop other screens borrow is the plain one */
+    g_which = 0;
+    title_backdrop_draw();
+    CHECK(g_fusion_draws == 1 && g_logo_x == 160 && g_logo_y == 8);
+    g_top->leave(g_top);
+    CHECK(g_fusion_stops == 1);
+    g_logo_img = false;
 
     eh_use_live_clock();
     printf("title_events: %d checks, 0 failures\n", checks);

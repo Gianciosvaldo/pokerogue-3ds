@@ -674,10 +674,12 @@ def _if_recipe(d):
 def _if_ui_recipe(d):
     """What the PC and fusion scene pictures are made from: the tools, and the size and time of every file they read"""
     h = hashlib.sha256()
-    for folder, f in ((IF_TOOLS, "if_ui.py"), (PIPELINE, "gfx.py"), (PIPELINE, "rpak.py"), (PIPELINE, "audio.py")):
+    for folder, f in ((IF_TOOLS, "if_ui.py"), (IF_TOOLS, "if_pack.py"), (IF_TOOLS, "if_marshal.py"), (IF_TOOLS, "species-ids.txt"),
+                      (PIPELINE, "gfx.py"), (PIPELINE, "rpak.py"), (PIPELINE, "audio.py")):
         h.update(f.encode() + open(os.path.join(folder, f), "rb").read())
     for rel in (("Graphics", "Pictures", "Storage"), ("Graphics", "Pictures", "Storage", "Wallpapers"), ("Graphics", "Pictures"), ("Graphics", "Items"),
-                ("Graphics", "Pictures", "Confetti"), ("Audio", "SE"), ("Audio", "BGM")):
+                ("Graphics", "Pictures", "Confetti"), ("Audio", "SE"), ("Audio", "BGM"), ("Data",),
+                ("Graphics", "CustomBattlers", "spritesheets", "spritesheets_base")):
         folder = os.path.join(d, *rel)
         try:
             names = sorted(os.listdir(folder))

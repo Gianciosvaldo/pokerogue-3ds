@@ -1093,6 +1093,13 @@ $(TEV_OUT): $(TEV_SRCS)
 title_events_test: $(TEV_OUT)
 .PHONY: title_events_test
 
+# the title's Infinite Fusion animation (source/title_fusion.c) over fake packs and drawing; make title_fusion_test && build/title_fusion_test
+build/title_fusion_test: title_fusion_test.c ../source/title_fusion.c ../include/title_fusion.h
+	@mkdir -p build
+	$(CC) $(RUN_CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined title_fusion_test.c ../source/title_fusion.c -lm -o $@
+title_fusion_test: build/title_fusion_test
+.PHONY: title_fusion_test
+
 # the Egg List's model (source/egglist_model.c, source/scroll_grid.c) against upstream's own EggListUiHandler (fixtures/egg-list.native.txt.gz, made by
 # egglist.producer.test.ts); make egglist_model_test && build/egglist_model_test fixtures/egg-list.native.txt.gz
 EGM_OWN := egglist_model_test.c ../source/egglist_model.c ../source/scroll_grid.c

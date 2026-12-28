@@ -13,8 +13,11 @@
  *
  * "Hall of Fame" (halloffame_screen.h: the teams that won a run, with the fusions as they were drawn; the port's own entry, lorenzo 2026-12-26) comes right after Run History.
  *
- * The timed events (events_view.h) are on both screens: the bottom one lists every event in a window beside the option list (ON NOW, COMING UP,
- * LATER), the top one shows the picked event's details under the logo. Left / Right (or L / R) pick the previous / next one, and a tap on a row picks it.
+ * The timed events (events_view.h) are listed on the bottom screen: a window beside the option list (ON NOW, COMING UP, LATER). Controls
+ * (lorenzo 2026-12-28): Left goes to that list, Up / Down step through it, A shows the picked event's window at the bottom of the top screen, Right
+ * goes back to the option list. A tap on a row picks it and shows the window.
+ *
+ * After a Classic (Fusion) run the top screen has Infinite Fusion's title animation (title_fusion.h).
  *
  * Not on it, on purpose: Daily Run (it is a New Game's Mode row value), the player count and the account line (the
  * game is fully offline), the splash message and the version text.
@@ -35,6 +38,7 @@ typedef struct {
   int biome;           /* BiomeId of the background, -1 = the plains */
   void (*on_choose)(title_choice c, void* arg);
   void* arg;
+  bool fusion;         /* the last run played was a Classic (Fusion) one: the top screen has title_fusion.h's animation */
 } title_args;
 
 /* Makes the title the screen (ui_set, with a fade). */
