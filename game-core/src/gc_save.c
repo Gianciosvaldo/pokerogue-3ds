@@ -172,6 +172,7 @@ static const sfield terminal_fields[]={SF(sv_terminal,terminal_result)};
 #define GC_CHALLENGES_V1 12
 static const sfield challenge_fields[]={{"value",(uint32_t)offsetof(gc_challenge_set,value),GC_CHALLENGES_V1}};
 static const sfield ability_randomizer_fields[]={{"value",(uint32_t)(offsetof(gc_challenge_set,value)+CHALLENGES_ABILITY_RANDOMIZER),1}};
+static const sfield fusion_mods_fields[]={{"value",(uint32_t)offsetof(gc_fusion_mode,mods),GC_FM_MOD_COUNT}};
 static const sfield run_fields[] = {
     SF(sv_run, mode), SF(sv_run, has_challenges), SF(sv_run, offset_gym), SF(sv_run, daily_custom),
     SF(sv_run, seed), SF(sv_run, seed_len), SF(sv_run, wave_seed), SF(sv_run, wave_seed_len), SF(sv_run, rng),
@@ -831,6 +832,10 @@ size_t gc_run_save(const gc_run *run, void *buf, size_t cap)
         sv_fm head;memset(&head,0,sizeof head);
         for(int k=0;k<FM_PLACES;k++)head.n_mons+=fm_place(&run->fm,k)->species!=0;
         head.n_items=run->fm.n_items;
+        for(int i=0;i<GC_FM_MOD_COUNT;i++)if(run->fm.mods[i]){   /* the modifiers: absent while all are off */
+            const size_t ms=section_start(&w,"fusion_mods");put_block(&w,fusion_mods_fields,NF(fusion_mods_fields),&run->fm,sizeof run->fm,1);section_end(&w,ms);
+            break;
+        }
         s=section_start(&w,"fusion_mode");
         put_block(&w,fm_fields,NF(fm_fields),&head,sizeof head,1);
         for(int k=0;k<FM_PLACES;k++){
@@ -1272,8 +1277,8 @@ static bool stored_ok(const gc_stored *m,bool half)
 static bool get_fusion_mode(const reader *body,gc_run *run,int *dropped)
 {
     memset(&run->fm,0,sizeof run->fm);
-    reader r=section(body,"fusion_mode");
-    if(r.bad)return true;
+    reader r=section(body,"fusion_mode"), mr=section(body,"fusion_mods");
+    if(r.bad)return mr.bad;
     static sv_stored one;
     sv_fm head;memset(&head,0,sizeof head);
     if(get_block(&r,fm_fields,NF(fm_fields),&head,sizeof head,1,dropped)!=1||head.n_mons>FM_PLACES||head.n_items<0||head.n_items>GC_BOX_ITEMS)return false;
@@ -1306,6 +1311,10 @@ static bool get_fusion_mode(const reader *body,gc_run *run,int *dropped)
             memcpy(to->host_pp_up,from->pp_up,sizeof to->host_pp_up);
             memcpy(to->host_max_pp_override,from->max_pp_override,sizeof to->host_max_pp_override);
         }
+    }
+    if(!mr.bad){
+        if(get_block(&mr,fusion_mods_fields,NF(fusion_mods_fields),&run->fm,sizeof run->fm,1,dropped)!=1||mr.bad||mr.pos!=mr.n)return false;
+        for(int i=0;i<GC_FM_MOD_COUNT;i++)if(run->fm.mods[i]>1)return false;
     }
     run->fm.n_items=head.n_items;
     run->fm.on=true;

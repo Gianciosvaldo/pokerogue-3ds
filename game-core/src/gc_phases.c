@@ -603,6 +603,9 @@ static void reward_screen(gc_run *run, int kind)
         const double base = pr_run_get_wave_money_amount(run->wave, 1);
         const int n = pr_run_get_player_shop_options(&run->run, run->wave, base, so);
         for (int i = 0; i < n && s->n_shop < 16; i++) {
+            /* No Reviving: the revive items Hardcore takes out of the shop (run-core does it for the challenge) */
+            if (gc_fm_mod(run, GC_FM_NO_REVIVING)
+                && (so[i].item == PR_SHOP_REVIVE || so[i].item == PR_SHOP_MAX_REVIVE || so[i].item == PR_SHOP_SACRED_ASH)) continue;
             gc_offer *o = &s->shop[s->n_shop++];
             o->key = pr_shop_item_name[so[i].item];
             o->arg = -1;
@@ -745,7 +748,8 @@ static void party_heal(gc_run *run)
 {
     run->bt.player_teras_used_known = true;
     run->bt.player_teras_used = 0;
-    const bool prevent_revive = pr_run_prevent_revive(&run->run);   /* applyChallenges(PREVENT_REVIVE): Hardcore skips the fainted */
+    /* applyChallenges(PREVENT_REVIVE): Hardcore skips the fainted, and Classic (Fusion)'s No Reviving with it */
+    const bool prevent_revive = pr_run_prevent_revive(&run->run) || gc_fm_mod(run, GC_FM_NO_REVIVING);
     for (int i = 0; i < run->n_party; i++) {
         pr_pokemon *b = &run->party[i].b;
         if (prevent_revive && b->hp <= 0) continue;

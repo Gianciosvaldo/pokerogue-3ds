@@ -442,8 +442,15 @@ typedef struct {
 #define GC_BOX_SLOTS 30
 #define GC_HALF_SLOTS (GC_BOX_SLOTS + 6 + 4)   /* every Pokemon of the box and the party can be a fusion; the rest is for those an encounter took away for a while */
 #define GC_BOX_ITEMS 160
+/* Classic (Fusion)'s modifiers (the Fusion Modifiers screen, lorenzo 2026-12-28), from Infinite Fusion's options. Each is 0 (off) or 1:
+ *   WILD_CUSTOM / TRAINER_CUSTOM  a fused wild / trainer Pokemon only comes in a pair that has an Infinite Fusion picture (gc_set_fusion_art)
+ *   FUSE_ALL                      every wild Pokemon is met fused (the final boss aside)
+ *   NO_REVIVING                   the Hardcore challenge's rules: no revive is offered or works, the heal skips the fainted, and the PC takes none
+ *   HARD                          Infinite Fusion's Hard: trainers' Pokemon are 10% higher in level (rounded up) */
+enum { GC_FM_WILD_CUSTOM, GC_FM_TRAINER_CUSTOM, GC_FM_FUSE_ALL, GC_FM_NO_REVIVING, GC_FM_HARD, GC_FM_MOD_COUNT };
 typedef struct {
     bool on;
+    uint8_t mods[GC_FM_MOD_COUNT];
     gc_stored box[GC_BOX_SLOTS];
     gc_stored half[GC_HALF_SLOTS];
     gc_item items[GC_BOX_ITEMS];   /* held by the Pokemon in the box, by their ids */
@@ -703,6 +710,14 @@ bool gc_fusion_preview(gc_run *run, int primary, int donor, gc_fusion_preview_t 
 
 /* ---- Classic (Fusion) (src/gc_fusion_mode.c) ---- */
 bool gc_run_set_fusion_mode(gc_run *run, const char **why);   /* a Classic run on the STARTERS screen becomes one */
+/* the run's modifiers, on the STARTERS screen after gc_run_set_fusion_mode */
+bool gc_run_set_fusion_mods(gc_run *run, const uint8_t mods[GC_FM_MOD_COUNT], const char **why);
+/* whether Infinite Fusion has a picture of this pair of Pokemon, for the two CUSTOM modifiers. The app sets it from its picture pack; without one they
+ * change nothing */
+typedef bool (*gc_fusion_art_fn)(int species, int form, int fusion_species, int fusion_form);
+void gc_set_fusion_art(gc_fusion_art_fn fn);
+/* the Hardcore challenge's revive rules are on: Hardcore itself, or Classic (Fusion)'s No Reviving */
+bool gc_run_no_revive(const gc_run *run);
 /* What GC_CH_SPLIT brings back: the first half in place of the fusion and the second one, both as they would be (the run is not changed).
  * A fusion that was caught or met as one has no second Pokemon on record: it is made from what the fusion shows */
 bool gc_fusion_split_preview(gc_run *run, int member, gc_mon *first, gc_mon *second);

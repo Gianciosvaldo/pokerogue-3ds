@@ -265,7 +265,7 @@ static bool build_fight(gc_run *run, int ability, int first, int second)
     pr_rng r = run->run.rng;
     for (int e = 0; e < 2; e++) {
         const int species = e ? SPECIES_ID_BLACEPHALON : SPECIES_ID_MR_MIME;
-        if (!gc_me_new_enemy_slot(run, &r, species, levels[e], true, true, TRAINER_SLOT_TRAINER, &made[e])) return false;
+        if (!gc_me_new_enemy_slot(run, &r, species, gc_fm_trainer_level(run, levels[e]), true, true, TRAINER_SLOT_TRAINER, &made[e])) return false;
         for (int k = 0; k < 4; k++) in->ctor_moves[e][k] = k < made[e].b.n_moves ? made[e].b.moves[k] : 0;
     }
     run->run.rng = r;

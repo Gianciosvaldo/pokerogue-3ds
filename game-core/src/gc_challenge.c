@@ -116,6 +116,7 @@ void gc_challenge_to_battle(const gc_run *run, pr_battle *bt)
 {
     const bool challenge = run->run.mode == GAME_MODES_CHALLENGE;
     bt->challenge_flags = challenge ? run->run.challenge_flags : 0;
+    if (gc_fm_mod(run, GC_FM_NO_REVIVING)) bt->challenge_flags |= 1u << CHALLENGES_HARDCORE;   /* Revival Blessing fails */
     bt->challenge_flags_known = !run->run.has_challenges || run->run.challenge_flags != 0;
     bt->challenge_passives = challenge ? run->run.challenge_passives : 0;
     bt->challenge_generation = challenge ? run->run.challenge_generation : 0;
