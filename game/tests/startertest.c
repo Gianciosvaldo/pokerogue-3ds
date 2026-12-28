@@ -519,7 +519,107 @@ static void test_filtered_list(void) {
   CHECK(M.focus == SM_RANDOM && sm_species(&M) == 0, "an empty list leaves the cursor on a button");
 }
 
+/* ---------------------------------------------------------------- Starter Lottery */
+
+static void start_lottery(int n, const double* costs, int ncosts, int budget) {
+  start(n, costs, ncosts, budget);
+  sm_set_lottery(&M);
+}
+static bool land(uint16_t sp) { return sm_lottery_land(&M, sp); }
+
+static void test_lottery(void) {
+  /* three draws, 10 points: the first may cost 8 at most when two 1s are left, never the whole budget */
+  static const double mixed[] = {1, 8, 9, 3, 1, 4, 10, 1, 6};
+  start_lottery(9, mixed, 9, 10);
+  CHECK(sm_lottery_left(&M) == 3, "%d", sm_lottery_left(&M));
+  CHECK(sm_lottery_eligible(&M, 2) && !sm_lottery_eligible(&M, 3) && !sm_lottery_eligible(&M, 7), "8 leaves two 1s, 9 and 10 do not");
+  CHECK(!sm_can_add(&M, 1), "nothing is added by hand");
+  CHECK(land(2) && sm_value(&M) == 8, "8 drawn");
+  CHECK(!sm_lottery_eligible(&M, 2) && sm_lottery_eligible(&M, 1) && !sm_lottery_eligible(&M, 4), "no species twice; 3 would leave nothing for the last");
+  CHECK(!land(2) && !land(4) && M.n_party == 1, "what is not eligible is not landed");
+  CHECK(land(1) && land(5) && sm_value(&M) == 10 && sm_lottery_left(&M) == 0 && !land(8), "10 of 10 and no fourth");
+
+  /* the cheapest species are dear: every draw still leaves the later ones something to draw */
+  static const double dear[] = {3, 3, 4, 3, 5};
+  start_lottery(5, dear, 5, 10);
+  CHECK(sm_lottery_eligible(&M, 3) && !sm_lottery_eligible(&M, 5), "4 + 3 + 3 fits, 5 + 3 + 3 does not");
+  CHECK(land(3) && !sm_lottery_eligible(&M, 5) && land(1) && land(2) && sm_value(&M) == 10, "and finishes");
+
+  /* halves from cost reductions; a list too small for three draws */
+  static const double halves[] = {.5, 9, .5};
+  start_lottery(3, halves, 3, 10);
+  CHECK(sm_lottery_eligible(&M, 2) && land(2) && sm_lottery_eligible(&M, 1) && land(1) && land(3), "9 + .5 + .5");
+  start_lottery(2, ONES, 1, 10);
+  CHECK(sm_lottery_left(&M) == 0 && !land(1), "two species cannot make three draws");
+
+  /* the buttons: A on the grid or the button spins, B never removes, Start waits for the last draw */
+  start_lottery(40, ONES, 1, 10);
+  CHECK(press(MB_ACTION) == SM_SPIN, "A on the grid");
+  CHECK(press(MB_MENU) == SM_ERROR && press(MB_SUBMIT) == SM_ERROR, "no team yet");
+  CHECK(land(7) && press(MB_MENU) == SM_ERROR, "one of three: not yet");
+  CHECK(!sm_lottery_eligible(&M, 7) && !land(7) && M.n_party == 1, "a cheap species is not drawn twice either");
+  CHECK(press(MB_CANCEL) == SM_ASK_EXIT && M.n_party == 1, "B asks to leave and the draw stays");
+  sm_point(&M, SM_PARTY, 0);
+  CHECK(press(MB_ACTION) == SM_MENU && sm_species(&M) == 7, "A on a member is its menu");
+  sm_point(&M, SM_RANDOM, 0);
+  CHECK(press(MB_ACTION) == SM_SPIN && M.n_party == 1, "A on the button spins and picks nothing by itself");
+  CHECK(land(8) && land(9) && press(MB_MENU) == SM_ASK_START, "three draws: Start");
+  sm_point(&M, SM_GRID, 6);
+  CHECK(press(MB_ACTION) == SM_MENU, "with no draw left, A on a drawn species is its menu");
+  sm_point(&M, SM_GRID, 0);
+  CHECK(press(MB_ACTION) == SM_ERROR, "and nothing on another");
+  sm_point(&M, SM_RANDOM, 0);
+  CHECK(press(MB_ACTION) == SM_ERROR, "nor on the button");
+
+  /* grey: what the next draw cannot land on; nothing once all are drawn; a whole page at once says the same as one at a time */
+  static const double grey[] = {1, 1, 1, 8, 9, 2};
+  start_lottery(60, grey, 6, 10);
+  for (int draws = 0; draws <= 3; draws++) {
+    bool lit[SM_PAGE];
+    sm_page_lit(&M, lit);
+    for (int i = 0; i < SM_PAGE; i++) {
+      const sm_entry* e = sm_cell(&M, i);
+      if (!e) { /* a grid larger than the list (upstream's 81 cells) */
+        CHECK(!lit[i], "draw %d: an empty cell %d is lit", draws, i);
+        continue;
+      }
+      const bool want = draws == 3 || sm_in_party(&M, e->species, NULL) || sm_lottery_eligible(&M, e->species);
+      CHECK(lit[i] == want && sm_lit(&M, e) == want, "draw %d cell %d: %d %d", draws, i, lit[i], want);
+    }
+    if (draws < 3) CHECK(land((uint16_t)(1 + draws * 6)), "%d", draws);
+  }
+
+  /* the wheel: it passes over eligible species only, in the list's order, and stops on the one the random number names */
+  for (int n = 3; n <= 1080; n += n < 40 ? 1 : 260) {
+    static const double some[] = {1, 1, 9, 1, 1, 2, 10};
+    start_lottery(n, some, 7, 10);
+    int eligible = 0;
+    static int list[1100];
+    for (int i = 0; i < n; i++)
+      if (sm_lottery_eligible(&M, g_list[i].species)) list[eligible++] = i;
+    for (int t = 0; t < eligible; t += eligible < 20 ? 1 : eligible / 7) {
+      g_rnd_next = t;
+      sm_show(&M, t % n);
+      int path[SM_WHEEL_MAX];
+      const int steps = sm_lottery_path(&M, path);
+      CHECK(steps >= 34 && steps <= SM_WHEEL_MAX, "n %d: %d steps", n, steps);
+      CHECK(path[steps - 1] == list[t], "n %d: stops at %d, not %d", n, path[steps - 1], list[t]);
+      for (int k = 0; k < steps; k++) CHECK(path[k] == list[((t - (steps - 1) + k) % eligible + eligible) % eligible], "n %d step %d: %d", n, k, path[k]);
+    }
+  }
+  /* sm_show keeps the cell on screen, moving the grid as little as it can */
+  start_lottery(200, ONES, 1, 10);
+  for (int i = 0; i < 200; i += 7) {
+    sm_show(&M, i);
+    CHECK(at() == i && M.cursor >= 0 && M.cursor < SM_PAGE && M.focus == SM_GRID, "%d: %d", i, at());
+  }
+  sm_show(&M, 0);
+  sm_show(&M, SM_PAGE);
+  CHECK(M.scroll == 1, "one row past the page scrolls one row: %d", M.scroll);
+}
+
 int main(void) {
+  test_lottery();
   test_icon_positions();
   test_closest_party_member();
   test_value_text();

@@ -50,7 +50,13 @@ static struct {
     int cursor, n;
     int act[4];           /* 0 add, 1 remove, 2 customize, 3 rename; last row is Cancel */
     uint16_t species;
+    bool landed;          /* the menu a draw opens: its last row reads "Continue" */
   } menu;
+  struct {                /* Starter Lottery's wheel */
+    bool on;
+    int path[SM_WHEEL_MAX], n, at;
+    float ms;             /* since the last step */
+  } wheel;
   bool done;              /* the team was confirmed: the screen takes no more buttons until the caller replaces it */
 } S;
 
@@ -129,6 +135,10 @@ void starter_open(const starter_args* args, const starter_events* ev) {
   sm_init(&S.m, args->entries, args->n, args->budget, ev->rnd ? ev->rnd : default_rnd, ev->ctx);
   if (args->pool) sm_set_pool(&S.m, args->pool, args->n_pool);
   sm_set_challenge(&S.m, ev->pick_ok, ev->party_ok);
+  if (args->lottery) {
+    sm_set_lottery(&S.m);
+    for (int i = 0; args->drawn && i < args->n_drawn; i++) sm_lottery_land(&S.m, args->drawn[i]);
+  }
   S.sprite_wait = SPRITE_DELAY_MS;
   follow_cursor();
 }
@@ -211,12 +221,13 @@ static void truncate_name(char* name) {
 
 static void open_menu(uint16_t species) {
   S.menu.open = true;
+  S.menu.landed = false;
   S.menu.cursor = 0;
   S.menu.species = species;
   S.menu.n = 0;
   if (sm_can_add(&S.m, species))
     S.menu.act[S.menu.n++] = 0;
-  else if (sm_in_party(&S.m, species, NULL))
+  else if (!S.m.lottery && sm_in_party(&S.m, species, NULL)) /* a drawn team stays */
     S.menu.act[S.menu.n++] = 1;
   if (S.ev.configure) S.menu.act[S.menu.n++] = 2;
   if (S.ev.rename) S.menu.act[S.menu.n++] = 3;
@@ -229,7 +240,7 @@ static const char* menu_label(int row) {
     case 1: return mui_t("starterSelectUiHandler:removeFromParty");
     case 2: return "Customize";
     case 3: return mui_t("menu:rename");
-    default: return mui_t("menu:cancel");
+    default: return S.menu.landed ? "Continue" : mui_t("menu:cancel");
   }
 }
 
@@ -291,8 +302,69 @@ static bool menu_input(mui_button b) {
   }
 }
 
+/* ------------------------------------------------------------ Starter Lottery's wheel */
+
+#define WHEEL_FLASH_MS 140.0f
+#define WHEEL_FLASHES 6
+
+/* the time the wheel stays on a cell: fast at first, then slowing like a spinning wheel */
+static float wheel_ms(int at, int n) {
+  const float f = (float)at / (float)n;
+  return 40.0f + 420.0f * f * f * f * f;
+}
+
+bool starter_spinning(void) { return S.active && S.wheel.on; }
+/* still moving: once it has stopped (and flashes) the panel shows where */
+static bool wheel_turning(void) { return S.wheel.on && S.wheel.at < S.wheel.n - 1; }
+
+static void spin(void) {
+  S.wheel.n = sm_lottery_path(&S.m, S.wheel.path);
+  if (!S.wheel.n) return;
+  S.wheel.on = true;
+  S.wheel.at = 0;
+  S.wheel.ms = 0;
+  sm_show(&S.m, S.wheel.path[0]);
+  /* the panel says nothing while the wheel turns, and loads no picture */
+  S.info_species = 0;
+  drop_sprite();
+  memset(&S.info, 0, sizeof S.info);
+  mui_sfx("ui/select");
+}
+
+static void land(void) {
+  const uint16_t sp = sm_species(&S.m);
+  S.wheel.on = false;
+  if (sm_lottery_land(&S.m, sp) && S.ev.landed) S.ev.landed(S.ev.ctx, sp);
+  follow_cursor();
+  char cry[48];
+  menu_cry_key(&S.info.mon, cry, sizeof cry);
+  mui_sfx(cry);
+  open_menu(sp);
+  S.menu.landed = true;
+}
+
+/* one step a frame at most: a slow frame (an icon sheet coming off the SD card) holds the wheel rather than skip cells */
+static void wheel_update(float dt) {
+  S.wheel.ms += dt;
+  if (S.wheel.at < S.wheel.n - 1) {
+    if (S.wheel.ms < wheel_ms(S.wheel.at + 1, S.wheel.n)) return;
+    S.wheel.ms = 0;
+    sm_show(&S.m, S.wheel.path[++S.wheel.at]);
+    mui_sfx("ui/select");
+    if (!wheel_turning()) follow_cursor();
+  } else if (S.wheel.ms >= WHEEL_FLASH_MS * (WHEEL_FLASHES + 1)) {
+    land();
+  }
+}
+
+/* the cursor blinks on the cell the wheel stopped at */
+static bool wheel_cursor_hidden(void) {
+  return S.wheel.on && S.wheel.at == S.wheel.n - 1 && ((int)(S.wheel.ms / WHEEL_FLASH_MS)) % 2 == 1;
+}
+
 bool starter_input(mui_button b) {
   if (!S.active || S.done) return S.active;
+  if (S.wheel.on) return true; /* nothing stops the wheel */
   if (S.conf.active) return mui_confirm_input(&S.conf, b);
   if (S.msg_on) {
     if (S.ask) return true; /* the question is still being typed */
@@ -315,6 +387,9 @@ bool starter_input(mui_button b) {
 
   const sm_result r = sm_input(&S.m, b);
   switch (r) {
+    case SM_SPIN:
+      spin();
+      return true;
     case SM_MENU:
       mui_sfx("ui/select");
       open_menu(sm_species(&S.m));
@@ -360,6 +435,7 @@ void starter_update(float dt) {
   if (!S.active) return;
   S.now += dt;
   mui_msg_update(&S.msg, dt);
+  if (S.wheel.on) wheel_update(dt);
   if (S.info_species && !S.sprite.atlas && !S.sprite_tried) {
     S.sprite_wait -= dt;
     if (S.sprite_wait <= 0) {
@@ -410,7 +486,7 @@ static float cell_y(int i) { return BOX_Y + 13 + (i / SM_COLS) * SM_CELL_H; }
 
 /* Upstream's container at twice its size around a full-size icon: the passive background (16 px at 0.75 behind a half-size icon)
  * at 1.5, the hidden ability capsule and the ribbon at 1 instead of 0.5, the cost label in the 8 px pixel font (at 6 px its 3 reads as a B). */
-static void draw_cell(int i, const sm_entry* e) {
+static void draw_cell(int i, const sm_entry* e, bool lit) {
   const float x = cell_x(i), y = cell_y(i);
   if (e->passive) {
     rr_draw_opts o = RR_DEFAULT_OPTS;
@@ -418,7 +494,7 @@ static void draw_cell(int i, const sm_entry* e) {
     o.origin_x = o.origin_y = 0.5f;
     mui_image_ex("ui/passive_bg", NULL, x + SM_CELL_W / 2, y + SM_CELL_H / 2 + 1, &o);
   }
-  draw_icon(e, x + SM_CELL_W / 2, y, 0.5f, 1.0f, sm_lit(&S.m, e) ? RR_RGBA(255, 255, 255, 255) : RR_RGBA(255, 255, 255, 96)); /* alpha 1 / 0.375 */
+  draw_icon(e, x + SM_CELL_W / 2, y, 0.5f, 1.0f, lit ? RR_RGBA(255, 255, 255, 255) : RR_RGBA(255, 255, 255, 96)); /* alpha 1 / 0.375 */
   /* upstream's 18 x 17 frame at (-1, +1) of the container; stretched (nine-slice) over the larger cell like the cursor */
   if(e->pokerus)draw_nine("ui/select_cursor_pokerus",x-1,y+1,SM_CELL_W+1,SM_CELL_H,6);
   char t[16];
@@ -460,12 +536,20 @@ static void draw_team_column(void) {
   sm_value_text(t, sizeof t, sm_value(&S.m), S.m.budget);
   centred_text(TEAM_X + 17, 146, t, TS_STARTER_VALUE_LIMIT);
   centred_text(TEAM_X + 17, 160, mui_t("common:start"), TS_TOOLTIP_CONTENT);
-  centred_text(TEAM_X + 17, 21, mui_t("starterSelectUiHandler:randomize"), TS_TOOLTIP_CONTENT);
+  if (S.m.lottery) {
+    char spin_text[16];
+    const int left = sm_lottery_left(&S.m);
+    if (left) snprintf(spin_text, sizeof spin_text, "Spin %d/%d", SM_LOTTERY_SPINS - left + 1, SM_LOTTERY_SPINS);
+    else snprintf(spin_text, sizeof spin_text, "Done");
+    centred_text(TEAM_X + 17, 21, spin_text, TS_TOOLTIP_CONTENT);
+  } else {
+    centred_text(TEAM_X + 17, 21, mui_t("starterSelectUiHandler:randomize"), TS_TOOLTIP_CONTENT);
+  }
 
   if (S.m.focus == SM_START) draw_nine("ui/select_cursor", TEAM_X + 4, 160, 26, 15, 6);
   if (S.m.focus == SM_RANDOM) draw_nine("ui/select_cursor", TEAM_X + 4, 21, 26, 15, 6);
 
-  for (int i = 0; i < SM_TEAM_MAX; i++) {
+  for (int i = 0; i < (S.m.lottery ? SM_LOTTERY_SPINS : SM_TEAM_MAX); i++) {
     const float y = (float)sm_party_icon_y(i);
     const sm_entry* e = i < S.m.n_party ? sm_find(&S.m, S.m.party[i]) : NULL;
     if (e) {
@@ -481,10 +565,12 @@ static void draw_team_column(void) {
 }
 
 static void draw_grid(void) {
+  bool lit[SM_PAGE];
+  sm_page_lit(&S.m, lit);
   for (int i = 0; i < SM_PAGE; i++) {
     const sm_entry* e = sm_cell(&S.m, i);
     if (!e) break;
-    draw_cell(i, e);
+    draw_cell(i, e, lit[i]);
   }
   /* the cursor-highlight of each species in the team */
   for (int i = 0; i < SM_PAGE; i++) {
@@ -493,7 +579,7 @@ static void draw_grid(void) {
     if (sm_in_party(&S.m, e->species, NULL)) draw_nine("ui/select_cursor_highlight", cell_x(i) - 1, cell_y(i), SM_CELL_W + 1, SM_CELL_H + 1, 6);
   }
   /* upstream's 18 x 18 cursor one pixel left of and below an 18 x 17 cell; stretched (nine-slice) over the larger cell */
-  if (S.m.focus == SM_GRID) draw_nine("ui/select_cursor", cell_x(S.m.cursor) - 1, cell_y(S.m.cursor), SM_CELL_W + 1, SM_CELL_H + 1, 6);
+  if (S.m.focus == SM_GRID && !wheel_cursor_hidden()) draw_nine("ui/select_cursor", cell_x(S.m.cursor) - 1, cell_y(S.m.cursor), SM_CELL_W + 1, SM_CELL_H + 1, 6);
   draw_scroll_bar();
 }
 
@@ -539,7 +625,8 @@ static void draw_panel(void) {
   /* No (the label) and the dex number */
   mui_image("ui/text_images/en/summary/summary_dexnb_label", NULL, 6, 14, 0, 1);
   char num[8];
-  if (S.info_species) snprintf(num, sizeof num, "%04u", S.info_species);
+  if (wheel_turning()) snprintf(num, sizeof num, "????");
+  else if (S.info_species) snprintf(num, sizeof num, "%04u", S.info_species);
   else snprintf(num, sizeof num, "0000");
   {
     const bool shiny = m->shiny;
@@ -547,6 +634,10 @@ static void draw_panel(void) {
     const int w = mui_text_width(TS_SUMMARY_DEX_NUM, num);
     mui_text_c(TS_SUMMARY_DEX_NUM, 41 - w, 1, num, mui_style_color(ns, false), mui_style_color(ns, true));
     if (shiny) mui_image("ui/text_images/en/summary/summary_dexnb_label_overlay_shiny", NULL, 6, 111, 0, 1);
+  }
+  if (wheel_turning()) {
+    mui_text(TS_SUMMARY, 49, 55, "?");
+    mui_text(TS_SUMMARY, 6, 112, "???");
   }
   if (!S.info_species) return;
   if(m->pokerus)mui_text_c(TSX_PIXEL_8,65,1,"PKRS",MUI_RGB(0xb868d8),MUI_RGB(0x302838));
@@ -728,6 +819,7 @@ static bool inside(float x, float y, float rx, float ry, float rw, float rh) { r
 
 bool starter_touch(float x, float y) {
   if (!S.active || S.done) return S.active;
+  if (S.wheel.on) return true;
   if (S.conf.active) {
     mui_confirm_touch(&S.conf, x, y);
     return true; /* modal */

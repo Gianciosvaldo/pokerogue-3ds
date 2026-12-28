@@ -1130,7 +1130,7 @@ int main(void) {
       CHECK(n_title == title0 + 1 && n_sh == sh0, "B on it is the title");
       T.on_choose(TITLE_NEW_GAME, T.arg);
       S.on_pick(1, S.arg);
-      uint8_t mods[GC_FM_MOD_COUNT] = {0};
+      uint8_t mods[FMM_COUNT] = {0};
       mods[GC_FM_FUSE_ALL] = mods[GC_FM_HARD] = 1;
       FM.on_start(mods, FM.arg);
       CHECK(n_sh == sh0 + 1 && SH.mode == GAME_MODES_CLASSIC && !SH.challenges, "Start opens the starter select");
@@ -1152,9 +1152,38 @@ int main(void) {
           "it resumes with the free fusions and its modifiers");
     driver_end(GC_SCREEN_GAME_OVER);
     R.on_done(R.arg);
+
+    /* the Starter Lottery: the starter select draws the team, and what it drew stays until a run begins with it */
+    {
+      uint8_t mods[FMM_COUNT] = {0};
+      mods[FMM_LOTTERY] = 1;
+      T.on_choose(TITLE_NEW_GAME, T.arg);
+      S.on_pick(1, S.arg);
+      FM.on_start(mods, FM.arg);
+      CHECK(SH.lottery && !SH.lottery[0] && !SH.lottery[1] && !SH.lottery[2], "the starter select draws, nothing drawn yet");
+      SH.lottery[0] = 25; /* what the wheel would have landed on */
+      SH.on_exit(SH.arg);
+      FM.on_start(FM.values, FM.arg);
+      CHECK(SH.lottery && SH.lottery[0] == 25 && FM.values[FMM_LOTTERY], "leaving and coming back keeps the draw");
+      sh_confirm(1);
+      CHECK(CFG.fusion && RUN.fm.on, "the run begins");
+      driver_end(GC_SCREEN_GAME_OVER);
+      R.on_done(R.arg);
+      T.on_choose(TITLE_NEW_GAME, T.arg);
+      S.on_pick(1, S.arg);
+      FM.on_start(mods, FM.arg);
+      CHECK(SH.lottery && !SH.lottery[0], "the next run draws again");
+      SH.on_exit(SH.arg);
+      mods[FMM_LOTTERY] = 0;
+      FM.on_start(mods, FM.arg);
+      CHECK(!SH.lottery, "with the lottery off the team is picked by hand");
+      SH.on_exit(SH.arg);
+      FM.on_back(FM.arg);
+    }
     rset_pick_mode = GAME_MODES_CLASSIC;
     T.on_choose(TITLE_NEW_GAME, T.arg);
     S.on_pick(1, S.arg);
+    CHECK(!SH.lottery, "no lottery outside Classic (Fusion)");
     sh_confirm(1);
     CHECK(!CFG.fusion && !RUN.fm.on, "the next Classic run is an ordinary one again");
     driver_end(GC_SCREEN_GAME_OVER);

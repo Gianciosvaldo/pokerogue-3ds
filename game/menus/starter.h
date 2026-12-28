@@ -64,6 +64,8 @@ typedef struct {
    * the first refuses is greyed in the grid and left out of Add to Party and Randomize; the second refuses Start. */
   bool (*pick_ok)(void* ctx, uint16_t species, const uint16_t* party, int n_party);
   bool (*party_ok)(void* ctx, const uint16_t* party, int n_party);
+  /* Starter Lottery (may be NULL): the wheel landed on `species`, which is now in the team */
+  void (*landed)(void* ctx, uint16_t species);
 } starter_events;
 
 typedef struct {
@@ -72,6 +74,11 @@ typedef struct {
   int budget;              /* getRunValueLimit: 10 in Classic */
   const sm_entry* pool;    /* every species, ascending, when `entries` is filtered or sorted (team costs and icons); NULL = entries */
   int n_pool;
+  /* Starter Lottery (starter_model.h): the team is drawn by the wheel. `drawn` (NULL or n_drawn species) is what it already landed on, when the
+   * screen is opened again before the run began: those are in the team again, so leaving is not a way to draw again */
+  bool lottery;
+  const uint16_t* drawn;
+  int n_drawn;
 } starter_args;
 
 void starter_open(const starter_args* args, const starter_events* ev);
@@ -91,6 +98,8 @@ void starter_draw_top(void);
 /* A message in the box at the bottom that waits for A (the caller's reasons: "that team is not allowed"). */
 void starter_message(const char* text);
 void starter_refresh(void);
+/* The wheel is turning (or flashing on where it stopped): the screen takes no buttons */
+bool starter_spinning(void);
 /* The screen's model, for tests. */
 const sm_model* starter_model(void);
 /* The list after a filter or sort (see sm_set_entries): the cursor starts again at the first species, the team stays. */

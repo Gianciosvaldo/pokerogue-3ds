@@ -74,6 +74,7 @@ typedef enum {
   SM_ASK_START, /* "Begin with these Pokemon?" Yes / No */
   SM_ASK_EXIT,  /* "Do you want to exit?" Yes / No */
   SM_FILTER,    /* the filter and sort menu (upstream's filter bar) */
+  SM_SPIN,      /* Starter Lottery: turn the wheel */
 } sm_result;
 
 typedef struct {
@@ -95,6 +96,7 @@ typedef struct {
   uint16_t party[SM_TEAM_MAX];/* partyStarterIds */
   int n_party;
   uint16_t shown;             /* the species Randomize just added: the panel shows it while the cursor stays on the button */
+  bool lottery;               /* Starter Lottery (Classic (Fusion)): the team is drawn, see below */
 } sm_model;
 
 /* `entries` must outlive the model. The cursor starts on the first species (show(): setCursor(0)). */
@@ -132,8 +134,26 @@ double sm_value(const sm_model* m);          /* getPartyValue */
 bool sm_can_add(const sm_model* m, uint16_t species);
 /* A species' icon is lit (tryUpdateValue: alpha 1) when what is left of the budget pays for it; else it is greyed (0.375). */
 bool sm_lit(const sm_model* m, const sm_entry* e);
+/* sm_lit of every cell on screen at once (false where there is none) */
+void sm_page_lit(const sm_model* m, bool lit[SM_PAGE]);
 bool sm_add(sm_model* m, uint16_t species);  /* addToParty after the cost check; false when sm_can_add is false */
 void sm_remove(sm_model* m, int index);      /* popPartyStarter */
+
+/* Starter Lottery (Classic (Fusion)'s modifier, lorenzo's rules): the team is SM_LOTTERY_SPINS species drawn from the list by a wheel, one press each.
+ * No species twice, no drawing again, and every draw leaves enough of the budget for the draws still to come. Nothing is added or removed by
+ * hand: sm_input answers SM_SPIN for A on the grid or on the button (which reads "Spin n/3") while a draw is left, SM_MENU for A on a team
+ * member, B asks to leave, and Start is refused until no draw is left. */
+#define SM_LOTTERY_SPINS 3
+#define SM_WHEEL_MAX 64            /* the most cells one spin passes over */
+void sm_set_lottery(sm_model* m);
+int sm_lottery_left(const sm_model* m);                           /* draws still to make; 0 when none can be */
+bool sm_lottery_eligible(const sm_model* m, uint16_t species);    /* the next draw can land on it */
+/* The next draw, decided now: the list indices the wheel passes over, in the list's order, the last one the species drawn (each eligible one as
+ * likely). Returns how many (0: no draw left). */
+int sm_lottery_path(const sm_model* m, int path[SM_WHEEL_MAX]);
+bool sm_lottery_land(sm_model* m, uint16_t species);              /* the species joins the team; false when it is not eligible */
+/* the grid cursor on list index `i`, the grid scrolled as little as shows it */
+void sm_show(sm_model* m, int i);
 
 /* "x/10" the way tryUpdateValue writes it: JavaScript's number text, with the leading "0" of 0.5 left off. */
 void sm_value_text(char* out, int n, double value, int budget);

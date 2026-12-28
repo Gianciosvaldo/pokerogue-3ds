@@ -34,7 +34,12 @@ typedef struct {
    * natures, abilities, IVs and the costs a new save would show, no egg moves, no passives, no candy purchases. What the player changes there (forms,
    * moves, shiny tier...) is not remembered; a nickname is, in the real data. The set must outlive the screen. */
   const gc_challenge_set* challenges;
+  /* Starter Lottery (Classic (Fusion)): NULL, or SH_LOTTERY_PICKS species owned by the caller, 0 where nothing is drawn yet. The team is then
+   * drawn by a wheel from the whole box (no filter, no adding or removing). The screen fills the array as the wheel lands and reads it when it
+   * opens: the caller clears it when a run begins, so leaving the screen and coming back is not a way to draw again */
+  uint16_t* lottery;
 } sh_events;
+#define SH_LOTTERY_PICKS 3
 
 /* Shows the screen (the UI fades to it, replacing the one on top) with the species `sys` has caught. `notice` (may be NULL) is a
  * message in the box that waits for A. False when there is nothing to choose from; nothing is then shown. */
