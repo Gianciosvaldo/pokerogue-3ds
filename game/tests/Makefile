@@ -265,6 +265,14 @@ build/challenge_screen_test: $(CHS_SRCS)
 challenge_screen_test: build/challenge_screen_test
 .PHONY: challenge_screen_test
 
+# Classic (Fusion)'s Fusion Modifiers screen (source/fusion_modifiers.c, with the challenge screen's parts), the same way
+FMS_SRCS := fusion_modifiers_test.c ../source/fusion_modifiers.c ../source/challenge_screen.c ../source/challenge_model.c $(CORE_SRCS)
+build/fusion_modifiers_test: $(FMS_SRCS)
+	@mkdir -p build
+	$(CC) $(RUN_CPPFLAGS) -I../../assets-pipeline/app-src/include $(CFLAGS) -fsanitize=address,undefined $(FMS_SRCS) -lm -o $@
+fusion_modifiers_test: build/fusion_modifiers_test
+.PHONY: fusion_modifiers_test
+
 # the challenge screen's model (source/challenge_model.c) over real game-core; make challenge_model_test && build/challenge_model_test
 CHM_SRCS := challenge_model_test.c ../source/challenge_model.c $(CORE_SRCS)
 build/challenge_model_test: $(CHM_SRCS)

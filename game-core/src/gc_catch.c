@@ -261,6 +261,7 @@ bool gc_catch_choose(gc_run *run, gc_rphase *p, const gc_choice *c, const char *
         return false;
     }
     if (c->b == GC_LEAVE_PC && run->fm.on) {   /* the member goes to the PC, with its items */
+        if (gc_run_no_revive(run) && run->party[c->a].b.hp <= 0) { *why = "partyUiHandler:noEnergy"; return false; }
         if (!gc_fm_box_room(run, run->party[c->a].b.id, 0)) { *why = "the PC is full"; return false; }
         *ok = true;
         gc_fm_box_put(run, &run->party[c->a]);

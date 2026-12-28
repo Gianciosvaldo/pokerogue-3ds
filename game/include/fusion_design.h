@@ -38,6 +38,9 @@ extern "C" {
  * Gigantamax one */
 #define FDES_OWN (-1)
 
+/* Fusion Modifiers' "Custom Sprites" (gc_set_fusion_art): whether such a fusion is drawn with an Infinite Fusion picture as it is met, without a
+ * choice made on the Design screen (so neither the reverse pair's picture nor a Mega's counts). True while there is no pack */
+bool fdes_custom_art(int species, int form, int fusion_species, int fusion_form);
 /* The pair whose pictures the Pokemon is offered: its own, else (the pack having none of it) the reverse fusion's, and then true */
 bool fdes_pair(const menu_mon* m, uint16_t* head, uint16_t* body);
 /* An Infinite Fusion picture can stand for the Pokemon: a fusion the pack has, either way round, neither half in another form than its normal, Mega, Primal or Gigantamax

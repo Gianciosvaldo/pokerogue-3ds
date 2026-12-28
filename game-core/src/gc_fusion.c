@@ -35,8 +35,7 @@ bool gc_fusion_pickable(const gc_run *run, int party)
     if (party < 0 || party >= run->n_party) return false;
     const pr_pokemon *p = &run->party[party].b;
     if (p->fusion_species) return false;
-    const bool hardcore = run->run.has_challenges && (run->run.challenge_flags & (1u << CHALLENGES_HARDCORE));
-    return !(hardcore && p->hp <= 0);
+    return !(gc_run_no_revive(run) && p->hp <= 0);
 }
 
 /* DNA Splicers through reward-core: the pair at reward-core's party positions k1 (stays) and k2 (goes) in a fresh context. What it

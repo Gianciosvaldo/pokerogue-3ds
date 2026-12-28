@@ -231,6 +231,7 @@ int gc_superfan_generated[5][4];   /* each member's moveset as the constructor m
 /* one member: genPartyMember's genMon on the member's own stream: randSeedItem of the pool, addEnemyPokemon (ignoreEvolution), then the postProcess */
 static bool make_member(gc_run *run, int e, const sf_slot *slot, const pool3_t *p3, int level, gc_mon *out)
 {
+    level = gc_fm_trainer_level(run, level);   /* Classic (Fusion)'s Hard */
     int species;
     switch (slot->kind) {
     case M_BEEDRILL: species = SPECIES_ID_BEEDRILL; break;

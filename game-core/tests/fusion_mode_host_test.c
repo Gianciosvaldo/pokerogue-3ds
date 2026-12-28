@@ -524,12 +524,128 @@ static void meddle(bool pc_on)
     T.maxbox = gc_box_count(&r) > T.maxbox ? gc_box_count(&r) : T.maxbox;
 }
 
+/* ---- the modifiers (the Fusion Modifiers screen) ---- */
+static bool art_third(int a, int af, int b, int bf) { (void)af; (void)bf; return (a + b) % 3 == 0; }   /* a stand-in for the picture pack: a third of pairs */
+static bool art_none(int a, int af, int b, int bf) { (void)a; (void)af; (void)b; (void)bf; return false; }
+static const uint8_t *play_mods;   /* NULL = every modifier off */
+static struct { int wild, wild_f, tr, tr_f, shops, fainted; } M;
+
+static bool revive_key(const char *k) { return k && (!strcmp(k, "REVIVE") || !strcmp(k, "MAX_REVIVE") || !strcmp(k, "SACRED_ASH")); }
+
+/* a trainer's party from the same seed, levels and template */
+static int trainer_party(const char *seed, const uint8_t *mods, int type, int *levels_out, int *species_out)
+{
+    static const int LEVELS[6] = {9, 10, 11, 20, 57, 100};
+    start(3, seed);
+    r.run.mode = GAME_MODES_CLASSIC;
+    r.fm.on = true;
+    memcpy(r.fm.mods, mods, sizeof r.fm.mods);
+    r.wave = 25;
+    r.trainer_type = type;
+    r.trainer_variant = TRAINER_VARIANT_DEFAULT;
+    r.battle_type = BATTLE_TYPE_TRAINER;
+    r.double_battle = false;
+    r.trainer_name = r.trainer_partner_name = -1;
+    const pr_party_template *tpl = gc_party_template_of(&r, type, 0, r.wave);
+    CHECK(tpl && tpl->size <= 6);
+    CHECK(gc_gen_trainer_party(&r, tpl, type, TRAINER_VARIANT_DEFAULT, LEVELS, tpl->size));
+    for (int i = 0; i < r.n_enemy; i++) {
+        levels_out[i] = r.enemy[i].b.level;
+        species_out[i] = r.enemy[i].b.species;
+        CHECK(r.enemy[i].b.n_moves > 0 && r.enemy[i].b.hp == r.enemy[i].b.stats[STAT_HP]);
+    }
+    return r.n_enemy;
+}
+
+static void modifiers(void)
+{
+    static const uint8_t none[GC_FM_MOD_COUNT] = {0};
+    uint8_t mods[GC_FM_MOD_COUNT] = {0};
+
+    /* set on the starter screen of a Classic (Fusion) run only, to 0 or 1 */
+    gc_system_init_defaults(&sys);
+    gc_run_new(&r, GAME_MODES_CLASSIC, "fusion-mods", 4242);
+    CHECK(!gc_run_set_fusion_mods(&r, mods, &why));
+    CHECK(gc_run_set_fusion_mode(&r, &why));
+    mods[GC_FM_HARD] = 2;
+    CHECK(!gc_run_set_fusion_mods(&r, mods, &why) && !r.fm.mods[GC_FM_HARD]);
+    mods[GC_FM_HARD] = 1;
+    CHECK(gc_run_set_fusion_mods(&r, mods, &why) && r.fm.mods[GC_FM_HARD]);
+    start(3, "fusion-mods");
+    CHECK(!gc_run_set_fusion_mods(&r, mods, &why) && r.screen.kind == GC_SCREEN_COMMAND);   /* past the starter screen */
+
+    /* a save keeps them (every modifier off writes nothing for them), and a value that is none is refused */
+    const size_t n = gc_run_save(&r, buf, sizeof buf);
+    CHECK(n && gc_run_load(&back, buf, n, &why) && !memcmp(back.fm.mods, none, sizeof none));
+    for (int i = 0; i < GC_FM_MOD_COUNT; i++) r.fm.mods[i] = 1;
+    const size_t m = gc_run_save(&r, buf2, sizeof buf2);
+    CHECK(m > n && gc_run_load(&back, buf2, m, &why) && back.fm.on && !memcmp(back.fm.mods, r.fm.mods, sizeof r.fm.mods));
+    r.fm.mods[GC_FM_FUSE_ALL] = 2;
+    const size_t bad = gc_run_save(&r, buf2, sizeof buf2);
+    CHECK(bad && !gc_run_load(&back, buf2, bad, &why));
+
+    /* Hard: the same trainer's party, the same species, 10% higher rounded up */
+    static const int types[4] = {TRAINER_TYPE_ACE_TRAINER, TRAINER_TYPE_BROCK, TRAINER_TYPE_RIVAL, TRAINER_TYPE_YOUNGSTER};
+    uint8_t hard[GC_FM_MOD_COUNT] = {0};
+    hard[GC_FM_HARD] = 1;
+    for (int t = 0; t < 4; t++) {
+        int l0[6], s0[6], l1[6], s1[6];
+        const int n0 = trainer_party("fusion-mods-hard", none, types[t], l0, s0);
+        const int n1 = trainer_party("fusion-mods-hard", hard, types[t], l1, s1);
+        CHECK(n0 > 0 && n1 == n0);
+        for (int i = 0; i < n0; i++) CHECK(s1[i] == s0[i] && l1[i] == (l0[i] * 11 + 9) / 10);
+    }
+    CHECK(gc_fm_trainer_level(&r, 100) == 110 && gc_fm_trainer_level(&r, 9) == 10 && gc_fm_trainer_level(&r, 11) == 13);
+
+    /* the CUSTOM modifiers: no pair without a picture; with no picture at all, nothing is fused */
+    uint8_t art[GC_FM_MOD_COUNT] = {0};
+    art[GC_FM_WILD_CUSTOM] = art[GC_FM_FUSE_ALL] = 1;
+    for (int pass = 0; pass < 2; pass++) {
+        gc_set_fusion_art(pass ? art_none : art_third);
+        for (int i = 0; i < 40; i++) {
+            char seed[40];
+            snprintf(seed, sizeof seed, "fusion-mods-art-%d", i);
+            start(3, seed);
+            memcpy(r.fm.mods, art, sizeof r.fm.mods);
+            r.wave = 14;
+            r.battle_type = BATTLE_TYPE_WILD;
+            r.trainer_type = -1;
+            CHECK(gc_gen_wild(&r, 20));
+            const pr_pokemon *p = &r.enemy[0].b;
+            CHECK(pass ? !p->fusion_species : p->fusion_species && art_third(p->species, p->form, p->fusion_species, p->fusion_form));
+            CHECK(p->n_moves > 0);
+        }
+    }
+    gc_set_fusion_art(NULL);
+
+    /* No Reviving: the fainted do not go to the PC or into a fusion, and Revival Blessing is off */
+    start(3, "fusion-mods-revive");
+    r.fm.mods[GC_FM_NO_REVIVING] = 1;
+    CHECK(gc_run_no_revive(&r));
+    wait_on(RP_SELECT_MODIFIER, GC_SCREEN_REWARD);
+    r.party[1].b.hp = 0;
+    CHECK(!pick(GC_CH_FUSE, 0, 1, 0) && !pick(GC_CH_FUSE, 1, 0, 0) && r.n_party == 3);
+    wait_on(RP_PC, GC_SCREEN_PC);
+    CHECK(!pick(GC_CH_PC_DEPOSIT, 1, -1, 0) && r.n_party == 3);
+    CHECK(pick(GC_CH_PC_DEPOSIT, 2, 0, 0) && r.n_party == 2);
+    CHECK(!pick(GC_CH_PC_SWAP, 1, 0, 0));
+    CHECK(pick(GC_CH_PC_WITHDRAW, 0, 0, 0) && r.n_party == 3);
+    gc_challenge_to_battle(&r, &r.bt);
+    CHECK(r.bt.challenge_flags & (1u << CHALLENGES_HARDCORE));
+    r.fm.mods[GC_FM_NO_REVIVING] = 0;
+    gc_challenge_to_battle(&r, &r.bt);
+    CHECK(!gc_run_no_revive(&r) && !(r.bt.challenge_flags & (1u << CHALLENGES_HARDCORE)));
+}
+
 static void play(int k, int last)
 {
     char seed[40];
     snprintf(seed, sizeof seed, "fusion-mode-run-%d", k);
     seed_ = 77u + (uint32_t)k;
     start(3, seed);
+    if (play_mods) memcpy(r.fm.mods, play_mods, sizeof r.fm.mods);
+    static uint32_t down[64];   /* No Reviving: members the test made faint; none may stand up again */
+    int n_down = 0;
     int wave = 0;
     for (int step = 0; step < 60000 && !r.finished && r.wave <= last; step++) {
         const gc_screen *s = &r.screen;
@@ -542,6 +658,17 @@ static void play(int k, int last)
                 if (tr) { T.tr++; T.tr_f += f; if (r.trainer_type >= TRAINER_TYPE_RIVAL || (r.trainer_type >= TRAINER_TYPE_BROCK && r.trainer_type < TRAINER_TYPE_RIVAL)) { T.bosses++; T.bosses_f += f; } }
                 else if (!r.me_battle) { T.wild++; T.wild_f += f; }
                 CHECK(r.enemy[i].b.n_moves > 0);
+                if (play_mods) {
+                    const pr_pokemon *e = &r.enemy[i].b;
+                    if (tr) { M.tr++; M.tr_f += f; }
+                    else if (!r.me_battle && r.battle_type == BATTLE_TYPE_WILD) { M.wild++; M.wild_f += f; }
+                    if (f && !r.me_battle) CHECK(art_third(e->species, e->form, e->fusion_species, e->fusion_form));
+                }
+            }
+            if (play_mods && n_down < 64 && rnd(3) == 0) {   /* one on the bench faints, while two others stand */
+                int up = 0;
+                for (int i = 0; i < r.n_party; i++) up += r.party[i].b.hp > 0;
+                for (int i = r.n_party - 1; i >= 0 && up > 2; i--) if (r.party[i].b.hp > 0 && !r.party[i].b.on_field) { r.party[i].b.hp = 0; down[n_down++] = r.party[i].b.id; M.fainted++; break; }
             }
             if (wave == 200) CHECK(!r.enemy[0].b.fusion_species);
             if (gc_run_can_save(&r)) {
@@ -570,8 +697,9 @@ static void play(int k, int last)
                 const int box = gc_box_count(&r), way = rnd(3), a = way ? rnd(6) : GC_PICK_TO_PC;
                 const uint32_t caught = r.enemy[s->party].b.id, member = way ? r.party[a].b.id : 0;
                 const bool room = box < GC_BOX_SLOTS;
+                const bool refused = way == 1 && gc_run_no_revive(&r) && r.party[a].b.hp <= 0;   /* No Reviving: the fainted stay out of the PC */
                 ok = pick(GC_CH_PICK, a, way == 1 ? GC_LEAVE_PC : 0, 0);
-                CHECK(ok == (room || way == 2) || (!ok && r.fm.n_items > GC_BOX_ITEMS - 40));
+                CHECK((!refused || !ok) && (ok == (!refused && (room || way == 2)) || (!ok && r.fm.n_items > GC_BOX_ITEMS - 40)));
                 if (ok) {
                     T.catch_pc += way < 2;
                     CHECK(r.n_party == 6 && gc_box_count(&r) == box + (way < 2) && (find(caught) >= 0) == (way != 0) && (!way || find(member) < 0));
@@ -585,6 +713,11 @@ static void play(int k, int last)
         case GC_SCREEN_LEARN_MOVE: ok = pick(GC_CH_FORGET, rnd(5) - 1, 0, 0) || pick(GC_CH_FORGET, -1, 0, 0); break;
         case GC_SCREEN_EVOLVE: ok = pick(GC_CH_EVOLVE, 0, 0, 0); break;
         case GC_SCREEN_REWARD:
+            if (play_mods) {
+                M.shops += s->n_shop > 0;
+                for (int i = 0; i < s->n_shop; i++) CHECK(!revive_key(s->shop[i].key));
+                for (int i = 0; i < s->n_options; i++) CHECK(!revive_key(s->options[i].key));
+            }
             meddle(false);
             if (r.screen.kind != GC_SCREEN_REWARD) { ok = true; break; }
             /* one of the offers when it can be used on somebody, else on */
@@ -601,6 +734,10 @@ static void play(int k, int last)
         }
         if (!ok) { fprintf(stderr, "fusion mode: run %d wave %d screen %d not answered (%s)\n", k, r.wave, r.screen.kind, why ? why : "?"); exit(1); }
         invariants();
+        for (int i = 0; i < n_down; i++) {
+            const int at = find(down[i]);
+            if (at >= 0) CHECK(r.party[at].b.hp == 0);
+        }
     }
     T.clears += r.finished && r.screen.kind == GC_SCREEN_CLEAR;
     for (int i = 0; i < GC_STUB_COUNT_; i++) T.stub[i] += (int)r.stubs[i];
@@ -616,12 +753,23 @@ int main(int argc, char **argv)
     own_moves();
     own_moves_saved();
     half_keeps_its_own();
+    modifiers();
     for (int k = from; k < from + runs; k++) play(k, last);
     printf("runs %d: %d waves, %d clears; %d fused, %d unfused, %d reversed; %d PC screens, %d PC moves, box up to %d, %d catches with a full party to the PC; %d saves back\n", runs, T.waves, T.clears, T.fuse, T.split,
            T.reverse, T.pc, T.pc_ops, T.maxbox, T.catch_pc, T.saves);
     printf("enemies: wild %d of %d fused, trainers' %d of %d (gyms, rivals, Elite Four, teams' heads: %d of %d)\n", T.wild_f, T.wild, T.tr_f, T.tr, T.bosses_f, T.bosses);
     for (int i = 0; i < GC_STUB_COUNT_; i++) if (T.stub[i]) printf("stand-in %s: %d\n", gc_stub_name[i], T.stub[i]);
     if (runs >= 12) CHECK(T.fuse > 100 && T.split > 100 && T.reverse > 100 && T.pc > 50 && T.pc_ops > 50 && T.catch_pc > 20 && T.wild_f * 5 > T.wild && T.wild_f * 10 < T.wild * 3 && T.tr_f * 5 > T.tr && T.tr_f * 10 < T.tr * 3 && T.bosses_f * 5 > T.bosses && T.bosses_f * 10 < T.bosses * 3);
+    /* whole runs with every modifier on */
+    static const uint8_t all[GC_FM_MOD_COUNT] = {1, 1, 1, 1, 1};
+    const int mod_runs = runs < 4 ? runs : 4;
+    memset(&T, 0, sizeof T);
+    play_mods = all;
+    gc_set_fusion_art(art_third);
+    for (int k = from; k < from + mod_runs; k++) play(k, last);
+    printf("with the modifiers: %d runs, %d waves; wild %d of %d fused, trainers' %d of %d; %d shops without revives; %d made faint and never up again\n",
+           mod_runs, T.waves, M.wild_f, M.wild, M.tr_f, M.tr, M.shops, M.fainted);
+    if (runs >= 12) CHECK(M.wild > 100 && M.wild_f * 100 >= M.wild * 99 && M.tr_f > 20 && M.shops > 100 && M.fainted > 8);
     printf("Classic (Fusion): %u checks passed\n", checks);
     return 0;
 }

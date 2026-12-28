@@ -21,13 +21,12 @@ extern const char* const menu_type_frames[];   /* PokemonType[t].toLowerCase(): 
 static struct {
   chsel_args a;
   chm_model m;
-  char desc_key[64];   /* the description on show, and how long (ms) it has been (its scroll restarts with a new one) */
-  float desc_ms;
+  chs_desc desc;
 } C;
 
 static void cs_update(ui_screen* s, float dt) {
   (void)s;
-  C.desc_ms += dt;
+  C.desc.ms += dt;
 }
 
 static bool cs_input(ui_screen* s, ui_button b) {
@@ -67,33 +66,91 @@ static bool cs_input(ui_screen* s, ui_button b) {
   }
 }
 
-static void cs_draw(ui_screen* s, rr_screen which) {
-  (void)s;
+/* ---- the look (challenge_select.h) ---- */
+#define WIN_W 240.0f
+#define WIN_X (160 - WIN_W / 2)
+static float win_h(int vis) { return 16 + (vis + 2) * row_h(vis + 2); } /* the title, the rows shown, Start */
+static float win_y(int vis) { return -48 - win_h(vis) - 8; }
+static float line_y(int vis, int line) { return win_y(vis) + 8 + line * row_h(vis + 2); }
+
+bool chs_draw_ground(int which) {
   if (which != RR_BOTTOM) {
     title_backdrop_draw(); /* over the slot list's preview of a save, which has nothing to do with a new challenge */
-    return;
+    return false;
   }
   if (ui_space(UI_PHYS_BOTTOM)) rr_rect(0, 0, 320, 240, RR_RGBA(0x10, 0x10, 0x18, 255));
-  if (!ui_space(UI_BOTTOM_UI)) return;
-  const int vis = chm_visible(&C.m), rows = vis + 2;   /* the title, the challenges shown, Start */
-  const float ROW_H = row_h(rows), w = 240, h = 16 + rows * ROW_H, x = 160 - w / 2, y = -48 - h - 8;
-  ui_window(x, y, w, h, WIN_NORMAL);
+  return ui_space(UI_BOTTOM_UI);
+}
+
+void chs_draw_window(const char* title, int vis) {
+  ui_window(WIN_X, win_y(vis), WIN_W, win_h(vis), WIN_NORMAL);
+  text_draw(TS_WINDOW, WIN_X + 18, line_y(vis, 0), title, NULL);
+}
+
+float chs_value_x(void) { return WIN_X + WIN_W - 10; }
+
+void chs_draw_row(int vis, int i, const char* name, const char* value, float* ry) {
+  const float y = line_y(vis, i + 1);
   text_opts right = text_defaults();
   right.origin_x = 1;
+  text_draw(TS_WINDOW, WIN_X + 18, y, name, NULL);
+  if (value) text_draw(TS_WINDOW, chs_value_x(), y, value, &right);
+  if (ry) *ry = y;
+}
+
+void chs_draw_footer(int vis, const char* label, int shown_row) {
+  text_opts right = text_defaults();
+  right.origin_x = 1;
+  text_draw(TS_WINDOW, WIN_X + 18, line_y(vis, vis + 1), label, NULL);
+  text_draw(TS_WINDOW, chs_value_x(), line_y(vis, vis + 1), "B: back", &right); /* the port's own hint: a tap on it is B */
+  ui_cursor(WIN_X + 12, line_y(vis, shown_row + 1) + 8);                       /* on the rows: the Start label is not a row of the cursor */
+}
+
+void chs_draw_desc(chs_desc* d, const char* key, const char* text) {
+  ui_window(0, -48, 320, 48, WIN_NORMAL);
+  if (strcmp(key, d->key)) {
+    snprintf(d->key, sizeof d->key, "%s", key);
+    d->ms = 0;
+  }
+  text_opts help = text_defaults();
+  help.wrap_w = 296;
+  /* a description taller than the strip (Limited Support's "Both") scrolls up and back inside it, as updateDescriptionScroll does; the
+   * strip's inside is canvas -44..-4 (physical 196..236) */
+  const float overflow = text_height(TS_WINDOW, text, &help) - 35;
+  clip_rect(6, 196, 308, 40);
+  ui_space(UI_BOTTOM_UI); /* the clip is set from the screen's own corner: without this the text is drawn above the top edge */
+  text_draw(TS_WINDOW, 12, -39 - chm_desc_scroll(overflow, d->ms), text, &help);
+  clip_off();
+}
+
+int chs_tap(int vis, float x, float y) {
+  const int rows = vis + 2;
+  const float uy = ui_bottom_ui_y(y), top = win_y(vis);
+  if (x < WIN_X || x >= WIN_X + WIN_W || uy < line_y(vis, 1) || uy >= top + 8 + rows * row_h(rows)) return CHS_TAP_NONE;
+  const int row = (int)((uy - top - 8) / row_h(rows)) - 1;
+  if (row >= vis) return x >= WIN_X + WIN_W - BACK_W ? CHS_TAP_BACK : CHS_TAP_START;
+  return row;
+}
+
+static void cs_draw(ui_screen* s, rr_screen which) {
+  (void)s;
+  if (!chs_draw_ground(which)) return;
+  const int vis = chm_visible(&C.m);
   char text[160], key[64];
   i18n_t(text, sizeof text, "challenges:title", NULL);
-  text_draw(TS_WINDOW, x + 18, y + 8, text, NULL);
+  chs_draw_window(text, vis);
   for (int i = 0; i < vis; i++) {
     const int id = C.m.rows[C.m.scroll + i];
-    const float ry = y + 8 + (i + 1) * ROW_H;
+    char name[96];
     snprintf(key, sizeof key, "challenges:%s.name", chm_key(id));
-    i18n_t(text, sizeof text, key, NULL);
-    text_draw(TS_WINDOW, x + 18, ry, text, NULL);
+    i18n_t(name, sizeof name, key, NULL);
     if (id == CHALLENGES_SINGLE_TYPE) {
       /* SingleTypeChallenge.getValue is PokemonType[value - 1].toLowerCase(), shown as that frame of the types atlas (monoTypeValue);
        * value 0 is PokemonType.UNKNOWN */
       const int v = C.m.v.value[id];
-      img_draw("images/types", v > 0 ? menu_type_frames[v - 1] : "unknown", x + w - 10, ry + 1, 1, 0);
+      float ry;
+      chs_draw_row(vis, i, name, NULL, &ry);
+      img_draw("images/types", v > 0 ? menu_type_frames[v - 1] : "unknown", chs_value_x(), ry + 1, 1, 0);
       continue;
     }
     if (id == CHALLENGES_SINGLE_GENERATION) {
@@ -105,15 +162,12 @@ static void cs_draw(ui_screen* s, rr_screen which) {
       snprintf(key, sizeof key, "challenges:%s.value.%d", chm_key(id), (int)C.m.v.value[id]);
     }
     i18n_t(text, sizeof text, key, NULL);
-    text_draw(TS_WINDOW, x + w - 10, ry, text, &right);
+    chs_draw_row(vis, i, name, text, NULL);
   }
   /* Start, or None Selected (dim) until a challenge has a value */
   i18n_t(text, sizeof text, chm_can_start(&C.m) ? "common:start" : "challenges:noneSelected", NULL);
-  text_draw(TS_WINDOW, x + 18, y + 8 + (vis + 1) * ROW_H, text, NULL);
-  text_draw(TS_WINDOW, x + w - 10, y + 8 + (vis + 1) * ROW_H, "B: back", &right); /* the port's own hint: a tap on it is B */
-  ui_cursor(x + 12, y + 8 + (C.m.cursor - C.m.scroll + 1) * ROW_H + 8);   /* on the challenges: the Start label is not a row of the cursor */
+  chs_draw_footer(vis, text, C.m.cursor - C.m.scroll);
   /* what the highlighted challenge does at its value */
-  ui_window(0, -48, 320, 48, WIN_NORMAL);
   const int id = chm_current(&C.m);
   if (id == CHALLENGES_SINGLE_TYPE) {
     /* SingleTypeChallenge.getDescription: descDefault at 0, else desc with the type's name (upstream also colours it: not here) */
@@ -143,28 +197,14 @@ static void cs_draw(ui_screen* s, rr_screen which) {
   } else {
     key[0] = text[0] = 0;
   }
-  if (strcmp(key, C.desc_key)) {
-    snprintf(C.desc_key, sizeof C.desc_key, "%s", key);
-    C.desc_ms = 0;
-  }
-  text_opts help = text_defaults();
-  help.wrap_w = 296;
-  /* a description taller than the strip (Limited Support's "Both") scrolls up and back inside it, as updateDescriptionScroll does; the
-   * strip's inside is canvas -44..-4 (physical 196..236) */
-  const float overflow = text_height(TS_WINDOW, text, &help) - 35;
-  clip_rect(6, 196, 308, 40);
-  ui_space(UI_BOTTOM_UI); /* the clip is set from the screen's own corner: without this the text is drawn above the top edge */
-  text_draw(TS_WINDOW, 12, -39 - chm_desc_scroll(overflow, C.desc_ms), text, &help);
-  clip_off();
+  chs_draw_desc(&C.desc, key, text);
 }
 
 /* A tap on a challenge's row puts the cursor on it and steps its value; a tap on Start starts */
 static bool cs_touch(ui_screen* s, float x, float y) {
-  const int vis = chm_visible(&C.m), rows = vis + 2;
-  const float ROW_H = row_h(rows), w = 240, h = 16 + rows * ROW_H, left = 160 - w / 2, top = -48 - h - 8, uy = ui_bottom_ui_y(y);
-  if (x < left || x >= left + w || uy < top + 8 + ROW_H || uy >= top + 8 + rows * ROW_H) return false;
-  const int row = (int)((uy - top - 8) / ROW_H) - 1;
-  if (row >= vis) return cs_input(s, x >= left + w - BACK_W ? BTN_CANCEL : BTN_ACTION);
+  const int row = chs_tap(chm_visible(&C.m), x, y);
+  if (row == CHS_TAP_NONE) return false;
+  if (row < 0) return cs_input(s, row == CHS_TAP_BACK ? BTN_CANCEL : BTN_ACTION);
   C.m.cursor = C.m.scroll + row;
   chm_step(&C.m);
   ui_play_select();

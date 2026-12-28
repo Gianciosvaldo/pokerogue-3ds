@@ -41,7 +41,7 @@ faults = [
     ("split-offers-no-moves", F, "    *moves = n > 0;\n", "    *moves = false;\n"),
     ("reverse-not-remembered", F, "    h.reversed = !h.reversed;\n", ""),
     ("fuse-outside-the-mode", F, "    if (!run->fm.on) { *why = \"not in this mode\"; return true; }\n", ""),
-    ("deposit-the-last-able", F, "        if (!able(run, c->a)) { *why = \"partyUiHandler:noEnergy\"; return false; }\n", ""),
+    ("deposit-the-last-able", F, "if (!able(run, c->a) || (", "if (("),
     ("deposit-over-another", F, "slot >= GC_BOX_SLOTS || box[slot].species)", "slot >= GC_BOX_SLOTS)"),
     ("deposit-stays-in-the-party", F, "        remove_member(run, c->a);\n", ""),
     ("deposit-leaves-the-items", F, "    items_to_box(run, m->b.id);\n", ""),
@@ -65,8 +65,19 @@ faults = [
     ("boxed-second-takes-nothing-of-the-fusion", F, "            if (b == GC_SPLIT_SECOND) box_takes_moves(&gone, fused, n_fused, carried, n_carried);\n", ""),
     ("carried-tm-not-kept", F, "            second->used_tms[second->n_used_tms++] = carried[i];\n", "            ;\n"),
     ("caught-half-ignores-what-shows", F, "    for (int i = 0; i < p->n_moves; i++) if (learns(&l, p->moves[i])) moves[k++] = p->moves[i];\n", ""),
-    ("enemies-never-fused", "gc_encounter.c", "    ec->enemy_fusion_chance = GC_FM_ENEMY_FUSION_CHANCE;", "    ;"),
-    ("enemies-half-of-them-fused", "gc_encounter.c", "    ec->enemy_fusion_chance = GC_FM_ENEMY_FUSION_CHANCE;", "    ec->enemy_fusion_chance = 0.5;"),
+    ("enemies-never-fused", "gc_encounter.c", "    ec->enemy_fusion_chance = wild && gc_fm_mod(run, GC_FM_FUSE_ALL) ? 1.0 : GC_FM_ENEMY_FUSION_CHANCE;", "    ;"),
+    # the Fusion Modifiers
+    ("fuse-everything-ignored", "gc_encounter.c", "wild && gc_fm_mod(run, GC_FM_FUSE_ALL)", "false"),
+    ("wild-art-ignored", "gc_encounter.c", "    gc_fm_fix_fusion(run, &run->run, &wc.enemy, w.species, &w.mon);\n", ""),
+    ("trainer-art-ignored", "gc_encounter.c", "    gc_fm_fix_fusion(state->run, r, ec, ec->species, g);\n", ""),
+    ("hard-levels-ignored", F, "return gc_fm_mod(run, GC_FM_HARD) ? (level * 11 + 9) / 10 : level;", "return level;"),
+    ("revives-in-the-shop", "gc_phases.c", "            if (gc_fm_mod(run, GC_FM_NO_REVIVING)\n", "            if (false\n"),
+    ("revives-in-the-rewards", "gc_reward.c", "    if (gc_fm_mod(run, GC_FM_NO_REVIVING)) c->challenges |= 1u << CHALLENGES_HARDCORE;", "    ;"),
+    ("heal-revives", "gc_phases.c", " || gc_fm_mod(run, GC_FM_NO_REVIVING);", ";"),
+    ("fainted-fuse", "gc_fusion.c", "return !(gc_run_no_revive(run) && p->hp <= 0);", "return true;"),
+    ("fainted-to-the-pc", F, "if (!able(run, c->a) || (gc_run_no_revive(run) && run->party[c->a].b.hp <= 0)) {", "if (!able(run, c->a)) {"),
+    ("modifiers-not-saved", "gc_save.c", "const size_t ms=section_start(&w,\"fusion_mods\");put_block(&w,fusion_mods_fields,NF(fusion_mods_fields),&run->fm,sizeof run->fm,1);section_end(&w,ms);", ";"),
+    ("enemies-half-of-them-fused", "gc_encounter.c", "    ec->enemy_fusion_chance = wild && gc_fm_mod(run, GC_FM_FUSE_ALL) ? 1.0 : GC_FM_ENEMY_FUSION_CHANCE;", "    ec->enemy_fusion_chance = 0.5;"),
 ]
 
 test = root / "tests/fusion_mode_host_test.c"

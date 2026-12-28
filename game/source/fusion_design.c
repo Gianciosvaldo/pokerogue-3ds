@@ -71,6 +71,11 @@ bool fdes_pair(const menu_mon* m, uint16_t* head, uint16_t* body) {
   return reverse;
 }
 
+bool fdes_custom_art(int species, int form, int fusion_species, int fusion_form) {
+  if (!ifpak_open_default()) return true; /* no pack: nothing to choose among, and fusions stay as they are */
+  return !form && !fusion_form && ifpak_has((uint16_t)species, (uint16_t)fusion_species);
+}
+
 static bool design_tag(const menu_mon* m, int design, uint32_t* tag) {
   uint16_t head, body;
   fdes_pair(m, &head, &body);

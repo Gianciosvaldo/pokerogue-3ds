@@ -574,6 +574,9 @@ static bool do_split(gc_run *run, const gc_choice *c, const char **why, bool *mo
         REFUSE("partyUiHandler:noEnergy");
     const int slot = box_free(run);
     if (b != GC_SPLIT_NOBODY && c->c == GC_LEAVE_PC && (slot < 0 || (b >= 0 && !box_takes_items(run, run->party[b].b.id)))) REFUSE("the PC is full");
+    /* No Reviving: the PC gives back at full HP, so it takes no fainted Pokemon */
+    if (b != GC_SPLIT_NOBODY && c->c == GC_LEAVE_PC && gc_run_no_revive(run) && (b == GC_SPLIT_SECOND ? !fights : run->party[b].b.hp <= 0))
+        REFUSE("partyUiHandler:noEnergy");
 
     split(run, &run->party[a], &h, &first, &second);
     uint16_t carried[4], fused[4];
@@ -663,7 +666,7 @@ static bool pc_do(gc_run *run, const gc_choice *c, const char **why)
         const int slot = c->b == -1 ? box_free(run) : c->b;
         if (!party_a) { *why = "no such member"; return false; }
         if (slot < 0 || slot >= GC_BOX_SLOTS || box[slot].species) { *why = c->b == -1 ? "the PC is full" : "that place is taken"; return false; }
-        if (!able(run, c->a)) { *why = "partyUiHandler:noEnergy"; return false; }
+        if (!able(run, c->a) || (gc_run_no_revive(run) && run->party[c->a].b.hp <= 0)) { *why = "partyUiHandler:noEnergy"; return false; }
         if (!box_takes_items(run, run->party[c->a].b.id)) { *why = "the PC is full"; return false; }
         out = run->party[c->a];
         put_in_box(run, &out, slot);
@@ -681,6 +684,7 @@ static bool pc_do(gc_run *run, const gc_choice *c, const char **why)
         break;
     case GC_CH_PC_SWAP: {
         if (!party_a || !box_b || !box[c->b].species) { *why = "nothing in that place"; return false; }
+        if (gc_run_no_revive(run) && run->party[c->a].b.hp <= 0) { *why = "partyUiHandler:noEnergy"; return false; }
         out = run->party[c->a];
         const int gives = count_items(run->items, run->n_items, out.b.id), takes = count_items(run->fm.items, run->fm.n_items, box[c->b].id);
         if (run->fm.n_items + gives > GC_BOX_ITEMS || run->n_items - gives + takes > PR_MAX_MODIFIERS) { *why = "too many items"; return false; }
@@ -730,6 +734,52 @@ bool gc_fm_pc_choose(gc_run *run, const gc_choice *c, const char **why, bool *ok
     }
     *ok = pc_do(run, c, why);
     return false;
+}
+
+static gc_fusion_art_fn fusion_art;
+void gc_set_fusion_art(gc_fusion_art_fn fn) { fusion_art = fn; }
+
+bool gc_fm_mod(const gc_run *run, int mod) { return run->fm.on && run->fm.mods[mod] != 0; }
+
+bool gc_run_no_revive(const gc_run *run)
+{
+    return gc_fm_mod(run, GC_FM_NO_REVIVING)
+        || (run->run.has_challenges && (run->run.challenge_flags & (1u << CHALLENGES_HARDCORE)));
+}
+
+int gc_fm_trainer_level(const gc_run *run, int level)
+{
+    return gc_fm_mod(run, GC_FM_HARD) ? (level * 11 + 9) / 10 : level;   /* ceil(level * 1.1) */
+}
+
+#define ART_TRIES 100   /* a first species few pictures have gets this many draws of a second one */
+
+void gc_fm_fix_fusion(const gc_run *run, pr_run *r, const pr_enemy_gen_ctx *ec, int species, pr_enemy_gen *g)
+{
+    if (!gc_fm_mod(run, ec->trainer_slot ? GC_FM_TRAINER_CUSTOM : GC_FM_WILD_CUSTOM) || !fusion_art || g->fusion_species <= 0) return;
+    pr_enemy_gen_ctx c = *ec;
+    c.species = species;
+    for (int i = 0; i < ART_TRIES; i++) {
+        if (fusion_art(species, g->form, g->fusion_species, g->fusion_form)) return;
+        if (pr_run_generate_fusion(r, &c, g) < 0) break;
+    }
+    if (!fusion_art(species, g->form, g->fusion_species, g->fusion_form)) g->fusion_species = -1;
+    /* the constructor rolled the Tera type from the first pair's types: it stays one of the Pokemon's own */
+    int8_t types[2];
+    const int n = pr_run_enemy_types(g, species, types);
+    if (n > 0 && g->tera_type != types[0] && (n < 2 || g->tera_type != types[1])) g->tera_type = types[0];
+}
+
+bool gc_run_set_fusion_mods(gc_run *run, const uint8_t mods[GC_FM_MOD_COUNT], const char **why)
+{
+    const char *dummy;
+    if (!why) why = &dummy;
+    if (!run->fm.on) { *why = "not a Classic (Fusion) run"; return false; }
+    if (run->screen.kind != GC_SCREEN_STARTERS) { *why = "not on the starter screen"; return false; }
+    for (int i = 0; i < GC_FM_MOD_COUNT; i++)
+        if (mods[i] > 1) { *why = "not a value of the modifier"; return false; }
+    memcpy(run->fm.mods, mods, GC_FM_MOD_COUNT);
+    return true;
 }
 
 bool gc_run_set_fusion_mode(gc_run *run, const char **why)

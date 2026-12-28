@@ -510,7 +510,7 @@ static const char* filter_tera_shard(void* ctx,int slot) {
  * answers game-core takes: the item, Splice and transfer screens, and the release prompt of a catch. The battle's switch screen and Check
  * Team would offer Release alone, and game-core has no release there, so they keep their usual options (CHALLENGE-VALIDATION.md, PR 3). */
 static bool hardcore_run(const gc_run* run) {
-  return run && run->run.has_challenges && (run->run.challenge_flags & (1u << CHALLENGES_HARDCORE));
+  return run && gc_run_no_revive(run);
 }
 
 static void open_item(const void* gc_run_ptr, int pmode, bool target_move, int tm_move, bool tera_shard, void (*on_pick)(int slot, int move_slot, void* arg), void* arg) {
