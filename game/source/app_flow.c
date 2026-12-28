@@ -57,7 +57,8 @@ static struct {
   rset_values settings;     /* the run settings screen's last values */
   gc_challenge_set challenges;  /* Challenge Mode: the challenge screen's last values (the screen opens on them again) */
   bool challenges_chosen;   /* ... and the player has confirmed them for the run about to start (cleared when the run settings start again) */
-  uint8_t fusion_mods[GC_FM_MOD_COUNT];  /* Classic (Fusion): the Fusion Modifiers screen's last values */
+  uint8_t fusion_mods[FMM_COUNT];  /* Classic (Fusion): the Fusion Modifiers screen's last values */
+  uint16_t fusion_drawn[SH_LOTTERY_PICKS]; /* ... the Starter Lottery's draws that no run has begun with yet: kept, so there is no drawing again */
   bool fusion_mods_chosen;  /* ... confirmed, as challenges_chosen */
   char note[CS_WHY_LEN + 64];
 } A;
@@ -189,7 +190,12 @@ static void start_new_run(int slot, const gc_starter* team, int n_team, bool fro
   rsv_set_title_fusion(c.fusion);
 }
 
-static void on_starters_chosen(const gc_starter* team, int n, void* arg) { start_new_run((int)(long)arg, team, n, true); }
+static bool lottery_on(void) { return A.fusion && A.settings.mode == GAME_MODES_CLASSIC && A.fusion_mods[FMM_LOTTERY]; }
+
+static void on_starters_chosen(const gc_starter* team, int n, void* arg) {
+  if (lottery_on()) memset(A.fusion_drawn, 0, sizeof A.fusion_drawn); /* the draw is used: the next run draws again */
+  start_new_run((int)(long)arg, team, n, true);
+}
 
 static void new_run_in(int slot);
 
@@ -216,7 +222,7 @@ static void on_challenges_start(const gc_challenge_set* set, void* arg) {
 }
 
 /* the Fusion Modifiers screen's Start: the values are the run's; the starter select follows */
-static void on_fusion_mods_start(const uint8_t values[GC_FM_MOD_COUNT], void* arg) {
+static void on_fusion_mods_start(const uint8_t values[FMM_COUNT], void* arg) {
   memcpy(A.fusion_mods, values, sizeof A.fusion_mods);
   A.fusion_mods_chosen = true;
   new_run_in((int)(long)arg);
@@ -294,7 +300,8 @@ static void new_run_in(int slot) {
     return;
   }
   const sh_events ev = {.on_start=on_starters_chosen,.on_exit=on_starters_exit,.arg=(void*)(long)slot,
-                        .mode=A.settings.mode,.challenges=A.settings.mode==GAME_MODES_CHALLENGE?&A.challenges:NULL};
+                        .mode=A.settings.mode,.challenges=A.settings.mode==GAME_MODES_CHALLENGE?&A.challenges:NULL,
+                        .lottery=lottery_on()?A.fusion_drawn:NULL};
   if (!sh_open(sysd_get(), text, &ev)) tell("There is no Pokemon to start with.");
 }
 

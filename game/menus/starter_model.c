@@ -109,14 +109,139 @@ double sm_value(const sm_model* m) {
   return v;
 }
 
+/* ---------------------------------------------------------------- Starter Lottery */
+
+/* What a draw has to leave room for, read off the list once: the cheapest species outside the team, as many as draws still to come after this one,
+ * and one more (in case the species drawn is among them). One pass over the list, so a whole page or wheel costs no more than one species */
+typedef struct {
+  double low[SM_LOTTERY_SPINS]; /* ascending */
+  int have, after;
+  double value;
+} lot_room;
+
+static void lot_scan(const sm_model* m, lot_room* r) {
+  memset(r, 0, sizeof *r);
+  r->after = SM_LOTTERY_SPINS - m->n_party - 1;
+  r->value = sm_value(m);
+  if (!m->lottery || r->after < 0) return;
+  const int want = r->after + 1;
+  for (int i = 0; i < m->n; i++) {
+    const sm_entry* e = &m->entries[i];
+    if (r->have == want && e->cost >= r->low[want - 1]) continue;
+    if (sm_in_party(m, e->species, NULL)) continue;
+    int at = r->have < want ? r->have : want - 1;
+    while (at > 0 && r->low[at - 1] > e->cost) {
+      r->low[at] = r->low[at - 1];
+      at--;
+    }
+    r->low[at] = e->cost;
+    if (r->have < want) r->have++;
+  }
+}
+
+/* drawing `e` now leaves every later draw a species it can pay for */
+static bool lot_ok(const sm_model* m, const lot_room* r, const sm_entry* e) {
+  if (!m->lottery || !e || r->after < 0 || r->have < r->after + 1 || sm_in_party(m, e->species, NULL)) return false; /* have counts `e` itself */
+  double rest = 0;
+  for (int i = 0; i < r->after; i++) rest += r->low[i];
+  /* `e` among the cheapest: the next one up takes its place */
+  if (r->after > 0 && e->cost <= r->low[r->after - 1]) rest += r->low[r->after] - e->cost;
+  return r->value + e->cost + rest <= (double)m->budget;
+}
+
+/* how many species the next draw can land on, and the eligible one at or before list index `here` */
+static int lot_count(const sm_model* m, const lot_room* r, int here, int* from) {
+  int count = 0;
+  for (int i = 0; i < m->n; i++) {
+    if (!lot_ok(m, r, &m->entries[i])) continue;
+    if (from && i <= here) *from = count;
+    count++;
+  }
+  return count;
+}
+
+void sm_set_lottery(sm_model* m) { m->lottery = true; }
+
+bool sm_lottery_eligible(const sm_model* m, uint16_t species) {
+  lot_room r;
+  lot_scan(m, &r);
+  return lot_ok(m, &r, sm_find(m, species));
+}
+
+static bool lot_any(const sm_model* m, const lot_room* r) {
+  for (int i = 0; i < m->n; i++)
+    if (lot_ok(m, r, &m->entries[i])) return true;
+  return false;
+}
+
+int sm_lottery_left(const sm_model* m) {
+  if (!m->lottery || m->n_party >= SM_LOTTERY_SPINS) return 0;
+  lot_room r;
+  lot_scan(m, &r);
+  return lot_any(m, &r) ? SM_LOTTERY_SPINS - m->n_party : 0;
+}
+
+/* the `k`th eligible list index */
+static int eligible_at(const sm_model* m, const lot_room* r, int k) {
+  for (int i = 0; i < m->n; i++)
+    if (lot_ok(m, r, &m->entries[i]) && k-- == 0) return i;
+  return 0;
+}
+
+int sm_lottery_path(const sm_model* m, int path[SM_WHEEL_MAX]) {
+  if (!m->lottery || m->n_party >= SM_LOTTERY_SPINS) return 0;
+  lot_room r;
+  lot_scan(m, &r);
+  int from = 0;
+  const int count = lot_count(m, &r, abs_index(m), &from);
+  if (!count) return 0;
+  int target = m->rnd ? m->rnd(m->rnd_ctx, count) : 0;
+  if (target < 0 || target >= count) target = 0;
+  /* a short list goes round from the cursor until the wheel has turned for a while; a long one would take far too long: its last 48 cells */
+  int steps = count + (target - from + count) % count;
+  while (steps < 34) steps += count;
+  if (steps > SM_WHEEL_MAX - 4) steps = 48;
+  for (int k = 0; k < steps; k++) path[k] = eligible_at(m, &r, ((target - (steps - 1) + k) % count + count) % count);
+  return steps;
+}
+
+bool sm_lottery_land(sm_model* m, uint16_t species) {
+  if (!sm_lottery_eligible(m, species)) return false;
+  m->party[m->n_party++] = species;
+  return true;
+}
+
+void sm_show(sm_model* m, int i) {
+  if (i < 0 || i >= m->n) return;
+  const int row = i / SM_COLS;
+  if (row < m->scroll) m->scroll = row;
+  if (row >= m->scroll + SM_ROWS) m->scroll = row - SM_ROWS + 1;
+  m->cursor = i - m->scroll * SM_COLS;
+  m->focus = SM_GRID;
+  m->shown = 0;
+}
+
 bool sm_can_add(const sm_model* m, uint16_t species) {
+  if (m->lottery) return false;
   const sm_entry* e = sm_find(m, species);
   if (!e || sm_in_party(m, species, NULL) || m->n_party >= SM_TEAM_MAX) return false;
   if (m->pick_ok && !m->pick_ok(m->rnd_ctx, species, m->party, m->n_party)) return false; /* :1584 isValidForChallenge */
   return sm_value(m) + e->cost <= (double)m->budget; /* :1595 */
 }
 
+void sm_page_lit(const sm_model* m, bool lit[SM_PAGE]) {
+  /* Starter Lottery: greyed when the next draw cannot land on it; with no draw left nothing is */
+  lot_room r;
+  if (m->lottery) lot_scan(m, &r);
+  const bool drawing = m->lottery && m->n_party < SM_LOTTERY_SPINS && lot_any(m, &r);
+  for (int i = 0; i < SM_PAGE; i++) {
+    const sm_entry* e = sm_cell(m, i);
+    lit[i] = e && (m->lottery ? !drawing || sm_in_party(m, e->species, NULL) || lot_ok(m, &r, e) : sm_lit(m, e));
+  }
+}
+
 bool sm_lit(const sm_model* m, const sm_entry* e) {
+  if (m->lottery) return !sm_lottery_left(m) || sm_in_party(m, e->species, NULL) || sm_lottery_eligible(m, e->species);
   if ((double)m->budget - sm_value(m) < e->cost) return false; /* :3065-3106 */
   /* a challenge's invalid species is greyed unless it is in the team already (:3112-3118) */
   return !m->pick_ok || m->pick_ok(m->rnd_ctx, e->species, m->party, m->n_party) || sm_in_party(m, e->species, NULL);
@@ -128,7 +253,7 @@ void sm_set_challenge(sm_model* m, bool (*pick_ok)(void*, uint16_t, const uint16
 }
 
 /* tryStart's first test (:3125 isPartyValid): a team, with a member valid for the challenges */
-static bool can_start(const sm_model* m) { return m->n_party > 0 && (!m->party_ok || m->party_ok(m->rnd_ctx, m->party, m->n_party)); }
+static bool can_start(const sm_model* m) { return m->n_party > 0 && !sm_lottery_left(m) && (!m->party_ok || m->party_ok(m->rnd_ctx, m->party, m->n_party)); }
 
 bool sm_add(sm_model* m, uint16_t species) {
   if (!sm_can_add(m, species)) return false;
@@ -399,7 +524,7 @@ sm_result sm_input(sm_model* m, mui_button b) {
   if (b == MB_SUBMIT || b == MB_MENU) { /* tryStart(true) */
     r = !can_start(m) ? SM_ERROR : SM_ASK_START;
   } else if (b == MB_CANCEL) {
-    if (m->n_party > 0) {
+    if (m->n_party > 0 && !m->lottery) { /* a drawn team stays */
       sm_remove(m, m->n_party - 1);
       r = SM_OK;
     } else {
@@ -407,6 +532,12 @@ sm_result sm_input(sm_model* m, mui_button b) {
     }
   } else if (b == MB_STATS) {
     r = SM_FILTER;
+  } else if (m->lottery && b == MB_ACTION && (m->focus == SM_GRID || m->focus == SM_RANDOM)) {
+    /* the wheel while a draw is left; after that A on a species of the team opens its menu */
+    const uint16_t sp = species_at_cursor(m);
+    r = sm_lottery_left(m) ? SM_SPIN : sp && sm_in_party(m, sp, NULL) ? SM_MENU : SM_ERROR;
+  } else if (m->lottery && b == MB_ACTION && m->focus == SM_PARTY) {
+    r = SM_MENU;
   } else if (m->focus == SM_PARTY) {
     r = party_input(m, b);
   } else if (m->focus == SM_START) {

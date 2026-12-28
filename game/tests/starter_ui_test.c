@@ -1559,6 +1559,146 @@ static void test_long_names(void) {
   CHECK(g_room[1].n >= 1 && !strcmp(g_room[1].text, "Sir Fluffington III!") && g_room[1].left == 6, "a wide nickname stays whole inside its room: '%s'", g_room[1].text);
 }
 
+/* ------------------------------------------------------------------ Starter Lottery */
+
+static uint16_t g_kept[SH_LOTTERY_PICKS];
+static bool open_lottery(void) {
+  memset(&R, 0, sizeof R);
+  g_screen = NULL;g_option_cb=NULL;
+  reset_logs();
+  sh_events ev = {on_start, on_exit_cb, NULL};
+  ev.mode = GAME_MODES_CLASSIC;
+  ev.lottery = g_kept;
+  return sh_open(&SYS, NULL, &ev);
+}
+/* lets the wheel turn to its end; how long it took, ms */
+static float spin_out(void) {
+  float ms = 0;
+  while (starter_spinning() && ms < 30000) {
+    tick(16.7f);
+    ms += 16.7f;
+  }
+  return ms;
+}
+
+static void test_lottery(void) {
+  /* a box much bigger than the screen */
+  random_system(300);
+  memset(g_kept, 0, sizeof g_kept);
+  CHECK(open_lottery(), "open");
+  draw();
+  CHECK(drawn("Spin 1/3") && drawn("0/10") && !drawn("starterSelectUiHandler:randomize") && !drawn("Filter"), "the lottery's button and no filter");
+  press(MB_STATS);
+  CHECK(!g_option_cb, "SELECT opens no filter");
+
+  for (int k = 0; k < 3; k++) {
+    reset_logs();
+    press(MB_ACTION);
+    CHECK(starter_spinning(), "draw %d: A spins", k);
+    draw();
+    CHECK(drawn("????") && drawn("???") && !drawn("Ability:") && !drawn("starterSelectUiHandler:ability"), "the panel says nothing while it turns");
+    /* no button or tap stops or changes anything */
+    press(MB_ACTION);
+    press(MB_CANCEL);
+    press(MB_MENU);
+    press(MB_DOWN);
+    const int was_cursor = starter_model()->cursor, was_scroll = starter_model()->scroll;
+    const sm_focus was_focus = starter_model()->focus;
+    tap(was_cursor == 0 ? 128 + SM_CELL_W : 128, 30); /* another cell of the first row on screen */
+    tap(300, 165);                                     /* Start */
+    CHECK(starter_model()->cursor == was_cursor && starter_model()->scroll == was_scroll && starter_model()->focus == was_focus, "a tap moves nothing");
+    CHECK(starter_spinning() && starter_model()->n_party == k && !g_option_cb, "nothing answers");
+    const float ms = spin_out();
+    CHECK(!starter_spinning() && ms > 2000 && ms < 12000, "the wheel stops after %g ms", ms);
+    CHECK(count_in(g_sfx, "cry/") == 1 && count_in(g_sfx, "ui/select") >= 34, "a tick a cell and the cry");
+    CHECK(starter_model()->n_party == k + 1 && g_kept[k] == starter_model()->party[k], "it joins and is kept");
+    CHECK(sm_species(starter_model()) == starter_model()->party[k], "the cursor is on it");
+    draw();
+    CHECK(drawn("Customize") && drawn("menu:rename") && drawn("Continue") && !drawn("removeFromParty") && !drawn("menu:cancel"), "its menu");
+    press(MB_CANCEL); /* Continue */
+    draw();
+    CHECK(!drawn("Continue"), "closed");
+    if (k < 2) {
+      char want[16];
+      snprintf(want, sizeof want, "Spin %d/3", k + 2);
+      CHECK(drawn(want), "%s", want);
+      press(MB_MENU);
+      tick(2500);
+      draw();
+      CHECK(!drawn("confirm box"), "Start waits for the third draw");
+    }
+  }
+  draw();
+  CHECK(drawn("Done") && !drawn("Spin "), "all drawn");
+  const sm_model* m = starter_model();
+  CHECK(m->party[0] != m->party[1] && m->party[0] != m->party[2] && m->party[1] != m->party[2] && sm_value(m) <= 10, "three species, 10 points at most");
+  uint16_t drawn_team[3];
+  memcpy(drawn_team, m->party, sizeof drawn_team);
+
+  /* leaving and opening again: the same team, and no draw */
+  press(MB_CANCEL);
+  tick(2500);
+  press(MB_ACTION);
+  CHECK(R.exited == 1, "B asks to leave");
+  CHECK(open_lottery(), "again");
+  CHECK(starter_model()->n_party == 3 && !memcmp(starter_model()->party, drawn_team, sizeof drawn_team) && !memcmp(g_kept, drawn_team, sizeof drawn_team),
+        "the draw stays");
+  press(MB_ACTION);
+  CHECK(!starter_spinning(), "no fourth draw");
+  if (g_option_cb) option_answer(-2);
+  if (starter_model()->n_party) press(MB_CANCEL);
+  tick(2500);
+  press(MB_CANCEL); /* No */
+
+  /* a drawn species' menu reaches Customize, and Start takes the three */
+  CHECK(open_lottery(), "and again");
+  press(MB_MENU);
+  tick(2500);
+  press(MB_ACTION);
+  CHECK(R.started == 1 && R.n_team == 3, "the team of %d", R.n_team);
+  const char* why = NULL;
+  CHECK(core_takes(R.team, R.n_team, &why), "game-core takes it: %s", why ? why : "");
+
+  /* one draw made before leaving: two to go, from the second */
+  random_system(40);
+  memset(g_kept, 0, sizeof g_kept);
+  CHECK(open_lottery(), "open");
+  press(MB_ACTION);
+  spin_out();
+  press(MB_CANCEL); /* Continue */
+  const uint16_t one_drawn = g_kept[0];
+  CHECK(open_lottery(), "reopened");
+  draw();
+  CHECK(drawn("Spin 2/3") && starter_model()->n_party == 1 && starter_model()->party[0] == one_drawn, "from the second");
+
+  /* a kept species that is no longer in the box does not stay */
+  memset(g_kept, 0, sizeof g_kept);
+  g_kept[0] = 9999;
+  CHECK(open_lottery(), "open");
+  CHECK(starter_model()->n_party == 0 && !g_kept[0], "dropped");
+
+  /* many draws on random boxes: always three, always within the budget, always a team the run takes */
+  for (int i = 0; i < 60; i++) {
+    random_system((int)rnd(400));
+    memset(g_kept, 0, sizeof g_kept);
+    CHECK(open_lottery(), "open %d", i);
+    for (int k = 0; k < 3; k++) {
+      /* from anywhere on the grid */
+      for (int s = (int)rnd(12); s > 0; s--) press(rnd(2) ? MB_DOWN : MB_UP);
+      if (starter_model()->focus != SM_GRID) tap(128, 30);
+      if (g_option_cb) option_answer(-2);
+      press(MB_ACTION);
+      spin_out();
+      if (starter_model()->n_party == k + 1) press(MB_CANCEL);
+    }
+    CHECK(starter_model()->n_party == 3 && sm_value(starter_model()) <= 10, "box %d: %d drawn", i, starter_model()->n_party);
+    press(MB_MENU);
+    tick(2500);
+    press(MB_ACTION);
+    CHECK(R.started == 1 && core_takes(R.team, R.n_team, &why), "box %d: %s", i, why ? why : "");
+  }
+}
+
 int main(int argc, char** argv) {
   const int sessions = argc > 1 ? atoi(argv[1]) : 200;
   test_candy_cost_reductions();
@@ -1569,6 +1709,7 @@ int main(int argc, char** argv) {
   test_customization();
   test_cycle_buttons();
   test_no_hidden_ability_purchase();
+  test_lottery();
   test_happy_path();
   test_touch();
   test_sprite_retry();

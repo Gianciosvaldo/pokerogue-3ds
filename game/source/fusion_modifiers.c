@@ -11,7 +11,7 @@ static const struct {
   uint8_t mod;
   const char* name;
   const char* desc;
-} ROWS[GC_FM_MOD_COUNT] = {
+} ROWS[FMM_COUNT] = {
     {GC_FM_WILD_CUSTOM, "Wild Custom Sprites", "Fused wild Pok\xC3\xA9mon only come in pairs that have an Infinite Fusion picture."},
     {GC_FM_TRAINER_CUSTOM, "Trainer Custom Sprites", "Fused trainer Pok\xC3\xA9mon only come in pairs that have an Infinite Fusion picture."},
     {GC_FM_FUSE_ALL, "Fuse Everything", "Every wild Pok\xC3\xA9mon is met already fused. Off: one in four."},
@@ -22,6 +22,7 @@ static const struct {
     {GC_FM_TRAINER_DEGREE, "Trainer Randomness", "How far a replacement's base stat total may differ. Higher is more random."},
     {GC_FM_NO_REVIVING, "No Reviving", "Fainted Pok\xC3\xA9mon cannot be revived."},
     {GC_FM_HARD, "Difficulty", "Hard: trainers' Pok\xC3\xA9mon are 10% higher in level."},
+    {FMM_LOTTERY, "Starter Lottery", "A spinning wheel draws your three starters, 10 points at most."},
 };
 
 static bool is_degree(int mod) { return gc_fm_mod_max(mod) > 1; }
@@ -35,7 +36,7 @@ int fmm_mod(int row) { return ROWS[row].mod; }
 void fmm_init(fmm_model* m, const uint8_t* initial, bool pictures) {
   memset(m, 0, sizeof *m);
   m->pictures = pictures;
-  for (int row = 0; row < GC_FM_MOD_COUNT; row++) {
+  for (int row = 0; row < FMM_COUNT; row++) {
     const int mod = ROWS[row].mod;
     m->v[mod] = is_degree(mod) ? GC_FM_DEGREE_DEFAULT : 0;
     if (initial && initial[mod] >= lowest(mod) && initial[mod] <= gc_fm_mod_max(mod) && !locked(m, row)) m->v[mod] = initial[mod];
@@ -44,11 +45,11 @@ void fmm_init(fmm_model* m, const uint8_t* initial, bool pictures) {
 
 int fmm_visible(const fmm_model* m) {
   (void)m;
-  return GC_FM_MOD_COUNT < CHM_VISIBLE ? GC_FM_MOD_COUNT : CHM_VISIBLE;
+  return FMM_COUNT < CHM_VISIBLE ? FMM_COUNT : CHM_VISIBLE;
 }
 
 void fmm_move(fmm_model* m, int dir) {
-  m->cursor = ((m->cursor + dir) % GC_FM_MOD_COUNT + GC_FM_MOD_COUNT) % GC_FM_MOD_COUNT;
+  m->cursor = ((m->cursor + dir) % FMM_COUNT + FMM_COUNT) % FMM_COUNT;
   const int vis = fmm_visible(m);
   if (m->cursor < m->scroll) m->scroll = m->cursor;
   if (m->cursor >= m->scroll + vis) m->scroll = m->cursor - vis + 1;
@@ -112,7 +113,7 @@ static bool fm_input(ui_screen* s, ui_button b) {
     case BTN_ACTION: {
       ui_play_select();
       const fmsel_args a = F.a;
-      uint8_t v[GC_FM_MOD_COUNT];
+      uint8_t v[FMM_COUNT];
       memcpy(v, F.m.v, sizeof v);
       ui_pop();
       if (a.on_start) a.on_start(v, a.arg);

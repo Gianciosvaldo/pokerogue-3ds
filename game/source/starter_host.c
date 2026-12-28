@@ -96,6 +96,16 @@ static void on_exit_cb(void* ctx) {
   if (H.ev.on_exit) H.ev.on_exit(H.ev.arg);
 }
 
+/* Starter Lottery: what the wheel landed on, for the caller to hand back if the screen is opened again */
+static void landed(void* ctx, uint16_t species) {
+  (void)ctx;
+  for (int i = 0; H.ev.lottery && i < SH_LOTTERY_PICKS; i++)
+    if (!H.ev.lottery[i]) {
+      H.ev.lottery[i] = species;
+      return;
+    }
+}
+
 /* The options stay alive until ui_push_options pops and calls us back. */
 enum { EDIT_TOP, EDIT_NATURE, EDIT_SHINY, EDIT_ABILITY, EDIT_SLOTS, EDIT_MOVES, EDIT_CANDY, EDIT_FORM, EDIT_GENDER };
 extern const char* const menu_nature_keys[];
@@ -524,13 +534,24 @@ bool sh_open(gc_system* sys, const char* notice, const sh_events* ev) {
   }
   H.rng = 0x9E3779B9u ^ (uint32_t)(ui_now() * 1000.0f) ^ (ui_frame() * 2654435761u);
   if (!H.rng) H.rng = 1;
-  const starter_args args = {H.entries, H.n, gc_starter_budget(game_mode()), H.all, H.n_all};
+  starter_args args = {H.entries, H.n, gc_starter_budget(game_mode()), H.all, H.n_all};
+  uint16_t drawn[SH_LOTTERY_PICKS];
+  if (ev->lottery) {
+    memcpy(drawn, ev->lottery, sizeof drawn);
+    args.lottery = true;
+    args.drawn = drawn;
+    for (int i = 0; i < SH_LOTTERY_PICKS && drawn[i]; i++) args.n_drawn++;
+    memset(ev->lottery, 0, sizeof drawn); /* refilled with what is still a team: a species that left the box does not stay */
+  }
   starter_events events = {describe, on_start, on_exit_cb, rnd, NULL, configure, open_filter, filter_label, cycle, rename_starter};
   if (ev->challenges) {
     events.pick_ok = pick_ok;
     events.party_ok = party_ok;
   }
+  events.landed = landed;
+  if (ev->lottery) events.filter = NULL; /* the wheel turns over the whole box */
   starter_open(&args, &events);
+  for (int i = 0; ev->lottery && i < starter_model()->n_party; i++) ev->lottery[i] = starter_model()->party[i];
   /* ui_set on the screen that is already up would leave it first (sh_leave: starter_close) and the reopened screen would be dead: nothing
    * answers a button and the player is stuck on black. It is already the top screen and was opened above, so there is nothing to switch */
   if (!still_up) ui_set(&g_screen);

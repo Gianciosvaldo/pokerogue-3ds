@@ -20,10 +20,14 @@
 extern "C" {
 #endif
 
+/* The rows' values: the run's modifiers (GC_FM_*), then the one the app itself acts on, the Starter Lottery (the starter select draws the team;
+ * the run is not told) */
+enum { FMM_LOTTERY = GC_FM_MOD_COUNT, FMM_COUNT };
+
 typedef struct {
-  uint8_t v[GC_FM_MOD_COUNT];   /* the values, by GC_FM_* (not the rows' order: fmm_mod) */
+  uint8_t v[FMM_COUNT];   /* the values, by GC_FM_* (not the rows' order: fmm_mod) */
   bool pictures;                /* the picture pack is there */
-  int cursor, scroll;           /* the row under the cursor (0 .. GC_FM_MOD_COUNT - 1), the first row shown */
+  int cursor, scroll;           /* the row under the cursor (0 .. FMM_COUNT - 1), the first row shown */
 } fmm_model;
 
 /* the modifier (GC_FM_*) of a row */
@@ -42,9 +46,9 @@ const char* fmm_value(int row, int value, char out[8]);
 const char* fmm_desc(const fmm_model* m, int row);
 
 typedef struct {
-  uint8_t values[GC_FM_MOD_COUNT];  /* what the screen starts with (the last choice when it comes back from the starter select) */
+  uint8_t values[FMM_COUNT];  /* what the screen starts with (the last choice when it comes back from the starter select) */
   bool pictures;
-  void (*on_start)(const uint8_t values[GC_FM_MOD_COUNT], void* arg);
+  void (*on_start)(const uint8_t values[FMM_COUNT], void* arg);
   void (*on_back)(void* arg);
   void* arg;
 } fmsel_args;
