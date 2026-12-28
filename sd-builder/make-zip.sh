@@ -76,8 +76,20 @@ if find "$D" -type f -not -path "$D/files/extra-images/*" -not -path "$D/files/e
   echo "refusing: upstream content in the zip" >&2; exit 1
 fi
 
+# files/MANIFEST.txt: every file under files/ as "size<TAB>path", so that builder.py can stop at once, naming what is missing, when the zip was
+# only partly extracted (2026-12-28: pipeline, extra-images, game and the football sounds were missing on lorenzo's PC; the run found out after
+# 700 MB of downloads, with a traceback). Written last, so the sizes are the final ones (after the Windows line endings).
+python3 "$HERE/tools/write_manifest.py" "$D"
+
 rm -f "$OUT/PokeRogue-SD-Builder.zip"
 (cd "$STAGE" && TZ=UTC find PokeRogue-SD-Builder -exec touch -d '2026-01-01 00:00:00' {} + &&
   find PokeRogue-SD-Builder | LC_ALL=C sort | zip -q -X -D "$OUT/PokeRogue-SD-Builder.zip" -@)
 ls -l "$OUT/PokeRogue-SD-Builder.zip"
 unzip -l "$OUT/PokeRogue-SD-Builder.zip"
+# the manifest and the zip must agree, or every user's builder would stop (or never notice a gap)
+unzip -Z1 "$OUT/PokeRogue-SD-Builder.zip" | sed 's#^PokeRogue-SD-Builder/##' | LC_ALL=C sort > "$STAGE/zip.lst"
+cut -f2 "$D/files/MANIFEST.txt" | LC_ALL=C sort > "$STAGE/manifest.lst"
+if [ "$(grep -c . "$STAGE/manifest.lst")" -lt 1 ] || [ -n "$(LC_ALL=C comm -23 "$STAGE/manifest.lst" "$STAGE/zip.lst")" ] \
+   || [ -n "$(LC_ALL=C comm -13 "$STAGE/manifest.lst" "$STAGE/zip.lst" | grep '^files/' | grep -v '^files/MANIFEST.txt$')" ]; then
+  echo "refusing: files/MANIFEST.txt and the zip hold different files" >&2; exit 1
+fi
