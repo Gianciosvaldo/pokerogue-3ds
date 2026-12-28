@@ -296,6 +296,7 @@ static pr_reward_ctx *ctx_base(gc_run *run, bool count)
     /* globalScene.gameMode.challenges: what reward-core reads of them (Fresh Start's pool conditions, Flip Stat's stats, Hardcore's
      * revives). Only a Challenge Mode game has them */
     c->challenges = run->run.mode == GAME_MODES_CHALLENGE ? run->run.challenge_flags : 0;
+    if (gc_fm_mod(run, GC_FM_NO_REVIVING)) c->challenges |= 1u << CHALLENGES_HARDCORE;   /* Classic (Fusion): Hardcore's revive rules */
     return c;
 }
 

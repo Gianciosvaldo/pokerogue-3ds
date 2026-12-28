@@ -65,6 +65,7 @@ typedef struct {
   bool bizarre;
   /* A Classic run, custom or not: Classic (Fusion) (game-core gc_run_set_fusion_mode). A resumed run has it in its save. */
   bool fusion;
+  uint8_t fusion_mods[GC_FM_MOD_COUNT]; /* ... with these modifiers (the Fusion Modifiers screen); zero = all off */
   /* Upstream's battle style SWITCH (its default): a wild or mystery-encounter battle's start asks "Will you switch?" (CheckSwitchPhase). false = the SET
    * style: no question. Not saved with the run, so rs_start and rs_resume set it from here. */
   bool ask_switch;

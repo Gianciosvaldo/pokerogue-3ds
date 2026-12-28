@@ -208,6 +208,7 @@ int gc_breeder_generated[3][4];   /* each member's moveset as the constructor ma
 
 static bool make_member(gc_run *run, int e, int species, int level, gc_mon *out)
 {
+    level = gc_fm_trainer_level(run, level);   /* Classic (Fusion)'s Hard */
     pr_enemy_gen_ctx ec;
     gc_enemy_ctx(run, &ec);
     ec.species = species;

@@ -33,6 +33,8 @@
 #include "starter_data.h"
 #include "starter_host.h"
 #include "challenge_select.h"
+#include "fusion_modifiers.h"
+#include "ifpak.h"
 #include "football_screen.h"
 #include "system_data.h"
 #include "title_screen.h"
@@ -55,6 +57,8 @@ static struct {
   rset_values settings;     /* the run settings screen's last values */
   gc_challenge_set challenges;  /* Challenge Mode: the challenge screen's last values (the screen opens on them again) */
   bool challenges_chosen;   /* ... and the player has confirmed them for the run about to start (cleared when the run settings start again) */
+  uint8_t fusion_mods[GC_FM_MOD_COUNT];  /* Classic (Fusion): the Fusion Modifiers screen's last values */
+  bool fusion_mods_chosen;  /* ... confirmed, as challenges_chosen */
   char note[CS_WHY_LEN + 64];
 } A;
 
@@ -87,6 +91,7 @@ static rs_config run_config(int slot, bool fresh) {
   c.custom = A.custom;
   c.bizarre = A.custom && A.bizarre;
   c.fusion = A.fusion && A.settings.mode == GAME_MODES_CLASSIC;
+  if (c.fusion) memcpy(c.fusion_mods, A.fusion_mods, sizeof c.fusion_mods);
   c.ask_switch = gset_ask_switch(); /* Settings' Battle Style: SWITCH (upstream's default) asks "Will you switch?" at a wild battle's start, SET does not */
   c.mode = A.settings.mode;
   if (c.mode == GAME_MODES_CHALLENGE) c.challenges = A.challenges;
@@ -193,6 +198,11 @@ static void on_starters_exit(void* arg) {
     new_run_in((int)(long)arg);
     return;
   }
+  if (A.fusion && A.settings.mode == GAME_MODES_CLASSIC) {   /* Classic (Fusion): back to its modifiers, the same way */
+    A.fusion_mods_chosen = false;
+    new_run_in((int)(long)arg);
+    return;
+  }
   show_title();
 }
 
@@ -203,7 +213,14 @@ static void on_challenges_start(const gc_challenge_set* set, void* arg) {
   new_run_in((int)(long)arg);
 }
 
-/* B on the challenge screen: back to the title */
+/* the Fusion Modifiers screen's Start: the values are the run's; the starter select follows */
+static void on_fusion_mods_start(const uint8_t values[GC_FM_MOD_COUNT], void* arg) {
+  memcpy(A.fusion_mods, values, sizeof A.fusion_mods);
+  A.fusion_mods_chosen = true;
+  new_run_in((int)(long)arg);
+}
+
+/* B on the challenge screen or the Fusion Modifiers screen: back to the title */
 static void on_challenges_back(void* arg) {
   (void)arg;
   show_title();
@@ -265,6 +282,13 @@ static void new_run_in(int slot) {
   if (A.settings.mode == GAME_MODES_CHALLENGE && !A.challenges_chosen) {
     const chsel_args ca = {.values=A.challenges,.on_start=on_challenges_start,.on_back=on_challenges_back,.arg=(void*)(long)slot};
     chsel_open(&ca);
+    return;
+  }
+  /* Classic (Fusion): its modifiers first, then the starter select */
+  if (A.fusion && A.settings.mode == GAME_MODES_CLASSIC && !A.fusion_mods_chosen) {
+    fmsel_args fa = {.pictures=ifpak_open_default(),.on_start=on_fusion_mods_start,.on_back=on_challenges_back,.arg=(void*)(long)slot};
+    memcpy(fa.values, A.fusion_mods, sizeof fa.values);
+    fmsel_open(&fa);
     return;
   }
   const sh_events ev = {.on_start=on_starters_chosen,.on_exit=on_starters_exit,.arg=(void*)(long)slot,
@@ -437,7 +461,7 @@ static void on_settings_start(const rset_values* v, void* arg) {
   if((A.settings.mode==GAME_MODES_ENDLESS||A.settings.mode==GAME_MODES_CHALLENGE)&&(!sys||!sys->unlocks.endless_mode))A.settings.mode=GAME_MODES_CLASSIC;
   if(A.settings.mode==GAME_MODES_SPLICED_ENDLESS&&(!sys||!sys->unlocks.spliced_endless_mode))
     A.settings.mode=sys&&sys->unlocks.endless_mode?GAME_MODES_ENDLESS:GAME_MODES_CLASSIC;
-  A.challenges_chosen = false;
+  A.challenges_chosen = A.fusion_mods_chosen = false;
   A.bizarre = A.settings.mode == RSET_MODE_BIZARRE;
   A.fusion = A.settings.mode == RSET_MODE_FUSION;
   if (A.bizarre || A.fusion) A.settings.mode = GAME_MODES_CLASSIC;   /* the run underneath is a Classic one */

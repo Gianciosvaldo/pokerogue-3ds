@@ -61,6 +61,25 @@ typedef struct {
 
 void chsel_open(const chsel_args* a);
 
+/* The screen's look, for another screen of "name ... value" rows that must be the same (Fusion Modifiers, fusion_modifiers.h): the window with
+ * its title, `vis` rows and the last line, the cursor, and the strip below with the highlighted row's description. */
+typedef struct {
+  char key[64];   /* the description on show, and how long (ms) it has been (its scroll restarts with a new one) */
+  float ms;
+} chs_desc;
+/* the backdrop of the top screen, the bottom's ground: false when there is nothing more to draw on `which` */
+bool chs_draw_ground(int which);
+void chs_draw_window(const char* title, int vis);
+/* row i (0..vis-1): its name at the left, `value` at the right; with value NULL the caller draws it at (chs_value_x, *ry) */
+void chs_draw_row(int vis, int i, const char* name, const char* value, float* ry);
+float chs_value_x(void);
+/* the last line: `label` (Start) and "B: back", then the cursor beside row `shown_row` (0..vis-1) */
+void chs_draw_footer(int vis, const char* label, int shown_row);
+void chs_draw_desc(chs_desc* d, const char* key, const char* text);
+/* a tap at (x, y) of the bottom screen: the row 0..vis-1, or one of the two below, or CHS_TAP_NONE */
+enum { CHS_TAP_NONE = -1, CHS_TAP_START = -2, CHS_TAP_BACK = -3 };
+int chs_tap(int vis, float x, float y);
+
 #ifdef __cplusplus
 }
 #endif

@@ -455,6 +455,11 @@ bool gc_mystery_execute(gc_run *run, int option, int b, int c, const char **why,
 bool gc_mystery_pick_ok(const gc_run *run, int type, int option, int idx);   /* the option's party screen filter accepts the Pokemon */
 void gc_mystery_post(gc_run *run, const gc_rphase *p);
 bool gc_gen_wild(gc_run *run, int level);
+/* Classic (Fusion)'s modifiers (gc_fusion_mode.c) */
+bool gc_fm_mod(const gc_run *run, int mod);
+int gc_fm_trainer_level(const gc_run *run, int level);   /* Hard's +10% on a trainer's Pokemon's level */
+/* a CUSTOM modifier's pair without a picture draws its second half again (from `r`, the run or a member's RNG), else the Pokemon is not fused */
+void gc_fm_fix_fusion(const gc_run *run, pr_run *r, const pr_enemy_gen_ctx *ec, int species, pr_enemy_gen *g);
 bool gc_trainer_is_double(const gc_run *run);
 void gc_trainer_names(gc_run *run);               /* run->trainer_names for the current trainer */
 void gc_ev_trainer_dialogue(gc_run *run, int kind);   /* GC_EV_DIALOGUE for the current trainer (0 before the fight, 1 after it is won) */

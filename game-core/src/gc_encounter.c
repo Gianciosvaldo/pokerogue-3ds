@@ -408,11 +408,11 @@ static void moveset_modify(const gc_run *run, gc_mon *m)
 
 /* Classic (Fusion): "many of the wild pokemon (and in this case gym leaders, rivals etc. if possible) should be fused pokemon" (lorenzo). Upstream's own
  * roll for its fusion token does it, with this mode's chance, so the second species is chosen as in Endless (Spliced). Not the final boss */
-static void fusion_mode_enemies(const gc_run *run, pr_enemy_gen_ctx *ec)
+static void fusion_mode_enemies(const gc_run *run, pr_enemy_gen_ctx *ec, bool wild)
 {
     if (!run->fm.on || pr_run_is_wave_final(run->run.mode, run->wave)) return;
     ec->enemy_fusion_stacks = 1;
-    ec->enemy_fusion_chance = GC_FM_ENEMY_FUSION_CHANCE;
+    ec->enemy_fusion_chance = wild && gc_fm_mod(run, GC_FM_FUSE_ALL) ? 1.0 : GC_FM_ENEMY_FUSION_CHANCE;
 }
 
 /* A wild battle's enemy: the species and addEnemyPokemon's rolls (run-core), the moveset, then the rest
@@ -422,12 +422,15 @@ static bool gen_wild_slot(gc_run *run, int level,int idx)
     pr_wild_enemy_ctx wc;
     memset(&wc, 0, sizeof wc);
     gc_enemy_ctx(run, &wc.enemy);
-    fusion_mode_enemies(run, &wc.enemy);
+    fusion_mode_enemies(run, &wc.enemy, true);
     wc.level = level;
     wc.luck = gc_party_luck(run);
     wc.golden_bug_net = gc_item_stack(run, "GOLDEN_BUG_NET") > 0;
     pr_wild_enemy w;
     if (pr_run_gen_wild_enemy(&run->run, &wc, &w) < 0) return false;
+    wc.enemy.species = w.species;
+    wc.enemy.level = level;
+    gc_fm_fix_fusion(run, &run->run, &wc.enemy, w.species, &w.mon);
     gc_mon *m = &run->enemy[idx];
     gc_internal *in = gc_int(run);
     if (!idx) {
@@ -441,8 +444,6 @@ static bool gen_wild_slot(gc_run *run, int level,int idx)
         in->enemy_learned_form[idx] = (uint8_t)(target >= 0 ? target + 1 : 0);
     } else gc_port_enemy_moveset(run, m);
     moveset_modify(run, m);
-    wc.enemy.species = w.species;
-    wc.enemy.level = level;
     wc.enemy.boss = w.boss;
     wc.enemy.shiny_lock = w.shiny_lock;
     if (pr_run_enemy_pokemon_finish(&run->run, &wc.enemy, &w.mon) < 0) return false;
@@ -508,7 +509,7 @@ static int post_regen(void *user, void *gen, pr_rng *rng)
     p->tera_type = g->tera_type;   /* a postProcess's teraType (Tera Blast, the Tera STAB of the pool) */
     p->is_boss = g->boss_segments > 0;
     p->boss_segments = (uint8_t)(g->boss_segments > 0 ? g->boss_segments : 0);
-    if (g->level_set) p->level = (int32_t)g->level_set;   /* a rival's postProcess sets the slot's level first: the regeneration reads it (the stats stay the constructor's) */
+    if (g->level_set) p->level = (int32_t)gc_fm_trainer_level(st->run, g->level_set);   /* a rival's postProcess sets the slot's level first: the regeneration reads it (the stats stay the constructor's) */
     memset(p->moves, 0, sizeof p->moves);
     memset(p->pp_used, 0, sizeof p->pp_used);
     memset(p->pp_up, 0, sizeof p->pp_up);
@@ -554,7 +555,9 @@ static int finish_trainer_constructor(pr_run *r, const pr_enemy_gen_ctx *ec,
     const gc_trainer_config *tc = gc_trainer_config_of(ec->trainer_type);
     const bool will_tera = tc && (tc->tera_static & (1u << member));   /* willTerastallize(): the config's setInstantTera slots */
     gc_mon *m = &state->mons[member];
-    gc_mon_new_enemy(state->run, m, ec->species, ec->level, g, ec->trainer_slot);
+    gc_fm_fix_fusion(state->run, r, ec, ec->species, g);
+    const int level = gc_fm_trainer_level(state->run, ec->level);
+    gc_mon_new_enemy(state->run, m, ec->species, level, g, ec->trainer_slot);
     /* a closure member's whole constructor and postProcess run on its own RNG (g->evil_rng, a rival's g->rival_rng), the others' on the member RNG installed in r */
     pr_rng *rng = g->rival_pending ? &g->rival_rng : g->evil_pending ? &g->evil_rng : &r->rng;
     gc_int(state->run)->ctor_will_tera = will_tera;
@@ -564,13 +567,13 @@ static int finish_trainer_constructor(pr_run *r, const pr_enemy_gen_ctx *ec,
     memset(g->moveset, 0, sizeof g->moveset);
     for (int k = 0; k < m->b.n_moves; k++) g->moveset[k] = gc_int(state->run)->ctor_moves[member][k] = m->b.moves[k];
     pr_enemy_gen_ctx lec = *ec;
-    post_regen_state regen = {state->run, m, ec->species, ec->level, ec->trainer_slot, true, will_tera};
+    post_regen_state regen = {state->run, m, ec->species, level, ec->trainer_slot, true, will_tera};
     lec.post_regen = post_regen;
     lec.post_regen_user = &regen;
     if (pr_run_enemy_pokemon_finish(r, &lec, g) < 0) return -1;
     post_apply_moves(m, g);   /* what the closure's postProcess did to it */
     /* a rival's postProcess sets the slot's fixed level (pokemon.level = n) after the constructor made the moveset at the template's */
-    gc_refresh_enemy(state->run, m, ec->species, g->level_set ? g->level_set : ec->level, g, ec->trainer_slot);
+    gc_refresh_enemy(state->run, m, ec->species, g->level_set ? gc_fm_trainer_level(state->run, g->level_set) : level, g, ec->trainer_slot);
     state->ready[member] = true;
     return 1;
 }
@@ -589,7 +592,7 @@ static bool gen_trainer_party(gc_run *run, const pr_party_template *tpl, int tra
     pr_trainer_party_ctx tc;
     memset(&tc, 0, sizeof tc);
     gc_enemy_ctx(run, &tc.enemy);
-    fusion_mode_enemies(run, &tc.enemy);
+    fusion_mode_enemies(run, &tc.enemy, false);
     const pr_trainer_info *t = trainer_info(trainer_type);
     tc.is_double = (t && t->double_only) || variant == TRAINER_VARIANT_DOUBLE;
     tc.classic_wave20_trainer = run->wave == 20 && gc_is_classic_mode(run->run.mode);
@@ -617,14 +620,16 @@ static bool gen_trainer_party(gc_run *run, const pr_party_template *tpl, int tra
         ec.level = levels[e];
         ec.trainer_slot = tc.is_double && e % 2 ? TRAINER_SLOT_TRAINER_PARTNER : TRAINER_SLOT_TRAINER;
         gc_mon *m = &run->enemy[run->n_enemy];
-        gc_mon_new_enemy(run, m, party.species[e], levels[e], &party.mons[e], ec.trainer_slot);
+        const int level = gc_fm_trainer_level(run, levels[e]);
+        gc_fm_fix_fusion(run, &run->run, &ec, party.species[e], &party.mons[e]);
+        gc_mon_new_enemy(run, m, party.species[e], level, &party.mons[e], ec.trainer_slot);
         post_moveset(run, m, &party.mons[e]);   /* the constructor's moveset */
-        post_regen_state regen = {run, m, party.species[e], levels[e], ec.trainer_slot, false, false};
+        post_regen_state regen = {run, m, party.species[e], level, ec.trainer_slot, false, false};
         ec.post_regen = post_regen;
         ec.post_regen_user = &regen;
         if (pr_run_enemy_pokemon_finish(&run->run, &ec, &party.mons[e]) < 0) return false;
         post_apply_moves(m, &party.mons[e]);   /* what the closure's postProcess did to it */
-        gc_refresh_enemy(run, m, party.species[e], party.mons[e].level_set ? party.mons[e].level_set : levels[e], &party.mons[e], ec.trainer_slot);
+        gc_refresh_enemy(run, m, party.species[e], party.mons[e].level_set ? gc_fm_trainer_level(run, party.mons[e].level_set) : level, &party.mons[e], ec.trainer_slot);
         run->n_enemy++;
     }
     return run->n_enemy > 0;

@@ -1918,6 +1918,7 @@ bool fusion_scene_open(const menu_mon* a, const menu_mon* b, const menu_mon* f, 
 }
 /* no Infinite Fusion pack here: no design is ever asked for (fusion_design_test has the picker) */
 bool fdes_has_choice(const menu_mon* m) { (void)m; return false; }
+bool fdes_custom_art(int species, int form, int fusion_species, int fusion_form) { (void)species, (void)form, (void)fusion_species, (void)fusion_form; return true; }
 bool fusion_design_open(const menu_mon* m, void (*on_done)(bool, void*), void* arg) { (void)m, (void)on_done, (void)arg; BAD("the design picker was opened"); return false; }
 
 void ps_open_transfer(const void* run, void (*on_move)(int, int, int, void*), void (*on_done)(void*), void* arg) {

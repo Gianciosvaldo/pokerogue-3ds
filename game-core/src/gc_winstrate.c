@@ -71,6 +71,7 @@ int gc_winstrate_generated[5][4];   /* each member's moveset as the constructor 
 /* one of the trainer's Pokemon: addEnemyPokemon(species, level, TRAINER) on the run's RNG, then the config's form, nature, ability slot and moves */
 static bool make_member(gc_run *run, int e, const w_mon *w, int level, gc_mon *out)
 {
+    level = gc_fm_trainer_level(run, level);   /* Classic (Fusion)'s Hard */
     pr_enemy_gen_ctx ec;
     gc_enemy_ctx(run, &ec);
     ec.species = w->species;

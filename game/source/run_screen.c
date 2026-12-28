@@ -2664,7 +2664,7 @@ static bool new_run(bool from_black) {
     n = random_team(team);
   }
   const char* why = NULL;
-  if (G.cfg.fusion && !gc_run_set_fusion_mode(&G.run, &why)) {
+  if (G.cfg.fusion && (!gc_run_set_fusion_mode(&G.run, &why) || !gc_run_set_fusion_mods(&G.run, G.cfg.fusion_mods, &why))) {
     G.st.stuck++;
     return false;
   }
@@ -2686,6 +2686,7 @@ static const char* jojo_music_id(const gc_run* run) {
 bool rs_start(const rs_config* cfg) {
   bgm_set_foe_source(jojo_music_id);
   be_set_fusion_shine(fusion_shine_of);
+  gc_set_fusion_art(fdes_custom_art);
   memset(&G.st, 0, sizeof G.st);
   G.cfg = *cfg;
   return new_run(false);
@@ -2694,6 +2695,7 @@ bool rs_start(const rs_config* cfg) {
 rsv_status rs_resume(const rs_config* cfg, char why[RSV_WHY_LEN]) {
   bgm_set_foe_source(jojo_music_id);
   be_set_fusion_shine(fusion_shine_of);
+  gc_set_fusion_art(fdes_custom_art);
   G.cfg = *cfg; /* the stats go on counting: a resume is not a new session */
   reset_driver();
   G.have_defeat = false;
