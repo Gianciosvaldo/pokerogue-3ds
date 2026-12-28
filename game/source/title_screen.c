@@ -15,7 +15,6 @@
 #include "ui_text.h"
 #include "ui_widgets.h"
 
-#define TITLE_FUSION_LOGO_Y 48 /* its foot on the horizon of the biome pictures (lorenzo 2026-12-28) */
 #define TITLE_MAX 16 /* entries: Continue and fifteen more (the list scrolls from the eleventh) */
 
 static struct {
@@ -265,7 +264,7 @@ static void draw_logo(float x, float y) {
 }
 
 /* The title's top screen: the biome, the bands and the logo; after a Classic (Fusion) run, Infinite Fusion's title animation in front of the biome
- * with the logo standing on the horizon over it. */
+ * with the logo over it, at the same height as ever (lorenzo 2026-12-28). */
 static void draw_top(bool fusion, bool over) {
   if (ui_space(UI_PHYS_TOP)) rr_rect(0, 0, 400, 240, RR_RGBA(0, 0, 0, 255));
   if (ui_space(UI_FIELD)) {
@@ -284,9 +283,9 @@ static void draw_top(bool fusion, bool over) {
     if (img_has(k)) field_border_draw(k);
     if (fusion) {
       title_fusion_draw(ui_real_now());
-      draw_logo(200, TITLE_FUSION_LOGO_Y);
+      if (ui_space(UI_FIELD)) draw_logo(160, 8);
     }
-    if (T.ev_open && over) ev_draw_card(&EVV);
+    if (T.ev_open && over && ui_space(UI_PHYS_TOP)) ev_draw_card(&EVV);
   }
 }
 

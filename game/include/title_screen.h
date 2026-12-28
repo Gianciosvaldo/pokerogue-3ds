@@ -17,7 +17,7 @@
  * (lorenzo 2026-12-28): Left goes to that list, Up / Down step through it, A shows the picked event's window at the bottom of the top screen, Right
  * goes back to the option list. A tap on a row picks it and shows the window.
  *
- * After a Classic (Fusion) run the top screen has Infinite Fusion's title animation (title_fusion.h), with the logo lower, on the horizon.
+ * After a Classic (Fusion) run the top screen has Infinite Fusion's title animation (title_fusion.h).
  *
  * Not on it, on purpose: Daily Run (it is a New Game's Mode row value), the player count and the account line (the
  * game is fully offline), the splash message and the version text.

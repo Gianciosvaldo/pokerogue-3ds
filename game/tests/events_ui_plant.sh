@@ -143,7 +143,8 @@ plant $S rows-top               's|const float y0 = top + EV_HEAD_H;|const float
 # the top screen
 plant $S top-logo-y             's|    if (!fusion) draw_logo(160, 8);|    if (!fusion) draw_logo(160, 9);|'
 plant $S top-logo-always        's|    if (!fusion) draw_logo(160, 8);|    draw_logo(160, 8);|'
-plant $S top-fusion-logo-y      's|^#define TITLE_FUSION_LOGO_Y 48 |#define TITLE_FUSION_LOGO_Y 60 |'
+plant $S top-fusion-logo-y      's|if (ui_space(UI_FIELD)) draw_logo(160, 8);|if (ui_space(UI_FIELD)) draw_logo(160, 48);|'
+plant $S top-fusion-logo-under  's|      title_fusion_draw(ui_real_now());|      if (ui_space(UI_FIELD)) draw_logo(160, 8); if (ui_space(UI_PHYS_TOP)) title_fusion_draw(ui_real_now());|'
 plant $S top-no-animation       's|^      title_fusion_draw(ui_real_now());|      ;|'
 plant $S top-never-updates      's|  if (T.args.fusion) title_fusion_update(ui_real_now());|  (void)0;|'
 plant $S top-always-updates     's|  if (T.args.fusion) title_fusion_update(ui_real_now());|  title_fusion_update(ui_real_now());|'

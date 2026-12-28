@@ -62,7 +62,7 @@ float text_draw(text_style st, float x, float y, const char* s, const text_opts*
   return width_of(st, s);
 }
 static float g_logo_x, g_logo_y;
-static int g_logos;
+static int g_logos, g_logos_under_fusion;
 static bool g_logo_img;
 bool img_has(const char* k) { return g_logo_img && !strcmp(k, "images/logo"); }
 void img_draw(const char* k, const char* f, float x, float y, float ox, float oy) { (void)f, (void)ox, (void)oy; if (!strcmp(k, "images/logo")) g_logo_x = x, g_logo_y = y, g_logos++; }
@@ -71,7 +71,7 @@ void bgm_on_title(void) {}
 static int g_fusion_updates, g_fusion_draws, g_fusion_stops;
 float ui_real_now(void) { return 1000.0f; }
 void title_fusion_update(float now) { (void)now; g_fusion_updates++; }
-bool title_fusion_draw(float now) { (void)now; g_fusion_draws++; return true; }
+bool title_fusion_draw(float now) { g_logos_under_fusion = g_logos; (void)now; g_fusion_draws++; return true; }
 void title_fusion_stop(void) { g_fusion_stops++; }
 const char* i18n_t(char* out, int n, const char* key, ...) { snprintf(out, (size_t)n, "%s", key); return out; }
 const char* gm_enum_lower(gm_enum e, int value, char* out, int n) { (void)e, (void)value; snprintf(out, (size_t)n, "plains"); return out; }
@@ -468,7 +468,7 @@ int main(void) {
     CHECK(find("The console clock cannot be read.")->y == -236 + 32 + 4 && find("The console clock cannot be read.")->x == 16);
     eh_use_fixed_clock(T(20773, 12, 0, 0));
 
-    /* after a Classic (Fusion) run: the logo on the horizon over the animation, which runs while the title is up and is freed when it goes */
+    /* after a Classic (Fusion) run: the logo where it always is, drawn over the animation, which runs while the title is up and is freed when it goes */
     a.fusion = true;
     title_screen_open(&a);
     g_logo_img = true;
@@ -478,7 +478,7 @@ int main(void) {
     draw(0);
     CHECK(g_logos == 1);
     check_top_clear();
-    CHECK(g_fusion_draws == 1 && g_logo_x == 200 && g_logo_y == 48);
+    CHECK(g_fusion_draws == 1 && g_logo_x == 160 && g_logo_y == 8 && g_logos_under_fusion == 0);
     draw(1);
     CHECK(g_fusion_draws == 1);
     /* the backdrop other screens borrow is the plain one */
