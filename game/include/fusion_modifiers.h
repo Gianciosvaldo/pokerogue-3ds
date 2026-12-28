@@ -23,11 +23,12 @@ extern "C" {
 /* The rows' values: the run's modifiers (GC_FM_*), then the one the app itself acts on, the Starter Lottery (the starter select draws the team;
  * the run is not told) */
 enum { FMM_LOTTERY = GC_FM_MOD_COUNT, FMM_COUNT };
+#define FMM_ROWS (FMM_COUNT - 2)   /* the two retired modifiers have no row */
 
 typedef struct {
   uint8_t v[FMM_COUNT];   /* the values, by GC_FM_* (not the rows' order: fmm_mod) */
   bool pictures;                /* the picture pack is there */
-  int cursor, scroll;           /* the row under the cursor (0 .. FMM_COUNT - 1), the first row shown */
+  int cursor, scroll;           /* the row under the cursor (0 .. FMM_ROWS - 1), the first row shown */
 } fmm_model;
 
 /* the modifier (GC_FM_*) of a row */
