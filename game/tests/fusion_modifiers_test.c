@@ -87,7 +87,10 @@ int main(void) {
   CHECK((int)R_COUNT == (int)FMM_ROWS && (int)R_COUNT == VIS && n_rows == VIS + 1, "nine rows and Start: %d", n_rows);
   static const int order[R_COUNT] = {GC_FM_WILD_CUSTOM, GC_FM_TRAINER_CUSTOM, GC_FM_FUSE_ALL, GC_FM_RANDOM_WILD, GC_FM_WILD_DEGREE, GC_FM_WILD_LEGENDS,
                                      GC_FM_NO_REVIVING, GC_FM_HARD, FMM_LOTTERY};
-  for (int i = 0; i < R_COUNT; i++) CHECK(fmm_mod(i) == order[i], "row %d is %d", i, fmm_mod(i));
+  static fmm_model model;
+  fmm_init(&model, NULL, true, false);
+  CHECK(model.n == R_COUNT, "nine rows: %d", model.n);
+  for (int i = 0; i < R_COUNT; i++) CHECK(fmm_mod(&model, i) == order[i], "row %d is %d", i, fmm_mod(&model, i));
   open_with(NULL, true);
   draw();
   CHECK(n_push == 1 && seen("Fusion Modifiers@"), "the screen with its title");
@@ -195,6 +198,32 @@ int main(void) {
   open_with(NULL, true);
   g_screen->touch(g_screen, 265, row_y[VIS]);
   CHECK(n_back == 2, "a tap on B: back");
+
+  /* Classic (Bizarre): the same screen with its own title and six rows, none about fusion or a trainer's team */
+  static const int shared[6] = {GC_FM_RANDOM_WILD, GC_FM_WILD_DEGREE, GC_FM_WILD_LEGENDS, GC_FM_NO_REVIVING, GC_FM_HARD, FMM_LOTTERY};
+  fmm_init(&model, NULL, false, true);
+  CHECK(model.n == 6 && fmm_visible(&model) == 6, "six rows: %d", model.n);
+  for (int i = 0; i < 6; i++) CHECK(fmm_mod(&model, i) == shared[i], "row %d is %d", i, fmm_mod(&model, i));
+  memset(v, 0, sizeof v);
+  v[GC_FM_FUSE_ALL] = v[GC_FM_WILD_CUSTOM] = v[GC_FM_TRAINER_CUSTOM] = v[GC_FM_RETIRED_1] = v[GC_FM_HARD] = 1;
+  v[GC_FM_RETIRED_2] = 4;
+  fmsel_args b = {.pictures = false, .bizarre = true, .on_start = on_start, .on_back = on_back};
+  memcpy(b.values, v, sizeof b.values);
+  fmsel_open(&b);
+  draw();
+  CHECK(seen("Bizarre Modifiers@") && !seen("Fusion") && !seen("Trainer") && !seen("Sprites") && seen("Randomize Wild@") && seen("Wild Randomness@")
+        && seen("Wild Legendaries@") && seen("No Reviving@") && seen("Difficulty@") && seen("Hard@") && seen("Starter Lottery@")
+        && seen("Wild Pok\xC3\xA9mon are replaced by random species.@"), "%s", drawn);
+  press(BTN_ACTION);
+  CHECK(started[GC_FM_HARD] == 1 && !started[GC_FM_FUSE_ALL] && !started[GC_FM_WILD_CUSTOM] && !started[GC_FM_TRAINER_CUSTOM]
+        && !started[GC_FM_RETIRED_1] && !started[GC_FM_RETIRED_2], "nothing outside its rows is kept");
+  fmsel_open(&b);
+  press(BTN_UP);
+  press(BTN_RIGHT);
+  press(BTN_DOWN);
+  press(BTN_RIGHT);
+  press(BTN_ACTION);
+  CHECK(started[FMM_LOTTERY] == 1 && started[GC_FM_RANDOM_WILD] == 1 && started[GC_FM_WILD_DEGREE] == GC_FM_DEGREE_DEFAULT, "six rows wrap");
 
   printf("%d checks, %d failed\n", checks, failed);
   return failed ? 1 : 0;

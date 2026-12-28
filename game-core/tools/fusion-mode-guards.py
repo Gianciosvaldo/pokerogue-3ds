@@ -76,7 +76,7 @@ faults = [
     ("heal-revives", "gc_phases.c", " || gc_fm_mod(run, GC_FM_NO_REVIVING);", ";"),
     ("fainted-fuse", "gc_fusion.c", "return !(gc_run_no_revive(run) && p->hp <= 0);", "return true;"),
     ("fainted-to-the-pc", F, "if (!able(run, c->a) || (gc_run_no_revive(run) && run->party[c->a].b.hp <= 0)) {", "if (!able(run, c->a)) {"),
-    ("modifiers-not-saved", "gc_save.c", "const size_t ms=section_start(&w,\"fusion_mods\");put_block(&w,fusion_mods_fields,NF(fusion_mods_fields),&run->fm,sizeof run->fm,1);section_end(&w,ms);", ";"),
+    ("modifiers-not-saved", "gc_save.c", "s=section_start(&w,\"fusion_mods\");put_block(&w,fusion_mods_fields,NF(fusion_mods_fields),&run->fm,sizeof run->fm,1);section_end(&w,s);", ";"),
     ("wild-never-randomized", "gc_encounter.c", "    if (gc_fm_mod(run, GC_FM_RANDOM_WILD) && !pr_run_is_wave_final(", "    if (false && !pr_run_is_wave_final("),
     ("wild-loses-its-boss", "gc_encounter.c", "        ec.boss = w.boss;\n        ec.shiny_lock = w.shiny_lock;\n        static pr_enemy_gen g;", "        ec.boss = false;\n        ec.shiny_lock = w.shiny_lock;\n        static pr_enemy_gen g;"),
     ("legendaries-from-anything", F, "    if (legendary ? !legendary_class(c) : !any && legendary_class(c)) return -1;", "    if (legendary && !legendary_class(c)) return -1;"),
@@ -90,6 +90,12 @@ faults = [
     ("saved-retired-modifier-kept", "gc_save.c", "        run->fm.mods[GC_FM_RETIRED_1]=run->fm.mods[GC_FM_RETIRED_2]=0;", "        ;"),
     ("old-save-reports-a-loss", "gc_save.c", " && !optional_random) (*dropped)++;", ") (*dropped)++;"),
     ("saved-degree-not-checked", "gc_save.c", "        if(run->fm.mods[GC_FM_RANDOM_WILD]&&!run->fm.mods[GC_FM_WILD_DEGREE])return false;", "        ;"),
+    ("shared-modifiers-need-the-fusions", F, "bool gc_fm_mod(const gc_run *run, int mod) { return run->fm.mods[mod] != 0; }", "bool gc_fm_mod(const gc_run *run, int mod) { return run->fm.on && run->fm.mods[mod] != 0; }"),
+    ("no-modifiers-without-the-fusions", F, "    if (!run->fm.on && run->run.mode != GAME_MODES_CLASSIC) {", "    if (!run->fm.on) {"),
+    ("fusion-modifier-without-the-fusions", F, "        if (!run->fm.on && mods[i] && !gc_fm_mod_shared(i)) {", "        if (false) {"),
+    ("fusing-counted-as-shared", F, "return mod == GC_FM_NO_REVIVING || mod == GC_FM_HARD", "return mod == GC_FM_FUSE_ALL || mod == GC_FM_NO_REVIVING || mod == GC_FM_HARD"),
+    ("saved-fusion-modifier-without-the-fusions", "gc_save.c", "||(r.bad&&run->fm.mods[i]&&!gc_fm_mod_shared(i)))return false;", ")return false;"),
+    ("modifiers-lost-without-the-fusions", "gc_save.c", "    if(r.bad)return true;\n    static sv_stored one;", "    if(r.bad){memset(&run->fm,0,sizeof run->fm);return true;}\n    static sv_stored one;"),
     ("enemies-half-of-them-fused", "gc_encounter.c", "    ec->enemy_fusion_chance = wild && gc_fm_mod(run, GC_FM_FUSE_ALL) ? 1.0 : GC_FM_ENEMY_FUSION_CHANCE;", "    ec->enemy_fusion_chance = 0.5;"),
 ]
 

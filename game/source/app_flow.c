@@ -58,8 +58,9 @@ static struct {
   gc_challenge_set challenges;  /* Challenge Mode: the challenge screen's last values (the screen opens on them again) */
   bool challenges_chosen;   /* ... and the player has confirmed them for the run about to start (cleared when the run settings start again) */
   uint8_t fusion_mods[FMM_COUNT];  /* Classic (Fusion): the Fusion Modifiers screen's last values */
-  uint16_t fusion_drawn[SH_LOTTERY_PICKS]; /* ... the Starter Lottery's draws that no run has begun with yet: kept, so there is no drawing again */
-  bool fusion_mods_chosen;  /* ... confirmed, as challenges_chosen */
+  uint8_t bizarre_mods[FMM_COUNT]; /* Classic (Bizarre): the Bizarre Modifiers screen's */
+  uint16_t lottery_drawn[SH_LOTTERY_PICKS]; /* either one: the Starter Lottery's draws that no run has begun with yet: kept, so there is no drawing again */
+  bool mods_chosen;         /* the modifiers screen of the run about to start is confirmed, as challenges_chosen */
   char note[CS_WHY_LEN + 64];
 } A;
 
@@ -81,6 +82,10 @@ static void on_run_quit(void* arg);
 
 /* ------------------------------------------------------------------ the run */
 
+/* The run about to start has a modifiers screen: Classic (Fusion) and Classic (Bizarre). Each keeps its own values */
+static bool has_mods(void) { return (A.fusion || A.bizarre) && A.settings.mode == GAME_MODES_CLASSIC; }
+static uint8_t* run_mods(void) { return A.bizarre ? A.bizarre_mods : A.fusion_mods; }
+
 /* The config of the run about to start in `slot`. `fresh`: a new game, which takes the debug config the first time. */
 static rs_config run_config(int slot, bool fresh) {
   rs_config c;
@@ -92,7 +97,7 @@ static rs_config run_config(int slot, bool fresh) {
   c.custom = A.custom;
   c.bizarre = A.custom && A.bizarre;
   c.fusion = A.fusion && A.settings.mode == GAME_MODES_CLASSIC;
-  if (c.fusion) memcpy(c.fusion_mods, A.fusion_mods, sizeof c.fusion_mods);
+  if (has_mods()) memcpy(c.fusion_mods, run_mods(), sizeof c.fusion_mods);
   c.ask_switch = gset_ask_switch(); /* Settings' Battle Style: SWITCH (upstream's default) asks "Will you switch?" at a wild battle's start, SET does not */
   c.mode = A.settings.mode;
   if (c.mode == GAME_MODES_CHALLENGE) c.challenges = A.challenges;
@@ -190,10 +195,10 @@ static void start_new_run(int slot, const gc_starter* team, int n_team, bool fro
   rsv_set_title_fusion(c.fusion);
 }
 
-static bool lottery_on(void) { return A.fusion && A.settings.mode == GAME_MODES_CLASSIC && A.fusion_mods[FMM_LOTTERY]; }
+static bool lottery_on(void) { return has_mods() && run_mods()[FMM_LOTTERY]; }
 
 static void on_starters_chosen(const gc_starter* team, int n, void* arg) {
-  if (lottery_on()) memset(A.fusion_drawn, 0, sizeof A.fusion_drawn); /* the draw is used: the next run draws again */
+  if (lottery_on()) memset(A.lottery_drawn, 0, sizeof A.lottery_drawn); /* the draw is used: the next run draws again */
   start_new_run((int)(long)arg, team, n, true);
 }
 
@@ -206,8 +211,8 @@ static void on_starters_exit(void* arg) {
     new_run_in((int)(long)arg);
     return;
   }
-  if (A.fusion && A.settings.mode == GAME_MODES_CLASSIC) {   /* Classic (Fusion): back to its modifiers, the same way */
-    A.fusion_mods_chosen = false;
+  if (has_mods()) {   /* Classic (Fusion) and (Bizarre): back to their modifiers, the same way */
+    A.mods_chosen = false;
     new_run_in((int)(long)arg);
     return;
   }
@@ -221,14 +226,14 @@ static void on_challenges_start(const gc_challenge_set* set, void* arg) {
   new_run_in((int)(long)arg);
 }
 
-/* the Fusion Modifiers screen's Start: the values are the run's; the starter select follows */
+/* a modifiers screen's Start: the values are the run's; the starter select follows */
 static void on_fusion_mods_start(const uint8_t values[FMM_COUNT], void* arg) {
-  memcpy(A.fusion_mods, values, sizeof A.fusion_mods);
-  A.fusion_mods_chosen = true;
+  memcpy(run_mods(), values, sizeof A.fusion_mods);
+  A.mods_chosen = true;
   new_run_in((int)(long)arg);
 }
 
-/* B on the challenge screen or the Fusion Modifiers screen: back to the title */
+/* B on the challenge screen or a modifiers screen: back to the title */
 static void on_challenges_back(void* arg) {
   (void)arg;
   show_title();
@@ -292,16 +297,16 @@ static void new_run_in(int slot) {
     chsel_open(&ca);
     return;
   }
-  /* Classic (Fusion): its modifiers first, then the starter select */
-  if (A.fusion && A.settings.mode == GAME_MODES_CLASSIC && !A.fusion_mods_chosen) {
-    fmsel_args fa = {.pictures=ifpak_open_default(),.on_start=on_fusion_mods_start,.on_back=on_challenges_back,.arg=(void*)(long)slot};
-    memcpy(fa.values, A.fusion_mods, sizeof fa.values);
+  /* Classic (Fusion) and (Bizarre): their modifiers first, then the starter select */
+  if (has_mods() && !A.mods_chosen) {
+    fmsel_args fa = {.pictures=A.fusion&&ifpak_open_default(),.bizarre=A.bizarre,.on_start=on_fusion_mods_start,.on_back=on_challenges_back,.arg=(void*)(long)slot};
+    memcpy(fa.values, run_mods(), sizeof fa.values);
     fmsel_open(&fa);
     return;
   }
   const sh_events ev = {.on_start=on_starters_chosen,.on_exit=on_starters_exit,.arg=(void*)(long)slot,
                         .mode=A.settings.mode,.challenges=A.settings.mode==GAME_MODES_CHALLENGE?&A.challenges:NULL,
-                        .lottery=lottery_on()?A.fusion_drawn:NULL};
+                        .lottery=lottery_on()?A.lottery_drawn:NULL};
   if (!sh_open(sysd_get(), text, &ev)) tell("There is no Pokemon to start with.");
 }
 
@@ -470,7 +475,7 @@ static void on_settings_start(const rset_values* v, void* arg) {
   if((A.settings.mode==GAME_MODES_ENDLESS||A.settings.mode==GAME_MODES_CHALLENGE)&&(!sys||!sys->unlocks.endless_mode))A.settings.mode=GAME_MODES_CLASSIC;
   if(A.settings.mode==GAME_MODES_SPLICED_ENDLESS&&(!sys||!sys->unlocks.spliced_endless_mode))
     A.settings.mode=sys&&sys->unlocks.endless_mode?GAME_MODES_ENDLESS:GAME_MODES_CLASSIC;
-  A.challenges_chosen = A.fusion_mods_chosen = false;
+  A.challenges_chosen = A.mods_chosen = false;
   A.bizarre = A.settings.mode == RSET_MODE_BIZARRE;
   A.fusion = A.settings.mode == RSET_MODE_FUSION;
   if (A.bizarre || A.fusion) A.settings.mode = GAME_MODES_CLASSIC;   /* the run underneath is a Classic one */

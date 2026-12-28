@@ -829,15 +829,15 @@ size_t gc_run_save(const gc_run *run, void *buf, size_t cap)
             s=section_start(&w,"ability_randomizer");put_block(&w,ability_randomizer_fields,NF(ability_randomizer_fields),&run->challenges,sizeof run->challenges,1);section_end(&w,s);
         }
     }
+    for(int i=0;i<GC_FM_MOD_COUNT;i++)if(run->fm.mods[i]){   /* the modifiers: absent while all are off */
+        s=section_start(&w,"fusion_mods");put_block(&w,fusion_mods_fields,NF(fusion_mods_fields),&run->fm,sizeof run->fm,1);section_end(&w,s);
+        break;
+    }
     if (run->fm.on) {
         static sv_stored one;
         sv_fm head;memset(&head,0,sizeof head);
         for(int k=0;k<FM_PLACES;k++)head.n_mons+=fm_place(&run->fm,k)->species!=0;
         head.n_items=run->fm.n_items;
-        for(int i=0;i<GC_FM_MOD_COUNT;i++)if(run->fm.mods[i]){   /* the modifiers: absent while all are off */
-            const size_t ms=section_start(&w,"fusion_mods");put_block(&w,fusion_mods_fields,NF(fusion_mods_fields),&run->fm,sizeof run->fm,1);section_end(&w,ms);
-            break;
-        }
         s=section_start(&w,"fusion_mode");
         put_block(&w,fm_fields,NF(fm_fields),&head,sizeof head,1);
         for(int k=0;k<FM_PLACES;k++){
@@ -1280,7 +1280,13 @@ static bool get_fusion_mode(const reader *body,gc_run *run,int *dropped)
 {
     memset(&run->fm,0,sizeof run->fm);
     reader r=section(body,"fusion_mode"), mr=section(body,"fusion_mods");
-    if(r.bad)return mr.bad;
+    if(!mr.bad){   /* the modifiers: a Classic (Fusion) run's, or the shared ones of a Classic run without the fusions */
+        if(get_block(&mr,fusion_mods_fields,NF(fusion_mods_fields),&run->fm,sizeof run->fm,1,dropped)!=1||mr.bad||mr.pos!=mr.n)return false;
+        run->fm.mods[GC_FM_RETIRED_1]=run->fm.mods[GC_FM_RETIRED_2]=0;   /* a save with the trainer randomizer on goes on without it */
+        for(int i=0;i<GC_FM_MOD_COUNT;i++)if(run->fm.mods[i]>gc_fm_mod_max(i)||(r.bad&&run->fm.mods[i]&&!gc_fm_mod_shared(i)))return false;
+        if(run->fm.mods[GC_FM_RANDOM_WILD]&&!run->fm.mods[GC_FM_WILD_DEGREE])return false;
+    }
+    if(r.bad)return true;
     static sv_stored one;
     sv_fm head;memset(&head,0,sizeof head);
     if(get_block(&r,fm_fields,NF(fm_fields),&head,sizeof head,1,dropped)!=1||head.n_mons>FM_PLACES||head.n_items<0||head.n_items>GC_BOX_ITEMS)return false;
@@ -1313,12 +1319,6 @@ static bool get_fusion_mode(const reader *body,gc_run *run,int *dropped)
             memcpy(to->host_pp_up,from->pp_up,sizeof to->host_pp_up);
             memcpy(to->host_max_pp_override,from->max_pp_override,sizeof to->host_max_pp_override);
         }
-    }
-    if(!mr.bad){
-        if(get_block(&mr,fusion_mods_fields,NF(fusion_mods_fields),&run->fm,sizeof run->fm,1,dropped)!=1||mr.bad||mr.pos!=mr.n)return false;
-        run->fm.mods[GC_FM_RETIRED_1]=run->fm.mods[GC_FM_RETIRED_2]=0;   /* a save with the trainer randomizer on goes on without it */
-        for(int i=0;i<GC_FM_MOD_COUNT;i++)if(run->fm.mods[i]>gc_fm_mod_max(i))return false;
-        if(run->fm.mods[GC_FM_RANDOM_WILD]&&!run->fm.mods[GC_FM_WILD_DEGREE])return false;
     }
     run->fm.n_items=head.n_items;
     run->fm.on=true;

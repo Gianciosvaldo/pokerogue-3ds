@@ -2664,7 +2664,8 @@ static bool new_run(bool from_black) {
     n = random_team(team);
   }
   const char* why = NULL;
-  if (G.cfg.fusion && (!gc_run_set_fusion_mode(&G.run, &why) || !gc_run_set_fusion_mods(&G.run, G.cfg.fusion_mods, &why))) {
+  if ((G.cfg.fusion && !gc_run_set_fusion_mode(&G.run, &why))
+      || ((G.cfg.fusion || G.cfg.bizarre) && !gc_run_set_fusion_mods(&G.run, G.cfg.fusion_mods, &why))) {
     G.st.stuck++;
     return false;
   }

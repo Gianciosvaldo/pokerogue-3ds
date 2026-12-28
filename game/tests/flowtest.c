@@ -402,7 +402,7 @@ bool rs_start(const rs_config* c) {
       if (!cr_begin(&RUN, c->entropy, c->bizarre)) return false;
     }
     const char* why = NULL;
-    if (c->fusion && (!gc_run_set_fusion_mode(&RUN, &why) || !gc_run_set_fusion_mods(&RUN, c->fusion_mods, &why))) exit(1);
+    if ((c->fusion && !gc_run_set_fusion_mode(&RUN, &why)) || ((c->fusion || c->bizarre) && !gc_run_set_fusion_mods(&RUN, c->fusion_mods, &why))) exit(1);
     if (!gc_run_set_starters(&RUN, c->team, c->n_team, &why)) {
       printf("game-core refused the team: %s\n", why ? why : "?");
       exit(1);
@@ -1052,8 +1052,11 @@ int main(void) {
     CHECK(n_rset == rset0 + 1 && n_slots == slots0 + 1 && S.mode == SLOTS_NEW, "New Game opens the run settings, then the slot list");
     CHECK(S_info[0].status == RSV_OK && !S_info[0].custom, "the list shows the ordinary run in slot 0, labelled as such");
     for (int i = 1; i < RSV_SLOTS; i++) CHECK(S_info[i].status == RSV_EMPTY, "slot %d is empty", i);
+    const int fmb = n_fmsel;
     S.on_pick(2, S.arg);
-    CHECK(n_sh == sh0 + 1 && n_start == start0, "the starter select opens (a developer's team is not used for a custom run)");
+    CHECK(n_fmsel == fmb + 1 && n_sh == sh0 && FM.bizarre && !FM.pictures, "the Bizarre Modifiers screen opens before the starter select");
+    FM.on_start(FM.values, FM.arg);
+    CHECK(n_sh == sh0 + 1 && n_start == start0 && !SH.lottery, "the starter select opens (a developer's team is not used for a custom run)");
     sh_confirm(1);
     CHECK(n_start == start0 + 1 && CFG.custom && CFG.bizarre && CFG.mode == GAME_MODES_CLASSIC && CFG.slot == 2 && CFG.save && CFG.on_end &&
           CFG.n_team == 1 && !CFG.seed, "the run starts as a Bizarre run (a Classic game mode underneath) in slot 2");
@@ -1180,10 +1183,46 @@ int main(void) {
       SH.on_exit(SH.arg);
       FM.on_back(FM.arg);
     }
+    /* Classic (Bizarre): its own modifiers, saved with the run; the same lottery */
+    rset_pick_mode = RSET_MODE_BIZARRE;
+    {
+      const int sh0 = n_sh, fm0 = n_fmsel, title0 = n_title;
+      T.on_choose(TITLE_NEW_GAME, T.arg);
+      S.on_pick(1, S.arg);
+      CHECK(n_fmsel == fm0 + 1 && FM.bizarre && n_sh == sh0 && !FM.values[GC_FM_FUSE_ALL] && !FM.values[GC_FM_HARD] && !FM.values[FMM_LOTTERY],
+            "Bizarre has its own values: nothing of Classic (Fusion)'s is carried over");
+      FM.on_back(FM.arg);
+      CHECK(n_title == title0 + 1 && n_sh == sh0, "B on it is the title");
+      T.on_choose(TITLE_NEW_GAME, T.arg);
+      S.on_pick(1, S.arg);
+      uint8_t mods[FMM_COUNT] = {0};
+      mods[GC_FM_NO_REVIVING] = mods[GC_FM_HARD] = mods[GC_FM_RANDOM_WILD] = mods[FMM_LOTTERY] = 1;
+      mods[GC_FM_WILD_DEGREE] = 4;
+      FM.on_start(mods, FM.arg);
+      CHECK(n_sh == sh0 + 1 && SH.lottery && !SH.lottery[0], "Start opens the starter select, which draws");
+      SH.lottery[0] = 25;
+      SH.on_exit(SH.arg);
+      CHECK(n_fmsel == fm0 + 3 && FM.bizarre && !memcmp(FM.values, mods, sizeof mods), "Exit is the Bizarre modifiers again, with the values as they were");
+      FM.on_start(FM.values, FM.arg);
+      CHECK(SH.lottery && SH.lottery[0] == 25, "the draw is kept");
+    }
+    sh_confirm(1);
+    CHECK(CFG.custom && CFG.bizarre && !CFG.fusion && CFG.fusion_mods[GC_FM_HARD] && CFG.fusion_mods[GC_FM_NO_REVIVING], "a Bizarre run with modifiers");
+    CHECK(!RUN.fm.on && RUN.fm.mods[GC_FM_HARD] && RUN.fm.mods[GC_FM_NO_REVIVING] && RUN.fm.mods[GC_FM_RANDOM_WILD] && RUN.fm.mods[GC_FM_WILD_DEGREE] == 4,
+          "the run has them without the free fusions");
+    app_start(&plain);
+    T.on_choose(TITLE_LOAD_GAME, T.arg);
+    CHECK(S_info[1].status == RSV_OK && S_info[1].custom && S_info[1].bizarre && !S_info[1].fusion, "Load Game lists it as Classic (Bizarre)");
+    S.on_pick(1, S.arg);
+    CHECK(cr_bizarre() && !RUN.fm.on && RUN.fm.mods[GC_FM_HARD] && RUN.fm.mods[GC_FM_RANDOM_WILD] && RUN.fm.mods[GC_FM_WILD_DEGREE] == 4,
+          "it resumes with its modifiers");
+    driver_end(GC_SCREEN_GAME_OVER);
+    R.on_done(R.arg);
+
     rset_pick_mode = GAME_MODES_CLASSIC;
     T.on_choose(TITLE_NEW_GAME, T.arg);
     S.on_pick(1, S.arg);
-    CHECK(!SH.lottery, "no lottery outside Classic (Fusion)");
+    CHECK(!SH.lottery, "no lottery outside Classic (Fusion) and Classic (Bizarre)");
     sh_confirm(1);
     CHECK(!CFG.fusion && !RUN.fm.on, "the next Classic run is an ordinary one again");
     driver_end(GC_SCREEN_GAME_OVER);
@@ -1230,6 +1269,7 @@ int main(void) {
     rset_pick_mode = RSET_MODE_BIZARRE;
     T.on_choose(TITLE_NEW_GAME, T.arg);
     S.on_pick(3, S.arg);
+    FM.on_start(FM.values, FM.arg);
     sh_confirm(1);
     CHECK(CFG.custom && CFG.slot == 3 && cr_inspect(3, &inf) == RSV_OK, "a Bizarre run in slot 3");
     cr_end();
@@ -1249,6 +1289,7 @@ int main(void) {
     rset_pick_mode = RSET_MODE_BIZARRE;
     T.on_choose(TITLE_NEW_GAME, T.arg);
     S.on_pick(4, S.arg);
+    FM.on_start(FM.values, FM.arg);
     sh_confirm(1);
     cr_end();
     app_start(&plain);
@@ -1262,6 +1303,7 @@ int main(void) {
     /* from before the lists were one, a slot may hold both: the ordinary run shows, and the custom one once that is deleted */
     T.on_choose(TITLE_NEW_GAME, T.arg);
     S.on_pick(4, S.arg);
+    FM.on_start(FM.values, FM.arg);
     sh_confirm(1);
     cr_end();
     new_run(&RUN, "flowcustomseed00000000002");
