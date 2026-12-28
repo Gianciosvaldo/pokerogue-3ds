@@ -33,6 +33,8 @@
 #include "halloffame.h"
 #include "halloffame_screen.h"
 #include "fusion_design.h"
+#include "fusion_modifiers.h"
+#include "ifpak.h"
 #include "achv_screen.h"
 #include "egglist_screen.h"
 #include "pokedex_screen.h"
@@ -93,6 +95,14 @@ void chsel_open(const chsel_args* a) {
   CS = *a;
   n_chsel++;
 }
+/* ... and Classic (Fusion)'s Fusion Modifiers screen, the same way */
+static fmsel_args FM;
+static int n_fmsel;
+void fmsel_open(const fmsel_args* a) {
+  FM = *a;
+  n_fmsel++;
+}
+bool ifpak_open_default(void) { return true; }
 
 /* the run settings before New Game's slot list: started at once with what the test picks (the real screen: run_settings_screen.c) */
 static rset_args RS;
@@ -392,7 +402,7 @@ bool rs_start(const rs_config* c) {
       if (!cr_begin(&RUN, c->entropy, c->bizarre)) return false;
     }
     const char* why = NULL;
-    if (c->fusion && !gc_run_set_fusion_mode(&RUN, &why)) exit(1);
+    if (c->fusion && (!gc_run_set_fusion_mode(&RUN, &why) || !gc_run_set_fusion_mods(&RUN, c->fusion_mods, &why))) exit(1);
     if (!gc_run_set_starters(&RUN, c->team, c->n_team, &why)) {
       printf("game-core refused the team: %s\n", why ? why : "?");
       exit(1);
@@ -1111,16 +1121,35 @@ int main(void) {
 
     /* Classic (Fusion): a Classic run in the custom file, with the free fusions and without the Bizarre content; it is still that after a reload */
     rset_pick_mode = RSET_MODE_FUSION;
-    T.on_choose(TITLE_NEW_GAME, T.arg);
-    S.on_pick(1, S.arg);
+    {
+      const int sh0 = n_sh, fm0 = n_fmsel, title0 = n_title;
+      T.on_choose(TITLE_NEW_GAME, T.arg);
+      S.on_pick(1, S.arg);
+      CHECK(n_fmsel == fm0 + 1 && n_sh == sh0 && FM.pictures && FM.on_start && FM.on_back, "the Fusion Modifiers screen opens before the starter select");
+      FM.on_back(FM.arg);
+      CHECK(n_title == title0 + 1 && n_sh == sh0, "B on it is the title");
+      T.on_choose(TITLE_NEW_GAME, T.arg);
+      S.on_pick(1, S.arg);
+      uint8_t mods[GC_FM_MOD_COUNT] = {0};
+      mods[GC_FM_FUSE_ALL] = mods[GC_FM_HARD] = 1;
+      FM.on_start(mods, FM.arg);
+      CHECK(n_sh == sh0 + 1 && SH.mode == GAME_MODES_CLASSIC && !SH.challenges, "Start opens the starter select");
+      SH.on_exit(SH.arg);
+      CHECK(n_fmsel == fm0 + 3 && !memcmp(FM.values, mods, sizeof mods) && n_sh == sh0 + 1,
+            "Exit on the starter select is the modifiers screen again, with the values as they were");
+      FM.on_start(FM.values, FM.arg);
+    }
     sh_confirm(1);
     CHECK(CFG.custom && CFG.fusion && !CFG.bizarre && CFG.mode == GAME_MODES_CLASSIC && CFG.slot == 1 && cr_active() && !cr_bizarre(), "a Classic (Fusion) run");
+    CHECK(CFG.fusion_mods[GC_FM_FUSE_ALL] && CFG.fusion_mods[GC_FM_HARD] && !CFG.fusion_mods[GC_FM_NO_REVIVING] && RUN.fm.mods[GC_FM_FUSE_ALL]
+          && RUN.fm.mods[GC_FM_HARD], "with the modifiers chosen");
     CHECK(RUN.fm.on && cr_inspect(1, &inf) == RSV_OK && inf.fusion && !inf.bizarre, "the run has the free fusions and is saved as one");
     app_start(&plain);
     T.on_choose(TITLE_LOAD_GAME, T.arg);
     CHECK(S_info[1].status == RSV_OK && S_info[1].custom && S_info[1].fusion && !S_info[1].bizarre, "Load Game lists it as Classic (Fusion)");
     S.on_pick(1, S.arg);
-    CHECK(CFG.custom && cr_active() && !cr_bizarre() && RUN.fm.on, "it resumes with the free fusions");
+    CHECK(CFG.custom && cr_active() && !cr_bizarre() && RUN.fm.on && RUN.fm.mods[GC_FM_FUSE_ALL] && RUN.fm.mods[GC_FM_HARD],
+          "it resumes with the free fusions and its modifiers");
     driver_end(GC_SCREEN_GAME_OVER);
     R.on_done(R.arg);
     rset_pick_mode = GAME_MODES_CLASSIC;

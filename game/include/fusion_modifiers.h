@@ -1,0 +1,55 @@
+/*
+ * fusion_modifiers: Classic (Fusion)'s "Fusion Modifiers" screen (lorenzo 2026-12-28: "identical to the one challenge mode gets", with Infinite
+ * Fusion's options), shown after the slot list and before the starter select. It is drawn with the challenge screen's own parts (challenge_select.h):
+ * Up and Down move over the rows (wrapping), Left and Right change the row's value (no wrap), A starts (with every row off too), B goes back, a tap
+ * on a row steps its value and a tap on Start starts.
+ *
+ * A row of the CUSTOM modifiers needs Infinite Fusion's picture pack: without it the row stays Off and its description says so.
+ *
+ * The model (fmm_*) is plain C for the host test; the screen (fmsel_open) draws it on the bottom screen.
+ */
+#ifndef GM_FUSION_MODIFIERS_H
+#define GM_FUSION_MODIFIERS_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "gc/run.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct {
+  uint8_t v[GC_FM_MOD_COUNT];   /* the values, by GC_FM_* (the rows are in that order) */
+  bool pictures;                /* the picture pack is there */
+  int cursor, scroll;           /* the row under the cursor, the first row shown */
+} fmm_model;
+
+/* from `initial` (NULL: all off) */
+void fmm_init(fmm_model* m, const uint8_t* initial, bool pictures);
+int fmm_visible(const fmm_model* m);
+void fmm_move(fmm_model* m, int dir);
+/* Left / Right: the value one step (no wrap). False at an end, and for a row that cannot change. */
+bool fmm_change(fmm_model* m, int dir);
+/* a tap on a row: the value one step up, back to 0 after the last. False for a row that cannot change. */
+bool fmm_step(fmm_model* m);
+/* the row's name, its value's word, and its description */
+const char* fmm_name(int row);
+const char* fmm_value(int row, int value);
+const char* fmm_desc(const fmm_model* m, int row);
+
+typedef struct {
+  uint8_t values[GC_FM_MOD_COUNT];  /* what the screen starts with (the last choice when it comes back from the starter select) */
+  bool pictures;
+  void (*on_start)(const uint8_t values[GC_FM_MOD_COUNT], void* arg);
+  void (*on_back)(void* arg);
+  void* arg;
+} fmsel_args;
+
+void fmsel_open(const fmsel_args* a);
+
+#ifdef __cplusplus
+}
+#endif
+#endif
