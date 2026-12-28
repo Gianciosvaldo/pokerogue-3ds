@@ -21,12 +21,14 @@ extern "C" {
 #endif
 
 typedef struct {
-  uint8_t v[GC_FM_MOD_COUNT];   /* the values, by GC_FM_* (the rows are in that order) */
+  uint8_t v[GC_FM_MOD_COUNT];   /* the values, by GC_FM_* (not the rows' order: fmm_mod) */
   bool pictures;                /* the picture pack is there */
-  int cursor, scroll;           /* the row under the cursor, the first row shown */
+  int cursor, scroll;           /* the row under the cursor (0 .. GC_FM_MOD_COUNT - 1), the first row shown */
 } fmm_model;
 
-/* from `initial` (NULL: all off) */
+/* the modifier (GC_FM_*) of a row */
+int fmm_mod(int row);
+/* from `initial` (NULL: all off); a randomness degree starts at Infinite Fusion's own */
 void fmm_init(fmm_model* m, const uint8_t* initial, bool pictures);
 int fmm_visible(const fmm_model* m);
 void fmm_move(fmm_model* m, int dir);
@@ -34,9 +36,9 @@ void fmm_move(fmm_model* m, int dir);
 bool fmm_change(fmm_model* m, int dir);
 /* a tap on a row: the value one step up, back to 0 after the last. False for a row that cannot change. */
 bool fmm_step(fmm_model* m);
-/* the row's name, its value's word, and its description */
+/* the row's name, its value's word (written into `out` when it is a number), and its description */
 const char* fmm_name(int row);
-const char* fmm_value(int row, int value);
+const char* fmm_value(int row, int value, char out[8]);
 const char* fmm_desc(const fmm_model* m, int row);
 
 typedef struct {

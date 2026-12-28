@@ -442,12 +442,22 @@ typedef struct {
 #define GC_BOX_SLOTS 30
 #define GC_HALF_SLOTS (GC_BOX_SLOTS + 6 + 4)   /* every Pokemon of the box and the party can be a fusion; the rest is for those an encounter took away for a while */
 #define GC_BOX_ITEMS 160
-/* Classic (Fusion)'s modifiers (the Fusion Modifiers screen, lorenzo 2026-12-28), from Infinite Fusion's options. Each is 0 (off) or 1:
+/* Classic (Fusion)'s modifiers (the Fusion Modifiers screen, lorenzo 2026-12-28), from Infinite Fusion's options. Each is 0 (off) or 1, the two
+ * DEGREEs aside:
  *   WILD_CUSTOM / TRAINER_CUSTOM  a fused wild / trainer Pokemon only comes in a pair that has an Infinite Fusion picture (gc_set_fusion_art)
  *   FUSE_ALL                      every wild Pokemon is met fused (the final boss aside)
  *   NO_REVIVING                   the Hardcore challenge's rules: no revive is offered or works, the heal skips the fainted, and the PC takes none
- *   HARD                          Infinite Fusion's Hard: trainers' Pokemon are 10% higher in level (rounded up) */
-enum { GC_FM_WILD_CUSTOM, GC_FM_TRAINER_CUSTOM, GC_FM_FUSE_ALL, GC_FM_NO_REVIVING, GC_FM_HARD, GC_FM_MOD_COUNT };
+ *   HARD                          Infinite Fusion's Hard: trainers' Pokemon are 10% higher in level (rounded up)
+ *   RANDOM_WILD                   each wild species is always met as one other species, picked for the run among those of a near base stat total
+ *   RANDOM_TRAINERS               the same for trainers' Pokemon, picked anew for each place in each trainer's team
+ *   WILD_DEGREE / TRAINER_DEGREE  how near: 1 .. GC_FM_DEGREE_MAX steps of GC_FM_DEGREE_STEP base stat points (0 while its randomizer is off)
+ *   WILD_LEGENDS                  with RANDOM_WILD: any species may turn into a legendary one. Legendary ones only ever turn into legendary ones
+ * A save keeps the values by these numbers: add new ones at the end. */
+enum { GC_FM_WILD_CUSTOM, GC_FM_TRAINER_CUSTOM, GC_FM_FUSE_ALL, GC_FM_NO_REVIVING, GC_FM_HARD,
+       GC_FM_RANDOM_WILD, GC_FM_WILD_DEGREE, GC_FM_WILD_LEGENDS, GC_FM_RANDOM_TRAINERS, GC_FM_TRAINER_DEGREE, GC_FM_MOD_COUNT };
+#define GC_FM_DEGREE_STEP 25    /* Infinite Fusion's randomness degree: 25 to 500, 50 to begin with */
+#define GC_FM_DEGREE_MAX 20
+#define GC_FM_DEGREE_DEFAULT 2
 typedef struct {
     bool on;
     uint8_t mods[GC_FM_MOD_COUNT];
@@ -710,7 +720,9 @@ bool gc_fusion_preview(gc_run *run, int primary, int donor, gc_fusion_preview_t 
 
 /* ---- Classic (Fusion) (src/gc_fusion_mode.c) ---- */
 bool gc_run_set_fusion_mode(gc_run *run, const char **why);   /* a Classic run on the STARTERS screen becomes one */
-/* the run's modifiers, on the STARTERS screen after gc_run_set_fusion_mode */
+/* a modifier's largest value */
+int gc_fm_mod_max(int mod);
+/* the run's modifiers, on the STARTERS screen after gc_run_set_fusion_mode. A randomizer that is on needs its degree; one that is off keeps none */
 bool gc_run_set_fusion_mods(gc_run *run, const uint8_t mods[GC_FM_MOD_COUNT], const char **why);
 /* whether Infinite Fusion has a picture of this pair of Pokemon, for the two CUSTOM modifiers. The app sets it from its picture pack; without one they
  * change nothing */

@@ -430,6 +430,20 @@ static bool gen_wild_slot(gc_run *run, int level,int idx)
     if (pr_run_gen_wild_enemy(&run->run, &wc, &w) < 0) return false;
     wc.enemy.species = w.species;
     wc.enemy.level = level;
+    if (gc_fm_mod(run, GC_FM_RANDOM_WILD) && !pr_run_is_wave_final(run->run.mode, run->wave)) {
+        /* the species run-core rolled is met as the run's other one: made again from the constructor's first roll, a boss where it was one */
+        const int to = gc_fm_random_species(run, w.species, false, 0);
+        pr_enemy_gen_ctx ec = wc.enemy;
+        ec.species = to;
+        ec.trainer_slot = 0;
+        ec.boss = w.boss;
+        ec.shiny_lock = w.shiny_lock;
+        static pr_enemy_gen g;
+        if (to != w.species && pr_run_enemy_pokemon_base(&run->run, &ec, &g) >= 0) {
+            w.mon = g;
+            w.species = wc.enemy.species = to;
+        }
+    }
     gc_fm_fix_fusion(run, &run->run, &wc.enemy, w.species, &w.mon);
     gc_mon *m = &run->enemy[idx];
     gc_internal *in = gc_int(run);
@@ -585,6 +599,40 @@ static bool trainer_level_moves_have(void *user, int species, const uint16_t *mo
     return gc_level_moves_have_any(species, moves, n);
 }
 
+/* Randomize Trainers: the finished member as another species. It keeps the level, the trainer's side and the boss bars; everything else is an ordinary
+ * trainer's Pokemon of the new species (what a config gave the old one, its form or its moves, does not carry over) */
+static bool randomize_member(gc_run *run, const pr_enemy_gen_ctx *party_ctx, int e)
+{
+    gc_mon *m = &run->enemy[e];
+    int level = m->b.level;
+    const int to = gc_fm_random_species(run, m->b.species, true, (uint32_t)run->wave * 8u + (uint32_t)e);
+    if (to == m->b.species) return true;
+    pr_enemy_gen_ctx ec = *party_ctx;
+    ec.species = to;
+    ec.level = level;
+    ec.trainer_slot = m->trainer_slot;
+    ec.boss = false;
+    ec.shiny_lock = false;
+    ec.post_regen = NULL;
+    ec.post_regen_user = NULL;
+    static pr_enemy_gen g;
+    static gc_mon made;   /* 4 KB: off the 3DS stack */
+    if (pr_run_enemy_pokemon_base(&run->run, &ec, &g) < 0) return false;
+    gc_fm_fix_fusion(run, &run->run, &ec, to, &g);
+    gc_mon_new_enemy(run, &made, to, level, &g, ec.trainer_slot);
+    if (!gc_generate_moveset(run, &run->run.rng, &made)) gc_port_enemy_moveset(run, &made);
+    post_moveset_from(&made, &g);
+    if (pr_run_enemy_pokemon_finish(&run->run, &ec, &g) < 0) return false;
+    gc_refresh_enemy(run, &made, to, level, &g, ec.trainer_slot);
+    made.b.is_boss = m->b.is_boss;
+    made.b.boss_segments = m->b.boss_segments;
+    made.b.boss_segment_index = m->b.boss_segment_index;
+    *m = made;
+    memset(gc_int(run)->ctor_moves[e], 0, sizeof gc_int(run)->ctor_moves[e]);
+    for (int k = 0; k < m->b.n_moves && k < 4; k++) gc_int(run)->ctor_moves[e][k] = m->b.moves[k];
+    return true;
+}
+
 /* the ordinary party of a trainer: `tpl`'s members at `levels`, as EncounterPhase generates them (unfinished: gc_enemy_finish_party follows) */
 static bool gen_trainer_party(gc_run *run, const pr_party_template *tpl, int trainer_type, int variant, const int *levels, int n_levels)
 {
@@ -632,6 +680,9 @@ static bool gen_trainer_party(gc_run *run, const pr_party_template *tpl, int tra
         gc_refresh_enemy(run, m, party.species[e], party.mons[e].level_set ? gc_fm_trainer_level(run, party.mons[e].level_set) : level, &party.mons[e], ec.trainer_slot);
         run->n_enemy++;
     }
+    if (gc_fm_mod(run, GC_FM_RANDOM_TRAINERS))
+        for (int e = 0; e < run->n_enemy; e++)
+            if (!randomize_member(run, &tc.enemy, e)) return false;
     return run->n_enemy > 0;
 }
 

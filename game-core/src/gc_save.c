@@ -172,7 +172,8 @@ static const sfield terminal_fields[]={SF(sv_terminal,terminal_result)};
 #define GC_CHALLENGES_V1 12
 static const sfield challenge_fields[]={{"value",(uint32_t)offsetof(gc_challenge_set,value),GC_CHALLENGES_V1}};
 static const sfield ability_randomizer_fields[]={{"value",(uint32_t)(offsetof(gc_challenge_set,value)+CHALLENGES_ABILITY_RANDOMIZER),1}};
-static const sfield fusion_mods_fields[]={{"value",(uint32_t)offsetof(gc_fusion_mode,mods),GC_FM_MOD_COUNT}};
+static const sfield fusion_mods_fields[]={{"value",(uint32_t)offsetof(gc_fusion_mode,mods),GC_FM_RANDOM_WILD},   /* the first five, as first saved */
+    {"random",(uint32_t)(offsetof(gc_fusion_mode,mods)+GC_FM_RANDOM_WILD),GC_FM_MOD_COUNT-GC_FM_RANDOM_WILD}};
 static const sfield run_fields[] = {
     SF(sv_run, mode), SF(sv_run, has_challenges), SF(sv_run, offset_gym), SF(sv_run, daily_custom),
     SF(sv_run, seed), SF(sv_run, seed_len), SF(sv_run, wave_seed), SF(sv_run, wave_seed_len), SF(sv_run, rng),
@@ -389,7 +390,8 @@ static int get_block_impl(reader *r, const sfield *f, int nf, void *base, size_t
         bool optional_gender = legacy_fusion_gender && f == pokemon_fields
             && (f[i].off == offsetof(pr_pokemon, fusion_gender)
                 || f[i].off == offsetof(pr_pokemon, fusion_gender_known));
-        if (at[i] < 0 && count > 0 && !optional_gender) (*dropped)++;
+        bool optional_random = f == fusion_mods_fields && i == 1;   /* a save from before the randomizers: they are off */
+        if (at[i] < 0 && count > 0 && !optional_gender && !optional_random) (*dropped)++;
     }
     const int keep = count < max ? count : max;
     for (int k = 0; k < keep; k++) {
@@ -1314,7 +1316,8 @@ static bool get_fusion_mode(const reader *body,gc_run *run,int *dropped)
     }
     if(!mr.bad){
         if(get_block(&mr,fusion_mods_fields,NF(fusion_mods_fields),&run->fm,sizeof run->fm,1,dropped)!=1||mr.bad||mr.pos!=mr.n)return false;
-        for(int i=0;i<GC_FM_MOD_COUNT;i++)if(run->fm.mods[i]>1)return false;
+        for(int i=0;i<GC_FM_MOD_COUNT;i++)if(run->fm.mods[i]>gc_fm_mod_max(i))return false;
+        if((run->fm.mods[GC_FM_RANDOM_WILD]&&!run->fm.mods[GC_FM_WILD_DEGREE])||(run->fm.mods[GC_FM_RANDOM_TRAINERS]&&!run->fm.mods[GC_FM_TRAINER_DEGREE]))return false;
     }
     run->fm.n_items=head.n_items;
     run->fm.on=true;
