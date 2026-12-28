@@ -10,10 +10,12 @@
 #include "field_border.h"
 #include "gm_enum_names.h"
 #include "i18n.h"
+#include "title_fusion.h"
 #include "ui.h"
 #include "ui_text.h"
 #include "ui_widgets.h"
 
+#define TITLE_FUSION_LOGO_Y 48 /* its foot on the horizon of the biome pictures (lorenzo 2026-12-28) */
 #define TITLE_MAX 16 /* entries: Continue and fifteen more (the list scrolls from the eleventh) */
 
 static struct {
@@ -24,13 +26,16 @@ static struct {
   title_choice choice[TITLE_MAX];
   char biome[48];
   int ev_sel; /* the picked event's place in custom-core's table, -1 = none picked (the first row) */
+  bool ev_focus; /* the d-pad is on the events list, not on the option list */
+  bool ev_open;  /* the picked event's window is up on the top screen */
 } T;
 
 /* ---- the timed events (custom-core's cc/tevents.h, through events_view.h) ----
- * The bottom screen lists every event in three groups (ON NOW, COMING UP, LATER), one 8 px line each, in a window left of the option list; the
- * top screen shows the picked event's details in one window under the logo. Left / Right (or L / R) pick the previous / next event, and a tap on
- * a row picks it. Nothing turns by itself: the window shows the same rows until the clock moves one of them. Text is only ever Emerald at
- * 16 px (names, headings) or the pixel font at 8 px (everything else): Emerald at 9 to 12 px smears on the console. */
+ * The bottom screen lists every event in three groups (ON NOW, COMING UP, LATER), one 8 px line each, in a window left of the option list.
+ * Controls (lorenzo 2026-12-28): Left goes from the option list to the events, Up / Down step through them, A shows the picked one's window at the
+ * bottom of the top screen (A or B takes it away), Right goes back to the option list. A tap on a row picks it and shows its window; a second tap
+ * takes the window away. Without that, nothing of the events is on the top screen. Text is only ever Emerald at 16 px (names, headings) or the
+ * pixel font at 8 px (everything else): Emerald at 9 to 12 px smears on the console. */
 #define EV_GREEN RR_RGBA(0x98, 0xe8, 0x98, 255)
 #define EV_BLUE RR_RGBA(0x88, 0xc8, 0xf0, 255)
 #define EV_GREY RR_RGBA(0xb0, 0xb0, 0xb0, 255)
@@ -112,7 +117,7 @@ static void ev_draw_panel(const ev_view* v) {
       continue;
     }
     const ev_row* r = &v->rows[s->flat];
-    if (s->flat == sel) rr_rect(x + 8, y - 1, w - 16, EV_ROW_H, RR_RGBA(0xf8, 0xf8, 0xf8, 40));
+    if (T.ev_focus && s->flat == sel) rr_rect(x + 8, y - 1, w - 16, EV_ROW_H, RR_RGBA(0xf8, 0xf8, 0xf8, 40));
     char when[40], name[EV_NAME + 8];
     ev_when(r, when, sizeof when);
     const float tw = text_width(TS_INSTRUCTIONS_TEXT, when, NULL);
@@ -129,12 +134,14 @@ static void ev_draw_panel(const ev_view* v) {
     ev_text_fit(TS_INSTRUCTIONS_TEXT, right, fy, more, EV_GREY, 1.0f, (right - left) / 2);
     hint_w -= text_width(TS_INSTRUCTIONS_TEXT, more, NULL) + 8;
   }
-  if (v->n > 1) ev_text_fit(TS_INSTRUCTIONS_TEXT, left, fy, "Left / Right: details", EV_GREY, 0, hint_w);
+  if (v->n > 0) ev_text_fit(TS_INSTRUCTIONS_TEXT, left, fy, T.ev_focus ? "A: details   Right: menu" : "Left: events", EV_GREY, 0, hint_w);
 }
 
-/* The window under the logo: the picked event's name, when it opens or closes, what it changes and how often it comes. */
+/* The picked event's window, asked for with A: its name, when it opens or closes, what it changes and how often it comes. It stands on the bottom
+ * edge of the top screen, over whatever is there (UI_PHYS_TOP). */
 static void ev_draw_card(const ev_view* v) {
-  const float x = 16, y = 62, w = 288;
+  const float x = 56, w = 288;
+  const float y = v->ok && v->n > 0 ? 240 - 88 : 240 - 44;
   const float left = x + 12, right = x + w - 12;
   if (!v->ok || v->n <= 0) {   /* nothing to pick: a short window with the reason */
     ui_window(x, y, w, 44, WIN_NORMAL);
@@ -167,7 +174,7 @@ static void ev_draw_card(const ev_view* v) {
 /* Picks the event `dir` steps from the picked one (true when there is another to pick). */
 static bool ev_pick_step(int dir) {
   ev_build(eh_now(), &EVV);
-  if (!EVV.ok || EVV.n < 2) return false;
+  if (!EVV.ok || EVV.n <= 0) return false;
   T.ev_sel = EVV.rows[ev_step(&EVV, ev_sel_pos(&EVV), dir)].idx;
   ui_play_select();
   return true;
@@ -182,15 +189,46 @@ static bool ev_pick_tap(float x, float y) {
   ev_panel_layout(&EVV, ev_rows_avail(), ev_sel_pos(&EVV), &p);
   const int flat = ev_panel_hit(&p, (int)(y - (EV_PANEL_TOP + EV_HEAD_H)));
   if (flat < 0) return false;
+  T.ev_open = !(T.ev_open && flat == ev_sel_pos(&EVV));
+  T.ev_focus = true;
   T.ev_sel = EVV.rows[flat].idx;
   ui_play_select();
   return true;
 }
 
+/* The d-pad moves between the option list and the events. */
+static void ev_focus(bool on) {
+  T.ev_focus = on;
+  if (!on) T.ev_open = false;
+  ui_play_select();
+}
+
 static bool ts_input(ui_screen* s, ui_button b) {
   (void)s;
-  if (b == BTN_LEFT || b == BTN_CYCLE_FORM) return ev_pick_step(-1); /* L */
-  if (b == BTN_RIGHT || b == BTN_CYCLE_SHINY) return ev_pick_step(1); /* R */
+  if (T.ev_focus) { /* the option list gets nothing until Right */
+    if (b == BTN_UP) return ev_pick_step(-1);
+    if (b == BTN_DOWN) return ev_pick_step(1);
+    if (b == BTN_RIGHT) {
+      ev_focus(false);
+      return true;
+    }
+    if (b == BTN_ACTION || (b == BTN_CANCEL && T.ev_open)) {
+      T.ev_open = !T.ev_open;
+      ui_play_select();
+      return true;
+    }
+    if (b == BTN_CANCEL) {
+      ev_focus(false);
+      return true;
+    }
+    return false;
+  }
+  if (b == BTN_LEFT) {
+    ev_build(eh_now(), &EVV);
+    if (!EVV.ok || EVV.n <= 0) return false;
+    ev_focus(true);
+    return true;
+  }
   if (!optlist_input(&T.list, b)) return false;
   if (T.list.chosen >= 0) {
     const title_choice c = T.choice[T.list.chosen];
@@ -204,6 +242,7 @@ static bool ts_touch(ui_screen* s, float x, float y) {
   (void)s;
   if (ev_pick_tap(x, ui_bottom_ui_y(y))) return true;
   if (!optlist_touch(&T.list, x, ui_bottom_ui_y(y))) return false;
+  T.ev_focus = T.ev_open = false;
   if (T.list.chosen >= 0) {
     const title_choice c = T.choice[T.list.chosen];
     T.list.chosen = -1;
@@ -212,8 +251,22 @@ static bool ts_touch(ui_screen* s, float x, float y) {
   return true;
 }
 
-/* The title's top screen: the biome, the logo and the bands, with the events card or without. */
-static void draw_top(bool card) {
+/* addImage(width / 2, 8, "logo") with origin (0.5, 0) */
+static void draw_logo(float x, float y) {
+  if (img_has("images/logo")) {
+    img_draw("images/logo", NULL, x, y, 0.5f, 0);
+  } else {
+    /* no logo in the packs: the name in the game's own font */
+    text_opts o = text_defaults();
+    o.origin_x = 0.5f;
+    o.font_px = 192;
+    text_draw(TS_SUMMARY, x, y + 16, "PokeRogue", &o);
+  }
+}
+
+/* The title's top screen: the biome, the bands and the logo; after a Classic (Fusion) run, Infinite Fusion's title animation in front of the biome
+ * with the logo standing on the horizon over it. */
+static void draw_top(bool fusion, bool over) {
   if (ui_space(UI_PHYS_TOP)) rr_rect(0, 0, 400, 240, RR_RGBA(0, 0, 0, 255));
   if (ui_space(UI_FIELD)) {
     char k[96];
@@ -222,33 +275,38 @@ static void draw_top(bool card) {
       img_draw(k, NULL, 0, 0, 0, 0);
     else
       rr_rect(0, 0, 320, 180, RR_RGBA(0x88, 0xc8, 0xf0, 255));
-    /* addImage(width / 2, 8, "logo") with origin (0.5, 0) */
-    if (img_has("images/logo")) {
-      img_draw("images/logo", NULL, 160, 8, 0.5f, 0);
-    } else {
-      /* no logo in the packs: the name in the game's own font */
-      text_opts o = text_defaults();
-      o.origin_x = 0.5f;
-      o.font_px = 192;
-      text_draw(TS_SUMMARY, 160, 24, "PokeRogue", &o);
-    }
-    if (card) ev_draw_card(&EVV);
+    if (!fusion) draw_logo(160, 8);
   }
   /* the field is 320x180 on a 400x240 screen: the biome's background widened over the bands around it */
   if (ui_space(UI_PHYS_TOP)) {
     char k[96];
     snprintf(k, sizeof k, "images/arenas/%s_bg", T.biome);
     if (img_has(k)) field_border_draw(k);
+    if (fusion) {
+      title_fusion_draw(ui_real_now());
+      draw_logo(200, TITLE_FUSION_LOGO_Y);
+    }
+    if (T.ev_open && over) ev_draw_card(&EVV);
   }
 }
 
-void title_backdrop_draw(void) { draw_top(false); }
+void title_backdrop_draw(void) { draw_top(false, false); }
+
+static void ts_update(ui_screen* s, float dt) {
+  (void)s, (void)dt;
+  if (T.args.fusion) title_fusion_update(ui_real_now());
+}
+
+static void ts_leave(ui_screen* s) {
+  (void)s;
+  title_fusion_stop();
+}
 
 static void ts_draw(ui_screen* s, rr_screen which) {
   (void)s;
   ev_build(eh_now(), &EVV); /* the console's clock, read at each draw: a window that opens or closes while the title is up is seen */
   if (which == RR_TOP) {
-    draw_top(true);
+    draw_top(T.args.fusion, true);
   } else {
     if (ui_space(UI_PHYS_BOTTOM)) rr_rect(0, 0, 320, 240, RR_RGBA(0x10, 0x10, 0x18, 255));
     if (ui_space(UI_BOTTOM_UI)) {
@@ -264,7 +322,7 @@ static void ts_enter(ui_screen* s) {
   bgm_on_title();
 }
 
-static ui_screen g_screen = {"title", UI_FADE, ts_enter, NULL, NULL, ts_input, NULL, ts_draw, NULL, ts_touch};
+static ui_screen g_screen = {"title", UI_FADE, ts_enter, ts_leave, NULL, ts_input, ts_update, ts_draw, NULL, ts_touch};
 
 void title_screen_open(const title_args* a) {
   memset(&T, 0, sizeof T);

@@ -11,6 +11,7 @@ Infinite Fusion draws its screens at twice their size, so every picture here is 
   images/ifui/wall_<n>  162x148, box wallpapers 0..16 without their two arrows (there is one box)
   images/ifui/hand      32x32 frames "point_1", "point_2", "grab", "fist"
   images/ifui/fusion    "bg" 256x192, "splicer" 24x24, "confetti" 16x16
+  images/ifui/title/<id> one Pokemon of PokeRogue species id, "0001.png" of 96x96: the title screen's fusion animation
   audio/se/ifui/<name>  pc_open, pc_close
   audio/bgm/ifui/fusion the fusion scene's tune
 The sounds need the pipeline's encoder and ffmpeg; without them the pack has the pictures only. game/source/pc_screen.c and fusion_scene.c read it.
@@ -23,6 +24,7 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # assets-pipeline/
 import gfx  # noqa: E402
+import if_pack  # noqa: E402
 import rpak  # noqa: E402
 
 PICS = os.path.join("Graphics", "Pictures")
@@ -32,6 +34,7 @@ INFO_W = 196                                           # pc_screen.c places its 
 PLATE_X, PLATE_W, PLATES = 206, 184, ((36, 30), (76, 110))  # x, width, (y, height) of the counts' and the moves' plate
 STRIP_W, STRIP_H = 320, 36
 WALLPAPERS = 17
+BASE_SHEETS = os.path.join("Graphics", "CustomBattlers", "spritesheets", "spritesheets_base")
 HANDS = {"point_1": "cursor_point_1.png", "point_2": "cursor_point_2.png", "grab": "cursor_grab.png", "fist": "cursor_fist.png"}
 SOUNDS = {"audio/se/ifui/pc_open": ("SE", "PC open.ogg"), "audio/se/ifui/pc_close": ("SE", "PC close.ogg"),
           "audio/bgm/ifui/fusion": ("BGM", "fusion_short.mp3")}
@@ -148,11 +151,37 @@ def pictures(if_dir):
     return out
 
 
+def title_mons(if_dir, species_enum=None):
+    """{PokeRogue species id: RRT bytes} of each Pokemon's own Infinite Fusion picture, the first cell of its base sheet: the two that slide together
+    on the title screen (game/source/title_fusion.c). Empty, and the title has no animation, when the folder lacks the species list or the sheets"""
+    species_enum = species_enum or os.path.join(os.path.dirname(os.path.abspath(__file__)), "species-ids.txt")
+    try:
+        enum = if_pack.read_enum(species_enum)
+        ids = if_pack.match_species(if_pack.with_later(if_pack.read_species(if_dir), enum), enum)
+    except (if_pack.PackError, OSError):
+        return {}
+    out = {}
+    for num, sid in sorted(ids.items()):
+        path = os.path.join(if_dir, BASE_SHEETS, f"{num}.png")
+        if not os.path.isfile(path):
+            continue
+        with Image.open(path) as im:
+            cell = np.array(im.convert("RGBA").crop((0, 0, if_pack.CELL, if_pack.CELL)))
+        cell[cell[..., 3] == 0] = 0
+        if cell[..., 3].any():
+            out[sid] = if_pack.encode_cell(cell)
+    return out
+
+
 def build(if_dir, out_path, encoder=None, log=print):
     pics = pictures(if_dir)  # all of them, before a file is made
+    mons = title_mons(if_dir)
     w = rpak.Writer(out_path)
     for key, images in pics.items():
         w.add(key, rrt(images), rpak.TYPE_TEX)
+    for sid, blob in mons.items():
+        w.add(f"images/ifui/title/{sid}", blob, rpak.TYPE_TEX)
+    log(f"ifui.pak: {len(mons)} Pokemon for the title screen")
     sounds = 0
     if encoder:
         import audio

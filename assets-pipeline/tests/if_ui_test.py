@@ -18,6 +18,8 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "infinite-fusion"))
 sys.path.insert(0, os.path.join(HERE, ".."))
+sys.path.insert(0, HERE)
+import if_pack_test as T  # noqa: E402
 import if_ui  # noqa: E402
 import rpak  # noqa: E402
 
@@ -108,7 +110,7 @@ def main():
         assert set(r.keys()) == want, set(r.keys()) ^ want
         # the names sd-builder/tests/check_game_image_keys.py lets the game ask for because this pack has them: it does
         with open(os.path.join(HERE, "..", "..", "sd-builder", "tests", "image_keys_allow.txt"), encoding="utf-8") as f:
-            allowed = {line.split("#", 1)[0].strip() for line in f if line.startswith("images/ifui/")}
+            allowed = {line.split("#", 1)[0].strip() for line in f if line.startswith("images/ifui/") and "%" not in line}
         assert allowed and allowed <= want, allowed - want
         assert frames(r.read("images/ifui/pc")) == {"top": (400, 240), "strip": (320, 36)}
         assert frames(r.read("images/ifui/wall_16")) == {"wall": (162, 148)}
@@ -116,6 +118,22 @@ def main():
         assert frames(r.read("images/ifui/fusion")) == {"bg": (256, 192), "splicer": (24, 24), "confetti": (16, 16)}
         assert all(r.read(k)[:4] == b"RSN1" for k in if_ui.SOUNDS)
         assert r.index["audio/bgm/ifui/fusion"][3] == rpak.CODEC_RAW, "a streamed track must be stored as it is"
+
+        # the title screen's Pokemon: one trimmed picture per species with a base sheet, under PokeRogue's id; none without the species list
+        assert if_ui.title_mons(d) == {}
+        os.makedirs(os.path.join(d, "Data"), exist_ok=True)
+        with open(os.path.join(d, "Data", "species.dat"), "wb") as f:
+            f.write(T.dump_species([(1, "BULBASAUR"), (2, "IVYSAUR"), (3, "VENUSAUR")]))  # 1 has no base sheet here
+        sheet = np.zeros((960, 960, 4), np.uint8)
+        sheet[26:86, 20:70] = (200, 0, 0, 255)  # cell 0: the main art
+        sheet[100:110, 100:110] = (0, 0, 200, 255)  # another cell: not used
+        os.makedirs(os.path.join(d, if_ui.BASE_SHEETS), exist_ok=True)
+        Image.fromarray(sheet).save(os.path.join(d, if_ui.BASE_SHEETS, "2.png"))
+        Image.fromarray(np.zeros((960, 960, 4), np.uint8)).save(os.path.join(d, if_ui.BASE_SHEETS, "3.png"))  # an empty first cell
+        mons = if_ui.title_mons(d)
+        assert list(mons) == [2] and frames(mons[2]) == {"0001.png": (96, 96)}, mons.keys()
+        if_ui.build(d, out, enc, logs.append)
+        assert "images/ifui/title/2" in rpak.Reader(out).keys()  # what the allow list's images/ifui/title/%u stands for
 
         # no encoder, or a sound that is missing: the pictures all the same
         assert if_ui.build(d, out, None, logs.append) == {"pictures": 20, "sounds": 0}

@@ -151,6 +151,7 @@ static void load_slot(int slot, bool from_list) {
   const rsv_status st = rs_resume(&c, why);
   if (st == RSV_OK) {
     if (A.custom) rsv_set_last_slot(slot); /* Continue's slot (an ordinary load sets it itself) */
+    rsv_set_title_fusion(A.info[slot].fusion);
     return;
   }
   if (!from_list) {
@@ -180,6 +181,7 @@ static void start_new_run(int slot, const gc_starter* team, int n_team, bool fro
     return;
   }
   if (A.custom) rsv_set_last_slot(slot);
+  rsv_set_title_fusion(c.fusion);
 }
 
 static void on_starters_chosen(const gc_starter* team, int n, void* arg) { start_new_run((int)(long)arg, team, n, true); }
@@ -693,6 +695,9 @@ static void show_title(void) {
   memset(&t, 0, sizeof t);
   t.can_continue = last >= 0;
   t.biome = last >= 0 && A.info[last].status == RSV_OK ? A.info[last].biome : -1;
+  /* a card from before the file was kept: what Continue would load says it */
+  const int fusion = rsv_title_fusion();
+  t.fusion = fusion >= 0 ? fusion : last >= 0 && A.info[last].status == RSV_OK && A.info[last].fusion;
   t.on_choose = on_title;
   title_screen_open(&t);
 }
