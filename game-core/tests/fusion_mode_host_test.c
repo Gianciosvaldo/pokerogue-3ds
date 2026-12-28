@@ -562,6 +562,21 @@ static void modifiers(void)
     static const uint8_t none[GC_FM_MOD_COUNT] = {0};
     uint8_t mods[GC_FM_MOD_COUNT] = {0};
 
+    /* the retired pair (once the trainer randomizer): never set, and a save that has them goes on without them */
+    gc_system_init_defaults(&sys);
+    gc_run_new(&r, GAME_MODES_CLASSIC, "fusion-retired", 4242);
+    CHECK(gc_run_set_fusion_mode(&r, &why));
+    for (int i = GC_FM_RETIRED_1; i <= GC_FM_RETIRED_2; i++) {
+        uint8_t one[GC_FM_MOD_COUNT] = {0};
+        one[i] = 1;
+        CHECK(!gc_fm_mod_max(i) && !gc_run_set_fusion_mods(&r, one, &why) && !r.fm.mods[i]);
+    }
+    start(3, "fusion-retired");
+    r.fm.mods[GC_FM_HARD] = r.fm.mods[GC_FM_RETIRED_1] = 1;
+    r.fm.mods[GC_FM_RETIRED_2] = 3;
+    const size_t was = gc_run_save(&r, buf, sizeof buf);
+    CHECK(was && gc_run_load(&back, buf, was, &why) && back.fm.mods[GC_FM_HARD] && !back.fm.mods[GC_FM_RETIRED_1] && !back.fm.mods[GC_FM_RETIRED_2] && !back.load_dropped);
+
     /* set on the starter screen of a Classic (Fusion) run only, to 0 or 1 */
     gc_system_init_defaults(&sys);
     gc_run_new(&r, GAME_MODES_CLASSIC, "fusion-mods", 4242);
@@ -584,10 +599,6 @@ static void modifiers(void)
     const size_t bad = gc_run_save(&r, buf2, sizeof buf2);
     CHECK(bad && !gc_run_load(&back, buf2, bad, &why));
     for (int i = 0; i < GC_FM_MOD_COUNT; i++) r.fm.mods[i] = (uint8_t)gc_fm_mod_max(i);
-    r.fm.mods[GC_FM_TRAINER_DEGREE] = 0;
-    const size_t no_degree = gc_run_save(&r, buf2, sizeof buf2);
-    CHECK(no_degree && !gc_run_load(&back, buf2, no_degree, &why));
-    r.fm.mods[GC_FM_TRAINER_DEGREE] = 1;
     r.fm.mods[GC_FM_WILD_DEGREE] = 0;
     const size_t no_wild_degree = gc_run_save(&r, buf2, sizeof buf2);
     CHECK(no_wild_degree && !gc_run_load(&back, buf2, no_wild_degree, &why));
@@ -717,12 +728,8 @@ static void randomizers(void)
     mods[GC_FM_WILD_DEGREE] = GC_FM_DEGREE_MAX + 1;
     CHECK(!gc_run_set_fusion_mods(&r, mods, &why));
     mods[GC_FM_WILD_DEGREE] = GC_FM_DEGREE_MAX;
-    mods[GC_FM_RANDOM_TRAINERS] = 1;
-    CHECK(!gc_run_set_fusion_mods(&r, mods, &why));
-    mods[GC_FM_RANDOM_TRAINERS] = 0;
-    mods[GC_FM_TRAINER_DEGREE] = 3;
     mods[GC_FM_WILD_LEGENDS] = 1;
-    CHECK(gc_run_set_fusion_mods(&r, mods, &why) && !r.fm.mods[GC_FM_TRAINER_DEGREE] && r.fm.mods[GC_FM_WILD_LEGENDS]);
+    CHECK(gc_run_set_fusion_mods(&r, mods, &why) && r.fm.mods[GC_FM_WILD_DEGREE] == GC_FM_DEGREE_MAX && r.fm.mods[GC_FM_WILD_LEGENDS]);
     mods[GC_FM_RANDOM_WILD] = 0;
     CHECK(gc_run_set_fusion_mods(&r, mods, &why) && !memcmp(r.fm.mods, none, sizeof none));
 
@@ -738,39 +745,36 @@ static void randomizers(void)
 
     /* the pick: a catchable species whose base stat total is near, the same every time, legendary ones only for legendary ones unless allowed */
     static const int from[6] = {SPECIES_ID_BULBASAUR, SPECIES_ID_MAGIKARP, SPECIES_ID_SNORLAX, SPECIES_ID_MEWTWO, SPECIES_ID_ARTICUNO, SPECIES_ID_WOBBUFFET};
-    int legends = 0, differ = 0, seeds = 0, places = 0, edge = 0;
+    int legends = 0, differ = 0, seeds = 0;
     for (int s = 0; s < 120; s++) {
         char seed[40];
         snprintf(seed, sizeof seed, "fusion-random-pick-%d", s);
         start(3, seed);
         const int degree = 1 + s % 3;
-        r.fm.mods[GC_FM_WILD_DEGREE] = r.fm.mods[GC_FM_TRAINER_DEGREE] = (uint8_t)degree;
+        r.fm.mods[GC_FM_WILD_DEGREE] = (uint8_t)degree;
         for (int i = 0; i < 6; i++) {
             r.fm.mods[GC_FM_WILD_LEGENDS] = 0;
-            const int w = gc_fm_random_species(&r, from[i], false, 0), t = gc_fm_random_species(&r, from[i], true, 80u);
-            CHECK(w == gc_fm_random_species(&r, from[i], false, 0) && t == gc_fm_random_species(&r, from[i], true, 80u));
-            CHECK(gc_species_gen(w)->catchable && gc_species_gen(t)->catchable);
+            const int w = gc_fm_random_species(&r, from[i]);
+            CHECK(w == gc_fm_random_species(&r, from[i]));
+            CHECK(gc_species_gen(w)->catchable);
             CHECK(legend(w) == legend(from[i]));
             if (!legend(from[i])) {   /* every one of these has others within 25 points of it */
                 CHECK(abs(bst(w) - bst(from[i])) < 25 * degree);
-                CHECK(abs(bst(t) - bst(from[i])) <= 25 * degree);
-                edge += abs(bst(t) - bst(from[i])) == 25 * degree;
-            } else CHECK(legend(t));
+            }
             r.fm.mods[GC_FM_WILD_LEGENDS] = 1;
-            const int any = gc_fm_random_species(&r, from[i], false, 0);
+            const int any = gc_fm_random_species(&r, from[i]);
             CHECK(legend(from[i]) ? legend(any) : true);
             legends += !legend(from[i]) && legend(any);
             differ += w != from[i];
-            places += t != gc_fm_random_species(&r, from[i], true, 81u);
         }
-        seeds += gc_fm_random_species(&r, SPECIES_ID_BULBASAUR, false, 0) != gc_fm_random_species(&r, SPECIES_ID_IVYSAUR, false, 0);
+        seeds += gc_fm_random_species(&r, SPECIES_ID_BULBASAUR) != gc_fm_random_species(&r, SPECIES_ID_IVYSAUR);
     }
-    CHECK(differ > 600 && legends > 0 && places > 500 && seeds > 100 && edge > 0);
+    CHECK(differ > 600 && legends > 0 && seeds > 100);
     /* a wider degree reaches further */
     start(3, "fusion-random-wide");
     r.fm.mods[GC_FM_WILD_DEGREE] = GC_FM_DEGREE_MAX;
     int far = 0;
-    for (int i = 0; i < 6; i++) far += abs(bst(gc_fm_random_species(&r, from[i], false, 0)) - bst(from[i])) > 100;
+    for (int i = 0; i < 6; i++) far += abs(bst(gc_fm_random_species(&r, from[i])) - bst(from[i])) > 100;
     CHECK(far > 0);
 
     /* the wild: the species run-core rolls is met as the run's other one, at the same level, ready to fight */
@@ -785,45 +789,25 @@ static void randomizers(void)
         const gc_mon *m = wild_at(seed, none, wave);
         const int was = m->b.species, level = m->b.level, segments = m->b.boss_segments;
         m = wild_at(seed, wild, wave);
-        CHECK(m->b.species == gc_fm_random_species(&r, was, false, 0));
+        CHECK(m->b.species == gc_fm_random_species(&r, was));
         CHECK(m->b.level == level && m->b.n_moves > 0);
         CHECK((m->b.boss_segments > 1) == (segments > 1));
         changed += m->b.species != was;
     }
     CHECK(changed > 50);
 
-    /* trainers: the same team size and levels; each place's species is the run's pick for it */
+    /* trainers' teams are never touched by it: the same species at the same levels as without */
     static const int types[5] = {TRAINER_TYPE_ACE_TRAINER, TRAINER_TYPE_BROCK, TRAINER_TYPE_RIVAL, TRAINER_TYPE_YOUNGSTER, TRAINER_TYPE_HIKER};
-    uint8_t teams[GC_FM_MOD_COUNT] = {0};
-    teams[GC_FM_RANDOM_TRAINERS] = 1;
-    teams[GC_FM_TRAINER_DEGREE] = GC_FM_DEGREE_DEFAULT;
-    changed = 0;
-    int members = 0;
     for (int t = 0; t < 5; t++) {
-        int l0[6], s0[6], l1[6], s1[6], l2[6], s2[6];
+        int l0[6], s0[6], l1[6], s1[6];
         const int n0 = trainer_party("fusion-random-team", none, types[t], l0, s0);
-        const int n1 = trainer_party("fusion-random-team", teams, types[t], l1, s1);
-        CHECK(n0 > 0 && n1 == n0);
-        for (int i = 0; i < n0 && i < n1; i++) {
-            CHECK(l1[i] == l0[i] && s1[i] == gc_fm_random_species(&r, s0[i], true, (uint32_t)r.wave * 8u + (uint32_t)i));
-            changed += s1[i] != s0[i];
-            members++;
-        }
-        const int n2 = trainer_party("fusion-random-team", teams, types[t], l2, s2);
-        CHECK(n2 == n1 && !memcmp(s1, s2, sizeof s1[0] * (size_t)n1));
-        /* with Hard too: the same species, higher */
-        uint8_t both[GC_FM_MOD_COUNT];
-        memcpy(both, teams, sizeof both);
-        both[GC_FM_HARD] = 1;
-        CHECK(trainer_party("fusion-random-team", both, types[t], l2, s2) == n1);
-        for (int i = 0; i < n1; i++) CHECK(s2[i] == s1[i] && l2[i] == (l1[i] * 11 + 9) / 10);
+        const int n1 = trainer_party("fusion-random-team", wild, types[t], l1, s1);
+        CHECK(n0 > 0 && n1 == n0 && !memcmp(s0, s1, sizeof s0[0] * (size_t)n0) && !memcmp(l0, l1, sizeof l0[0] * (size_t)n0));
     }
-    CHECK(changed * 10 > members * 8);
 
-    /* Trainer Custom Sprites holds for a team's own species and for a randomized one: with no picture at all, no member is fused */
-    for (int random = 0; random < 2; random++) {
+    /* Trainer Custom Sprites: with no picture at all, no member of a team is fused */
+    {
         uint8_t art[GC_FM_MOD_COUNT] = {0};
-        if (random) memcpy(art, teams, sizeof art);
         art[GC_FM_TRAINER_CUSTOM] = 1;
         int plain = 0, fused = 0;
         for (int i = 0; i < 40; i++) {
@@ -847,7 +831,7 @@ static void randomizers(void)
         snprintf(seed, sizeof seed, "fusion-random-own-%d", s);
         start(3, seed);
         r.fm.mods[GC_FM_WILD_DEGREE] = GC_FM_DEGREE_DEFAULT;
-        const int w = gc_fm_random_species(&r, SPECIES_ID_SNORLAX, false, 0);
+        const int w = gc_fm_random_species(&r, SPECIES_ID_SNORLAX);
         if (!s) first = w;
         others += w != first;
     }
@@ -979,7 +963,7 @@ int main(int argc, char **argv)
     for (int i = 0; i < GC_STUB_COUNT_; i++) if (T.stub[i]) printf("stand-in %s: %d\n", gc_stub_name[i], T.stub[i]);
     if (runs >= 12) CHECK(T.fuse > 100 && T.split > 100 && T.reverse > 100 && T.pc > 50 && T.pc_ops > 50 && T.catch_pc > 20 && T.wild_f * 5 > T.wild && T.wild_f * 10 < T.wild * 3 && T.tr_f * 5 > T.tr && T.tr_f * 10 < T.tr * 3 && T.bosses_f * 5 > T.bosses && T.bosses_f * 10 < T.bosses * 3);
     /* whole runs with every modifier on */
-    static const uint8_t all[GC_FM_MOD_COUNT] = {1, 1, 1, 1, 1, 1, GC_FM_DEGREE_DEFAULT, 1, 1, GC_FM_DEGREE_DEFAULT};
+    static const uint8_t all[GC_FM_MOD_COUNT] = {1, 1, 1, 1, 1, 1, GC_FM_DEGREE_DEFAULT, 1};
     const int mod_runs = runs < 4 ? runs : 4;
     memset(&T, 0, sizeof T);
     play_mods = all;

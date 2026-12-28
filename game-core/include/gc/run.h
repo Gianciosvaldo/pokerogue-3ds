@@ -449,12 +449,13 @@ typedef struct {
  *   NO_REVIVING                   the Hardcore challenge's rules: no revive is offered or works, the heal skips the fainted, and the PC takes none
  *   HARD                          Infinite Fusion's Hard: trainers' Pokemon are 10% higher in level (rounded up)
  *   RANDOM_WILD                   each wild species is always met as one other species, picked for the run among those of a near base stat total
- *   RANDOM_TRAINERS               the same for trainers' Pokemon, picked anew for each place in each trainer's team
- *   WILD_DEGREE / TRAINER_DEGREE  how near: 1 .. GC_FM_DEGREE_MAX steps of GC_FM_DEGREE_STEP base stat points (0 while its randomizer is off)
+ *   WILD_DEGREE                   how near: 1 .. GC_FM_DEGREE_MAX steps of GC_FM_DEGREE_STEP base stat points (0 while RANDOM_WILD is off)
  *   WILD_LEGENDS                  with RANDOM_WILD: any species may turn into a legendary one. Legendary ones only ever turn into legendary ones
+ *   RETIRED_1 / RETIRED_2         were the trainer randomizer and its degree, taken out on lorenzo's word (2026-12-28: trainers' teams are not
+ *                                 randomized). Always 0; the places stay so that a save keeps its layout
  * A save keeps the values by these numbers: add new ones at the end. */
 enum { GC_FM_WILD_CUSTOM, GC_FM_TRAINER_CUSTOM, GC_FM_FUSE_ALL, GC_FM_NO_REVIVING, GC_FM_HARD,
-       GC_FM_RANDOM_WILD, GC_FM_WILD_DEGREE, GC_FM_WILD_LEGENDS, GC_FM_RANDOM_TRAINERS, GC_FM_TRAINER_DEGREE, GC_FM_MOD_COUNT };
+       GC_FM_RANDOM_WILD, GC_FM_WILD_DEGREE, GC_FM_WILD_LEGENDS, GC_FM_RETIRED_1, GC_FM_RETIRED_2, GC_FM_MOD_COUNT };
 #define GC_FM_DEGREE_STEP 25    /* Infinite Fusion's randomness degree: 25 to 500, 50 to begin with */
 #define GC_FM_DEGREE_MAX 20
 #define GC_FM_DEGREE_DEFAULT 2

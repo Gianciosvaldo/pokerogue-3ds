@@ -1316,8 +1316,9 @@ static bool get_fusion_mode(const reader *body,gc_run *run,int *dropped)
     }
     if(!mr.bad){
         if(get_block(&mr,fusion_mods_fields,NF(fusion_mods_fields),&run->fm,sizeof run->fm,1,dropped)!=1||mr.bad||mr.pos!=mr.n)return false;
+        run->fm.mods[GC_FM_RETIRED_1]=run->fm.mods[GC_FM_RETIRED_2]=0;   /* a save with the trainer randomizer on goes on without it */
         for(int i=0;i<GC_FM_MOD_COUNT;i++)if(run->fm.mods[i]>gc_fm_mod_max(i))return false;
-        if((run->fm.mods[GC_FM_RANDOM_WILD]&&!run->fm.mods[GC_FM_WILD_DEGREE])||(run->fm.mods[GC_FM_RANDOM_TRAINERS]&&!run->fm.mods[GC_FM_TRAINER_DEGREE]))return false;
+        if(run->fm.mods[GC_FM_RANDOM_WILD]&&!run->fm.mods[GC_FM_WILD_DEGREE])return false;
     }
     run->fm.n_items=head.n_items;
     run->fm.on=true;

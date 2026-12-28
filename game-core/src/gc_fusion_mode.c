@@ -771,7 +771,7 @@ void gc_fm_fix_fusion(const gc_run *run, pr_run *r, const pr_enemy_gen_ctx *ec, 
     if (n > 0 && g->tera_type != types[0] && (n < 2 || g->tera_type != types[1])) g->tera_type = types[0];
 }
 
-int gc_fm_mod_max(int mod) { return mod == GC_FM_WILD_DEGREE || mod == GC_FM_TRAINER_DEGREE ? GC_FM_DEGREE_MAX : 1; }
+int gc_fm_mod_max(int mod) { return mod == GC_FM_WILD_DEGREE ? GC_FM_DEGREE_MAX : mod == GC_FM_RETIRED_1 || mod == GC_FM_RETIRED_2 ? 0 : 1; }
 
 bool gc_run_set_fusion_mods(gc_run *run, const uint8_t mods[GC_FM_MOD_COUNT], const char **why)
 {
@@ -781,17 +781,16 @@ bool gc_run_set_fusion_mods(gc_run *run, const uint8_t mods[GC_FM_MOD_COUNT], co
     if (run->screen.kind != GC_SCREEN_STARTERS) { *why = "not on the starter screen"; return false; }
     for (int i = 0; i < GC_FM_MOD_COUNT; i++)
         if (mods[i] > gc_fm_mod_max(i)) { *why = "not a value of the modifier"; return false; }
-    if ((mods[GC_FM_RANDOM_WILD] && !mods[GC_FM_WILD_DEGREE]) || (mods[GC_FM_RANDOM_TRAINERS] && !mods[GC_FM_TRAINER_DEGREE])) {
+    if (mods[GC_FM_RANDOM_WILD] && !mods[GC_FM_WILD_DEGREE]) {
         *why = "a randomizer needs its degree";
         return false;
     }
     memcpy(run->fm.mods, mods, GC_FM_MOD_COUNT);
     if (!mods[GC_FM_RANDOM_WILD]) run->fm.mods[GC_FM_WILD_DEGREE] = run->fm.mods[GC_FM_WILD_LEGENDS] = 0;
-    if (!mods[GC_FM_RANDOM_TRAINERS]) run->fm.mods[GC_FM_TRAINER_DEGREE] = 0;
     return true;
 }
 
-/* ---- the randomizers ---- */
+/* ---- the wild randomizer ---- */
 static bool legendary_class(const pr_species_gen *g) { return g->sub_legendary || g->legendary || g->mythical; }
 
 /* what `from` may turn into, and how far its base stat total is from it; -1 = not a candidate */
@@ -803,25 +802,25 @@ static int distance(const pr_species_gen *c, int total, bool legendary, bool any
     return f ? abs((int)f->base_total - total) : -1;
 }
 
-/* Infinite Fusion's pick (randomizer.rb get_randomized_bst_hash for the wild, getNewSpecies for trainers): a species whose base stat total is within
- * the degree of the replaced one's, the range widening until there is one. It depends on the run's seed, the species and `salt` only, so it draws
- * nothing from the run and is the same again after a load */
-int gc_fm_random_species(const gc_run *run, int species, bool trainer, uint32_t salt)
+/* Infinite Fusion's pick for the wild (randomizer.rb get_randomized_bst_hash): a species whose base stat total is within the degree of the replaced
+ * one's, the range widening until there is one. It depends on the run's seed and the species only, so it draws nothing from the run and is the same
+ * again after a load */
+int gc_fm_random_species(const gc_run *run, int species)
 {
     const pr_species_gen *from = gc_species_gen(species);
     const pr_form *form = gc_form(species, 0);
     if (!from || !form) return species;
     const int total = form->base_total;
-    const bool legendary = legendary_class(from), any = trainer || run->fm.mods[GC_FM_WILD_LEGENDS];
-    const int degree = GC_FM_DEGREE_STEP * run->fm.mods[trainer ? GC_FM_TRAINER_DEGREE : GC_FM_WILD_DEGREE];
+    const bool legendary = legendary_class(from), any = run->fm.mods[GC_FM_WILD_LEGENDS];
+    const int degree = GC_FM_DEGREE_STEP * run->fm.mods[GC_FM_WILD_DEGREE];
     int nearest = -1;
     for (int i = 0; i < pr_species_gen_count; i++) {
         const int d = distance(&pr_species_gens[i], total, legendary, any);
         if (d >= 0 && (nearest < 0 || d < nearest)) nearest = d;
     }
     if (nearest < 0) return species;
-    /* a wild one's total must be inside the range, a trainer's may be at its edge (the two rules of Infinite Fusion's code) */
-    const int need = trainer ? nearest : nearest + 1, range = need > degree ? need : degree, limit = trainer ? range : range - 1;
+    /* the total must be inside the range, not at its edge (Infinite Fusion's rule) */
+    const int range = nearest + 1 > degree ? nearest + 1 : degree, limit = range - 1;
     static uint16_t list[1600];
     int n = 0;
     for (int i = 0; i < pr_species_gen_count && n < (int)(sizeof list / sizeof list[0]); i++) {
@@ -830,7 +829,7 @@ int gc_fm_random_species(const gc_run *run, int species, bool trainer, uint32_t 
     }
     uint32_t h = 2166136261u;
     for (size_t i = 0; i < run->run.seed.len && i < sizeof run->run.seed.u / sizeof run->run.seed.u[0]; i++) h = (h ^ (uint32_t)run->run.seed.u[i]) * 16777619u;
-    const uint32_t key[3] = {(uint32_t)species, salt, trainer};
+    const uint32_t key[3] = {(uint32_t)species, 0, 0};   /* (the zeros keep the picks of a run already going) */
     for (int i = 0; i < 3; i++) h = (h ^ key[i]) * 16777619u;
     h ^= h >> 16; h *= 0x7feb352du; h ^= h >> 15; h *= 0x846ca68bu; h ^= h >> 16;
     return list[h % (uint32_t)n];
