@@ -7,6 +7,7 @@
  * on a row steps its value and a tap on Start starts.
  *
  * A row of the CUSTOM modifiers needs Infinite Fusion's picture pack: without it the row stays Off and its description says so.
+ * While Difficulty is Hard, No Cost Limit stays Off the same way (lorenzo 2026-12-29).
  *
  * The model (fmm_*) is plain C for the host test; the screen (fmsel_open) draws it on the bottom screen.
  */

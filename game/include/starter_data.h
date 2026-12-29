@@ -34,6 +34,7 @@ extern "C" {
  * for the screen. The caller keeps the set alive while it is set. The attribute side of Fresh Start (what the dex and the starter entries show)
  * is not here: the caller hands in a system whose entries have it applied (gc_challenge_starter_view). */
 void ss_set_challenges(const gc_challenge_set* set);
+void ss_set_no_cost_limit(bool on); /* Classic (Fusion)'s No Cost Limit: ss_team takes a team of any cost */
 /* Fresh Start's getStarterData: a malloc'd copy of the system whose dex and starter entries are as a new save shows them (the caller frees it;
  * the player's own data is never changed). NULL when the copy cannot be allocated. */
 gc_system* ss_fresh_view(const gc_system* sys, const gc_challenge_set* set);

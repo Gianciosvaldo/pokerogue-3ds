@@ -600,7 +600,8 @@ void sm_cost_text(char* out, int n, double v) {
 void sm_value_text(char* out, int n, double value, int budget) {
   char v[32];
   sm_cost_text(v, sizeof v, value);
-  snprintf(out, (size_t)n, "%s/%d", v, budget);
+  if (budget >= SM_NO_LIMIT) snprintf(out, (size_t)n, "%s", v);
+  else snprintf(out, (size_t)n, "%s/%d", v, budget);
 }
 
 int sm_cost_style(const sm_entry* e) {

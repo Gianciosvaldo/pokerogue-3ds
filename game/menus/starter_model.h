@@ -143,6 +143,7 @@ void sm_remove(sm_model* m, int index);      /* popPartyStarter */
  * No species twice, no drawing again, and every draw leaves enough of the budget for the draws still to come. Nothing is added or removed by
  * hand: sm_input answers SM_SPIN for A on the grid or on the button (which reads "Spin n/3") while a draw is left, SM_MENU for A on a team
  * member, B asks to leave, and Start is refused until no draw is left. */
+#define SM_NO_LIMIT 1000           /* a budget no team reaches (No Cost Limit): the value is shown without one */
 #define SM_LOTTERY_SPINS 3
 #define SM_WHEEL_MAX 64            /* the most cells one spin passes over */
 void sm_set_lottery(sm_model* m);

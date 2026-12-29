@@ -173,7 +173,8 @@ static const sfield terminal_fields[]={SF(sv_terminal,terminal_result)};
 static const sfield challenge_fields[]={{"value",(uint32_t)offsetof(gc_challenge_set,value),GC_CHALLENGES_V1}};
 static const sfield ability_randomizer_fields[]={{"value",(uint32_t)(offsetof(gc_challenge_set,value)+CHALLENGES_ABILITY_RANDOMIZER),1}};
 static const sfield fusion_mods_fields[]={{"value",(uint32_t)offsetof(gc_fusion_mode,mods),GC_FM_RANDOM_WILD},   /* the first five, as first saved */
-    {"random",(uint32_t)(offsetof(gc_fusion_mode,mods)+GC_FM_RANDOM_WILD),GC_FM_MOD_COUNT-GC_FM_RANDOM_WILD}};
+    {"random",(uint32_t)(offsetof(gc_fusion_mode,mods)+GC_FM_RANDOM_WILD),GC_FM_NO_PC-GC_FM_RANDOM_WILD},
+    {"extra",(uint32_t)(offsetof(gc_fusion_mode,mods)+GC_FM_NO_PC),GC_FM_MOD_COUNT-GC_FM_NO_PC}};
 static const sfield run_fields[] = {
     SF(sv_run, mode), SF(sv_run, has_challenges), SF(sv_run, offset_gym), SF(sv_run, daily_custom),
     SF(sv_run, seed), SF(sv_run, seed_len), SF(sv_run, wave_seed), SF(sv_run, wave_seed_len), SF(sv_run, rng),
@@ -390,7 +391,7 @@ static int get_block_impl(reader *r, const sfield *f, int nf, void *base, size_t
         bool optional_gender = legacy_fusion_gender && f == pokemon_fields
             && (f[i].off == offsetof(pr_pokemon, fusion_gender)
                 || f[i].off == offsetof(pr_pokemon, fusion_gender_known));
-        bool optional_random = f == fusion_mods_fields && i == 1;   /* a save from before the randomizers: they are off */
+        bool optional_random = f == fusion_mods_fields && i >= 1;   /* a save from before the randomizers, or before NO_PC: they are off */
         if (at[i] < 0 && count > 0 && !optional_gender && !optional_random) (*dropped)++;
     }
     const int keep = count < max ? count : max;

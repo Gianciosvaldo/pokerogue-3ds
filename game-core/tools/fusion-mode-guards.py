@@ -98,6 +98,13 @@ faults = [
     ("modifiers-lost-without-the-fusions", "gc_save.c", "    if(r.bad)return true;\n    static sv_stored one;", "    if(r.bad){memset(&run->fm,0,sizeof run->fm);return true;}\n    static sv_stored one;"),
     ("enemies-half-of-them-fused", "gc_encounter.c", "    ec->enemy_fusion_chance = wild && gc_fm_mod(run, GC_FM_FUSE_ALL) ? 1.0 : GC_FM_ENEMY_FUSION_CHANCE;", "    ec->enemy_fusion_chance = 0.5;"),
     ("hardcore-keeps-revival-blessing", "gc_battle.c", "    if (!pr_challenge_move_allowed(&run->bt, PR_MOVES(p)[slot])) {", "    if (false) {"),
+    ("no-pc-still-takes-a-pokemon", F, "    if (!gc_run_has_pc(run)) return -1;", "    if (!run) return -1;"),
+    ("no-pc-still-opens-after-a-biome", "gc_phases.c", "        if (gc_run_has_pc(run)) gc_rq_unshift", "        if (run->fm.on) gc_rq_unshift"),
+    ("no-cost-limit-ignored", "gc_run.c", "    if (!gc_run_no_cost_limit(run) && cost >", "    if (cost >"),
+    ("hard-without-a-cost-limit", F, "gc_fm_mod(run, GC_FM_NO_COST_LIMIT) && !gc_fm_mod(run, GC_FM_HARD); }", "gc_fm_mod(run, GC_FM_NO_COST_LIMIT); }"),
+    ("hard-keeps-the-no-cost-limit-row", F, "    if (mods[GC_FM_HARD]) run->fm.mods[GC_FM_NO_COST_LIMIT] = 0;\n", ""),
+    ("save-loses-the-new-modifiers", "gc_save.c", "(uint32_t)(offsetof(gc_fusion_mode,mods)+GC_FM_NO_PC),GC_FM_MOD_COUNT-GC_FM_NO_PC}};", "(uint32_t)(offsetof(gc_fusion_mode,mods)+GC_FM_RETIRED_1),GC_FM_MOD_COUNT-GC_FM_NO_PC}};"),
+    ("earlier-save-counted-as-dropped", "gc_save.c", "f == fusion_mods_fields && i >= 1;", "f == fusion_mods_fields && i == 1;"),
 ]
 
 test = root / "tests/fusion_mode_host_test.c"

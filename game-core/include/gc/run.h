@@ -453,9 +453,11 @@ typedef struct {
  *   WILD_LEGENDS                  with RANDOM_WILD: any species may turn into a legendary one. Legendary ones only ever turn into legendary ones
  *   RETIRED_1 / RETIRED_2         were the trainer randomizer and its degree, taken out on lorenzo's word (2026-12-28: trainers' teams are not
  *                                 randomized). Always 0; the places stay so that a save keeps its layout
+ *   NO_PC                         there is no PC: it does not open after a new biome and nothing can be sent to it (lorenzo 2026-12-29)
+ *   NO_COST_LIMIT                 the starters may cost any number of points (lorenzo 2026-12-29). HARD keeps the limit, so it is 0 then
  * A save keeps the values by these numbers: add new ones at the end. */
 enum { GC_FM_WILD_CUSTOM, GC_FM_TRAINER_CUSTOM, GC_FM_FUSE_ALL, GC_FM_NO_REVIVING, GC_FM_HARD,
-       GC_FM_RANDOM_WILD, GC_FM_WILD_DEGREE, GC_FM_WILD_LEGENDS, GC_FM_RETIRED_1, GC_FM_RETIRED_2, GC_FM_MOD_COUNT };
+       GC_FM_RANDOM_WILD, GC_FM_WILD_DEGREE, GC_FM_WILD_LEGENDS, GC_FM_RETIRED_1, GC_FM_RETIRED_2, GC_FM_NO_PC, GC_FM_NO_COST_LIMIT, GC_FM_MOD_COUNT };
 #define GC_FM_DEGREE_STEP 25    /* Infinite Fusion's randomness degree: 25 to 500, 50 to begin with */
 #define GC_FM_DEGREE_MAX 20
 #define GC_FM_DEGREE_DEFAULT 2
@@ -734,6 +736,8 @@ typedef bool (*gc_fusion_art_fn)(int species, int form, int fusion_species, int 
 void gc_set_fusion_art(gc_fusion_art_fn fn);
 /* the Hardcore challenge's revive rules are on: Hardcore itself, or Classic (Fusion)'s No Reviving */
 bool gc_run_no_revive(const gc_run *run);
+bool gc_run_has_pc(const gc_run *run);          /* a Classic (Fusion) run without NO_PC */
+bool gc_run_no_cost_limit(const gc_run *run);   /* NO_COST_LIMIT, and not HARD */
 /* What GC_CH_SPLIT brings back: the first half in place of the fusion and the second one, both as they would be (the run is not changed).
  * A fusion that was caught or met as one has no second Pokemon on record: it is made from what the fusion shows */
 bool gc_fusion_split_preview(gc_run *run, int member, gc_mon *first, gc_mon *second);

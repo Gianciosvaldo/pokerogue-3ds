@@ -38,6 +38,7 @@ typedef struct {
    * drawn by a wheel from the whole box (no filter, no adding or removing). The screen fills the array as the wheel lands and reads it when it
    * opens: the caller clears it when a run begins, so leaving the screen and coming back is not a way to draw again */
   uint16_t* lottery;
+  bool no_cost_limit; /* Classic (Fusion)'s No Cost Limit: the team, and the lottery's draws, may cost any number of points */
 } sh_events;
 #define SH_LOTTERY_PICKS 3
 

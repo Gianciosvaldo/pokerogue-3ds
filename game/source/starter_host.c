@@ -517,6 +517,7 @@ bool sh_open(gc_system* sys, const char* notice, const sh_events* ev) {
   H.sys = sys;
   H.ev = *ev;
   ss_set_challenges(ev->challenges);
+  ss_set_no_cost_limit(ev->no_cost_limit);
   if (fresh_start()) {
     /* Fresh Start's getStarterData: the dex and starter entries as a new save shows them. A copy: the player's own data is never changed by it */
     gc_system* view = ss_fresh_view(sys, ev->challenges);
@@ -534,7 +535,7 @@ bool sh_open(gc_system* sys, const char* notice, const sh_events* ev) {
   }
   H.rng = 0x9E3779B9u ^ (uint32_t)(ui_now() * 1000.0f) ^ (ui_frame() * 2654435761u);
   if (!H.rng) H.rng = 1;
-  starter_args args = {H.entries, H.n, gc_starter_budget(game_mode()), H.all, H.n_all};
+  starter_args args = {H.entries, H.n, ev->no_cost_limit ? SM_NO_LIMIT : gc_starter_budget(game_mode()), H.all, H.n_all};
   uint16_t drawn[SH_LOTTERY_PICKS];
   if (ev->lottery) {
     memcpy(drawn, ev->lottery, sizeof drawn);

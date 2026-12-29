@@ -72,7 +72,7 @@ static void open_with(const uint8_t* v, bool pictures) {
 }
 
 /* the rows, as they stand on the screen */
-enum { R_WILD_CUSTOM, R_TRAINER_CUSTOM, R_FUSE, R_RANDOM_WILD, R_WILD_DEGREE, R_LEGENDS, R_REVIVING, R_HARD, R_LOTTERY, R_COUNT };
+enum { R_WILD_CUSTOM, R_TRAINER_CUSTOM, R_FUSE, R_RANDOM_WILD, R_WILD_DEGREE, R_LEGENDS, R_REVIVING, R_NO_PC, R_HARD, R_NO_COST_LIMIT, R_LOTTERY, R_COUNT };
 #define VIS 9
 
 int main(void) {
@@ -84,30 +84,35 @@ int main(void) {
     if (row != last && row != CHS_TAP_NONE && n_rows < VIS + 1) row_y[n_rows++] = y + 3;
     last = row;
   }
-  CHECK((int)R_COUNT == (int)FMM_ROWS && (int)R_COUNT == VIS && n_rows == VIS + 1, "nine rows and Start: %d", n_rows);
+  CHECK((int)R_COUNT == (int)FMM_ROWS && (int)R_COUNT == VIS + 2 && n_rows == VIS + 1, "nine shown rows and Start: %d", n_rows);
   static const int order[R_COUNT] = {GC_FM_WILD_CUSTOM, GC_FM_TRAINER_CUSTOM, GC_FM_FUSE_ALL, GC_FM_RANDOM_WILD, GC_FM_WILD_DEGREE, GC_FM_WILD_LEGENDS,
-                                     GC_FM_NO_REVIVING, GC_FM_HARD, FMM_LOTTERY};
+                                     GC_FM_NO_REVIVING, GC_FM_NO_PC, GC_FM_HARD, GC_FM_NO_COST_LIMIT, FMM_LOTTERY};
   static fmm_model model;
   fmm_init(&model, NULL, true, false);
-  CHECK(model.n == R_COUNT, "nine rows: %d", model.n);
+  CHECK(model.n == R_COUNT && fmm_visible(&model) == VIS, "eleven rows, nine shown: %d", model.n);
   for (int i = 0; i < R_COUNT; i++) CHECK(fmm_mod(&model, i) == order[i], "row %d is %d", i, fmm_mod(&model, i));
   open_with(NULL, true);
   draw();
   CHECK(n_push == 1 && seen("Fusion Modifiers@"), "the screen with its title");
   CHECK(seen("Wild Custom Sprites@") && seen("Trainer Custom Sprites@") && seen("Fuse Everything@") && seen("Randomize Wild@") && seen("Wild Randomness@")
-        && seen("Wild Legendaries@") && !seen("Randomize Trainers@") && !seen("Trainer Randomness@") && seen("No Reviving@") && seen("Difficulty@")
-        && seen("Starter Lottery@") && seen("Off@") && seen("50@") && seen("Start@") && seen("B: back@"), "the nine rows: %s", drawn);
+        && seen("Wild Legendaries@") && !seen("Randomize Trainers@") && !seen("Trainer Randomness@") && seen("No Reviving@") && seen("No PC@")
+        && seen("Difficulty@") && !seen("No Cost Limit@") && !seen("Starter Lottery@") && seen("Off@") && seen("50@") && seen("Start@") && seen("B: back@"),
+        "the first nine rows: %s", drawn);
   CHECK(seen("Fused wild Pok\xC3\xA9mon only come in pairs that have an Infinite Fusion picture.@12,-39|"), "the first row's description: %s", drawn);
   /* the challenge screen's own places for a full window */
   CHECK(seen("[40 -237 240 181]|") && seen("[0 -48 320 48]|") && seen("Fusion Modifiers@58,-229|") && seen("Wild Custom Sprites@58,-214|")
         && seen("Start@58,-79|") && seen("B: back@270,-79|") && seen("cursor@52,-206|"), "%s", drawn);
 
-  /* Up and Down wrap (the nine rows fit: nothing scrolls); Left and Right stop at the ends */
+  /* Up and Down wrap and the list scrolls with the cursor; Left and Right stop at the ends */
   press(BTN_UP);
   draw();
-  CHECK(seen("A spinning wheel draws your three starters, 10 points at most.@") && seen("Starter Lottery@") && seen("Wild Custom Sprites@")
-        && seen("cursor@52,-86|"), "up from the first row is the last: %s", drawn);
+  CHECK(seen("A spinning wheel draws your three starters, 10 points at most.@") && seen("Starter Lottery@") && seen("No Cost Limit@")
+        && !seen("Wild Custom Sprites@") && !seen("Trainer Custom Sprites@") && seen("Fuse Everything@") && seen("cursor@52,-86|"),
+        "up from the first row is the last: %s", drawn);
   press(BTN_RIGHT);
+  press(BTN_UP);
+  draw();
+  CHECK(seen("Your starters may cost any number of points.@"), "%s", drawn);
   press(BTN_UP);
   draw();
   CHECK(seen("Hard: trainers'") && seen("Difficulty@") && seen("Normal@"), "%s", drawn);
@@ -119,15 +124,23 @@ int main(void) {
   CHECK(n_select == sel + 1 && seen("Hard@270,"), "%s", drawn);
   press(BTN_RIGHT);
   CHECK(n_select == sel + 1, "Hard has nothing after it");
+  /* under Hard, No Cost Limit stays Off, says why, and buzzes */
+  press(BTN_DOWN);
+  draw();
+  CHECK(seen("Hard keeps the 10-point limit.@") && !seen("On@270,-101|"), "%s", drawn);
+  const int hard_err = n_error;
+  press(BTN_RIGHT);
+  CHECK(n_error == hard_err + 1, "the locked row buzzes");
   press(BTN_DOWN);
   press(BTN_DOWN);
   press(BTN_RIGHT);
   draw();
-  CHECK(seen("cursor@52,-206|") && seen("On@270,-214|"), "down from the last row is the first: %s", drawn);
+  CHECK(seen("cursor@52,-206|") && seen("Wild Custom Sprites@") && seen("On@270,-214|"), "down from the last row is the first: %s", drawn);
 
   /* A starts with the values, from any row; all off starts too */
   press(BTN_ACTION);
-  CHECK(n_pop == 1 && n_start == 1 && started[GC_FM_WILD_CUSTOM] == 1 && started[GC_FM_HARD] == 1 && started[FMM_LOTTERY] == 1 && !started[GC_FM_FUSE_ALL], "A");
+  CHECK(n_pop == 1 && n_start == 1 && started[GC_FM_WILD_CUSTOM] == 1 && started[GC_FM_HARD] == 1 && started[FMM_LOTTERY] == 1 && !started[GC_FM_FUSE_ALL]
+        && !started[GC_FM_NO_PC] && !started[GC_FM_NO_COST_LIMIT], "A");
   open_with(NULL, true);
   press(BTN_MENU);
   CHECK(n_start == 2 && !started[GC_FM_WILD_CUSTOM] && !started[GC_FM_HARD] && !started[GC_FM_RANDOM_WILD], "START with nothing on");
@@ -165,8 +178,31 @@ int main(void) {
   CHECK(started[GC_FM_FUSE_ALL] == 1 && !started[GC_FM_NO_REVIVING] && started[GC_FM_WILD_DEGREE] == 4
         && !started[GC_FM_RETIRED_1] && !started[GC_FM_RETIRED_2], "kept and refused");
 
+  /* the two new ones come back too, No Cost Limit only without Hard; turning Hard on takes it off for good */
+  memset(v, 0, sizeof v);
+  v[GC_FM_NO_PC] = v[GC_FM_NO_COST_LIMIT] = 1;
+  open_with(v, true);
+  press(BTN_ACTION);
+  CHECK(started[GC_FM_NO_PC] == 1 && started[GC_FM_NO_COST_LIMIT] == 1 && !started[GC_FM_HARD], "No PC and No Cost Limit");
+  v[GC_FM_HARD] = 1;
+  open_with(v, true);
+  press(BTN_ACTION);
+  CHECK(started[GC_FM_NO_PC] == 1 && !started[GC_FM_NO_COST_LIMIT] && started[GC_FM_HARD] == 1, "Hard wins over a kept No Cost Limit");
+  v[GC_FM_HARD] = 0;
+  open_with(v, true);
+  for (int i = 0; i < R_HARD; i++) press(BTN_DOWN);
+  press(BTN_RIGHT);
+  press(BTN_LEFT);
+  press(BTN_ACTION);
+  CHECK(!started[GC_FM_NO_COST_LIMIT] && !started[GC_FM_HARD], "Hard on and off again leaves No Cost Limit off");
+  open_with(v, true);
+  press(BTN_UP);
+  draw();
+  CHECK(seen("A spinning wheel draws your three starters, at any cost.@"), "%s", drawn);
+  press(BTN_CANCEL);
+
   /* without the picture pack the two CUSTOM rows stay Off and say why */
-  v[GC_FM_WILD_CUSTOM] = v[GC_FM_TRAINER_CUSTOM] = 1;
+  v[GC_FM_WILD_CUSTOM] = v[GC_FM_TRAINER_CUSTOM] = v[GC_FM_FUSE_ALL] = 1;
   v[GC_FM_NO_REVIVING] = 0;
   open_with(v, false);
   draw();
@@ -188,16 +224,27 @@ int main(void) {
   for (int i = 0; i < 19; i++) g_screen->touch(g_screen, 160, row_y[R_WILD_DEGREE]);
   g_screen->touch(g_screen, 80, row_y[VIS]);
   CHECK(started[GC_FM_FUSE_ALL] == 1 && !started[GC_FM_NO_REVIVING] && !started[GC_FM_WILD_CUSTOM] && started[GC_FM_WILD_DEGREE] == 1, "taps: %d", started[GC_FM_WILD_DEGREE]);
-  /* a tap on the last rows changes the row under it */
+  /* a tap on the last rows changes the row under it (scrolled two down: No PC is the sixth shown) */
   open_with(NULL, true);
   press(BTN_UP);
   g_screen->touch(g_screen, 160, row_y[VIS - 1]);
   g_screen->touch(g_screen, 160, row_y[VIS - 2]);
+  g_screen->touch(g_screen, 160, row_y[VIS - 4]);
   press(BTN_ACTION);
-  CHECK(started[FMM_LOTTERY] == 1 && started[GC_FM_HARD] == 1 && !started[GC_FM_NO_REVIVING], "the last rows are Difficulty and the lottery");
+  CHECK(started[FMM_LOTTERY] == 1 && started[GC_FM_NO_COST_LIMIT] == 1 && started[GC_FM_NO_PC] == 1 && !started[GC_FM_HARD] && !started[GC_FM_NO_REVIVING],
+        "the last rows are No Cost Limit and the lottery");
   open_with(NULL, true);
+  press(BTN_UP);
+  g_screen->touch(g_screen, 160, row_y[VIS - 2]);
+  g_screen->touch(g_screen, 160, row_y[VIS - 3]);
+  const int tap_err = n_error;
+  g_screen->touch(g_screen, 160, row_y[VIS - 2]);
+  press(BTN_ACTION);
+  CHECK(n_error == tap_err + 1 && started[GC_FM_HARD] == 1 && !started[GC_FM_NO_COST_LIMIT], "a tap on Difficulty turns the limit back on");
+  open_with(NULL, true);
+  const int backs = n_back;
   g_screen->touch(g_screen, 265, row_y[VIS]);
-  CHECK(n_back == 2, "a tap on B: back");
+  CHECK(n_back == backs + 1, "a tap on B: back");
 
   /* Classic (Bizarre): the same screen with its own title and six rows, none about fusion or a trainer's team */
   static const int shared[6] = {GC_FM_RANDOM_WILD, GC_FM_WILD_DEGREE, GC_FM_WILD_LEGENDS, GC_FM_NO_REVIVING, GC_FM_HARD, FMM_LOTTERY};
@@ -205,7 +252,7 @@ int main(void) {
   CHECK(model.n == 6 && fmm_visible(&model) == 6, "six rows: %d", model.n);
   for (int i = 0; i < 6; i++) CHECK(fmm_mod(&model, i) == shared[i], "row %d is %d", i, fmm_mod(&model, i));
   memset(v, 0, sizeof v);
-  v[GC_FM_FUSE_ALL] = v[GC_FM_WILD_CUSTOM] = v[GC_FM_TRAINER_CUSTOM] = v[GC_FM_RETIRED_1] = v[GC_FM_HARD] = 1;
+  v[GC_FM_FUSE_ALL] = v[GC_FM_WILD_CUSTOM] = v[GC_FM_TRAINER_CUSTOM] = v[GC_FM_RETIRED_1] = v[GC_FM_HARD] = v[GC_FM_NO_PC] = v[GC_FM_NO_COST_LIMIT] = 1;
   v[GC_FM_RETIRED_2] = 4;
   fmsel_args b = {.pictures = false, .bizarre = true, .on_start = on_start, .on_back = on_back};
   memcpy(b.values, v, sizeof b.values);
@@ -216,7 +263,7 @@ int main(void) {
         && seen("Wild Pok\xC3\xA9mon are replaced by random species.@"), "%s", drawn);
   press(BTN_ACTION);
   CHECK(started[GC_FM_HARD] == 1 && !started[GC_FM_FUSE_ALL] && !started[GC_FM_WILD_CUSTOM] && !started[GC_FM_TRAINER_CUSTOM]
-        && !started[GC_FM_RETIRED_1] && !started[GC_FM_RETIRED_2], "nothing outside its rows is kept");
+        && !started[GC_FM_RETIRED_1] && !started[GC_FM_RETIRED_2] && !started[GC_FM_NO_PC] && !started[GC_FM_NO_COST_LIMIT], "nothing outside its rows is kept");
   fmsel_open(&b);
   press(BTN_UP);
   press(BTN_RIGHT);

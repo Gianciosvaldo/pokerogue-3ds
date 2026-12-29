@@ -281,6 +281,8 @@ static void test_value_text(void) {
   CHECK(!strcmp(t, "0/10"), "%s", t);
   sm_value_text(t, sizeof t, 0.5, 10);
   CHECK(!strcmp(t, ".5/10"), "%s", t);
+  sm_value_text(t, sizeof t, 12.5, SM_NO_LIMIT); /* Classic (Fusion)'s No Cost Limit: the value alone */
+  CHECK(!strcmp(t, "12.5"), "%s", t);
   sm_entry e = {.species = 1, .cost = 3, .base_cost = 3};
   CHECK(sm_cost_style(&e) == 0, "unchanged");
   e.cost = 2;
@@ -538,6 +540,10 @@ static void test_lottery(void) {
   CHECK(!sm_lottery_eligible(&M, 2) && sm_lottery_eligible(&M, 1) && !sm_lottery_eligible(&M, 4), "no species twice; 3 would leave nothing for the last");
   CHECK(!land(2) && !land(4) && M.n_party == 1, "what is not eligible is not landed");
   CHECK(land(1) && land(5) && sm_value(&M) == 10 && sm_lottery_left(&M) == 0 && !land(8), "10 of 10 and no fourth");
+
+  /* No Cost Limit: any species, three times */
+  start_lottery(9, mixed, 9, SM_NO_LIMIT);
+  CHECK(land(7) && land(3) && land(2) && sm_value(&M) == 27 && !sm_lottery_left(&M), "10, 9 and 8: %g", (double)sm_value(&M));
 
   /* the cheapest species are dear: every draw still leaves the later ones something to draw */
   static const double dear[] = {3, 3, 4, 3, 5};

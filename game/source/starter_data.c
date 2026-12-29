@@ -37,6 +37,8 @@ uint64_t ss_clock_override_ms=0;
 /* the challenges the screen is for (Challenge Mode), NULL = none: the list, the picks and the team follow them */
 static const gc_challenge_set* g_set;
 void ss_set_challenges(const gc_challenge_set* set) { g_set = set; }
+static bool g_no_limit;
+void ss_set_no_cost_limit(bool on) { g_no_limit = on; }
 
 
 bool ss_has_pokerus(uint16_t species){
@@ -448,7 +450,7 @@ bool ss_team(const gc_system* sys, int mode, const uint16_t* species, int n, gc_
     total += cost;
   }
   if (g_set && !gc_challenge_party_ok(g_set, t, n, why)) return false;
-  if (total > (double)gc_starter_budget(mode) + 1e-9) {
+  if (!g_no_limit && total > (double)gc_starter_budget(mode) + 1e-9) {
     *why = "starterSelectUiHandler:cost";
     return false;
   }
