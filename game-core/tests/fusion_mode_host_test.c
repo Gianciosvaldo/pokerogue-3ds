@@ -580,7 +580,9 @@ static void modifiers(void)
     /* set on the starter screen of a Classic (Fusion) run only, to 0 or 1 */
     gc_system_init_defaults(&sys);
     gc_run_new(&r, GAME_MODES_CLASSIC, "fusion-mods", 4242);
+    mods[GC_FM_FUSE_ALL] = 1;
     CHECK(!gc_run_set_fusion_mods(&r, mods, &why));
+    mods[GC_FM_FUSE_ALL] = 0;
     CHECK(gc_run_set_fusion_mode(&r, &why));
     mods[GC_FM_HARD] = 2;
     CHECK(!gc_run_set_fusion_mods(&r, mods, &why) && !r.fm.mods[GC_FM_HARD]);
@@ -944,6 +946,99 @@ static void play(int k, int last)
     for (int i = 0; i < GC_STUB_COUNT_; i++) T.stub[i] += (int)r.stubs[i];
 }
 
+/* Classic (Bizarre) (lorenzo 2026-12-28): a Classic run without the fusions has No Reviving, Hard and the wild randomizer, and nothing else */
+static void without_fusions(void)
+{
+    static const uint8_t none[GC_FM_MOD_COUNT] = {0};
+    uint8_t mods[GC_FM_MOD_COUNT] = {0};
+    gc_system_init_defaults(&sys);
+    gc_run_new(&r, GAME_MODES_ENDLESS, "shared-mods", 4242);
+    CHECK(!gc_run_set_fusion_mods(&r, mods, &why));
+    gc_run_new(&r, GAME_MODES_CLASSIC, "shared-mods", 4242);
+    for (int i = 0; i < GC_FM_MOD_COUNT; i++) {
+        uint8_t one[GC_FM_MOD_COUNT] = {0};
+        one[i] = 1;
+        if (i == GC_FM_RANDOM_WILD) one[GC_FM_WILD_DEGREE] = 1;
+        const bool shared = i == GC_FM_NO_REVIVING || i == GC_FM_HARD || i == GC_FM_RANDOM_WILD || i == GC_FM_WILD_DEGREE || i == GC_FM_WILD_LEGENDS;
+        CHECK(gc_fm_mod_shared(i) == shared && gc_run_set_fusion_mods(&r, one, &why) == shared && !r.fm.on);
+        CHECK(gc_run_set_fusion_mods(&r, none, &why));
+    }
+    mods[GC_FM_NO_REVIVING] = mods[GC_FM_HARD] = mods[GC_FM_RANDOM_WILD] = mods[GC_FM_WILD_LEGENDS] = 1;
+    mods[GC_FM_WILD_DEGREE] = GC_FM_DEGREE_DEFAULT;
+    CHECK(gc_run_set_fusion_mods(&r, mods, &why) && !r.fm.on && !memcmp(r.fm.mods, mods, sizeof mods));
+    CHECK(gc_run_no_revive(&r) && gc_fm_trainer_level(&r, 100) == 110);
+
+    /* the run: its save keeps them, and one with a modifier of Classic (Fusion) but no fusions is refused */
+    start(3, "shared-mods-run");
+    r.fm.on = false;
+    memcpy(r.fm.mods, mods, sizeof r.fm.mods);
+    gc_challenge_to_battle(&r, &r.bt);
+    CHECK(r.bt.challenge_flags & (1u << CHALLENGES_HARDCORE));
+    const size_t n = gc_run_save(&r, buf, sizeof buf);
+    CHECK(n && gc_run_load(&back, buf, n, &why) && !back.load_dropped && !back.fm.on && !memcmp(back.fm.mods, mods, sizeof mods));
+    for (int i = 0; i < GC_FM_MOD_COUNT; i++) {
+        memcpy(r.fm.mods, mods, sizeof r.fm.mods);
+        r.fm.mods[i] = 1;
+        const size_t m = gc_run_save(&r, buf2, sizeof buf2);
+        CHECK(m && gc_run_load(&back, buf2, m, &why) == (gc_fm_mod_shared(i) || i == GC_FM_RETIRED_1 || i == GC_FM_RETIRED_2));
+    }
+
+    /* the wild: randomized as in Classic (Fusion), and never fused */
+    memcpy(r.fm.mods, none, sizeof r.fm.mods);
+    int changed = 0;
+    for (int i = 0; i < 60; i++) {
+        char seed[40];
+        snprintf(seed, sizeof seed, "shared-mods-wild-%d", i);
+        start(3, seed);
+        r.fm.on = false;
+        r.wave = 14;
+        r.battle_type = BATTLE_TYPE_WILD;
+        r.trainer_type = -1;
+        CHECK(gc_gen_wild(&r, 20));
+        const int was = r.enemy[0].b.species;
+        start(3, seed);
+        r.fm.on = false;
+        memcpy(r.fm.mods, mods, sizeof r.fm.mods);
+        r.wave = 14;
+        r.battle_type = BATTLE_TYPE_WILD;
+        r.trainer_type = -1;
+        CHECK(gc_gen_wild(&r, 20));
+        CHECK(r.enemy[0].b.species == gc_fm_random_species(&r, was) && !r.enemy[0].b.fusion_species && r.enemy[0].b.level == 20);
+        changed += r.enemy[0].b.species != was;
+    }
+    CHECK(changed > 50);
+
+    /* Hard and a custom team (a JoJo challenger takes the ordinary party's levels, so it is raised with it) */
+    uint8_t hard[GC_FM_MOD_COUNT] = {0};
+    hard[GC_FM_HARD] = 1;
+    static gc_custom_team team;
+    team = (gc_custom_team){.name = "Challenger", .passive = -1, .n = 3};
+    for (int i = 0; i < team.n; i++) {
+        team.member[i].species = (uint16_t)SPECIES[i];
+        team.member[i].moves[0] = MOVE_ID_TACKLE;
+    }
+    int levels[2][6];
+    for (int pass = 0; pass < 2; pass++) {
+        int species[6];
+        static const int LEVELS[6] = {19, 20, 57, 58, 90, 100};
+        start(3, "shared-mods-team");
+        r.fm.on = false;
+        memcpy(r.fm.mods, pass ? hard : none, sizeof r.fm.mods);
+        r.wave = 25;
+        r.trainer_type = TRAINER_TYPE_ACE_TRAINER;
+        r.trainer_variant = TRAINER_VARIANT_DEFAULT;
+        r.battle_type = BATTLE_TYPE_TRAINER;
+        r.double_battle = false;
+        r.trainer_name = r.trainer_partner_name = -1;
+        const pr_party_template *tpl = gc_party_template_of(&r, r.trainer_type, 0, r.wave);
+        CHECK(tpl && tpl->size <= 6 && gc_gen_trainer_party(&r, tpl, r.trainer_type, r.trainer_variant, LEVELS, tpl->size));
+        CHECK(gc_custom_build_trainer(&r, &team) && r.n_enemy == 3);
+        for (int i = 0; i < 3; i++) { levels[pass][i] = r.enemy[i].b.level; species[i] = r.enemy[i].b.species; }
+        CHECK(species[0] == SPECIES[0] && species[1] == SPECIES[1] && species[2] == SPECIES[2]);
+    }
+    for (int i = 0; i < 3; i++) CHECK(levels[1][i] == (levels[0][i] * 11 + 9) / 10);
+}
+
 int main(int argc, char **argv)
 {
     const int runs = argc > 1 ? atoi(argv[1]) : 12, last = argc > 2 ? atoi(argv[2]) : 200, from = argc > 3 ? atoi(argv[3]) : 0;   /* runs, last wave, first run */
@@ -956,6 +1051,7 @@ int main(int argc, char **argv)
     half_keeps_its_own();
     modifiers();
     randomizers();
+    without_fusions();
     for (int k = from; k < from + runs; k++) play(k, last);
     printf("runs %d: %d waves, %d clears; %d fused, %d unfused, %d reversed; %d PC screens, %d PC moves, box up to %d, %d catches with a full party to the PC; %d saves back\n", runs, T.waves, T.clears, T.fuse, T.split,
            T.reverse, T.pc, T.pc_ops, T.maxbox, T.catch_pc, T.saves);

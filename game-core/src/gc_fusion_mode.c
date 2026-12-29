@@ -3,7 +3,8 @@
  * reverse the fusion of the pokemon in your party between waves. Unfusing in this case gives you back both pokemon, not just one. If your party is full
  * you should be prompted what pokemon you want to keep and which one you want to swap in for another pokemon or release", "many of the wild pokemon (and
  * in this case gym leaders, rivals etc. if possible) should be fused pokemon" (gc_encounter.c) and "a PC only for this mode [...] accessible after moving
- * to a new biome, that works like every main line pokemon game". Upstream has none of it. The run under it is a Classic one: with fm.on false nothing here runs.
+ * to a new biome, that works like every main line pokemon game". Upstream has none of it. The run under it is a Classic one: with fm.on false nothing of the mode runs (the modifiers
+ * gc_fm_mod_shared names are a plain Classic run's too).
  *
  * What his words leave open, and what is done:
  *   - A fusion is PlayerPokemon.fuse() as DNA Splicers do it (gc_fusion.c), with no item. The second Pokemon is kept as it was (fm.half, by the fused one's id).
@@ -740,7 +741,13 @@ bool gc_fm_pc_choose(gc_run *run, const gc_choice *c, const char **why, bool *ok
 static gc_fusion_art_fn fusion_art;
 void gc_set_fusion_art(gc_fusion_art_fn fn) { fusion_art = fn; }
 
-bool gc_fm_mod(const gc_run *run, int mod) { return run->fm.on && run->fm.mods[mod] != 0; }
+/* (all zero unless gc_run_set_fusion_mods or a load set them) */
+bool gc_fm_mod(const gc_run *run, int mod) { return run->fm.mods[mod] != 0; }
+
+bool gc_fm_mod_shared(int mod)
+{
+    return mod == GC_FM_NO_REVIVING || mod == GC_FM_HARD || mod == GC_FM_RANDOM_WILD || mod == GC_FM_WILD_DEGREE || mod == GC_FM_WILD_LEGENDS;
+}
 
 bool gc_run_no_revive(const gc_run *run)
 {
@@ -777,8 +784,10 @@ bool gc_run_set_fusion_mods(gc_run *run, const uint8_t mods[GC_FM_MOD_COUNT], co
 {
     const char *dummy;
     if (!why) why = &dummy;
-    if (!run->fm.on) { *why = "not a Classic (Fusion) run"; return false; }
+    if (!run->fm.on && run->run.mode != GAME_MODES_CLASSIC) { *why = "not a Classic run"; return false; }
     if (run->screen.kind != GC_SCREEN_STARTERS) { *why = "not on the starter screen"; return false; }
+    for (int i = 0; i < GC_FM_MOD_COUNT; i++)
+        if (!run->fm.on && mods[i] && !gc_fm_mod_shared(i)) { *why = "a modifier of Classic (Fusion) only"; return false; }
     for (int i = 0; i < GC_FM_MOD_COUNT; i++)
         if (mods[i] > gc_fm_mod_max(i)) { *why = "not a value of the modifier"; return false; }
     if (mods[GC_FM_RANDOM_WILD] && !mods[GC_FM_WILD_DEGREE]) {

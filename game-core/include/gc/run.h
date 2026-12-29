@@ -723,7 +723,10 @@ bool gc_fusion_preview(gc_run *run, int primary, int donor, gc_fusion_preview_t 
 bool gc_run_set_fusion_mode(gc_run *run, const char **why);   /* a Classic run on the STARTERS screen becomes one */
 /* a modifier's largest value */
 int gc_fm_mod_max(int mod);
-/* the run's modifiers, on the STARTERS screen after gc_run_set_fusion_mode. A randomizer that is on needs its degree; one that is off keeps none */
+bool gc_fm_mod_shared(int mod);   /* a modifier a Classic run without the fusions may have too */
+/* the run's modifiers, on the STARTERS screen; a Classic (Fusion) run sets them after gc_run_set_fusion_mode. A randomizer that is on needs its degree;
+ * one that is off keeps none. A Classic run without the fusions (the app's Classic (Bizarre), lorenzo 2026-12-28) may have only the ones that
+ * gc_fm_mod_shared names: nothing about fusion, and no trainer's team is randomized */
 bool gc_run_set_fusion_mods(gc_run *run, const uint8_t mods[GC_FM_MOD_COUNT], const char **why);
 /* whether Infinite Fusion has a picture of this pair of Pokemon, for the two CUSTOM modifiers. The app sets it from its picture pack; without one they
  * change nothing */

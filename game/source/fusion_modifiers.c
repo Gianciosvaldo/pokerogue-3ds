@@ -1,4 +1,4 @@
-/* Classic (Fusion)'s Fusion Modifiers screen (see fusion_modifiers.h). */
+/* The Fusion Modifiers and Bizarre Modifiers screens (see fusion_modifiers.h). */
 #include <stdio.h>
 #include <string.h>
 
@@ -25,61 +25,75 @@ static const struct {
 
 static bool is_degree(int mod) { return gc_fm_mod_max(mod) > 1; }
 static int lowest(int mod) { return is_degree(mod) ? 1 : 0; }
+/* a row of ROWS (the whole table), and the same row of this screen */
+static const char* row_name(int mod) {
+  for (int i = 0; i < FMM_ROWS; i++)
+    if (ROWS[i].mod == mod) return ROWS[i].name;
+  return "";
+}
+static const char* row_desc(int mod) {
+  for (int i = 0; i < FMM_ROWS; i++)
+    if (ROWS[i].mod == mod) return ROWS[i].desc;
+  return "";
+}
 static bool locked(const fmm_model* m, int row) {
-  return !m->pictures && (ROWS[row].mod == GC_FM_WILD_CUSTOM || ROWS[row].mod == GC_FM_TRAINER_CUSTOM);
+  return !m->pictures && (m->rows[row] == GC_FM_WILD_CUSTOM || m->rows[row] == GC_FM_TRAINER_CUSTOM);
 }
 
-int fmm_mod(int row) { return ROWS[row].mod; }
+int fmm_mod(const fmm_model* m, int row) { return m->rows[row]; }
 
-void fmm_init(fmm_model* m, const uint8_t* initial, bool pictures) {
+void fmm_init(fmm_model* m, const uint8_t* initial, bool pictures, bool bizarre) {
   memset(m, 0, sizeof *m);
   m->pictures = pictures;
-  for (int row = 0; row < FMM_ROWS; row++) {
-    const int mod = ROWS[row].mod;
+  m->bizarre = bizarre;
+  for (int i = 0; i < FMM_ROWS; i++) {
+    const int mod = ROWS[i].mod;
+    if (bizarre && mod != FMM_LOTTERY && !gc_fm_mod_shared(mod)) continue;
+    m->rows[m->n] = (uint8_t)mod;
     m->v[mod] = is_degree(mod) ? GC_FM_DEGREE_DEFAULT : 0;
-    if (initial && initial[mod] >= lowest(mod) && initial[mod] <= gc_fm_mod_max(mod) && !locked(m, row)) m->v[mod] = initial[mod];
+    if (initial && initial[mod] >= lowest(mod) && initial[mod] <= gc_fm_mod_max(mod) && !locked(m, m->n)) m->v[mod] = initial[mod];
+    m->n++;
   }
 }
 
-int fmm_visible(const fmm_model* m) {
-  (void)m;
-  return FMM_ROWS < CHM_VISIBLE ? FMM_ROWS : CHM_VISIBLE;
-}
+int fmm_visible(const fmm_model* m) { return m->n < CHM_VISIBLE ? m->n : CHM_VISIBLE; }
 
 void fmm_move(fmm_model* m, int dir) {
-  m->cursor = ((m->cursor + dir) % FMM_ROWS + FMM_ROWS) % FMM_ROWS;
+  m->cursor = ((m->cursor + dir) % m->n + m->n) % m->n;
   const int vis = fmm_visible(m);
   if (m->cursor < m->scroll) m->scroll = m->cursor;
   if (m->cursor >= m->scroll + vis) m->scroll = m->cursor - vis + 1;
 }
 
 bool fmm_change(fmm_model* m, int dir) {
-  const int mod = ROWS[m->cursor].mod, next = m->v[mod] + (dir > 0 ? 1 : -1);
+  const int mod = m->rows[m->cursor], next = m->v[mod] + (dir > 0 ? 1 : -1);
   if (locked(m, m->cursor) || next < lowest(mod) || next > gc_fm_mod_max(mod)) return false;
   m->v[mod] = (uint8_t)next;
   return true;
 }
 
 bool fmm_step(fmm_model* m) {
-  const int mod = ROWS[m->cursor].mod;
+  const int mod = m->rows[m->cursor];
   if (locked(m, m->cursor)) return false;
   m->v[mod] = (uint8_t)(m->v[mod] >= gc_fm_mod_max(mod) ? lowest(mod) : m->v[mod] + 1);
   return true;
 }
 
-const char* fmm_name(int row) { return ROWS[row].name; }
+const char* fmm_title(const fmm_model* m) { return m->bizarre ? "Bizarre Modifiers" : "Fusion Modifiers"; }
 
-const char* fmm_value(int row, int value, char out[8]) {
-  if (is_degree(ROWS[row].mod)) {
+const char* fmm_name(const fmm_model* m, int row) { return row_name(m->rows[row]); }
+
+const char* fmm_value(const fmm_model* m, int row, int value, char out[8]) {
+  if (is_degree(m->rows[row])) {
     snprintf(out, 8, "%d", value * GC_FM_DEGREE_STEP);
     return out;
   }
-  if (ROWS[row].mod == GC_FM_HARD) return value ? "Hard" : "Normal";
+  if (m->rows[row] == GC_FM_HARD) return value ? "Hard" : "Normal";
   return value ? "On" : "Off";
 }
 
 const char* fmm_desc(const fmm_model* m, int row) {
-  return locked(m, row) ? "Needs the Infinite Fusion pictures (ifusion.pak) on the SD card." : ROWS[row].desc;
+  return locked(m, row) ? "Needs the Infinite Fusion pictures (ifusion.pak) on the SD card." : row_desc(m->rows[row]);
 }
 
 /* ---- the screen ---- */
@@ -133,14 +147,14 @@ static void fm_draw(ui_screen* s, rr_screen which) {
   (void)s;
   if (!chs_draw_ground(which)) return;
   const int vis = fmm_visible(&F.m);
-  chs_draw_window("Fusion Modifiers", vis);
+  chs_draw_window(fmm_title(&F.m), vis);
   for (int i = 0; i < vis; i++) {
     const int row = F.m.scroll + i;
     char number[8];
-    chs_draw_row(vis, i, fmm_name(row), fmm_value(row, F.m.v[fmm_mod(row)], number), NULL);
+    chs_draw_row(vis, i, fmm_name(&F.m, row), fmm_value(&F.m, row, F.m.v[fmm_mod(&F.m, row)], number), NULL);
   }
   chs_draw_footer(vis, "Start", F.m.cursor - F.m.scroll);
-  chs_draw_desc(&F.desc, fmm_name(F.m.cursor), fmm_desc(&F.m, F.m.cursor));
+  chs_draw_desc(&F.desc, fmm_name(&F.m, F.m.cursor), fmm_desc(&F.m, F.m.cursor));
 }
 
 static bool fm_touch(ui_screen* s, float x, float y) {
@@ -158,6 +172,6 @@ static ui_screen g_screen = {"fusion-modifiers", UI_OVERLAY, NULL, NULL, NULL, f
 void fmsel_open(const fmsel_args* a) {
   memset(&F, 0, sizeof F);
   F.a = *a;
-  fmm_init(&F.m, a->values, a->pictures);
+  fmm_init(&F.m, a->values, a->pictures, a->bizarre);
   ui_push(&g_screen);
 }
