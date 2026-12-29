@@ -346,7 +346,7 @@ void title_screen_open(const title_args* a) {
   T.choice[n++] = TITLE_CAPSULE;
   snprintf(T.labels[n], sizeof T.labels[n], "Achievements"); /* the custom content's own entry: no upstream string */
   T.choice[n++] = TITLE_ACHIEVEMENTS;
-  i18n_t(T.labels[n], sizeof T.labels[n], "menu:stats", NULL); /* upstream's own string for the Game Stats entry */
+  i18n_t(T.labels[n], sizeof T.labels[n], "menuUiHandler:stats", NULL); /* upstream's own string for the Game Stats entry ("Stats"; the old key "menu:stats" is not in the locale, so the entry showed the key's tail "stats") */
   T.choice[n++] = TITLE_STATS;
   i18n_t(T.labels[n], sizeof T.labels[n], "menuUiHandler:eggList", NULL); /* upstream's own string for the Egg List entry */
   T.choice[n++] = TITLE_EGGLIST;
