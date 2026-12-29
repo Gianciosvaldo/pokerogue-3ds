@@ -1039,6 +1039,25 @@ static void without_fusions(void)
     for (int i = 0; i < 3; i++) CHECK(levels[1][i] == (levels[0][i] * 11 + 9) / 10);
 }
 
+/* No Reviving is Hardcore's flag in battle: Revival Blessing cannot be chosen (HardcoreChallenge.applyPokemonMove) */
+static void no_revival_blessing(void)
+{
+    for (int on = 0; on < 2; on++) for (int only = 0; only < 2; only++) {
+        start(3, "no-revival-blessing");
+        r.fm.mods[GC_FM_NO_REVIVING] = (uint8_t)on;
+        gc_challenge_to_battle(&r, &r.bt);
+        for (int i = 0; i < r.n_party; i++)
+            for (int k = 0; k < 4; k++)
+                if (only || k == 1) gc_mon_set_move(&r.party[i], k, MOVE_ID_REVIVAL_BLESSING);
+        gc_battle_command_screen(&r);
+        CHECK(r.screen.kind == GC_SCREEN_COMMAND && r.screen.move_ok[1] == !on && r.screen.move_ok[0] == !(on && only));
+        CHECK(r.screen.struggle == (on && only));
+        if (on) CHECK(!strcmp(r.screen.move_why[1], "battle:moveCannotUseChallenge"));
+        if (on && !only) CHECK(!pick(GC_CH_FIGHT, 1, -1, 0) && !strcmp(why, "battle:moveCannotUseChallenge"));
+        else CHECK(pick(GC_CH_FIGHT, 1, -1, 0));   /* with nothing else to choose, the press is Struggle */
+    }
+}
+
 int main(int argc, char **argv)
 {
     const int runs = argc > 1 ? atoi(argv[1]) : 12, last = argc > 2 ? atoi(argv[2]) : 200, from = argc > 3 ? atoi(argv[3]) : 0;   /* runs, last wave, first run */
@@ -1052,6 +1071,7 @@ int main(int argc, char **argv)
     modifiers();
     randomizers();
     without_fusions();
+    no_revival_blessing();
     for (int k = from; k < from + runs; k++) play(k, last);
     printf("runs %d: %d waves, %d clears; %d fused, %d unfused, %d reversed; %d PC screens, %d PC moves, box up to %d, %d catches with a full party to the PC; %d saves back\n", runs, T.waves, T.clears, T.fuse, T.split,
            T.reverse, T.pc, T.pc_ops, T.maxbox, T.catch_pc, T.saves);
