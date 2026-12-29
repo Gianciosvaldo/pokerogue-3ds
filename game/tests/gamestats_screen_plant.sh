@@ -19,17 +19,20 @@ plant() {
   total=$((total + 1))
   [ "$st" = 1 ] || fails=$((fails + 1))
 }
-plant second-column-x-off          's/(float)(8 + (col ? COL_BG_W : 0))/(float)(8 + (col ? COL_BG_W + 10 : 0))/'
-plant row-height-off               's/const float y = (float)(ENTRY_Y0 + row \* ENTRY_H);/const float y = (float)(ENTRY_Y0 + row * 15);/'
-plant value-x-off                  's/(float)(col ? COL_BG_W \* 2 - 8 : COL_BG_W - 8)/(float)(col ? COL_BG_W * 2 - 9 : COL_BG_W - 8)/'
-plant cursor-can-pass-the-end      's/c > GSM_MAX_CURSOR || c == S.cursor/c > GSM_MAX_CURSOR + 1 || c == S.cursor/'
-plant up-arrow-late                's/if (S.cursor > 0) arrow/if (S.cursor > 1) arrow/'
-plant refused-scroll-plays-sound   's/if (set_cursor(S.cursor + (b == BTN_DOWN ? 1 : -1))) ui_play_select();/{ set_cursor(S.cursor + (b == BTN_DOWN ? 1 : -1)); ui_play_select(); }/'
+plant second-column-x-off          's/const float x0 = (float)(MARGIN + col \* (col_w + MARGIN));/const float x0 = (float)(MARGIN + col * (col_w + MARGIN + 2));/'
+plant row-height-off               's/const float y = col_y + (float)(PAD + row \* ROW_H);/const float y = col_y + (float)(PAD + row * (ROW_H - 1));/'
+plant value-x-off                  's/x0 + col_w - TEXT_X, y + TEXT_DY, r->value, &o);/x0 + col_w - TEXT_X - 1, y + TEXT_DY, r->value, \&o);/'
+plant text-off-its-row             's/#define TEXT_DY 1 /#define TEXT_DY 3 /'
 plant hidden-not-masked            's/if (gsm_label_hidden(r))/if (0)/'
-plant scroll-one-stat-not-two      's/const int idx = S.cursor \* GSM_COLUMNS + slot;/const int idx = S.cursor + slot;/'
+plant top-starts-at-the-wrong-stat 's/draw_columns(0, (float)TOP_COL_Y, TOP_COL_W);/draw_columns(2, (float)TOP_COL_Y, TOP_COL_W);/'
+plant bottom-starts-at-the-wrong-stat 's/draw_columns(PER_SCREEN, (float)BOT_COL_Y, BOT_COL_W);/draw_columns(PER_SCREEN - 2, (float)BOT_COL_Y, BOT_COL_W);/'
+plant columns-stop-short           's/#define COL_WIN_H (ROWS \* ROW_H + 2 \* PAD)/#define COL_WIN_H (ROWS * ROW_H)/'
+plant hint-bar-missing             's/^  ui_window(MARGIN, BOT_BAR_Y, 320 - 2 \* MARGIN, 240 - BOT_BAR_Y - MARGIN, WIN_NORMAL);/  (void)0;/'
+plant stripes-on-the-even-rows     's/if (row & 1) rr_rect/if (!(row \& 1)) rr_rect/'
+plant any-key-leaves               's/if (b != BTN_CANCEL) return false;/if (0) return false;/'
+plant a-tap-on-the-rows-leaves     's/if (y < BOT_BAR_Y) return false;/if (0) return false;/'
 plant play-time-ignores-the-clock  's/const uint32_t play = S.args.play_seconds ? S.args.play_seconds() : S.args.sys->gstats.play_time;/const uint32_t play = S.args.sys->gstats.play_time;/'
-plant touch-halves-swapped         's/y < HEADER_H + STATS_BG_H \/ 2 ? BTN_UP : BTN_DOWN/y < HEADER_H + STATS_BG_H \/ 2 ? BTN_DOWN : BTN_UP/'
-plant leaves-more-than-once        's/^      S.left = true;/      S.left = false;/'
+plant leaves-more-than-once        's/^  S.left = true;/  S.left = false;/'
 plant header-without-name          's/i18n_t(S.header, sizeof S.header, "gameStatsUiHandler:stats", "username", guest, NULL);/i18n_t(S.header, sizeof S.header, "gameStatsUiHandler:stats", "username", "", NULL);/'
 echo "plants: $total run, $fails not caught"
 [ "$fails" = 0 ]
