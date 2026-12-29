@@ -491,13 +491,17 @@ static bool trapped(gc_run *run, pr_pokemon *p)
 }
 
 /* PokemonMove.isUsable(pokemon, false, true) as the fight menu checks it: gc_move_usable's checks (with
- * upstream's text for no PP), then the restricting tags (Disable, Taunt, Torment, Encore, Throat Chop,
+ * upstream's text for no PP), then the challenge's (Hardcore, and Classic's No Reviving with it, take Revival Blessing out), then the restricting tags (Disable, Taunt, Torment, Encore, Throat Chop,
  * Heal Block, Gorilla Tactics) and the moves' own restrictions (Gravity, Belch, Stuff Cheeks, Gigaton
  * Hammer). Until battle-core's pr_move_usable gives each one's own text, a restricted move answers
  * with upstream's generic battle:moveCannotBeSelected. */
 static bool player_move_usable(gc_run *run, const pr_pokemon *p, int slot, const char **why)
 {
     if (!gc_move_usable(p, slot, why)) return false;
+    if (!pr_challenge_move_allowed(&run->bt, PR_MOVES(p)[slot])) {
+        if (why) *why = "battle:moveCannotUseChallenge";
+        return false;
+    }
     if (!pr_ai_move_usable(&run->bt, p, slot, false, true)) {
         if (why) *why = "battle:moveCannotBeSelected";
         return false;

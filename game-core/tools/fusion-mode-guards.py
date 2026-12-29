@@ -97,6 +97,7 @@ faults = [
     ("saved-fusion-modifier-without-the-fusions", "gc_save.c", "||(r.bad&&run->fm.mods[i]&&!gc_fm_mod_shared(i)))return false;", ")return false;"),
     ("modifiers-lost-without-the-fusions", "gc_save.c", "    if(r.bad)return true;\n    static sv_stored one;", "    if(r.bad){memset(&run->fm,0,sizeof run->fm);return true;}\n    static sv_stored one;"),
     ("enemies-half-of-them-fused", "gc_encounter.c", "    ec->enemy_fusion_chance = wild && gc_fm_mod(run, GC_FM_FUSE_ALL) ? 1.0 : GC_FM_ENEMY_FUSION_CHANCE;", "    ec->enemy_fusion_chance = 0.5;"),
+    ("hardcore-keeps-revival-blessing", "gc_battle.c", "    if (!pr_challenge_move_allowed(&run->bt, PR_MOVES(p)[slot])) {", "    if (false) {"),
 ]
 
 test = root / "tests/fusion_mode_host_test.c"
