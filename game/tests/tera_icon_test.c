@@ -55,29 +55,29 @@ int main(void){
     icon.src_w=12;icon.src_h=15;
     /* not Terastallized: no icon, however it is typed */
     bv_mon m=mon(0,false,POKEMON_TYPE_FIRE,"Char");
-    draws=0;draw_name(&m,true,100,50);CHECK(draws==0);
+    draws=0;draw_name(&m,true,100,50,0);CHECK(draws==0);
     /* Terastallized: the icon at half size after the name (4 letters, 16 px) and the gender sign (4 px), 1 px on, filled with the type's colour */
     m=mon(0,true,POKEMON_TYPE_FIRE,"Char");
-    draws=0;draw_name(&m,true,100,50);CHECK(draws==1);
+    draws=0;draw_name(&m,true,100,50,0);CHECK(draws==1);
     near(dx,100+16+4+1);near(dy,50-0.5f);near(dscale,.5f);
     CHECK(dtint==RR_RGBA(0,0,0,255));   /* a flat fill: black through the multiply, the colour added as the tone */
     CHECK(tone_at_draw[0]==240&&tone_at_draw[1]==128&&tone_at_draw[2]==48);
     CHECK(tone[0]==0&&tone[1]==0&&tone[2]==0);   /* and the tone is back to none for what follows */
     /* genderless: the icon follows the name directly */
     m=mon(-1,true,POKEMON_TYPE_WATER,"Char");
-    draws=0;draw_name(&m,false,20,10);CHECK(draws==1);
+    draws=0;draw_name(&m,false,20,10,0);CHECK(draws==1);
     near(dx,20+16+1);CHECK(tone_at_draw[0]==104&&tone_at_draw[1]==144&&tone_at_draw[2]==240);
     /* every type has upstream's colour (getTypeRgb), Stellar is white */
     static const int RGB[19][3]={{168,168,120},{192,48,40},{168,144,240},{160,64,160},{224,192,104},{184,160,56},{168,184,32},{112,88,152},{184,184,208},
         {240,128,48},{104,144,240},{120,200,80},{248,208,48},{248,88,136},{152,216,216},{112,56,248},{112,88,72},{232,136,200},{255,255,255}};
     for(int t=0;t<19;t++){
-        m=mon(1,true,t,"Char");draws=0;draw_name(&m,true,0,0);CHECK(draws==1);
+        m=mon(1,true,t,"Char");draws=0;draw_name(&m,true,0,0,0);CHECK(draws==1);
         CHECK(tone_at_draw[0]==RGB[t][0]&&tone_at_draw[1]==RGB[t][1]&&tone_at_draw[2]==RGB[t][2]);
     }
     /* a pack without the icon draws nothing, and leaves the tone alone */
     icon_missing=true;tone[0]=7;
     m=mon(0,true,POKEMON_TYPE_FIRE,"Char");
-    draws=0;draw_name(&m,true,0,0);CHECK(draws==0&&tone[0]==7);
+    draws=0;draw_name(&m,true,0,0,0);CHECK(draws==0&&tone[0]==7);
     printf("tera icon PASSED (%d checks)\n",checks);
     return 0;
 }
