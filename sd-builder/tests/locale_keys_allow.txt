@@ -15,5 +15,3 @@ starterSelectUiHandler:lockedShiny   # same
 starterSelectUiHandler:lockedSpecies   # same
 starterSelectUiHandler:lockedVariant   # same
 challenges:singleGeneration.desc.%d   # the description's identity (a new value restarts its scroll), never shown: challenge_screen.c shows challenges:singleGeneration.desc
-# Known and being fixed elsewhere (delete the line when it merges; the check says when nobody asks for it any more):
-menu:stats   # the title's Game Stats entry asks for upstream's menuUiHandler:stats; PR #955 ("Game Stats: Stats with a capital S...") fixes it
