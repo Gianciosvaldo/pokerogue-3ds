@@ -570,6 +570,35 @@ static void put_arg(obuf *o, const pr_msg_arg *a, const pr_msg *m, const pr_text
     }
 }
 
+/* Keys the code asks for (upstream 8555c08) that the locale pack the game ships (upstream 1.12.3.0's, sd-builder/pins.json) renamed, with the argument
+ * names the new texts use for the values the code already hands over (new_arg[i] is what the text reads, old_arg[i] what the message holds).
+ * Tried only when the key itself is missing, so the oracle's own locale files (270ed0a) never reach it. Without it every trapping move (Wrap, Bind, Clamp,
+ * Sand Tomb...) showed the key's tail ("wrapOnTrap") on a console.
+ * Inexact on purpose: Fire Spin and Whirlpool share the old "vortexOnTrap", the new pack has one text each; both show Whirlpool's ("in the vortex!"). */
+typedef struct {
+    const char *from, *to;
+    const char *new_arg[2], *old_arg[2];
+} key_alias;
+static const key_alias key_aliases[] = {
+    {"battlerTags:ingrainOnTrap", "battlerTags:ingrainOnAdd", {0}, {0}},
+    {"battlerTags:vortexOnTrap", "battlerTags:whirlpoolOnAdd", {0}, {0}},
+    {"battlerTags:sandTombOnTrap", "battlerTags:sandTombOnAdd", {0}, {0}},
+    {"battlerTags:magmaStormOnTrap", "battlerTags:magmaStormOnAdd", {0}, {0}},
+    {"battlerTags:snapTrapOnTrap", "battlerTags:snapTrapOnAdd", {0}, {0}},
+    {"battlerTags:bindOnTrap", "battlerTags:bindOnAdd", {0}, {0}},
+    {"battlerTags:wrapOnTrap", "battlerTags:wrapOnAdd", {0}, {0}},
+    {"battlerTags:clampOnTrap", "battlerTags:clampOnAdd", {"sourcePokemonName", "pokemonNameWithAffix"}, {"sourcePokemonNameWithAffix", "pokemonName"}},
+    {"battlerTags:thunderCageOnTrap", "battlerTags:thunderCageOnAdd", {"sourcePokemonName", 0}, {"sourcePokemonNameWithAffix", 0}},
+    {"battlerTags:infestationOnTrap", "battlerTags:infestationOnAdd", {"sourcePokemonName", 0}, {"sourcePokemonNameWithAffix", 0}},
+};
+
+static const key_alias *find_alias(const char *key)
+{
+    for (size_t i = 0; i < sizeof key_aliases / sizeof key_aliases[0]; i++)
+        if (!strcmp(key, key_aliases[i].from)) return &key_aliases[i];
+    return NULL;
+}
+
 /* t(key, args): the plural form for count, $t() nesting, then {{name}} interpolation */
 static void format_key(obuf *o, const char *key, const pr_msg *m, const pr_text_source *src, int depth)
 {
@@ -590,6 +619,8 @@ static void format_key(obuf *o, const char *key, const pr_msg *m, const pr_text_
     char tmpl[1024];
     obuf tb = {tmpl, sizeof tmpl, 0};
     const char *e, *s = find_key(src, use, &e);
+    const key_alias *alias = NULL;
+    if (!s && (alias = find_alias(key)) != NULL) s = find_key(src, alias->to, &e);
     if (!s) { puts_(o, missing_key(key)); return; }
     unescape(&tb, s, e);
     end(&tb);
@@ -605,6 +636,9 @@ static void format_key(obuf *o, const char *key, const pr_msg *m, const pr_text_
                 while (a < ne && *a == ' ') a++;
                 while (ne > a && ne[-1] == ' ') ne--;
                 const pr_msg_arg *arg = find_arg(m, a, (size_t)(ne - a));
+                for (int i = 0; !arg && alias && i < 2; i++)
+                    if (alias->new_arg[i] && strlen(alias->new_arg[i]) == (size_t)(ne - a) && !memcmp(alias->new_arg[i], a, (size_t)(ne - a)))
+                        arg = find_arg(m, alias->old_arg[i], strlen(alias->old_arg[i]));
                 if (arg) put_arg(o, arg, m, src, depth);
                 else put(o, p, (size_t)(close + 2 - p));   /* skipOnVariables: a missing value stays as it is */
                 p = close + 2;

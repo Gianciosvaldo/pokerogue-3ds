@@ -3312,7 +3312,7 @@ static void run_event(float dt) {
             en->info_dx = -info_slide(en, false);
             tween_start(&B.tw2, en->info_dx, 0, 1000, EASE_CUBIC_OUT);
             if (e->b == 4) snprintf(s, sizeof s, "%s", e->text ? e->text : "");   /* a rematch's offer: its own line instead of "A wild X appeared!" */
-            else if(B.s[3].present&&en->present)i18n_t(s,sizeof s,"battle:doubleWildAppeared","pokemonName1",en->mon.name,"pokemonName2",B.s[3].mon.name,NULL);
+            else if(B.s[3].present&&en->present)i18n_t(s,sizeof s,"battle:multiWildAppeared","pokemonName1",en->mon.name,"pokemonName2",B.s[3].mon.name,NULL);
             else i18n_t(s, sizeof s, "battle:singleWildAppeared", "pokemonName", en->present?en->mon.name:B.s[3].mon.name, NULL);
           }
           /* a rematch's offer waits for A after the Nemesis's introduction (lorenzo 2026-12-01: "goes way too fast") */

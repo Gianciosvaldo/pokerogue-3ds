@@ -415,6 +415,8 @@ void tod_set(int time) {
 
 int ui_depth(void) { return W.begun ? 1 : 0; }
 bool ui_busy(void) { return false; }
+static int n_error_sounds;   /* a shop pick the player cannot pay answers with upstream's error sound (run_screen.c) */
+void ui_play_error(void) { n_error_sounds++; }
 /* one postponed step at most (run_screen.c keeps one): it runs when the fake player next steps */
 static struct {
   void (*fn)(void*);

@@ -20,6 +20,10 @@ int main(void)
     CHECK(des && !strcmp(des, "Design"));
     static const char *const ops[3][2] = {{"partyUiHandler:fuse", "Fuse"}, {"partyUiHandler:unfuse", "Unfuse"}, {"partyUiHandler:reverse", "Reverse"}};
     for (int i = 0; i < 3; i++) { const char *t = own_text(ops[i][0]); CHECK(t && !strcmp(t, ops[i][1])); }
+    /* the refusal of a shop pick the player cannot pay: upstream has only a sound, the pack no text (the line showed as "notEnoughMoney") */
+    const char *poor = own_text("modifierSelectUiHandler:notEnoughMoney");
+    CHECK(poor && !strcmp(poor, "You can't afford that."));
+    CHECK(!own_text("modifierSelectUiHandler:rerollCost") && !own_text("modifierSelectUiHandler:itemCost"));   /* the pack's own texts stay the pack's */
     const char *fus = own_text("settings:fusionSprites");
     CHECK(fus && !strcmp(fus, "Fusion Sprites"));
     CHECK(!own_text("settings:typeIcon") && !own_text("settings:typeIcons.name") && !own_text("settings:moveAnimations") && !own_text("settings:on"));
