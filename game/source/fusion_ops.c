@@ -106,7 +106,7 @@ static void room_member(void);
 
 static void room_done(int who, int leave) { M.done(who, leave, M.arg); }
 
-static bool pc_room(void) { return gc_box_count(M.run) < GC_BOX_SLOTS; }
+static bool pc_room(void) { return gc_run_has_pc(M.run) && gc_box_count(M.run) < GC_BOX_SLOTS; }
 
 static void room_sure(int answer, void* arg) {
   (void)arg;
@@ -162,7 +162,7 @@ static void room_ways(void) {
   if (pc_room()) { M.way[n] = WAY_PC; snprintf(l[n++], 64, "Send it to the PC"); }
   M.way[n] = WAY_SWAP; snprintf(l[n++], 64, "Swap it in for another");
   M.way[n] = WAY_RELEASE; snprintf(l[n++], 64, "Release it");
-  snprintf(q, sizeof q, "Your party is full%s. What about %s?", pc_room() ? "" : ", and so is the PC", M.name);
+  snprintf(q, sizeof q, "Your party is full%s. What about %s?", pc_room() || !gc_run_has_pc(M.run) ? "" : ", and so is the PC", M.name);
   fop_ask(q, (const char*[]){l[0], l[1], l[2]}, n, room_way, NULL);
 }
 

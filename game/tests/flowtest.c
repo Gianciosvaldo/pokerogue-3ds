@@ -282,6 +282,7 @@ bool sh_open(gc_system* sys, const char* notice, const sh_events* ev) {
   if (!sh_has_species) return false;
   SH = *ev;
   ss_set_challenges(ev->challenges); /* what the real host does when it opens */
+  ss_set_no_cost_limit(ev->no_cost_limit);
   n_sh++;
   snprintf(sh_notice, sizeof sh_notice, "%s", notice ? notice : "");
   return true;
@@ -1182,6 +1183,49 @@ int main(void) {
       CHECK(!SH.lottery, "with the lottery off the team is picked by hand");
       SH.on_exit(SH.arg);
       FM.on_back(FM.arg);
+    }
+    /* No Cost Limit: the starter select is told, its draws are kept apart from the 10-point ones, and Hard takes it away */
+    {
+      uint8_t mods[FMM_COUNT] = {0};
+      mods[FMM_LOTTERY] = 1;
+      T.on_choose(TITLE_NEW_GAME, T.arg);
+      S.on_pick(1, S.arg);
+      FM.on_start(mods, FM.arg);
+      CHECK(SH.lottery && !SH.no_cost_limit, "10 points without the modifier");
+      SH.lottery[0] = 25;
+      SH.on_exit(SH.arg);
+      mods[GC_FM_NO_COST_LIMIT] = 1;
+      FM.on_start(mods, FM.arg);
+      CHECK(SH.no_cost_limit && SH.lottery && !SH.lottery[0], "no limit: and a 10-point draw is not the one shown");
+      SH.lottery[0] = 26;
+      SH.on_exit(SH.arg);
+      mods[GC_FM_NO_COST_LIMIT] = 0;
+      FM.on_start(mods, FM.arg);
+      CHECK(!SH.no_cost_limit && SH.lottery[0] == 25, "nor a draw of any cost under the limit");
+      SH.lottery[0] = 0;
+      SH.on_exit(SH.arg);
+      mods[GC_FM_NO_COST_LIMIT] = 1;
+      FM.on_start(mods, FM.arg);
+      CHECK(SH.lottery[0] == 26, "that one is still there");
+      SH.lottery[0] = 0;
+      SH.on_exit(SH.arg);
+      mods[GC_FM_HARD] = 1;
+      FM.on_start(mods, FM.arg);
+      CHECK(!SH.no_cost_limit, "Hard keeps the limit whatever the row says");
+      SH.on_exit(SH.arg);
+      /* a run past 10 points, without the PC */
+      mods[GC_FM_HARD] = mods[FMM_LOTTERY] = 0;
+      mods[GC_FM_NO_PC] = 1;
+      FM.on_start(mods, FM.arg);
+      CHECK(SH.no_cost_limit && !SH.lottery, "picked by hand");
+      sh_confirm(4);
+      CHECK(RUN.fm.on && RUN.n_party == 4 && gc_run_no_cost_limit(&RUN) && !gc_run_has_pc(&RUN), "four default starters, 12 points, and no PC");
+      app_start(&plain);
+      T.on_choose(TITLE_LOAD_GAME, T.arg);
+      S.on_pick(1, S.arg);
+      CHECK(RUN.fm.on && RUN.n_party == 4 && RUN.fm.mods[GC_FM_NO_COST_LIMIT] && RUN.fm.mods[GC_FM_NO_PC], "both are saved with the run");
+      driver_end(GC_SCREEN_GAME_OVER);
+      R.on_done(R.arg);
     }
     /* Classic (Bizarre): its own modifiers, saved with the run; the same lottery */
     rset_pick_mode = RSET_MODE_BIZARRE;

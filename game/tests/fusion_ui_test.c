@@ -294,6 +294,20 @@ static void full(void) {
   }
 }
 
+/* No PC: a full party's question offers no PC and says nothing about it */
+static void no_pc(void) {
+  start(6);
+  r.fm.mods[GC_FM_NO_PC] = 1;
+  r.party[2].b.fusion_species = SPECIES_ID_GEODUDE;
+  n_done = 0;
+  fop_unfuse(&r, 2, done, &n_done);
+  CHECK(answer("Unfuse"));
+  CHECK(on_screen("Your party is full. What about S74") && !on_screen("PC") && on_screen("Release it") && on_screen("Swap it in"));
+  CHECK(answer("Swap it in") && answer("S92 "));
+  CHECK(on_screen("Release S92?") && !on_screen("PC") && answer("Release") && n_done == 1 && g_c.b == 4 && g_c.c == GC_LEAVE_RELEASE);
+  CHECK(apply(&g_c) && r.n_party == 6 && !gc_box_count(&r) && find(SPECIES_ID_GEODUDE) == 4);
+}
+
 static void the_pc(void) {
   start(4);
   gc_item_add(&r, "LEFTOVERS", -1, r.party[1].b.id, 1);
@@ -458,6 +472,7 @@ static void looks(void) {
 int main(void) {
   questions();
   full();
+  no_pc();
   the_pc();
   looks();
   printf("fusion_ui_test: %d checks, %d failed\n", checks, failed);

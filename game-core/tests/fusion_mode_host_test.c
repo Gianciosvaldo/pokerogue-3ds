@@ -670,28 +670,31 @@ static uint32_t crc_of(const uint8_t *p, size_t n)
     while (n--) { c ^= *p++; for (int i = 0; i < 8; i++) c = c >> 1 ^ (0xedb88320u & (0u - (c & 1u))); }
     return c ^ 0xffffffffu;
 }
-/* the save as the build before the randomizers wrote it: its "fusion_mods" section has the first field only. 0 = not of the expected shape.
+/* the save as an earlier build wrote it: its "fusion_mods" section has the first `keep` fields only (1: before the randomizers, 2: before
+ * No PC and No Cost Limit). 0 = not of the expected shape.
  * (header: magic 8, format 2, api 2, body length 4, CRC 4; a section: name hash 4, length 4, then the block) */
-static size_t without_random_field(const uint8_t *in, size_t n, uint8_t *out)
+static size_t with_fields(const uint8_t *in, size_t n, uint8_t *out, int keep)
 {
+    static const int SIZE[3] = {GC_FM_RANDOM_WILD, GC_FM_NO_PC - GC_FM_RANDOM_WILD, GC_FM_MOD_COUNT - GC_FM_NO_PC};
     const uint32_t name = fnv("fusion_mods");
+    int kept = 0;
+    for (int i = 0; i < keep; i++) kept += SIZE[i];
     for (size_t at = 20; at + 8 <= n;) {
         uint32_t h, len;
         memcpy(&h, in + at, 4);
         memcpy(&len, in + at + 4, 4);
         if (h != name) { at += 8 + len; continue; }
-        const int rest = GC_FM_MOD_COUNT - GC_FM_RANDOM_WILD;
-        if (len != 2 + 2 * 6 + 2 + GC_FM_MOD_COUNT || in[at + 8] != 2) return 0;
+        if (len != 2 + 3 * 6 + 2 + GC_FM_MOD_COUNT || in[at + 8] != 3) return 0;
         const uint8_t *d = in + at + 8;
         uint8_t *o = out;
         memcpy(o, in, at + 8);
         o += at + 8;
-        *o++ = 1; *o++ = 0;                        /* one field */
-        memcpy(o, d + 2, 6); o += 6;               /* "value" */
-        memcpy(o, d + 2 + 12, 2); o += 2;          /* one record */
-        memcpy(o, d + 2 + 12 + 2, GC_FM_RANDOM_WILD); o += GC_FM_RANDOM_WILD;
+        *o++ = (uint8_t)keep; *o++ = 0;                  /* the field count */
+        memcpy(o, d + 2, 6 * (size_t)keep); o += 6 * keep;
+        memcpy(o, d + 2 + 3 * 6, 2); o += 2;             /* one record */
+        memcpy(o, d + 2 + 3 * 6 + 2, (size_t)kept); o += kept;
         memcpy(o, d + len, n - (at + 8 + len)); o += n - (at + 8 + len);
-        const uint32_t shorter = len - 6 - (uint32_t)rest, body = (uint32_t)(o - out) - 20;
+        const uint32_t shorter = len - 6u * (uint32_t)(3 - keep) - (uint32_t)(GC_FM_MOD_COUNT - kept), body = (uint32_t)(o - out) - 20;
         memcpy(out + at + 4, &shorter, 4);
         memcpy(out + 12, &body, 4);
         const uint32_t crc = crc_of(out + 20, body);
@@ -735,14 +738,17 @@ static void randomizers(void)
     mods[GC_FM_RANDOM_WILD] = 0;
     CHECK(gc_run_set_fusion_mods(&r, mods, &why) && !memcmp(r.fm.mods, none, sizeof none));
 
-    /* a save from before the randomizers still loads, with nothing dropped */
+    /* a save from before the randomizers, or before No PC, still loads, with nothing dropped */
     start(3, "fusion-random-save");
-    r.fm.mods[GC_FM_HARD] = 1;
+    r.fm.mods[GC_FM_HARD] = r.fm.mods[GC_FM_NO_PC] = 1;
     {
         const size_t n = gc_run_save(&r, buf, sizeof buf);
-        CHECK(n && gc_run_load(&back, buf, n, &why) && !back.load_dropped && back.fm.mods[GC_FM_HARD]);
-        const size_t old = without_random_field(buf, n, buf2);
-        CHECK(old && old < n && gc_run_load(&back, buf2, old, &why) && !back.load_dropped && back.fm.mods[GC_FM_HARD] && !back.fm.mods[GC_FM_RANDOM_WILD]);
+        CHECK(n && gc_run_load(&back, buf, n, &why) && !back.load_dropped && back.fm.mods[GC_FM_HARD] && back.fm.mods[GC_FM_NO_PC]);
+        for (int keep = 1; keep <= 2; keep++) {
+            const size_t old = with_fields(buf, n, buf2, keep);
+            CHECK(old && old < n && gc_run_load(&back, buf2, old, &why) && !back.load_dropped && back.fm.mods[GC_FM_HARD]
+                  && !back.fm.mods[GC_FM_RANDOM_WILD] && !back.fm.mods[GC_FM_NO_PC] && !back.fm.mods[GC_FM_NO_COST_LIMIT]);
+        }
     }
 
     /* the pick: a catchable species whose base stat total is near, the same every time, legendary ones only for legendary ones unless allowed */
@@ -899,7 +905,7 @@ static void play(int k, int last)
                 /* a catch with a full party: into the PC, or a member there in its place, or that one released */
                 const int box = gc_box_count(&r), way = rnd(3), a = way ? rnd(6) : GC_PICK_TO_PC;
                 const uint32_t caught = r.enemy[s->party].b.id, member = way ? r.party[a].b.id : 0;
-                const bool room = box < GC_BOX_SLOTS;
+                const bool room = box < GC_BOX_SLOTS && !(play_mods && play_mods[GC_FM_NO_PC]);
                 const bool refused = way == 1 && gc_run_no_revive(&r) && r.party[a].b.hp <= 0;   /* No Reviving: the fainted stay out of the PC */
                 ok = pick(GC_CH_PICK, a, way == 1 ? GC_LEAVE_PC : 0, 0);
                 CHECK((!refused || !ok) && (ok == (!refused && (room || way == 2)) || (!ok && r.fm.n_items > GC_BOX_ITEMS - 40)));
@@ -1058,6 +1064,44 @@ static void no_revival_blessing(void)
     }
 }
 
+/* No PC and No Cost Limit (lorenzo 2026-12-29: "deactivate the pc, no limit to the starting cost (automatically disabled on hard mode)") */
+static void no_pc_no_limit(void)
+{
+    /* the cost limit: four 3-point starters are past 10. way 0: no modifier; 1: No Cost Limit; 2: chosen with Hard; 3: both bytes on anyway */
+    static const uint16_t FOUR[4] = {SPECIES_ID_BULBASAUR, SPECIES_ID_CHARMANDER, SPECIES_ID_SQUIRTLE, SPECIES_ID_CHIKORITA};
+    for (int way = 0; way < 4; way++) {
+        gc_system_init_defaults(&sys);
+        gc_run_new(&r, GAME_MODES_CLASSIC, "no-limit", 4242);
+        CHECK(gc_run_set_fusion_mode(&r, &why));
+        uint8_t mods[GC_FM_MOD_COUNT] = {0};
+        mods[GC_FM_NO_COST_LIMIT] = way == 1 || way == 2;
+        mods[GC_FM_HARD] = way == 2;
+        CHECK(gc_run_set_fusion_mods(&r, mods, &why));
+        CHECK(r.fm.mods[GC_FM_NO_COST_LIMIT] == (way == 1) && r.fm.mods[GC_FM_HARD] == (way == 2));
+        if (way == 3) r.fm.mods[GC_FM_NO_COST_LIMIT] = r.fm.mods[GC_FM_HARD] = 1;
+        CHECK(gc_run_no_cost_limit(&r) == (way == 1));
+        gc_starter st[4];
+        memset(st, 0, sizeof st);
+        for (int i = 0; i < 4; i++) { st[i].species = FOUR[i]; st[i].tera_type = -1; memset(st[i].ivs, 15, 6); }
+        CHECK(gc_run_set_starters(&r, st, 4, &why) == (way == 1));
+        if (way == 1) CHECK(r.n_party == 4);
+        else CHECK(!strcmp(why, "starterSelectUiHandler:cost") && r.screen.kind == GC_SCREEN_STARTERS);
+    }
+
+    /* without the PC: nothing is boxed, whichever way asks; a full party releases or swaps */
+    start(6, "no-pc");
+    CHECK(gc_run_has_pc(&r) && gc_fm_box_room(&r, 0, 0));
+    r.fm.mods[GC_FM_NO_PC] = 1;
+    CHECK(!gc_run_has_pc(&r) && !gc_fm_box_room(&r, 0, 0));
+    wait_on(RP_SELECT_MODIFIER, GC_SCREEN_REWARD);
+    r.party[2].b.fusion_species = SPECIES_ID_GEODUDE; r.party[2].b.fusion_ability_index = 0;
+    CHECK(!pick(GC_CH_SPLIT, 2, GC_SPLIT_SECOND, GC_LEAVE_PC) && !pick(GC_CH_SPLIT, 2, 4, GC_LEAVE_PC) && !gc_box_count(&r) && r.party[2].b.fusion_species);
+    CHECK(pick(GC_CH_SPLIT, 2, GC_SPLIT_SECOND, GC_LEAVE_RELEASE) && r.n_party == 6 && !gc_box_count(&r) && !r.party[2].b.fusion_species);
+    r.fm.on = false;
+    r.fm.mods[GC_FM_NO_PC] = 0;
+    CHECK(!gc_run_has_pc(&r));   /* a run without the fusions never had one */
+}
+
 int main(int argc, char **argv)
 {
     const int runs = argc > 1 ? atoi(argv[1]) : 12, last = argc > 2 ? atoi(argv[2]) : 200, from = argc > 3 ? atoi(argv[3]) : 0;   /* runs, last wave, first run */
@@ -1072,6 +1116,7 @@ int main(int argc, char **argv)
     randomizers();
     without_fusions();
     no_revival_blessing();
+    no_pc_no_limit();
     for (int k = from; k < from + runs; k++) play(k, last);
     printf("runs %d: %d waves, %d clears; %d fused, %d unfused, %d reversed; %d PC screens, %d PC moves, box up to %d, %d catches with a full party to the PC; %d saves back\n", runs, T.waves, T.clears, T.fuse, T.split,
            T.reverse, T.pc, T.pc_ops, T.maxbox, T.catch_pc, T.saves);
@@ -1088,6 +1133,16 @@ int main(int argc, char **argv)
     printf("with the modifiers: %d runs, %d waves; wild %d of %d fused, trainers' %d of %d; %d shops without revives; %d made faint and never up again\n",
            mod_runs, T.waves, M.wild_f, M.wild, M.tr_f, M.tr, M.shops, M.fainted);
     if (runs >= 12) CHECK(M.wild > 100 && M.wild_f * 100 >= M.wild * 99 && M.tr_f > 20 && M.shops > 100 && M.fainted > 8);
+    /* the same runs without the PC: no PC screen after any biome, nothing ever boxed */
+    static uint8_t boxless[GC_FM_MOD_COUNT];
+    memcpy(boxless, all, sizeof boxless);
+    boxless[GC_FM_NO_PC] = 1;
+    memset(&T, 0, sizeof T);
+    play_mods = boxless;
+    for (int k = from; k < from + mod_runs; k++) play(k, last);
+    printf("without the PC: %d runs, %d waves, %d PC screens, box up to %d\n", mod_runs, T.waves, T.pc, T.maxbox);
+    CHECK(!T.pc && !T.pc_ops && !T.maxbox && !T.catch_pc);
+    if (runs >= 12) CHECK(T.waves > 100);
     printf("Classic (Fusion): %u checks passed\n", checks);
     return 0;
 }

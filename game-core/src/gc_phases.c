@@ -950,7 +950,7 @@ bool gc_phase_start(gc_run *run, gc_rphase *p)
         gc_event *ev = gc_ev_new(run, GC_EV_BIOME);
         if (ev) ev->a = p->a;
         /* behind the heal, which waits in front of it at this level's end (set_next_biome: the heal is queued first) */
-        if (run->fm.on) gc_rq_unshift(run, gc_rp(RP_PC, 0, 0, 0));
+        if (gc_run_has_pc(run)) gc_rq_unshift(run, gc_rp(RP_PC, 0, 0, 0));
         return true;
     }
     case RP_PC:

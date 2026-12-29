@@ -59,7 +59,8 @@ static struct {
   bool challenges_chosen;   /* ... and the player has confirmed them for the run about to start (cleared when the run settings start again) */
   uint8_t fusion_mods[FMM_COUNT];  /* Classic (Fusion): the Fusion Modifiers screen's last values */
   uint8_t bizarre_mods[FMM_COUNT]; /* Classic (Bizarre): the Bizarre Modifiers screen's */
-  uint16_t lottery_drawn[SH_LOTTERY_PICKS]; /* either one: the Starter Lottery's draws that no run has begun with yet: kept, so there is no drawing again */
+  uint16_t lottery_drawn[2][SH_LOTTERY_PICKS]; /* either one: the Starter Lottery's draws that no run has begun with yet: kept, so there is no
+                                                 * drawing again. [1]: drawn with No Cost Limit, which a limited team could not take */
   bool mods_chosen;         /* the modifiers screen of the run about to start is confirmed, as challenges_chosen */
   char note[CS_WHY_LEN + 64];
 } A;
@@ -85,6 +86,7 @@ static void on_run_quit(void* arg);
 /* The run about to start has a modifiers screen: Classic (Fusion) and Classic (Bizarre). Each keeps its own values */
 static bool has_mods(void) { return (A.fusion || A.bizarre) && A.settings.mode == GAME_MODES_CLASSIC; }
 static uint8_t* run_mods(void) { return A.bizarre ? A.bizarre_mods : A.fusion_mods; }
+static bool no_cost_limit(void) { return has_mods() && run_mods()[GC_FM_NO_COST_LIMIT] && !run_mods()[GC_FM_HARD]; }
 
 /* The config of the run about to start in `slot`. `fresh`: a new game, which takes the debug config the first time. */
 static rs_config run_config(int slot, bool fresh) {
@@ -198,7 +200,7 @@ static void start_new_run(int slot, const gc_starter* team, int n_team, bool fro
 static bool lottery_on(void) { return has_mods() && run_mods()[FMM_LOTTERY]; }
 
 static void on_starters_chosen(const gc_starter* team, int n, void* arg) {
-  if (lottery_on()) memset(A.lottery_drawn, 0, sizeof A.lottery_drawn); /* the draw is used: the next run draws again */
+  if (lottery_on()) memset(A.lottery_drawn[no_cost_limit()], 0, sizeof A.lottery_drawn[0]); /* the draw is used: the next run draws again */
   start_new_run((int)(long)arg, team, n, true);
 }
 
@@ -306,7 +308,7 @@ static void new_run_in(int slot) {
   }
   const sh_events ev = {.on_start=on_starters_chosen,.on_exit=on_starters_exit,.arg=(void*)(long)slot,
                         .mode=A.settings.mode,.challenges=A.settings.mode==GAME_MODES_CHALLENGE?&A.challenges:NULL,
-                        .lottery=lottery_on()?A.lottery_drawn:NULL};
+                        .lottery=lottery_on()?A.lottery_drawn[no_cost_limit()]:NULL,.no_cost_limit=no_cost_limit()};
   if (!sh_open(sysd_get(), text, &ev)) tell("There is no Pokemon to start with.");
 }
 

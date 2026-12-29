@@ -464,6 +464,7 @@ static int able(const gc_run *run, int without)
 }
 static int box_free(const gc_run *run)
 {
+    if (!gc_run_has_pc(run)) return -1;   /* NO_PC: as a full box, nothing goes in */
     for (int i = 0; i < GC_BOX_SLOTS; i++) if (!run->fm.box[i].species) return i;
     return -1;
 }
@@ -749,6 +750,9 @@ bool gc_fm_mod_shared(int mod)
     return mod == GC_FM_NO_REVIVING || mod == GC_FM_HARD || mod == GC_FM_RANDOM_WILD || mod == GC_FM_WILD_DEGREE || mod == GC_FM_WILD_LEGENDS;
 }
 
+bool gc_run_has_pc(const gc_run *run) { return run->fm.on && !gc_fm_mod(run, GC_FM_NO_PC); }
+bool gc_run_no_cost_limit(const gc_run *run) { return gc_fm_mod(run, GC_FM_NO_COST_LIMIT) && !gc_fm_mod(run, GC_FM_HARD); }
+
 bool gc_run_no_revive(const gc_run *run)
 {
     return gc_fm_mod(run, GC_FM_NO_REVIVING)
@@ -796,6 +800,7 @@ bool gc_run_set_fusion_mods(gc_run *run, const uint8_t mods[GC_FM_MOD_COUNT], co
     }
     memcpy(run->fm.mods, mods, GC_FM_MOD_COUNT);
     if (!mods[GC_FM_RANDOM_WILD]) run->fm.mods[GC_FM_WILD_DEGREE] = run->fm.mods[GC_FM_WILD_LEGENDS] = 0;
+    if (mods[GC_FM_HARD]) run->fm.mods[GC_FM_NO_COST_LIMIT] = 0;
     return true;
 }
 

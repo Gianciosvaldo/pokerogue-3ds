@@ -19,7 +19,9 @@ static const struct {
     {GC_FM_WILD_DEGREE, "Wild Randomness", "How far a replacement's base stat total may differ. Higher is more random."},
     {GC_FM_WILD_LEGENDS, "Wild Legendaries", "On: any wild Pok\xC3\xA9mon can turn into a legendary. Off: only legendaries do."},
     {GC_FM_NO_REVIVING, "No Reviving", "Fainted Pok\xC3\xA9mon cannot be revived."},
+    {GC_FM_NO_PC, "No PC", "There is no PC. With a full party you swap or release."},
     {GC_FM_HARD, "Difficulty", "Hard: trainers' Pok\xC3\xA9mon are 10% higher in level."},
+    {GC_FM_NO_COST_LIMIT, "No Cost Limit", "Your starters may cost any number of points."},
     {FMM_LOTTERY, "Starter Lottery", "A spinning wheel draws your three starters, 10 points at most."},
 };
 
@@ -36,8 +38,15 @@ static const char* row_desc(int mod) {
     if (ROWS[i].mod == mod) return ROWS[i].desc;
   return "";
 }
-static bool locked(const fmm_model* m, int row) {
+static bool no_pictures(const fmm_model* m, int row) {
   return !m->pictures && (m->rows[row] == GC_FM_WILD_CUSTOM || m->rows[row] == GC_FM_TRAINER_CUSTOM);
+}
+static bool locked(const fmm_model* m, int row) {
+  return no_pictures(m, row) || (m->rows[row] == GC_FM_NO_COST_LIMIT && m->v[GC_FM_HARD]); /* Hard keeps the limit */
+}
+/* Difficulty was just set: Hard turns No Cost Limit off */
+static void keep_limit(fmm_model* m) {
+  if (m->v[GC_FM_HARD]) m->v[GC_FM_NO_COST_LIMIT] = 0;
 }
 
 int fmm_mod(const fmm_model* m, int row) { return m->rows[row]; }
@@ -69,6 +78,7 @@ bool fmm_change(fmm_model* m, int dir) {
   const int mod = m->rows[m->cursor], next = m->v[mod] + (dir > 0 ? 1 : -1);
   if (locked(m, m->cursor) || next < lowest(mod) || next > gc_fm_mod_max(mod)) return false;
   m->v[mod] = (uint8_t)next;
+  keep_limit(m);
   return true;
 }
 
@@ -76,6 +86,7 @@ bool fmm_step(fmm_model* m) {
   const int mod = m->rows[m->cursor];
   if (locked(m, m->cursor)) return false;
   m->v[mod] = (uint8_t)(m->v[mod] >= gc_fm_mod_max(mod) ? lowest(mod) : m->v[mod] + 1);
+  keep_limit(m);
   return true;
 }
 
@@ -93,7 +104,10 @@ const char* fmm_value(const fmm_model* m, int row, int value, char out[8]) {
 }
 
 const char* fmm_desc(const fmm_model* m, int row) {
-  return locked(m, row) ? "Needs the Infinite Fusion pictures (ifusion.pak) on the SD card." : row_desc(m->rows[row]);
+  if (no_pictures(m, row)) return "Needs the Infinite Fusion pictures (ifusion.pak) on the SD card.";
+  if (locked(m, row)) return "Hard keeps the 10-point limit.";
+  if (m->rows[row] == FMM_LOTTERY && m->v[GC_FM_NO_COST_LIMIT]) return "A spinning wheel draws your three starters, at any cost.";
+  return row_desc(m->rows[row]);
 }
 
 /* ---- the screen ---- */

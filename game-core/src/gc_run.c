@@ -479,7 +479,7 @@ bool gc_run_set_starters(gc_run *run, const gc_starter *starters, int n, const c
         cost += c;
     }
     if (set && !gc_challenge_party_ok(set, starters, n, why)) return false;
-    if (cost > (double)gc_starter_budget(run->run.mode) + 1e-9) { *why = "starterSelectUiHandler:cost"; return false; }
+    if (!gc_run_no_cost_limit(run) && cost > (double)gc_starter_budget(run->run.mode) + 1e-9) { *why = "starterSelectUiHandler:cost"; return false; }
     gc_starters_build_party(run, starters, n);
     gc_stats_session_started(run->sys, run->run.mode);   /* SelectStarterPhase: classicSessionsPlayed / endlessSessionsPlayed, just before newBattle */
     memset(&run->screen, 0, sizeof run->screen);

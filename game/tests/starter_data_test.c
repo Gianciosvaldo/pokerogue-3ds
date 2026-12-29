@@ -398,6 +398,12 @@ static void test_everything_unlocked(void) {
   for (int i = 0; i < 6; i++) total += gc_starter_value(&S1, mix[i]);
   CHECK(total > 10 ? !ss_team(&S1, GAME_MODES_CLASSIC, mix, 6, team, &why) : ss_team(&S1, GAME_MODES_CLASSIC, mix, 6, team, &why), "total %.1f against the budget", total);
   if (total > 10) CHECK(!strcmp(why, "starterSelectUiHandler:cost"), "the reason is the cost: %s", why);
+  /* Classic (Fusion)'s No Cost Limit: any total, until the next starter select puts the limit back */
+  CHECK(total > 10, "the mix is past the budget (%.1f)", total);
+  ss_set_no_cost_limit(true);
+  CHECK(ss_team(&S1, GAME_MODES_CLASSIC, mix, 6, team, &why), "no limit: %s", why ? why : "");
+  ss_set_no_cost_limit(false);
+  CHECK(!ss_team(&S1, GAME_MODES_CLASSIC, mix, 6, team, &why), "and the limit is back");
 
   /* the budget is the run's mode's (getRunValueLimit): 15 in Endless and Spliced Endless, 10 elsewhere. A team between 10 and 15
    * points is a legal Endless team; ss_team once held every mode to Classic's 10 and refused it at Begin. */
