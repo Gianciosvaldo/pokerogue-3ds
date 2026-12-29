@@ -20,7 +20,9 @@ rr_atlas *img_get(const char *k){(void)k;return NULL;}
 int rr_atlas_count(const rr_atlas *a){(void)a;return 0;}
 const rr_frame *rr_atlas_frame(const rr_atlas *a,int i){(void)a;(void)i;return NULL;}
 static rr_frame frame_plain={.src_w=64,.src_h=64,.w=64,.h=64};
-const rr_frame *img_frame(const char *key,const char *name){(void)key;(void)name;return &frame_plain;}
+/* the "Lv." label is 8 px wide in the pack: the name row stops short of it (a 64 px label would leave a name no room at all) */
+static rr_frame frame_lv={.src_w=8,.src_h=7,.w=8,.h=7};
+const rr_frame *img_frame(const char *key,const char *name){(void)name;return key&&strstr(key,"overlay_lv")?&frame_lv:&frame_plain;}
 const rr_frame *img_anim_frame(const char *key,int frame){(void)key;(void)frame;return &frame_plain;}
 bool img_has(const char *key){(void)key;return true;}
 static int n_lead_labels,n_pbinfo_player,n_numbers;
