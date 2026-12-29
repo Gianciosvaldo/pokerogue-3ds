@@ -1398,13 +1398,28 @@ static void draw_numbers(const char* atlas, const char* s, float x, float y, int
   }
 }
 
+#define LV_LABEL_KEY "images/ui/text_images/en/battle_ui/overlay_lv"
+
+/* BattleInfo.setLevelDisplay: the level container moves 8 px left for each digit above three */
+static float level_container_x(float lx, int level) {
+  char s[8];
+  snprintf(s, sizeof s, "%d", level);
+  const int extra = (int)strlen(s) - 3;
+  return extra > 0 ? lx - 8 * extra : lx;
+}
+
+/* Where the "Lv." label of a level container at lx starts (draw_level draws it right-aligned at 5.5 from the container). */
+static float level_label_left(float lx, int level) {
+  const rr_frame* f = img_frame(LV_LABEL_KEY, NULL);
+  return level_container_x(lx, level) + 5.5f - (f ? (float)f->src_w : 8.0f);
+}
+
 static void draw_level(float lx, float ly, int level, bool red) {
   /* levelContainer at (lx, ly): overlay_lv at (5.5, 0) origin (1, 0.5); numbers at (9.5, -0.5) */
   char s[8];
   snprintf(s, sizeof s, "%d", level);
-  int extra = (int)strlen(s) - 3;
-  if (extra > 0) lx -= 8 * extra;
-  img_draw("images/ui/text_images/en/battle_ui/overlay_lv", NULL, lx + 5.5f, ly, 1, 0.5f);
+  lx = level_container_x(lx, level);
+  img_draw(LV_LABEL_KEY, NULL, lx + 5.5f, ly, 1, 0.5f);
   draw_numbers(red ? "images/ui/numbers_red" : "images/ui/numbers", s, lx + 9.5f, ly - 0.5f, 1);
 }
 
@@ -1464,13 +1479,21 @@ static float draw_tera_icon(const bv_mon* m, float x, float y) {
   return TERA_ICON_W + 1;
 }
 
-static void draw_name(const bv_mon* m, bool player, float x, float y) {
+/* room = the pixels from x to the box's "Lv." label (0: not limited). Upstream's own limit below lets a name of a one-digit level reach 70 px (the
+ * level there takes less room), and the box has 71.5 px before the label: the gender sign and a Tera icon after the name ran under the "Lv."
+ * (lorenzo 2026-12-29: a long fusion name had its end covered). The name is shortened further so that it, the sign and the icon end 2 px short of the label. */
+static void draw_name(const bv_mon* m, bool player, float x, float y, float room) {
   /* updateNameText: shortened with "." until it fits */
   char name[BV_NAME_BYTES];
   snprintf(name, sizeof name, "%s", m->name);
   float limit = 60 - ((m->gender < 0 ? 0 : 6) + (m->shiny ? 8 : 0) +
                       (fminf((float)snprintf(NULL, 0, "%d", m->level), 3) - 3) * 8);
   if (!player && m->boss) limit += 38;
+  if (room > 0) {
+    float after = m->terastallized ? TERA_ICON_W + 1 : 0;
+    if (m->gender >= 0) after += text_width(TS_INSTRUCTIONS_TEXT, m->gender == 0 ? "♂" : "♀", NULL);
+    if (limit > room - after - 2) limit = room - after - 2;
+  }
   while (text_width(TS_INSTRUCTIONS_TEXT, name, NULL) > limit && strlen(name) > 2) {
     size_t n = strlen(name);
     int cut = name[n - 1] == '.' ? 2 : 1;
@@ -1572,7 +1595,7 @@ static void draw_player_info(side* sd) {
   const float lift = mini ? -1.5f : 0;
   img_draw(mini ? "images/ui/pbinfo_player_mini" : "images/ui/pbinfo_player", NULL, bx, by, 1, 0.5f);
   draw_types(m, true, mini, bx, by);
-  draw_name(m, true, bx - 115, by - 15.2f + lift);
+  draw_name(m, true, bx - 115, by - 15.2f + lift, level_label_left(bx - 41, m->level) - (bx - 115));
   draw_level(bx - 41, by - 10 + lift, m->level, false);
   float ratio = m->max_hp ? fminf(sd->hp_shown / m->max_hp, 1.0f) : 0;
   const rr_frame* hf = img_frame("images/ui/overlay_hp", hp_frame(ratio));
@@ -1620,7 +1643,7 @@ static void draw_enemy_info(side* sd) {
   const float name_x = bx - (boss ? 172 : 124), bar_x = bx - (boss ? 109 : 71), bar_y = by + (boss ? 2.5f : 4.5f), bar_w = boss ? 86 : 48;
   img_draw(boss ? "images/ui/pbinfo_enemy_boss" : "images/ui/pbinfo_enemy_mini", NULL, bx, by, 1, 0.5f);
   draw_types(m, false, false, bx, by);
-  draw_name(m, false, name_x, by - 11.2f);
+  draw_name(m, false, name_x, by - 11.2f, level_label_left(bx - (boss ? 52 : 50), m->level) - name_x);
   if (m->caught_before) img_draw("images/ui/icon_owned", NULL, name_x, by - 11.2f + 11.75f, 0, 0);
   draw_level(bx - (boss ? 52 : 50), by - 5, m->level, false);
   float ratio = m->max_hp ? fminf(sd->hp_shown / m->max_hp, 1.0f) : 0;
@@ -2122,7 +2145,7 @@ static void draw_target_tile(int f) {
     const bv_mon* m = &sd->mon;
     bv_mon shown = *m;
     if (mini) shown.status = 0;                               /* (its icon would go under the thin row) */
-    draw_name(&shown, f < 2, x + 8, y + (mini ? 8 : 12));
+    draw_name(&shown, f < 2, x + 8, y + (mini ? 8 : 12), 0);
     if (!mini) draw_level(x + TG_W - 42, y + 15, m->level, false);
     const float ratio = m->max_hp ? fmaxf(0, fminf(sd->hp_shown / m->max_hp, 1.0f)) : 0;
     const float bar_x = mini ? x + 92 : x + 26, bar_y = mini ? y + 10 : y + 37, bar_w = mini ? TG_W - 100 : TG_W - 38;

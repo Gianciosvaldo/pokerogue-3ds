@@ -797,6 +797,15 @@ build/item_description_test: item_description_test.c ../source/battle_view.c
 	$(CC) $(MAP_CPPFLAGS) -I../gen $(CFLAGS) -ffunction-sections -fdata-sections $< -Wl,--gc-sections -lm -o $@
 .PHONY: item_description_test
 
+hud_name_room_test: build/hud_name_room_test
+HNR_SRC ?= ../source/battle_view.c
+HNR_OUT ?= build/hud_name_room_test
+# also: the same test over a copy of battle_view.c with one line changed (tests/hud_name_room_plant.sh)
+$(HNR_OUT): hud_name_room_test.c $(HNR_SRC)
+	@mkdir -p $(dir $@)
+	$(CC) $(MAP_CPPFLAGS) -I../gen -I../source $(CFLAGS) -ffunction-sections -fdata-sections -DBV_FILE='"$(HNR_SRC)"' $< -Wl,--gc-sections -lm -o $@
+.PHONY: hud_name_room_test
+
 tera_button_test: build/tera_button_test
 build/tera_button_test: tera_button_test.c ../source/battle_view.c
 	@mkdir -p build
