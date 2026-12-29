@@ -1,4 +1,5 @@
-/* The Game Stats screen (see gamestats_screen.h). Geometry is upstream's (a 320 px wide canvas, like the bottom screen). */
+/* The Game Stats screen (see gamestats_screen.h). The 40 stats are all on the two screens at once: the first 20 on the top, the other 20 on the bottom,
+ * each in two columns of ten rows (upstream shows 18 at a time on one 320 x 180 canvas and scrolls; here nothing is left empty and nothing scrolls). */
 #include "gamestats_screen.h"
 
 #include <stdio.h>
@@ -10,20 +11,28 @@
 #include "ui_text.h"
 #include "ui_widgets.h"
 
-#define HEADER_H 24
-#define COL_W 159     /* (320 - 2) / 2: the window of a column */
-#define COL_BG_W 157  /* COL_W - 2: where the second column starts */
-#define STATS_BG_H 154 /* upstream's canvas is 180 px high: 180 - header - 2 */
-#define ENTRY_Y0 28
-#define ENTRY_H 16
+#define ROWS 10                       /* rows of a column: 2 screens x 2 columns x 10 = the 40 stats */
+#define PER_SCREEN (GSM_COLUMNS * ROWS) /* 20 */
+_Static_assert(2 * PER_SCREEN == GSM_COUNT, "the two screens hold exactly the stats");
+#define MARGIN 2   /* round the windows and between the two columns */
+#define PAD 4      /* a column window's frame, inside which the rows run */
+#define ROW_H 20
+#define COL_WIN_H (ROWS * ROW_H + 2 * PAD) /* 208 */
+#define BAR_H 24                           /* the header on the top screen, the hint bar on the bottom one */
+#define TOP_COL_W 197                      /* (400 - 3 * MARGIN) / 2 */
+#define BOT_COL_W 157                      /* (320 - 3 * MARGIN) / 2 */
+#define TOP_COL_Y (MARGIN + BAR_H + MARGIN) /* under the header */
+#define BOT_COL_Y MARGIN
+#define BOT_BAR_Y (BOT_COL_Y + COL_WIN_H + MARGIN) /* the hint bar under the columns, to the screen's foot */
+#define TEXT_DY 1  /* a 16 px line in its row of 20 */
+#define TEXT_X 8   /* label and value inset from the window's edge */
 #define HINT_X 10
-#define HINT_Y 224
+#define HINT_Y (BOT_BAR_Y + 7)
 
-static const char* const HINTS[2] = {"B: back", "^/v: scroll"};
+static const char* const HINTS[1] = {"B: back"};
 
 static struct {
   gamestats_args args;
-  int cursor; /* 0..GSM_MAX_CURSOR: the first stat shown is cursor * 2 */
   gsm_row rows[GSM_COUNT];
   char abbr_store[3][8];
   const char* abbr[GSM_ABBR];
@@ -36,84 +45,60 @@ static void build(void) {
   gsm_build(S.args.sys, play, S.abbr, S.rows);
 }
 
-static bool set_cursor(int c) {
-  /* upstream setCursor: refused outside 0..max and when it does not move */
-  if (c < 0 || c > GSM_MAX_CURSOR || c == S.cursor) return false;
-  S.cursor = c;
-  build();
-  return true;
-}
-
 static bool gs_input(ui_screen* s, ui_button b) {
   (void)s;
   if (S.left) return true;
-  switch (b) {
-    case BTN_UP:
-    case BTN_DOWN:
-      if (set_cursor(S.cursor + (b == BTN_DOWN ? 1 : -1))) ui_play_select();
-      return true;
-    case BTN_CANCEL:
-      ui_play_select();
-      S.left = true;
-      if (S.args.on_exit) S.args.on_exit(S.args.arg);
-      return true;
-    default: return false;
-  }
+  if (b != BTN_CANCEL) return false;
+  ui_play_select();
+  S.left = true;
+  if (S.args.on_exit) S.args.on_exit(S.args.arg);
+  return true;
 }
 
-/* a tap on the bottom screen (physical px): the hint "B: back" leaves, the upper half of the columns scrolls up, the lower half down */
+/* a tap on the bottom screen (physical px): the hint "B: back" leaves */
 static bool gs_touch(ui_screen* s, float x, float y) {
+  (void)y;
   if (S.left) return true;
-  if (y >= HINT_Y - 8) return hint_at(TS_INSTRUCTIONS_TEXT, HINT_X, HINTS, 2, x) == 0 ? gs_input(s, BTN_CANCEL) : false;
-  if (y < HEADER_H || y >= HEADER_H + STATS_BG_H) return false;
-  return gs_input(s, y < HEADER_H + STATS_BG_H / 2 ? BTN_UP : BTN_DOWN);
+  if (y < BOT_BAR_Y) return false;
+  return hint_at(TS_INSTRUCTIONS_TEXT, HINT_X, HINTS, 1, x) == 0 ? gs_input(s, BTN_CANCEL) : false;
 }
 
-/* upstream's scroll arrow: the "prompt" sprite, flipped for the upper one, animated at 6 fps */
-static void arrow(float x, float y, bool up) {
-  char fr[4];
-  snprintf(fr, sizeof fr, "%d", 1 + (int)(ui_now() * 6 / 1000) % 4);
-  rr_draw_opts o = RR_DEFAULT_OPTS;
-  o.origin_x = o.origin_y = 0.5f;
-  if (up) o.scale_y = -1.0f;
-  const rr_frame* f = img_frame("images/ui/prompt", fr);
-  if (f) rr_draw(f, x, y, &o);
-}
-
-static void draw_bottom(void) {
-  ui_window(0, 0, 318, HEADER_H, WIN_NORMAL);
-  text_draw(TS_HEADER_LABEL, 8, 4, S.header, NULL);
-  for (int i = 0; i < GSM_COLUMNS; i++) ui_window((float)(i * COL_BG_W), HEADER_H, COL_W, STATS_BG_H, WIN_NORMAL);
-  for (int slot = 0; slot < GSM_PER_PAGE; slot++) {
-    const int idx = S.cursor * GSM_COLUMNS + slot;
-    if (idx >= GSM_COUNT) break;
-    const gsm_row* r = &S.rows[idx];
+/* the two columns of a screen: stats first .. first + 19, slot 0 left, slot 1 right, row after row (upstream's order) */
+static void draw_columns(int first, float col_y, float col_w) {
+  for (int c = 0; c < GSM_COLUMNS; c++) ui_window((float)(MARGIN + c * (col_w + MARGIN)), col_y, col_w, (float)COL_WIN_H, WIN_NORMAL);
+  for (int slot = 0; slot < PER_SCREEN; slot++) {
+    const gsm_row* r = &S.rows[first + slot];
     const int col = slot & 1, row = slot >> 1;
-    const float y = (float)(ENTRY_Y0 + row * ENTRY_H);
+    const float x0 = (float)(MARGIN + col * (col_w + MARGIN));
+    const float y = col_y + (float)(PAD + row * ROW_H);
+    if (row & 1) rr_rect(x0 + 4, y, col_w - 8, (float)ROW_H, RR_RGBA(255, 255, 255, 18)); /* every other row a shade lighter */
     char label[96];
     if (gsm_label_hidden(r))
       snprintf(label, sizeof label, "???");
     else
       i18n_t(label, sizeof label, r->label_key, NULL);
-    text_draw(TS_STATS_LABEL, (float)(8 + (col ? COL_BG_W : 0)), y, label, NULL);
+    text_draw(TS_STATS_LABEL, x0 + TEXT_X, y + TEXT_DY, label, NULL);
     text_opts o = text_defaults();
     o.origin_x = 1.0f;
-    text_draw(TS_STATS_VALUE, (float)(col ? COL_BG_W * 2 - 8 : COL_BG_W - 8), y, r->value, &o);
+    text_draw(TS_STATS_VALUE, x0 + col_w - TEXT_X, y + TEXT_DY, r->value, &o);
   }
-  if (S.cursor > 0) arrow(COL_W, HEADER_H + 3, true);
-  if (S.cursor < GSM_MAX_CURSOR) arrow(COL_W, 180 - 5, false);
-  for (int i = 0; i < 2; i++) text_draw(TS_INSTRUCTIONS_TEXT, hint_x(TS_INSTRUCTIONS_TEXT, HINT_X, HINTS, i), HINT_Y, HINTS[i], NULL);
 }
 
 static void gs_draw(ui_screen* s, rr_screen which) {
   (void)s;
   if (which == RR_TOP) {
-    if (ui_space(UI_PHYS_TOP)) rr_rect(0, 0, 400, 240, RR_RGBA(0x00, 0x68, 0x60, 255));
+    if (!ui_space(UI_PHYS_TOP)) return;
+    rr_rect(0, 0, 400, 240, RR_RGBA(0x00, 0x68, 0x60, 255));
+    ui_window(MARGIN, MARGIN, 400 - 2 * MARGIN, BAR_H, WIN_NORMAL);
+    text_draw(TS_HEADER_LABEL, TEXT_X, MARGIN + 4, S.header, NULL);
+    draw_columns(0, (float)TOP_COL_Y, TOP_COL_W);
     return;
   }
   if (!ui_space(UI_PHYS_BOTTOM)) return;
   rr_rect(0, 0, 320, 240, RR_RGBA(0x00, 0x68, 0x60, 255));
-  draw_bottom();
+  draw_columns(PER_SCREEN, (float)BOT_COL_Y, BOT_COL_W);
+  ui_window(MARGIN, BOT_BAR_Y, 320 - 2 * MARGIN, 240 - BOT_BAR_Y - MARGIN, WIN_NORMAL);
+  text_draw(TS_INSTRUCTIONS_TEXT, hint_x(TS_INSTRUCTIONS_TEXT, HINT_X, HINTS, 0), HINT_Y, HINTS[0], NULL);
 }
 
 static ui_screen g_screen = {"gamestats", UI_FADE, NULL, NULL, NULL, gs_input, NULL, gs_draw, NULL, gs_touch};

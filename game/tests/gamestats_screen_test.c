@@ -2,10 +2,12 @@
  *
  *   make gamestats_screen_test && build/gamestats_screen_test
  *
- * Checks: the header, the two columns (slot 0 and 1 side by side, nine rows, upstream's x and y), the first page and every scroll position (one row =
- * two stats; refused at both ends, no sound then), the scroll arrows (down at the top, up at the bottom, both between), "???" for a hidden stat that is 0
- * and its label from 1, values and play time as given, taps (upper half up, lower half down, the hint leaves), B leaves once, and the profile is
- * untouched. Exit 1 on a failed check. */
+ * Checks: the header on the top screen; all 40 stats drawn at once, the first 20 on the top screen and the other 20 on the bottom one, each in two
+ * columns of ten rows (slot 0 and 1 side by side), a label at the left of its row and its value at the right, in the row's own place; the windows (a
+ * header and two columns on the top, two columns and the hint bar on the bottom) lie inside their screen, do not overlap, hold their rows, and reach the
+ * foot of the screen (the old layout stopped at three quarters on the bottom and left the top empty); every other row has a lighter stripe; "???" for a
+ * hidden stat that is 0 and its label from 1; values and play time as given; nothing scrolls (UP / DOWN / LEFT / RIGHT do nothing, silently); a tap on the
+ * hint leaves and a tap on a row does not; B leaves once; the profile is untouched. Exit 1 on a failed check. */
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -43,7 +45,7 @@ typedef struct {
 static drawn_t g_drawn[DRAWN_MAX];
 static int n_drawn, g_which;
 static ui_screen* g_top;
-static int n_select, n_exit, n_arrow_up, n_arrow_down;
+static int n_select, n_exit;
 static float g_now;
 
 void ui_set(ui_screen* s) { g_top = s; }
@@ -55,20 +57,29 @@ bool ui_space(ui_space_id sp) {
   return top == (g_which == 0);
 }
 const rr_draw_opts RR_DEFAULT_OPTS = {0, 0, 1, 1, 0, 0};
-void rr_rect(float x, float y, float w, float h, rr_color c) { (void)x, (void)y, (void)w, (void)h, (void)c; }
-static rr_frame g_frame;
+typedef struct {
+  float x, y, w, h;
+  int screen;
+  unsigned alpha; /* rects only */
+} box_t;
+#define BOX_MAX 64
+static box_t g_win[BOX_MAX], g_stripe[BOX_MAX];
+static int n_win, n_stripe;
+/* the stripes are the translucent rects; the opaque background (a whole screen) is not one */
+void rr_rect(float x, float y, float w, float h, rr_color c) {
+  const unsigned alpha = (unsigned)((uint32_t)c & 255u);
+  if (alpha == 255 || n_stripe >= BOX_MAX) return;
+  g_stripe[n_stripe++] = (box_t){x, y, w, h, g_which, alpha};
+}
 const rr_frame* img_frame(const char* key, const char* frame) {
-  (void)frame;
-  return strcmp(key, "images/ui/prompt") == 0 ? &g_frame : NULL;
+  (void)key, (void)frame;
+  return NULL;
 }
-void rr_draw(const rr_frame* f, float x, float y, const rr_draw_opts* o) {
-  (void)f, (void)x, (void)y;
-  if (g_which == 1) {
-    if (o->scale_y < 0) n_arrow_up++;
-    else n_arrow_down++;
-  }
+void rr_draw(const rr_frame* f, float x, float y, const rr_draw_opts* o) { (void)f, (void)x, (void)y, (void)o; }
+void ui_window(float x, float y, float w, float h, win_variant v) {
+  (void)v;
+  if (n_win < BOX_MAX) g_win[n_win++] = (box_t){x, y, w, h, g_which, 0};
 }
-void ui_window(float x, float y, float w, float h, win_variant v) { (void)x, (void)y, (void)w, (void)h, (void)v; }
 text_opts text_defaults(void) {
   text_opts o;
   memset(&o, 0, sizeof o);
@@ -132,15 +143,30 @@ static uint32_t play_now = 3661;
 static uint32_t play_fn(void) { return play_now; }
 static void exited(void* arg) { n_exit += *(int*)arg; }
 
+/* the screen's geometry (physical px) as the design fixes it: two screens of 2 columns x 10 rows, 2 px round and between the windows */
+#define TOP_W 400
+#define BOT_W 320
+#define SCREEN_H 240
+#define MARGIN 2
+#define ROWS 10
+#define ROW_H 20
+#define PAD 4
+#define COL_WIN_H 208
+#define PER_SCREEN 20
+
 static void draw(int which) {
-  n_drawn = 0;
-  n_arrow_up = n_arrow_down = 0;
   g_which = which;
   g_top->draw(g_top, which ? RR_BOTTOM : RR_TOP);
 }
-static const drawn_t* find(const char* text) {
+/* both screens, nothing kept from an earlier draw */
+static void draw_both(void) {
+  n_drawn = n_win = n_stripe = 0;
+  draw(0);
+  draw(1);
+}
+static const drawn_t* find(int screen, const char* text) {
   for (int i = 0; i < n_drawn; i++)
-    if (g_drawn[i].screen == 1 && !strcmp(g_drawn[i].text, text)) return &g_drawn[i];
+    if (g_drawn[i].screen == screen && !strcmp(g_drawn[i].text, text)) return &g_drawn[i];
   return NULL;
 }
 static void press(ui_button b) { g_top->input(g_top, b); }
@@ -148,34 +174,91 @@ static void press(ui_button b) { g_top->input(g_top, b); }
 /* the label upstream shows for a model row (its key here, "???" when hidden) */
 static const char* shown_label(int i) { return gsm_label_hidden(&model[i]) ? "???" : model[i].label_key; }
 
-/* every stat of a page is drawn at its place: slot s of the page starting at stat `first` */
-static void check_page(int cursor) {
-  draw(1);
-  const int first = cursor * GSM_COLUMNS;
-  for (int slot = 0; slot < GSM_PER_PAGE; slot++) {
-    const int idx = first + slot;
-    if (idx >= GSM_COUNT) break;
+static float col_w(int screen) { return screen ? 157.0f : 197.0f; }
+static float col_y(int screen) { return screen ? 2.0f : 28.0f; }
+static float col_x(int screen, int col) { return (float)MARGIN + (float)col * (col_w(screen) + (float)MARGIN); }
+
+static bool overlap(const box_t* a, const box_t* b) { return a->x < b->x + b->w && b->x < a->x + a->w && a->y < b->y + b->h && b->y < a->y + a->h; }
+
+/* every stat is drawn at its place on the screen that holds it, a label at the row's left and a value at its right, and nothing else is written in the rows */
+static void check_stats(void) {
+  draw_both();
+  for (int idx = 0; idx < GSM_COUNT; idx++) {
+    const int screen = idx < PER_SCREEN ? 0 : 1, slot = idx % PER_SCREEN;
     const int col = slot & 1, row = slot >> 1;
-    /* labels may repeat ("???"): find the one at this slot's place */
-    const float lx = col ? 165.0f : 8.0f, ly = (float)(28 + row * 16);
+    const float lx = col_x(screen, col) + 8.0f, vx = col_x(screen, col) + col_w(screen) - 8.0f;
+    const float ly = col_y(screen) + (float)(PAD + row * ROW_H + 1);
     bool label_ok = false, value_ok = false;
     for (int i = 0; i < n_drawn; i++) {
       const drawn_t* d = &g_drawn[i];
-      if (d->screen != 1 || d->y != ly) continue;
+      if (d->screen != screen || d->y != ly) continue;
+      /* labels may repeat ("???"): the one at this slot's place */
       if (d->x == lx && d->origin_x == 0.0f && !strcmp(d->text, shown_label(idx))) label_ok = true;
-      if (d->x == (col ? 306.0f : 149.0f) && d->origin_x == 1.0f && !strcmp(d->text, model[idx].value)) value_ok = true;
+      if (d->x == vx && d->origin_x == 1.0f && !strcmp(d->text, model[idx].value)) value_ok = true;
     }
-    CHECK(label_ok, "cursor %d slot %d: label %s at %.0f,%.0f", cursor, slot, shown_label(idx), lx, ly);
-    CHECK(value_ok, "cursor %d slot %d: value %s", cursor, slot, model[idx].value);
+    CHECK(label_ok, "stat %d: label %s at %.0f,%.0f on screen %d", idx, shown_label(idx), lx, ly, screen);
+    CHECK(value_ok, "stat %d: value %s at %.0f,%.0f on screen %d", idx, model[idx].value, vx, ly, screen);
   }
-  /* nothing from outside the page: exactly a label and a value per stat on it, in the stats' rows */
-  int in_rows = 0;
-  for (int i = 0; i < n_drawn; i++)
-    if (g_drawn[i].screen == 1 && g_drawn[i].y >= 28 && g_drawn[i].y < 28 + 9 * 16) in_rows++;
-  const int on_page = GSM_COUNT - first < GSM_PER_PAGE ? GSM_COUNT - first : GSM_PER_PAGE;
-  CHECK(in_rows == 2 * on_page, "cursor %d: %d texts in the stat rows, expected %d", cursor, in_rows, 2 * on_page);
-  CHECK(n_arrow_down == (cursor < GSM_MAX_CURSOR ? 1 : 0), "cursor %d: down arrow %d", cursor, n_arrow_down);
-  CHECK(n_arrow_up == (cursor > 0 ? 1 : 0), "cursor %d: up arrow %d", cursor, n_arrow_up);
+  for (int screen = 0; screen < 2; screen++) {
+    int in_rows = 0;
+    for (int i = 0; i < n_drawn; i++)
+      if (g_drawn[i].screen == screen && g_drawn[i].y >= col_y(screen) + PAD && g_drawn[i].y < col_y(screen) + PAD + ROWS * ROW_H) in_rows++;
+    CHECK(in_rows == 2 * PER_SCREEN, "screen %d: %d texts in the stat rows, expected %d", screen, in_rows, 2 * PER_SCREEN);
+  }
+}
+
+/* the windows: where they are, that they hold the rows, that they reach the foot of the screen, and that every other row has a stripe */
+static void check_windows(void) {
+  draw_both();
+  int on[2] = {0, 0};
+  float foot[2] = {0, 0}, right[2] = {0, 0};
+  for (int i = 0; i < n_win; i++) {
+    const box_t* w = &g_win[i];
+    on[w->screen]++;
+    const float sw = w->screen ? (float)BOT_W : (float)TOP_W;
+    CHECK(w->x >= (float)MARGIN && w->y >= (float)MARGIN && w->x + w->w <= sw - (float)MARGIN && w->y + w->h <= (float)SCREEN_H - (float)MARGIN,
+          "window %d (%.0f,%.0f %.0fx%.0f) inside screen %d", i, w->x, w->y, w->w, w->h, w->screen);
+    if (w->y + w->h > foot[w->screen]) foot[w->screen] = w->y + w->h;
+    if (w->x + w->w > right[w->screen]) right[w->screen] = w->x + w->w;
+    for (int j = i + 1; j < n_win; j++)
+      if (g_win[j].screen == w->screen) CHECK(!overlap(w, &g_win[j]), "windows %d and %d overlap", i, j);
+  }
+  CHECK(on[0] == 3, "the top screen has a header and two columns (%d windows)", on[0]);
+  CHECK(on[1] == 3, "the bottom screen has two columns and the hint bar (%d windows)", on[1]);
+  /* "the statistics occupy the whole screen": the windows reach the foot and the right edge on both screens */
+  CHECK(foot[0] >= (float)SCREEN_H - 4.0f && foot[1] >= (float)SCREEN_H - 4.0f, "the windows reach the foot of the screens (%.0f, %.0f)", foot[0], foot[1]);
+  CHECK(right[0] >= (float)TOP_W - 4.0f && right[1] >= (float)BOT_W - 4.0f, "and the right edge (%.0f, %.0f)", right[0], right[1]);
+  /* the two columns of a screen: same size, side by side, each exactly the rows' height plus the frame */
+  for (int screen = 0; screen < 2; screen++) {
+    int cols = 0;
+    for (int i = 0; i < n_win; i++) {
+      const box_t* w = &g_win[i];
+      if (w->screen != screen || w->h != (float)COL_WIN_H) continue;
+      CHECK(w->y == col_y(screen) && w->w == col_w(screen), "screen %d column window at %.0f,%.0f %.0fx%.0f", screen, w->x, w->y, w->w, w->h);
+      CHECK(w->x == col_x(screen, cols), "screen %d column %d starts at %.0f", screen, cols, w->x);
+      cols++;
+    }
+    CHECK(cols == 2, "screen %d has two column windows (%d)", screen, cols);
+    /* every text of a row lies inside a column window, and the rows run to the frame's inside edge */
+    for (int i = 0; i < n_drawn; i++) {
+      const drawn_t* d = &g_drawn[i];
+      if (d->screen != screen || d->y < col_y(screen) + PAD || d->y >= col_y(screen) + PAD + ROWS * ROW_H) continue;
+      bool in = false;
+      for (int k = 0; k < n_win; k++)
+        if (g_win[k].screen == screen && g_win[k].h == (float)COL_WIN_H && d->x >= g_win[k].x && d->x <= g_win[k].x + g_win[k].w && d->y >= g_win[k].y &&
+            d->y + 16 <= g_win[k].y + g_win[k].h)
+          in = true;
+      CHECK(in, "text \"%s\" at %.0f,%.0f is inside a column window", d->text, d->x, d->y);
+    }
+  }
+  /* the stripes: the odd rows of each column, inside the window's frame, one per odd row */
+  CHECK(n_stripe == 2 * 2 * (ROWS / 2), "%d stripes, expected %d", n_stripe, 2 * 2 * (ROWS / 2));
+  for (int i = 0; i < n_stripe; i++) {
+    const box_t* t = &g_stripe[i];
+    const float rel = t->y - col_y(t->screen) - (float)PAD;
+    CHECK(rel >= 0 && (int)rel % ROW_H == 0 && ((int)rel / ROW_H) % 2 == 1, "stripe %d at y %.0f is an odd row", i, t->y);
+    CHECK(t->h == (float)ROW_H && t->w == col_w(t->screen) - 8.0f, "stripe %d is a row wide inside the frame (%.0fx%.0f)", i, t->w, t->h);
+  }
 }
 
 int main(void) {
@@ -192,49 +275,40 @@ int main(void) {
   CHECK(g_top != NULL, "the screen is up");
   gsm_build(&S, play_now, NULL, model);
 
-  draw(1);
-  CHECK(find("Stats for Guest") != NULL, "the header");
-  CHECK(find("00:01:01:01") != NULL, "the play time given");
-  CHECK(find("123") != NULL, "a value of the profile");
-  CHECK(find("1.235M") != NULL, "abbreviated money");
+  draw_both();
+  const drawn_t* head = find(0, "Stats for Guest");
+  CHECK(head != NULL, "the header is on the top screen");
+  CHECK(head && head->x == 8.0f && head->y == 6.0f, "at its place in the header window");
+  CHECK(find(1, "Stats for Guest") == NULL, "and only there");
+  CHECK(find(0, "00:01:01:01") != NULL, "the play time given (the first stat, on the top screen)");
+  CHECK(find(0, "123") != NULL, "a value of the profile");
+  CHECK(find(1, "1.235M") == NULL && find(0, "1.235M") != NULL, "abbreviated money, on the top screen with the first 20");
   /* row 12 is Endless Runs (2): its label; row 13 is the highest Endless wave (0): "???" */
   CHECK(strcmp(shown_label(12), "gameStatsUiHandler:endlessRuns") == 0, "a hidden stat shows its label once it is not 0");
   CHECK(strcmp(shown_label(13), "???") == 0, "and \"???\" while it is 0");
-  CHECK(find("gameStatsUiHandler:endlessRuns") != NULL && find("???") != NULL, "both are drawn on the first page");
+  CHECK(find(0, "gameStatsUiHandler:endlessRuns") != NULL && find(0, "???") != NULL, "both are drawn");
+  CHECK(find(0, "B: back") == NULL && find(1, "B: back") != NULL, "the hint is on the bottom screen");
 
-  /* every scroll position */
-  for (int c = 0; c <= GSM_MAX_CURSOR; c++) {
-    check_page(c);
-    if (c < GSM_MAX_CURSOR) {
-      const int sel = n_select;
-      press(BTN_DOWN);
-      CHECK(n_select == sel + 1, "a scroll plays the sound");
-    }
-  }
+  check_stats();
+  check_windows();
+
+  /* nothing scrolls: the whole list is already there */
   const int sel = n_select;
   press(BTN_DOWN);
-  CHECK(n_select == sel, "the last position refuses a further scroll, silently");
-  check_page(GSM_MAX_CURSOR);
-  for (int c = GSM_MAX_CURSOR; c > 0; c--) press(BTN_UP);
-  check_page(0);
-  const int at_top = n_select;
   press(BTN_UP);
-  CHECK(n_select == at_top, "the first position refuses a scroll up, silently");
-  check_page(0);
+  press(BTN_LEFT);
+  press(BTN_RIGHT);
+  CHECK(n_select == sel && n_exit == 0, "no key but B does anything, silently");
+  check_stats();
 
-  /* taps: the upper half of the columns scrolls up, the lower half down */
-  g_top->touch(g_top, 100, 24 + 140);
-  check_page(1);
-  g_top->touch(g_top, 100, 24 + 10);
-  check_page(0);
-  CHECK(!g_top->touch(g_top, 100, 10), "a tap on the header does nothing");
-
-  /* the top screen only has the background */
-  draw(0);
-  CHECK(n_drawn == 0, "nothing is written on the top screen");
+  /* taps: the hint leaves; a row, the header and the gap round the windows do not */
+  CHECK(!g_top->touch(g_top, 100, 24 + 140), "a tap on the columns does nothing");
+  CHECK(!g_top->touch(g_top, 12, 100), "not even at the hint's x");
+  CHECK(!g_top->touch(g_top, 100, 10), "a tap on the top of the bottom screen does nothing");
+  CHECK(!g_top->touch(g_top, 200, 224), "nor one on the bar away from the hint");
+  CHECK(n_exit == 0, "none of them left");
 
   CHECK(memcmp(&S, &before, sizeof S) == 0, "the screen changes nothing of the profile");
-  CHECK(n_exit == 0, "not left yet");
   press(BTN_CANCEL);
   CHECK(n_exit == 1, "B leaves");
   press(BTN_CANCEL);
@@ -245,8 +319,8 @@ int main(void) {
   S.gstats.play_time = 90061; /* 1 day 1 hour 1 minute 1 second */
   const gamestats_args b = {&S, NULL, exited, &one};
   gamestats_screen_open(&b);
-  draw(1);
-  CHECK(find("01:01:01:01") != NULL, "the profile's own play time");
+  draw_both();
+  CHECK(find(0, "01:01:01:01") != NULL, "the profile's own play time");
   CHECK(g_top->touch(g_top, 12, 224), "a tap on the hint");
   CHECK(n_exit == 2, "leaves");
 
