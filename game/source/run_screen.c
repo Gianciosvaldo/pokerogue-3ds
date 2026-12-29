@@ -697,7 +697,7 @@ static void wave_black(void* arg) {
     if (jojo) snprintf(t, TXT_LEN, "A Bizarre Foe appears!");   /* lorenzo's intro for the JoJo trainers, also when the battle was loaded */
   } else {
     for (int j = G.wave_ev + 1; j < G.nq && j <= G.wave_ev + 5; j++)
-      if (G.q[j].kind == GC_EV_MESSAGE && (msg_is(&G.q[j], "battle:singleWildAppeared")||msg_is(&G.q[j],"battle:doubleWildAppeared"))) {
+      if (G.q[j].kind == GC_EV_MESSAGE && (msg_is(&G.q[j], "battle:singleWildAppeared")||msg_is(&G.q[j],"battle:multiWildAppeared"))) {
         G.skip[j] = true; /* the intro shows it */
         break;
       }
@@ -859,7 +859,8 @@ static void eh_oh_said(void* arg) {
   }
   char num[16], text[TXT_LEN];
   snprintf(num, sizeof num, "%d", EH.n);
-  i18n_t(text, sizeof text, "battle:eggSkipPrompt", "eggsToHatch", num, NULL);
+  /* the pack holds the question only as plural forms (eggSkipPrompt_one / _other...), so without "count" no form is found and the key's tail is shown */
+  i18n_t(text, sizeof text, "battle:eggSkipPrompt", "eggsToHatch", num, "count", num, NULL);
   eh_say(text, eh_asked);
 }
 
@@ -1242,6 +1243,7 @@ static bool submit(const gc_choice* c) {
   char buf[200];
   G.st.refused++;
   G.refused_in_row++;
+  if (why && !strcmp(why, "modifierSelectUiHandler:notEnoughMoney")) ui_play_error();   /* upstream's own answer to a pick the player cannot pay */
   say(why_text(why, buf, sizeof buf)); /* the player answers again; a person is never locked out */
   return false;
 }

@@ -1,0 +1,17 @@
+# Text keys the game asks for that the locale pack does not hold, on purpose (sd-builder/tests/check_locale_keys.py).
+# One key per line, then why. A key nobody asks for any more is reported as a note.
+# Not shown to the player, or not texts:
+menu:swapOrRelease   # the marker game-core queues for the full-party question: run_screen.c reads it and drops it ("no text of its own")
+cc:notOwed   # profile_tx.c's reason codes for a refused transaction, only logged
+profile:voucherCap   # same
+ptx:profileChanged   # same
+starterSelectUiHandler:cost   # game-core's refusal reasons for a team the dex screen should never offer; starter_host.c prints them inside its "invalid party" debug line
+starterSelectUiHandler:lockedAbility   # same
+starterSelectUiHandler:lockedForm   # same
+starterSelectUiHandler:lockedGender   # same
+starterSelectUiHandler:lockedNature   # same
+starterSelectUiHandler:lockedPassive   # same
+starterSelectUiHandler:lockedShiny   # same
+starterSelectUiHandler:lockedSpecies   # same
+starterSelectUiHandler:lockedVariant   # same
+challenges:singleGeneration.desc.%d   # the description's identity (a new value restarts its scroll), never shown: challenge_screen.c shows challenges:singleGeneration.desc

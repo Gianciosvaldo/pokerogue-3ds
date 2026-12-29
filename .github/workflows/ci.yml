@@ -30,6 +30,11 @@ jobs:
         run: make -C battle-core build/final-boss-name-test && battle-core/build/final-boss-name-test
       - name: Check nicknames in battle messages (Wild/Foe affix, disguise, species name kept, snapshot pool)
         run: make -C battle-core build/nickname-test && battle-core/build/nickname-test
+      - name: Check the trapping moves' messages against the locale pack the game ships (it renamed their keys) and planted faults
+        run: |
+          make -C battle-core build/text-alias-test
+          battle-core/build/text-alias-test
+          battle-core/tools/text-alias-plant.sh
       - name: Check the final-boss Inverse Battle moveset
         run: make -C battle-core build/final-boss-inverse-moves-test && battle-core/build/final-boss-inverse-moves-test
       - name: Check dynamic doubles move targets against pinned-source observations
@@ -302,6 +307,13 @@ jobs:
           python3 -I sd-builder/tests/check_game_image_keys_test.py
           sd-builder/tests/check_game_image_keys_plant.sh
           python3 -I sd-builder/tests/check_game_image_keys.py . --fetch-pins
+      - name: The game's text keys are in the pinned locale pack (an egg's question showed "eggSkipPrompt" on 2026-12-29 and nothing failed)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 -I sd-builder/tests/check_locale_keys_test.py
+          sd-builder/tests/check_locale_keys_plant.sh
+          python3 -I sd-builder/tests/check_locale_keys.py . --fetch-pins
       - name: Check final-boss dialogue converter and playback failure controls
         run: python3 game/tests/check_final_boss_dialogue.py
       - name: Check controller event storage failure controls

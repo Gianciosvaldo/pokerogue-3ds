@@ -16,6 +16,9 @@ static inline const char* own_text(const char* key) {
   if (!strcmp(key, "partyUiHandler:fuse")) return "Fuse";
   if (!strcmp(key, "partyUiHandler:unfuse")) return "Unfuse";
   if (!strcmp(key, "partyUiHandler:reverse")) return "Reverse";
+  /* game-core refuses a shop pick or a reroll the player cannot pay (run_screen.c plays the error sound too). Upstream plays only the sound, with no text; the pack has no
+   * such key, so the line showed as "notEnoughMoney" */
+  if (!strcmp(key, "modifierSelectUiHandler:notEnoughMoney")) return "You can't afford that.";
   if (!strcmp(key, "ability:specialOrder.name")) return "Special Order";
   if (!strcmp(key, "ability:specialOrder.description")) return "When the Pokémon enters a battle, its Sp. Atk stat is boosted by 1 stage.";
   return NULL;
