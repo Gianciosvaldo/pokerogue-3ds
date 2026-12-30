@@ -20,7 +20,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 import build_sd  # noqa: E402
-import gfx  # noqa: E402
+import exp_variant  # noqa: E402
 import rpak  # noqa: E402
 
 checks = 0
@@ -99,7 +99,7 @@ def write_assets(root, name, std, exp, js, back=False, with_exp_map=None):
 def unit():
     std = {c: n for c, n in STD}
     exp = {c: n for c, n in EXP}
-    js = gfx.derive_exp_variant_map(MAP, std, exp)
+    js = exp_variant.derive(MAP, std, exp)
     check(js is not None, "a sheet whose colours the map doesn't name gets a derived map")
     for v, blue, dark in (("1", "2828c8", "1e1e96"), ("2", "28c828", "1e961e")):
         got = js[v]
@@ -114,31 +114,44 @@ def unit():
     # a colour that is exactly a source of the map keeps the map's own pair, even when another colour is nearer
     exp2 = dict(exp)
     exp2[(200, 40, 40)] = 3
-    js2 = gfx.derive_exp_variant_map(MAP, std, exp2)
+    js2 = exp_variant.derive(MAP, std, exp2)
     check(js2["1"]["c82828"] == "2828c8", "an exact colour keeps the map's pair")
     # every colour the sheet has is recoloured like the app would: applying the pairs leaves only colours from the map's replacements,
     # the outline and the eyes
     painted = set(apply_like_the_app([c for c, _ in EXP], {tuple(int(k[i:i + 2], 16) for i in (0, 2, 4)): tuple(int(v[i:i + 2], 16) for i in (0, 2, 4)) for k, v in js["1"].items()}))
     check(painted == {(40, 40, 200), (30, 30, 150), (0, 0, 0), (255, 255, 255)}, f"the recoloured sheet: {sorted(painted)}")
     # a sheet that already has the map's colours needs nothing derived
-    check(gfx.derive_exp_variant_map(MAP, std, {(200, 40, 40): 5, (150, 30, 30): 4, (1, 1, 1): 3}) is None, "an exact sheet gets no derived map")
+    check(exp_variant.derive(MAP, std, {(200, 40, 40): 5, (150, 30, 30): 4, (1, 1, 1): 3}) is None, "an exact sheet gets no derived map")
     # more than 32 colours: the most used 32 come first
     many = {(i * 5, 40, 40): 100 - i for i in range(40)}
-    big = gfx.derive_exp_variant_map({"1": {"c82828": "2828c8"}}, {(200, 40, 40): 1}, many)
+    big = exp_variant.derive({"1": {"c82828": "2828c8"}}, {(200, 40, 40): 1}, many)
     check(list(big["1"]) == [hexc(c) for c in sorted(many, key=lambda c: (-many[c], c)) if hexc(c) in big["1"]], "pairs are ordered by use")
+    # a hand-matched colour wins over the nearest one, in every tier, and the replacement is still the map's
+    light = hexc((250, 110, 100))
+    by_hand = exp_variant.derive(MAP, std, exp, {light: "961e1e"})
+    check(by_hand["1"][light] == "1e1e96" and by_hand["2"][light] == "1e961e", f"hand-matched to the dark red {by_hand}")
+    check(by_hand["1"][hexc((170, 60, 70))] == "1e1e96", "the other colours are still the nearest")
+    # hand-matched to a colour the map leaves alone: it stays as drawn
+    check(light not in exp_variant.derive(MAP, std, exp, {light: "010101"})["1"], "hand-matched to the outline, it stays")
+    # a hand-matched colour that the normal sprite and its map don't have is ignored
+    check(exp_variant.derive(MAP, std, exp, {light: "123456"}) == js, "an unknown normal colour falls back to the nearest")
+    # the table itself: drawings by their path, colours as six hex digits
+    for name, roles in exp_variant.ROLES.items():
+        check(not name.endswith((".png", ".json")) and name.split("/")[-1][0].isdigit(), f"ROLES key {name}")
+        check(all(len(c) == 6 and c == c.lower() and int(c, 16) >= 0 for pair in roles.items() for c in pair), f"ROLES colours of {name}")
     # a colour the map names but the normal sheet doesn't show (another frame or form uses it) still counts as a nearest colour
     far = {"1": {"c82828": "2828c8", "ff8000": "0080ff"}}
-    got = gfx.derive_exp_variant_map(far, std, {(255, 140, 10): 5})
+    got = exp_variant.derive(far, std, {(255, 140, 10): 5})
     check(got["1"] == {hexc((255, 140, 10)): "0080ff"}, f"a map colour absent from the sheet is a candidate {got}")
     # only visible pixels count as the sheet's colours
     with tempfile.TemporaryDirectory() as t:
         path = os.path.join(t, "s.png")
         pixels = [(10, 20, 30, 255)] * 3 + [(9, 9, 9, 0)] * 5
         Image.fromarray(np.array(pixels, np.uint8).reshape(1, 8, 4)).save(path)
-        check(gfx.sheet_colours(path) == {(10, 20, 30): 3}, f"sheet colours {gfx.sheet_colours(path)}")
+        check(exp_variant.sheet_colours(path) == {(10, 20, 30): 3}, f"sheet colours {exp_variant.sheet_colours(path)}")
     # the distance is rounded, so the same colour is nearest on every system
-    d = gfx._colour_distance((250, 110, 100), (200, 40, 40))
-    check(d == round(d, 6) and d > 0 and gfx._colour_distance((9, 9, 9), (9, 9, 9)) == 0, "distances are rounded")
+    d = exp_variant._colour_distance((250, 110, 100), (200, 40, 40))
+    check(d == round(d, 6) and d > 0 and exp_variant._colour_distance((9, 9, 9), (9, 9, 9)) == 0, "distances are rounded")
 
 
 def pack(tmp, files):
@@ -172,6 +185,15 @@ def end_to_end():
         check("images/pokemon/variant/exp/904.json" not in keys, "nothing to add, no map")
         check(st["exp_maps"] == ["pokemon/variant/exp/900.json", "pokemon/variant/exp/back/901.json"], f"the report names them: {st['exp_maps']}")
         check(st["extra"] == 2, f"the derived maps are extra entries, not upstream's: {st['extra']}")
+        # the builder hands each drawing its own entry of ROLES, by its path
+        exp_variant.ROLES["back/901"] = {hexc((250, 110, 100)): "961e1e"}
+        try:
+            with tempfile.TemporaryDirectory() as t3:
+                r3, _ = pack(t3, [("900", (STD, EXP, MAP, none)), ("901", (STD, EXP, MAP, {"back": True}))])
+                check(read_map(r3.read("images/pokemon/variant/exp/back/901.json"))[1][(250, 110, 100)] == (30, 30, 150), "901's own roles are used")
+                check(read_map(r3.read("images/pokemon/variant/exp/900.json"))[1][(250, 110, 100)] == (40, 40, 200), "and only for 901")
+        finally:
+            del exp_variant.ROLES["back/901"]
         got = read_map(r.read("images/pokemon/variant/exp/900.json"))
         check(got[1][(250, 110, 100)] == (40, 40, 200) and got[2][(250, 110, 100)] == (40, 200, 40), f"decoded pairs {got}")
         check(read_map(r.read("images/pokemon/variant/exp/902.json"))[1] == {(250, 110, 100): (0, 0, 1)}, "upstream's map is stored unchanged")

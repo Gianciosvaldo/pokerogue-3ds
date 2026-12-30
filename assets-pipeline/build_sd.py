@@ -21,6 +21,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import audio  # noqa: E402
+import exp_variant  # noqa: E402
 import font  # noqa: E402
 import gfx  # noqa: E402
 import rpak  # noqa: E402
@@ -64,7 +65,7 @@ def exp_variant_map(root, rel, js, have_map):
 
     Only where the pack has the experimental sheet (pokemon/exp/<same path>.png) and upstream ships no pokemon/variant/exp/<same path>.json
     for it: there the game falls back to the normal drawing's map, which names none of the experimental sheet's colours
-    (gfx.derive_exp_variant_map says what is derived)."""
+    (exp_variant.py says what is derived)."""
     head = "pokemon/variant/"
     if not rel.startswith(head) or rel.startswith(head + "exp/") or rel.endswith("_masterlist.json"):
         return None
@@ -74,7 +75,8 @@ def exp_variant_map(root, rel, js, have_map):
     exp_png = os.path.join(root, "pokemon", "exp", tail[:-5] + ".png")
     if exp_rel in have_map or not os.path.exists(std_png) or not os.path.exists(exp_png):
         return None
-    js2 = gfx.derive_exp_variant_map(js, gfx.sheet_colours(std_png), gfx.sheet_colours(exp_png))
+    js2 = exp_variant.derive(js, exp_variant.sheet_colours(std_png), exp_variant.sheet_colours(exp_png),
+                             exp_variant.ROLES.get(tail[:-5]))
     return (exp_rel, js2) if js2 else None
 
 
