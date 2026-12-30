@@ -140,7 +140,7 @@ jobs:
           if ($out -notmatch 'EXITCODE=1') { throw 'the run did not stop with an error' }
           if ($out -cmatch 'Downloading|Unpacking|Converting') { throw 'the run started work before it noticed the missing files' }
           if ($out -notmatch 'This folder is incomplete') { throw 'the run did not say the folder is incomplete' }
-          if (-not $out.Contains('files\pipeline (11 files)')) { throw 'the missing folder and its file count were not named' }
+          if (-not $out.Contains('files\pipeline (12 files)')) { throw 'the missing folder and its file count were not named' }
           if (-not (Test-Path (Join-Path $env:BUILDER 'files\pipeline\build_sd.py'))) { throw 'the folder was not put back' }
       - name: Check the card
         id: card
