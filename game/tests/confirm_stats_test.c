@@ -54,8 +54,15 @@ float text_width(text_style st, const char* s, const text_opts* o) { (void)st, (
 float text_line_width(text_style st, int font_px, const char* s, int nbytes) { (void)st, (void)font_px; return 6.0f * (float)(nbytes < 0 ? text_utf8_len(s) : nbytes); }
 static char g_drawn[512];
 static char g_first[64]; /* the first row label "rN" drawn: the list's scroll */
+static float g_ys[8];    /* every text drawn since n_txt was last set to 0: where, and what */
+static char g_txt[8][48];
+static int n_txt;
 float text_draw(text_style st, float x, float y, const char* s, const text_opts* o) {
-  (void)st, (void)x, (void)y;
+  (void)st, (void)x;
+  if (n_txt < 8) {
+    g_ys[n_txt] = y;
+    snprintf(g_txt[n_txt++], sizeof g_txt[0], "%.40s", s);
+  }
   /* the first o->chars characters of s */
   int n = o->chars < 0 ? text_utf8_len(s) : o->chars, bytes = 0;
   for (; s[bytes] && n > 0; bytes++)
@@ -141,6 +148,72 @@ static void test_options_select(void) {
   }
 }
 
+/* the full-party question after a catch (ui_push_catch_room, upstream's addToPartyMenuConfig): Summary, Yes, No, over the same bottom edge as the Yes / No box,
+ * the cursor on Summary, B the last row's (No), SELECT on to the screen under it as the Yes / No box's, a held A not an answer */
+static void test_catch_room(void) {
+  ui_push_confirm(answered, NULL);
+  n_txt = 0;
+  g_pushed->draw(g_pushed, RR_BOTTOM);
+  CHECK(n_txt == 2, "the Yes / No box draws two rows (%d)", n_txt);
+  const float yes_y = g_ys[0], no_y = g_ys[1];
+
+  ui_push_catch_room(answered, NULL);
+  n_txt = 0;
+  g_pushed->draw(g_pushed, RR_BOTTOM);
+  CHECK(n_txt == 3 && !strcmp(g_txt[0], "[partyUiHandler:summary]") && !strcmp(g_txt[1], "[menu:yes]") && !strcmp(g_txt[2], "[menu:no]"),
+        "the rows are Summary, Yes, No (%d: %s, %s, %s)", n_txt, g_txt[0], g_txt[1], g_txt[2]);
+  CHECK(g_ys[1] == yes_y && g_ys[2] == no_y && g_ys[0] == yes_y - 16, "Yes and No stand where the Yes / No box's do, Summary above them (%g %g %g, box %g %g)",
+        g_ys[0], g_ys[1], g_ys[2], yes_y, no_y);
+
+  /* A at once: the cursor opens on Summary */
+  answer = -1; answers = 0; n_pops = 0;
+  g_pushed->input(g_pushed, BTN_ACTION);
+  CHECK(answers == 1 && answer == CATCH_ROOM_SUMMARY && n_pops == 1, "A on the first row is Summary (answer %d, %d pops)", answer, n_pops);
+  answer = -1; answers = 0;
+  ui_push_catch_room(answered, NULL);
+  g_pushed->input(g_pushed, BTN_DOWN);
+  g_pushed->input(g_pushed, BTN_ACTION);
+  CHECK(answers == 1 && answer == CATCH_ROOM_YES, "the second row is Yes (answer %d)", answer);
+  answer = -1; answers = 0;
+  ui_push_catch_room(answered, NULL);
+  g_pushed->input(g_pushed, BTN_DOWN);
+  g_pushed->input(g_pushed, BTN_DOWN);
+  g_pushed->input(g_pushed, BTN_ACTION);
+  CHECK(answers == 1 && answer == CATCH_ROOM_NO, "the third row is No (answer %d)", answer);
+  answer = -1; answers = 0;
+  ui_push_catch_room(answered, NULL);
+  g_pushed->input(g_pushed, BTN_CANCEL);
+  CHECK(answers == 1 && answer == CATCH_ROOM_NO, "B is No, upstream's last option (answer %d)", answer);
+
+  /* a tap on each row */
+  for (int row = 0; row < 3; row++) {
+    answer = -1; answers = 0;
+    ui_push_catch_room(answered, NULL);
+    CHECK(g_pushed->touch(g_pushed, 300, g_ys[row] + 4.0f + 240.0f), "a tap on row %d is taken", row);
+    CHECK(answers == 1 && answer == (row == 0 ? CATCH_ROOM_SUMMARY : row == 1 ? CATCH_ROOM_YES : CATCH_ROOM_NO), "a tap on row %d answers %d", row, answer);
+  }
+
+  /* SELECT goes down, nothing else does */
+  answer = -1; answers = 0; below_calls = 0; below_takes = true;
+  ui_push_catch_room(answered, NULL);
+  CHECK(g_pushed->input(g_pushed, BTN_STATS) && below_calls == 1 && below_last == BTN_STATS && answers == 0, "SELECT goes to the screen under it");
+
+  /* the press that opened it, still held, is not an answer */
+  g_repeating = true;
+  g_pushed->input(g_pushed, BTN_ACTION);
+  CHECK(answers == 0, "a repeat of A answers nothing");
+  g_repeating = false;
+  g_pushed->input(g_pushed, BTN_ACTION);
+  CHECK(answers == 1 && answer == CATCH_ROOM_SUMMARY, "the fresh press does (answer %d)", answer);
+
+  /* an option list after it keeps its own rows and does not pass SELECT */
+  static const char* const labels[] = {"One", "Two"};
+  ui_push_options(labels, 2, true, chose, NULL);
+  below_calls = 0;
+  g_pushed->input(g_pushed, BTN_STATS);
+  CHECK(below_calls == 0, "an option list after the question keeps SELECT to itself");
+}
+
 int main(void) {
   /* a Yes / No box over a screen that takes SELECT */
   ui_push_confirm(answered, NULL);
@@ -200,6 +273,7 @@ int main(void) {
   CHECK(picked == 0, "and takes the fresh press (%d)", picked);
 
   test_options_select();
+  test_catch_room();
 
   printf("confirm_stats_test: %d checks, %d failed\n", checks, failed);
   return failed ? 1 : 0;

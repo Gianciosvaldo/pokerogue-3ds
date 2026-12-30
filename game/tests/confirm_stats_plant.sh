@@ -29,10 +29,19 @@ plant select-below-view       's/if (index >= top + vis) top = index - vis + 1;/
 plant select-above-view       's/if (index < top) top = index;/if (index < top) top = 0;/'
 plant select-any-index        's/if (index < 0 || index >= l->n) return;/if (index < 0) return;/'
 plant select-short-list       's/if (top > l->n - vis) top = l->n - vis;/(void)0;/'
-plant confirm-never-flagged   's/g_opt_data.pass_stats = true;/g_opt_data.pass_stats = false;/'
+plant confirm-never-flagged   '/^void ui_push_confirm/,/^}/ s/g_opt_data.pass_stats = true;/g_opt_data.pass_stats = false;/'
 plant options-keep-the-flag   's/g_opt_data.pass_stats = false;/g_opt_data.pass_stats = true;/'
 plant select-not-sent         's/return ui_input_below(b);/return ui_input_below(BTN_MENU);/'
 plant repeat-answers          's/if (ui_input_repeating() \&\& b == BTN_ACTION) return true;/if (false) return true;/'
 plant repeat-blocks-all       's/if (ui_input_repeating() \&\& b == BTN_ACTION) return true;/if (ui_input_repeating()) return true;/'
+# the full-party question after a catch (ui_push_catch_room)
+plant catch-room-never-flagged '/^void ui_push_catch_room/,/^}/ s/g_opt_data.pass_stats = true;/g_opt_data.pass_stats = false;/'
+plant catch-room-order         's/idx == 0 ? CATCH_ROOM_SUMMARY : idx == 1 ? CATCH_ROOM_YES : CATCH_ROOM_NO/idx == 0 ? CATCH_ROOM_YES : idx == 1 ? CATCH_ROOM_SUMMARY : CATCH_ROOM_NO/'
+plant catch-room-no-is-yes     's/idx == 1 ? CATCH_ROOM_YES : CATCH_ROOM_NO,/idx == 1 ? CATCH_ROOM_YES : CATCH_ROOM_YES,/'
+plant catch-room-higher        '/^void ui_push_catch_room/,/^}/ s/list.y = -48;/list.y = -30;/'
+plant catch-room-wrong-label   '/^void ui_push_catch_room/,/^}/ s/"partyUiHandler:summary"/"menu:no"/'
+plant catch-room-two-rows      '/^void ui_push_catch_room/,/^}/ s/optlist_init(&g_opt_data.list, labels, 3);/optlist_init(\&g_opt_data.list, labels, 2);/'
+plant catch-room-confirm-route '/^void ui_push_catch_room/,/^}/ s/g_opt_data.on_done = catch_room_route;/g_opt_data.on_done = confirm_route;/'
+plant catch-room-cancel-ignored '/^void ui_push_catch_room/,/^}/ s/g_opt_data.list.y = -48;.*/g_opt_data.list.y = -48; g_opt_data.list.no_cancel = true;/'
 echo "plants: $total run, $fails not caught"
 [ "$fails" = 0 ]

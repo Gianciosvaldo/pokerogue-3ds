@@ -27,8 +27,9 @@ void fop_unfuse(gc_run* run, int member, fop_done done, void* arg);
 void fop_reverse(gc_run* run, int member, fop_done done, void* arg);
 
 /* A full party and `name` to take in. done(who, leave): who = GC_SPLIT_SECOND (`name` itself) or the member that goes, leave = GC_LEAVE_*;
- * who = GC_SPLIT_NOBODY when backed out */
-void fop_make_room(gc_run* run, const char* name, void (*done)(int who, int leave, void* arg), void* arg);
+ * who = GC_SPLIT_NOBODY when backed out. `look` is that Pokemon, when it is one that exists to be looked at (a catch): the question then also offers
+ * "Look at it", its Summary, and comes back after it (NULL: the unfused half, which has no Summary to open) */
+void fop_make_room(gc_run* run, const char* name, const gc_mon* look, void (*done)(int who, int leave, void* arg), void* arg);
 
 /* A question in the message strip with its answers in a list over it. on_done(index), -1 for B, once, after it has popped itself. The texts are copied.
  * At most FOP_ANSWERS answers */

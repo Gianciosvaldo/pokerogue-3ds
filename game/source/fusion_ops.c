@@ -6,6 +6,7 @@
 
 #include "fused_name.h"
 #include "fusion_preview.h"
+#include "party_screen.h"
 #include "rr.h"
 #include "ui.h"
 #include "ui_text.h"
@@ -96,7 +97,8 @@ static int members(const gc_run* run, int not, bool to_fuse, int idx[6], char la
 static struct {
   gc_run* run;
   char name[NAME], label[6][64];
-  int idx[6], way[3], who;
+  int idx[6], way[4], who;
+  const gc_mon* look;   /* the Pokemon to take in, for the Summary answer (NULL: no such answer) */
   void (*done)(int, int, void*);
   void* arg;
 } M;
@@ -147,27 +149,37 @@ static void room_member(void) {
   fop_ask(q, l, n, room_member_picked, NULL);
 }
 
-enum { WAY_PC, WAY_SWAP, WAY_RELEASE };
+enum { WAY_PC, WAY_SWAP, WAY_RELEASE, WAY_LOOK };
+static void looked(void* arg) {
+  (void)arg;
+  room_ways();
+}
 static void room_way(int answer, void* arg) {
   (void)arg;
   if (answer < 0) { room_done(GC_SPLIT_NOBODY, GC_LEAVE_RELEASE); return; }
+  if (M.way[answer] == WAY_LOOK) {   /* the Summary of the Pokemon to take in, then this question again */
+    ps_open_summary(M.run, M.look, looked, NULL);
+    return;
+  }
   M.who = GC_SPLIT_SECOND;
   if (M.way[answer] == WAY_PC) room_done(GC_SPLIT_SECOND, GC_LEAVE_PC);
   else if (M.way[answer] == WAY_SWAP) room_member();
   else room_release(M.name);
 }
 static void room_ways(void) {
-  char l[3][64], q[200];
+  char l[4][64], q[200];
   int n = 0;
+  if (M.look) { M.way[n] = WAY_LOOK; snprintf(l[n++], 64, "Look at it"); }
   if (pc_room()) { M.way[n] = WAY_PC; snprintf(l[n++], 64, "Send it to the PC"); }
   M.way[n] = WAY_SWAP; snprintf(l[n++], 64, "Swap it in for another");
   M.way[n] = WAY_RELEASE; snprintf(l[n++], 64, "Release it");
   snprintf(q, sizeof q, "Your party is full%s. What about %s?", pc_room() || !gc_run_has_pc(M.run) ? "" : ", and so is the PC", M.name);
-  fop_ask(q, (const char*[]){l[0], l[1], l[2]}, n, room_way, NULL);
+  fop_ask(q, (const char*[]){l[0], l[1], l[2], l[3]}, n, room_way, NULL);
 }
 
-void fop_make_room(gc_run* run, const char* name, void (*done)(int, int, void*), void* arg) {
+void fop_make_room(gc_run* run, const char* name, const gc_mon* look, void (*done)(int, int, void*), void* arg) {
   M.run = run;
+  M.look = look;
   snprintf(M.name, sizeof M.name, "%s", name);
   M.done = done;
   M.arg = arg;
@@ -236,7 +248,7 @@ static char g_second[NAME];
 static void split_sure(int answer, void* arg) {
   if (answer != 0) back_out(answer, arg);
   else if (F.run->n_party < 6) give(GC_CH_SPLIT, GC_SPLIT_NOBODY, GC_LEAVE_RELEASE);
-  else fop_make_room(F.run, g_second, split_room, NULL);
+  else fop_make_room(F.run, g_second, NULL, split_room, NULL);
 }
 void fop_unfuse(gc_run* run, int member, fop_done done, void* arg) {
   static gc_mon first, second; /* 4 KB each: off the 3DS stack */

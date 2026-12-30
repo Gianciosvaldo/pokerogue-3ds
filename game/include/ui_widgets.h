@@ -149,6 +149,13 @@ void ui_options_select(int index);
  * 0 for no or cancel. */
 void ui_push_confirm(void (*on_done)(int yes, void* arg), void* arg);
 
+/* Upstream's full-party question after a catch (AttemptCapturePhase's addToPartyMenuConfig, an OptionSelectUiHandler with yOffset 48 over the message
+ * "Your party is full. Release a Pokemon to make room for X?"): Summary, Yes, No. Summary looks at the Pokemon that was caught and comes back to
+ * the question; Yes is the member to release; No (and B, as upstream's last option) lets the caught one go. Opens on Summary, as upstream's cursor.
+ * SELECT goes on to the screen under it, as the Yes / No box's does. (Upstream's second row, Pokedex, is not offered.) */
+enum { CATCH_ROOM_SUMMARY = 0, CATCH_ROOM_YES = 1, CATCH_ROOM_NO = 2 };
+void ui_push_catch_room(void (*on_done)(int answer, void* arg), void* arg);
+
 #ifdef __cplusplus
 }
 #endif
