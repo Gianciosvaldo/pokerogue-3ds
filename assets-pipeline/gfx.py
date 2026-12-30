@@ -448,6 +448,67 @@ def convert_variant_map(js):
     return b"".join(parts)
 
 
+def sheet_colours(path):
+    """{(r, g, b): number of visible pixels} of a PNG: the colours the app's exact-match recolouring can see."""
+    rgba = load_rgba(path).reshape(-1, 4)
+    rgb = rgba[rgba[:, 3] > 0][:, :3].astype(np.uint32)
+    cols, counts = np.unique((rgb[:, 0] << 16) | (rgb[:, 1] << 8) | rgb[:, 2], return_counts=True)
+    return {(int(c) >> 16, (int(c) >> 8) & 255, int(c) & 255): int(n) for c, n in zip(cols, counts)}
+
+
+def _lab(c):
+    """sRGB (0..255 each) -> CIELAB (D65)."""
+    lin = [((v / 255 + 0.055) / 1.055) ** 2.4 if v / 255 > 0.04045 else v / 255 / 12.92 for v in c]
+    x = (0.4124 * lin[0] + 0.3576 * lin[1] + 0.1805 * lin[2]) / 0.95047
+    y = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+    z = (0.0193 * lin[0] + 0.1192 * lin[1] + 0.9505 * lin[2]) / 1.08883
+    f = [t ** (1 / 3) if t > 0.008856 else 7.787 * t + 16 / 116 for t in (x, y, z)]
+    return 116 * f[1] - 16, 500 * (f[0] - f[1]), 200 * (f[1] - f[2])
+
+
+def _colour_distance(a, b):
+    """CIE76 distance, rounded so a last-digit difference in the maths library of another system can't change which colour is nearest."""
+    la, lb = _lab(a), _lab(b)
+    return round(sum((p - q) ** 2 for p, q in zip(la, lb)) ** 0.5, 6)
+
+
+def derive_exp_variant_map(js, std_colours, exp_colours):
+    """A shiny colour map for the experimental drawing of a Pokemon, from the map upstream ships for the normal drawing.
+
+    Upstream's variant maps (images/pokemon/variant/<id>.json) list the exact colours of the normal sprite, and the app
+    recolours by exact match (rr.c apply_recolor). The experimental sheets (images/pokemon/exp/<id>.png) are other
+    drawings with their own colours; upstream ships variant/exp/<id>.json for most of them and for the rest the game falls back to the
+    normal map, which then matches none of the sheet's colours (Yveltal's front sheet: 0 of 13), so the shiny tier shows the plain colours.
+
+    For each colour of the experimental sheet: take the nearest colour of the normal sprite (CIELAB distance) and give it that colour's
+    replacement, as the map says (a colour the map names is its own nearest). When that nearest colour is one the map leaves alone
+    (outlines, eyes, whites) the colour stays.
+    Every colour a result uses is one upstream's own map gives, so nothing is invented. Pairs come most-used first, because the app
+    applies only the first 32. js: {variant: {from hex: to hex}}. Returns the same shape, or None when the colours the map
+    already names are all there is to recolour (nothing to add).
+    """
+    def rgb(h):
+        v = int(h.lstrip("#")[:6], 16)
+        return v >> 16, (v >> 8) & 255, v & 255
+
+    order = sorted(exp_colours, key=lambda c: (-exp_colours[c], c))
+    out, added = {}, False
+    for variant, m in js.items():
+        src = {rgb(a): b for a, b in m.items()}
+        candidates = sorted(set(std_colours) | set(src))
+        pairs = {}
+        for e in order:
+            near = min(candidates, key=lambda s: (_colour_distance(e, s), s))  # a colour the map names is its own nearest
+            to = src.get(near)
+            if to is None:
+                continue
+            added = added or near != e
+            if rgb(to) != e:
+                pairs["%02x%02x%02x" % e] = to
+        out[variant] = pairs
+    return out if added else None
+
+
 def encode_raw_page(idx_plane, palette):
     """One pow2 page of palette indices, stored as-is (no trimming or repacking),
     with a single frame covering it. For generated textures such as font pages."""

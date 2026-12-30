@@ -83,6 +83,11 @@ New since the October 27 builder
       catch carried over from a foe's partner stayed in the bag as ghosts. The Save and Quit warning about the SD card
       was cut off.
     - The species page's second and third shiny stars show; the Nemesis Radar's Pokemon icons show.
+    - Settings > Sprite Set > Experimental: a tier 2 or tier 3 shiny Yveltal (front), Skeledirge, Naclstack, Flabebe,
+      Maushold and others (21 drawings, front and back) showed their plain colours, or only some of the shiny ones, because
+      upstream ships no shiny colour set for their experimental drawing. The builder now makes one from the normal
+      drawing's, giving each colour the replacement of its nearest match, so the first run after extracting this zip
+      redoes the pictures. Not seen on a 3DS.
     - Name entry: holding B erases without leaving the screen. The capsule machine stays at the machine you used.
       The Pokedex and starter select filter menus keep the cursor where it was.
     - With the Ability Randomizer on, every battle was a lone wild Rattata. A Training Session Pokemon could leave
