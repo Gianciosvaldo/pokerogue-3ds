@@ -1476,6 +1476,105 @@ void ui_push_confirm(void (*on_done)(int yes, void* arg), void* arg) {
   }
 }
 
+/* The full-party question after a catch (ui_push_catch_room): the Yes / No box above answers it as it always did (the same rolls, so no run changes),
+ * and every third catch has the caught Pokemon's Summary looked at first (no roll), then the question again. Looking must change nothing: the
+ * party, the stats counters and both RNG streams are the same when the Summary closes. */
+#define CATCH_LOOK_EVERY 3
+static struct {
+  void (*done)(int, void*);
+  void* arg;
+  int catches;       /* catches with a full party asked about */
+  bool looked;       /* this catch's Summary was looked at */
+  bool looking;      /* the question was answered Summary and the app has yet to open it */
+  bool open;         /* the Summary is up */
+  void (*closed)(void*);
+  void* closed_arg;
+  pr_rng rng_run, rng_battle;
+  int releases, kept_out, n_party, n_enemy;
+  uint32_t party_id[6], caught_id;
+  int caught_hp, party_hp[6];
+} CR;
+static int n_catch_looks;
+
+static void catch_room_adapter(int yes, void* arg) {
+  (void)arg;
+  void (*d)(int, void*) = CR.done;
+  CR.done = NULL;
+  if (d) d(yes ? CATCH_ROOM_YES : CATCH_ROOM_NO, CR.arg);
+}
+
+void ui_push_catch_room(void (*on_done)(int answer, void* arg), void* arg) {
+  const gc_run* r = rs_run();
+  if (r->screen.kind != GC_SCREEN_SWITCH) BAD("the full-party question was asked on screen %d", r->screen.kind);
+  if (!REL.armed) {
+    CR.catches++;
+    CR.looked = false;
+  }
+  CR.done = on_done;
+  CR.arg = arg;
+  ui_push_confirm(catch_room_adapter, NULL);
+}
+
+/* Summary: answered before any roll. The app opens the Summary of the caught Pokemon (ps_open_summary below) and asks again when it closes. */
+static bool catch_room_look(void) {
+  if (W.confirm_done != catch_room_adapter || CR.looked || CR.catches % CATCH_LOOK_EVERY != 1) return false;
+  const gc_run* r = rs_run();
+  const rs_stats* st = rs_stats_get();
+  W.confirm_done = NULL;
+  CR.looked = CR.looking = true;
+  CR.rng_run = r->run.rng;
+  CR.rng_battle = r->bt.battle_rng;
+  CR.releases = st->releases;
+  CR.kept_out = st->kept_out;
+  CR.n_party = r->n_party;
+  CR.n_enemy = r->n_enemy;
+  for (int i = 0; i < r->n_party && i < 6; i++) {
+    CR.party_id[i] = r->party[i].b.id;
+    CR.party_hp[i] = r->party[i].b.hp;
+  }
+  CR.caught_id = r->enemy[r->screen.party].b.id;
+  CR.caught_hp = r->enemy[r->screen.party].b.hp;
+  n_catch_looks++;
+  void (*d)(int, void*) = CR.done;
+  CR.done = NULL;
+  d(CATCH_ROOM_SUMMARY, CR.arg);
+  if (CR.looking) BAD("the Summary answer did not open the Summary");
+  return true;
+}
+
+void ps_open_summary(const void* run, const void* mon, void (*on_closed)(void*), void* arg) {
+  const gc_run* r = rs_run();
+  if (!CR.looking || CR.open) BAD("a Summary was opened that no question asked for");
+  CR.looking = false;
+  if (run != (const void*)r) BAD("the Summary was given another run");
+  if (r->screen.kind != GC_SCREEN_SWITCH || r->screen.party < 0 || r->screen.party >= r->n_enemy) {
+    BAD("the Summary was opened on screen %d", r->screen.kind);
+    return;
+  }
+  if (mon != (const void*)&r->enemy[r->screen.party]) BAD("the Summary is of another Pokemon than the one caught");
+  if (!on_closed) BAD("the Summary has no way back to the question");
+  CR.open = true;
+  CR.closed = on_closed;
+  CR.closed_arg = arg;
+}
+
+static void catch_room_close(void) {
+  const gc_run* r = rs_run();
+  const rs_stats* st = rs_stats_get();
+  CR.open = false;
+  if (memcmp(&CR.rng_run, &r->run.rng, sizeof CR.rng_run) || memcmp(&CR.rng_battle, &r->bt.battle_rng, sizeof CR.rng_battle))
+    BAD("looking at the caught Pokemon advanced a random stream");
+  if (st->releases != CR.releases || st->kept_out != CR.kept_out) BAD("looking at the caught Pokemon released or let one go");
+  if (r->n_party != CR.n_party || r->n_enemy != CR.n_enemy) BAD("looking at the caught Pokemon changed the party (%d, was %d)", r->n_party, CR.n_party);
+  for (int i = 0; i < CR.n_party && i < 6; i++)
+    if (r->party[i].b.id != CR.party_id[i] || r->party[i].b.hp != CR.party_hp[i]) BAD("looking at the caught Pokemon changed party slot %d", i);
+  if (r->enemy[r->screen.party].b.id != CR.caught_id || r->enemy[r->screen.party].b.hp != CR.caught_hp) BAD("looking changed the caught Pokemon");
+  if (!REL.armed) BAD("the full-party question was lost while its Summary was up");
+  void (*f)(void*) = CR.closed;
+  CR.closed = NULL;
+  f(CR.closed_arg);
+}
+
 static void evo_check(void) {
   if (!EVO.armed || EVO.choice == -1) return;
   EVO.armed = false;
@@ -1842,8 +1941,10 @@ void fop_reverse(gc_run* run, int member, fop_done done, void* arg) {
   n_ops[2]++;
   fo_end(done, arg, &c);
 }
-void fop_make_room(gc_run* run, const char* name, void (*done)(int, int, void*), void* arg) {
+void fop_make_room(gc_run* run, const char* name, const gc_mon* look, void (*done)(int, int, void*), void* arg) {
   if (run->n_party != 6 || !name[0]) BAD("room was asked for with %d in the party", run->n_party);
+  /* a catch: the question can look at it (its Summary, in the real one: fusion_ui_test) */
+  if (look != &run->enemy[run->screen.party]) BAD("the room question was not given the Pokemon that was caught");
   const int k = (int)rnd(5);
   if (k == 4) { done(GC_SPLIT_NOBODY, 0, arg); return; }   /* B: asked again */
   const bool pc = gc_box_count(run) < GC_BOX_SLOTS;
@@ -2481,6 +2582,11 @@ static bool step(void) {
     X.biome_ev.on_select(X.biome_ev.ctx, (int)rnd((uint32_t)X.n_biomes));
     return true;
   }
+  if (CR.open) {
+    catch_room_close();
+    return true;
+  }
+  if (catch_room_look()) return true;
   if (W.confirm_done) {
     void (*f)(int, void*) = W.confirm_done;
     W.confirm_done = NULL;
@@ -3144,6 +3250,7 @@ int main(int argc, char** argv) {
          "releases and %d let go (%d of them followed by a forced replacement of a fainted lead)\n",
          n_throw_ev, n_caught_ev, n_broke_ev, n_party_full_swaps, n_real_releases, pf_farewells(), n_bv_farewell, st->kept_out, n_list_backs,
          n_rel_checked, n_decl_checked, n_rel_replaced);
+  printf("full-party catches looked at first: %d (the caught Pokemon's Summary, then the same question again; party, stats and random streams checked unchanged after each)\n", n_catch_looks);
   printf("trainer talks: %d before a fight (%d with a portrait in all), %d after a win, %d trainers slid back\n", n_talk_enc, n_talk_portrait,
          n_talk_win, n_trainer_show);
   if (n_talk_win != n_trainer_show) BAD("%d victory talks but %d trainers slid back", n_talk_win, n_trainer_show);
@@ -3158,6 +3265,9 @@ int main(int argc, char** argv) {
   if (!fusion_on && (pf_farewells() != n_real_releases || pf_farewells() != st->releases)) BAD("%d farewells for %d releases", pf_farewells(), st->releases);
   if (!fusion_on && n_bv_farewell) BAD("game-core's farewell reached the screen %d times (the party screen already said it)", n_bv_farewell);
   if (REL.armed) BAD("a full-party question was left unanswered");
+  if (CR.open || CR.looking) BAD("the Summary of a caught Pokemon was left open");
+  /* about a third of the questions: a 10000-run invocation has hundreds (the Classic (Fusion) one asks its own way, tested in fusion_ui_test) */
+  if (!daily_only && runs >= 2000 && !n_catch_looks) BAD("the Summary of a caught Pokemon was never looked at");
   printf("evolution: %d evolutions completed, %d cancelled; party species checked after %d evolutions and %d cancels; %d post-evolution moves checked (learned or offered)\n",
          st->evolves, st->cancels, n_evo_checked, n_cancel_checked, n_evo_moves_checked);
   if (EVO.armed) BAD("an evolution prompt was left unanswered");

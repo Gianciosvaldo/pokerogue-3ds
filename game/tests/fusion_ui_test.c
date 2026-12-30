@@ -105,7 +105,13 @@ static void (*g_design_done)(bool, void*);
 static void* g_design_arg;
 bool fusion_design_open(const menu_mon* m, void (*on_done)(bool, void*), void* arg) { CHECK(!n_loaded); g_design = *m; n_design++; if (!design_there) return false; g_design_done = on_done, g_design_arg = arg; return true; }
 static uint32_t g_summary;
-void ps_open_summary(const void* run, const void* mon, void (*cb)(void*), void* arg) { (void)run, (void)cb, (void)arg; g_summary = ((const gc_mon*)mon)->b.id; }
+static const void *g_summary_run, *g_summary_mon;
+static void (*g_summary_cb)(void*);
+static void* g_summary_arg;
+void ps_open_summary(const void* run, const void* mon, void (*cb)(void*), void* arg) {
+  g_summary_run = run, g_summary_mon = mon, g_summary_cb = cb, g_summary_arg = arg;
+  g_summary = ((const gc_mon*)mon)->b.id;
+}
 
 /* the list, as ui_widgets.c's: what is on show and which row the cursor is on */
 void optlist_init(optlist* l, const char* const* labels, int n) { memset(l, 0, sizeof *l); for (int i = 0; i < n; i++) l->labels[i] = labels[i]; l->n = n; l->chosen = -1; l->max_rows = 10; }
@@ -294,6 +300,62 @@ static void full(void) {
   }
 }
 
+/* A catch with a full party (the run driver gives fop_make_room the Pokemon that was caught): the question starts with "Look at it", its Summary, and is
+ * asked again when the Summary closes; without a Pokemon to look at (the unfused half) there is no such answer */
+static int n_room, g_who, g_leave;
+static void room_done(int who, int leave, void* arg) { CHECK(arg == &n_room && !depth); n_room++; g_who = who; g_leave = leave; }
+static void summary_closes(void) {
+  void (*const cb)(void*) = g_summary_cb;
+  g_summary_cb = NULL;
+  CHECK(cb);
+  if (cb) cb(g_summary_arg);
+}
+static void catch_look(void) {
+  static gc_mon caught;
+  for (int pc_full = 0; pc_full < 2; pc_full++) {
+    start(6);
+    memset(&caught, 0, sizeof caught);
+    caught.b.id = 4242;
+    caught.b.species = SPECIES_ID_RATTATA;
+    caught.b.level = 5;
+    if (pc_full) for (int i = 0; i < GC_BOX_SLOTS; i++) r.fm.box[i].species = SPECIES_ID_RATTATA, r.fm.box[i].id = 1000 + i, r.fm.box[i].level = 5;
+    n_room = 0;
+    fop_make_room(&r, "S19", &caught, room_done, &n_room);
+    CHECK(depth == 1 && on_screen("Your party is full") && on_screen("What about S19"));
+    /* the first row, where the cursor is */
+    draw();
+    int first = -1;
+    for (int i = 0; i < n_drawn && first < 0; i++) if (D[i].x == 200) first = i;
+    CHECK(first >= 0 && !strcmp(D[first].text, "Look at it"));
+    CHECK(on_screen("Swap it in for another") && on_screen("Release it") && on_screen("Send it to the PC") == !pc_full);
+    g_summary = 0, g_summary_cb = NULL;
+    press(BTN_ACTION);
+    CHECK(g_summary == 4242 && g_summary_run == &r && g_summary_mon == &caught && g_summary_cb && n_room == 0 && depth == 0);   /* the question is gone, the Summary has the stage */
+    summary_closes();
+    CHECK(depth == 1 && n_room == 0 && on_screen("Your party is full") && on_screen("Look at it"));   /* and it comes back */
+    /* once more, then each way out still works */
+    CHECK(answer("Look at it") && g_summary_cb && depth == 0);
+    summary_closes();
+    press(BTN_CANCEL);
+    CHECK(n_room == 1 && g_who == GC_SPLIT_NOBODY);   /* B: nobody, the driver asks again */
+    fop_make_room(&r, "S19", &caught, room_done, &n_room);
+    CHECK(answer("Look at it"));
+    summary_closes();
+    CHECK(answer("Release it") && on_screen("Release S19? It will be gone for good.") && answer("Release") && n_room == 2 && g_who == GC_SPLIT_SECOND && g_leave == GC_LEAVE_RELEASE);
+    if (!pc_full) {
+      fop_make_room(&r, "S19", &caught, room_done, &n_room);
+      CHECK(answer("Look at it"));
+      summary_closes();
+      CHECK(answer("Send it to the PC") && n_room == 3 && g_who == GC_SPLIT_SECOND && g_leave == GC_LEAVE_PC);
+    }
+    /* nothing to look at: no such answer, the rows as they were */
+    g_summary = 0;
+    fop_make_room(&r, "S19", NULL, room_done, &n_room);
+    CHECK(on_screen("Your party is full") && !on_screen("Look at it") && on_screen("Release it") && !g_summary);
+    press(BTN_CANCEL);
+  }
+}
+
 /* No PC: a full party's question offers no PC and says nothing about it */
 static void no_pc(void) {
   start(6);
@@ -472,6 +534,7 @@ static void looks(void) {
 int main(void) {
   questions();
   full();
+  catch_look();
   no_pc();
   the_pc();
   looks();

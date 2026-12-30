@@ -1662,11 +1662,25 @@ static void on_send_pick(int slot, int option, void* arg) {
   finish_pick(a);
 }
 
-/* "Your party is full. Release a Pokemon to make room for X?" is on screen (game-core's message): Yes picks who goes,
- * No lets the caught Pokemon go */
-static void on_release_answer(int yes, void* arg) {
+/* "Your party is full. Release a Pokemon to make room for X?" is on screen (game-core's message): Summary looks at the caught Pokemon (the question
+ * comes back after it), Yes picks who goes, No lets the caught Pokemon go */
+static void looked(void* arg) {
   (void)arg;
-  if (yes == 1) {
+  ask_release();
+}
+
+static void on_release_answer(int answer, void* arg) {
+  (void)arg;
+  if (answer == CATCH_ROOM_SUMMARY) {
+    const int caught = G.run.screen.party;
+    if (caught >= 0 && caught < G.run.n_enemy) {
+      ps_open_summary(&G.run, &G.run.enemy[caught], looked, NULL);
+      return;
+    }
+    ask_release();   /* nothing to look at: the question again */
+    return;
+  }
+  if (answer == CATCH_ROOM_YES) {
     ps_open(&G.run.bt, PS_RELEASE, on_send_pick, NULL);
     return;
   }
@@ -1683,13 +1697,13 @@ static void on_catch_room(int who, int leave, void* arg) {
 
 static void ask_release(void) {
   if (!G.run.fm.on) {
-    ui_push_confirm(on_release_answer, NULL);
+    ui_push_catch_room(on_release_answer, NULL);
     return;
   }
   char name[96];
   const gc_mon* m = &G.run.enemy[G.run.screen.party];
   mon_display_name(name, sizeof name, m->b.species, m->b.fusion_species, NULL);
-  fop_make_room(&G.run, name, on_catch_room, NULL);
+  fop_make_room(&G.run, name, m, on_catch_room, NULL);
 }
 
 static void open_switch(const gc_screen* s) {

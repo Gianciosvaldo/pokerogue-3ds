@@ -522,7 +522,7 @@ typedef struct {
   optlist list;
   void (*on_done)(int, void*);
   void* arg;
-  char yes[32], no[32];
+  char yes[32], no[32], summary[32];
   bool pass_stats;   /* a confirm box: SELECT goes on to the screen under it (upstream's info button works in Mode.CONFIRM) */
 } opt_screen_data;
 
@@ -600,6 +600,32 @@ static confirm_cb g_confirm;
 static void confirm_route(int idx, void* arg) {
   (void)arg;
   if (g_confirm.fn) g_confirm.fn(idx == 0 ? 1 : 0, g_confirm.arg);
+}
+
+static confirm_cb g_catch_room;
+
+static void catch_room_route(int idx, void* arg) {
+  (void)arg;
+  /* the list's rows are Summary, Yes, No; a cancel (-2) is the last row's, as upstream's B */
+  if (g_catch_room.fn) g_catch_room.fn(idx == 0 ? CATCH_ROOM_SUMMARY : idx == 1 ? CATCH_ROOM_YES : CATCH_ROOM_NO, g_catch_room.arg);
+}
+
+void ui_push_catch_room(void (*on_done)(int answer, void* arg), void* arg) {
+  i18n_t(g_opt_data.summary, sizeof g_opt_data.summary, "partyUiHandler:summary", NULL);
+  i18n_t(g_opt_data.yes, sizeof g_opt_data.yes, "menu:yes", NULL);
+  i18n_t(g_opt_data.no, sizeof g_opt_data.no, "menu:no", NULL);
+  static const char* labels[3];
+  labels[0] = g_opt_data.summary;
+  labels[1] = g_opt_data.yes;
+  labels[2] = g_opt_data.no;
+  g_catch_room.fn = on_done;
+  g_catch_room.arg = arg;
+  optlist_init(&g_opt_data.list, labels, 3);
+  g_opt_data.list.y = -48; /* yOffset 48, as the Yes / No box */
+  g_opt_data.on_done = catch_room_route;
+  g_opt_data.arg = NULL;
+  g_opt_data.pass_stats = true;
+  ui_push(&g_opt_screen);
 }
 
 void ui_push_confirm(void (*on_done)(int yes, void* arg), void* arg) {
