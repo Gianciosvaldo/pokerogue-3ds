@@ -304,6 +304,8 @@ jobs:
         run: game/tests/halloffame_plant.sh
       - name: Check the battle info box name-row test (nothing under the Lv. label) catches its planted faults
         run: game/tests/hud_name_room_plant.sh
+      - name: Check the screen stack test (a popped fading screen is gone before the callback runs) catches its planted faults
+        run: game/tests/ui_stack_plant.sh
       - name: The game's picture names are in the pinned art pack (the 2026-12-13 pin moved the type icons and nothing failed)
         env:
           GITHUB_TOKEN: ${{ github.token }}

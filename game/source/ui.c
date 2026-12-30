@@ -196,6 +196,33 @@ void ui_pop(void) {
     do_pop(NULL);
 }
 
+/* ui_pop_then: the callback waits for the screen to be gone. A popped screen with UI_FADE leaves at the fade's black point, so anything the caller
+ * pushes or sets before then lands ON TOP of it (a fade that is already running runs its callback at once) and the pop at black takes that off instead:
+ * the screen that was to leave stays, with nothing on it taking input. Only one pop can wait: the fade is one at a time. */
+static struct {
+  void (*fn)(void*);
+  void* arg;
+} g_after_pop;
+
+static void do_pop_then(void* arg) {
+  (void)arg;
+  void (*fn)(void*) = g_after_pop.fn;
+  void* a = g_after_pop.arg;
+  g_after_pop.fn = NULL;
+  do_pop(NULL);
+  if (fn) fn(a);
+}
+
+void ui_pop_then(void (*after)(void* arg), void* arg) {
+  ui_screen* top = ui_top();
+  g_after_pop.fn = after;
+  g_after_pop.arg = arg;
+  if (top && (top->flags & UI_FADE))
+    ui_fade(FADE_MS, FADE_HOLD_MS, FADE_MS, do_pop_then, NULL);
+  else
+    do_pop_then(NULL);
+}
+
 void ui_pop_to(ui_screen* s) {
   while (g_depth > 1 && g_stack[g_depth - 1] != s) do_pop(NULL);
 }

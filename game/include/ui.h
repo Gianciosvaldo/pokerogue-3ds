@@ -90,6 +90,9 @@ void ui_set(ui_screen* s);   /* replace the top screen */
 void ui_push(ui_screen* s);  /* overlay */
 void ui_pop(void);           /* back to the screen below (no-op when it's the last one) */
 void ui_pop_to(ui_screen* s);/* pop until s is on top */
+/* ui_pop, then `after(arg)` once the screen is really gone: after a fade's black point for a UI_FADE screen, at once for the others. Use it when the pop is
+ * followed by anything that puts a screen on the stack (ui_pop alone returns before a UI_FADE screen has left, and that screen would be put under it). */
+void ui_pop_then(void (*after)(void* arg), void* arg);
 ui_screen* ui_top(void);
 bool ui_input_below(ui_button b); /* give a button to the screen under the top one (an overlay passing it on); its answer, false when there is none */
 int ui_depth(void);
