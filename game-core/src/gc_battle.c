@@ -380,6 +380,7 @@ static bool setup_field(gc_run *run, bool reset_arena, bool restoring)
         m->b.is_player = true;
         if (!restoring) pr_reset_wave_data(&m->b);
         bt->party[0][k] = &m->b;
+        m->b.fusion_shiny_seen = m->fusion_shiny;   /* isShiny(): the fusion half's shine counts for the summon sparkle */
         pr_update_passive(bt, &m->b);
     }
     bt->n_party[0] = (uint8_t)run->n_party;
@@ -388,6 +389,7 @@ static bool setup_field(gc_run *run, bool reset_arena, bool restoring)
         run->enemy[i].b.is_player = false;
         run->enemy[i].b.trainer_slot = run->enemy[i].trainer_slot;
         bt->party[1][i] = &run->enemy[i].b;
+        run->enemy[i].b.fusion_shiny_seen = run->enemy[i].fusion_shiny;
         pr_update_passive(bt, &run->enemy[i].b);
     }
     bt->n_party[1] = (uint8_t)run->n_enemy;

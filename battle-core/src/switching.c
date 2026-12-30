@@ -572,7 +572,7 @@ void pr_switch_summon_phase(pr_battle *bt, pr_engine *e, int ph)
 
     /* SummonPhase.onEnd */
     int b = side * 2 + field;
-    if (in->shiny) pr_unshift_new(bt, e, PH_SHINY_SPARKLE, b);
+    if (pr_is_shiny(in)) pr_unshift_new(bt, e, PH_SHINY_SPARKLE, b);
     pr_reset_turn_data(in);
     pr_form_change_delayed(bt, in, PR_FCT_SpeciesFormChangeActiveTrigger);
     {
@@ -815,7 +815,7 @@ void pr_summon_phase(pr_battle *bt, pr_engine *e, int ph)
     pr_event_add(bt, e, PR_EV_SWITCH_IN, b, -1, 0, field, NULL);
 
     /* onEnd */
-    if (p->shiny) pr_unshift_new(bt, e, PH_SHINY_SPARKLE, b);
+    if (pr_is_shiny(p)) pr_unshift_new(bt, e, PH_SHINY_SPARKLE, b);
     pr_reset_turn_data(p);
     pr_form_change_delayed(bt, p, PR_FCT_SpeciesFormChangeActiveTrigger);
     p->summoned_this_turn = true;                                           /* queuePostSummon */

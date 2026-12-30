@@ -154,6 +154,8 @@ jobs:
         run: make -C game-core test
       - name: Check the Mega Heatran / Mega Tatsugiri ability tests catch their planted faults
         run: python3 game-core/tools/mega-abilities-guards.py
+      - name: Check the fused-Pokemon summon sparkle test catches its planted faults
+        run: python3 game-core/tools/fusion-sparkle-guards.py
       - name: Check the game-core nickname test catches its planted faults
         run: python3 game-core/tools/nickname-guards.py
       - name: Check the starter nickname test catches its planted faults

@@ -338,6 +338,13 @@ test: fusion-host-test
 fusion-host-test: $(BUILD)/fusion_host_test
 	$(BUILD)/fusion_host_test
 .PHONY: fusion-host-test
+all: $(BUILD)/fusion_sparkle_host_test
+$(BUILD)/fusion_sparkle_host_test: tests/fusion_sparkle_host_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -lm -o $@
+test: fusion-sparkle-host-test
+fusion-sparkle-host-test: $(BUILD)/fusion_sparkle_host_test
+	$(BUILD)/fusion_sparkle_host_test
+.PHONY: fusion-sparkle-host-test
 all: $(BUILD)/fusion_mode_host_test
 $(BUILD)/fusion_mode_host_test: tests/fusion_mode_host_test.c $(BUILD)/libgc.a $(REWARD_LIB) $(AI_LIB) $(RUN_LIB) $(CORE_LIB)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -lm -o $@
