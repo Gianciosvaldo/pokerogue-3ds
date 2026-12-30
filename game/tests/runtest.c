@@ -90,6 +90,7 @@
 
 /* The render-specific hatch test checks animation; this driver resumes after it. */
 static int n_egg_each, n_egg_summary, n_egg_summary_hatches, n_egg_pops;
+static bool g_anims_released;   /* the Egg Summary is opened over the battle only after the move animation sheets were given back (run_screen.c eh_summary) */
 static int egg_given;     /* RUNTEST_EGGS (give_eggs, below) */
 static bool eggs_enabled;
 static void give_eggs(void);
@@ -119,12 +120,19 @@ void egsummary_screen_open(const egsummary_args* a) {
   for (int i = 1; i < a->n; i++) distinct |= a->hatches[i].species != a->hatches[0].species;
   if (!distinct) bad("every hatch of a summary is species %d (a wave's eggs differ)", a->hatches[0].species);
   egg_mark(&egg_summed);
+  if (!g_anims_released) bad("the Egg Summary opened with the move animation sheets still in texture memory");
+  g_anims_released = false;
   egg_summary_block_ms = a->block_ms;
   n_egg_summary++;
   n_egg_summary_hatches += a->n;
   a->on_exit(a->arg);
 }
-void ui_pop(void) { n_egg_pops++; }
+/* the Egg Summary leaves through ui_pop_then (a UI_FADE screen is gone only at the fade's black point, and the driver must go on after that, not before: ui_stack_test
+ * runs the real ui.c on it): here it is gone at once */
+void ui_pop_then(void (*after)(void*), void* arg) {
+  n_egg_pops++;
+  if (after) after(arg);
+}
 
 /* ------------------------------------------------------------------ the fake world */
 
@@ -394,6 +402,7 @@ void* pak_read(const char* key, size_t* len) {
   return NULL;
 }
 void ba_preload_move(int move) { (void)move; }
+bool ba_release_graphics(void) { g_anims_released = true; return true; }
 void ba_drop_moves(void) {}
 void img_drop_prefix(const char* prefix) { (void)prefix; }
 bool img_has(const char* key) { return !strncmp(key, "images/trainer/custom/", 22); }   /* the host has only the JoJo sprites: the pack of the SD card holds them */

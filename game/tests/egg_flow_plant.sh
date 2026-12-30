@@ -53,8 +53,9 @@ plant every-hatch-the-first 's/esf_hatch_of(\&G\.q\[EH\.first + k\],/esf_hatch_o
 plant no-asks-again         's|EH\.each_end = EH\.first + EH\.n;   /\* No and B \*/|EH.each_end = 0;|'
 plant each-end-not-reset    's/^  EH\.each_end = 0;$/  ;/'
 plant message-played-again  's/^  G\.ev_pos = G\.n_ev;$/  ;/'
-plant summary-not-popped    's/^  ui_pop();$/  ;/'
+plant summary-not-popped    's/^  ui_pop_then(pump, NULL);$/  pump(NULL);/'
 plant not-over-the-battle   's/NULL, true};/NULL, false};/'
+plant animations-kept       's/^  ba_release_graphics();$/  ;/'
 
 echo "plants: $planted run, $missed not caught"
 exit $((missed != 0))

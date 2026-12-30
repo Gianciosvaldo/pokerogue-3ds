@@ -465,6 +465,16 @@ $(SND_LOOP_OUT): snd_loop_test.c $(SND_LOOP_C) ndsp_fake/3ds.h $(APP)/include/sn
 snd_loop_test: build/snd_loop_test
 .PHONY: snd_loop_test
 
+# the real screen stack (source/ui.c: pushes, pops and fades) over a fake libctru (ui_stack_fake/3ds.h); make ui_stack_test && build/ui_stack_test
+# (ui_stack_plant.sh builds it over changed copies of ui.c: make UI_STACK_C=<ui.c copy> UI_STACK_OUT=<exe> <exe>)
+UI_STACK_C ?= ../source/ui.c
+UI_STACK_OUT ?= build/ui_stack_test
+$(UI_STACK_OUT): ui_stack_test.c $(UI_STACK_C) ../include/ui.h ui_stack_fake/3ds.h
+	@mkdir -p $(dir $@)
+	$(CC) $(RUN_CPPFLAGS) -I ui_stack_fake -O1 -g -std=gnu11 -Wall -Wextra -Wno-unused-parameter -fsanitize=address,undefined -fno-sanitize-recover=undefined ui_stack_test.c $(UI_STACK_C) -lm -o $@
+ui_stack_test: build/ui_stack_test
+.PHONY: ui_stack_test
+
 # the menus' image cache rules (menus/img_cache.c) against fake loads: a failed load is not "missing", idle icon sheets are given back
 # make img_cache_test && build/img_cache_test
 build/img_cache_test: img_cache_test.c ../menus/img_cache.c ../menus/img_cache.h
