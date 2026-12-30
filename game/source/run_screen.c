@@ -807,10 +807,11 @@ static void eh_each(int i) {
   egg_hatch_open(&G.q[i], pump, NULL);
 }
 
+/* B on the summary: it fades out, and the driver goes on once it is gone. The summary has UI_FADE, so a plain ui_pop returns before it has left: pump ran
+ * on (the reward screen was put on the stack at once) and the pop at black took the reward screen off, leaving the summary, which no longer answers, on top. */
 static void eh_summary_left(void* arg) {
   (void)arg;
-  ui_pop();
-  pump(NULL);
+  ui_pop_then(pump, NULL);
 }
 
 static void eh_summary(int block_ms) {
@@ -822,6 +823,11 @@ static void eh_summary(int block_ms) {
   }
   for (int k = 0; k < EH.n; k++) esf_hatch_of(&G.q[EH.first + k], G.run.sys, &h[k]);
   for (int k = 1; k < EH.n; k++) G.skip[EH.first + k] = true;   /* the driver goes on after the batch */
+  /* The summary opens over the battle, whose move animation sheets are still in texture memory (up to 25 MB, preload_moves), and it needs a sheet of icons for
+   * each generation among the hatches (9, and 9 more for shiny ones). When one of those cannot be loaded the image cache can free other icon sheets but never
+   * these (the same gap as the blue Tentacruel, #447). Nothing plays between the hatches and the next wave's preload: give the room back. Not shown to have been
+   * the cause of the missing icon lorenzo saw on 2026-12-30 (no console data). */
+  ba_release_graphics();
   const egsummary_args a = {h, EH.n, block_ms, eh_summary_left, NULL, true};
   egsummary_screen_open(&a);
   free(h);
