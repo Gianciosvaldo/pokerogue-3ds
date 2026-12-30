@@ -24,7 +24,19 @@
 #define SCROLL_Y 5
 #define SCROLL_W 4
 #define SCROLL_H 170
-#define WRAP_W 90.0f /* wordWrapWidth 540 / 6 */
+/* The left column's text boxes (106 wide, x 1..107, frame 4 px each side) hold a line from x 8 to 101: upstream's wordWrapWidth 540 / 6 = 90 was for its
+ * wider Emerald at 62 px; the 8 px pixel font that replaced it (lorenzo 2026-12-25) breaks "It appears to move occasionally. It may be close to
+ * hatching." and "What will hatch from this? It doesn't seem close to hatching." into FOUR lines at 90, and the fourth ran into the box below
+ * (lorenzo 2026-12-30). At 93 every English hatch message is three lines. */
+#define WRAP_W 93.0f
+/* The hatch message's box: from its frame (y 106) to the frame of the type box under it (y 147). Three lines at the font's own pitch (11.8 px) end at
+ * y 145; a longer message (another font's widths, a longer text) is set at HATCH_TIGHT_PITCH from HATCH_TIGHT_Y instead, four lines at most, the last
+ * one's descenders on y 146, so nothing is drawn into the box below. */
+#define HATCH_Y 108
+#define HATCH_LINES 3
+#define HATCH_TIGHT_Y 103
+#define HATCH_TIGHT_PITCH 10
+#define HATCH_TIGHT_LINES 4
 
 static const char* const HINTS[2] = {"B: back", "D-pad: move"};
 
@@ -109,6 +121,29 @@ static void draw_scroll_bar(void) {
   rr_rect(SCROLL_X + 1, SCROLL_Y + y + body_h, SCROLL_W - 2, bottom_h, RR_RGBA(0x70, 0x70, 0x70, 255));
 }
 
+/* the hatch message, always inside its own box (see HATCH_Y) */
+static void draw_hatch_text(const char* s) {
+  text_opts o = text_defaults();
+  o.wrap_w = WRAP_W;
+  if (text_lines(TS_EGG_LIST, s, &o) <= HATCH_LINES) {
+    text_draw(TS_EGG_LIST, 8, HATCH_Y, s, &o);
+    return;
+  }
+  char wrapped[320];
+  text_wrap(TS_EGG_LIST, s, &o, wrapped, sizeof wrapped);
+  const char* p = wrapped;
+  for (int i = 0; i < HATCH_TIGHT_LINES && *p; i++) {
+    const char* nl = strchr(p, '\n');
+    char line[160];
+    size_t len = nl ? (size_t)(nl - p) : strlen(p);
+    if (len >= sizeof line) len = sizeof line - 1;
+    memcpy(line, p, len);
+    line[len] = 0;
+    text_draw(TS_EGG_LIST, 8, (float)(HATCH_TIGHT_Y + i * HATCH_TIGHT_PITCH), line, NULL);
+    p = nl ? nl + 1 : p + strlen(p);
+  }
+}
+
 /* the canvas: upstream's layout (the egg under the cursor on the left, the grid of icons on the right) */
 static void draw_canvas(void) {
   rr_rect(0, 0, CANVAS_W, CANVAS_H, BG_COLOR);
@@ -131,9 +166,9 @@ static void draw_canvas(void) {
   img_draw("images/egg/egg", frame, 54, 37, 0.5f, 0.5f);
   text_draw(TS_SUMMARY, 8, 68, d.name, NULL);
   text_draw(TS_EGG_LIST, 8, 91, d.date, NULL);
+  draw_hatch_text(d.waves);
   text_opts o = text_defaults();
   o.wrap_w = WRAP_W;
-  text_draw(TS_EGG_LIST, 8, 108, d.waves, &o);
   text_draw(TS_EGG_LIST, 8, 152, d.type, &o);
   /* the icons: upstream's sprites at scale 0.5, the one under the cursor bobbing between 0 and -2 every 200 ms (PokemonIconAnimHelper, ACTIVE) */
   const int bob = ((int)(ui_real_now() / 200.0f)) & 1;

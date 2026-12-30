@@ -3,10 +3,12 @@
  *   make egglist_screen_test && build/egglist_screen_test
  *
  * Checks: the panel for the egg under the cursor (picture, name, date in the given time zone, hatch message and type line, at upstream's x and y and
- * with the 90 px wrap), the icons (one per egg, upstream's cells and scale, the tier's frame, the Manaphy one), the cursor and the bob of the icon
+ * with the 93 px wrap), the icons (one per egg, upstream's cells and scale, the tier's frame, the Manaphy one), the cursor and the bob of the icon
  * under it, D-pad moves with the sound only when something moved, scrolling past nine rows with the scroll bar (only over 99 eggs), a tap on an
  * icon, the empty list's message, the eggs are copied, B leaves once, the hint and nothing on the top screen; the bottom screen is filled over its
- * whole 320 x 240 (no black band), the canvas is centred on it (30 px down) with the title above and the buttons below. Exit 1 on a failed check. */
+ * whole 320 x 240 (no black band), the canvas is centred on it (30 px down) with the title above and the buttons below; and the hatch message never leaves
+ * its box: wrapped at 93 px it stays in the box at the font's own pitch up to three lines, a longer one is set tighter (four lines at most), whatever the
+ * font's widths (lorenzo 2026-12-30: its fourth line ran into the box below). Exit 1 on a failed check. */
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -144,6 +146,44 @@ int hint_at(text_style st, float x0, const char* const* texts, int n, float x) {
     if (x < hint_x(st, x0, texts, i + 1) - HINT_GAP / 2.0f) return i;
   return -1;
 }
+/* The wrapping the screen asks for: the same greedy rule as source/ui_text.c's wrap_into (a word fits when it and the space after it fit; the last word of the
+ * text needs no space), over a fake font g_wrap_cw px per character. */
+static float g_wrap_cw = 4.0f;
+static void fake_wrap(const char* s, float wrap_w, char* out, int n) {
+  const float space = g_wrap_cw;
+  int o = 0;
+  float left = wrap_w;
+  bool first = true;
+  const char* w = s;
+  while (1) {
+    const char* sp = strchr(w, ' ');
+    const char* wend = sp ? sp : w + strlen(w);
+    const float ww = g_wrap_cw * (float)(wend - w), wws = ww + (sp ? space : 0);
+    if (wws > left && !first) {
+      if (o < n - 1) out[o++] = '\n';
+      left = wrap_w;
+    }
+    for (const char* c = w; c < wend && o < n - 1; c++) out[o++] = *c;
+    if (!sp) break;
+    if (o < n - 1) out[o++] = ' ';
+    left -= wws;
+    w = sp + 1;
+    first = false;
+  }
+  out[o] = 0;
+}
+void text_wrap(text_style st, const char* s, const text_opts* o, char* out, int n) {
+  (void)st;
+  if (o && o->wrap_w > 0) fake_wrap(s, o->wrap_w, out, n);
+  else snprintf(out, (size_t)n, "%s", s);
+}
+int text_lines(text_style st, const char* s, const text_opts* o) {
+  char buf[1024];
+  text_wrap(st, s, o, buf, sizeof buf);
+  int c = 1;
+  for (const char* p = buf; *p; p++) c += *p == '\n';
+  return c;
+}
 float text_draw(text_style st, float x, float y, const char* s, const text_opts* o) {
   if (n_drawn < DRAWN_MAX) {
     drawn_t* d = &g_drawn[n_drawn++];
@@ -177,7 +217,9 @@ static const struct {
     {"egg:eventType", "Mystery Event"},
     {"egg:sameSpeciesEgg", "{{species}} will hatch from this Egg!"},
 };
+static const char* g_close_text; /* a test's own "close to hatching" message */
 const char* i18n_raw(const char* key) {
+  if (g_close_text && !strcmp(key, "egg:hatchWavesMessageClose")) return g_close_text;
   for (size_t i = 0; i < sizeof LOCALE / sizeof LOCALE[0]; i++)
     if (!strcmp(key, LOCALE[i].key)) return LOCALE[i].text;
   return NULL;
@@ -276,8 +318,8 @@ static void check_panel(int i, int tz_s, const char* what) {
   const drawn_t* type = find_at(8, 152);
   CHECK(name && !strcmp(name->text, d.name) && name->style == TS_SUMMARY, "%s: name %s", what, name ? name->text : "(none)");
   CHECK(date && !strcmp(date->text, d.date) && date->style == TS_EGG_LIST, "%s: date %s, expected %s", what, date ? date->text : "(none)", d.date);
-  CHECK(waves && !strcmp(waves->text, d.waves) && waves->wrap_w == 90.0f, "%s: hatch message", what);
-  CHECK(type && !strcmp(type->text, d.type) && type->wrap_w == 90.0f, "%s: type line %s, expected %s", what, type ? type->text : "(none)", d.type);
+  CHECK(waves && !strcmp(waves->text, d.waves) && waves->wrap_w == 93.0f, "%s: hatch message", what);
+  CHECK(type && !strcmp(type->text, d.type) && type->wrap_w == 93.0f, "%s: type line %s, expected %s", what, type ? type->text : "(none)", d.type);
   char frame[16];
   snprintf(frame, sizeof frame, "egg_%s", d.key);
   const image_t* pic = image_at("images/egg/egg", 54, 37);
@@ -339,6 +381,72 @@ static void check_icons(int first_egg, int n_cells, int cursor, int bob, const c
   const image_t* cur = image_at("images/ui/select_cursor", (float)(113 + (cursor % 11) * 18 - 1), (float)(5 + (cursor / 11) * 18 + 2));
   CHECK(cur != NULL, "%s: the cursor on cell %d", what, cursor);
   CHECK(count_images("images/ui/select_cursor") == 1, "%s: one cursor", what);
+}
+
+/* The hatch message's box: its frame ends on y 106 and the type box's starts on y 147, so text may use rows 107..146. The font's own pitch is 11 + 5/6 px with
+ * the baseline 11 px below the top of the text and descenders 2 px under it. Whatever the font's widths (g_wrap_cw), every message must end inside:
+ * up to three lines in ONE text at the font's pitch from y 108; more as separate lines 10 px apart from y 103, four at most (the rest is not drawn). */
+#define HATCH_TOP 107.0f
+#define HATCH_BOTTOM 146.0f
+static void check_hatch_box(void) {
+  static const char* const WORDS[] = {"It",     "appears", "to",   "move",   "occasionally.", "may",   "be",   "close", "hatching,", "and",   "then", "again", "it",
+                                      "might",  "well",    "not",  "who",    "can",           "really", "say", "for",   "sure?",     "Only",  "time", "will",  "tell"};
+  const int n_words = (int)(sizeof WORDS / sizeof WORDS[0]);
+  make_eggs(1);
+  eggs[0].hatch_waves = 10; /* "close" */
+  eggs[0].source_type = 3;
+  egglist_args ha = {eggs, 1, tz_fn, exited, &one};
+  static const float CW[] = {3.0f, 4.0f, 5.0f, 6.0f, 7.0f};
+  int natural = 0, tight = 0, clipped = 0;
+  for (size_t k = 0; k < sizeof CW / sizeof CW[0]; k++) {
+    g_wrap_cw = CW[k];
+    for (int nw = 1; nw <= 40; nw++) {
+      char msg[400] = "";
+      for (int i = 0; i < nw; i++) {
+        if (i) strcat(msg, " ");
+        strcat(msg, WORDS[i % n_words]);
+      }
+      g_close_text = msg;
+      egglist_screen_open(&ha);
+      draw(1);
+      text_opts o = text_defaults();
+      o.wrap_w = 93.0f;
+      const int lines = text_lines(TS_EGG_LIST, msg, &o);
+      char wrapped[1024];
+      text_wrap(TS_EGG_LIST, msg, &o, wrapped, sizeof wrapped);
+      int drawn = 0;
+      float top = 0, bottom = 0; /* the first line's tallest glyph row, the last line's lowest */
+      const char* p = wrapped;
+      bool right_text = true;
+      for (int i = 0; i < n_drawn; i++) {
+        const drawn_t* d = &g_drawn[i];
+        if (d->screen != 1 || d->style != TS_EGG_LIST || d->x != 8 || d->y < 100 || d->y >= 147) continue; /* the date is on y 91, the type line on y 152 */
+        if (lines <= 3) {
+          right_text = right_text && drawn == 0 && d->y == 108 && d->wrap_w == 93.0f && !strcmp(d->text, msg);
+          bottom = d->y + 11.0f + (float)(lines - 1) * (11.0f + 5.0f / 6.0f) + 2.0f;
+        } else {
+          const char* nl = strchr(p, '\n');
+          const size_t len = nl ? (size_t)(nl - p) : strlen(p);
+          right_text = right_text && d->wrap_w == 0 && d->y == (float)(103 + 10 * drawn) && strlen(d->text) == len && !strncmp(d->text, p, len);
+          p = nl ? nl + 1 : p + len;
+          bottom = d->y + 11.0f + 2.0f;
+        }
+        if (drawn == 0) top = d->y + 11.0f - 7.0f; /* the baseline is 11 px down, the tallest letters 7 px above it */
+        drawn++;
+      }
+      const int want = lines <= 3 ? 1 : lines < 4 ? lines : 4;
+      const bool in_box = drawn > 0 && top >= HATCH_TOP && bottom <= HATCH_BOTTOM;
+      CHECK(drawn == want, "cw %.0f, %d words (%d lines): %d text draws, expected %d", CW[k], nw, lines, drawn, want);
+      CHECK(right_text, "cw %.0f, %d words (%d lines): the lines are the wrapped message, where the box wants them", CW[k], nw, lines);
+      CHECK(in_box, "cw %.0f, %d words (%d lines): the message spans y %.1f..%.1f, inside the box (%.0f..%.0f)", CW[k], nw, lines, top, bottom, HATCH_TOP, HATCH_BOTTOM);
+      if (lines <= 3) natural++;
+      else if (lines <= 4) tight++;
+      else clipped++;
+    }
+  }
+  CHECK(natural > 0 && tight > 0 && clipped > 0, "the sweep reached all three paths (%d natural, %d tight, %d clipped)", natural, tight, clipped);
+  g_close_text = NULL;
+  g_wrap_cw = 4.0f;
 }
 
 int main(void) {
@@ -500,6 +608,9 @@ int main(void) {
   press(BTN_UP);
   press(BTN_RIGHT);
   check_panel(99, 0, "the 100th egg is the last one: right from it does not reach a 101st");
+
+  /* ---- the hatch message stays in its box, whatever the font's widths */
+  check_hatch_box();
 
   /* ---- no eggs: upstream does not open the list, it says so */
   a.n = 0;
