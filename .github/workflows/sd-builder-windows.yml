@@ -25,6 +25,8 @@ on:
       - "assets-pipeline/tests/if_ui_test.py"
       - "assets-pipeline/tests/font_baseline_test.py"
       - "assets-pipeline/tests/font_baseline_plant.sh"
+      - "assets-pipeline/tests/exp_variant_map_test.py"
+      - "assets-pipeline/tests/exp_variant_map_plant.sh"
       - "assets-pipeline/tools/dspadpcm.c"
       - "assets-pipeline/app-src/**"
       - ".github/workflows/sd-builder-windows.yml"
@@ -75,6 +77,11 @@ jobs:
           python3 -m pip install -q numpy==1.26.4 pillow==12.3.0 lz4==4.4.5 fonttools==4.66.0
           python3 assets-pipeline/tests/font_baseline_test.py --fetch-pin
           assets-pipeline/tests/font_baseline_plant.sh
+      - name: Shiny colours on the experimental sprite set (a colour map derived where upstream ships none, so tier 2 and 3 Yveltal are not plain), and the test catches its planted faults
+        run: |
+          python3 -m pip install -q numpy==1.26.4 pillow==12.3.0 lz4==4.4.5 fonttools==4.66.0
+          python3 assets-pipeline/tests/exp_variant_map_test.py
+          assets-pipeline/tests/exp_variant_map_plant.sh
       - name: A partly extracted zip is caught at once, with the missing files named (the manifest, check_extracted() and make-zip.sh's agreement check)
         run: python3 sd-builder/tests/manifest_test.py
       - name: The probe app (a small test of the packs inside an app) builds
@@ -133,7 +140,7 @@ jobs:
           if ($out -notmatch 'EXITCODE=1') { throw 'the run did not stop with an error' }
           if ($out -cmatch 'Downloading|Unpacking|Converting') { throw 'the run started work before it noticed the missing files' }
           if ($out -notmatch 'This folder is incomplete') { throw 'the run did not say the folder is incomplete' }
-          if (-not $out.Contains('files\pipeline (11 files)')) { throw 'the missing folder and its file count were not named' }
+          if (-not $out.Contains('files\pipeline (12 files)')) { throw 'the missing folder and its file count were not named' }
           if (-not (Test-Path (Join-Path $env:BUILDER 'files\pipeline\build_sd.py'))) { throw 'the folder was not put back' }
       - name: Check the card
         id: card

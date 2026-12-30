@@ -21,6 +21,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import audio  # noqa: E402
+import exp_variant  # noqa: E402
 import font  # noqa: E402
 import gfx  # noqa: E402
 import rpak  # noqa: E402
@@ -59,6 +60,26 @@ def extra_pngs(extra):
     return out
 
 
+def exp_variant_map(root, rel, js, have_map):
+    """(rel of the new map, its content) for the experimental drawing of the Pokemon whose shiny colour map is `rel`, or None.
+
+    Only where the pack has the experimental sheet (pokemon/exp/<same path>.png) and upstream ships no pokemon/variant/exp/<same path>.json
+    for it: there the game falls back to the normal drawing's map, which names none of the experimental sheet's colours
+    (exp_variant.py says what is derived)."""
+    head = "pokemon/variant/"
+    if not rel.startswith(head) or rel.startswith(head + "exp/") or rel.endswith("_masterlist.json"):
+        return None
+    tail = rel[len(head):]
+    exp_rel = head + "exp/" + tail
+    std_png = os.path.join(root, "pokemon", tail[:-5] + ".png")
+    exp_png = os.path.join(root, "pokemon", "exp", tail[:-5] + ".png")
+    if exp_rel in have_map or not os.path.exists(std_png) or not os.path.exists(exp_png):
+        return None
+    js2 = exp_variant.derive(js, exp_variant.sheet_colours(std_png), exp_variant.sheet_colours(exp_png),
+                             exp_variant.ROLES.get(tail[:-5]))
+    return (exp_rel, js2) if js2 else None
+
+
 def build_gfx(assets, out_dir, jobs, report, extra_images=None):
     root = os.path.join(assets, "images")
     anim_bgs = gfx.anim_backgrounds(assets)
@@ -76,14 +97,16 @@ def build_gfx(assets, out_dir, jobs, report, extra_images=None):
                     skipped.append(rel)
             elif os.path.splitext(f)[1] in SKIP_IMAGE_EXT:
                 skipped.append(rel)
+    own = 0
     if extra_images:  # the project's own pictures (the JoJo trainers): they replace an upstream file of the same name
         extra = extra_pngs(extra_images)
         names = {rel for _, rel in extra}
+        own = len(names - {t[1] for t in todo})  # the ones that are not upstream's (the pinned count is of upstream's)
         todo = [t for t in todo if t[1] not in names] + [(p, rel, gfx.anim_bg_mode(rel, anim_bgs)) for p, rel in extra]
         print(f"  gfx: {len(extra)} extra images from {extra_images}", flush=True)
     w = rpak.Writer(os.path.join(out_dir, "gfx.pak"))
     stats = {"entries": 0, "stored": 0, "raw": 0, "tex_bytes": 0, "errors": [], "multipage": [], "direct": 0,
-             "rgba8": 0}
+             "rgba8": 0, "exp_maps": []}
     per_entry = {}
     t0 = time.time()
     with ProcessPoolExecutor(jobs) as ex:
@@ -102,6 +125,7 @@ def build_gfx(assets, out_dir, jobs, report, extra_images=None):
                 stats["multipage"].append([rel, st["pages"]])
             if (i + 1) % 2000 == 0:
                 print(f"  gfx {i + 1}/{len(todo)} ({time.time() - t0:.0f} s)", flush=True)
+    have_map = {rel for _, rel in variant_maps}
     for p, rel in variant_maps:
         js = json.load(open(p, encoding="utf-8"))
         if rel.endswith("_masterlist.json"):
@@ -111,9 +135,15 @@ def build_gfx(assets, out_dir, jobs, report, extra_images=None):
             data = gfx.convert_variant_map(js)
             stats["stored"] += w.add("images/" + rel, data, rpak.TYPE_VARIANT)
         stats["entries"] += 1
+        derived = exp_variant_map(root, rel, js, have_map)
+        if derived:  # a shiny colour map for an experimental drawing upstream ships none for (the build, not the game, derives it)
+            stats["stored"] += w.add("images/" + derived[0], gfx.convert_variant_map(derived[1]), rpak.TYPE_VARIANT)
+            stats["entries"] += 1
+            stats["exp_maps"].append(derived[0])
     w.close()
     stats["skipped"] = skipped
     json.dump(per_entry, open(os.path.join(out_dir, "gfx-entries.json"), "w"), separators=(",", ":"))
+    stats["extra"] = own + len(stats["exp_maps"])  # the project's own pictures and the colour maps derived here: not in the pinned count
     stats["seconds"] = round(time.time() - t0, 1)
     report["gfx"] = stats
     print(f"gfx.pak: {stats['entries']} entries, {stats['stored'] / 1e6:.1f} MB on SD, "

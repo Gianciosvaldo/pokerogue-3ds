@@ -24,7 +24,7 @@ OUT=$(cd "$OUT" && pwd)  # zip runs from the staging folder
 
 cp "$HERE/windows/BUILD-SD-CARD.bat" "$HERE/READ-ME-FIRST.txt" "$HERE/WHATS-NEW.txt" "$D/"
 cp "$HERE/builder.py" "$HERE/bundle.py" "$HERE/pins.json" "$HERE/windows/setup.ps1" "$D/files/"
-for f in build_sd.py gfx.py audio.py font.py rpak.py; do cp "$REPO/assets-pipeline/$f" "$D/files/pipeline/"; done
+for f in build_sd.py gfx.py exp_variant.py audio.py font.py rpak.py; do cp "$REPO/assets-pipeline/$f" "$D/files/pipeline/"; done
 cp "$REPO/assets-pipeline/tools/dspadpcm.c" "$D/files/pipeline/tools/"
 mkdir -p "$D/files/pipeline/infinite-fusion"
 for f in if_pack.py if_ui.py if_marshal.py species-ids.txt; do cp "$REPO/assets-pipeline/infinite-fusion/$f" "$D/files/pipeline/infinite-fusion/"; done

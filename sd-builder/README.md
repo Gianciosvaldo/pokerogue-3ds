@@ -91,7 +91,7 @@ The game finds its packs in `romfs:/` first and in `sdmc:/3ds/pokerogue/` second
 | pack | size | entries | average entry |
 |---|---|---|---|
 | `bgm.pak` (music) | 708 MB (77%) | 179 (+7 of the project's own) | 3.8 MB per track |
-| `gfx.pak` | 131 MB | 20,016 (+97 of the project's own) | 6.5 KB |
+| `gfx.pak` | 131 MB | 20,016 (+97 of the project's own, +21 shiny colour maps for experimental sprites that `build_sd.py` derives) | 6.5 KB |
 | `snd.pak` | 54 MB | 2,558 (+36 of the project's own) | 21 KB |
 | `font.pak` | 20 MB | 65 | |
 | `data.pak` | 5.9 MB | 2,826 | 2 KB |
