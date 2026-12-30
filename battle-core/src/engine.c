@@ -956,7 +956,7 @@ void pr_queue_encounter_end(pr_battle *bt, pr_engine *e, bool loaded)
 {
     int count=bt->double_battle?2:1;
     for(int k=0;k<count&&k<bt->n_party[1];k++)
-        if(bt->party[1][k]->shiny)pr_unshift_new(bt,e,PH_SHINY_SPARKLE,2+k);
+        if(pr_is_shiny(bt->party[1][k]))pr_unshift_new(bt,e,PH_SHINY_SPARKLE,2+k);
     if(!loaded){
         const pr_pokemon *allowed[PR_MAX_PARTY];int n_allowed=0;
         for(int k=0;k<bt->n_party[0];k++)if(pr_allowed_in_battle(bt,bt->party[0][k]))allowed[n_allowed++]=bt->party[0][k];

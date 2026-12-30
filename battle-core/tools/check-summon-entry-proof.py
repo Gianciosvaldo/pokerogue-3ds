@@ -6,7 +6,7 @@ p=argparse.ArgumentParser();p.add_argument('trace',type=Path);a=p.parse_args();r
 s=(r/'battle-core/src/switching.c').read_text();start=s.index('void pr_summon_phase(');end=s.index('/* InitEncounterPhase:',start);chunk=s[start:end]
 mutations={
  'stale-ally-reference':('for (int k=0;k<(bt->double_battle?2:1);k++)\n            bt->field[side*2+k]=k<bt->n_party[side]?bt->party[side][k]:NULL;','(void)side;'),
- 'skip-shiny':('if (p->shiny) pr_unshift_new(bt, e, PH_SHINY_SPARKLE, b);','(void)b;'),
+ 'skip-shiny':('if (pr_is_shiny(p)) pr_unshift_new(bt, e, PH_SHINY_SPARKLE, b);','(void)b;'),
  'skip-turn-reset':('pr_reset_turn_data(p);','(void)p;'),
  'skip-stat-refresh':('for (int k = 0; k < bt->n_party[side]; k++) pr_recalculate_stats(bt, bt->party[side][k]);','(void)side;'),
  'wrong-field-slot':('int b = side * 2 + field;','int b = side * 2;'),

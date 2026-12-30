@@ -336,7 +336,8 @@ typedef struct pr_pokemon {
     /* Status.toxicTurnCount, sleepTurnsRemaining, freezeTurnsRemaining (-1 = undefined) */
     int16_t status_toxic_turns, status_sleep_turns, status_freeze_turns;
     bool terastallized;
-    bool shiny;                        /* isShiny(true): shiny, or a shiny fusion */
+    bool shiny;                        /* Pokemon.shiny: the base species' (isShiny() also counts a shiny fusion half: pr_is_shiny) */
+    bool fusion_shiny_seen;            /* Pokemon.fusionShiny, as the host last gave it before a battle (game-core mirrors its own fusion_shiny); never saved */
     int8_t tera_type;
     int8_t summon_types[PR_MAX_SUMMON_TYPES];  /* summonData.types, in order */
     uint8_t n_summon_types;            /* its length; 0 = not set (getTypes uses the species') */
@@ -1049,6 +1050,9 @@ void pr_sync_moveset_aliases(pr_pokemon *p);
 void pr_sync_shared_pp(pr_pokemon *p, int slot, bool effective);
 void pr_use_moveset_pp(pr_pokemon *p, int slot, bool temporary, int count);
 const pr_species *pr_pokemon_fusion_species(const pr_pokemon *p);
+/* Pokemon.isShiny(true) = isBaseShiny() || isFusionShiny(): the base species is shiny, or it has a fusion half and that is shiny. The summon
+ * sparkle (SummonPhase.onEnd, EncounterPhase.end) and the shiny catch rate read it. */
+bool pr_is_shiny(const pr_pokemon *p);
 bool pr_is_mega(const pr_pokemon *p);
 uint16_t pr_get_ability(const pr_pokemon *p, bool ignore_override);
 void pr_refresh_ability(pr_pokemon *p);

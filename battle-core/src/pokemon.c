@@ -18,6 +18,13 @@ const pr_species *pr_pokemon_species(const pr_pokemon *p)
     return NULL;
 }
 
+/* Pokemon.isShiny(true) = isBaseShiny(true) || isFusionShiny(true): isFusionShiny is false without a fusion half. Illusion's own shiny flags
+ * are not carried, as before. */
+bool pr_is_shiny(const pr_pokemon *p)
+{
+    return p->shiny || (p->fusion_species && p->fusion_shiny_seen);
+}
+
 const pr_form *pr_pokemon_base_form(const pr_pokemon *p)
 {
     const pr_species *s = pr_pokemon_species(p);
